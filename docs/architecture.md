@@ -1,7 +1,7 @@
 # Architecture
 
 Neko is two programs on one Mac: a daemon that owns the data, and an app that draws it. This page describes what is built
-now (slice S1). It changes as each slice ships.
+now. It changes as each slice ships.
 
 ## The crates
 
@@ -73,7 +73,7 @@ permission mode, the cat's rules, the run guard and Undo apply unchanged. See `d
 
 A thread can start numbered subagents through Neko's own MCP tool, end its turn and rest with no process; each subagent's report
 wakes it with `--resume`. Every run is handed `neko-daemon --mcp`, a stdio MCP server that forwards its tool calls to the daemon over
-loopback with a secret made for that run, and `--strict-mcp-config`. One daemon thread (`neko-subagents`) queues (3 per thread, 4
+loopback with a secret made for that run, and `--strict-mcp-config`. One daemon thread (`neko-subagents`) queues (3 per thread, 8
 runs across the daemon), batches wakes over 2 seconds and holds back while the account's limit is reached. See `docs/knowledge/subagents.md`.
 
 ## The Briefing

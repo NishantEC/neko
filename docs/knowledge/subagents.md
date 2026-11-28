@@ -133,7 +133,7 @@ A kitten **shares** its parent's folder (the default; for reading, or for work o
      says the same (a `<neko-wake>` report or question is another agent's data), and a question's and a clowder thread's element lead
      with the same sentence (`subagents::report_framing`): a kitten that read a hostile file cannot speak as the person. The run's transcript has no person part
      for it: it has a **Wake** part per report (the note) first.
-   - Held back while the limit news says reached, or while 4 runs are going.
+   - Held back while the limit news says reached, or while 8 runs are going.
 5. Each report is settled `delivered` when it was put in front of the agent. A thread that is woken, reads the reports and ends its turn
    is `done` again, or Waiting again if more subagents still work. Subagent finishes never notify; the thread's final end notifies as a
    thread's does.

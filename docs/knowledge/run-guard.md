@@ -102,7 +102,7 @@ A command watch (`waits.md`) runs its check outside any run: `/bin/sh -c` in the
 one at a time per watch. It is given a minute, then its whole group is ended; when it ends by itself its group is ended too, so nothing it
 started is left. At the daemon's stop every running check's group is ended. A files watch starts no process (FSEvents).
 
-The limits that keep a thread from starting too much: 3 subagents of a thread running, 4 runs across the daemon, 24 unfinished per
+The limits that keep a thread from starting too much: 3 subagents of a thread running, 8 runs across the daemon, 24 unfinished per
 thread, depth 3. The four hours of work and five minutes of silence above apply to each subagent's run on its own.
 
 ## Tests
