@@ -1,0 +1,26 @@
+{
+  "name": "real-long-bash",
+  "title": "A real run with a silent command longer than five minutes ends done, not stalled; then Stop ends a run quickly",
+  "about": "Real model calls (the cheapest model), in Full access so the command goes ahead. The real Claude Code runs `sleep 400 && echo done` with a 600 s timeout: it prints nothing for 400 s, which the old 5-minute stall limit would have killed. Then a second run is stopped mid-command and a follow-up resumes. Only the real CLI can show its silence and its interrupt.",
+  "cli": ["real"],
+  "size": [1300, 860],
+  "window": false,
+  "setup": {"files": {"scratch": {"files": {"README.md": "# Acme\n"}}}},
+  "steps": [
+    {"do": "key", "key": "cmd+,"},
+    {"do": "click", "on": {"key": "settings-page-permissions"}},
+    {"do": "wait", "until": {"see": {"key": "settings-mode-2"}}, "within": 10},
+    {"do": "click", "on": {"key": "settings-mode-2"}},
+    {"do": "sleep", "secs": 0.5},
+    {"do": "key", "key": "cmd+,"},
+    {"do": "key", "key": "cmd+n"},
+    {"do": "choose-folder", "path": "$files/scratch"},
+    {"do": "sleep", "secs": 3},
+    {"do": "click", "on": {"key": "composer-input"}},
+    {"do": "type", "text": "Run exactly this one Bash command in the foreground with the Bash tool's timeout set to 600000: sleep 400 && echo finished-sleeping . Then reply with one short line."},
+    {"do": "key", "key": "return"},
+    {"do": "allow-until", "until": {"all": [{"see": {"text": "finished", "in": {"key": "turn-*"}}}, {"gone": {"key": "run-*-working"}}]}, "within": 600, "snap_first": true, "expect": "The 400-second silent command finishes and the run ends done, not stalled"},
+    {"do": "assert", "that": {"gone": {"text": "stalled"}}, "expect": "Nothing says the run stalled"},
+    {"do": "snap", "name": "long-done", "expect": "The run after the long silent command"}
+  ]
+}
