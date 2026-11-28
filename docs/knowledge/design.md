@@ -1,6 +1,6 @@
 # Neko's design: House (2026-11-26)
 
-Neko's agents do the person's work; a cat is a named agent with standing rules, and a face means a cat (later a Cattain), so an
+Neko's agents do the person's work; a cat is a named agent with standing rules, and a face means a cat (later a cat), so an
 ordinary thread has no face: its turns have no head, and its requests and Needs you cards are led by a small dot. Warm paper on a warm window ground, large confident type, one identity colour.
 This is the app's one design: there is no look switch.
 
@@ -11,7 +11,7 @@ This is the app's one design: there is no look switch.
 | `themes/neko.json` | The colours (warm neutrals; the deep teal is the theme's `identity` ramp and role, `blue` is the kit's blue), the type steps (`type.<step>`), the scrim (`number.scrim`), radius 9.6, continuous corners, Figtree. |
 | `view.rs` | `theme()` (the theme file as it is), `raised` and `well` surfaces, `state_ink`. |
 | `faces.rs` | The drawn face per face id, its ground, the wash and the `NEKO_CAT_ART` override, given to rune-ui's `Portrait` (the tile, the working ring, the state dots). |
-| `sidebar.rs`, `new_thread_view.rs`, `turn.rs`, `cattain_view.rs`, `review_view.rs` | The sidebar (the floating card), New thread, a turn's pieces and the receipt, a Cattain's thread and pane. |
+| `sidebar.rs`, `new_thread_view.rs`, `turn.rs`, `cattain_view.rs`, `review_view.rs` | The sidebar (the floating card), New thread, a turn's pieces and the receipt, a cat's thread and pane. |
 
 ## Type scale (Figtree)
 
@@ -70,8 +70,8 @@ are `new-thread`, `-typed`, `-folder`, `-in-folder`, `-place-menu`, `-branch-men
 ## Turns, requests and cards
 
 A turn has no head: the words are the agent's, with no portrait, name or "done" row. A request is led by a small amber dot (red if
-destructive) and says "The agent asks" ("Kitten 1 asks" for a subagent); a Needs you card is led by the same dot (a plug for a
-plugin). A cat's portrait appears only where a Cattain is the subject: its own thread (band, turns, intro, Profile), a round's card, the Cattains, Settings ▸ Cattains and a crew chip. A task a cat was given shows
+destructive) and says "Claude asks" ("Kitten 1 asks" for a kitten); a Needs you card is led by the same dot (a plug for a
+plugin). A cat's portrait appears only where a cat is the subject: its own thread (band, turns, intro, Profile), a round's card, the cats, Settings ▸ Cats and a clowder chip. A task a cat was given shows
 the cat's name as quiet text in the band.
 
 ## Sidebar rhythm
@@ -82,11 +82,11 @@ One vertical rhythm for the whole sidebar, in steps of the theme's 4 point unit 
 | What | Value |
 | --- | --- |
 | A one-line row (New thread, Needs you, Briefing, Rounds, Add project…, Show more) | 36 (`metrics.row`) |
-| A two-line row (a thread, a cat in the Cattains) | 52 (a row and one step either side) |
-| A section or group header (Cattains, Threads, a project) | 32 (`control.sm`: its buttons are this high) |
+| A two-line row (a thread, a cat in Cats) | 52 (a row and one step either side) |
+| A section or group header (Cats, Threads, a project) | 32 (`control.sm`: its buttons are this high) |
 | Gap between any two stacked rows (a cat and its nested threads too), a header and its first row (the Threads header and its first project too), a list and Add project… | 2 (half a step) |
 | Gap between project groups | 12 (3 steps) |
-| Gap between sections (the nav, the Cattains when a cat is at work, Threads with Add project…) | 20 (5 steps) |
+| Gap between sections (the nav, the cats when a cat is at work, Threads with Add project…) | 20 (5 steps) |
 
 So a header sits 2 points over its own rows and 12 under the section above: it belongs to what is below it. Add project… is a row like the others, a row gap under the list. A section header is a label, not a row: it has no wash at rest, under
 the pointer or when pressed (only the keyboard's focus ring), because a wash on a full-width pill reads as the selected row. The
@@ -97,8 +97,8 @@ The sidebar is 256 points wide (`view::SIDEBAR`, fixed: a resizable split is an 
 
 ## Threads
 
-The section under the Cattains (`sidebar::threads_section`, `threads.md`). Header: "Threads", the same small semibold second-ink step as
-"Cattains", with View (three lines of different lengths) and New thread (+) as ghost buttons at its right. Under it one group per
+The section under the cats (`sidebar::threads_section`, `threads.md`). Header: "Threads", the same small semibold second-ink step as
+"cats", with View (three lines of different lengths) and New thread (+) as ghost buttons at its right. Under it one group per
 project: the project's name in the sm medium step in the second ink, a chevron, an amber count when something waits, and on hover
 or focus its New thread and its menu; the group's header is a label, so it takes no wash. The header "Threads" and a project's name
 differ in weight only, because a second weight of colour would add chrome: the owner asked for less.
@@ -106,11 +106,11 @@ differ in weight only, because a second weight of colour would add chrome: the o
 A thread's row is 52 points, two lines, in the sidebar's own row material (hover, focus ring only for the keys, the open thread the
 selected wash). It leads with the **status mark** (`status_mark.rs`): 12 points in a 16 point slot, an amber dot for Needs you, a red
 dot for Failed, a small turning ring in the identity teal for Working, nothing for Idle. No cat's portrait leads a row any more: a
-face means a Cattain. Line 1 is the title in the sm step (13/18; semibold while unread) with the row's whole width at rest: a 32
+face means a cat. Line 1 is the title in the sm step (13/18; semibold while unread) with the row's whole width at rest: a 32
 character title fits at 256 points (tested). Line 2 is the xs step (12/16): `Needs you: …` amber, `Failed: …` red, else the agent's
 last line in the second ink, and at its right, always, the age in tabular xs in a 28 point slot. No "Working" word: the ring says
 it. Under the pointer the thread's menu (three dots) lies over the title's right end on the row's own ground; it takes no width at
-rest. Where the row is not under its project (the one list, Pinned, a Cattain's crew) the project's name sits before the age in the
+rest. Where the row is not under its project (the one list, Pinned, a cat's clowder) the project's name sits before the age in the
 faint ink. The mark, the amber and the red are each taken toward their strong ink until they read against the panel (tested in both
 looks). Nothing in a row is a portrait, a card or a badge.
 
@@ -126,15 +126,15 @@ button and a dismiss cross; it comes in from the bottom edge (not under Reduce M
 with a warning icon and one line. Pictures: the scenes `threads-pinned`, `threads-settled`, `threads-settled-open`, `threads-archived`,
 `threads-pinned-menu`, `threads-toast-settled` and `thread-band-menu`.
 
-## The Cattains
+## The cats
 
-The sidebar's section for the cats at work, under the nav and above Threads (`sidebar::cattains`). Header: "Cattains", the small
+The sidebar's section for the cats at work, under the nav and above Threads (`sidebar::cattains`). Header: "Cats", the small
 semibold step in the second ink, a control high (32), no wash. A row is the 28 point portrait (ring while it works, amber dot when it
 needs the person), the cat's name (base, medium; semibold while its page is open, raised pebble) and one line in the xs step: the
 working task's title in the second ink, `needs you: Run a command` in amber, `working on 2` in the identity teal. A cat with several
 tasks at work nests them under it as the ordinary task rows, stepped in 12 points (narrower, so the pebble and the hit area step in
 too); they sit a row gap apart like every row. Napping cats are not listed and with none at work the section is absent: no header, no
-empty line, and Threads rises to a group gap under the nav. The word is the owner's: Cattains. A Cattain's nested threads are the ordinary thread rows (status mark, no portrait), stepped in
+empty line, and Threads rises to a group gap under the nav. The word is the owner's: cats. A cat's nested threads are the ordinary thread rows (status mark, no portrait), stepped in
 so their mark starts where the cat's name does (`sidebar::nest_indent`). **A thread of a cat's clowder is in exactly one row:**
 while it is nested under its cat it leaves its project's group and Pinned (`App::nested_crew`) and names its project on line 2, so
 one thread is one row and the open one is the one selected row (tested). The open cat and one made this session stay in the
@@ -155,19 +155,19 @@ yesterday 18:00") and the headline under it at the lg step in the second ink. Th
 headed at the base step with its count (amber for Needs you, the identity teal for Still working, faint otherwise):
 
 - **Needs you** is the Needs you card itself: raised, led by a small amber or red dot.
-- **Cattains** (after Needs you) is a well like the lists below it: a block per Cattain whose digest changed, led by its 24 point
-  face (the only faces on the page: a face means a Cattain), its name md semibold, "· wrote today 07:42" sm faint, and Open digest
+- **Cats** (after Needs you) is a well like the lists below it: a block per cat whose digest changed, led by its 24 point
+  face (the only faces on the page: a face means a cat), its name md semibold, "· wrote today 07:42" sm faint, and Open digest
   as a ghost button at the right. Under it, a small label at the xs step ("Needs you" in the warning ink, "New" in the second ink)
   over the digest's own lines at the base step, one per line and wrapped, never cut: the Needs you lines in the first ink, the New
-  lines in the second, so what waits on the person reads first. "and 1 more in its digest" in sm faint. A Cattain made by asking is
-  one row: its face, "New Cattain: yuzu (iOS work)" base medium, the time, Open thread; one that also wrote has "· New Cattain" in its
+  lines in the second, so what waits on the person reads first. "and 1 more in its digest" in sm faint. A cat made by asking is
+  one row: its face, "New cat: yuzu (iOS work)" base medium, the time, Open thread; one that also wrote has "· New cat" in its
   block's head instead.
 - **Finished** and **Rounds** and **Still working** are *wells* (the pressed-in surface), one per section, rows
   separated by a hairline: calmer than the cards, because nothing in them must be done. Every row is led by its thread's **status
   mark** (`status_mark.rs`: the red dot for a thread that could not finish and was not opened since, the working ring, nothing for
-  one at rest), centred in a 24 point lead, the width of a Cattain's face, so the words of every list on the page start at one edge;
-  a finished row's mark sits on its title's line. No row of a thread has a portrait or a cat's name; a crew thread's who line ends
-  "· miso's crew" in the faint ink. How it ended ("Finished", "Could not finish", "Stopped", "Interrupted") is the sm step in the second ink with the time in tabular
+  one at rest), centred in a 24 point lead, the width of a cat's face, so the words of every list on the page start at one edge;
+  a finished row's mark sits on its title's line. No row of a thread has a portrait or a cat's name; a clowder thread's who line ends
+  "· miso's clowder" in the faint ink. How it ended ("Finished", "Could not finish", "Stopped", "Interrupted") is the sm step in the second ink with the time in tabular
   figures; the title is md semibold; the sentence base in the second ink; the files, branch and "Undone" in sm. "Open thread" is a ghost
   button at the right of the who line on every row, so every row has the same way in; Review and Undo are secondary buttons on the
   row's last line, only when the run offers them. Red is only for "could not finish" and a round that turned itself off.
@@ -185,7 +185,7 @@ A plugin has no face: it is led by a plug (`icons::PLUGIN`, Neko's own, because 
 
 ## Kittens
 
-A kitten has a number and no face, so nothing in its look borrows a cat's colour. **The card** is the receipt's material (raised, lit from above in dark) with one row of 56 points per kitten and a hairline between rows, so three kittens are one card, not three. Line 1 is `Kitten 1` (semibold, first ink), its title (second ink, cut at the end), and at the right its mark and word; line 2 is "Shared folder" in the second ink and, quieter, the live last line in the third; Open is a small secondary button. Marks are the kit's neutral ones: the turning ring (second ink) for Working, a hollow ring for Queued, a tick for Done, red only for Failed, amber for a request or a question. The word is the state's only colour: the identity colour for Working, amber, red, else the second ink. **The still ring** is the working ring held still in the second ink: it is what Waiting looks like (the thread's portrait in the sidebar and the Cattains, the waiting line, a cat's list), because a thread that rests is not busy and must not turn. **The wake note** is a centred line in the xs step, second ink, with a hairline each side, the quietest thing in the conversation: it says why the thread is running again, and the report under it is one fold like a step's (closed, a hollow dot, "Report from Kitten 1"), opening to the summary as Markdown in the second ink, the files in mono, one a line, and the branch. **The waiting line** is the conversation's last line: the still ring, "Waiting on", and each name in the identity ink as a link (no button padding, so the sentence reads as one). **The kitten's own view** is the ordinary conversation with its head left out (no portrait, no cat name), a quiet line where the composer was, and Back and Stop as small buttons; its band is `Fix login / Kitten 1`, the thread's title a ghost button and the kitten in the heading's own weight. A request there and in Needs you is led by the number on the plugin tile's quiet ground (4.5:1), never a cat.
+A kitten has a number and no face, so nothing in its look borrows a cat's colour. **The card** is the receipt's material (raised, lit from above in dark) with one row of 56 points per kitten and a hairline between rows, so three kittens are one card, not three. Line 1 is `Kitten 1` (semibold, first ink), its title (second ink, cut at the end), and at the right its mark and word; line 2 is "Shared folder" in the second ink and, quieter, the live last line in the third; Open is a small secondary button. Marks are the kit's neutral ones: the turning ring (second ink) for Working, a hollow ring for Queued, a tick for Done, red only for Failed, amber for a request or a question. The word is the state's only colour: the identity colour for Working, amber, red, else the second ink. **The still ring** is the working ring held still in the second ink: it is what Waiting looks like (the thread's portrait in the sidebar and the cats, the waiting line, a cat's list), because a thread that rests is not busy and must not turn. **The wake note** is a centred line in the xs step, second ink, with a hairline each side, the quietest thing in the conversation: it says why the thread is running again, and the report under it is one fold like a step's (closed, a hollow dot, "Report from Kitten 1"), opening to the summary as Markdown in the second ink, the files in mono, one a line, and the branch. **The waiting line** is the conversation's last line: the still ring, "Waiting on", and each name in the identity ink as a link (no button padding, so the sentence reads as one). **The kitten's own view** is the ordinary conversation with its head left out (no portrait, no cat name), a quiet line where the composer was, and Back and Stop as small buttons; its band is `Fix login / Kitten 1`, the thread's title a ghost button and the kitten in the heading's own weight. A request there and in Needs you is led by the number on the plugin tile's quiet ground (4.5:1), never a cat.
 
 ## The composer while it works
 
@@ -226,7 +226,7 @@ Motion), an amber dot when it needs the person, a red dot when it could not go o
 until they reach 4.5:1 and 3:1 against the surface they sit on, so the amber dot is a little lighter on a light card than it was
 when Neko chose it by hand.
 
-A wash of a cat's ground (`faces::wash`; the cat page used it until S10, and `tests/contrast.rs` still holds it to its step, for when a Cattain needs it again). The ground is mixed into the page until the wash sits a fixed
+A wash of a cat's ground (`faces::wash`; the cat page used it until S10, and `tests/contrast.rs` still holds it to its step, for when a cat needs it again). The ground is mixed into the page until the wash sits a fixed
 step from the page (contrast 1.09:1 in light, 1.16:1 in dark), so the white cat's deep blue is no heavier than the grey cat's
 yellow (a fixed share of the ground made the cool grounds heavy).
 
@@ -268,14 +268,14 @@ tabs. Renders: `scripts/snap.sh` pictures `pane-overview*`, `review*`, `pane-cha
 ## The search palette (S9)
 
 The calmest way to get anywhere: one centred sheet in the floating material (rune-ui's Command), a bare field over a hairline, sections in
-the second ink (Recent or Threads, Kittens, Cattains, Projects, Actions), rows of one line with a lead (a thread's status mark in a 20 point
-square, a Cattain's face, an icon), the title in the first ink with its matched letters semibold, and at the right the project and age in
+the second ink (Recent or Threads, Kittens, Cats, Projects, Actions), rows of one line with a lead (a thread's status mark in a 20 point
+square, a cat's face, an icon), the title in the first ink with its matched letters semibold, and at the right the project and age in
 the faint ink (a long project name is cut at 16 characters so the title keeps the room). A row found by what was said has a second line
 of the words around the match, the match semibold. The highlighted row takes the selected wash. The footer names the four keys. The
 sheet's top never moves; rows come and go beneath it; while an answer is awaited the rows stay and the field spins. Renders:
 `scripts/snap.sh` pictures `search-*` (light, dark, 1200 by 800 and 760 by 560).
 
-## A Cattain (S10)
+## A cat (S10)
 
 Where a cat's character lives: its own thread. Everywhere else it is a small face or none.
 
@@ -286,43 +286,43 @@ Where a cat's character lives: its own thread. Everywhere else it is a small fac
 - **Its turns** are led by a 20 point portrait and its name (sm, semibold), on the reading edge, a block gap above the first block:
   the one place a face leads turns. An ordinary thread's turns have no head.
 - **The pane's Overview:** sections a 24 point gap apart, each with the small semibold heading in the second ink and its count; rows of
-  a control and a bit high with the status mark in a 16 point slot (crew) or an amber dot (needs you), a title in the sm step and a
-  quiet xs line, the age at the right. "Done (n)" folds finished crew. The files are chips in mono with their ages. New thread in its
-  crew is a secondary button; New round… is a ghost button.
+  a control and a bit high with the status mark in a 16 point slot (clowder) or an amber dot (needs you), a title in the sm step and a
+  quiet xs line, the age at the right. "Done (n)" folds finished clowder. The files are chips in mono with their ages. New thread in its
+  clowder is a secondary button; New round… is a ghost button.
 - **Digest** is Markdown in the reading style, headings one step down, under a quiet "Updated 12 min ago".
 - **Files:** the four files as one list (the file glyph, its name, what it is for in the second line, its age at the right); the chosen
-  one below with its name in mono semibold and Reveal; RULES.md and CREW.md in rune-ui's Textarea; NOTES.md and DIGEST.md in a well.
+  one below with its name in mono semibold and Reveal; RULES.md and CLOWDER.md in rune-ui's Textarea; NOTES.md and DIGEST.md in a well.
 - **Profile:** a 48 point portrait with its name (lg) and state, Rename… at the right; the eight faces in one row of 30 point swatches,
   its own ringed; Purpose; Project, Model and Access as pop-up chips in a column of labels 64 points wide; its plugins; Retire… alone at
   the end.
-- **Settings ▸ Cattains:** each Cattain on the slab, its 40 point portrait (dimmed when retired), name, purpose, state and crew count.
-- **A crew thread's band** has a quiet "miso's crew" with its 14 point face; New thread's crew chip has the same face and an ×.
+- **Settings ▸ Cats:** each cat on the slab, its 40 point portrait (dimmed when retired), name, purpose, state and clowder count.
+- **A clowder thread's band** has a quiet "miso's clowder" with its 14 point face; New thread's clowder chip has the same face and an ×.
 
 - **Made by asking (S11):** no portrait anywhere: the character lives in its own thread. In the thread that asked, the note is the
   conversation's between-turns line (xs, second ink, a hairline each side, as a kitten's wake) with Open as a small link before the right
-  hairline; it stands outside the run's fold, between the steps and the agent's words. The toast is the house toast ("Made yuzu", "A Cattain
-  for iOS work" under it, Undo, ×), above the composer. Settings' line adds "made in “…”" to the faint facts; "Agents may make Cattains" is
-  a switch with its help under New Cattain…. The refused step is an ordinary failed step whose error lists the house one per line.
+  hairline; it stands outside the run's fold, between the steps and the agent's words. The toast is the house toast ("Made yuzu", "A cat
+  for iOS work" under it, Undo, ×), above the composer. Settings' line adds "made in “…”" to the faint facts; "Agents may make cats" is
+  a switch with its help under New cat…. The refused step is an ordinary failed step whose error lists the house one per line.
   Renders: `cattain-made`, `cattain-made-toast`, `cattain-made-thread`, `cattain-made-settings`, `cattain-made-limit`.
 
-## A Cattain's crew (S12)
+## A cat's clowder (S12)
 
-Calm on purpose: a crew thread is the Cattain's news first, so the person sees only what is theirs and the digest.
+Calm on purpose: a clowder thread is the cat's news first, so the person sees only what is theirs and the digest.
 
-- **The sidebar:** the Cattain's row is as before (portrait in its state, its line), its crew threads at work nested under it stepped in
-  12 points when two or more work, and at the right the house's amber count pill (as on Needs you and a group) when anything of its crew
+- **The sidebar:** the cat's row is as before (portrait in its state, its line), its clowder threads at work nested under it stepped in
+  12 points when two or more work, and at the right the house's amber count pill (as on Needs you and a group) when anything of its clowder
   or itself waits on the person; the row's spoken description adds "1 waiting".
-- **A crew thread its Cattain started:** above the conversation, where a round's thread says its round, one quiet line: the Cattain's 14
+- **A clowder thread its cat started:** above the conversation, where a round's thread says its round, one quiet line: the cat's 14
   point face, "Started by miso" (sm, second ink) and Open miso as a small link, on the page's ground with a hairline under it. Its brief
-  and every later message of the Cattain's stand in the person's well at the right, so they read as messages, but each is led by the 14
+  and every later message of the cat's stand in the person's well at the right, so they read as messages, but each is led by the 14
   point face and "From miso" (xs, second ink) above the well: never read as the person's own words.
-- **In the Cattain's thread:** each crew wake is the conversation's between-turns line (xs, a hairline each side, as a kitten's wake),
+- **In the cat's thread:** each clowder wake is the conversation's between-turns line (xs, a hairline each side, as a kitten's wake),
   "Woken by Fix login · done" in the second ink, or "Fix login asks you" / "Fix login needs you" in amber, with Open as a small link;
   under it a fold (the hollow dot) with what it said, its question or what it waits for, and the files. The run that ended before the
-  Cattain rested says "Waiting on its crew (3)" on its line; the conversation ends on the still ring and "Waiting on its crew:" with each
-  title as a link (three named, then "and 2 more"). The composer says the Cattain waits on its crew and that a message wakes it; it has
+  cat rested says "Waiting on its clowder (3)" on its line; the conversation ends on the still ring and "Waiting on its clowder:" with each
+  title as a link (three named, then "and 2 more"). The composer says the cat waits on its clowder and that a message wakes it; it has
   Send, not Stop.
-- **The Digest tab** follows DIGEST.md as the Cattain rewrites it, with "Updated just now".
+- **The Digest tab** follows DIGEST.md as the cat rewrites it, with "Updated just now".
 
 Renders: `crew-at-work`, `crew-woken`, `crew-digest`, `crew-started-by`, `crew-sidebar` (`scripts/snap.sh`).
 
@@ -337,11 +337,11 @@ rows rune-ui's `SidebarItem` in the sidebar's own rhythm (36 point rows two poin
 glyph in the second ink) with a group's gap (12) after Permissions and after Rounds & wakes. The search field (the small control, a
 magnifier, a clear button once there is text) sits at the top of the list, its left edge on the band's title. While searching, a row
 gains a second line in the faint ink naming what matched (52 points, a two-line row). Neko draws three glyphs of its own for the list:
-a cat's head (Cattains), a paw (Kittens) and a drive (Storage); the rest are rune-ui's (gear, sparkle, shield, folder, bell, plug, ⌘)
+a cat's head (cats), a paw (Kittens) and a drive (Storage); the rest are rune-ui's (gear, sparkle, shield, folder, bell, plug, ⌘)
 and Neko's Rounds arrows.
 
 The page: its name in the xl step, then sections a 32 point gap apart, each a md semibold heading, an optional line on what it is for
-in the second ink, and its controls; facts under them in the small step and the faint ink. Cards (an agent CLI, a project, a Cattain)
+in the second ink, and its controls; facts under them in the small step and the faint ink. Cards (an agent CLI, a project, a cat)
 keep their slab. A found option is marked with the identity colour's quiet tint, spread 8 points past its edges, rounded, so the page
 does not move when the search changes. Renders: the `settings-*` scenes (`settings`, `-agents`, `-permissions`, `-ask`,
 `-full-access`, `-signed-out`, `-workspaces`, `-cats`, `-kittens`, `-briefing`, `-notifications*`, `-shortcuts`, `-storage`, `-undo`,

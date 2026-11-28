@@ -25,7 +25,7 @@ report). Each answers at once and tells the agent to end its turn.
 timers and 4 watches per thread, 32 watches in all. Each refusal says why in words the agent reads. Why 7 days for a watch and not a
 month: a local Mac sleeps and shuts down, and a watch nobody remembers should end by itself.
 
-**What the agent is told:** one paragraph after the subagents paragraph (`waits::PARAGRAPH`: do not wait inside a turn, set a timer or a
+**What the agent is told:** one paragraph after the kittens paragraph (`waits::PARAGRAPH`: do not wait inside a turn, set a timer or a
 watch, end the turn, tell the person in a line what you wait for), the tools' descriptions, and each answer ("Timer wait_… is set: Neko
 wakes you at 18:00 … end your turn now").
 
@@ -38,12 +38,12 @@ rules. The fake CLI asks for every MCP tool, so in tests Follow asks too. Full a
 ## Resting and waking
 
 - The thread's run ends; a thread with a timer or watch still waiting becomes **Waiting** (`subagents::ended`, through the same check as
-  kittens and crew). Its row reads "Waiting until 18:00", "Waiting on a file change", "Waiting on a check", or "Waiting until 18:00 or a
+  kittens and clowder). Its row reads "Napping until 18:00", "Watching files", "Watching a check", or "Napping until 18:00 or a
   file change"; the run's line and the conversation's last line say the same.
 - **On the scheduler's thread** (`neko-rounds`, `rounds.md`): each pass looks at what is due on the scheduler's clock (the debug clock
   moves it in tests): a timer whose time came, a watch whose `until` passed, a command watch whose next check is due. It sleeps until the
   soonest, never more than 5 minutes at a stretch, as for rounds; with no timer or watch it asks for no timer.
-- **A wake is a row in `wakes`** (`kind` `timer` or `watch`), written in the same transaction that settles a timer. The subagent hub
+- **A wake is a row in `wakes`** (`kind` `timer` or `watch`), written in the same transaction that settles a timer. The kitten hub
   delivers it as it delivers a kitten's report: at rest, a resumed run after the 2-second batch, with one `<neko-wake kind="timer"
   id="wait_…" at="18:00">` (its `<note>`); while the thread works, steered in. One wake run at a time per thread; at most 8 runs across
   Neko; held while the account's limit is reached or the Mac is too warm.
@@ -75,7 +75,7 @@ group is ended (`run-guard.md`).
 
 - **Stop watching** (the × on each line, `stop_waiting {task, wait}`) ends one. A thread that waited on nothing else is at rest (Done).
 - **Stop** on the thread ends every timer and watch with its run and kittens.
-- **Archive** a thread that rests only on its timers and watches: they stop and it is archived. (One still waiting on kittens or crew is
+- **Archive** a thread that rests only on its timers and watches: they stop and it is archived. (One still waiting on kittens or clowder is
   refused, as before.) Removing a thread removes them.
 - **Pause automatic work** (Rounds, and the same switch in Settings ▸ Rounds & wakes, which also says the limits above; the setting that was "Pause all rounds", `settings.rounds_paused`) holds rounds, timers and
   watches: a timer that comes due is **skipped** (`state = skipped`, `end_reason`, the event `wait_skipped`) and the thread says so, in
@@ -84,13 +84,13 @@ group is ended (`run-guard.md`).
 
 ## In the app
 
-- The sidebar row and the conversation's last line: "Waiting until 18:00" (the still ring).
+- The sidebar row and the conversation's last line: "Napping until 18:00" (the still ring).
 - **The activity bar:** a thread that rests on its timers and watches alone shows them as quiet lines above the composer, one each: a clock,
   an eye or a terminal mark, "Until 18:00" / "Watching build/deploy.log" / "Checking curl -fsI …", the note or how often, and its ×
   ("Stop the timer", "Stop watching"). Beside kittens or a long command they join the bar's summary ("1 kitten working · until 18:00")
   and its open list.
 - **Overview ▸ Waiting on:** the same lines, each with its ×.
-- The composer says "The agent is waiting until 18:00. Say something to wake it now".
+- The composer says "Claude is napping until 18:00. Say something to wake it now" (the cat's name in a cat's thread).
 - A standing round's message: see `rounds.md`.
 
 ## Tests
@@ -100,7 +100,7 @@ group is ended (`run-guard.md`).
 - `crates/neko-daemon/tests/waits.rs`, the real daemon and the fake CLI through Neko's real MCP hop: a timer rests the thread and wakes it
   once with `--resume` when the test clock moves (and not an hour early); a watched file wakes it and Stop watching ends the watch; a
   command watch wakes it when its check exits 0; it asks first under Ask; a timer due while paused starts nothing, is stored skipped and
-  the thread says so; a standing round posts into its Cattain's own thread and a round of nobody's starts a thread with no cat; the
+  the thread says so; a standing round posts into its cat's own thread and a round of nobody's starts a thread with no cat; the
   limits, and Stop ending them.
 - The app: `apps/neko/tests/waits.rs` and the scenes `waits-timer`, `waits-timer-overview`, `waits-watch`, `waits-woken`, `waits-paused`,
   `round-standing`, `round-new-standing`.

@@ -1,7 +1,7 @@
 # Search, ⌘K (S9, 2026-11-28)
 
 A calm way to get anywhere: ⌘K opens a palette that finds threads (by title and by anything said in them, including the thread's
-first words), kittens, Cattains, projects and actions. Protocol 18, store 14. The daemon answers for threads and kittens (they are the
+first words), kittens, cats, projects and actions. Protocol 18, store 14. The daemon answers for threads and kittens (they are the
 only things with words in the store); the app's own lists answer for the rest.
 
 ## What the person sees
@@ -11,12 +11,12 @@ only things with words in the store); the app's own lists answer for the rest.
 - **A centred sheet,** 600 points wide, rune-ui's Command in the floating material over a soft scrim; its top edge is fixed for a
   window size (`search_view::top`), so the field never moves while rows come and go.
 - **Nothing typed:** a **Recent** section (the six threads with the newest activity, put-away ones left out) and the **Actions**.
-- **Typed:** sections in this order, empty ones left out: **Threads, Kittens, Cattains, Projects, Actions**. At most 12 rows.
+- **Typed:** sections in this order, empty ones left out: **Threads, Kittens, Cats, Projects, Actions**. At most 12 rows.
   - A thread's row: its status mark (`status_mark::bare_mark`: amber dot, red dot, working ring, still ring), its title, and at the
     right its project (cut to 16 characters; none for No project) and its age. A thread that is put away says `settled · ` or
     `archived · ` first. A thread found by something said in it shows **the words around the match** on a second line.
   - A kitten's row is the same with its thread's name under the title ("Kitten 1 in Fix login").
-  - A Cattain: its face and name. A project: a folder and its name, "New thread" at the right. An action: its icon, its name and its
+  - A cat: its face and name. A project: a folder and its name, "New thread" at the right. An action: its icon, its name and its
     key. The letters that matched are semibold (Command's own fuzzy matching, in titles and in snippets).
 - **Keys:** ↑ ↓ move, Return opens, ⌘Return opens beside, Tab turns the text into a new thread, Escape closes; the footer says so.
   - Return on a thread opens it; on a message hit the conversation scrolls to that message once the transcript is there (a finished
@@ -24,7 +24,7 @@ only things with words in the store); the app's own lists answer for the rest.
     the top.
   - ⌘Return on a thread opens it with the right pane's Overview; on a kitten it opens it in the main view, where plain Return opens
     it as a tab of the pane beside its thread.
-  - Return on a Cattain opens its own thread (`cats.md`); on a project starts a New thread in it; on an action does it.
+  - Return on a cat opens its own thread (`cats.md`); on a project starts a New thread in it; on an action does it.
   - **Tab:** closes the palette, goes to New thread with what was typed as its words, **without** the filters, and chooses the
     project a `project:` filter names. The keyboard is in the composer.
 - **Loading:** the field shows a spinner while the daemon has not answered the text now in it, and the rows already there stay put
@@ -35,7 +35,7 @@ only things with words in the store); the app's own lists answer for the rest.
 
 Typed into the same field: `project:acme` (part of a project's name; `none` or `general` is No project), `status:working|needs`
 (`working`, `waiting`, `failed`, `needs`, `idle`, `settled`, `archived`, `pinned`; `|` or `,` means any of them), `cat:miso` (part of a
-Cattain's name: reaches threads made before cats went away and by rounds) and `since:2d` (activity within `30m`, `36h`, `2d`, `1w`).
+cat's name: reaches threads made before cats went away and by rounds) and `since:2d` (activity within `30m`, `36h`, `2d`, `1w`).
 Quotes make a phrase (`"redirect alone"`, in order), `project:"my app"` takes a name with a space. A filter with no value yet is
 dropped, never searched for as a word. Each bare word is a **prefix** ("log" finds "login") and **every word must be in the same
 title or the same message**. Case and accents do not matter. A filter alone lists the threads it keeps, newest activity first.
@@ -78,7 +78,7 @@ query to the spec's 50 ms, best of three (a development build's SQLite is built 
   else 12) and walks a reveal along; `take_found` keeps an answer only if it is for the request in flight, so a slow old answer never
   replaces a newer one. Opening resets everything, so a new palette never shows the last one's rows.
 - **Items are built in the view** (`CommandItem` is not `Send`). The daemon's rows carry the typed text as hidden keywords only when
-  Command could not match them itself (an accent, a filter); otherwise Command marks the letters in the title or the snippet. Cattains,
+  Command could not match them itself (an accent, a filter); otherwise Command marks the letters in the title or the snippet. cats,
   projects and actions are filtered by Command as the text is typed. Row keys are `thread:<id>`, `kitten:<id>`, `cattain:<id>`,
   `project:<id>`, `action:<name>` (`search::Row`).
 - **Actions:** New thread, Needs you, Briefing, Rounds, Toggle right pane (when a thread is open), Toggle sidebar, Pause or Resume all
@@ -104,5 +104,5 @@ the speed), `apps/neko/tests/search.rs` (the keys, the sections in order, a mess
 the menu item), QA `search-words`, `search-filters`, `search-new-thread` (`qa.md`). Scenes: `search-empty`, `-typing`, `-message`,
 `-actions`, `-filter`, `-problem`, `-none`, `-put-away`, `-loading`, `-first-moment`.
 
-Since protocol 21 a Cattain's own thread is never in the threads the daemon finds (`t.cattain = 0` in every query): it is found as
-its Cattain, which opens it.
+Since protocol 21 a cat's own thread is never in the threads the daemon finds (`t.cattain = 0` in every query): it is found as
+its cat, which opens it.

@@ -32,10 +32,10 @@ The Needs you list uses the same predicate (`needs::failure_of`), so a thread's 
   often as the words are written to disk (every 3 s).
 - `failure_line`: why the last run failed, while the thread is `Failed`.
 - `thread_status`: **Working** (a run is going, also while it waits on a request), **Waiting** (no run, and the thread waits on its
-  subagents, its crew, a timer or a watch: `subagents.md`, `cats.md`, `waits.md`), **Failed** (the last run failed and the person has not opened the thread since) or **Idle**. It is
+  kittens, its clowder, a timer or a watch: `subagents.md`, `cats.md`, `waits.md`), **Failed** (the last run failed and the person has not opened the thread since) or **Idle**. It is
   `thread::thread_status`, and the task's own `status` is `waiting` then.
 - `needs_you`: a flag beside the status, true for a request, a question, and a failure the person can act on, and (version 13) for a
-  request one of the thread's subagents has waiting: the thread's run has ended, so its own status cannot say it.
+  request one of the thread's kittens has waiting: the thread's run has ended, so its own status cannot say it.
 
 Migration 9 reads every existing task as read as of its last activity and fills `latest_line` from its newest agent words.
 
@@ -44,10 +44,10 @@ Migration 9 reads every existing task as read as of its last activity and fills 
 - **The status mark** (`status_mark.rs`), 12 points in a 16 point slot, in place of the cat's portrait: an amber dot for Needs you,
   a red dot for Failed, a small turning ring in the identity teal for Working (still under Reduce Motion), the same ring held still in the second ink for
   Waiting (the thread is not busy), nothing for Idle. A face
-  now means a Cattain. Colours are taken toward their strong ink until they reach 3:1 (dots) and 4.5:1 (ring) against the panel.
+  now means a cat. Colours are taken toward their strong ink until they reach 3:1 (dots) and 4.5:1 (ring) against the panel.
 - **Line 1:** the title (semibold while unread), and at the right the age (`now`, `2m`, `3h`, `Mon`, `Oct 3`) or **Working** in
   teal, only while the mark is the working ring: a thread that needs the person shows its age beside the amber dot, never "Working". Under the pointer the age gives way to a menu: Mark as unread (or read), Remove thread….
-- **Line 2**, the first that applies: `Needs you: <what>` in amber (a subagent's request reads `Needs you: Run a command · Kitten 1`);
+- **Line 2**, the first that applies: `Needs you: <what>` in amber (a kitten's request reads `Needs you: Run a command · Kitten 1`);
   `Failed: <why>` in red; what it waits on ("Waiting on Kitten 1", "2 kittens working", "1 kitten working, 1 waiting its turn", "2 draft kittens"; `App::thread_line`); the agent's latest line. A thread that
   has said nothing yet says what it is ("Not started", "Working…").
 - **Order inside a group:** threads that need the person first, then by last activity, newest first. A thread that works keeps the
@@ -58,7 +58,7 @@ Migration 9 reads every existing task as read as of its last activity and fills 
   right of line 2). The choice is kept in the prefs (`thread-grouping`). Show more appears after 8 rows in a group.
 - **With no thread at all** the section says "Threads you start appear here" and No project is not listed.
 
-Subagents are not threads: no row, no group. Not here yet (later slices): drag a row onto a Cattain. `u` for Mark as unread (and `a` for Archive) was left out: in a list that jumps to a typed name it would swallow the letter.
+Kittens are not threads: no row, no group. Not here yet (later slices): drag a row onto a cat. `u` for Mark as unread (and `a` for Archive) was left out: in a list that jumps to a typed name it would swallow the letter.
 
 ## New thread (protocol 14, store 11)
 
@@ -151,9 +151,9 @@ folds, menus, keys, toasts, order and rhythm). QA scenarios `settle-undo`, `auto
 Fixed at 256 points. A resizable split (drag the edge between 208 and 360) is an upstream ask to rune-ui, listed in
 `rune-ui-in-neko.md`.
 
-## A Cattain's thread and its crew (S10, protocol 21, store 17)
+## A cat's thread and its clowder (S10, protocol 21, store 17)
 
-A Cattain's own thread (`Task.cattain`) is not a row under Threads: the Cattain is listed by itself (`Task::listed`, `cats.md`), it
-is not in Search's threads, and it cannot be settled, archived or removed. A thread in a Cattain's crew (`Task::crew_of`: a round's,
-an older thread with a cat, or one started with `create_task {crew}`) is an ordinary row in its project; its band names the crew.
-New thread can start a thread in a crew (the crew chip, from the Cattain's Overview).
+A cat's own thread (`Task.cattain`) is not a row under Threads: the cat is listed by itself (`Task::listed`, `cats.md`), it
+is not in Search's threads, and it cannot be settled, archived or removed. A thread in a cat's clowder (`Task::crew_of`: a round's,
+an older thread with a cat, or one started with `create_task {crew}`) is an ordinary row in its project; its band names the clowder.
+New thread can start a thread in a clowder (the clowder chip, from the cat's Overview).

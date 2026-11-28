@@ -17,7 +17,7 @@ Claude Code. Codex is listed in Settings but not run yet.
 The events are Neko's own: `Started` (conversation id, model), `TextDelta`, `TextDone`, `ThinkingDelta`, `ThinkingDone`,
 `ToolStarted`, `ToolFinished`, `PermissionAsked` (with an `Action`: read, edit, command, network, other), `PermissionWithdrawn`,
 `Usage`, and `StepBegan` and `StepEnded` (a model call began or ended: how a steered message is known to be read), `Alive {quiet_ms}`
-(the CLI said something, any line at all, a subagent's nested ones too; `quiet_ms` is how long silence is healthy while a shell
+(the CLI said something, any line at all, a kitten's nested ones too; `quiet_ms` is how long silence is healthy while a shell
 command is open: the daemon's silence limit, `run-guard.md`), and `Finished` (done, stopped, interrupted by the person, or failed with
 a reason). The stream ends with exactly one `Finished`. Stop ends it within a second for a CLI that hears its interrupt, within about
 four seconds for one that hears nothing; `kill` within a second.
@@ -40,7 +40,7 @@ Detection runs `claude --version` and `claude auth status --json`. From the seco
 ```text
 claude -p --input-format stream-json --output-format stream-json --verbose --include-partial-messages --replay-user-messages
        --permission-prompt-tool stdio [--permission-mode default] [--settings <hook JSON>]
-       --mcp-config <Neko's own server and this run's plugins> [--strict-mcp-config] --append-system-prompt <the cat's block and the subagent paragraph> --system-prompt-snapshot off [--resume <session>]
+       --mcp-config <Neko's own server and this run's plugins> [--strict-mcp-config] --append-system-prompt <the cat's block and the kitten paragraph> --system-prompt-snapshot off [--resume <session>]
 ```
 
 - The task's cat reaches the agent as `--append-system-prompt`, one argument, on every run; `--system-prompt-snapshot off` makes a
@@ -54,7 +54,7 @@ claude -p --input-format stream-json --output-format stream-json --verbose --inc
 - **`--strict-mcp-config` is passed** unless Settings ▸ Plugins has "Also give runs my own Claude Code MCP servers" on (`Settings.own_mcp`,
   off by default). Without it the CLI also loads the MCP servers in the person's own settings (measured: about 25 servers, 480 tools),
   which slows every run and gives it tools Neko did not choose. This changes the plugin host's first choice (`plugins.md`).
-- Every run's system text (`--append-system-prompt`) is the cat's block, then the subagent paragraph, then, for a subagent, three lines
+- Every run's system text (`--append-system-prompt`) is the cat's block, then the kitten paragraph, then, for a kitten, three lines
   about itself (`subagents.md`): one argument, the same bytes on every run.
 - `NEKO_MCP_PORT` and `NEKO_MCP_SECRET` are in the CLI's environment on every run: how its `neko` server finds the daemon
   (`subagents.md`). Nothing secret is in argv or the config file.
@@ -72,7 +72,7 @@ claude -p --input-format stream-json --output-format stream-json --verbose --inc
   `--permission-mode default`. Neko never passes `--setting-sources`, so the person's own settings, hooks and MCP servers apply.
 - Neko first writes an `initialize` control request (as the Agent SDK does), then the person's words as a `user` message.
 - Words stream from `stream_event` deltas. A message whose deltas never came gives its words whole from the `assistant` event.
-- `tool_use` blocks start tool calls; `tool_result` blocks finish them. A subagent's own messages stay inside its call.
+- `tool_use` blocks start tool calls; `tool_result` blocks finish them. A kitten's own messages stay inside its call.
 - A shell `tool_result` with `is_error` whose text begins "Exit code N" ran and exited non-zero: the step finished, with its code.
   Only a tool that could not run (denied, an error, cut off) failed.
 - Thinking arrives with no words: an empty `thinking_delta`, a `signature_delta`, and the whole block with `"thinking": ""` and a
@@ -155,7 +155,7 @@ Measured on Claude Code 2.1.331 with `--replay-user-messages`, a steer sent at 4
 [14.4] result #1           '… meow'                          one result for both
 ```
 - A follow-up after a run is a new run with `--resume` and the conversation id the last run's CLI reported at its start. So is a wake: a thread that rests
-  while its subagents work is resumed with their reports as one user message (`subagents.md`). So is an answer: a kitten that asked
+  while its kittens work is resumed with their reports as one user message (`subagents.md`). So is an answer: a kitten that asked
   with `ask_parent` is resumed with its parent's words (`message_subagent`) as its next user message.
 - **A run that asked ends `asked`.** A run whose agent called `ask_parent` or `ask_person` carries the question (`Run.ask`) and ends
   `asked` whatever its last words are; without the tool, last words that end in a question mark still make it `asked`, as before. How a
@@ -231,7 +231,7 @@ timeout and a minute: `run-guard.md`, "Limits").
 `crates/neko-core/src/bin/neko-fake-claude.rs` speaks the same protocol from scripts picked by `[fake:NAME]` in the words: plain,
 long, thinking, tools, permission, destructive, outside, slow, spawn, spawn-stay, crash, limit (or usage-limit), no-session (exits before its start, "No conversation found with session ID: …", when resumed), signin, stall, hook-shell,
 work (`work:SECS[:step=MS][:deaf][:separate][:once]`: steps a quarter second apart; a user message that arrives meanwhile is folded into the running turn, as the real CLI does: read at the next step, echoed with `--replay-user-messages`, one result for both; with `separate` it waits and gets a turn and a result of its own; an `interrupt` control request ends the turn at once, `deaf` ignores it; `once` reads only the first message sent meanwhile and exits after its result with the rest unread), hook-twice, hook-read, hook-destructive, hook-no-verdict, delegate (the lines after it, played through the MCP servers `--mcp-config` named, really started: `mcp SERVER TOOL {json}`, `poll N`, `stay N`; steps may also be one line apart by ` ; `), woken (a message that begins `<neko-wake`; `NEKO_FAKE_ON_WAKE` plays another script for it instead), plugin-tool:SERVER:TOOL, real (empty thinking, words between tools, a long path, a check that
-exits 1), nested-task-6min (a `Task` call whose subagent says only lines of its own for six minutes), silent-bash (a shell command with a ten-minute `timeout` that prints nothing for six minutes), git-stuck (a hung `git commit` holding the index lock that hears neither an interrupt nor SIGTERM), and a resumed conversation. A minute in those scripts is `NEKO_FAKE_MINUTE_MS`. `NEKO_FAKE_RECORD` names a file it appends its arguments, the content of every `--mcp-config` file it was given (read at start, since the file goes with the run) every stdin line and, for `delegate`, every MCP tool call it made (`{"mcp_call": {server, tool, ms, error, text}}`) to. `plugin-tool:SERVER:TOOL` calls `mcp__SERVER__TOOL` through the permission route, or fails at once with "No such tool available" when the config gave no such server. Like Claude Code it reads `permissions.allow` from `$HOME/.claude/settings.json` and runs the `PreToolUse`
+exits 1), nested-task-6min (a `Task` call whose kitten says only lines of its own for six minutes), silent-bash (a shell command with a ten-minute `timeout` that prints nothing for six minutes), git-stuck (a hung `git commit` holding the index lock that hears neither an interrupt nor SIGTERM), and a resumed conversation. A minute in those scripts is `NEKO_FAKE_MINUTE_MS`. `NEKO_FAKE_RECORD` names a file it appends its arguments, the content of every `--mcp-config` file it was given (read at start, since the file goes with the run) every stdin line and, for `delegate`, every MCP tool call it made (`{"mcp_call": {server, tool, ms, error, text}}`) to. `plugin-tool:SERVER:TOOL` calls `mcp__SERVER__TOOL` through the permission route, or fails at once with "No such tool available" when the config gave no such server. Like Claude Code it reads `permissions.allow` from `$HOME/.claude/settings.json` and runs the `PreToolUse`
 hooks given with `--settings` as the documentation says. Tests give it a HOME of their own. No test runs the real CLI.
 
 ## Plugins on a real run: not sure yet

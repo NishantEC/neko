@@ -27,7 +27,7 @@ never asked anyone, and Neko's screen said "Ask before risky steps". Now each mo
   plainly. Neko still uses the same route; it just answers yes.
 
 Claude Code's own bookkeeping tools are left to Claude Code in every mode. It is an exact list (`stream::INTERNAL_TOOLS`): its to-do
-list, its own subagents (`Task`, `Agent` and their tools), a shell's output, `ToolSearch`, `EnterPlanMode` and reading MCP resources.
+list, its own kittens (`Task`, `Agent` and their tools), a shell's output, `ToolSearch`, `EnterPlanMode` and reading MCP resources.
 `Skill` and `SlashCommand` are not on it: their words tell the agent what to do, so each asks, and "Always" is that one skill or
 command (`tool:Skill review`). `AskUserQuestion` and `ExitPlanMode` put something to the person: they are `Action::Person` and ask
 ("Ask you a question", "Finish planning and start the work", with the question or the plan) until they get cards of their own.
@@ -109,7 +109,7 @@ serves), never by the `mcp__neko__` prefix: a server of the person's that is als
 tool does. They record work in Neko's state and start runs that ask like any other, so `stream::action` makes them
 `Action::Internal` and they go ahead in every mode (a `can_use_tool` for one is allowed at once; the hook says nothing). What they
 can start is bounded by Neko, not the model: a cat's clowder threads only in its own project and the ones its Profile lists under
-"May start work in" (`cats.md`), subagents only at the depth and counts in `subagents.md`. What a subagent then does is asked about like anything else. A parent's answer to a kitten's question
+"May start work in" (`cats.md`), kittens only at the depth and counts in `subagents.md`. What a kitten then does is asked about like anything else. A parent's answer to a kitten's question
 (`message_subagent`, `subagents.md` "Questions go up") is words, not a decision: it approves no step, and no tool of the agent's answers a
 request.
 
@@ -118,10 +118,10 @@ One is not internal: `watch_command` (`waits.md`) runs a command later, unattend
 apart from Bash's `command:<program>`). Full access lets it go ahead. Under "Follow Claude Code's own rules" the real CLI allows Neko's
 tools up front (`--allowedTools mcp__neko__*`), so it is not asked there.
 
-A **subagent never has more permission than its thread**: the mode is the one setting every run reads (as a run Neko starts by
+A **kitten never has more permission than its thread**: the mode is the one setting every run reads (as a run Neko starts by
 itself, above). Its "Always allow" answers are its thread's: the thread and all its kittens read the same answers, and an answer given
 on a kitten holds for the thread and every other kitten of it, never wider (another thread still asks). A kitten that works in its thread's own folder (placement shared) is read-only and asks before every shell command whatever was answered (`subagents.md`). Its requests are stored under
-its own task, answered in its view or in Needs you ("Subagent 1 asks", under its thread's title), and a stop of the thread expires
+its own task, answered in its view or in Needs you ("Kitten 1 asks", under its thread's title), and a stop of the thread expires
 them.
 
 ## A request

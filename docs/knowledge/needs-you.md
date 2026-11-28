@@ -31,9 +31,9 @@ same after a restart (tested). A notice written before version 6 has no kind; it
   differs.
 - Order: oldest first, grouped by workspace. The workspace whose item waited longest comes first.
 - Each item carries its task's cat and the cat's name (`cats.md`), empty strings for a thread with no cat (nearly every thread). The
-  card is led by a small amber or red dot and says "The agent asks", "The agent has a question", "The agent could not go on"
-  ("Kitten 1 asks" for a subagent's request; "Kitten 1 asks (via the agent)" and "Kitten 1.2 asks (via Kitten 1 and the agent)" for a
-  kitten's question the agent passed up, with "The agent did not answer it, so Neko passed it to you." under one Neko passed up; a
+  card is led by a small amber or red dot and says "Claude asks", "Claude has a question", "Claude could not go on"
+  ("Kitten 1 asks" for a kitten's request; "Kitten 1 asks (via Claude)" and "Kitten 1.2 asks (via Kitten 1 and Claude)" for a
+  kitten's question the agent passed up, with "Claude did not answer it, so Neko passed it to you." under one Neko passed up; a
   plug leads a plugin's). A rename of a cat pushes the list again.
 - An item's id is stable while it waits: `perm:<id>`, `question:<run id>`, `failure:<part id>`, `plugin:<plugin id>`.
 - A plugin's item (`Need::Plugin {ask}`) has no task, workspace or cat: its `task`, `workspace`, `cat` and `cat_name` are empty and its
@@ -97,23 +97,23 @@ the system.
 When each is posted:
 
 - An item the app has not seen before, while "When a task needs you" is on, unless Neko is in front and the person is in that task
-  or in the list. Title: the thread's title ("Fix login"; for a thread in a Cattain's crew "Fix login (miso's crew)"). Body: "Needs
-  you: " and what is asked, at most 140 characters. **No cat is named**, with one exception: a Cattain asking in its own thread (its
+  or in the list. Title: the thread's title ("Fix login"; for a thread in a cat's clowder "Fix login (miso's clowder)"). Body: "Needs
+  you: " and what is asked, at most 140 characters. **No cat is named**, with one exception: a cat asking in its own thread (its
   `ask_person`, a turn that ended asking, or its own request) is titled "miso asks", and what it asks is the whole body ("Merge
-  acme#12?", "Run a command: cargo test"), with the same reply field or answers. A kitten's request in a Cattain's thread stays the
-  thread's ("miso", "Needs you: Kitten 1 asks: …"). Why: a face and a name now mean a Cattain, and a Cattain tags the person only
+  acme#12?", "Run a command: cargo test"), with the same reply field or answers. A kitten's request in a cat's thread stays the
+  thread's ("miso", "Needs you: Kitten 1 asks: …"). Why: a face and a name now mean a cat, and a cat tags the person only
   for what is theirs (`cats.md`), so its name on a banner says who wants the person.
-  - A request: "Needs you: Run a command: cargo test" (a subagent's: "Needs you: Kitten 1 asks: …"), with Allow once (first), Always allow and Deny as actions. A destructive request has no
+  - A request: "Needs you: Run a command: cargo test" (a kitten's: "Needs you: Kitten 1 asks: …"), with Allow once (first), Always allow and Deny as actions. A destructive request has no
     actions: its notification only opens the task.
   - A question: "Needs you: " and the question, with a reply field ("Your answer", Send). A kitten's passed-up question: "Needs you:
-    Kitten 1 asks (via the agent): …". The row's second line says "Needs you: a question from Kitten 1".
+    Kitten 1 asks (via Claude): …". The row's second line says "Needs you: a question from Kitten 1".
   - A failure: "Failed: " and its words. No actions.
 - A run that finished done (status from working to done), while "When a task finishes" is on, unless Neko is in front on that task:
-  title the thread's title, body "Done" or "Done: " and the first line of the answer. Not for a crew thread whose Cattain hears it:
-  that news is the Cattain's, and it keeps it in its digest (`cats.md`, "The crew"); a crew thread nobody hears (its Cattain has not
-  run yet, or is retired) posts "Fix login (miso's crew)", "Done". **Never for a Cattain's own thread**: nothing of a Cattain's
-  notifies but its asking (a turn that starts crew threads ends Done for a moment before it is Waiting, and posted "miso", "Done"
-  before this). A crew thread's request, question or failure still posts as above. A subagent finishing, a wake and a timer never post.
+  title the thread's title, body "Done" or "Done: " and the first line of the answer. Not for a clowder thread whose cat hears it:
+  that news is the cat's, and it keeps it in its digest (`cats.md`, "The clowder"); a clowder thread nobody hears (its cat has not
+  run yet, or is retired) posts "Fix login (miso's clowder)", "Done". **Never for a cat's own thread**: nothing of a cat's
+  notifies but its asking (a turn that starts clowder threads ends Done for a moment before it is Waiting, and posted "miso", "Done"
+  before this). A clowder thread's request, question or failure still posts as above. A kitten finishing, a wake and a timer never post.
 - A stale action or reply: "That was already answered."
 
 Rules:
@@ -169,9 +169,9 @@ Phone push, quiet hours, dismissing an item without answering it, per-workspace 
 - `crates/neko-daemon/tests/needs.rs`: the list and its pushes, answering a request and a question once, a stale answer refused, a
   failure kept across a restart, a folder gone before the run.
 - `apps/neko/src/notify.rs`: which notifications each change posts, their actions, withdrawal, the front and other-task rule, the
-  switches, reading a click, the words ("miso asks" for a Cattain's own question and request only, "(miso's crew)" for a crew thread).
-- `apps/neko/tests/briefing.rs`: no Done for a Cattain's own turn; a crew thread finishing posts nothing while its Cattain hears it.
-- QA `notify-words`: a crew thread finishing posts nothing and miso's `ask_person` posts once, "miso asks" (`qa.md`).
+  switches, reading a click, the words ("miso asks" for a cat's own question and request only, "(miso's clowder)" for a clowder thread).
+- `apps/neko/tests/briefing.rs`: no Done for a cat's own turn; a clowder thread finishing posts nothing while its cat hears it.
+- QA `notify-words`: a clowder thread finishing posts nothing and miso's `ask_person` posts once, "miso asks" (`qa.md`).
 - `apps/neko/tests/needs_you.rs`: the list's keys and structure, the counts and the badge, the link, and the whole flow against a
   real daemon with the fake CLI, notifications recorded.
 - `crates/neko-protocol/tests/round_trip.rs` pins the shapes.

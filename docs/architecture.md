@@ -69,9 +69,9 @@ A round is a cat's standing work that starts by itself. One daemon thread (`neko
 when no round is on), makes each due time an ordinary task and starts it through the same path as a task the person makes, so the
 permission mode, the cat's rules, the run guard and Undo apply unchanged. See `docs/knowledge/rounds.md`.
 
-## Subagents
+## Kittens
 
-A thread can start numbered subagents through Neko's own MCP tool, end its turn and rest with no process; each subagent's report
+A thread can start numbered kittens through Neko's own MCP tool, end its turn and rest with no process; each kitten's report
 wakes it with `--resume`. Every run is handed `neko-daemon --mcp`, a stdio MCP server that forwards its tool calls to the daemon over
 loopback with a secret made for that run, and `--strict-mcp-config`. One daemon thread (`neko-subagents`) queues (3 per thread, 8
 runs across the daemon), batches wakes over 2 seconds and holds back while the account's limit is reached. See `docs/knowledge/subagents.md`.
@@ -79,7 +79,7 @@ runs across the daemon), batches wakes over 2 seconds and holds back while the a
 ## The Briefing
 
 What happened while the person was away is derived by the daemon from the records above, never written by a model and never stored apart from where the
-person last read it; it reads the digests the Cattains wrote (their DIGEST.md as the store last saw it). It is pushed like Needs you, and the rounds scheduler's thread also decides the morning notification, which
+person last read it; it reads the digests the cats wrote (their DIGEST.md as the store last saw it). It is pushed like Needs you, and the rounds scheduler's thread also decides the morning notification, which
 the app posts. See `docs/knowledge/briefing.md`.
 
 ## Plugins

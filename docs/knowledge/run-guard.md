@@ -47,8 +47,8 @@ A run may **work** four hours. Working time grows only while the run is not wait
 answer given the next morning does not count against it. The Mac's sleep does not count either (the monotonic clock stands still).
 
 A run that says nothing for five minutes is ended, except while it waits for the person. **Anything** on the CLI's stdout counts as
-saying something (`AgentEvent::Alive`, sent at most four times a second): a subagent's own lines inside a `Task` call, which make no
-event of their own, keep the run alive. While a shell command is open (at any depth, a subagent's too), silence is healthy for that
+saying something (`AgentEvent::Alive`, sent at most four times a second): a kitten's own lines inside a `Task` call, which make no
+event of their own, keep the run alive. While a shell command is open (at any depth, a kitten's too), silence is healthy for that
 command's own limit and a minute more: its `timeout` (two minutes when it gives none, ten at most) plus 60 s, so `cargo test` with a
 ten-minute timeout may be silent eleven minutes. A command sent to the background answers at once and gets nothing extra. The Mapper
 tracks the open calls (it alone sees the nested ones and the input), and `Mapper::quiet_ms` rides on each `Alive`.
@@ -87,13 +87,13 @@ changes; a file, so a script of any version reads a daemon of any version), and 
 waiting" and waits until none works. `scripts/install.sh` and `scripts/show.sh` wait so before they replace or quit Neko; `--now`
 skips the wait.
 
-## Subagents
+## Kittens
 
-Each subagent is its own run with its own guardian and its own process group, so nothing above changes. Stop on a thread stops the run
-it has and every subagent under it, at any depth (`subagents.md`): each one is stopped as above, so all of them are gone within a few
+Each kitten is its own run with its own guardian and its own process group, so nothing above changes. Stop on a thread stops the run
+it has and every kitten under it, at any depth (`subagents.md`): each one is stopped as above, so all of them are gone within a few
 seconds. A thread that rests (no run, only Waiting) has no process at all, which is the point of waking by `--resume`. The tests count
-the processes of the daemon's folder before and after a Stop of two working subagents and require none (`crates/neko-daemon/tests/subagents.rs`,
-and the rig's own end check in the four subagent scenarios). Neko's own MCP server (`neko-daemon --mcp`) is a child of the CLI, so it is in
+the processes of the daemon's folder before and after a Stop of two working kittens and require none (`crates/neko-daemon/tests/subagents.rs`,
+and the rig's own end check in the four kitten scenarios). Neko's own MCP server (`neko-daemon --mcp`) is a child of the CLI, so it is in
 the CLI's tree and dies with it.
 
 ## A watch's checks
@@ -102,8 +102,8 @@ A command watch (`waits.md`) runs its check outside any run: `/bin/sh -c` in the
 one at a time per watch. It is given a minute, then its whole group is ended; when it ends by itself its group is ended too, so nothing it
 started is left. At the daemon's stop every running check's group is ended. A files watch starts no process (FSEvents).
 
-The limits that keep a thread from starting too much: 3 subagents of a thread running, 8 runs across the daemon, 24 unfinished per
-thread, depth 3. The four hours of work and five minutes of silence above apply to each subagent's run on its own.
+The limits that keep a thread from starting too much: 3 kittens of a thread running, 8 runs across the daemon, 24 unfinished per
+thread, depth 3. The four hours of work and five minutes of silence above apply to each kitten's run on its own.
 
 ## Tests
 
@@ -118,7 +118,7 @@ deadlines; no fixed sleeps but the ones a test is about.
 
 ## On the real CLI: not sure yet
 
-- That Claude Code prints nothing at all while a foreground `Bash` runs (Neko assumes silence and allows it), and that a subagent's
+- That Claude Code prints nothing at all while a foreground `Bash` runs (Neko assumes silence and allows it), and that a kitten's
   lines carry `parent_tool_use_id` in `-p` stream-json.
 - How quickly Claude Code ends its turn on the interrupt while a tool runs or a hook waits, and whether SIGTERM lets it save its
   transcript (a resumed run after a forced stop resumes cleanly: `runtimes.md`, item 12).

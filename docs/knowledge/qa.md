@@ -16,6 +16,8 @@ scripts/qa/fixture.py STREAM NAME             a real run's stream, cleaned, as a
 NEKO_QA_DROP_SEND=1 scripts/qa/run.sh NAME    the rig's own test: every send is dropped, so its fate check must fail
 ```
 
+The words check, `apps/neko/tests/words.rs`, is a test and not a scenario: it fails when any scene's visible or accessible text says Cattain, captain, crew, subagent, or a raw `task_…` id.
+
 Set `NEKO_TARGET` to your own build cache. Results go to `$NEKO_QA_OUT` (default `/tmp/neko-qa`)
 `/<UTC time>-<scenario>[-window][-real]/`: `video.mp4`, `steps/NN-name.png`, `tree/NN-name.json`, `log.txt` (driver, daemon,
 app, ffmpeg; home shown as `~`), `result.json` and `report.md`. The scripts refuse an output folder inside the repository. Each
@@ -136,13 +138,13 @@ daemon started with that variable; a release daemon refuses it (`rounds.md`).
 `briefing` makes a round (every day, a minute from now, so the daemon is started with `TZ=UTC` and the step's words say `{{utc+1}}`, the UTC time N minutes from now), a task that finishes and one that waits on a request (ask mode), waits for the round to start by itself, opens the Briefing (⌘4) and checks its sections and the first sentence of each answer, answers the request from the page, marks it read with ⌘↩, checks "You're caught up" and that New thread's Briefing line is gone, then finishes a new task and checks the line comes back. `briefing-morning` sets the morning time three hours ahead in Settings ▸ Briefing, moves the scheduler's clock past it (`clock`) and checks one notification, "Your briefing: 1 finished, 1 needs you", in the notification log, none more when the clock moves on the same day, and the same counts on the page. Headless runs have no system to post to: the driver gives the app a poster that writes to the run's `notify.jsonl` in the form the window runs' log has, so `notified`, `withdrawn` and `posts` (`{max, titled}`: only the posts whose title starts so) are checked the same way in both.
 
 `briefing-digest` (S14, headless, 1300 × 860): miso and mochi each write their DIGEST.md in their own threads (the fake CLI's `write`
-step; `\n` in its text is a new line); the Briefing's Cattains section has both blocks, each led by its face, quotes miso's Needs you
-and New lines, leaves mochi's "Nothing." out, and has no finished row for either Cattain's turn. After Mark as read only miso writes
+step; `\n` in its text is a new line); the Briefing's cats section has both blocks, each led by its face, quotes miso's Needs you
+and New lines, leaves mochi's "Nothing." out, and has no finished row for either cat's turn. After Mark as read only miso writes
 again: the Briefing shows miso's block alone, with its new lines, and nothing of mochi's.
 
-`notify-words` (S14, headless, with `NEKO_FAKE_ON_CREW` set to an `ask_person` step): miso starts one crew thread, which finishes; miso
+`notify-words` (S14, headless, with `NEKO_FAKE_ON_CREW` set to an `ask_person` step): miso starts one clowder thread, which finishes; miso
 hears it, rewrites its digest and tags the person. The notification log has exactly one post, "miso asks" with "Merge acme#12?" and a
-reply field, and none titled "Fix login": a crew thread finishing posts nothing, and miso's own turns post no Done.
+reply field, and none titled "Fix login": a clowder thread finishing posts nothing, and miso's own turns post no Done.
 
 ## The sidebar scenarios
 
@@ -190,7 +192,7 @@ All four start the daemon with `NEKO_FAKE_RECORD` and use the fake CLI's `[fake:
 
 `subagents-own-copy`: in a git project the thread starts two kittens with `placement: own_copy`; each card reads "Own copy · branch neko/…"; both write a file and commit, the thread is woken, merges both branches (the fake runs `NEKO_FAKE_WAKE_SH`, a squash merge for each branch a report names) and ends. Both branches and both copies exist, each branch has its own file, the merge is the thread's own run's change ("Changed 2 files"), the person's checkout is untouched (`git_same`), and Undo on the thread's run leaves every kitten branch's commit and both copies alone. `subagents-stacked`: Kitten 2 `after` 1, both in a copy of their own, Kitten 1 busy a few seconds; Kitten 2's card says Queued and "After Kitten 1" while Kitten 1 works, then it runs from Kitten 1's branch (it is a descendant, it holds `a.txt`). `subagents-drafts`: a draft's card has its prompt, Start and Discard and the thread does not wait; the prompt is replaced (click in the box, ⌘A, type), Start runs it, and the record shows the kitten read the edited words and never the original. `subagents-limits`: five kittens; three Working and two Queued, the row and the activity bar say "3 kittens working, 2 waiting their turn", then all five run and report. `subagents-depth`: three levels (1, 1.1, 1.1.1) nest in Overview; the record of what each run was offered (`tools LABEL` steps) shows `start_subagent` at depths 0 to 2 and not at 3, where the attempt fails with "No such tool available". The fake CLI's new steps (`write`, `sh`, `tools LABEL`, the `steps` tag, `NEKO_FAKE_WAKE_SH`) are in its header. Fake daemons in the rig start with `NEKO_HEAT=ok`.
 
-`question-answered-by-parent`: Kitten 1 asks its parent with `ask_parent`; the thread is woken ("Kitten 1 has a question"), the fake parent answers with `message_subagent` (`NEKO_FAKE_ON_QUESTION=1=answer:…`), "The agent answered Kitten 1" shows, the kitten resumes and reports, the thread never needs the person; the record has one `kind="question"` wake and the kitten read the answer once. `question-to-person`: the fake parent passes the question up (`1=up`, `ask_person` naming the kitten); the thread needs the person and ends on "Kitten 1 asks (via the agent)", the card says "Asks you (via the agent): …", Needs you leads with the same words; the answer typed in Needs you resumes the thread, which passes it down, and the kitten reads it. `subagent-request`: asking before risky steps, Kitten 1's command goes straight to Needs you as "Kitten 1 asks" in the thread's title; the thread's tools (`tools d0`) hold nothing that answers a request; Allow once there lets the kitten go on and its report wakes the thread. The fake's `NEKO_FAKE_ON_QUESTION` is in its header.
+`question-answered-by-parent`: Kitten 1 asks its parent with `ask_parent`; the thread is woken ("Kitten 1 has a question"), the fake parent answers with `message_subagent` (`NEKO_FAKE_ON_QUESTION=1=answer:…`), "Claude answered Kitten 1" shows, the kitten resumes and reports, the thread never needs the person; the record has one `kind="question"` wake and the kitten read the answer once. `question-to-person`: the fake parent passes the question up (`1=up`, `ask_person` naming the kitten); the thread needs the person and ends on "Kitten 1 asks (via Claude)", the card says "Asks you (via Claude): …", Needs you leads with the same words; the answer typed in Needs you resumes the thread, which passes it down, and the kitten reads it. `subagent-request`: asking before risky steps, Kitten 1's command goes straight to Needs you as "Kitten 1 asks" in the thread's title; the thread's tools (`tools d0`) hold nothing that answers a request; Allow once there lets the kitten go on and its report wakes the thread. The fake's `NEKO_FAKE_ON_QUESTION` is in its header.
 
 `subagents-poll`: one kitten that runs until stopped, then twenty calls of the `subagents` tool. The record has twenty MCP calls, each under a second, so the tool never blocks; the thread ends its turn at once and waits; Stop ends it.
 
@@ -226,7 +228,7 @@ frame has heard the daemon, which is the folder race (`threads.md`).
 folder-race step: Add folder… and Return at once must start the thread in the new project, not in No project. `new-thread-background`:
 ⌥⌘Return twice; the screen stays, the box is empty with the keyboard in it, "Started <title>" shows, and both threads run.
 `new-thread-in-folder`: a git project shows the chips; In the folder makes no worktree and no `neko/` branch and leaves the checkout
-unchanged. `no-cat`: a thread's recorded arguments have no `<neko-cat>` block (the subagent paragraph is still appended, so the
+unchanged. `no-cat`: a thread's recorded arguments have no `<neko-cat>` block (the kitten paragraph is still appended, so the
 check is "no neko-cat", not "no `--append-system-prompt`").
 
 Changed to the new truth: `cats.json` is cut to the cats' own lifecycle (rules saved, New cat…, Retire asks, Bring back);
@@ -263,19 +265,19 @@ Headless, the daemon started with `NEKO_DEBUG_CLOCK=1`, `NEKO_FAKE_RECORD` and `
 (two processes can write one line of the record each at nearly the same moment), and the wake run is waited for by its answer ("I read
 1"), not by its note, which appears when the run begins, before its process writes anything.
 
-`timer-wake`: `wake_me` after 2 hours; the row and the waiting line say "Waiting until …", one quiet line with Stop the timer stands above
+`timer-wake`: `wake_me` after 2 hours; the row and the waiting line say "Napping until …", one quiet line with Stop the timer stands above
 the composer; an hour on nothing runs; 121 minutes on the thread is woken once (one `--resume`, one `<neko-wake kind="timer">` with its
 note) and "Woken by its timer" stands before the run. `watch-file`: `watch_files` on `build.log`; a `run` step touches the file in the
 thread's folder (read from the store) after the agent's own run; one wake (`kind="watch"`), "Woken by a change to build.log", and the
 thread rests on the watch again; Stop watching ends it, a second change wakes nothing and the store says `stopped`. `pause-automatic`:
 a timer for 30 minutes on, Pause automatic work on the Rounds page (the band names rounds, timers and watches), the clock past it: no run,
 the store has it `skipped` with `wait_skipped`, the thread says "Not woken at …: automatic work was paused.", and resuming starts nothing.
-`round-standing`: the New round panel starts with No Cattain; choosing miso offers Post in miso's own thread, which hides the project; the
+`round-standing`: the New round panel starts with No cat; choosing miso offers Post in miso's own thread, which hides the project; the
 card says "miso · in its own thread"; Run now and Open miso's thread show the words "From the round Morning check" and miso's run reading
 them in a `<neko-wake kind="round">`; no thread of the round's own is made.
 
 Changed to the new truth: `rounds-due` and the other round scenarios choose mochi in the cat picker as before (the panel now starts on No
-Cattain, which they never relied on).
+cat, which they never relied on).
 
 ## How it drives and records
 
@@ -429,79 +431,79 @@ status:needs` keep what they say, and `status:sleepy` says it is not a status. `
 Return starts the thread and it runs in acme-api. Not checked by the rig: the scroll to a found message in a long conversation (a thread
 the fake makes is one screen; `apps/neko/tests/search.rs` checks that the reveal is asked for and waits for the transcript).
 
-## The Cattain scenarios (S10)
+## The cat scenarios (S10)
 
 Headless, 1300 × 860 so the pane is docked and open, with `NEKO_FAKE_RECORD` (the fake CLI records its arguments, the folder it started in
 and stdin).
 
-`cattain-thread`: Settings ▸ Cattains opens miso's own thread, which opens on who it is and is not a row under Threads. RULES.md is written
+`cattain-thread`: Settings ▸ Cats opens miso's own thread, which opens on who it is and is not a row under Threads. RULES.md is written
 in the Files tab (from the Overview's file chip) and saved, and is on disk in `$data/cattains/cat_miso/`. A message to miso
-(`[fake:cattain-notes]`, which writes NOTES.md and DIGEST.md) runs in miso's folder, its system text holds RULES.md in a `<neko-cattain>`
+(`[fake:cattain-notes]`, which writes NOTES.md and DIGEST.md) runs in miso's folder, its system text holds RULES.md in a `<neko-cat>`
 block, its turn is led by miso's face, and the Digest tab shows what it wrote.
 
-`cattain-files`: mochi's RULES.md and CREW.md are saved; New thread in mochi's crew (Overview) opens New thread with the crew chip; the
-thread's band says "In mochi's crew"; its system text holds CREW.md in a `<neko-crew>` block and nothing of RULES.md; its turns have no face.
+`cattain-files`: mochi's RULES.md and CLOWDER.md are saved; New thread in mochi's clowder (Overview) opens New thread with the clowder chip; the
+thread's band says "In mochi's clowder"; its system text holds CLOWDER.md in a `<neko-clowder>` block and nothing of RULES.md; its turns have no face.
 
-`cattain-migrate`: the app quits and the daemon stops; `run` replaces the store with one as Neko left it before Cattains (`$daemon --data-dir
+`cattain-migrate`: the app quits and the daemon stops; `run` replaces the store with one as Neko left it before cats (`$daemon --data-dir
 $data --make-store-at 16`, a debug-only flag that makes the store migrated no further and stops; then three cats with rules and two old
-threads written with `/usr/bin/sqlite3`); both start again. The old threads are untouched and no thread was made for a Cattain nobody
-opened; mochi's RULES.md and CREW.md hold its old rules, miso's RULES.md is on disk and keeps its previous version in the store; Settings ▸
-Cattains lists all three; the old thread that had mochi is in mochi's crew. A scenario names the daemon as `$daemon`.
+threads written with `/usr/bin/sqlite3`); both start again. The old threads are untouched and no thread was made for a cat nobody
+opened; mochi's RULES.md and CLOWDER.md hold its old rules, miso's RULES.md is on disk and keeps its previous version in the store; Settings ▸
+cats lists all three; the old thread that had mochi is in mochi's clowder. A scenario names the daemon as `$daemon`.
 
-Changed to the new truth: `cats` makes and retires Cattains in Settings ▸ Cattains and the Profile, and writes RULES.md in the Files tab;
-`cat-rules-cannot-skip-checks` writes miso's CREW.md (a round's thread is in miso's crew); `no-cat` saves miso's files with
-`save_cattain_file` and checks no Cattain's block reaches a thread with no cat.
+Changed to the new truth: `cats` makes and retires cats in Settings ▸ Cats and the Profile, and writes RULES.md in the Files tab;
+`cat-rules-cannot-skip-checks` writes miso's CLOWDER.md (a round's thread is in miso's clowder); `no-cat` saves miso's files with
+`save_cattain_file` and checks no cat's block reaches a thread with no cat.
 
-## A Cattain runs its crew (S12)
+## A cat runs its clowder (S12)
 
-Headless, 1300 × 860, with `NEKO_FAKE_RECORD` and a short crew batch (`NEKO_CREW_BATCH_MS`). The fake CLI's `[fake:mcp]` script calls
-`start_crew_thread` and `message_crew` through Neko's real MCP server; a fake woken with `<neko-wake kind="crew">` calls `crew` and
+Headless, 1300 × 860, with `NEKO_FAKE_RECORD` and a short clowder batch (`NEKO_CREW_BATCH_MS`). The fake CLI's `[fake:mcp]` script calls
+`start_crew_thread` and `message_crew` through Neko's real MCP server; a fake woken with `<neko-wake kind="clowder">` calls `crew` and
 rewrites DIGEST.md and NOTES.md in its folder (the record keeps `{"digest": …}`).
 
-`crew-three`: in miso's own thread the person asks for three flaky tests, one thread each; the fake starts three crew threads
+`crew-three`: in miso's own thread the person asks for three flaky tests, one thread each; the fake starts three clowder threads
 (`[fake:work:6]` to `:8`). Three rows nest under miso in the sidebar (`cattain-thread-*`), three list in its Overview, and miso's thread
-ends on "Waiting on its crew"; the store has three tasks with `started_by = 'cat_miso'`. As they end, three "Woken by Fix test …" notes
-appear, DIGEST.md says "Fix test three: done", the record has at most two crew wake messages, and the Digest tab shows the digest with its
+ends on "Waiting on its clowder"; the store has three tasks with `started_by = 'cat_miso'`. As they end, three "Woken by Fix test …" notes
+appear, DIGEST.md says "Fix test three: done", the record has at most two clowder wake messages, and the Digest tab shows the digest with its
 age.
 
-`crew-needs-you`: in "Ask before risky steps" miso starts two crew threads, the second `[fake:hook-shell]`; miso's script stays in its turn
+`crew-needs-you`: in "Ask before risky steps" miso starts two clowder threads, the second `[fake:hook-shell]`; miso's script stays in its turn
 (`stay 8`) so the request's news is steered into it. miso's sidebar row carries the amber count 1 (`cat-cat_miso-count`), its Overview has
-Needs you above Crew, the note "Run the tests needs you" appears, the record has exactly one `needs_you` crew wake and the permission is
-still pending; the person's Allow once in Needs you lets the crew thread finish, the count goes, and miso hears that turn end too.
+Needs you above Clowder, the note "Run the tests needs you" appears, the record has exactly one `needs_you` clowder wake and the permission is
+still pending; the person's Allow once in Needs you lets the clowder thread finish, the count goes, and miso hears that turn end too.
 
-`crew-merge-only-when-asked`: miso starts one crew thread, which ends; miso is woken and rewrites its digest, and the record has no
+`crew-merge-only-when-asked`: miso starts one clowder thread, which ends; miso is woken and rewrites its digest, and the record has no
 `<neko-from>` message yet. The person writes "Merge it" in miso's thread and the fake passes it on with `message_crew` (by the thread's
-title); by the record's order miso's `<neko-from>` words reach the crew thread only after the person's message. The crew thread shows
+title); by the record's order miso's `<neko-from>` words reach the clowder thread only after the person's message. The clowder thread shows
 "Started by miso" and both miso's brief and miso's message led by "From miso".
 
-## Making a Cattain by asking (S11)
+## Making a cat by asking (S11)
 
 Headless, 1300 × 860, with `NEKO_FAKE_RECORD`. The fake CLI's `[fake:mcp]` script calls `list_cattains` and `make_cattain` through Neko's
 real MCP server, as it does the kitten tools; the record holds each call's answer (`mcp_call`, with `error`).
 
-`make-cattain`: the person asks a new thread for a Cattain for the iOS work. The note "Made a Cattain: yuzu · iOS work" (a `note`) with Open
-and the toast "Made yuzu" (a `status`) with Undo appear; the record has "3 of at most 16 Cattains are at work" and "Made a Cattain: yuzu (iOS
+`make-cattain`: the person asks a new thread for a cat for the iOS work. The note "Made a cat: yuzu · iOS work" (a `note`) with Open
+and the toast "Made yuzu" (a `status`) with Undo appear; the record has "3 of at most 16 cats are at work" and "Made a cat: yuzu (iOS
 work)"; exactly one RULES.md under `$data/cattains/` holds the seeded line. Open (`cattain-made-*-open`) opens yuzu's own thread on who it is
-(its name in the band, "iOS work" as the band's purpose, the intro). Settings ▸ Cattains shows "made in" on yuzu's line and "Agents may make
-Cattains".
+(its name in the band, "iOS work" as the band's purpose, the intro). Settings ▸ Cats shows "made in" on yuzu's line and "Agents may make
+cats".
 
 `make-cattain-undo`: the toast's Undo retires yuzu: the note reads "… · retired", the toast is gone, the store has yuzu retired
-(`/usr/bin/sqlite3`), and Settings ▸ Cattains offers Bring back.
+(`/usr/bin/sqlite3`), and Settings ▸ Cats offers Bring back.
 
 `make-cattain-limit`: thirteen `create_cat` requests (the `daemon` step) make sixteen at work. The agent's `make_cattain` is refused: the
-step reads "Could not make a Cattain · iOS work" once the fold is open, there is no note and no toast, the record has the error with "at
-most 16 Cattains at work, and 16 are", and the store still has sixteen active.
+step reads "Could not make a cat · iOS work" once the fold is open, there is no note and no toast, the record has the error with "at
+most 16 cats at work, and 16 are", and the store still has sixteen active.
 
 ## The Settings scenarios (S16)
 
 Headless, against the real daemon. Settings' page rows are options of the listbox keyed `settings-page`, so a step can choose a page by
-its key (`settings-page-permissions`) or by name inside the list (`"name": "Cattains", "in": {"key": "settings-page"}`, which the
-Cattain scenarios already used and still do). The chosen row is `"selected": true`.
+its key (`settings-page-permissions`) or by name inside the list (`"name": "Cats", "in": {"key": "settings-page"}`, which the
+cat scenarios already used and still do). The chosen row is `"selected": true`.
 
 `settings-search`: ⌘, opens Settings on General with eleven pages. Typing "undo" in the search field leaves two pages (Storage, and
 Shortcuts for ⌘Z), shows Storage with its row selected, says "Undo history" on its row and marks it on the page (`settings-undo-found`).
 Two more letters say `No results for “undozz”` and keep Storage; Escape empties the field and the eleven come back; "miso" shows the
-Cattains page with miso's card marked. `settings-deeplink`: Settings is left on General, a plugin folder is added and waits in Needs you;
+cats page with miso's card marked. `settings-deeplink`: Settings is left on General, a plugin folder is added and waits in Needs you;
 Open in Settings on its card opens Settings on Plugins (its row selected) with the plugin's card and the keyboard on its Approve.
 
 Changed to the new truth (Settings now opens on General, not on the page that had the permission modes): `ask-mode`, `briefing`,

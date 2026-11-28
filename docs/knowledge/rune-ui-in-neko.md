@@ -128,12 +128,12 @@ itself (`sidebar::face_row`, `thread_row`). S3 did not move them: the swap is a 
 slice was changing in the same days, and the rows are pinned by `tests/sidebar_rhythm.rs`, so it is done alone, with the old and new renders side by
 side, not inside the pane's slice.
 
-- **The Cattains' and threads' two-line rows** (`sidebar::face_row`, `thread_row`): `SidebarItem::subtitle` is plain words in one ink. Neko's second line is
+- **The cats' and threads' two-line rows** (`sidebar::face_row`, `thread_row`): `SidebarItem::subtitle` is plain words in one ink. Neko's second line is
   parts in their own inks (the state word in its colour, the round's mark before it). Ask: `SidebarItem::subtitle_el(El)`.
 - **A resizable split** (the sidebar's edge): the sidebar is fixed at 256 points because rune-ui has no component that drags an edge
   between two regions with a minimum and a maximum (208 and 360 for the sidebar). Ask: `Split` with `min`, `max`, a saved width and a
   keyboard way to move it. Neko will take it the day it lands.
-- **A thread's row** (`sidebar::thread_row`, `row_frame`) is the same ask as the Cattains' rows (`subtitle_el`), plus a trailing slot
+- **A thread's row** (`sidebar::thread_row`, `row_frame`) is the same ask as the cats' rows (`subtitle_el`), plus a trailing slot
   that swaps its content under the pointer (the age gives way to a menu).
 - **The run receipt** (`turn::receipt`): `Receipt` draws the failed sentence in the plain ink (Neko's is red: "miso could not
   finish", and muted once undone), has no branch glyph, puts the note above the files, and cannot say "and N more" when the run

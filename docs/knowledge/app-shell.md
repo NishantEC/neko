@@ -10,19 +10,19 @@
 | `lib.rs` | `run()`: headless runs return first; then the menu prep, the saved frame, the Dock registration, `rune::run_windows`. `poll` drains the link, follows the width, sets the title, keeps the frame, replaces the menu. `on_key`: ⌘N, ⌃⌘S, Escape; `key_preview`/`global_keys` (the root's preview, before a field types): ⌃1 … ⌃9, ⌘., a request's ⌘↩ and ⌘⌫. |
 | `keyboard.rs`, `announce.rs`, `controls.rs` | Keyboard safety: what Stop and a waiting request act on, a request's names and words; the announcement queue; a button named by its target (until rune-ui's Button 0.9). |
 | `state.rs` | `App` and what each event changes. No drawing, no I/O. |
-| `view.rs` | The window: the warm ground, the theme and its type scale, the content band, the panels that ask (rename, remove, retire, undo anyway, new Cattain). |
-| `sidebar.rs` | The inset sidebar panel: New thread, Needs you, Briefing, Rounds; the Cattains (only the cats at work, absent when none is); Threads with View and New thread, grouped by project (or one list), two-line thread rows led by a status mark; Add project…. |
+| `view.rs` | The window: the warm ground, the theme and its type scale, the content band, the panels that ask (rename, remove, retire, undo anyway, new cat). |
+| `sidebar.rs` | The inset sidebar panel: New thread, Needs you, Briefing, Rounds; the cats (only the cats at work, absent when none is); Threads with View and New thread, grouped by project (or one list), two-line thread rows led by a status mark; Add project…. |
 | `threads.rs`, `status_mark.rs` | The words and the order of the threads (age, second line, groups, the hold that keeps a working row in its place) and the status mark (`threads.md`). |
 | `new_thread_view.rs`, `new_thread.rs` | New thread, the screen the app opens on: the headline, the composer, the chips (Project, New worktree / In the folder, branch); its state (the place, the branch, the held send, the quiet "Started" line) (`threads.md`). |
 | `task_view.rs`, `turn.rs` | The task view: the conversation, turns with no head, steps on a rail, requests led by a small dot, the receipt, the composer and its context ring. |
 | `faces.rs` | The cats' portraits: a drawn face per face id on its own ground, the working ring and state dots (`design.md`). |
-| `cattain.rs`, `cattain_view.rs` | A Cattain (`cats.md`): opening its own thread, its files and the words being edited in them, its Profile's changes; its band lead, the head of its turns, its intro, and the pane's Overview, Digest, Files and Profile. |
+| `cattain.rs`, `cattain_view.rs` | A cat (`cats.md`): opening its own thread, its files and the words being edited in them, its Profile's changes; its band lead, the head of its turns, its intro, and the pane's Overview, Digest, Files and Profile. |
 | `pane.rs`, `pane_view.rs`, `review_view.rs` | The right pane: its state and words (open or shut, width, the tabs, each thread's overview), its drawing (header with tabs, Overview, a kitten's tab, the sheet), and the Changes tab (the files as rune-ui's Diff, the source switch, Undo, Redo, Copy diff). |
 | `settings_view/` | Settings (⌘,): the page list and its search (`mod.rs`: `Page`, the search's entries, `Found`, the marks) and one file per page (`general.rs` … `storage.rs`; Plugins' page is `plugins_view::page`). |
 | `rounds.rs`, `rounds_view.rs` | Rounds (⌘3): the words for schedules and times, the New round / Edit panel's form; the page of cards and the panel (`rounds.md`). |
 | `briefing.rs`, `briefing_view.rs` | The Briefing (⌘4): the words for a window, a round line and the totals, the state it keeps; the page (`briefing.md`). |
 | `plugins.rs`, `plugins_view.rs` | Plugins: the words for a state, a check and an ask; the Add sheet's state, read live with the daemon's own `parse_mcp_json`; Settings ▸ Plugins, the Add sheet, the approval block Needs you shares, a cat's plugins (`plugins.md`). |
-| `subagents.rs`, `subagents_view.rs` | Subagents: which tasks are one, what a thread's row says, the card, the wake note, the waiting line, the read-only foot, the breadcrumb ("Subagents in the app"). |
+| `subagents.rs`, `subagents_view.rs` | Kittens: which tasks are one, what a thread's row says, the card, the wake note, the waiting line, the read-only foot, the breadcrumb ("Kittens in the app"). |
 | `needs_view.rs` | Needs you (⌘2): one list of what waits for the person, answered in place (`needs-you.md`). |
 | `notify.rs`, `deeplink.rs` | The notification model and its poster (a recorder outside the real window); `neko://task/<id>`. |
 | `link.rs` | The supervisor thread: find or start the daemon, connect, reconnect, an inbox the window drains. |
@@ -59,7 +59,7 @@ The model is pure and tested (`menu.rs`): no key is taken twice.
 
 ## Keyboard
 
-- Tab goes once round every control in reading order: Hide sidebar, New thread, Needs you, Briefing, Rounds, the Cattains (one stop, only when a cat is at work), Threads' View and New thread, the projects list (one stop), each
+- Tab goes once round every control in reading order: Hide sidebar, New thread, Needs you, Briefing, Rounds, the cats (one stop, only when a cat is at work), Threads' View and New thread, the projects list (one stop), each
   section's own buttons, Add workspace…, the composer on New thread, then its chips in order (Project, New worktree / In the folder, the branch). In a task: copy buttons, fold lines, request answers, then the composer and its context ring.
   `App::tab_visits_controls(true)` makes this so whatever the Mac's Keyboard Navigation setting is.
 - In the workspaces list the arrow keys move through section headers and rows (`focus_group`), a typed name goes to it, Return
@@ -233,12 +233,12 @@ before `main` runs, measured with `--list-scenes` on a fresh copy), not the daem
 
 ## Kittens in the app
 
-**Questions (S7, `subagents.md` "Questions go up").** A kitten waiting on an answer: its card's second line is "Asks the agent: …" (quiet ink, the still ring: it waits on an agent), "Passed up: …", or "Asks you (via the agent): …" (amber, once it reached the person). Its wake note reads "Kitten 1 has a question" with "The question" folded under it; `message_subagent` leaves "The agent answered Kitten 1" (or "wrote to") with "The answer" folded, outside the run's fold. A thread that asked the person ends on a block led by a small amber mark: "Kitten 1 asks (via the agent)" (or "The agent asks"), the question, and "The agent did not answer it, so Neko passed it to you." when Neko passed it up; the composer says "Answer the question". A kitten's tab ends on "Kitten 1 asks the agent", the question and who has it, has no Report while it waits, and shows its parent's words in a well headed "From the agent". Scenes: `question-card`, `question-answered`, `question-answered-open`, `question-to-person`, `question-needs`, `question-kitten-tab`, `question-kitten-answered`.
+**Questions (S7, `subagents.md` "Questions go up").** A kitten waiting on an answer: its card's second line is "Asks Claude: …" (quiet ink, the still ring: it waits on an agent), "Passed up: …", or "Asks you (via Claude): …" (amber, once it reached the person). Its wake note reads "Kitten 1 has a question" with "The question" folded under it; `message_subagent` leaves "Claude answered Kitten 1" (or "wrote to") with "The answer" folded, outside the run's fold. A thread that asked the person ends on a block led by a small amber mark: "Kitten 1 asks (via Claude)" (or "Claude asks"), the question, and "Claude did not answer it, so Neko passed it to you." when Neko passed it up; the composer says "Answer the question". A kitten's tab ends on "Kitten 1 asks the agent", the question and who has it, has no Report while it waits, and shows its parent's words in a well headed "From Claude". Scenes: `question-card`, `question-answered`, `question-answered-open`, `question-to-person`, `question-needs`, `question-kitten-tab`, `question-kitten-answered`.
 
-A kitten (the app's word for a subagent: a helper a thread starts, numbered, with no name and no face) is a task (`Task.subagent`: its parent, its number, the thread at the top) and never a thread. `subagents.rs` holds the words and the state, `subagents_view.rs` the drawing.
+A kitten (the app's word for a kitten: a helper a thread starts, numbered, with no name and no face) is a task (`Task.subagent`: its parent, its number, the thread at the top) and never a thread. `subagents.rs` holds the words and the state, `subagents_view.rs` the drawing.
 
-- **Not listed.** The sidebar (`tasks_in`, the Cattains), a Cattain's crew and counts, and every notification skip tasks with `subagent`; a kitten finishing says nothing (its thread's end does), but its permission request reaches Needs you like any other. When a kitten is open its thread's row is the chosen one.
-- **The thread's row** (`threads::second_line`, `status_mark.rs`) says what it waits on as its second line, after Needs you and Failed and before the agent's last words: "Waiting on Kitten 1" (one live kitten and the thread waiting), "Kitten 1 working", "N kittens working", "1 kitten working, 1 waiting its turn" (a queued kitten is never counted as working: `subagents::crowd_words`), "2 draft kittens" (nothing else live), or "Reading the reports" (waiting, none live). Its mark is the working ring held still in the second ink (`Mark::Waiting`), the right side its age, and its description says "waiting". A kitten's request turns the thread's mark amber and the line reads "Needs you: Run a command · Kitten 1". Waiting is not active, so the thread is not in the Cattains.
+- **Not listed.** The sidebar (`tasks_in`, the cats), a cat's clowder and counts, and every notification skip tasks with `subagent`; a kitten finishing says nothing (its thread's end does), but its permission request reaches Needs you like any other. When a kitten is open its thread's row is the chosen one.
+- **The thread's row** (`threads::second_line`, `status_mark.rs`) says what it waits on as its second line, after Needs you and Failed and before the agent's last words: "Waiting on Kitten 1" (one live kitten and the thread waiting), "Kitten 1 working", "N kittens working", "1 kitten working, 1 waiting its turn" (a queued kitten is never counted as working: `subagents::crowd_words`), "2 draft kittens" (nothing else live), or "Reading the reports" (waiting, none live). Its mark is the working ring held still in the second ink (`Mark::Waiting`), the right side its age, and its description says "waiting". A kitten's request turns the thread's mark amber and the line reads "Needs you: Run a command · Kitten 1". Waiting is not active, so the thread is not in the cats.
 - **The card** stands where `PartBody::Subagent` is: one raised card, a row (`subagent-card-<number>`) per kitten, `Kitten 1`, its title, its state at the right (Queued, Working, Needs you, Waiting, Done, Failed, Stopped, Interrupted, Has a question), where it works ("Shared folder", or "Own copy · branch neko/4f2a-1") then "· After Kitten 1" while a stacked kitten has not started, and its last line (the newest agent words' first line, else the newest step, from the transcript parts this window has of it; a thread's transcript asks once for the transcripts of its kittens it has not read, `ask_subagent_lines`), and Open (`subagent-open-<number>`, name "Open Kitten 1"). Kitten parts with only Neko's own tool steps between them are one card. In a finished run the cards are outside the "Worked for" fold, after it.
 - **A draft card** (`subagent-card-<number>`, no Open): `Kitten 3`, its title, "Draft" at the right, where it works, then the prompt in a text box (`draft-prompt-<number>`, an editable Textarea; its field is `…-input`) and Discard (`draft-discard-<number>`) and Start (`draft-start-<number>`, names "Discard Kitten 3", "Start Kitten 3"). A draft is not a live kitten: it is not on the waiting line, the activity bar or the counts. A discarded draft reads "Discarded" with nothing to open. The text is kept in `App.draft_edits` and saved with `edit_draft` about 0.8 s after a change (`save_drafts`, from `poll`) and with Start.
 - **Neko's own tool steps** read as words ("Started Kitten 1 · Check links"; `subagents.md`).
@@ -275,12 +275,12 @@ one display and after unplugging a second, the Dock menu, Help's search field, o
   `-stop`, `activity-command-N`); the toolbar has the `send-mode` chip and its menu; under the box `reply-hints`. The keyboard stays in the
   box after a send. A message the person steered into a run is stored with no run, at a time the run was going; the conversation
   draws it after that run's block (one run is one block, with one fold and one key), not inside it.
-- **Settings ▸ General** has "While the agent works": Return steers (default) or queues.
+- **Settings ▸ General** has "While Claude works": Return steers (default) or queues.
 
 ## The right pane (S3, 2026-11-27)
 
 A thread's own pane, `pane.rs` (state, words) and `pane_view.rs` (drawing). It belongs to the thread in view (a kitten opened in the main
-view shows its thread's pane) and to no other page: New thread, Settings, Needs you, Rounds and the Briefing have none (a Cattain's own thread has its own tabs: `cats.md`).
+view shows its thread's pane) and to no other page: New thread, Settings, Needs you, Rounds and the Briefing have none (a cat's own thread has its own tabs: `cats.md`).
 
 - **Where it sits.** Docked, it is the right region of rune-ui's Split (`window-right`): 380 points at first, 320 to 560 and at most half
   the window, dragged by its edge (a hairline; double-click goes back to 380, the arrow keys move it), collapsing when dragged past the
@@ -341,26 +341,26 @@ focus trapped, Escape and a press outside close it). State is `App::palette`; `s
 each frame (it sends the request, never the view), and `Effect::ScrollTo(key)` carries a found message's scroll to `poll`, where the
 `Tx` is.
 
-## A Cattain's thread (S10, 2026-11-28)
+## A cat's thread (S10, 2026-11-28)
 
-`cats.md` has what a Cattain is; this is where the app keeps it.
+`cats.md` has what a cat is; this is where the app keeps it.
 
 - **Opening one** (`App::open_cattain`, `open_cattain_on(cat, tab)`) opens its own thread when the app has it, else asks the daemon
   (`open_cattain`, `Asked::OpenCattain`) and opens the thread it answers, with the pane on the tab asked for (Profile after New
-  Cattain…, Files from a file chip). The sidebar's Cattains row, Search, Settings ▸ Cattains and a crew thread's band all open it.
+  cat…, Files from a file chip). The sidebar's cats row, Search, Settings ▸ Cats and a clowder thread's band all open it.
   `page_cat`, `open_cat` and the cat page are gone; nothing else replaces the content.
-- **The band** (`view::content_band`) leads with `cattain_view::band_lead` for a Cattain's own thread and has no project name or
-  thread menu (Retire is in its Profile). A crew thread's band has a quiet "miso's crew" (`task-cat`) with its 14 point face.
-- **The conversation** (`task_view::items_of`, `run_block`): a Cattain's thread has no first words, so it opens on
+- **The band** (`view::content_band`) leads with `cattain_view::band_lead` for a cat's own thread and has no project name or
+  thread menu (Retire is in its Profile). A clowder thread's band has a quiet "miso's clowder" (`task-cat`) with its 14 point face.
+- **The conversation** (`task_view::items_of`, `run_block`): a cat's thread has no first words, so it opens on
   `cattain_view::intro` until anything is said; each turn has a header with its face and name (`turn-<run>-who`); runs have no change
   line. The composer's placeholder is "Message miso".
-- **The pane** (`pane::tabs_of`): Overview, Digest, Files, Profile (and kitten tabs) for a Cattain's thread; `pane_sync` asks for the
+- **The pane** (`pane::tabs_of`): Overview, Digest, Files, Profile (and kitten tabs) for a cat's thread; `pane_sync` asks for the
   files the tab shows (all four on Overview, DIGEST.md on Digest, the chosen one on Files), once each until answered
   (`Cattains::asked`). `cattain_file_changed` replaces a file; the editor follows it unless the person has unsaved words there.
-- **New thread in a crew** (`App::new_crew_thread`): `NewThread::crew` and the crew chip; the Cattain's project is chosen when it has
+- **New thread in a clowder** (`App::new_crew_thread`): `NewThread::crew` and the clowder chip; the cat's project is chosen when it has
   one; `create_task` is sent with `crew`, which is cleared when the thread opens.
-- Threads lists no Cattain's own thread (`Task::listed`); `a11y.rs` checks the Cattain's row is the chosen one while its thread is open
-  and the Cattain is listed.
+- Threads lists no cat's own thread (`Task::listed`); `a11y.rs` checks the cat's row is the chosen one while its thread is open
+  and the cat is listed.
 
 ## Settings (S16, 2026-11-28)
 
@@ -373,11 +373,11 @@ and well-made Mac apps do. The segmented control is gone.
 
   | Page (`slug`) | On it |
   | --- | --- |
-  | General (`general`) | While the agent works (Steer or Queue first); Threads in the sidebar: Group threads (By project, One list), Show settled threads, Show archived threads (the View menu's choices, kept in step); the auto-settle week said as a fact |
+  | General (`general`) | While Claude works (Steer or Queue first); Threads in the sidebar: Group threads (By project, One list), Show settled threads, Show archived threads (the View menu's choices, kept in step); the auto-settle week said as a fact |
   | Agents & models (`agents`) | The agent CLIs found, with install and sign-in lines; New threads use; Model (Neko chooses none: the CLI's own applies) |
   | Permissions (`permissions`) | The three modes, the line on what the person's Claude Code rules allow (in Follow), the full-access warning; Kittens: never more access than their thread (said, not a switch) |
   | Projects (`projects`) | Each project with its folder and thread count, Rename…, Reveal in Finder or Locate…, Remove…; Add project…; Worktree branches (`neko/…`) |
-  | Cattains (`cattains`) | What a Cattain is and how many of 16 are active; New Cattain…; Agents may make Cattains; each Cattain with Open or Bring back |
+  | Cats (`cattains`) | What a cat is and how many of 16 are active; New cat…; Agents may make cats; each cat with Open or Bring back |
   | Kittens (`kittens`) | What a kitten is; Ask before a thread's first kitten; how many work at once |
   | Rounds & wakes (`rounds`) | Automatic work: Pause automatic work (the Rounds page's brake: rounds, timers and watches); Morning Briefing: what it shows, its switch and time (moved from the old Briefing page); Timers and watches: their limits, said (`waits.md`) |
   | Notifications (`notifications`) | As before: the system's permission in words, three switches, Send a test notification |
@@ -389,7 +389,7 @@ and well-made Mac apps do. The segmented control is gone.
   level 3 and their parts level 4. A page another replaces is gone in that frame (`view::page_swap`). Settings opens on the page it was last
   on (General the first time), with the search empty.
 - **Search** (`settings-search`, rune-ui's `Input::search`, at the top of the list; ⌘F goes to it) matches every word typed against each
-  page's name and words and each option's name and words (`settings_view::OPTIONS`, and the names of agents, projects, Cattains, plugins
+  page's name and words and each option's name and words (`settings_view::OPTIONS`, and the names of agents, projects, cats, plugins
   and every shortcut). The list keeps only the pages that have a match, each row's second line naming what matched ("Undo history"); the
   options found are marked on the page (`<key>-found`: the identity colour's quiet tint, spread a few points past the option's edges, so
   nothing moves). When the page in view is not in the list any more, the page that fits best takes its place (a page's own name or words
