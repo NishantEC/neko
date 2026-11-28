@@ -31,6 +31,7 @@ pub const SCENES: &[Scene] = &[
     ("tasks-home", |s| { tasks_home(s); finish(s) }),
     ("task-working", |s| { task_working(s); finish(s) }),
     ("task-working-live", |s| { task_working_live(s); finish(s) }),
+    ("task-stopping", |s| { task_stopping(s); finish(s) }),
     ("task-needs-you", |s| { task_needs_you(s); finish(s) }),
     ("task-needs-you-destructive", |s| { task_needs_you_destructive(s); finish(s) }),
     ("task-done", |s| { task_done(s); finish(s) }),
@@ -1065,6 +1066,12 @@ fn task_working(s: &mut App) {
     sc.say("I renamed the button in the toolbar and the menu item. Now I am checking that the old label appears", false);
     let r = run("run_1", task, RunStatus::Running, start(s), 0);
     open_with(s, TaskStatus::Working, vec![r], vec![sc]);
+}
+
+/// Stop was pressed and the run has not ended yet (a polite stop takes a few seconds at most): the band says "Stopping…".
+fn task_stopping(s: &mut App) {
+    task_working(s);
+    s.stopping.insert(neko_protocol::RunId("run_1".into()));
 }
 
 /// A run in progress, in the sidebar's company: a thought, three steps, the answer streaming.
