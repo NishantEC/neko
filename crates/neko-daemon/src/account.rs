@@ -31,14 +31,18 @@ fn trouble(shared: &Shared, fresh: Duration) -> Option<(FailureKind, String, Str
     None
 }
 
-/// Needs you's item for the account, when it is in trouble (none, else), and, when detection found it installed and signed in, when
-/// it looked (ms).
+/// When detection last found the account fixed after it had found it in trouble (ms): what failed threads said of signing in before
+/// then is history. A detection that always found it fine proves nothing: the CLI's own check can say signed in while a run is
+/// refused for it.
+static RECOVERED: Mutex<Option<i64>> = Mutex::new(None);
+
+/// Needs you's item for the account, when it is in trouble (none, else), and when it was last seen to recover (ms).
 pub fn needs(shared: &Shared, now_ms: i64) -> (Vec<NeedsItem>, Option<i64>) {
     let Some((kind, text, next, command)) = trouble(shared, FRESH) else {
-        *lock(&SINCE) = None;
-        let fine = shared.runs.runtimes.first().is_some_and(|r| shared.runs.detections(FRESH).get(r.id()).is_some_and(|d| d.found && d.signed_in == Some(true)));
-        let at = shared.runs.detected_ago().map(|ago| now_ms - ago.as_millis() as i64);
-        return (Vec::new(), at.filter(|_| fine));
+        if lock(&SINCE).take().is_some() {
+            *lock(&RECOVERED) = Some(now_ms);
+        }
+        return (Vec::new(), *lock(&RECOVERED));
     };
     let since = {
         let mut s = lock(&SINCE);

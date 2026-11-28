@@ -1651,9 +1651,10 @@ impl App {
                 self.upsert(task);
             }
             // A working thread's newest line (version 28): its row follows the words; nothing else about it changed.
-            Change::TaskLine { task, line } => {
+            Change::TaskLine { task, line, activity_ms } => {
                 if let Some(t) = self.tasks.iter_mut().find(|t| t.id == task) {
                     t.latest_line = line;
+                    t.activity_ms = t.activity_ms.max(activity_ms);
                 }
             }
             Change::TaskUpdated { task } => {

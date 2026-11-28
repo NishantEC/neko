@@ -1624,7 +1624,13 @@ pub enum Change {
     TaskUpdated { task: Task },
     /// The newest line of a task's agent words changed while it works (version 28): only `latest_line`, so a row's second line follows
     /// the words without the whole task, and Needs you is not looked at again.
-    TaskLine { task: TaskId, line: String },
+    TaskLine {
+        task: TaskId,
+        line: String,
+        /// When the words came (the task's `activity_ms`): a row the person is not looking at turns unread.
+        #[serde(default)]
+        activity_ms: i64,
+    },
     /// The task was removed (`remove_task`).
     TaskRemoved { task: TaskId },
     WorkspaceAdded { workspace: Workspace },

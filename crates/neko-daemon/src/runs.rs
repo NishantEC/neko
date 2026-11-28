@@ -160,11 +160,6 @@ impl Runs {
         }
     }
 
-    /// How long ago the runtimes were last looked at, when they were.
-    pub fn detected_ago(&self) -> Option<Duration> {
-        lock(&self.found).as_ref().map(|(at, _)| at.elapsed())
-    }
-
     /// What was found of each runtime, read again when older than `fresh`.
     pub fn detections(&self, fresh: Duration) -> HashMap<String, Detection> {
         if let Some((at, d)) = lock(&self.found).as_ref()

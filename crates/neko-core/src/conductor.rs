@@ -248,7 +248,7 @@ impl RunBook {
             return Ok(None);
         }
         self.last_line = task.latest_line.clone();
-        Ok(Some(Out::Change(rev, Change::TaskLine { task: task.id, line: task.latest_line })))
+        Ok(Some(Out::Change(rev, Change::TaskLine { task: task.id, line: task.latest_line, activity_ms: task.activity_ms })))
     }
 
     fn count(&mut self, p: &Part) {

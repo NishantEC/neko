@@ -157,9 +157,9 @@ pub fn derive(store: &Store) -> Result<Vec<NeedsItem>, StoreError> {
 }
 
 /// The list with the account as the runtime's detection finds it (which the store does not hold): a problem it detects (`account`)
-/// takes the place of what failed threads said of signing in and installing; a detection that found it installed and signed in after a
-/// thread said otherwise (`fine_since`, ms) drops what that thread said (the person fixed it since). A thread that failed after that
-/// detection still counts: the CLI's own check can say signed in while its sign-in no longer works. The usage limit stays as the
+/// takes the place of what failed threads said of signing in and installing; once detection saw the account recover (`fine_since`, ms:
+/// in trouble, then fixed) what threads said before then is dropped. A thread that failed after that still counts: the CLI's own check
+/// can say signed in while its sign-in no longer works. The usage limit stays as the
 /// threads said it. The list stays in order.
 pub fn with(mut items: Vec<NeedsItem>, account: Vec<NeedsItem>, fine_since: Option<i64>) -> Vec<NeedsItem> {
     let stale = |i: &NeedsItem| matches!(i.need, Need::Account { failure, .. } if failure != FailureKind::UsageLimit) && (!account.is_empty() || fine_since.is_some_and(|f| i.since_ms < f));
