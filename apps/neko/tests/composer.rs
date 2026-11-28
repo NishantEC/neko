@@ -177,6 +177,7 @@ fn a_pointer_send_leaves_no_ring_and_tab_rings_the_next_control() {
         let ringed: Vec<String> = rt.elements().into_iter().filter(|e| e.focus_visible).filter_map(|e| e.key).collect();
         assert!(ringed.iter().any(|k| !k.ends_with("-input")), "dark {dark}: Tab rings the next control: {ringed:?}");
     }
+}
 
 #[test]
 fn a_steer_the_agent_never_read_is_held_as_not_read_with_send() {
