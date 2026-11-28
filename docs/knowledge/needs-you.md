@@ -69,10 +69,16 @@ A row under New thread in the sidebar, with the count. ⌘1 is New thread and �
 - A question: a reply box (placeholder "Answer the question") and Send.
 - A failure: what happened, what to do next, and the sign-in or install line with Copy.
 - Open task, on every item, goes to the task (where the item waits: its newest part).
-- Keys: the oldest item has the keyboard when the list opens. Up and Down move between items, across groups, and stop at the ends.
-  Return gives the default: Allow once, the reply box, or the task for a failure; nothing for a destructive request. Escape goes
-  back to the task the person came from, or New thread. Tab reaches each item's own controls. After an answer, the next item takes the
-  keyboard.
+- Keys, as in a Mac list (roast batch 5): the oldest item has the keyboard when the list opens, with its ring (a key acts on it).
+  Up and Down move between items, across groups, and stop at the ends. Return opens or expands an item and never answers it: a
+  request opens its thread (it stays pending), a question its reply box, a failure its thread, a plugin its page in Settings.
+  ⌘↩ gives a request Allow once (the cap on its Allow once says so), never a destructive one and never a plugin; it is ignored for
+  400 ms after the keyboard moves to another item (an answer, Up or Down), so a doubled key cannot approve the next request unread.
+  Return on Approve, Decline or a destructive Allow once presses nothing (Space does). Escape goes back to the task the person came
+  from, or New thread. Tab reaches each item's own controls. After an answer, the next item takes the keyboard, with its ring.
+- A request's row is named by who asks to do what, and where: "The agent asks to run cargo test in Fix login" (or "Kitten 1 asks
+  to …"); its answers by their target: "Allow cargo test once", "Always allow cargo test", "Deny cargo test"; a plugin's "Approve
+  acme-docs" and "Decline acme-docs".
 - Empty: "Nothing needs you right now."
 - The rows are `listitem`s with their place in a named `list`. When an item leaves the list, the live region says how many are
   left; a task that starts needing the person is announced as before.

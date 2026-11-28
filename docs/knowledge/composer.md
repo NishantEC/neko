@@ -10,19 +10,21 @@ The scenarios are `steer`, `queue` and `interrupt` (`qa.md`).
 | --- | --- | --- | --- |
 | Return | **Steer** | Writes the words into the running agent's open input and records them in the transcript at once. A row waits above the composer until a later model call reads them. | One more `user` line on the same process's stdin. No run starts. |
 | ⌥Return | **Queue** | Keeps the words in the thread's list. When the run ends well they start the next run, one message per run, in order. | Nothing now; later a new run (`--resume`) whose first `user` line is the words. |
-| ⌘Return | **Interrupt** | Marks the run as interrupted, sends the CLI's interrupt, and when the turn is over starts a new run with the words at once. | A `control_request` `{"subtype":"interrupt"}` on stdin; when the turn has ended, a new process (`--resume`) with the words. |
+| ⇧⌘Return | **Interrupt** | Marks the run as interrupted, sends the CLI's interrupt, and when the turn is over starts a new run with the words at once. | A `control_request` `{"subtype":"interrupt"}` on stdin; when the turn has ended, a new process (`--resume`) with the words. |
 
 At rest (no run going, or a thread that only waits on its kittens) every mode just sends: a new run resumes the conversation with the
-words. ⌘Return also sends at rest; ⌥Return at rest stays a new line, as it is in every text field, so it never sends by surprise.
+words. ⌘Return means "send now" everywhere: while the agent works it steers (whatever Return does), and it sends at rest; ⌥Return at
+rest stays a new line, as it is in every text field, so it never sends by surprise.
 
-Settings ▸ General ▸ "While the agent works" swaps the first two (Return queues, ⌥Return steers). Interrupt is always ⌘Return. The
+Settings ▸ General ▸ "While the agent works" swaps the first two (Return queues, ⌥Return steers). Interrupt is always ⇧⌘Return (it was ⌘Return until roast batch 5, which made ⌘Return "send now" in every composer). The
 setting is `Settings.queue_first`; only the screen reads it (it chooses the mode it sends), the daemon never does. With no mode named,
 `follow_up` steers, as it always did.
 
 The Send button is Stop while the box is empty and Send once there are words. A chip beside it (`send-mode`) names what Return does
 and opens a menu with the three ways and their keys; choosing one sends in that mode. Under the box a quiet line says what each key
-does ("Return steers · ⌥Return queues · ⌘Return interrupts") while words are typed. The placeholder says "Steer the agent (⌥↩ to queue)".
-Escape stops the agent whatever is typed, unless a request waits (then it denies, as before).
+does ("Return steers · ⌥Return queues · ⌘Return sends now · ⇧⌘Return interrupts") while words are typed. The placeholder says
+"Steer the agent (⌥↩ to queue)". Escape stops the agent only from an empty box; with words typed it stops nothing (⌘. stops from
+anywhere, `app-shell.md`, "Keyboard safety"). It never answers a request.
 
 ## What waits above the composer
 

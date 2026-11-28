@@ -207,7 +207,7 @@ steer into the running turn (one result for both), so the thread must end by its
 was started with `--replay-user-messages`: a run waiting for a second result would sit at Working and fail the scenario's last wait.
 `queue`: ⌥Return twice. Two Queued rows with Send now, Edit and Discard; the record still has only the first words; Discard drops the
 second; when the turn ends the first starts a resumed run ("You said: Second message"), nothing waits, the discarded one never ran
-(two user messages, one resume). `interrupt`: ⌘Return with new words. The CLI's interrupt request is in the record (once), the first
+(two user messages, one resume). `interrupt`: ⇧⌘Return with new words. The CLI's interrupt request is in the record (once), the first
 run folds as "Interrupted after 2s", the new words run at once and the thread ends done in the same conversation (one resume), long before
 the job's 120 seconds. Typing the words first shows the mode chip and the key hints (`07-typed.png`).
 
@@ -223,7 +223,7 @@ frame has heard the daemon, which is the folder race (`threads.md`).
 
 `new-thread`: the start screen (headline, composer, Project chip), choosing a folder, a thread started in that project, then the
 folder-race step: Add folder… and Return at once must start the thread in the new project, not in No project. `new-thread-background`:
-⌘Return twice; the screen stays, the box is empty with the keyboard in it, "Started <title>" shows, and both threads run.
+⌥⌘Return twice; the screen stays, the box is empty with the keyboard in it, "Started <title>" shows, and both threads run.
 `new-thread-in-folder`: a git project shows the chips; In the folder makes no worktree and no `neko/` branch and leaves the checkout
 unchanged. `no-cat`: a thread's recorded arguments have no `<neko-cat>` block (the subagent paragraph is still appended, so the
 check is "no neko-cat", not "no `--append-system-prompt`").
@@ -240,7 +240,7 @@ settles or archives: a thread that works is refused, correctly.
 
 `settle-undo`: two finished threads; ⌘⇧S settles the open one: a toast (a polite `status` named Settled) with Undo, the thread out of the
 list and still open, the group ending in a Settled fold that says 1 thread; ⌘Z takes it back (no fold, no toast, newest above the older);
-settled again the toast goes by itself after five seconds and the fold stays; pressing the fold opens it in place; ⌘⇧S brings the thread
+settled again the toast goes by itself after the kit's 8 seconds and the fold stays; pressing the fold opens it in place; ⌘⇧S brings the thread
 back with no toast. `auto-settle` starts the daemon with `NEKO_DEBUG_CLOCK=1`: an idle thread, a pinned one and one that ends with a
 question; the clock moves on eight days (`clock`, 11520 minutes): the idle one is settled (fold of 1), the pinned one stays in Pinned, the
 asking one stays listed and still needs you. `archive-wake`: Archive from a row's menu (toast, the row leaves, no fold of either kind);
@@ -395,6 +395,12 @@ a permission card added to a conversation that sticks to its bottom, an open dro
 drawn. Expected: the tree follows the view in every window state. Suspected: `a11y_update`'s early return when `paint.drawn` and
 `tree.nodes` differ (frames that commit without painting), and the `scrolled_only` shortcut taking growth in a stick-to-bottom
 scroll view for a scroll." Narrowest workaround for Neko: none in the app at this rev (no public way to force a full tree).
+
+**The report, ready to file** (roast batch 5): `voiceover.md` holds it whole, with steps and the narrowest ask. It is **not filed**:
+it goes out under the owner's account, so the owner files it and puts the link there and here. **The gate on the real tree:**
+`scripts/qa/run.sh ax-request --window` checks that a request card's answers ("Allow cargo test once", "Deny cargo test", and the
+second card's after the conversation grew) are in the real NSAccessibility tree (`ax-texts.js`) and fails when a drawn one is
+missing; the verdict is recorded either way. Headless, `ax-request` checks Rune's own tree and the ⌘↩ and ⌘⌫ answers (in `all.sh`).
 
 ## The right pane scenarios (S3)
 

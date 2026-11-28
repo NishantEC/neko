@@ -102,6 +102,24 @@ only (tested by reading `lib.rs`).
 - A menu row's `shortcut` should be drawn with `Kbd` (icons for ⌘ ⌥ ⇧, the theme's face): today it is text in Inter, so Neko's font rule
   refuses it and the Pin and Settle rows show no key hint. Until then the keys are in `threads.md`.
 
+## Upstream asks from roast batch 5 (keyboard and screen reader)
+
+Made on rune-ui's branch `roast-r1-b5` (a worktree of the rune-ui repository; not pushed, not tagged, not released), and **not taken
+into Neko**: the copies here stay at their locked versions until a release, as the rules say (the CLI is built from a tag, never from
+a working copy).
+
+- **Button 0.9.0** (`registry/button`): `.name(words)` sets the accessible name on the face when it should say more than the words
+  ("Stop Kitten 1" on "Stop"), and `.toggle(on)` makes a toggle button (`checked`) without the selected look; both on the face.
+  `build` returns the 40 point hit area round the face (role `none`), so a `.label(..)` or `.checked(..)` added after `build` landed
+  on that wrapper. Two stories (Named, Toggle) and their a11y checks; `snapshot.txt` needs regenerating. Until it ships, Neko's
+  `controls.rs` draws the same face with the copy's own parts (`ui::base`), as `subagents_view.rs`'s `named_button` already did;
+  each use then becomes `Button::name` / `Button::toggle`.
+- **Conversation 0.10.0** (`registry/conversation`): `.live(false)` takes the `log` role's polite live region off, for a log an agent
+  streams into. Neko's conversation is still a live region while it streams until this ships.
+- Not on the branch yet: **Tabs** puts a closable tab's close button inside the tab (a focusable button inside a `tab`); `tests/a11y.rs`
+  exempts `tab` from "no control inside a control" for now. **Kbd** draws ⌘ ⌥ ⇧ ⌃ ↩ as glyphs but sets any other key in the keycap
+  face (Inter, refused by Neko's font rule): a ⌫ glyph would let `controls.rs` use Kbd itself (Neko draws its own `icons::KEY_DELETE`).
+
 ## What rune-ui cannot do here (for upstream)
 
 Neko tried each of these on 0.10.0 and kept its own, because the render got worse. Each says what would let it go. 0.11.0 answers the

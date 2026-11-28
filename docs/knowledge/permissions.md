@@ -170,8 +170,10 @@ wildcard; a Grep is checked by its `path` (its pattern is a regular expression, 
 
 ## In the app
 
-A pending request is rune-ui's Confirmation (Allow once in ink, first; Always allow; Deny; Escape denies), with a quiet line under
-it saying why Neko asks. A destructive one is the same Confirmation in its destructive form: Allow once in the danger material, Deny, no "Always" and no default answer. Once
+A pending request is a card in rune-ui's Confirmation looks (Allow once in ink, first; Always allow; Deny), with a quiet line under
+it saying why Neko asks. Its answers are named by their target ("Allow cargo test once"); ⌘↩ allows once and ⌘⌫ denies from anywhere
+in the thread (caps on the buttons say so), Escape denies only on the card itself, and a request that appears while words are typed
+leaves them the keyboard (`app-shell.md`, "Keyboard safety"). A destructive one is the same Confirmation in its destructive form: Allow once in the danger material, Deny, no "Always", no default answer and no key that allows it (⌘⌫ still denies). Once
 answered it becomes one quiet line. The task's sidebar row shows a warning mark while it waits, and the window announces it.
 
 ## Test overrides

@@ -74,6 +74,7 @@ behaviour may inspire, never their code, text or art). Dependencies are MIT, Apa
 - [Search](docs/knowledge/search.md) — ⌘K: threads by title and by what was said (FTS5), kittens, Cattains, projects, actions; filters, keys, the speed, the limits.
 - [The QA rig](docs/knowledge/qa.md) — `scripts/qa/run.sh`: scripted journeys of the real app on a real daemon, recorded, with a verdict; honest checks, every send's fate, the real-CLI gate (`all.sh --real`, `real-gate.sh`), replay fixtures, temporary folders.
 - [The keyboard checklist](docs/knowledge/keyboard-checklist.md) — what every keyboard slice checks in a real window, and `keys-real`.
+- [VoiceOver](docs/knowledge/voiceover.md) — the real accessibility tree goes stale in Rune: the report ready to file (not filed), and the `ax-request` window check.
 
 ## Showing a change
 

@@ -70,7 +70,7 @@ none (`cats.md`). The screen is `new_thread_view.rs`, its state `new_thread.rs`.
 - **Chips:** Project (No project, the projects, Add folder…). Only for a project that is a git repository with a commit: **New
   worktree** or **In the folder**, and, for a worktree, the branch it starts from. New worktree is the default every time, and it
   is reset to it when the project changes; the choice is for the session only.
-- **Return** starts the thread and opens it. **⌘Return** starts it without opening: the screen stays, the box is empty with the
+- **Return** (or **⌘Return**, "send now" everywhere) starts the thread and opens it. **⌥⌘Return** starts it without opening: the screen stays, the box is empty with the
   keyboard in it, and one quiet line says "Started <title>". A background start that is refused puts the words back.
 - **The folder race.** Choosing Add folder… and sending at once used to start the thread in No project, because the project became
   the composer's choice only when the daemon answered. Now the folder is recorded at once (`App::begin_adding`) and the chip names it
@@ -128,11 +128,13 @@ What the person sees (`sidebar.rs`, `shelf.rs`):
 - **The row's menu** (the three dots under the pointer; it shows no key hints, see below): Pin to top or Unpin, Settle (off while the thread works) or Bring back, Mark as
   unread or read, Archive or Restore, Remove thread…. The band's menu has Pin, Settle, Archive, then All changes and Remove thread….
 - **Keys:** ⌘⇧P and ⌘⇧S pin and settle **the thread in view** (whatever has focus: when a row leaves the list the focus moves, and the
-  key must not act on a row the person did not choose); ⌥1 to ⌥9 open the nth thread of the sidebar in the order it is drawn (Pinned,
-  then each open group, its rows and then its settled ones when that fold is open); ⌘⌥↑ and ⌘⌥↓ step to the thread before and after,
-  wrapping. The menus do not print the keys beside Pin and Settle: rune-ui's menu row sets its shortcut text in Inter, which the font rule (`tests/structure.rs`) refuses, so this is an upstream ask (`rune-ui-in-neko.md`); the keys are in this page and in app-shell.md. A bare `a` for Archive was left out for the reason `u` was: the list jumps to a typed name.
+  key must not act on a row the person did not choose); ⌃⌘A archives it and ⇧⌘U marks it unread (Thread menu); ⌃1 to ⌃9 open the
+  nth thread of the sidebar in the order it is drawn (Pinned, then each open group, its rows and then its settled ones when that fold
+  is open), read before a focused field types anything; ⌘[ and ⌘] (or ⌘⌥↑ and ⌘⌥↓) step to the thread before and after, wrapping.
+  A right-click on a row opens its menu. (⌥1 … ⌥9 were the keys until roast batch 5: Option types a character on a Mac, and a field
+  with the keyboard typed it before the window saw the key.) The menus do not print the keys beside Pin and Settle: rune-ui's menu row sets its shortcut text in Inter, which the font rule (`tests/structure.rs`) refuses, so this is an upstream ask (`rune-ui-in-neko.md`); the keys are in this page and in app-shell.md. A bare `a` for Archive was left out for the reason `u` was: the list jumps to a typed name.
 - **Toasts** (rune-ui's Toast, bottom centre, polite): Settled, Archived and Unpinned each say what happened, name the thread and offer
-  Undo for 5 seconds; the timer holds while the pointer is over the toast. ⌘Z takes back the newest toast that has an Undo (the toast goes
+  Undo for the kit's 8 seconds (long enough to hear it read and reach Undo); the timer holds while the pointer is over the toast or focus is in it. ⌘Z takes back the newest toast that has an Undo (the toast goes
   with it). Pinning shows no toast (the row jumps to Pinned: that is the news). A refusal shows a warning toast with the daemon's words
   and no Undo. A text field keeps its own ⌘Z. `App::undo_toast`, `App::toast_action`.
 - Opening a settled or archived thread works as for any thread; it stays open when it is settled or archived under the person's eyes.

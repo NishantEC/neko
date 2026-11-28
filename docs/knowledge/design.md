@@ -122,7 +122,7 @@ is a fold line a control high in the faint ink (sm medium, the count tabular in 
 a group ends in one quiet line and the next group is a section gap away. Pressing it opens ordinary rows under it; nothing is dimmed, because
 a settled thread is put away, not disabled. Both keep the sidebar's one rhythm (`tests/shelf.rs`, `tests/sidebar_rhythm.rs`). The **toast** is
 rune-ui's floating card at the bottom centre: a title ("Settled"), the thread's title under it in the second ink, Undo as a secondary small
-button and a dismiss cross; it comes in from the bottom edge (not under Reduce Motion) and goes after five seconds. A refusal is the same card
+button and a dismiss cross; it comes in from the bottom edge (not under Reduce Motion) and goes after the kit's 8 seconds. A refusal is the same card
 with a warning icon and one line. Pictures: the scenes `threads-pinned`, `threads-settled`, `threads-settled-open`, `threads-archived`,
 `threads-pinned-menu`, `threads-toast-settled` and `thread-band-menu`.
 
@@ -196,7 +196,7 @@ steered one, and for a queued one the ghost buttons Send now and Edit and a × (
 and a chevron. The **activity bar** is one line of the same height with no fill: the working ring, "2 kittens working · 1 command
 running" in `sm` ink muted, a chevron; open, a line each (name in ink, the title faint, how long at the right, a × that stops it), under
 the bar and above the box. The **send mode** is a chip in the toolbar ("Steer" and the up-down mark), and a faint hint line under the
-box ("Return steers · ⌥Return queues · ⌘Return interrupts") shows only while words are typed and the agent works. Nothing else changes: at
+box ("Return steers · ⌥Return queues · ⌘Return sends now · ⇧⌘Return interrupts") shows only while words are typed and the agent works. Nothing else changes: at
 rest the composer is what it was. Rendered round three of three (`composer-*` and `activity-*` scenes); the first round had a stripe per
 message and a fill per row, which read as three small cards, so they became one block.
 

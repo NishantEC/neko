@@ -175,7 +175,7 @@ person thinks of standing work while talking about it, and a cat made "on the fl
   - In the thread that asked, once, a quiet centred note between hairlines, outside the run's fold: "Made a Cattain: yuzu · iOS work",
     with Open (its own thread). It reads the cat as it is now ("· retired" once retired). The steps read "Looked at the Cattains", "Made
     yuzu · iOS work", "Found miso · iOS work" or "Could not make a Cattain · iOS work".
-  - A toast, "Made yuzu" with "A Cattain for iOS work" under it and **Undo** (⌘Z too), for five seconds, when a `cat_added` with
+  - A toast, "Made yuzu" with "A Cattain for iOS work" under it and **Undo** (⌘Z too), for the kit's 8 seconds, when a `cat_added` with
     `made_in` arrives for a cat the window did not know. Toasts stand above a composer on screen, so this one never covers the box.
   - Where Cattains are listed: Settings ▸ Cattains (its line says "made in “…”" while that thread is there), Search, and the sidebar's
     Cattains while it is at work.

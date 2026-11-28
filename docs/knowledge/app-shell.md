@@ -7,7 +7,8 @@
 
 | File | What it does |
 | --- | --- |
-| `lib.rs` | `run()`: headless runs return first; then the menu prep, the saved frame, the Dock registration, `rune::run_windows`. `poll` drains the link, follows the width, sets the title, keeps the frame, replaces the menu. `on_key`: ⌘N, ⌃⌘S, Escape. |
+| `lib.rs` | `run()`: headless runs return first; then the menu prep, the saved frame, the Dock registration, `rune::run_windows`. `poll` drains the link, follows the width, sets the title, keeps the frame, replaces the menu. `on_key`: ⌘N, ⌃⌘S, Escape; `key_preview`/`global_keys` (the root's preview, before a field types): ⌃1 … ⌃9, ⌘., a request's ⌘↩ and ⌘⌫. |
+| `keyboard.rs`, `announce.rs`, `controls.rs` | Keyboard safety: what Stop and a waiting request act on, a request's names and words; the announcement queue; a button named by its target (until rune-ui's Button 0.9). |
 | `state.rs` | `App` and what each event changes. No drawing, no I/O. |
 | `view.rs` | The window: the warm ground, the theme and its type scale, the content band, the panels that ask (rename, remove, retire, undo anyway, new Cattain). |
 | `sidebar.rs` | The inset sidebar panel: New thread, Needs you, Briefing, Rounds; the Cattains (only the cats at work, absent when none is); Threads with View and New thread, grouped by project (or one list), two-line thread rows led by a status mark; Add project…. |
@@ -50,7 +51,9 @@
 
 Neko (About Neko with version and commit, Services, Hide, Hide Others, Show All, Quit), File (New Thread ⌘N, Search… ⌘K, Close Window ⌘W),
 Edit (Rune's standard items; AppKit adds Start Dictation and Emoji & Symbols), View (New Thread ⌘1, Needs You ⌘2, Rounds ⌘3, Briefing ⌘4, Hide/Show Sidebar ⌃⌘S, Enter/Exit Full
-Screen ⌃⌘F), Window (Minimize, Zoom, Bring All to Front), Help (Neko Help, registered as the help menu). Raw AppKit does three
+Screen ⌃⌘F), Thread (Stop ⌘., Pin ⇧⌘P, Settle ⇧⌘S, Archive ⌃⌘A, Mark as Unread ⇧⌘U, Previous Thread ⌘[, Next Thread ⌘]; the
+thread in view), Window (Minimize, Zoom, Bring All to Front), Help (Neko Help, registered as the help menu). Where Rune places
+Thread among the top-level menus is seen only in a launched app (`menu.rs` gives it after View). Raw AppKit does three
 things Rune does not: register the Help menu, remove Rune's Window ▸ Close (File has it), keep AppKit's own Enter Full Screen out.
 The model is pure and tested (`menu.rs`): no key is taken twice.
 
@@ -61,23 +64,68 @@ The model is pure and tested (`menu.rs`): no key is taken twice.
   `App::tab_visits_controls(true)` makes this so whatever the Mac's Keyboard Navigation setting is.
 - In the workspaces list the arrow keys move through section headers and rows (`focus_group`), a typed name goes to it, Return
   opens a row or folds a section; Left and Right fold and open; ⌥⌘↑ and ⌥⌘↓ move a section (`workspaces.md`).
-- In the composer Return sends, Shift+Return makes a new line. On New thread ⌘Return starts the thread without opening it (`threads.md`). Escape gives focus back.
+- In the composer Return sends, Shift+Return makes a new line. ⌘Return means "send now" everywhere: in a thread it sends (steers
+  while the agent works), on New thread it starts the thread and opens it as Return does. ⇧⌘Return interrupts a working agent;
+  ⌥⌘Return on New thread starts the thread without opening it (`threads.md`). Escape gives focus back.
 - ⌘1 is New thread, ⌘2 Needs you (`needs-you.md`), ⌘3 Rounds (`rounds.md`), ⌘4 the Briefing (`briefing.md`; ⌘↩ marks it read).
-- ⌘⇧P pins and ⌘⇧S settles the thread in view, ⌘Z takes back what the newest toast offers to undo, ⌥1 to ⌥9 open the nth thread of the sidebar and ⌘⌥↑ and ⌘⌥↓ the one before and after (`threads.md`, "Pin, settle, archive"). On a Mac Option types a symbol, so ⌥1 is read by where the key sits (`lib.rs`, `on_key`). On a group's header ⌥⌘↑ and ⌥⌘↓ still move the group.
+- ⌘⇧P pins and ⌘⇧S settles the thread in view, ⌃⌘A archives it, ⇧⌘U marks it unread, ⌘Z takes back what the newest toast offers
+  to undo, ⌃1 to ⌃9 open the nth thread of the sidebar and ⌘[ and ⌘] (or ⌘⌥↑ and ⌘⌥↓) the one before and after (`threads.md`,
+  "Pin, settle, archive"). ⌃digit is read by the window's preview before a focused field could type anything (⌥digit types a
+  character on a Mac, so it opens nothing now). On a group's header ⌥⌘↑ and ⌥⌘↓ still move the group.
+- Right-clicking a thread's row opens its menu (the ⋯'s: Pin, Settle, Mark as unread, Archive, Remove thread…); it does not open the
+  thread.
 - ⌘K opens Search, the palette (`search.md`); with it open ↑ ↓ move, ↩ opens, ⌘↩ opens beside, Tab makes a new thread of the text, Esc closes. The sidebar's band has a Search button beside Hide sidebar (the first Tab stop after the traffic lights is Search, then Hide sidebar).
 - ⌘N goes to New thread (the sidebar's New thread row is selected while it shows) with the keyboard in the composer, in the project of the thread in view. ⌘1 does the same. ⌘, opens Settings (Neko ▸ Settings…).
+
+### Keyboard safety (roast batch 5)
+
+No key that comes by reflex loses work or answers for the person (`keyboard.rs`, `lib.rs`; tested in `tests/keys.rs`):
+
+- **Escape closes, goes back or gives focus back.** It never answers a request, except on the request's own card (the card or one
+  of its answers has the keyboard), and never stops a run, except from the thread's composer when it has the keyboard and is empty
+  (as in Claude Code). With words typed, Escape stops nothing and the words stay. A kitten opened in the main view goes back.
+- **⌘. stops** the thread in view from anywhere (Thread ▸ Stop, as in Terminal and Xcode), a field with words included. A stop that
+  would end kittens too asks first: "Stop the agent and 2 kittens?" (Cancel, Stop; ⌘. again is Cancel). The composer's Stop and an
+  empty composer's Escape ask the same way. A kitten in view stops by itself.
+- **A request never takes the keyboard from words being typed.** When one appears while the composer has the keyboard and words,
+  the keyboard and the draft stay, the card's edge turns full amber, and the request is announced (assertive: "The agent asks to run
+  cargo test in Fix login. Command Return allows once, Command Delete denies."). Otherwise the keyboard moves to the card, with its
+  ring; Return there presses nothing.
+- **⌘↩ allows once and ⌘⌫ denies** the request waiting in the thread in view, from anywhere in the window; the caps on Allow once
+  and Deny say so. A destructive request has no key that allows it (⌘↩ says so aloud); ⌘⌫ still denies it.
+- **The answers are named by what they act on**: "Allow cargo test once", "Always allow cargo test", "Deny cargo test"; the card is
+  "The agent asks to run cargo test".
+- **Thread menu** (`menu.rs`): Stop ⌘., Pin ⇧⌘P, Settle ⇧⌘S, Archive ⌃⌘A, Mark as Unread ⇧⌘U, Previous Thread ⌘[, Next Thread ⌘].
+  `menu.rs`'s test fails on any chord taken twice among the menu bar, the system's items and the chords the window reads by itself
+  (`WINDOW_KEYS`), and proves it does by binding ⇧⌘G a second time.
 
 ## Accessibility
 
 `tests/a11y.rs` reads the AccessKit tree of every scene at both window shapes: every focusable thing has a name, list rows have
 their position and selected state, lists and fields are labelled, each page has one level-1 heading, `main` and `navigation`
-landmarks exist. Reduce Motion goes to rune-ui's theme (`Theme::with_reduced_motion`); the system's light/dark is read every frame
+landmarks exist. It holds the structure too (`structure`): nothing the keyboard reaches sits inside a control (a button inside a
+button reads as one control); a control's name has no "…" inside it (a cut name; a trailing "…", a command that asks for more, is
+the Mac's); a `none` role carries no name or state; a checkbox, switch or toggle says on or off; no two controls in one region (a
+landmark, dialog, group or list item) share a name; and Stop, Allow once, Always allow, Deny, Approve and Decline appear at most once
+in the window unless each names its target ("Stop Kitten 1"). rune-ui's Button names its face and wraps it in a hit area of role
+`none`, so a name or state added after `build` landed on the wrapper: `controls.rs` draws the same face with the name and state on
+it until rune-ui's Button 0.9 (`.name`, `.toggle`) is released (`rune-ui-in-neko.md`). A tool step is named with its whole phrase
+and drawn cut to a line.
+
+**Announcements are a queue** (`announce.rs`): every line said in a frame waits its turn; what needs the person goes first and
+assertively, several of them become one line ("2 threads need you: Fix login, Rename the button"), polite lines follow in order.
+Before, one slot held the next words and the last change of a frame overwrote it. The run counter is a plain label, not a live
+region; the thread in view says its answer's first line once when its run is done ("Fix login is done: The tests pass."). The
+conversation is still a `log` (a polite live region) while it streams: rune-ui's Conversation has no way to turn that off at this
+release (`.live(false)` is on the upstream branch; `rune-ui-in-neko.md`). Toasts stay the kit's 8 seconds (paused under the pointer
+or focus), not 5. Reduce Motion goes to rune-ui's theme (`Theme::with_reduced_motion`); the system's light/dark is read every frame
 (`tests/structure.rs` switches it live).
 
 In a real window, Rune at 53f6d36 stops sending structural changes to the tree once an assistive client is attached: at once in
 an inactive window behind another app, and after enough change in an active one (new list rows, a request card in a long
-conversation, an open menu's items). See "Finding" in `docs/knowledge/qa.md`. Not fixed: it needs Rune (an upstream report is
-drafted there).
+conversation, an open menu's items). See "Finding" in `docs/knowledge/qa.md`. Not fixed: it needs Rune. The report is written,
+ready to file, in `voiceover.md` (not filed yet: it goes out under the owner's name), and the rig's `ax-request` window scenario
+checks the real tree for a request card's answers.
 
 ## The link
 
@@ -140,10 +188,11 @@ before `main` runs, measured with `--list-scenes` on a fresh copy), not the daem
 - **Permission requests**: see `permissions.md`.
 - **Settings**: the line saying what the person's Claude Code rules allow sits right under the Permissions heading, in sight
   without scrolling in the default window (tested).
-- **The composer** (`reply`): Return sends a follow-up; while it works Send is Stop and Escape stops (also when the focus is
-  elsewhere in the task; with the context panel open, Escape closes it first). While a request waits in the task, Escape answers
-  it no and the agent carries on: when it appears the keyboard leaves the composer, which shows Send (not Stop) and says "Escape
-  denies it" until the request is answered. In the Needs you list Escape goes back, whatever the task behind it is doing.
+- **The composer** (`reply`): Return sends a follow-up; while it works Send is Stop, ⌘. stops from anywhere and Escape stops only
+  from the empty composer ("Keyboard safety" above; with the context panel open, Escape closes it first). While a request waits in
+  the task the composer shows Send (not Stop) and says "Waiting for your answer above: ⌘↩ allows once, ⌘⌫ denies" until the request
+  is answered; a request that appears while words are typed leaves them the keyboard. In the Needs you list Escape goes back,
+  whatever the task behind it is doing.
 - After a thread is started from New thread with Return the keyboard is in its composer. After the last Needs you item is answered it is on the
   sidebar's Needs you row.
 - **The band** keeps the task's title: in a content area under 700 points (the smallest window with the sidebar shown) the folder
@@ -216,8 +265,9 @@ one display and after unplugging a second, the Dock menu, Help's search field, o
   typing stops.
 - **Send with nothing to send** is a raised button at rest with a faint arrow: off, but still a button. With words it is ink.
 - **While the agent works** (S5, `composer.md`, `composer.rs`): the PromptInput knows one way to send, so the keys that choose a mode
-  are read by `reply-block`, the column round it, with `on_key_preview` (before the text field sees them): Return, ⌥Return and ⌘Return
-  send as steer, queue and interrupt, ↑ and ↓ recall, Escape stops. The button is Stop for an empty box and Send for words (the
+  are read by `reply-block`, the column round it, with `on_key_preview` (before the text field sees them): Return and ⌥Return send
+  as steer and queue (Settings can swap them), ⌘Return sends now (steers), ⇧⌘Return interrupts, ↑ and ↓ recall, Escape in an empty
+  box stops. The button is Stop for an empty box and Send for words (the
   composer's phase follows the words). Above the box, in this order: `waiting` (the messages waiting, keys `waiting-N`, `waiting-N-send`,
   `-edit`, `-discard`, `waiting-fold`), then `activity-bar` (and `activity-list` when open: `activity-run`, `activity-kitten-N` with
   `-stop`, `activity-command-N`); the toolbar has the `send-mode` chip and its menu; under the box `reply-hints`. The keyboard stays in the
