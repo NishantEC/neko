@@ -424,6 +424,13 @@ const MIGRATIONS: &[Migration] = &[
     Migration::Sql("ALTER TABLE tasks ADD COLUMN model TEXT;
     ALTER TABLE tasks ADD COLUMN effort TEXT;
     ALTER TABLE tasks ADD COLUMN access TEXT;"),
+    // 24: the owner's words (docs/knowledge/cats.md, "Glossary"): the threads a cat runs are its clowder, so CREW.md is CLOWDER.md. Its
+    // current words, previous version, history and proposal keep their rows under the new name, and a transcript's "rules changed" line
+    // names it. The file on disk is renamed the next time Neko looks at the cat's folder (`Core::sync_cattain`).
+    Migration::Sql("UPDATE cattain_files SET name = 'CLOWDER.md' WHERE name = 'CREW.md';
+    UPDATE cattain_file_history SET name = 'CLOWDER.md' WHERE name = 'CREW.md';
+    UPDATE cattain_proposals SET name = 'CLOWDER.md' WHERE name = 'CREW.md';
+    UPDATE parts SET body = replace(body, '\"file\":\"CREW.md\"', '\"file\":\"CLOWDER.md\"') WHERE kind = 'rules_changed';"),
 ];
 
 /// Migration 9's step: each task's `latest_line` from its newest agent words.

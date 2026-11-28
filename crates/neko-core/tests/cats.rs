@@ -183,11 +183,16 @@ fn what_the_cattain_writes_on_disk_is_taken_in_with_the_version_before_it() {
     assert_eq!((f.text.as_str(), f.previous, f.editable), ("## Needs you\n\n- Merge acme#12?\n", true, false));
     assert_eq!(changed.iter().map(|(f, _)| f.name.as_str()).collect::<Vec<_>>(), ["DIGEST.md"], "said once");
     assert!(c.sync_cattain("cat_miso").unwrap().is_empty(), "nothing new the second time");
-    // The Cattain's own edit of CREW.md is a proposal, not the file: the person's save goes ahead of it, and the proposal still waits.
-    std::fs::write(folder.join("CREW.md"), "From miso").unwrap();
-    c.save_cattain_file("cat_miso", "CREW.md", "From the person").unwrap();
-    assert_eq!(c.restore_cattain_file("cat_miso", "CREW.md").unwrap().0.text, "", "the version before the person's is the empty one, not miso's");
-    assert_eq!(c.store.proposal("cat_miso", "CREW.md").unwrap().map(|p| p.0).as_deref(), Some("From miso"));
+    // The cat's own edit of CLOWDER.md is a proposal, not the file: the person's save goes ahead of it, and the proposal still waits.
+    std::fs::write(folder.join("CLOWDER.md"), "From miso").unwrap();
+    c.save_cattain_file("cat_miso", "CLOWDER.md", "From the person").unwrap();
+    assert_eq!(c.restore_cattain_file("cat_miso", "CLOWDER.md").unwrap().0.text, "", "the version before the person's is the empty one, not miso's");
+    assert_eq!(c.store.proposal("cat_miso", "CLOWDER.md").unwrap().map(|p| p.0).as_deref(), Some("From miso"));
+    // A CREW.md written beside it (an agent that still says the old name) is the same: a proposal for CLOWDER.md, and it goes.
+    std::fs::write(folder.join("CREW.md"), "From miso, by the old name").unwrap();
+    assert_eq!(c.cattain_file("cat_miso", "CREW.md").unwrap().0.name, "CLOWDER.md", "the old name means the new file");
+    assert_eq!(c.store.proposal("cat_miso", "CLOWDER.md").unwrap().map(|p| p.0).as_deref(), Some("From miso, by the old name"));
+    assert!(!folder.join("CREW.md").exists() && folder.join("CLOWDER.md").exists());
     // A file that went missing comes back from what Neko last saw.
     std::fs::remove_file(folder.join("RULES.md")).unwrap();
     c.save_cattain_file("cat_miso", "RULES.md", "Kept").unwrap();
@@ -246,7 +251,7 @@ fn its_own_thread_is_handed_rules_md_and_its_crew_crew_md() {
     let ws = c.add_workspace(&d.0.join("acme-api").to_string_lossy()).unwrap().workspace;
     c.set_cat_workspace("cat_miso", Some(&ws.id)).unwrap();
     c.save_cattain_file("cat_miso", "RULES.md", "RULE-1: plan first.").unwrap();
-    c.save_cattain_file("cat_miso", "CREW.md", "CREW-1: open a PR, never merge.").unwrap();
+    c.save_cattain_file("cat_miso", "CLOWDER.md", "CREW-1: open a PR, never merge.").unwrap();
     let (own, _, _) = c.cattain_thread("cat_miso").unwrap();
     let (h, _) = c.handed(&own).unwrap();
     let h = h.unwrap();
@@ -261,7 +266,7 @@ fn its_own_thread_is_handed_rules_md_and_its_crew_crew_md() {
     let h = h.unwrap();
     assert!(!h.own && h.text == "CREW-1: open a PR, never merge.");
     let block = c.block_for(&h);
-    assert!(block.starts_with("<neko-crew>") && block.contains("CREW-1: open a PR, never merge.") && !block.contains("RULE-1"));
+    assert!(block.starts_with("<neko-clowder>") && block.contains("CREW-1: open a PR, never merge.") && !block.contains("RULE-1"));
     assert!(c.read_too(&h).is_empty(), "a crew thread reads only its own folder");
     let (plain, _) = c.create_task("No cat").unwrap();
     assert_eq!(c.handed(&plain).unwrap().0, None);
@@ -314,10 +319,10 @@ fn a_crew_run_records_its_crew_md_version_and_one_line_says_when_it_changed() {
     run(&mut c, &d, &t, "Tidy the docs");
     run(&mut c, &d, &t, "Again");
     assert!(changed_lines(&c, &t).is_empty(), "the same rules: no line");
-    c.save_cattain_file("cat_miso", "CREW.md", "Use British spelling.").unwrap();
+    c.save_cattain_file("cat_miso", "CLOWDER.md", "Use British spelling.").unwrap();
     run(&mut c, &d, &t, "Once more");
-    assert_eq!(changed_lines(&c, &t), ["miso"], "one line, on the first run with the new CREW.md");
-    assert!(c.store.parts_of(&t).unwrap().iter().any(|p| matches!(&p.body, PartBody::RulesChanged { file: Some(f), .. } if f == "CREW.md")), "it names the file");
+    assert_eq!(changed_lines(&c, &t), ["miso"], "one line, on the first run with the new CLOWDER.md");
+    assert!(c.store.parts_of(&t).unwrap().iter().any(|p| matches!(&p.body, PartBody::RulesChanged { file: Some(f), .. } if f == "CLOWDER.md")), "it names the file");
     run(&mut c, &d, &t, "And again");
     assert_eq!(changed_lines(&c, &t).len(), 1);
     let runs = c.store.runs_of(&t).unwrap();

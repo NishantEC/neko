@@ -1,6 +1,6 @@
-//! Cats (docs/knowledge/cats.md): named agents with a face. Since version 21 every cat is a **Cattain**: it has its own thread to talk
-//! to, its own folder of four files (RULES.md, CREW.md, NOTES.md, DIGEST.md), an optional project, a model and an access mode. The
-//! daemon keeps them; a screen lists and changes them through requests.
+//! Cats (docs/knowledge/cats.md): named agents with a face. Since version 21 every cat (a `Cattain` in the code) has its own thread to
+//! talk to, its own folder of four files (RULES.md, CLOWDER.md, NOTES.md, DIGEST.md), an optional project, a model and an access mode,
+//! and a clowder: the threads it runs. The daemon keeps them; a screen lists and changes them through requests.
 
 use serde::{Deserialize, Serialize};
 
@@ -8,7 +8,7 @@ use serde::{Deserialize, Serialize};
 pub const MAX_NAME: usize = 40;
 /// The longest purpose line, in characters.
 pub const MAX_PURPOSE: usize = 200;
-/// The longest standing rules, in bytes (16 KB): the most the person may save in RULES.md or CREW.md.
+/// The longest standing rules, in bytes (16 KB): the most the person may save in RULES.md or CLOWDER.md.
 pub const MAX_RULES: usize = 16 * 1024;
 /// The most of a Cattain's file a screen is sent or a run is handed, in bytes (256 KB); a longer file is cut, and says so.
 pub const MAX_FILE_READ: usize = 256 * 1024;
@@ -17,19 +17,30 @@ pub const MAX_ACTIVE: usize = 16;
 
 /// A Cattain's own rules: they reach its own thread on every run.
 pub const RULES: &str = "RULES.md";
-/// What every crew thread reads on every run, verbatim.
-pub const CREW: &str = "CREW.md";
+/// What every thread in the cat's clowder reads on every run, verbatim (store 22; it was CREW.md).
+pub const CLOWDER: &str = "CLOWDER.md";
+/// The code's older name for [`CLOWDER`].
+pub const CREW: &str = CLOWDER;
+/// The file's name before store 22: Neko renames it to [`CLOWDER`] in a cat's folder, and a screen or an agent that still says it
+/// means CLOWDER.md ([`file_name`]).
+pub const OLD_CLOWDER: &str = "CREW.md";
 /// The Cattain's own plan, which it keeps.
 pub const NOTES: &str = "NOTES.md";
 /// What happened, which it keeps for the person.
 pub const DIGEST: &str = "DIGEST.md";
 /// A Cattain's four files, in the order they are listed.
-pub const FILES: &[&str] = &[RULES, CREW, NOTES, DIGEST];
+pub const FILES: &[&str] = &[RULES, CLOWDER, NOTES, DIGEST];
 
-/// Whether the person may save `name` from a screen (RULES.md and CREW.md). NOTES.md and DIGEST.md are the Cattain's to write; a
+/// A file's name as it is now: CREW.md, its name before store 22, is CLOWDER.md.
+pub fn file_name(name: &str) -> &str {
+    if name == OLD_CLOWDER { CLOWDER } else { name }
+}
+
+/// Whether the person may save `name` from a screen (RULES.md and CLOWDER.md). NOTES.md and DIGEST.md are the cat's to write; a
 /// screen reads them.
 pub fn editable(name: &str) -> bool {
-    name == RULES || name == CREW
+    let name = file_name(name);
+    name == RULES || name == CLOWDER
 }
 
 /// The models a Cattain's Profile offers, as the CLI's aliases (`claude --model`), with their words. Any other name the daemon is
@@ -121,16 +132,16 @@ pub struct CattainFile {
     /// The person may save it ([`editable`]).
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub editable: bool,
-    /// What the Cattain wrote that waits for the person (version 27): RULES.md and CREW.md change only when the person applies it.
+    /// What the Cattain wrote that waits for the person (version 27): RULES.md and CLOWDER.md change only when the person applies it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub proposed: Option<String>,
 }
 
-/// A Cattain's edit of its RULES.md or CREW.md, waiting for the person (version 27).
+/// A Cattain's edit of its RULES.md or CLOWDER.md, waiting for the person (version 27).
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Proposal {
     pub cat: String,
-    /// RULES.md or CREW.md.
+    /// RULES.md or CLOWDER.md.
     pub file: String,
     /// The file as it is, and as the Cattain wrote it.
     pub current: String,
@@ -201,7 +212,7 @@ pub fn away_mode(settings: crate::PermissionMode, away: Option<crate::Permission
     if rank(base) <= rank(cap) { base } else { cap }
 }
 
-/// The version of a block's words (a Cattain's RULES.md, a crew's CREW.md): FNV-1a (64 bits) of their bytes, as 16 hex digits. It
+/// The version of a block's words (a Cattain's RULES.md, its CLOWDER.md): FNV-1a (64 bits) of their bytes, as 16 hex digits. It
 /// only tells versions apart; it is not a secret and not a check against tampering.
 pub fn rules_hash(rules: &str) -> String {
     let mut h: u64 = 0xcbf2_9ce4_8422_2325;
@@ -215,12 +226,13 @@ pub fn rules_hash(rules: &str) -> String {
 /// The words a Cattain sends a thread of its crew with Neko's `message_crew` (version 23), as the thread's agent reads them and its
 /// transcript keeps them: inside `<neko-from>`, so neither the agent nor the person reads them as the person's.
 pub fn from_cattain(name: &str, text: &str) -> String {
-    format!("<neko-from cattain=\"{}\">\n{}\n</neko-from>", name.replace('"', "'"), text.trim_end())
+    format!("<neko-from cat=\"{}\">\n{}\n</neko-from>", name.replace('"', "'"), text.trim_end())
 }
 
-/// The Cattain's name and its words, when a message is one from a Cattain ([`from_cattain`]).
+/// The cat's name and its words, when a message is one from a cat ([`from_cattain`]). Before store 22 the tag said `cattain=`; a
+/// transcript keeps those words, so they read back too.
 pub fn read_from_cattain(message: &str) -> Option<(&str, &str)> {
-    let rest = message.strip_prefix("<neko-from cattain=\"")?;
+    let rest = message.strip_prefix("<neko-from cat=\"").or_else(|| message.strip_prefix("<neko-from cattain=\""))?;
     let (name, rest) = rest.split_once("\">\n")?;
     let words = rest.strip_suffix("\n</neko-from>")?;
     Some((name, words))
@@ -239,9 +251,16 @@ mod tests {
     }
 
     #[test]
+    fn a_message_from_a_cat_reads_back_in_the_old_form_too() {
+        assert_eq!(read_from_cattain("<neko-from cattain=\"miso\">\nmerge them\n</neko-from>"), Some(("miso", "merge them")));
+        assert_eq!(read_from_cattain(&from_cattain("miso", "merge them")), Some(("miso", "merge them")));
+    }
+
+    #[test]
     fn only_rules_and_crew_are_the_persons_to_save() {
-        assert!(editable(RULES) && editable(CREW));
+        assert!(editable(RULES) && editable(CLOWDER) && editable(OLD_CLOWDER));
+        assert_eq!(file_name("CREW.md"), "CLOWDER.md");
         assert!(!editable(NOTES) && !editable(DIGEST) && !editable("reports/a.md"));
-        assert_eq!(FILES, &["RULES.md", "CREW.md", "NOTES.md", "DIGEST.md"]);
+        assert_eq!(FILES, &["RULES.md", "CLOWDER.md", "NOTES.md", "DIGEST.md"]);
     }
 }
