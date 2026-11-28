@@ -163,6 +163,8 @@ fn watch(shared: &Arc<Shared>) {
                     None
                 }
             };
+            // A round due soon keeps the Mac awake for it (docs/knowledge/run-guard.md, "Sleep").
+            crate::power::round_due(shared, rounds_wake.map(|at| at - e.now + SystemClock.now_ms()));
             let wake = [rounds_wake, morning_wake].into_iter().flatten().min();
             (started, posted, wake, settle_in)
         };

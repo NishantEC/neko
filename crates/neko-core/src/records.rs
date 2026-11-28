@@ -383,15 +383,17 @@ impl Store {
         let queue_first = get("queue_first")?.is_some_and(|v| v == "yes");
         let ask_first_subagent = get("ask_first_subagent")?.is_some_and(|v| v == "yes");
         let cattains_by_hand = get("cattains_by_hand")?.is_some_and(|v| v == "yes");
-        Ok(Settings { runtime, permission_mode, own_mcp, queue_first, ask_first_subagent, cattains_by_hand })
+        let mac_may_sleep = get("mac_may_sleep")?.is_some_and(|v| v == "yes");
+        let resume_after_restart = get("resume_after_restart")?.is_some_and(|v| v == "yes");
+        Ok(Settings { runtime, permission_mode, own_mcp, queue_first, ask_first_subagent, cattains_by_hand, mac_may_sleep, resume_after_restart })
     }
 
     pub fn set_settings(&mut self, s: &Settings, now_ms: i64) -> Result<u64, StoreError> {
         let tx = self.conn.transaction()?;
-        for (k, v) in [("runtime", s.runtime.clone()), ("permission_mode", status_name(s.permission_mode)), ("own_mcp", if s.own_mcp { "yes" } else { "no" }.to_owned()), ("queue_first", if s.queue_first { "yes" } else { "no" }.to_owned()), ("ask_first_subagent", if s.ask_first_subagent { "yes" } else { "no" }.to_owned()), ("cattains_by_hand", if s.cattains_by_hand { "yes" } else { "no" }.to_owned())] {
+        for (k, v) in [("runtime", s.runtime.clone()), ("permission_mode", status_name(s.permission_mode)), ("own_mcp", if s.own_mcp { "yes" } else { "no" }.to_owned()), ("queue_first", if s.queue_first { "yes" } else { "no" }.to_owned()), ("ask_first_subagent", if s.ask_first_subagent { "yes" } else { "no" }.to_owned()), ("cattains_by_hand", if s.cattains_by_hand { "yes" } else { "no" }.to_owned()), ("mac_may_sleep", if s.mac_may_sleep { "yes" } else { "no" }.to_owned()), ("resume_after_restart", if s.resume_after_restart { "yes" } else { "no" }.to_owned())] {
             tx.execute("INSERT INTO settings (key, value) VALUES (?1, ?2) ON CONFLICT(key) DO UPDATE SET value = ?2", params![k, v])?;
         }
-        let seq = log(&tx, now_ms, "settings", "settings_changed", serde_json::json!({ "runtime": s.runtime, "permission_mode": status_name(s.permission_mode), "own_mcp": s.own_mcp, "queue_first": s.queue_first, "ask_first_subagent": s.ask_first_subagent, "cattains_by_hand": s.cattains_by_hand }))?;
+        let seq = log(&tx, now_ms, "settings", "settings_changed", serde_json::json!({ "runtime": s.runtime, "permission_mode": status_name(s.permission_mode), "own_mcp": s.own_mcp, "queue_first": s.queue_first, "ask_first_subagent": s.ask_first_subagent, "cattains_by_hand": s.cattains_by_hand, "mac_may_sleep": s.mac_may_sleep, "resume_after_restart": s.resume_after_restart }))?;
         tx.commit()?;
         Ok(seq)
     }

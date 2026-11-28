@@ -1,4 +1,5 @@
-//! Settings ▸ General: what Return does while the agent works, and how the sidebar lists threads.
+//! Settings ▸ General: what Return does while the agent works, how the sidebar lists threads, and while Neko works (the Mac kept awake,
+//! threads a restart cut off carrying on: docs/knowledge/run-guard.md).
 
 use rune::{El, col};
 
@@ -14,7 +15,38 @@ pub fn page(s: &App, t: &Theme, f: &Found) -> El {
     if let Some(sending) = crate::composer::settings_choice(s, t) {
         p = p.child(f.lit(t, "settings-sending", sending));
     }
-    p.child(threads(s, t, f))
+    p = p.child(threads(s, t, f));
+    if let Some((_, settings)) = &s.runtimes {
+        p = p.child(while_working(t, f, settings));
+    }
+    p
+}
+
+/// "While Neko works": the Mac stays awake while runs work, and threads a restart cut off may carry on by themselves.
+fn while_working(t: &Theme, f: &Found, settings: &neko_protocol::Settings) -> El {
+    let awake = !settings.mac_may_sleep;
+    let resume = settings.resume_after_restart;
+    let keep = Switch::<App>::new("settings-keep-awake", "Keep the Mac awake while Neko works", awake)
+        .help("While a thread works, or a round is due within five minutes, the Mac does not go to sleep on its own. The display may still sleep.")
+        .on_toggle(move |s: &mut App| s.change_settings(|x| x.mac_may_sleep = awake))
+        .build(t);
+    let carry = Switch::<App>::new("settings-resume-after-restart", "After Neko restarts, continue interrupted threads", resume)
+        .help("A thread whose work a restart cut off carries on by itself, told \u{201c}Neko restarted; continue.\u{201d}")
+        .on_toggle(move |s: &mut App| s.change_settings(|x| x.resume_after_restart = !resume))
+        .build(t);
+    section(t, "settings-while-working", "While Neko works", None)
+        .child(col().w_full().gap(t.space.at(1.0)).child(f.lit(t, "settings-keep-awake", keep)).child(f.lit(t, "settings-resume-after-restart", carry)))
+}
+
+impl App {
+    /// One change to the settings, sent whole (the daemon answers with them, and every screen hears).
+    pub fn change_settings(&mut self, change: impl FnOnce(&mut neko_protocol::Settings)) {
+        if let Some((_, s)) = &self.runtimes {
+            let mut settings = s.clone();
+            change(&mut settings);
+            self.send(neko_protocol::Request::SetSettings { settings });
+        }
+    }
 }
 
 /// "Threads in the sidebar": the View menu's choices, kept here too, and the week after which a quiet thread settles.

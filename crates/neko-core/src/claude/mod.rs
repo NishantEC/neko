@@ -31,6 +31,10 @@
 //! CLI still running [`END_GRACE_ENV`] (ten seconds) after that `result` is ended through the run guard; the run ends as its result
 //! said (done), so a finished run never stays active waiting for a process that does not exit.
 //!
+//! Stop is polite first (docs/knowledge/run-guard.md, "Stop"): the CLI's own interrupt, then, if it still runs [`STOP_GRACE_ENV`]
+//! (two seconds) later, the run guard's SIGTERM and, two seconds after that, SIGKILL. `kill` ends it with SIGKILL at once. Every line on
+//! stdout is also told as `AgentEvent::Alive`, with how long silence is healthy now (an open shell command), for the silence limit.
+//!
 //! The permission mode (docs/knowledge/permissions.md): following Claude Code's own rules, Neko passes no `--permission-mode` and
 //! no settings, so the person's own default mode and rules apply as in the terminal. Asking before risky steps, it passes
 //! `--permission-mode default` and, for that run only, a `PreToolUse` hook in `--settings` whose command is the daemon's own binary
@@ -57,6 +61,9 @@ use neko_protocol::PermissionMode;
 pub mod rules;
 use stream::{Mapper, Said};
 
+/// How often, at most, a stream of lines that says nothing else is told as [`AgentEvent::Alive`].
+const ALIVE_EVERY: Duration = Duration::from_millis(250);
+
 /// How long `--version` and `auth status` may take.
 const PROBE_LIMIT: Duration = Duration::from_secs(10);
 
@@ -70,6 +77,16 @@ pub struct ClaudeRuntime {
     pub env: Vec<(String, String)>,
     /// How long the CLI may keep running after the `result` that ended its run before the run guard ends it ([`END_GRACE_ENV`]).
     pub end_grace: Duration,
+    /// How long a stop waits for the CLI to end its turn on its interrupt before the run guard ends it ([`STOP_GRACE_ENV`]).
+    pub stop_grace: Duration,
+}
+
+/// Names the grace, in milliseconds, a stopped CLI has to end its turn on the interrupt before the run guard sends SIGTERM (default
+/// two seconds; [`crate::guard::TERM_GRACE`] follows before SIGKILL).
+pub const STOP_GRACE_ENV: &str = "NEKO_STOP_GRACE_MS";
+
+fn stop_grace_from_env() -> Duration {
+    Duration::from_millis(std::env::var(STOP_GRACE_ENV).ok().and_then(|v| v.parse().ok()).unwrap_or(2_000))
 }
 
 /// Names the grace, in milliseconds, a CLI has to exit after the `result` that ended its run (default ten seconds). Tests shorten it.
@@ -82,7 +99,7 @@ pub fn end_grace_from_env() -> Duration {
 
 impl ClaudeRuntime {
     pub fn new(binary: Option<PathBuf>, guard: PathBuf) -> ClaudeRuntime {
-        ClaudeRuntime { binary, guard, env: Vec::new(), end_grace: end_grace_from_env() }
+        ClaudeRuntime { binary, guard, env: Vec::new(), end_grace: end_grace_from_env(), stop_grace: stop_grace_from_env() }
     }
 
     pub fn with_end_grace(mut self, grace: Duration) -> ClaudeRuntime {
@@ -269,8 +286,11 @@ impl Runtime for ClaudeRuntime {
         };
         let session = Arc::new(Session {
             stdin: Mutex::new(Some(stdin)),
-            stopper,
+            stopper: Arc::new(stopper),
             stopped: AtomicBool::new(false),
+            stopping: AtomicBool::new(false),
+            exited: Arc::new(AtomicBool::new(false)),
+            stop_grace: self.stop_grace,
             interrupted: AtomicBool::new(false),
             over: AtomicBool::new(false),
             reaped: AtomicBool::new(false),
@@ -311,6 +331,7 @@ impl Runtime for ClaudeRuntime {
             // Told when the process has exited; dropped then too. Its receiver waits out the grace after the run's last `result`.
             let (exited, exit_seen) = mpsc::channel::<()>();
             let mut exit_seen = Some(exit_seen);
+            let mut alive: (std::time::Instant, Option<u64>) = (std::time::Instant::now(), None);
             loop {
                 line.clear();
                 match reader.read_line(&mut line) {
@@ -319,6 +340,13 @@ impl Runtime for ClaudeRuntime {
                 }
                 for said in mapper.feed(&line, &workdir) {
                     s.said(said, &workdir, &tx);
+                }
+                // Every line says the CLI is alive, a subagent's own lines inside its Task call too (they make no other event), and
+                // how long silence is healthy now (an open shell command). Sent at most every quarter second unless that changed.
+                let quiet = mapper.quiet_ms();
+                if quiet != alive.1 || alive.0.elapsed() >= ALIVE_EVERY {
+                    alive = (std::time::Instant::now(), quiet);
+                    let _ = tx.send(AgentEvent::Alive { quiet_ms: quiet });
                 }
                 // The run is over (its last `result` came and stdin is closed): the CLI should exit now. One that is still running
                 // after the grace is ended through the run guard; its result is kept, and the run ends as that result said.
@@ -337,6 +365,7 @@ impl Runtime for ClaudeRuntime {
             }
             s.close_stdin();
             let status = child.wait().ok();
+            s.exited.store(true, Ordering::SeqCst);
             drop(exited);
             // Let the stderr reader take the last words.
             std::thread::sleep(Duration::from_millis(30));
@@ -379,8 +408,14 @@ fn outcome(m: &Mapper, stopped: bool, code: Option<i32>, success: bool, stderr: 
 /// The running CLI.
 struct Session {
     stdin: Mutex<Option<ChildStdin>>,
-    stopper: Stopper,
+    stopper: Arc<Stopper>,
     stopped: AtomicBool,
+    /// A polite stop is under way (its interrupt sent, the guard told in a moment): a second `stop` does nothing more.
+    stopping: AtomicBool,
+    /// The process has exited.
+    exited: Arc<AtomicBool>,
+    /// How long a stop waits for the CLI to end its turn on the interrupt before the guard is told to end it ([`STOP_GRACE_ENV`]).
+    stop_grace: Duration,
     /// The person interrupted the turn: its result is not a failure, and stdin closes right after it.
     interrupted: AtomicBool,
     /// The run is over: its last `result` came and stdin closed. The process should exit now; words wait for the next run.
@@ -475,7 +510,38 @@ impl Control for Session {
         self.write(&json!({"type": "control_response", "response": {"subtype": "success", "request_id": id, "response": response}}))
     }
 
+    /// The interrupt first (the turn ends and Claude Code keeps the conversation), unless one was sent already or the run's input is
+    /// closed; a CLI still running the stop grace later is ended through the run guard: SIGTERM to its group and what it started, then
+    /// SIGKILL (docs/knowledge/run-guard.md).
     fn stop(&self) {
+        self.stopped.store(true, Ordering::SeqCst);
+        if self.stopping.swap(true, Ordering::SeqCst) {
+            return;
+        }
+        let asked = !self.interrupted.swap(true, Ordering::SeqCst) && {
+            let id = INTERRUPTS.fetch_add(1, Ordering::SeqCst);
+            self.write(&json!({"type": "control_request", "request_id": format!("neko-interrupt-{id}"), "request": {"subtype": "interrupt"}})).is_ok()
+        };
+        if !asked {
+            self.stopper.terminate();
+            return;
+        }
+        let (stopper, exited, grace) = (self.stopper.clone(), self.exited.clone(), self.stop_grace);
+        let spawned = std::thread::Builder::new().name("neko-claude-stop".into()).spawn(move || {
+            let until = std::time::Instant::now() + grace;
+            while !exited.load(Ordering::SeqCst) && std::time::Instant::now() < until {
+                std::thread::sleep(Duration::from_millis(25));
+            }
+            if !exited.load(Ordering::SeqCst) {
+                stopper.terminate();
+            }
+        });
+        if spawned.is_err() {
+            self.stopper.terminate();
+        }
+    }
+
+    fn kill(&self) {
         self.stopped.store(true, Ordering::SeqCst);
         self.stopper.stop();
     }

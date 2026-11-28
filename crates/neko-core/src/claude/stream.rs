@@ -20,6 +20,10 @@
 //! to it either: its own transcript holds the same empty blocks). An empty delta, a `signature_delta` and a `redacted_thinking`
 //! block say nothing a person can read, so they make no event at all.
 //!
+//! A subagent's own lines (`parent_tool_use_id` set) make no event, but the Mapper still follows the tool calls they open and close,
+//! at any depth: [`Mapper::quiet_ms`] says how long silence is healthy while a shell command is open ([`quiet_for`]), for the daemon's
+//! silence limit (docs/knowledge/run-guard.md). The runtime tells it with `AgentEvent::Alive` after every line.
+//!
 //! A shell command that ran and exited non-zero comes back as a `tool_result` with `is_error` and text that begins
 //! "Exit code N". That step finished: it is `ok`, with its exit code. A tool that could not run (denied, an error, cut off) is not.
 
@@ -64,6 +68,8 @@ pub struct Mapper {
     /// The block open in the stream, by its index.
     open: HashMap<u64, Open>,
     tools: HashMap<String, String>,
+    /// Tool calls open now, at any depth (a subagent's own too), that may rightly run in silence: how long, in ms (see [`quiet_for`]).
+    quiet: HashMap<String, u64>,
     /// The context the last top-level model call held, from its message's usage.
     context: Option<u64>,
     pub session: Option<String>,
@@ -84,6 +90,12 @@ fn s(v: &Value) -> Option<&str> {
 impl Mapper {
     pub fn new() -> Mapper {
         Mapper::default()
+    }
+
+    /// While a call that may rightly run in silence is open (at any depth), the longest silence that is still healthy, in ms: the
+    /// longest of the open calls'. None when no such call is open. Read after each line ([`AgentEvent::Alive`]).
+    pub fn quiet_ms(&self) -> Option<u64> {
+        self.quiet.values().copied().max()
     }
 
     /// One line of the CLI's stdout. `workdir` makes paths short.
@@ -235,6 +247,12 @@ impl Mapper {
         if self.model.is_none() {
             self.model = s(&m["model"]).map(str::to_owned);
         }
+        // Every call opened, at any depth, that may rightly run in silence (the silence limit waits for it).
+        for block in m["content"].as_array().into_iter().flatten().filter(|b| s(&b["type"]) == Some("tool_use")) {
+            if let (Some(id), Some(ms)) = (s(&block["id"]), quiet_for(s(&block["name"]).unwrap_or(""), &block["input"])) {
+                self.quiet.insert(id.to_owned(), ms);
+            }
+        }
         // A subagent's own messages (parent_tool_use_id set) stay inside its tool call.
         if !v["parent_tool_use_id"].is_null() {
             return;
@@ -279,6 +297,12 @@ impl Mapper {
     }
 
     fn user(&mut self, v: &Value, out: &mut Vec<Said>) {
+        // A call's result closes it, at any depth.
+        for block in v["message"]["content"].as_array().into_iter().flatten().filter(|b| s(&b["type"]) == Some("tool_result")) {
+            if let Some(id) = s(&block["tool_use_id"]) {
+                self.quiet.remove(id);
+            }
+        }
         if !v["parent_tool_use_id"].is_null() {
             return;
         }
@@ -306,6 +330,8 @@ impl Mapper {
     }
 
     fn result(&mut self, v: &Value, out: &mut Vec<Said>) {
+        // The turn is over, and every call in it.
+        self.quiet.clear();
         self.close_open(out);
         self.start(out);
         self.turns += 1;
@@ -335,6 +361,24 @@ impl Mapper {
         self.failure = classify(&words, failed, self.limit.clone());
         out.push(Said::TurnEnded { ok: self.failure.is_none() });
     }
+}
+
+/// A shell command's own limit when its call does not give one, and the most it may give (Claude Code's Bash tool: two and ten
+/// minutes).
+pub const BASH_DEFAULT_MS: u64 = 120_000;
+pub const BASH_MAX_MS: u64 = 600_000;
+/// What a silent call is given past its own limit before its silence counts: the CLI's own reaction to the limit, and the result.
+pub const QUIET_SLACK_MS: u64 = 60_000;
+
+/// How long a call may rightly say nothing, in ms, when it may: a shell command that runs in the foreground, for its own `timeout`
+/// (two minutes when it gives none, ten at most) and a minute more. None for every other call (and a command sent to the
+/// background, which answers at once): the usual silence limit applies to them.
+pub fn quiet_for(name: &str, input: &Value) -> Option<u64> {
+    if name != "Bash" || input["run_in_background"].as_bool() == Some(true) {
+        return None;
+    }
+    let own = input["timeout"].as_u64().unwrap_or(BASH_DEFAULT_MS).min(BASH_MAX_MS);
+    Some(own + QUIET_SLACK_MS)
 }
 
 /// The exit code a shell tool's result begins with ("Exit code 1"), when it does.
@@ -468,6 +512,29 @@ mod tests {
 
     fn events(said: &[Said]) -> Vec<AgentEvent> {
         said.iter().filter_map(|s| if let Said::Event(e) = s { Some(e.clone()) } else { None }).collect()
+    }
+
+    #[test]
+    fn a_shell_command_may_be_silent_for_its_own_limit_at_any_depth_until_its_result() {
+        let mut m = Mapper::new();
+        assert_eq!(m.quiet_ms(), None);
+        feed(&mut m, &[r#"{"type":"assistant","message":{"id":"m1","content":[{"type":"tool_use","id":"b1","name":"Bash","input":{"command":"cargo test","timeout":600000}}]},"parent_tool_use_id":null}"#]);
+        assert_eq!(m.quiet_ms(), Some(660_000), "its own ten minutes and one more");
+        feed(&mut m, &[r#"{"type":"user","message":{"content":[{"type":"tool_result","tool_use_id":"b1","content":"ok"}]},"parent_tool_use_id":null}"#]);
+        assert_eq!(m.quiet_ms(), None, "its result closes it");
+        // A subagent's own command inside a Task call counts too, though none of its lines is an event.
+        let said = feed(&mut m, &[r#"{"type":"assistant","message":{"id":"n1","content":[{"type":"tool_use","id":"n-b1","name":"Bash","input":{"command":"make"}}]},"parent_tool_use_id":"task1"}"#]);
+        assert!(said.is_empty(), "{said:?}");
+        assert_eq!(m.quiet_ms(), Some(BASH_DEFAULT_MS + QUIET_SLACK_MS), "two minutes when it gives none");
+        feed(&mut m, &[r#"{"type":"user","message":{"content":[{"type":"tool_result","tool_use_id":"n-b1","content":"ok"}]},"parent_tool_use_id":"task1"}"#]);
+        assert_eq!(m.quiet_ms(), None);
+        // Ten minutes at most; a command sent to the background answers at once; other tools are not silent by right.
+        assert_eq!(quiet_for("Bash", &serde_json::json!({"command":"x","timeout":9_000_000})), Some(BASH_MAX_MS + QUIET_SLACK_MS));
+        assert_eq!(quiet_for("Bash", &serde_json::json!({"command":"x","run_in_background":true})), None);
+        assert_eq!(quiet_for("Read", &serde_json::json!({"file_path":"a"})), None);
+        // A turn's end closes whatever it left open.
+        feed(&mut m, &[r#"{"type":"assistant","message":{"id":"m2","content":[{"type":"tool_use","id":"b2","name":"Bash","input":{"command":"sleep 1"}}]},"parent_tool_use_id":null}"#, r#"{"type":"result","subtype":"success","result":"ok"}"#]);
+        assert_eq!(m.quiet_ms(), None);
     }
 
     #[test]

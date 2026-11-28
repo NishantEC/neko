@@ -303,11 +303,6 @@ impl App {
         self.set_changes_source(source);
     }
 
-    /// Stops a task's agent (a kitten's Stop, wherever it is shown).
-    pub fn stop_task(&mut self, id: &TaskId) {
-        self.send(Request::StopTask { task: id.clone() });
-    }
-
     /// Copy diff under the files: every file's lines, as one unified diff. Files not opened yet are asked for first and the copy is made
     /// when the last arrives.
     pub fn copy_all_diff(&mut self) {

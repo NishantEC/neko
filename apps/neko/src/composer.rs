@@ -142,7 +142,7 @@ impl App {
 
     /// Stops one kitten (and any it started): the × on its chip.
     pub fn stop_kitten(&mut self, id: &TaskId) {
-        self.send(Request::StopTask { task: id.clone() });
+        self.stop_task(id);
     }
 
     /// The commands still running in the open thread: Bash steps of its running run that have gone on a while.

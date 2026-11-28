@@ -326,7 +326,7 @@ impl RunBook {
     pub fn on(&mut self, core: &mut Core, ev: AgentEvent, now: i64) -> Result<Vec<Out>, StoreError> {
         let mut out = Vec::new();
         // Anything else that arrives ends the thinking screens show.
-        let thinks = matches!(ev, AgentEvent::ThinkingStarted | AgentEvent::ThinkingDelta(_) | AgentEvent::Usage(_) | AgentEvent::Unchecked { .. } | AgentEvent::Started { .. } | AgentEvent::StepBegan | AgentEvent::StepEnded);
+        let thinks = matches!(ev, AgentEvent::ThinkingStarted | AgentEvent::ThinkingDelta(_) | AgentEvent::Usage(_) | AgentEvent::Unchecked { .. } | AgentEvent::Started { .. } | AgentEvent::StepBegan | AgentEvent::StepEnded | AgentEvent::Alive { .. });
         if self.thinking && !thinks {
             self.thinking = false;
             out.push(Out::Activity { thinking: false });
@@ -338,7 +338,8 @@ impl RunBook {
                     out.push(Out::Activity { thinking: true });
                 }
             }
-            AgentEvent::Unchecked { .. } | AgentEvent::StepBegan | AgentEvent::StepEnded => {}
+            // That it is alive is the daemon's (the silence limit); the transcript has nothing to say of it.
+            AgentEvent::Unchecked { .. } | AgentEvent::StepBegan | AgentEvent::StepEnded | AgentEvent::Alive { .. } => {}
             AgentEvent::Started { session, model } => {
                 if session.is_some() {
                     self.run.session = session;
@@ -586,7 +587,7 @@ pub fn notice(who: &Who, f: &Failure) -> (String, Option<String>) {
             (t, Some("Send a follow-up to try again.".to_owned()))
         }
         Failure::Reported(words) => (format!("{n} could not finish: {words}"), Some("Send a follow-up to try again.".to_owned())),
-        Failure::TimedOut => ("This ran for 30 minutes, the longest one run may take, so Neko stopped it.".to_owned(), Some("Send a follow-up to carry on where it stopped.".to_owned())),
+        Failure::TimedOut => ("This worked for 4 hours, the longest one run may work, so Neko stopped it.".to_owned(), Some("Send a follow-up to carry on where it stopped.".to_owned())),
         Failure::Stalled => (format!("{n} said nothing for 5 minutes, so Neko stopped it."), Some("Send a follow-up to try again.".to_owned())),
         Failure::HookMissing => (
             "Neko's permission check is missing, so it did not start this run.".to_owned(),

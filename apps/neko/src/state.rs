@@ -309,6 +309,9 @@ pub struct App {
     pub briefing_time: TextEdit,
     /// The Search palette (⌘K): its text, what the daemon found, and where to scroll once a found message's thread is open.
     pub palette: crate::search::Palette,
+    /// Runs the person pressed Stop on that have not ended yet: a stop is polite first and may take a few seconds
+    /// (docs/knowledge/run-guard.md), so the band says "Stopping…" meanwhile.
+    pub stopping: std::collections::HashSet<neko_protocol::RunId>,
 }
 
 impl Review {
@@ -560,6 +563,7 @@ impl Default for App {
             briefing_settings: None,
             briefing_time: TextEdit::default(),
             palette: Default::default(),
+            stopping: Default::default(),
         }
     }
 }
@@ -1313,8 +1317,16 @@ impl App {
     /// Stop (the composer's button, Escape): the open task's agent stops.
     pub fn stop(&mut self) {
         if let Some(task) = self.open.clone() {
-            self.send(Request::StopTask { task });
+            self.stop_task(&task);
         }
+    }
+
+    /// Stops a task's agent (the open thread's Stop, a kitten's), and remembers its running run until it ends ("Stopping…").
+    pub fn stop_task(&mut self, id: &TaskId) {
+        if let Some(r) = self.books.get(id).and_then(Book::running) {
+            self.stopping.insert(r.id.clone());
+        }
+        self.send(Request::StopTask { task: id.clone() });
     }
 
     /// An answer to a permission request.

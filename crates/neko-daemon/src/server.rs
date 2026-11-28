@@ -62,6 +62,8 @@ pub struct Shared {
     pub plugins: crate::plugins::Hub,
     /// Subagents: the limits, the queue and the wakes (docs/knowledge/subagents.md).
     pub subagents: crate::subagents::Hub,
+    /// Keeping the Mac awake while runs work (docs/knowledge/run-guard.md, "Sleep").
+    pub power: crate::power::Hub,
 }
 
 /// Keeps "Needs you" (docs/knowledge/needs-you.md) pushed: a change to a task's state, a request or a task's removal marks it, and
@@ -211,8 +213,10 @@ pub fn run(dir: &Path, port: u16) -> Result<(), StartError> {
     // A run's plugin config a killed daemon left behind goes (this daemon holds the folder's lock).
     crate::plugins::sweep(dir);
     let mut core = Core::open(&dir.join(files::STORE), Box::new(SystemClock), Box::new(RandomIds))?;
-    // Runs the last daemon left running were cut off: they are interrupted, and say so.
-    runs::recover(&mut core);
+    // Runs the last daemon left running were cut off: they are interrupted, and say so. With them, the threads its clean stop
+    // interrupted: with "continue interrupted threads" on, they carry on below (docs/knowledge/run-guard.md, "A restart").
+    let mut cut_off = crate::restart::take(dir);
+    cut_off.extend(runs::recover(&mut core));
     // Subagents the last daemon cut off leave their reports, so their threads are woken (docs/knowledge/subagents.md).
     crate::subagents::recover(&mut core);
     let listener = TcpListener::bind(SocketAddr::from((Ipv4Addr::LOCALHOST, port)))?;
@@ -224,13 +228,14 @@ pub fn run(dir: &Path, port: u16) -> Result<(), StartError> {
     let runs = Runs::new(runtimes, dir.to_path_buf());
     let first = neko_core::needs::derive(&core.store).unwrap_or_default();
     let needs = NeedsWatch { dirty: Mutex::new(false), wake: Condvar::new(), last: Mutex::new(first), asking: Mutex::new(Default::default()) };
-    let shared = Arc::new(Shared { core: Mutex::new(core), conns: Mutex::new(HashMap::new()), token, port, stopping: AtomicBool::new(false), runs, needs, rounds: crate::rounds::Hub::new(), briefing_last: Mutex::new(None), plugins: crate::plugins::Hub::new(), subagents: crate::subagents::Hub::new() });
+    let shared = Arc::new(Shared { core: Mutex::new(core), conns: Mutex::new(HashMap::new()), token, port, stopping: AtomicBool::new(false), runs, needs, rounds: crate::rounds::Hub::new(), briefing_last: Mutex::new(None), plugins: crate::plugins::Hub::new(), subagents: crate::subagents::Hub::new(), power: crate::power::Hub::new() });
     let for_needs = shared.clone();
     std::thread::Builder::new().name("neko-needs".into()).spawn(move || watch_needs(for_needs))?;
     crate::folders::spawn(shared.clone())?;
     crate::rounds::spawn(shared.clone())?;
     crate::plugins::spawn(shared.clone())?;
     crate::subagents::spawn(shared.clone())?;
+    crate::power::spawn(shared.clone())?;
     // Find the agent CLIs once now, off the main thread, so the first task and Settings do not wait for it.
     let warm = shared.clone();
     let _ = std::thread::Builder::new().name("neko-detect".into()).spawn(move || {
@@ -238,6 +243,7 @@ pub fn run(dir: &Path, port: u16) -> Result<(), StartError> {
     });
     dfiles::write_info(dir, &DaemonInfo { pid: std::process::id(), port, protocol: PROTOCOL_VERSION, version: env!("CARGO_PKG_VERSION").to_owned() })?;
     eprintln!("neko-daemon {}: listening on 127.0.0.1:{port} for {}", env!("CARGO_PKG_VERSION"), dir.display());
+    crate::restart::resume(&shared, cut_off);
 
     // The signal thread: the first signal stops the daemon.
     let for_signals = shared.clone();
@@ -277,7 +283,8 @@ pub fn run(dir: &Path, port: u16) -> Result<(), StartError> {
         std::thread::sleep(Duration::from_millis(10));
     }
     // Runs still marked running were cut off by this stop: interrupted, with nothing lost.
-    crate::runs::interrupted_at_quit(&mut lock(&shared.core));
+    let interrupted = crate::runs::interrupted_at_quit(&mut lock(&shared.core));
+    crate::restart::remember(dir, &interrupted);
     if let Err(e) = lock(&shared.core).store.checkpoint() {
         eprintln!("neko-daemon: checkpoint at shutdown failed: {e}");
     }
@@ -297,6 +304,7 @@ fn stop(shared: &Shared) {
     crate::waits::stopping();
     crate::plugins::stopping();
     crate::subagents::stopping(shared);
+    crate::power::stopping(shared);
     *lock(&shared.needs.dirty) = true;
     shared.needs.wake.notify_one();
     for c in lock(&shared.conns).values() {
@@ -774,6 +782,9 @@ fn answer(text: &str, conn: u64, said_hello: &mut bool, shared: &Arc<Shared>) ->
             match core.store.set_settings(&settings, now) {
                 Ok(revision) => {
                     shared.broadcast(&ServerMessage::Event { revision, change: Change::SettingsChanged { settings: settings.clone() } });
+                    drop(core);
+                    // "Let the Mac sleep" takes effect at once.
+                    crate::power::poke(shared);
                     Reply::Settings { settings }
                 }
                 Err(e) => internal(e),

@@ -2,7 +2,7 @@
 //! the usage limit, signed out, a stall, and detection. The real `claude` is never run.
 
 mod support;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use neko_core::runtime::{Action, AgentEvent, Answer, Failure, Login, Outcome, Runtime};
 use support::*;
@@ -97,9 +97,33 @@ fn a_stalled_cli_can_be_stopped() {
     while let Ok(e) = s.events.recv_timeout(Duration::from_millis(300)) {
         news.push(e);
     }
-    assert!(news.iter().all(|e| matches!(e, AgentEvent::RateLimit { status, .. } if status == "allowed")), "then nothing but that: {news:?}");
+    // (And that it is alive, which every line says.)
+    assert!(news.iter().all(|e| matches!(e, AgentEvent::RateLimit { status, .. } if status == "allowed") || matches!(e, AgentEvent::Alive { quiet_ms: None })), "then nothing but that: {news:?}");
+    // It hears no interrupt: the stop waits the interrupt's grace, then the run guard ends it with SIGTERM (which it does not
+    // survive), so it ends a little after the grace.
+    let asked = Instant::now();
     s.control.stop();
-    assert_eq!(finished(&drain(&s, Duration::from_secs(2), |_, _| None)), &Outcome::Stopped);
+    assert_eq!(finished(&drain(&s, Duration::from_secs(6), |_, _| None)), &Outcome::Stopped);
+    assert!(asked.elapsed() < Duration::from_secs(4), "{:?}", asked.elapsed());
+}
+
+#[test]
+fn every_line_says_the_cli_is_alive_and_an_open_shell_command_may_be_silent() {
+    let dir = Temp::new("alive");
+    let s = claude_on_fake().with_env("NEKO_FAKE_MINUTE_MS", "100").start(spec("Run the long tests [fake:silent-bash]", &dir.0)).unwrap();
+    let ev = drain(&s, Duration::from_secs(20), |_, _| None);
+    assert_eq!(finished(&ev), &Outcome::Done);
+    let quiet: Vec<Option<u64>> = ev.iter().filter_map(|e| if let AgentEvent::Alive { quiet_ms } = e { Some(*quiet_ms) } else { None }).collect();
+    assert!(quiet.contains(&Some(660_000)), "while the command ran, silence was healthy for its ten minutes and one more: {quiet:?}");
+    assert_eq!(quiet.last(), Some(&None), "and not once it ended");
+    // A subagent's own lines inside its Task call make no event of their own but that it is alive.
+    let s = claude_on_fake().with_env("NEKO_FAKE_MINUTE_MS", "300").start(spec("Look through the logs [fake:nested-task-6min]", &dir.0)).unwrap();
+    let ev = drain(&s, Duration::from_secs(20), |_, _| None);
+    assert_eq!(finished(&ev), &Outcome::Done);
+    let alive = ev.iter().filter(|e| matches!(e, AgentEvent::Alive { .. })).count();
+    assert!(alive >= 6, "about four a second for the subagent's 1.8 seconds: {alive}");
+    let tools: Vec<&str> = ev.iter().filter_map(|e| if let AgentEvent::ToolStarted { name, .. } = e { Some(name.as_str()) } else { None }).collect();
+    assert_eq!(tools, ["Task"], "the subagent's own reads stay inside its call");
 }
 
 #[test]

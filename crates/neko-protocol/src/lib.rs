@@ -68,7 +68,9 @@ pub use waits::{EventKind, Wait, WaitKind};
 /// 25: timers and watches (a thread says the timers and watches it waits on, `waits`; `stop_waiting` stops one; the note `event_wake`
 /// says a timer, a watch or a standing round woke it); a round belongs to a Cattain or to nobody (`cat` is optional) and may be
 /// `standing` (it posts into its Cattain's own thread).
-pub const PROTOCOL_VERSION: u32 = 25;
+/// 26: runs that live (`Settings.mac_may_sleep`: unless it is on, the Mac stays awake while runs work; `Settings.resume_after_restart`:
+/// threads a restart interrupted continue by themselves).
+pub const PROTOCOL_VERSION: u32 = 26;
 
 /// The WebSocket path, versioned with the contract.
 pub const WS_PATH: &str = "/v1/ws";
@@ -820,6 +822,14 @@ pub struct Settings {
     /// default): "Agents may make Cattains" in Settings ▸ Cattains is on.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub cattains_by_hand: bool,
+    /// The Mac may sleep while Neko works (version 26). Off (the default): while a run works, or a round is due within five minutes,
+    /// the daemon keeps the Mac from sleeping when it is left idle (docs/knowledge/run-guard.md, "Sleep").
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub mac_may_sleep: bool,
+    /// After Neko restarts, continue interrupted threads (version 26): each thread whose run a restart cut off gets a new run that
+    /// resumes its conversation with "Neko restarted; continue." Off by default (docs/knowledge/run-guard.md, "A restart").
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub resume_after_restart: bool,
 }
 
 /// An agent CLI Neko knows, as found on this Mac.

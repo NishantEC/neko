@@ -126,7 +126,7 @@ fn events(c: &mut Client) -> Vec<Change> {
 }
 
 fn set_by_hand(c: &mut Client, by_hand: bool) {
-    let s = Settings { runtime: "claude".into(), permission_mode: PermissionMode::Follow, own_mcp: false, queue_first: false, ask_first_subagent: false, cattains_by_hand: by_hand };
+    let s = Settings { runtime: "claude".into(), permission_mode: PermissionMode::Follow, own_mcp: false, queue_first: false, ask_first_subagent: false, cattains_by_hand: by_hand, mac_may_sleep: false, resume_after_restart: false };
     assert_eq!(c.request(Request::SetSettings { settings: s.clone() }).unwrap(), Reply::Settings { settings: s });
 }
 

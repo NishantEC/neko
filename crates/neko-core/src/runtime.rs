@@ -231,6 +231,11 @@ pub enum AgentEvent {
     StepBegan,
     /// That model call is over.
     StepEnded,
+    /// The CLI said something, whatever it was (any line on its stdout, a subagent's own lines inside a `Task` call too): it is alive.
+    /// Never stored or shown; the daemon's silence limit counts from the last one (docs/knowledge/run-guard.md). `quiet_ms`: while a
+    /// tool call that may rightly run in silence is open (a shell command, for its own timeout and a minute more), how long silence
+    /// is still healthy; None when no such call is open, and the usual limit applies.
+    Alive { quiet_ms: Option<u64> },
     /// The last event.
     Finished(Outcome),
 }
@@ -252,8 +257,16 @@ pub trait Control: Send + Sync {
     fn steer(&self, words: &str) -> Result<(), ControlError>;
     /// The answer to a [`AgentEvent::PermissionAsked`].
     fn answer(&self, id: &str, answer: Answer) -> Result<(), ControlError>;
-    /// Stops it now. The event stream ends with [`Outcome::Stopped`] within a second. Calling it twice is harmless.
+    /// Stops it, politely first (docs/knowledge/run-guard.md): the CLI's own interrupt where it has one (its turn ends, the
+    /// conversation is kept), then SIGTERM to it and everything it started, then SIGKILL to whatever is left. The event stream ends
+    /// with [`Outcome::Stopped`] within a second for a CLI that hears its interrupt, and within a few seconds at most. Calling it twice
+    /// is harmless.
     fn stop(&self);
+    /// Ends it at once with SIGKILL, it and everything it started: the daemon is stopping, or a step ran that Neko could not check.
+    /// The stream ends with [`Outcome::Stopped`] within a second. The default is [`Control::stop`]. Harmless twice, and after `stop`.
+    fn kill(&self) {
+        self.stop();
+    }
     /// Ends the turn that is running, keeping the conversation resumable (the CLI's own interrupt where it has one). The stream ends
     /// with [`Outcome::Stopped`] soon after: within a few seconds at most, because a CLI that does not answer is stopped. The default
     /// is [`Control::stop`]. Calling it twice is harmless.

@@ -68,7 +68,7 @@ fn pressing_a_row_shows_its_page_alone() {
 fn every_setting_there_was_is_on_its_page() {
     let mut rt = settings();
     let homes: &[(Page, &[&str])] = &[
-        (Page::General, &["settings-send", "settings-grouping", "settings-show-settled", "settings-show-archived", "settings-auto-settle"]),
+        (Page::General, &["settings-send", "settings-grouping", "settings-show-settled", "settings-show-archived", "settings-auto-settle", "settings-keep-awake", "settings-resume-after-restart"]),
         (Page::Agents, &["agent-claude", "settings-runtime", "settings-model"]),
         (Page::Permissions, &["settings-mode", "settings-rules", "settings-kitten-access"]),
         (Page::Projects, &["settings-add-workspace", "settings-branches"]),

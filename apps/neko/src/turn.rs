@@ -361,14 +361,18 @@ pub fn counter(s: &App, t: &Theme) -> Option<El> {
     let r = book.runs.last()?;
     let n = step_count(book.parts.iter().filter(|p| p.run.as_ref() == Some(&r.id)));
     let running = r.status == RunStatus::Running;
-    let words = if running {
+    // Stop is polite first (docs/knowledge/run-guard.md): until the run ends, the band says it is stopping.
+    let stopping = running && s.stopping.contains(&r.id);
+    let words = if stopping {
+        "Stopping…".to_owned()
+    } else if running {
         format!("Step {}", n + 1)
     } else {
         let secs = r.ended_ms.map_or(0.0, |e| (e - r.started_ms).max(0) as f64 / 1000.0).round().max(1.0);
         // A run with no steps has only its time to show: "0 steps · 9s" says nothing a person wants.
         if n == 0 { elapsed(secs) } else { format!("{n} step{} · {}", if n == 1 { "" } else { "s" }, elapsed(secs)) }
     };
-    let label = if running { format!("Working, step {}", n + 1) } else { words.clone() };
+    let label = if stopping { "Stopping".to_owned() } else if running { format!("Working, step {}", n + 1) } else { words.clone() };
     let mut pill = well(t, row().key("run-counter").role("status").label(label).h(24.0).px(t.space.at(2.5)).gap(t.space.at(1.5)).center_y().radius(12.0));
     if running {
         let mut dot = el().size(6.0, 6.0).radius(3.0).fill(t.c.ring);

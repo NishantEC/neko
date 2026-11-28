@@ -17,17 +17,24 @@ use neko_protocol::{Change, Decision, ErrorCode, FailureKind, PermissionId, Perm
 
 use crate::server::{Shared, lock};
 
-/// The longest one run may take, and the longest it may say nothing (not counting time waiting for the person).
+/// The longest one run may work, and the longest it may say nothing. Neither counts time waiting for the person; silence is
+/// longer while a shell command that may rightly be silent is open (docs/knowledge/run-guard.md).
 pub struct Limits {
+    /// Working time, not time on the clock.
     pub wall: Duration,
     pub stall: Duration,
 }
 
+/// The working time one run may take.
+pub const WALL: Duration = Duration::from_secs(4 * 3600);
+/// The silence one run may keep.
+pub const STALL: Duration = Duration::from_secs(5 * 60);
+
 impl Limits {
-    /// 30 minutes and 5 minutes; tests shorten them with `NEKO_RUN_LIMIT_MS` and `NEKO_RUN_STALL_MS`.
+    /// [`WALL`] and [`STALL`]; tests shorten them with `NEKO_RUN_LIMIT_MS` and `NEKO_RUN_STALL_MS`.
     pub fn from_env() -> Limits {
-        let ms = |k: &str, d: u64| Duration::from_millis(std::env::var(k).ok().and_then(|v| v.parse().ok()).unwrap_or(d));
-        Limits { wall: ms("NEKO_RUN_LIMIT_MS", 30 * 60_000), stall: ms("NEKO_RUN_STALL_MS", 5 * 60_000) }
+        let ms = |k: &str, d: Duration| std::env::var(k).ok().and_then(|v| v.parse().ok()).map_or(d, Duration::from_millis);
+        Limits { wall: ms("NEKO_RUN_LIMIT_MS", WALL), stall: ms("NEKO_RUN_STALL_MS", STALL) }
     }
 }
 
@@ -248,6 +255,8 @@ fn start_with(shared: &Arc<Shared>, task: Task, words: Option<String>, wake: Opt
         }
         active.insert(task.id.clone(), Active { control: None, book: None, cancelled: cancelled.clone(), secret: None, mcp_secret: None, interrupting: false, open_step: false, steers: Vec::new() });
     }
+    // A run works: the Mac stays awake (docs/knowledge/run-guard.md, "Sleep").
+    crate::power::poke(shared);
     let s = shared.clone();
     let id = task.id.clone();
     let threads = shared.runs.threads.clone();
@@ -313,7 +322,7 @@ fn run(shared: &Arc<Shared>, task: &Task, words: Option<String>, wake: Option<Ve
         let now = core.now();
         let _ = core.store.set_place(&task.id, &place, now);
     }
-    let settings = lock(&shared.core).store.settings().unwrap_or(neko_protocol::Settings { runtime: "claude".into(), permission_mode: Default::default(), own_mcp: false, queue_first: false, ask_first_subagent: false, cattains_by_hand: false });
+    let settings = lock(&shared.core).store.settings().unwrap_or(neko_protocol::Settings { runtime: "claude".into(), permission_mode: Default::default(), own_mcp: false, queue_first: false, ask_first_subagent: false, cattains_by_hand: false, mac_may_sleep: false, resume_after_restart: false });
     let Some(runtime) = shared.runs.runtimes.iter().find(|r| r.id() == settings.runtime).cloned() else {
         if let Some(w) = &words {
             person(shared, &task.id, w);
@@ -475,8 +484,13 @@ fn run(shared: &Arc<Shared>, task: &Task, words: Option<String>, wake: Option<Ve
     if cancelled.load(Ordering::SeqCst) {
         control.stop();
     }
-    let began = Instant::now();
+    // The wall limit counts working time only: each pass adds the time since the last one, unless the run was waiting for the person
+    // (docs/knowledge/run-guard.md). The silence limit counts from the last thing the CLI said, and waits longer while a call that may
+    // rightly be silent is open (`quiet`: a shell command's own limit and a minute).
+    let mut worked = Duration::ZERO;
+    let mut last_pass = Instant::now();
     let mut heard = Instant::now();
+    let mut quiet = Duration::ZERO;
     let mut limit: Option<Failure> = None;
     // The daemon is stopping (`stop_all` ended the agent through the run guard): every word the person saw is written now, and the
     // run is left for the quit to mark interrupted (`interrupted_at_quit`), so a follow-up resumes it.
@@ -502,21 +516,31 @@ fn run(shared: &Arc<Shared>, task: &Task, words: Option<String>, wake: Option<Ve
                 return;
             }
         };
+        if let Some(neko_core::runtime::AgentEvent::Alive { quiet_ms }) = &ev {
+            quiet = Duration::from_millis(quiet_ms.unwrap_or(0));
+        }
         let mut b = lock(&book);
-        // Waiting for the person is not a stall.
+        let now = Instant::now();
+        let since = now.saturating_duration_since(last_pass);
+        last_pass = now;
+        // Waiting for the person is neither a stall nor work.
         if b.waiting() {
-            heard = Instant::now();
+            heard = now;
+        } else {
+            worked += since;
         }
         if limit.is_none() {
-            if began.elapsed() >= shared.runs.limits.wall {
+            if worked >= shared.runs.limits.wall {
                 limit = Some(Failure::TimedOut);
                 control.stop();
-            } else if heard.elapsed() >= shared.runs.limits.stall {
+            } else if heard.elapsed() >= shared.runs.limits.stall.max(quiet) {
                 limit = Some(Failure::Stalled);
                 control.stop();
             }
         }
         match ev {
+            // That it is alive is counted above; nothing else comes of it.
+            Some(neko_core::runtime::AgentEvent::Alive { .. }) => {}
             Some(neko_core::runtime::AgentEvent::Finished(_)) if shared.stopping.load(Ordering::SeqCst) => {
                 drop(b);
                 return quit();
@@ -526,6 +550,11 @@ fn run(shared: &Arc<Shared>, task: &Task, words: Option<String>, wake: Option<Ve
                 // A run the limits ended failed with that reason, not "stopped".
                 // One the person ended to say something else is interrupted, not stopped (unless they also pressed Stop).
                 let interrupted = lock(&shared.runs.active).get(&task.id).is_some_and(|a| a.interrupting) && !cancelled.load(Ordering::SeqCst);
+                // Ended by a stop or a limit, it may have left git's index lock behind (a `git commit` cut off): a lock no live process
+                // holds goes now, before the end checkpoint needs git (docs/knowledge/run-guard.md).
+                if o == Outcome::Stopped {
+                    crate::gitlock::clear_stale(shared, &task.id, std::path::Path::new(&place.workdir));
+                }
                 finish(match (limit.take(), o) {
                     (Some(f), Outcome::Stopped) => Outcome::Failed(f),
                     (None, Outcome::Stopped) if interrupted => Outcome::Interrupted,
@@ -548,7 +577,7 @@ fn run(shared: &Arc<Shared>, task: &Task, words: Option<String>, wake: Option<Ve
                 // Claude Code ran a step our hook could not check. Asking before risky steps, that run stops now.
                 if mode == PermissionMode::Ask && limit.is_none() {
                     limit = Some(Failure::Unchecked { step: tool_use.as_deref().and_then(|t| b.step_words(t)) });
-                    control.stop();
+                    control.kill();
                 }
             }
             Some(ev) => {
@@ -678,34 +707,36 @@ pub fn remove_task(shared: &Shared, task: &TaskId) -> Reply {
 
 /// At start: runs the last daemon left running are interrupted, with a notice in each task. That daemon did not stop cleanly (a clean
 /// stop marks its runs itself, `interrupted_at_quit`), so the words of the last few seconds may not have reached the disk: the notice
-/// says so.
-pub fn recover(core: &mut Core) {
-    interrupt(core, "Neko stopped unexpectedly while this was running. Its last few seconds of words may be missing.");
+/// says so. Returns the tasks it interrupted.
+pub fn recover(core: &mut Core) -> Vec<TaskId> {
+    interrupt(core, "Neko stopped unexpectedly while this was running. Its last few seconds of words may be missing.")
 }
 
 /// At a clean stop, after every run wrote its words (`stop_all`): each run still running is interrupted, with a notice that nothing
-/// was lost.
-pub fn interrupted_at_quit(core: &mut Core) {
-    interrupt(core, "Neko was quit while this was running. Everything it said is kept.");
+/// was lost. Returns the tasks it interrupted.
+pub fn interrupted_at_quit(core: &mut Core) -> Vec<TaskId> {
+    interrupt(core, "Neko was quit while this was running. Everything it said is kept.")
 }
 
-fn interrupt(core: &mut Core, words: &str) {
+fn interrupt(core: &mut Core, words: &str) -> Vec<TaskId> {
     // What was being read or interrupted is settled first; queued messages stay for the person.
     crate::queue::settle_at_stop(core);
-    let Ok(tasks) = core.store.interrupt_leftovers(core.now()) else { return };
-    for t in tasks {
-        if let Ok(Some(task)) = core.store.get_task(&t) {
+    let Ok(tasks) = core.store.interrupt_leftovers(core.now()) else { return Vec::new() };
+    for t in &tasks {
+        if let Ok(Some(task)) = core.store.get_task(t) {
             let _ = conductor::standalone_notice(core, &task, Tone::Warning, words.into(), Some("Send a follow-up to carry on.".into()), None);
         }
     }
+    tasks
 }
 
 /// The daemon is stopping: every running agent is ended through its run guard, and requests waiting for the person expire (the
 /// hook helpers see `stopping`). Returns at once; the run threads write their words and end (`run`'s `quit`).
 pub fn stop_all(shared: &Shared) {
+    // At once, with SIGKILL: a polite stop's seconds would hold the quit up (docs/knowledge/run-guard.md).
     for a in lock(&shared.runs.active).values() {
         if let Some(c) = &a.control {
-            c.stop();
+            c.kill();
         }
     }
     // A hook helper waiting on an answer is told no now.

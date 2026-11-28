@@ -3,7 +3,9 @@
 //! An agent CLI runs under a guardian: a small process (the daemon's own binary started with [`GUARD_ARG`]) that starts the CLI in
 //! a process group of its own, records every descendant while it runs, and kills them all when the run ends, when it is stopped, or
 //! when the daemon dies. The daemon holds one end of a socket pair; the guardian holds the other as fd 3. Closing it (a stop, or
-//! the daemon's death, even by SIGKILL) tells the guardian to end the run.
+//! the daemon's death, even by SIGKILL) tells the guardian to end the run at once with SIGKILL. A byte written on it
+//! ([`Stopper::terminate`]) asks for a polite end instead: SIGTERM to the CLI's group and to what it started, and SIGKILL to whatever
+//! is still running [`TERM_GRACE`] later.
 //!
 //! Why each piece, from the earlier project:
 //! - Agent CLIs run each shell command in a process group of its own, so killing the CLI's group never reached a test runner it
@@ -13,7 +15,7 @@
 //! - The guardian catches SIGTERM, SIGINT and SIGHUP and cleans up first; dying on the default action left the child running.
 
 use std::collections::{HashMap, HashSet};
-use std::io::{self, Read};
+use std::io::{self, Read, Write};
 use std::os::fd::{AsRawFd, FromRawFd, RawFd};
 use std::os::unix::net::UnixStream;
 use std::os::unix::process::{CommandExt, ExitStatusExt};
@@ -33,6 +35,10 @@ const KILL_PASSES: u32 = 4;
 const KILL_GAP: Duration = Duration::from_millis(15);
 /// The most descendants recorded for one run.
 const MAX_DESCENDANTS: usize = 4096;
+/// The byte the daemon writes to ask for an end with SIGTERM first ([`Stopper::terminate`]).
+const TERMINATE: u8 = b'T';
+/// How long the CLI and what it started have after SIGTERM before everything is ended with SIGKILL.
+pub const TERM_GRACE: Duration = Duration::from_secs(2);
 
 /// Call first in `main`, before anything else starts: in a guardian it runs the guard and exits; otherwise it returns at once.
 pub fn run_if_requested() {
@@ -132,12 +138,59 @@ impl Descendants {
         !left
     }
 
+    /// Sends `sig` once to the CLI's group (`root` leads it), to every recorded process that is still the same process, and to the
+    /// groups they lead: the polite first step of an end (SIGTERM), so each may clean up.
+    pub fn signal(&self, root: libc::pid_t, own_group: libc::pid_t, sig: libc::c_int) {
+        let ours: HashSet<libc::pid_t> = self.seen.keys().copied().collect();
+        // SAFETY: the group the guardian made for its child, and processes verified to be this run's own descendants.
+        unsafe { libc::kill(-root, sig) };
+        for (&pid, &id) in &self.seen {
+            if identity(pid) != Some(id) {
+                continue;
+            }
+            unsafe {
+                if id.0 != own_group && id.0 != root && ours.contains(&id.0) {
+                    libc::kill(-id.0, sig);
+                }
+                libc::kill(pid, sig);
+            }
+        }
+    }
+
     pub fn len(&self) -> usize {
         self.seen.len()
     }
 
     pub fn is_empty(&self) -> bool {
         self.seen.is_empty()
+    }
+}
+
+/// What the daemon's end of the socket said since the last look.
+struct Said {
+    /// It closed: the daemon stopped the run outright, or died.
+    gone: bool,
+    /// It asked for an end with SIGTERM first ([`TERMINATE`]).
+    terminate: bool,
+}
+
+fn read_control(c: &mut UnixStream) -> Said {
+    let mut said = Said { gone: false, terminate: false };
+    let mut buf = [0u8; 16];
+    loop {
+        match c.read(&mut buf) {
+            Ok(0) => {
+                said.gone = true;
+                return said;
+            }
+            Ok(n) => said.terminate |= buf[..n].contains(&TERMINATE),
+            Err(e) if e.kind() == io::ErrorKind::Interrupted => {}
+            Err(e) if e.kind() == io::ErrorKind::WouldBlock => return said,
+            Err(_) => {
+                said.gone = true;
+                return said;
+            }
+        }
     }
 }
 
@@ -177,12 +230,7 @@ fn guard(mut cmd: Command) -> Result<ExitStatus, String> {
         // SAFETY: the handler only stores to an atomic, which is async-signal-safe.
         unsafe { libc::signal(s, on_stop_signal as extern "C" fn(libc::c_int) as libc::sighandler_t) };
     }
-    let parent_gone = |c: &mut UnixStream| match c.read(&mut [0u8; 16]) {
-        Ok(0) => true,
-        Ok(_) => false,
-        Err(e) => !matches!(e.kind(), io::ErrorKind::WouldBlock | io::ErrorKind::Interrupted),
-    };
-    if parent_gone(&mut control) {
+    if read_control(&mut control).gone {
         return Err("the daemon ended before the run started".into());
     }
     cmd.stdin(Stdio::inherit()).stdout(Stdio::inherit()).stderr(Stdio::inherit()).process_group(0);
@@ -191,9 +239,18 @@ fn guard(mut cmd: Command) -> Result<ExitStatus, String> {
     // SAFETY: getpgrp has no preconditions.
     let own_group = unsafe { libc::getpgrp() };
     let mut seen = Descendants::default();
+    // When the daemon asked for an end with SIGTERM ([`Stopper::terminate`]): the run is ended outright `TERM_GRACE` later.
+    let mut termed: Option<Instant> = None;
     loop {
         seen.record(pid);
-        let stop = STOP.load(Ordering::Acquire) || parent_gone(&mut control);
+        let said = read_control(&mut control);
+        if said.terminate && termed.is_none() {
+            termed = Some(Instant::now());
+            seen.record(pid);
+            seen.signal(pid, own_group, libc::SIGTERM);
+        }
+        let late = termed.is_some_and(|t| t.elapsed() >= TERM_GRACE);
+        let stop = STOP.load(Ordering::Acquire) || said.gone || late;
         if stop || exited(pid) {
             // One last look while the tree is still whole, then the group, then everyone recorded, until none is left.
             seen.record(pid);
@@ -215,9 +272,18 @@ fn guard(mut cmd: Command) -> Result<ExitStatus, String> {
 pub struct Stopper(std::sync::Mutex<Option<UnixStream>>);
 
 impl Stopper {
-    /// Ends the run: the guardian kills the agent and everything it started, then exits. Returns at once; harmless twice.
+    /// Ends the run outright: the guardian kills the agent and everything it started with SIGKILL, then exits. Returns at once;
+    /// harmless twice. For the daemon's own stop, and a step that ran unchecked.
     pub fn stop(&self) {
         self.0.lock().unwrap_or_else(std::sync::PoisonError::into_inner).take();
+    }
+
+    /// Ends the run politely: the guardian sends SIGTERM to the agent's group and what it started, and whatever is still running
+    /// [`TERM_GRACE`] later is ended as [`Stopper::stop`] ends it. Returns at once; harmless twice, and after `stop`.
+    pub fn terminate(&self) {
+        if let Some(s) = self.0.lock().unwrap_or_else(std::sync::PoisonError::into_inner).as_mut() {
+            let _ = s.write_all(&[TERMINATE]);
+        }
     }
 }
 

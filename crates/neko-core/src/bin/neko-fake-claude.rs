@@ -21,6 +21,9 @@
 //! | `signin` | Not signed in. |
 //! | `question` | Answers with a question for the person (the task is then theirs to answer). |
 //! | `stall` | Starts, then says nothing. |
+//! | `nested-task-6min` | Calls `Task`; for six minutes only the subagent's own lines come (`parent_tool_use_id` set: a read every tenth of a minute), then the call's result and an answer. |
+//! | `silent-bash` | Runs a shell command with `timeout` 600000 that prints nothing for six minutes (no line at all on stdout), then its result and an answer. |
+//! | `git-stuck` | Writes `NOTES.md`, then takes the folder's git index lock (`git rev-parse --git-path index.lock`) as a hung `git commit` would, ignores SIGTERM and interrupts, and never ends: only SIGKILL stops it, and the lock is left behind. |
 //! | `hook-shell` | Runs `cargo test` (asking, unless the person's settings allow `Bash`), then says whether it ran and why not. |
 //! | `hook-twice` | Runs `cargo test`, then `cargo build`. |
 //! | `hook-read` | Reads `README.md` in its folder (Claude Code never asks about that). |
@@ -30,6 +33,8 @@
 //! | `mcp` (or `delegate`, or `steps`) | Plays the lines after the tag through the MCP servers `--mcp-config` gave, really started (stdio, with this process's environment): `mcp SERVER TOOL {json}` calls `mcp__SERVER__TOOL` (asking first, as Claude Code does) and reads the server's answer, `poll N` calls `mcp__neko__subagents` N times, `stay N` keeps streaming N seconds, `write NAME TEXT` writes a file in its folder (`\n` in TEXT is a new line), `sh COMMAND` runs a shell command there, `tools LABEL` records the tools Neko's server offered (`{"neko_tools": "a,b", "label": LABEL}` in the record). Steps are one per line, or several on one line apart by ` ; ` (what stands before the tag is the person's words). `steps` is the same script for a prompt that sits inside another script's step (a subagent's), where a second `mcp` tag would cut that step: its steps must be on lines of their own. Then it ends its turn. A message that begins `<neko-wake` is answered by saying which reports it read; with `NEKO_FAKE_WAKE_SH` set it first runs that shell command in its folder for each report that names a branch (`{branch}` is replaced), as a thread that merges would. A `kind="question"` wake (a kitten asks) is handled as `NEKO_FAKE_ON_QUESTION` says, rules apart by `|`, by the kitten's number: `1=answer:TEXT` answers it with `message_subagent`, `1=up` passes it up (`ask_person` in a thread, `ask_parent` in a kitten); with no rule it is read and left. A `kind="crew"` wake (a Cattain hears its crew) is read, then the Cattain calls `mcp__neko__crew` and rewrites DIGEST.md (Needs you, New, In progress) and NOTES.md in its folder, recording `{"digest": ...}`; `NEKO_FAKE_ON_CREW` adds script steps apart by ` ; ` that it plays next (`mcp neko message_crew {...}`). A `kind="timer"`, `kind="watch"` or `kind="round"` wake is read and named in the answer ("Timer wait_…: its note", "Watch wait_… changed: build.log", "Round Docs check: its first line"). |
 //! | `cattain-notes` | Writes NOTES.md and DIGEST.md in its folder, as a Cattain keeps them, then answers. |
 //! | `hook-no-verdict` | Says a hook gave no usable answer for `cargo test`, then runs it anyway, as Claude Code does (it fails open). |
+//!
+//! A minute in the scripts measured in minutes is `NEKO_FAKE_MINUTE_MS` (default 60000), so tests play six minutes in a few seconds.
 //!
 //! `NEKO_FAKE_RECORD` names a file it appends what it was given to, one JSON line each: `{"argv": [...], "cwd": ...}` when it starts (the folder it was started in), then
 //! `{"mcp_config": {"path": ..., "content": ...}}` for each file named by `--mcp-config` (read now, so a test sees exactly what the run
@@ -72,6 +77,11 @@ fn out(v: Value) {
 fn model() -> String {
     let args: Vec<String> = std::env::args().collect();
     args.iter().position(|a| a == "--model").and_then(|i| args.get(i + 1)).cloned().unwrap_or_else(|| "claude-fake-1".to_owned())
+}
+
+/// A minute, for the scripts measured in minutes (`nested-task-6min`, `silent-bash`): `NEKO_FAKE_MINUTE_MS` shortens it for tests.
+fn fake_minute() -> Duration {
+    Duration::from_millis(std::env::var("NEKO_FAKE_MINUTE_MS").ok().and_then(|v| v.parse().ok()).unwrap_or(60_000))
 }
 
 fn now_s() -> i64 {
@@ -898,6 +908,66 @@ impl Fake {
             "stall" => loop {
                 std::thread::sleep(Duration::from_secs(60));
             },
+            "nested-task-6min" => {
+                // A subagent works for six minutes inside a Task call: every line in that time is its own (parent_tool_use_id set),
+                // as Claude Code sends them, so none of them is an event of the run's.
+                let minute = fake_minute();
+                let task = self.id("toolu");
+                let msg = self.message();
+                out(json!({"type":"assistant","message":{"id":msg,"model":model(),"content":[{"type":"tool_use","id":task,"name":"Task","input":{"description":"Look through the logs","prompt":"Look through the logs and say what is wrong.","subagent_type":"general-purpose"}}]},"parent_tool_use_id":null,"session_id":self.session}));
+                let until = Instant::now() + minute * 6;
+                let mut i = 0u32;
+                while Instant::now() < until {
+                    if self.listen(false, false) {
+                        return self.interrupted();
+                    }
+                    i += 1;
+                    let inner = self.message();
+                    out(json!({"type":"stream_event","event":{"type":"message_start","message":{"id":inner}},"parent_tool_use_id":task,"session_id":self.session}));
+                    let read = self.id("toolu");
+                    out(json!({"type":"assistant","message":{"id":inner,"model":model(),"content":[{"type":"tool_use","id":read,"name":"Read","input":{"file_path":format!("{cwd}/logs/day-{i}.log")}}]},"parent_tool_use_id":task,"session_id":self.session}));
+                    out(json!({"type":"user","message":{"role":"user","content":[{"type":"tool_result","tool_use_id":read,"content":"nothing unusual"}]},"parent_tool_use_id":task,"session_id":self.session}));
+                    std::thread::sleep(minute / 10);
+                }
+                out(json!({"type":"user","message":{"role":"user","content":[{"type":"tool_result","tool_use_id":task,"content":"The logs show nothing wrong."}]},"parent_tool_use_id":null,"session_id":self.session}));
+                self.say("The subagent looked through the logs and found nothing wrong.", 3, Duration::from_millis(10));
+                self.result("Done.", false);
+            }
+            "silent-bash" => {
+                // A shell command with its own ten-minute limit that prints nothing for six minutes, longer than the silence limit:
+                // Claude Code says nothing at all meanwhile.
+                let minute = fake_minute();
+                let id = self.id("toolu");
+                let msg = self.message();
+                out(json!({"type":"assistant","message":{"id":msg,"model":model(),"content":[{"type":"tool_use","id":id,"name":"Bash","input":{"command":"cargo test --release","description":"Run the long tests","timeout":600_000}}]},"parent_tool_use_id":null,"session_id":self.session}));
+                let until = Instant::now() + minute * 6;
+                while Instant::now() < until {
+                    if self.listen(false, false) {
+                        return self.interrupted();
+                    }
+                    std::thread::sleep(Duration::from_millis(50));
+                }
+                out(json!({"type":"user","message":{"role":"user","content":[{"type":"tool_result","tool_use_id":id,"content":"test result: ok. 840 passed"}]},"parent_tool_use_id":null,"session_id":self.session}));
+                self.say("The long tests pass.", 2, Duration::from_millis(10));
+                self.result("Done.", false);
+            }
+            "git-stuck" => {
+                // A `git commit` that hangs holding the folder's index lock, in a CLI that hears neither an interrupt nor SIGTERM: only
+                // SIGKILL ends it, and the lock is left behind. It changed a file first, so the run has something to undo.
+                let _ = std::fs::write(std::path::Path::new(&cwd).join("NOTES.md"), "Notes kept before the commit.\n");
+                let path = std::process::Command::new("git").args(["rev-parse", "--git-path", "index.lock"]).output().ok().map(|o| String::from_utf8_lossy(&o.stdout).trim().to_owned()).unwrap_or_default();
+                let path = std::path::Path::new(&cwd).join(path);
+                let held = std::fs::OpenOptions::new().write(true).create_new(true).open(&path);
+                keep(&json!({ "index_lock": path, "held": held.is_ok() }));
+                // SAFETY: ignoring a signal has no preconditions.
+                unsafe { libc::signal(libc::SIGTERM, libc::SIG_IGN) };
+                let id = self.id("toolu");
+                let msg = self.message();
+                out(json!({"type":"assistant","message":{"id":msg,"model":model(),"content":[{"type":"tool_use","id":id,"name":"Bash","input":{"command":"git commit -m \"Save the work\""}}]},"parent_tool_use_id":null,"session_id":self.session}));
+                loop {
+                    std::thread::sleep(Duration::from_secs(60));
+                }
+            }
             _ => {
                 let text = if self.resumed {
                     format!("I remember our conversation {}. You said: {}", self.session, words.trim())

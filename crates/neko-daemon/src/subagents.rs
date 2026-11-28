@@ -29,8 +29,9 @@ struct State {
     dirty: bool,
     /// Tasks being stopped together with their thread: their reports wake no one.
     silenced: HashSet<TaskId>,
-    /// While the account's limit is reached, nothing is started by itself until then.
-    paused_until: Option<Instant>,
+    /// While the account's limit is reached, nothing is started by itself until then: wall-clock ms, so the pause ends when the limit
+    /// resets even if the Mac slept meanwhile (the monotonic clock stands still in sleep).
+    paused_until: Option<i64>,
     /// Threads with a report waiting, and when the first was seen: it goes in a batch with those that come within [`rules::BATCH_MS`].
     seen: HashMap<TaskId, Instant>,
     /// The earliest time something is due (a batch ending), if any.
@@ -114,27 +115,42 @@ pub fn rate_limit(shared: &Shared, status: &str, resets_at: Option<i64>) {
     let reached = !matches!(status, "allowed" | "allowed_warning");
     {
         let mut st = lock(&shared.subagents.state);
-        if reached {
-            let wait = resets_at.and_then(|at| {
-                let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).ok()?.as_secs() as i64;
-                (at > now).then(|| Duration::from_secs((at - now) as u64))
-            });
-            // Without a reset time, look again in five minutes.
-            let until = Instant::now() + wait.unwrap_or(Duration::from_secs(300)).min(Duration::from_secs(6 * 3600));
-            st.paused_until = Some(until);
-            st.next = Some(st.next.map_or(until, |n| n.min(until)));
-        } else {
-            st.paused_until = None;
-        }
+        let now = wall_ms();
+        st.paused_until = pause_end_ms(reached, resets_at, now);
+        look_again_for_pause(&mut st, now);
     }
     poke(shared);
+}
+
+/// While paused, the hub looks again when the pause ends, or in five minutes at most: a timer on the monotonic clock fires late by
+/// however long the Mac slept, so it is never set further ahead than that, and each pass sets it again.
+fn look_again_for_pause(st: &mut State, now_ms: i64) {
+    if let Some(end) = st.paused_until.filter(|&end| end > now_ms) {
+        let at = Instant::now() + Duration::from_millis((end - now_ms) as u64).min(crate::rounds::LONGEST_SLEEP);
+        st.next = Some(st.next.map_or(at, |n| n.min(at)));
+    }
+}
+
+fn wall_ms() -> i64 {
+    std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_millis() as i64)
+}
+
+/// When a pause for the account's limit ends, in wall-clock ms (None: no pause). `reached`: the limit news said it is reached;
+/// `resets_at`: when it resets, in seconds since the epoch, if it said. A reset already past, or none given, pauses five minutes and
+/// looks again; no pause is longer than six hours.
+pub(crate) fn pause_end_ms(reached: bool, resets_at: Option<i64>, now_ms: i64) -> Option<i64> {
+    if !reached {
+        return None;
+    }
+    let end = resets_at.map(|s| s * 1000).filter(|&at| at > now_ms).unwrap_or(now_ms + 5 * 60_000);
+    Some(end.min(now_ms + 6 * 3_600_000))
 }
 
 /// Whether the daemon holds back what it starts by itself.
 pub(crate) fn paused(shared: &Shared) -> bool {
     let mut st = lock(&shared.subagents.state);
     match st.paused_until {
-        Some(at) if at > Instant::now() => true,
+        Some(at) if at > wall_ms() => true,
         Some(_) => {
             st.paused_until = None;
             false
@@ -159,6 +175,7 @@ pub fn pass(shared: &Arc<Shared>) {
         st.next = Some(st.next.map_or(at, |n| n.min(at)));
     }
     deliver_wakes(shared);
+    look_again_for_pause(&mut lock(&shared.subagents.state), wall_ms());
 }
 
 /// Where a stacked kitten stands against the sibling it follows.
@@ -1076,4 +1093,20 @@ fn ask(shared: &Arc<Shared>, run: &McpRun, args: &Value, to: AskTo) -> Value {
         }
     }
     answer(rules::asked_text(to, passing.as_deref()), false)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::pause_end_ms;
+
+    #[test]
+    fn a_pause_for_the_limit_ends_at_a_wall_clock_time_so_sleep_does_not_stretch_it() {
+        let now = 1_900_000_000_000;
+        // The end is the reset time itself, in wall-clock ms: a Mac that sleeps past it finds the pause over when it wakes.
+        assert_eq!(pause_end_ms(true, Some(1_900_003_600), now), Some(1_900_003_600_000));
+        assert_eq!(pause_end_ms(true, None, now), Some(now + 5 * 60_000), "no reset time: look again in five minutes");
+        assert_eq!(pause_end_ms(true, Some(1_899_999_000), now), Some(now + 5 * 60_000), "a reset already past");
+        assert_eq!(pause_end_ms(true, Some(1_900_000_000 + 24 * 3600), now), Some(now + 6 * 3_600_000), "six hours at most");
+        assert_eq!(pause_end_ms(false, Some(1_900_003_600), now), None, "not reached: no pause");
+    }
 }
