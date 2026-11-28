@@ -2,6 +2,9 @@
 //! pool, the first free face, the asking thread's project, RULES.md seeded, a near-twin reused, the limit refused with the house listed,
 //! Undo while it has no work, the list the agent reads, and the migration from version 17.
 
+#[path = "../../../tests/support/scratch.rs"]
+mod scratch;
+
 use neko_core::cats::{Made, MakeAsk, default_rules};
 use neko_core::conductor::{RunBook, Who};
 use neko_core::runtime::Outcome;
@@ -13,7 +16,7 @@ use neko_protocol::{PermissionMode, Pricing, TaskId};
 struct Gone(std::path::PathBuf);
 impl Drop for Gone {
     fn drop(&mut self) {
-        let _ = std::fs::remove_dir_all(&self.0);
+        scratch::remove(&self.0);
     }
 }
 

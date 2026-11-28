@@ -26,6 +26,7 @@ fn daemon_bin() -> PathBuf {
         // One fixed folder that every run reuses (the tests share it, so no single test may remove it).
         let home = std::env::temp_dir().join("neko-startup-home");
         std::fs::create_dir_all(home.join(".claude")).unwrap();
+        support::scratch::track(&home);
         // SAFETY: set once, before this binary's tests start any daemon or read these.
         unsafe {
             std::env::set_var("NEKO_CLAUDE_BIN", &fake);
@@ -43,6 +44,7 @@ impl Folder {
         let nanos = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos();
         let dir = std::env::temp_dir().join(format!("neko-{name}-{}-{nanos}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
+        support::scratch::track(&dir);
         Folder(dir)
     }
 }
@@ -68,7 +70,7 @@ impl Drop for Folder {
                     std::thread::sleep(Duration::from_millis(20));
                 }
             }
-            let _ = std::fs::remove_dir_all(&self.0);
+            support::scratch::remove(&self.0);
             std::thread::sleep(Duration::from_millis(700));
         }
     }

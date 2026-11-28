@@ -2,6 +2,9 @@
 //! sentence, undone since, round lines, totals, "mark read", and the morning notification's decisions with time and zone handed in.
 //! Every test says what time it is; none waits.
 
+#[path = "../../../tests/support/scratch.rs"]
+mod scratch;
+
 use neko_core::briefing::BRAKE_LINE;
 use neko_core::conductor::{RunBook, Who};
 use neko_core::rounds::Env;
@@ -16,7 +19,7 @@ use neko_protocol::{Changes, Pricing, RunId, TaskId, TaskStatus};
 struct Gone(std::path::PathBuf);
 impl Drop for Gone {
     fn drop(&mut self) {
-        let _ = std::fs::remove_dir_all(&self.0);
+        scratch::remove(&self.0);
     }
 }
 

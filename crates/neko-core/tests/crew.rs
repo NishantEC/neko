@@ -3,6 +3,9 @@
 //! named; a retired Cattain starts none; at most eight are unfinished at once; a crew wake is kept once per run and counted per hour;
 //! a request of a crew thread is found until it has told its Cattain; the migration from version 18.
 
+#[path = "../../../tests/support/scratch.rs"]
+mod scratch;
+
 use neko_core::crew::{CrewAsk, LIVE_LIMIT};
 use neko_core::store::SCHEMA_VERSION;
 use neko_core::subagents::WakeRow;
@@ -12,7 +15,7 @@ use neko_protocol::{TaskId, TaskStatus};
 struct Gone(std::path::PathBuf);
 impl Drop for Gone {
     fn drop(&mut self) {
-        let _ = std::fs::remove_dir_all(&self.0);
+        scratch::remove(&self.0);
     }
 }
 

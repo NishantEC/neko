@@ -148,7 +148,7 @@ impl Drop for Folder {
                 unsafe { libc::kill(pid, libc::SIGKILL) };
             }
         }
-        let _ = std::fs::remove_dir_all(&self.dir);
+        support::scratch::remove(&self.dir);
     }
 }
 

@@ -1,6 +1,9 @@
 //! Threads in the core (docs/knowledge/threads.md): when a thread was last opened, what it last said, and what it is doing, derived
 //! in one place. Time is handed in; nothing waits.
 
+#[path = "../../../tests/support/scratch.rs"]
+mod scratch;
+
 use neko_core::conductor::{Out, RunBook, Who};
 use neko_core::runtime::{Failure, Outcome};
 use neko_core::store::SCHEMA_VERSION;
@@ -10,7 +13,7 @@ use neko_protocol::{Change, Pricing, TaskId, TaskStatus, ThreadStatus};
 struct Gone(std::path::PathBuf);
 impl Drop for Gone {
     fn drop(&mut self) {
-        let _ = std::fs::remove_dir_all(&self.0);
+        scratch::remove(&self.0);
     }
 }
 

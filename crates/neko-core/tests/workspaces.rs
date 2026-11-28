@@ -2,6 +2,9 @@
 //! renaming, removing (nothing on disk touched), a missing folder, locating, reordering; and the tidy rule for worktrees (never
 //! deletes work) and removing a task.
 
+#[path = "../../../tests/support/scratch.rs"]
+mod scratch;
+
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
@@ -26,7 +29,7 @@ impl Temp {
 
 impl Drop for Temp {
     fn drop(&mut self) {
-        let _ = std::fs::remove_dir_all(&self.0);
+        scratch::remove(&self.0);
     }
 }
 

@@ -1,6 +1,9 @@
 //! What every app test shares: a headless runtime of the real app on a scene, and walking the accessibility tree.
 #![allow(dead_code)]
 
+#[path = "../../../../tests/support/scratch.rs"]
+pub mod scratch;
+
 use neko_app::state::App;
 use rune::{Env, Key, KeyEvent, Mods, Runtime};
 

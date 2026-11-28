@@ -2,6 +2,9 @@
 //! on a condition with a deadline (never a fixed sleep).
 #![allow(dead_code)]
 
+#[path = "../../../../tests/support/scratch.rs"]
+pub mod scratch;
+
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{self, Receiver, Sender};
@@ -27,7 +30,7 @@ impl Temp {
 
 impl Drop for Temp {
     fn drop(&mut self) {
-        let _ = std::fs::remove_dir_all(&self.0);
+        scratch::remove(&self.0);
     }
 }
 
@@ -260,7 +263,8 @@ pub fn fake_cli() -> PathBuf {
 /// The Claude runtime on the fake CLI, with the fake as its run guard too, and a HOME of its own so the person's own Claude Code
 /// settings never reach a test.
 pub fn claude_on_fake() -> neko_core::claude::ClaudeRuntime {
-    let home = std::env::temp_dir().join(format!("neko-fake-home-{}", std::process::id()));
-    let _ = std::fs::create_dir_all(&home);
+    // One per test binary, removed when it ends.
+    static HOME: std::sync::OnceLock<PathBuf> = std::sync::OnceLock::new();
+    let home = HOME.get_or_init(|| scratch::dir("neko-fake-home"));
     neko_core::claude::ClaudeRuntime::new(Some(fake_cli()), fake_cli()).with_env("HOME", &home.to_string_lossy())
 }

@@ -2,6 +2,9 @@
 //! cat a Cattain with its own thread and folder, its files and their previous version, what a run is handed, retiring and bringing
 //! back, a run's version of its words and the line when they changed, and the migrations from versions 5 and 16.
 
+#[path = "../../../tests/support/scratch.rs"]
+mod scratch;
+
 use neko_core::conductor::{RunBook, Who};
 use neko_core::runtime::Outcome;
 use neko_core::store::SCHEMA_VERSION;
@@ -12,7 +15,7 @@ use neko_protocol::{PartBody, PermissionMode, Pricing, TaskId};
 struct Gone(std::path::PathBuf);
 impl Drop for Gone {
     fn drop(&mut self) {
-        let _ = std::fs::remove_dir_all(&self.0);
+        scratch::remove(&self.0);
     }
 }
 

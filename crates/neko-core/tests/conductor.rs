@@ -1,5 +1,8 @@
 //! A run's book with requests from the hook ("Ask before risky steps") and from Claude Code's own control channel.
 
+#[path = "../../../tests/support/scratch.rs"]
+mod scratch;
+
 use neko_core::conductor::{HOOK, Out, RUN_ENDED, RunBook, Who};
 use neko_core::runtime::{Action, AgentEvent, Answer, Outcome};
 use neko_core::{Core, FixedClock, Place, SequentialIds};
@@ -8,7 +11,7 @@ use neko_protocol::{Decision, PartBody, PermissionMode, PermissionState, Pricing
 struct Gone(std::path::PathBuf);
 impl Drop for Gone {
     fn drop(&mut self) {
-        let _ = std::fs::remove_dir_all(&self.0);
+        scratch::remove(&self.0);
     }
 }
 

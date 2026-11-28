@@ -1,5 +1,8 @@
 //! "Needs you", derived from the store: each kind of item, each way it ends, the order, and a restart.
 
+#[path = "../../../tests/support/scratch.rs"]
+mod scratch;
+
 use neko_core::conductor::{RunBook, Who};
 use neko_core::needs::{self, derive};
 use neko_core::runtime::{Action, AgentEvent, Failure, Outcome};
@@ -9,7 +12,7 @@ use neko_protocol::{Decision, FailureKind, Need, NeedsItem, PermissionMode, Pric
 struct Gone(std::path::PathBuf);
 impl Drop for Gone {
     fn drop(&mut self) {
-        let _ = std::fs::remove_dir_all(&self.0);
+        scratch::remove(&self.0);
     }
 }
 

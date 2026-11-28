@@ -1,6 +1,9 @@
 //! Rounds in the core (docs/knowledge/rounds.md): the scheduler's logic with time and the time zone handed in. Every test says what
 //! time it is; none waits.
 
+#[path = "../../../tests/support/scratch.rs"]
+mod scratch;
+
 use neko_core::rounds::{Env, RoundError};
 use neko_core::store::SCHEMA_VERSION;
 use neko_core::{Core, FixedClock, SequentialIds, Store};
@@ -11,7 +14,7 @@ use neko_protocol::{Change, PartBody, RoundStatus, TaskStatus};
 struct Gone(std::path::PathBuf);
 impl Drop for Gone {
     fn drop(&mut self) {
-        let _ = std::fs::remove_dir_all(&self.0);
+        scratch::remove(&self.0);
     }
 }
 

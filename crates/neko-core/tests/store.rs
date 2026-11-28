@@ -1,5 +1,8 @@
 //! The store: create, list, reopen, migrate, and two connections on one file.
 
+#[path = "../../../tests/support/scratch.rs"]
+mod scratch;
+
 use neko_core::{Core, FixedClock, SequentialIds, Store, StoreError};
 use neko_core::store::SCHEMA_VERSION;
 use neko_protocol::{TaskId, TaskStatus};
@@ -8,7 +11,7 @@ fn temp() -> (std::path::PathBuf, impl Drop) {
     struct Gone(std::path::PathBuf);
     impl Drop for Gone {
         fn drop(&mut self) {
-            let _ = std::fs::remove_dir_all(&self.0);
+            scratch::remove(&self.0);
         }
     }
     // A counter as well as the time: tests run in parallel threads, and the clock's grain is a microsecond.

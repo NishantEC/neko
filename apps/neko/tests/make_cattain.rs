@@ -26,7 +26,7 @@ impl Drop for Folder {
             // SAFETY: the daemon this test's app started, by the PID it wrote.
             unsafe { libc::kill(pid, libc::SIGKILL) };
         }
-        let _ = std::fs::remove_dir_all(&self.dir);
+        support::scratch::remove(&self.dir);
     }
 }
 

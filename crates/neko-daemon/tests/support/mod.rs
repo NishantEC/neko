@@ -2,6 +2,9 @@
 //! real one: no test spends anything), stopped by its PID when the test ends, pass or fail.
 #![allow(dead_code)]
 
+#[path = "../../../../tests/support/scratch.rs"]
+pub mod scratch;
+
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
 use std::time::{Duration, Instant};
@@ -15,12 +18,11 @@ pub fn fake_cli() -> PathBuf {
     p
 }
 
+/// A folder of the test's own, removed when the test binary ends (kept, and its path printed, if the test failed): a folder kept
+/// for a second daemon (`keep_dir`) goes then too.
 pub fn temp_dir(name: &str) -> PathBuf {
-    let nanos = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos();
     // The test's name keeps parallel tests apart; the time keeps runs apart.
-    let dir = std::env::temp_dir().join(format!("neko-daemon-test-{name}-{}-{nanos}", std::process::id()));
-    std::fs::create_dir_all(&dir).unwrap();
-    dir
+    scratch::dir(&format!("neko-daemon-test-{name}"))
 }
 
 /// A daemon this test started, stopped (by its PID) and its folder removed on drop.
@@ -119,7 +121,7 @@ impl Drop for Daemon {
             let _ = self.child.wait();
         }
         if !self.keep_dir {
-            let _ = std::fs::remove_dir_all(&self.dir);
+            scratch::remove(&self.dir);
         }
     }
 }
