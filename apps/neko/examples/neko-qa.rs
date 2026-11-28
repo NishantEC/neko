@@ -168,6 +168,11 @@ impl Run {
                 }
             }
             c.env("NEKO_CLAUDE_MODEL", std::env::var("NEKO_QA_MODEL").unwrap_or_else(|_| "haiku".into()));
+            // `all.sh --real` keeps each run's stream-json for the replay fixtures: the real CLI behind scripts/qa/claude-record.sh,
+            // its copies in the run's own folder.
+            if let (Some(recorder), Some(real)) = (std::env::var_os("NEKO_QA_RECORDER"), std::env::var_os("NEKO_QA_REAL_CLAUDE")) {
+                c.env("NEKO_CLAUDE_BIN", recorder).env("NEKO_QA_REAL_CLAUDE", real).env("NEKO_QA_STREAMS", self.o.out.join("streams"));
+            }
         } else {
             c.env_clear();
             c.env("HOME", &self.places.home).env("PATH", "/usr/bin:/bin:/usr/sbin:/sbin").env("LANG", "en_US.UTF-8").env("TMPDIR", self.places.work.join("tmp"));

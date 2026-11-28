@@ -78,6 +78,15 @@ if (( window )); then
   export NEKO_QA_BUNDLE="$bundle"
   args+=(--window --app "$app")
 fi
+if [[ "$cli" == real && "${NEKO_QA_RECORD:-}" == 1 ]]; then
+  # Keep the real CLI's stream-json in the run's folder (streams/), for the replay fixtures (scripts/qa/claude-record.sh).
+  real_claude="$(command -v claude || true)"
+  if [[ -n "$real_claude" ]]; then
+    export NEKO_QA_RECORDER="$root/scripts/qa/claude-record.sh" NEKO_QA_REAL_CLAUDE="$real_claude"
+  else
+    printf 'No claude on PATH to record; the run goes on without recording its streams.\n'
+  fi
+fi
 NEKO_QA_SCRIPTS="$root/scripts/qa" "$driver" "${args[@]}"
 code=$?
 

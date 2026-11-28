@@ -1,9 +1,13 @@
 #!/bin/bash
 # Quits the development copy of Neko if it is open, builds the current source, and opens it again with the same data.
 #
-#   scripts/show.sh          build, wait until no run works, quit the open copy, open the new one
-#   scripts/show.sh --now    the same without waiting for runs (they are interrupted)
-#   scripts/show.sh --quit   only quit the open copy (it waits for runs too; --quit --now does not)
+#   scripts/show.sh              real QA's verdict, then build, wait until no run works, quit the open copy, open the new one
+#   scripts/show.sh --now        the same without waiting for runs (they are interrupted)
+#   scripts/show.sh --allow-red  the same although real QA is red for this commit (say why when you use it)
+#   scripts/show.sh --quit       only quit the open copy (it waits for runs too; --quit --now does not)
+#
+# First scripts/qa/real-gate.sh: while the newest real-CLI verdict for this commit, or the nearest one before it, is red, nothing is
+# built or shown ("real QA is red for <sha>").
 #
 # The data folder is kept between runs, so tasks made while trying a build are still there in the next one. It is a
 # development folder of its own ($NEKO_DEV_DATA, default "~/Library/Application Support/neko-dev"): an installed Neko and its
@@ -42,10 +46,12 @@ quit_open_copy() {
 
 quit=false
 now=()
+allow=()
 for option in "$@"; do
   case "$option" in
     --quit) quit=true ;;
     --now) now=(--now) ;;
+    --allow-red) allow=(--allow-red) ;;
     *) printf 'Unknown option: %s\n' "$option" >&2; exit 2 ;;
   esac
 done
@@ -56,6 +62,8 @@ if $quit; then
   quit_open_copy
   exit 0
 fi
+# Nothing is built or shown while real QA is red (docs/knowledge/qa.md, "The real-CLI gate").
+"$root/scripts/qa/real-gate.sh" ${allow[@]+"${allow[@]}"}
 
 mkdir -p "$data"
 # A real bundle, so notifications, the Dock badge and neko:// links work in what the person sees. It is the development bundle:
