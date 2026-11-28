@@ -19,7 +19,7 @@
     {"do": "click", "on": {"key": "composer-input"}},
     {"do": "type", "text": "Run exactly this one Bash command in the foreground with the Bash tool's timeout set to 600000: sleep 400 && echo finished-sleeping . Then reply with one short line."},
     {"do": "key", "key": "return"},
-    {"do": "allow-until", "until": {"all": [{"see": {"text": "finished", "in": {"key": "turn-*"}}}, {"gone": {"key": "run-*-working"}}]}, "within": 600, "snap_first": true, "expect": "The 400-second silent command finishes and the run ends done, not stalled"},
+    {"do": "allow-until", "until": {"all": [{"see": {"text_i": "finished", "in": {"key": "turn-*"}}}, {"gone": {"key": "run-*-working"}}]}, "within": 600, "snap_first": true, "expect": "The 400-second silent command finishes and the run ends done, not stalled"},
     {"do": "assert", "that": {"gone": {"text": "stalled"}}, "expect": "Nothing says the run stalled"},
     {"do": "snap", "name": "long-done", "expect": "The run after the long silent command"}
   ]

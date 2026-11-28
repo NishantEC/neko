@@ -129,10 +129,10 @@
       "do": "assert",
       "that": {
         "see": {
-          "text": "two",
           "in": {
             "key": "turn-*"
-          }
+          },
+          "text_i": "two"
         }
       },
       "expect": "The follow-up is answered in the same thread, in a fresh session"

@@ -76,10 +76,10 @@
         "all": [
           {
             "see": {
-              "text": "gamma",
               "in": {
                 "key": "turn-*"
-              }
+              },
+              "text_i": "gamma"
             }
           },
           {

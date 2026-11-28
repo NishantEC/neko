@@ -91,10 +91,10 @@
         "all": [
           {
             "see": {
-              "text": "already",
               "in": {
                 "key": "turn-*"
-              }
+              },
+              "text_i": "already"
             }
           },
           {

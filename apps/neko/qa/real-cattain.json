@@ -112,10 +112,10 @@
         "all": [
           {
             "see": {
-              "text": "meow",
               "in": {
                 "key": "turn-*"
-              }
+              },
+              "text_i": "meow"
             }
           },
           {

@@ -15,7 +15,7 @@
     {"do": "key", "key": "return"},
     {"do": "allow-until", "until": {"see": {"text": "Waiting until"}}, "within": 180, "snap_first": true, "expect": "The real agent sets a timer and the thread rests: Waiting until …"},
     {"do": "snap", "name": "waiting", "expect": "The thread waiting on its timer"},
-    {"do": "allow-until", "until": {"all": [{"see": {"text": "Woken by its timer"}}, {"see": {"text": "hello", "in": {"key": "turn-*"}}}, {"gone": {"key": "run-*-working"}}]}, "within": 300, "expect": "Two minutes later the timer wakes the thread and it answers"},
+    {"do": "allow-until", "until": {"all": [{"see": {"text": "Woken by its timer"}}, {"see": {"text_i": "hello", "in": {"key": "turn-*"}}}, {"gone": {"key": "run-*-working"}}]}, "within": 300, "expect": "Two minutes later the timer wakes the thread and it answers"},
     {"do": "snap", "name": "woken", "expect": "The thread after its timer woke it"}
   ]
 }
