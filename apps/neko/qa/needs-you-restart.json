@@ -121,7 +121,7 @@
     },
     {
       "do": "type",
-      "text": "Which day suits mochi?"
+      "text": "Which day suits mochi? [fake:question]"
     },
     {
       "do": "key",
@@ -213,13 +213,13 @@
           {
             "see": {
               "role": "listitem",
-              "label": "Check the login"
+              "label": "Claude Code"
             }
           }
         ]
       },
       "within": 10,
-      "expect": "After the daemon restarts too, the question and the failure are listed"
+      "expect": "After the daemon restarts too, the question and the sign-in failure (Claude Code's one account item) are listed"
     },
     {
       "do": "assert",

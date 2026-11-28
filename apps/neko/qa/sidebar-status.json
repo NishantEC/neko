@@ -1,7 +1,7 @@
 {
   "name": "sidebar-status",
   "title": "Thread status in the sidebar: working, failed, needs you",
-  "about": "Settings is switched to ask mode. In acme-api: a finished thread, one that crashes (marked unread from its menu while another thread is open, so it shows as failed), one that waits on a request and one that keeps working. Each row says its state and its second line. A thread that finishes while another works does not move the working row: after the working thread streams on, the order is the one it began with. Opening the failed thread clears Failed.",
+  "about": "Settings is switched to ask mode. In acme-api: a finished thread, one that crashes (it stopped unexpectedly, so it needs the person: Retry), one that waits on a request and one that keeps working. Each row says its state and its second line. A thread that finishes while another works does not move the working row: after the working thread streams on, the order is the one it began with. Opening the failed thread clears Failed.",
   "cli": [
     "fake"
   ],
@@ -169,20 +169,20 @@
         "see": {
           "role": "option",
           "label": "Sync the changelog",
-          "name": "failed"
+          "name": "needs you"
         }
       },
       "within": 5,
-      "expect": "Marked unread, the crashed thread shows as failed again"
+      "expect": "Marked unread, the crashed thread needs the person: it stopped unexpectedly, to retry"
     },
     {
       "do": "assert",
       "that": {
         "see": {
-          "text": "Failed · "
+          "text": "Needs you · Stopped unexpectedly"
         }
       },
-      "expect": "Its second line says Failed and why"
+      "expect": "Its second line says what waits: Stopped unexpectedly"
     },
     {
       "do": "click",
@@ -314,30 +314,42 @@
     {
       "do": "assert",
       "that": {
-        "order": [
+        "all": [
           {
-            "role": "option",
-            "label": "Run the tests"
+            "order": [
+              {
+                "role": "option",
+                "label": "Run the tests"
+              },
+              {
+                "role": "option",
+                "label": "Check the links"
+              },
+              {
+                "role": "option",
+                "label": "Count slowly"
+              },
+              {
+                "role": "option",
+                "label": "What changed this week?"
+              }
+            ]
           },
           {
-            "role": "option",
-            "label": "Check the links"
-          },
-          {
-            "role": "option",
-            "label": "Count slowly"
-          },
-          {
-            "role": "option",
-            "label": "Sync the changelog"
-          },
-          {
-            "role": "option",
-            "label": "What changed this week?"
+            "order": [
+              {
+                "role": "option",
+                "label": "Sync the changelog"
+              },
+              {
+                "role": "option",
+                "label": "Check the links"
+              }
+            ]
           }
         ]
       },
-      "expect": "The request first; then the thread that just finished; the working thread keeps the place it had when it began, though it kept streaming after the other finished"
+      "expect": "What needs the person first (the request, and the crash that stopped unexpectedly); then the thread that just finished; the working thread keeps the place it had when it began, though it kept streaming after the other finished"
     },
     {
       "do": "click",

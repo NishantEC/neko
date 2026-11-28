@@ -506,6 +506,8 @@ impl Headless<'_> {
                 .filter(|e| !e.exiting)
                 .flat_map(|e| [e.text.clone(), e.label.clone()])
                 .flatten()
+                // What the rig itself typed (a fake CLI script, `[fake:…]`, naming Neko's tools) is the test's words, not Neko's.
+                .filter(|t| !t.contains("[fake:"))
                 .filter_map(|t| neko_protocol::words::banned(&t).map(|w| format!("{w}: {}", cut(&t, 80))))
                 .collect();
             return if hits.is_empty() { Ok(()) } else { Err(format!("{} text(s) with a banned word: {}", hits.len(), hits.join(" | "))) };
