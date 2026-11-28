@@ -81,7 +81,7 @@ pub fn items(s: &App, t: &Theme) -> (Vec<CommandItem>, Vec<String>) {
         .into_iter()
         .map(|c| {
             let purpose = c.purpose.clone().unwrap_or_default();
-            CommandItem::new(Row::Cattain(c.id.clone()).key(), c.name.clone(), "Cattains").lead(crate::faces::portrait(t, &format!("pal-cat-{}", c.id), &c.face, t.control.icon_lg)).keywords(format!("cattain cat {purpose}"))
+            CommandItem::new(Row::Cattain(c.id.clone()).key(), c.name.clone(), "Cats").lead(crate::faces::portrait(t, &format!("pal-cat-{}", c.id), &c.face, t.control.icon_lg)).keywords(format!("cat {purpose}"))
         })
         .collect();
     let projects: Vec<CommandItem> = s
@@ -141,7 +141,7 @@ pub fn palette(s: &App, t: &Theme, window_height: f32, layer: &mut Vec<El>) {
     let empty = s.palette.problem.clone().filter(|_| !s.palette_loading()).unwrap_or_else(|| "No results".to_owned());
     let panel = Command::<App>::new("palette", &s.palette.query, |s: &mut App| &mut s.palette.query)
         .items(&items)
-        .placeholder("Search threads, kittens, Cattains and actions")
+        .placeholder("Search threads, kittens, cats and actions")
         .highlight(s.palette.at)
         .recents(&recents)
         .recent_label("Recent")

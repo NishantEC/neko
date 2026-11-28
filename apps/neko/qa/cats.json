@@ -22,7 +22,7 @@
     {
       "do": "click",
       "on": {
-        "name": "Cattains",
+        "name": "Cats",
         "in": {
           "key": "settings-page"
         }
@@ -154,7 +154,7 @@
     {
       "do": "click",
       "on": {
-        "name": "Cattains",
+        "name": "Cats",
         "in": {
           "key": "settings-page"
         }
@@ -222,7 +222,7 @@
     {
       "do": "click",
       "on": {
-        "name": "Cattains",
+        "name": "Cats",
         "in": {
           "key": "settings-page"
         }
@@ -322,7 +322,7 @@
     {
       "do": "click",
       "on": {
-        "name": "Cattains",
+        "name": "Cats",
         "in": {
           "key": "settings-page"
         }

@@ -17,7 +17,7 @@ fn cmd() -> Mods {
 }
 
 fn headings(rt: &Runtime<App>) -> Vec<String> {
-    nodes(&rt.accessibility_json()).into_iter().filter(|(_, n)| str_of(n, "role") == "heading" && ["Recent", "Threads", "Kittens", "Cattains", "Projects", "Actions"].contains(&str_of(n, "name"))).map(|(_, n)| str_of(&n, "name").to_owned()).collect()
+    nodes(&rt.accessibility_json()).into_iter().filter(|(_, n)| str_of(n, "role") == "heading" && ["Recent", "Threads", "Kittens", "Cats", "Projects", "Actions"].contains(&str_of(n, "name"))).map(|(_, n)| str_of(&n, "name").to_owned()).collect()
 }
 
 fn options(rt: &Runtime<App>) -> Vec<String> {
@@ -68,7 +68,7 @@ fn with_nothing_typed_it_lists_the_recent_threads_then_the_actions() {
 fn typed_text_finds_threads_kittens_cattains_projects_and_actions_in_that_order() {
     for dark in [false, true] {
         let rt = runtime((1200.0, 800.0), dark, scene("search-typing"));
-        assert_eq!(headings(&rt), ["Threads", "Kittens", "Cattains", "Projects", "Actions"]);
+        assert_eq!(headings(&rt), ["Threads", "Kittens", "Cats", "Projects", "Actions"]);
         let o = options(&rt);
         assert_eq!(o[..2], ["Move the blog to the new layout", "Fix the contact form on Safari"]);
         assert!(o.contains(&"mochi".to_owned()) && o.contains(&"mochi-notes".to_owned()));

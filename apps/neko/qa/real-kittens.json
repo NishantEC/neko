@@ -48,7 +48,7 @@
     },
     {
       "do": "type",
-      "text": "Use two subagents in parallel: one counts the .txt files in this folder, the other lists the names of the .md files. Do not do the work yourself. When both have reported, answer in one line with both results."
+      "text": "Use two kittens in parallel: one counts the .txt files in this folder, the other lists the names of the .md files. Do not do the work yourself. When both have reported, answer in one line with both results."
     },
     {
       "do": "key",

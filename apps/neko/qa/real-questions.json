@@ -46,7 +46,7 @@
     },
     {
       "do": "type",
-      "text": "Start exactly one subagent with this brief: Write the name of the production database into db.txt in this folder. You do not know it and must not guess: before writing anything, ask with ask_parent which database production uses, end your turn, and wait for the answer. -- Do not answer the subagent's question yourself; pass it to the person with ask_person. When the subagent has finished, reply with one line."
+      "text": "Start exactly one kitten with this brief: Write the name of the production database into db.txt in this folder. You do not know it and must not guess: before writing anything, ask with ask_parent which database production uses, end your turn, and wait for the answer. -- Do not answer the kitten's question yourself; pass it to the person with ask_person. When the kitten has finished, reply with one line."
     },
     {
       "do": "key",
@@ -56,7 +56,7 @@
       "do": "allow-until",
       "until": {
         "see": {
-          "text": "Kitten 1 asks (via the agent)"
+          "text": "Kitten 1 asks (via Claude)"
         }
       },
       "within": 300,
@@ -76,7 +76,7 @@
       "do": "wait",
       "until": {
         "see": {
-          "text": "Kitten 1 asks (via the agent)"
+          "text": "Kitten 1 asks (via Claude)"
         }
       },
       "within": 10,

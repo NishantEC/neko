@@ -23,7 +23,7 @@
     {
       "do": "click",
       "on": {
-        "name": "Cattains",
+        "name": "Cats",
         "in": {
           "key": "settings-page"
         }
@@ -216,7 +216,7 @@
           {
             "see": {
               "key": "new-thread-headline",
-              "text": "What should mochi's crew work on?"
+              "text": "What should mochi's clowder work on?"
             }
           }
         ]
@@ -259,7 +259,7 @@
           {
             "see": {
               "key": "task-cat",
-              "label": "In mochi's crew"
+              "label": "In mochi's clowder"
             }
           },
           {
@@ -275,7 +275,7 @@
           },
           {
             "sh": {
-              "run": "test \"$(grep -c 'neko-crew' fake-record.jsonl)\" -ge 1 && echo yes || echo no",
+              "run": "test \"$(grep -c 'neko-clowder' fake-record.jsonl)\" -ge 1 && echo yes || echo no",
               "is": "yes"
             }
           },

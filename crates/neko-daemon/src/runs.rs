@@ -367,7 +367,7 @@ fn run(shared: &Arc<Shared>, task: &Task, words: Option<String>, wake: Option<Ve
         // Its folder may have been tidied away after the last run: it comes back first.
         Ok(Some(p)) => workplace::reopen(&shared.runs.data_dir, &owner, &p).map(|()| p),
         _ if own_copy => crate::subagents::copy_place(shared, task),
-        _ if task.subagent.is_some() => Err(PlaceError::Other("The agent this subagent belongs to has no folder to work in.".into())),
+        _ if task.subagent.is_some() => Err(PlaceError::Other("The thread this kitten belongs to has no folder to work in.".into())),
         _ => workplace::prepare(&shared.runs.data_dir, &task.id, task.folder.as_deref(), &workplace::Placement { in_folder: task.in_folder, from_branch: task.from_branch.clone() }),
     };
     let place: Place = match place {

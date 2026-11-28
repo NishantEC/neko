@@ -131,8 +131,8 @@ fn neko_phrase(name: &str, summary: &str, input: &str, output: Option<&str>, run
     Some(match tool {
         "start_subagent" => {
             let draft = v["draft"].as_bool().unwrap_or(false);
-            // The number the answer gave it ("Subagent 1 (...) is started").
-            let number = output.and_then(|o| o.strip_prefix("Subagent ")).and_then(|r| r.split_whitespace().next()).filter(|n| !n.is_empty() && n.chars().all(|c| c.is_ascii_digit() || c == '.')).map(str::to_owned);
+            // The number the answer gave it ("Kitten 1 (...) is started"; an older answer said "Subagent 1").
+            let number = output.and_then(|o| o.strip_prefix("Kitten ").or_else(|| o.strip_prefix("Subagent "))).and_then(|r| r.split_whitespace().next()).filter(|n| !n.is_empty() && n.chars().all(|c| c.is_ascii_digit() || c == '.')).map(str::to_owned);
             match (running, number) {
                 (true, _) => with(if draft { "Saving a kitten as a draft" } else { "Starting a kitten" }.to_owned()),
                 (false, Some(n)) if draft => with(format!("Saved Kitten {n} as a draft")),
@@ -155,41 +155,41 @@ fn neko_phrase(name: &str, summary: &str, input: &str, output: Option<&str>, run
             let about = |head: String| if purpose.is_empty() { head } else { format!("{head} \u{b7} {purpose}") };
             let out = output.unwrap_or("");
             if running {
-                about("Making a Cattain".to_owned())
-            } else if let Some(name) = out.strip_prefix("Made a Cattain: ").and_then(|r| r.split(" (").next()).filter(|n| !n.is_empty()) {
+                about("Making a cat".to_owned())
+            } else if let Some(name) = out.strip_prefix("Made a cat: ").or_else(|| out.strip_prefix("Made a Cattain: ")).and_then(|r| r.split(" (").next()).filter(|n| !n.is_empty()) {
                 about(format!("Made {name}"))
             } else if let Some((name, _)) = out.split_once(" already looks after this") {
                 about(format!("Found {name}"))
             } else if out.is_empty() {
-                about("Made a Cattain".to_owned())
+                about("Made a cat".to_owned())
             } else {
-                about("Could not make a Cattain".to_owned())
+                about("Could not make a cat".to_owned())
             }
         }
-        "list_cattains" => if running { "Looking at the Cattains" } else { "Looked at the Cattains" }.to_owned(),
+        "list_cattains" => if running { "Looking at the cats" } else { "Looked at the cats" }.to_owned(),
         // A Cattain's crew (docs/knowledge/cats.md, "The crew"): the thread by its title, from the input or the answer's first quote.
         "start_crew_thread" => match (running, output.filter(|o| !o.is_empty())) {
-            (true, _) => with("Starting a crew thread".to_owned()),
-            (false, Some(o)) if !o.starts_with('"') => with("Could not start a crew thread".to_owned()),
-            (false, _) => with("Started a crew thread".to_owned()),
+            (true, _) => with("Starting a thread in its clowder".to_owned()),
+            (false, Some(o)) if !o.starts_with('"') => with("Could not start a thread in its clowder".to_owned()),
+            (false, _) => with("Started a thread in its clowder".to_owned()),
         },
         "crew" | "message_crew" => {
             let named = output.and_then(|o| o.strip_prefix('"')).and_then(|r| r.split_once('"')).map(|(n, _)| n.to_owned()).filter(|n| !n.is_empty());
             // Every answer that sent the words says "your message"; a refusal does not.
             let sent = output.is_some_and(|o| o.contains("your message"));
             match (tool, running, named) {
-                ("crew", true, _) => "Looking at the crew".to_owned(),
+                ("crew", true, _) => "Looking at the clowder".to_owned(),
                 ("crew", false, Some(n)) => format!("Read {n}"),
-                ("crew", false, None) => "Looked at the crew".to_owned(),
-                (_, true, _) => "Writing to a crew thread".to_owned(),
+                ("crew", false, None) => "Looked at the clowder".to_owned(),
+                (_, true, _) => "Writing to a thread in its clowder".to_owned(),
                 (_, false, Some(n)) if sent => format!("Wrote to {n}"),
                 (_, false, Some(n)) => format!("Could not write to {n}"),
-                (_, false, None) => "Could not write to a crew thread".to_owned(),
+                (_, false, None) => "Could not write to a thread in its clowder".to_owned(),
             }
         }
         "ask_parent" | "ask_person" => {
             let q = v["question"].as_str().map(|q| q.split_whitespace().collect::<Vec<_>>().join(" ")).unwrap_or_default();
-            let whom = if tool == "ask_parent" { "the agent" } else { "you" };
+            let whom = if tool == "ask_parent" { "Claude" } else { "you" };
             let head = match v["subagent"].as_str().filter(|n| !n.is_empty()) {
                 Some(n) => format!("Passed Kitten {n}'s question to {whom}"),
                 None => format!("Asked {whom}"),
@@ -249,7 +249,7 @@ fn notice(t: &Theme, p: &Part) -> Option<El> {
 fn rules_changed(t: &Theme, p: &Part) -> Option<El> {
     let PartBody::RulesChanged { name, file, .. } = &p.body else { return None };
     let words = match file {
-        Some(f) => format!("{name}'s {f} changed since the last run."),
+        Some(f) => format!("{name}'s {} changed since the last run.", neko_protocol::cats::file_name(f)),
         None => format!("{name}'s rules changed since the last run."),
     };
     Some(
@@ -386,9 +386,9 @@ pub struct Who {
 }
 
 impl Who {
-    /// For a sentence's subject: "The agent", or the subagent's number.
+    /// For a sentence's subject: "Claude", or the kitten's number.
     pub fn subject(&self) -> String {
-        if self.name.is_empty() { "The agent".to_owned() } else { self.name.clone() }
+        if self.name.is_empty() { "Claude".to_owned() } else { self.name.clone() }
     }
 }
 
@@ -679,7 +679,7 @@ pub fn task_usage(book: &Book) -> Option<TaskUsage> {
         cached: with.iter().map(|u| u.cached_tokens).sum(),
         cost: with.iter().filter_map(|u| u.cost_usd).fold(None, |a, c| Some(a.unwrap_or(0.0) + c)),
         pricing: newest.pricing,
-        reported_by: if newest.reported_by.is_empty() { "the agent".to_owned() } else { newest.reported_by.clone() },
+        reported_by: if newest.reported_by.is_empty() { "Claude".to_owned() } else { newest.reported_by.clone() },
     })
 }
 
@@ -853,14 +853,14 @@ fn status_line(s: &App, t: &Theme, task: &Task) -> El {
     row()
         .key("task-status")
         .role("status")
-        .label(format!("The agent has not started yet. Added {added}."))
+        .label(format!("Claude has not started yet. Added {added}."))
         .w_full()
         .gap(t.space.at(2.0))
         .center_y()
         .justify_end()
         .pr(t.space.at(2.0))
         .child(crate::status_mark::glyph(t, crate::status_mark::Mark::Queued, t.control.icon_sm, t.c.page.bg))
-        .child(text("The agent has not started yet").font(t.ty.sm).color(t.ink_muted()).a11y_hidden())
+        .child(text("Claude has not started yet").font(t.ty.sm).color(t.ink_muted()).a11y_hidden())
         .child(text(format!("· Added {added}")).font(t.ty.sm).color(t.ink_faint()).a11y_hidden())
 }
 
@@ -894,24 +894,24 @@ mod tests {
         assert_eq!(show_path("/Users/examplex/a", w, home), "/Users/examplex/a", "a sibling of home is not home");
         // Neko's own tools read as words, not as a server and a tool name.
         let start = "{\n  \"title\": \"Check links\"\n}";
-        let said = "Subagent 1 (\"Check links\") is started. It is working now.";
+        let said = "Kitten 1 (\"Check links\") is started. It is working now.";
         assert_eq!(step_phrase("mcp__neko__start_subagent", "Check links", start, Some(said), false, w, home), "Started Kitten 1 \u{b7} Check links");
         assert_eq!(step_phrase("mcp__neko__start_subagent", "Check links", start, None, true, w, home), "Starting a kitten \u{b7} Check links");
-        assert_eq!(step_phrase("mcp__neko__start_subagent", "Check links", "{\n  \"prompt\": \"A long brief that was cut", Some("Subagent 1.2 (\"Check links\") is started."), false, w, home), "Started Kitten 1.2 \u{b7} Check links", "a cut input: the summary stands in");
+        assert_eq!(step_phrase("mcp__neko__start_subagent", "Check links", "{\n  \"prompt\": \"A long brief that was cut", Some("Kitten 1.2 (\"Check links\") is started."), false, w, home), "Started Kitten 1.2 \u{b7} Check links", "a cut input: the summary stands in");
         let draft = "{\"draft\": true, \"title\": \"Later\"}";
-        assert_eq!(step_phrase("mcp__neko__start_subagent", "Later", draft, Some("Subagent 3 (\"Later\") is saved as a draft."), false, w, home), "Saved Kitten 3 as a draft \u{b7} Later");
+        assert_eq!(step_phrase("mcp__neko__start_subagent", "Later", draft, Some("Kitten 3 (\"Later\") is saved as a draft."), false, w, home), "Saved Kitten 3 as a draft \u{b7} Later");
         assert_eq!(step_phrase("mcp__neko__start_subagent", "Later", "{}", Some("Placement own_copy needs the project to be a git repository."), false, w, home), "Could not start a kitten \u{b7} Later");
-        assert_eq!(step_phrase("mcp__neko__subagents", "", "{}", Some("Subagent 1 \u{b7} x"), false, w, home), "Asked about kittens");
+        assert_eq!(step_phrase("mcp__neko__subagents", "", "{}", Some("Kitten 1 \u{b7} x"), false, w, home), "Asked about kittens");
         assert_eq!(step_phrase("mcp__neko__subagents", "2", "{\"id\": \"2\"}", None, false, w, home), "Read Kitten 2's report");
-        assert_eq!(step_phrase("mcp__neko__stop_subagent", "2", "{\"id\": \"Subagent 2\"}", None, false, w, home), "Stopped Kitten 2");
+        assert_eq!(step_phrase("mcp__neko__stop_subagent", "2", "{\"id\": \"Kitten 2\"}", None, false, w, home), "Stopped Kitten 2");
         assert_eq!(step_phrase("mcp__neko__start_drafts", "", "{}", None, false, w, home), "Started the drafts");
         // A Cattain made by asking: its name from the answer; a near-twin found; the limit.
         let make = "{\"purpose\": \"iOS work\"}";
-        assert_eq!(step_phrase("mcp__neko__make_cattain", "iOS work", make, None, true, w, home), "Making a Cattain \u{b7} iOS work");
-        assert_eq!(step_phrase("mcp__neko__make_cattain", "iOS work", make, Some("Made a Cattain: yuzu (iOS work). Address it as yuzu."), false, w, home), "Made yuzu \u{b7} iOS work");
-        assert_eq!(step_phrase("mcp__neko__make_cattain", "iOS work", make, Some("miso already looks after this (iOS work), so no Cattain was made."), false, w, home), "Found miso \u{b7} iOS work");
-        assert_eq!(step_phrase("mcp__neko__make_cattain", "iOS work", make, Some("Neko keeps at most 16 Cattains at work, and 16 are: miso"), false, w, home), "Could not make a Cattain \u{b7} iOS work");
-        assert_eq!(step_phrase("mcp__neko__list_cattains", "", "{}", Some("3 of at most 16"), false, w, home), "Looked at the Cattains");
+        assert_eq!(step_phrase("mcp__neko__make_cattain", "iOS work", make, None, true, w, home), "Making a cat \u{b7} iOS work");
+        assert_eq!(step_phrase("mcp__neko__make_cattain", "iOS work", make, Some("Made a cat: yuzu (iOS work). Address it as yuzu."), false, w, home), "Made yuzu \u{b7} iOS work");
+        assert_eq!(step_phrase("mcp__neko__make_cattain", "iOS work", make, Some("miso already looks after this (iOS work), so no cat was made."), false, w, home), "Found miso \u{b7} iOS work");
+        assert_eq!(step_phrase("mcp__neko__make_cattain", "iOS work", make, Some("Neko keeps at most 16 cats at work, and 16 are: miso"), false, w, home), "Could not make a cat \u{b7} iOS work");
+        assert_eq!(step_phrase("mcp__neko__list_cattains", "", "{}", Some("3 of at most 16"), false, w, home), "Looked at the cats");
         assert_eq!(step_phrase("mcp__acme__find_issue", "ENG-123", "{}", None, false, w, home), "acme \u{b7} find issue ENG-123", "a plugin keeps its own reading");
         let long = phrase("Bash", "", &format!("git status --short && git log --oneline -5 --decorate && {}", "x ".repeat(40)), false, w, home);
         assert_eq!(long.chars().count(), LINE_CHARS);

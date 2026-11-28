@@ -81,7 +81,7 @@ fn empty_thoughts_show_nothing_and_thinking_shows_one_live_line() {
     assert!(!texts(&rt).iter().any(|t| t.starts_with("Thought")), "no fold that opens to nothing");
     let rt = runtime((1200.0, 800.0), false, scene("task-thinking"));
     let live = rt.elements().into_iter().find(|e| e.key.as_deref() == Some("run-run_1-working")).expect("the live line");
-    assert_eq!(live.label.as_deref(), Some("The agent is thinking"), "an agent has no name");
+    assert_eq!(live.label.as_deref(), Some("Claude is thinking"), "an agent has no name");
     // No head leads the turn: the live line says what is happening, and for assistive technology who does it.
     assert!(texts(&rt).iter().any(|t| t.starts_with("Thinking…")), "the live line says what is happening: {:?}", texts(&rt));
     assert!(!texts(&rt).iter().any(|t| t.contains("is thinking") || t.contains("is working") || t.starts_with("Working…")), "one live line: {:?}", texts(&rt));

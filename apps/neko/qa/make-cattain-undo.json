@@ -24,7 +24,7 @@
     },
     {
       "do": "type",
-      "text": "Make a Cattain for the iOS work [fake:mcp] mcp neko make_cattain {\"purpose\":\"iOS work\"}"
+      "text": "Make a cat for the iOS work [fake:mcp] mcp neko make_cattain {\"purpose\":\"iOS work\"}"
     },
     {
       "do": "key",
@@ -55,7 +55,7 @@
           {
             "see": {
               "role": "note",
-              "label": "Made a Cattain: yuzu · iOS work · retired"
+              "label": "Made a cat: yuzu · iOS work · retired"
             }
           },
           {
@@ -91,7 +91,7 @@
     {
       "do": "click",
       "on": {
-        "name": "Cattains",
+        "name": "Cats",
         "in": {
           "key": "settings-page"
         }

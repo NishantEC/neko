@@ -220,7 +220,7 @@ pub fn rounds_view(s: &App, t: &Theme, layer: &mut Vec<El>) -> El {
     if n == 0 {
         let action = Button::new("rounds-new-empty", "New round…").on_press(|s: &mut App| s.start_new_round(None)).build(t);
         let empty = Empty::new("rounds-empty", &crate::icons::ROUNDS, "No rounds yet")
-            .description("A round is work that starts by itself at its times, like “every weekday at 09:00, check the docs for broken links”. Each time is an ordinary thread you can follow, stop and undo, or a message in a Cattain's own thread.")
+            .description("A round is work that starts by itself at its times, like “every weekday at 09:00, check the docs for broken links”. Each time is an ordinary thread you can follow, stop and undo, or a message in a cat's own thread.")
             .action(action)
             .build(t);
         return wrap(t, page.child(empty).child(honest_note(t)));
@@ -280,15 +280,15 @@ fn picker(s: &App, t: &Theme, menus: &mut Vec<El>, key: &str, name: &str, face: 
 
 fn pickers(s: &App, t: &Theme, f: &RoundForm, menus: &mut Vec<El>) -> El {
     let cat = s.cat(&f.cat);
-    let cat_name = cat.map_or_else(|| "No Cattain".to_owned(), |c| c.name.clone());
-    let mut cat_chip = chip(t, "round-cat", None).role("button").label(format!("Cattain: {cat_name}"));
+    let cat_name = cat.map_or_else(|| "No cat".to_owned(), |c| c.name.clone());
+    let mut cat_chip = chip(t, "round-cat", None).role("button").label(format!("Cat: {cat_name}"));
     match cat {
         Some(c) => cat_chip = cat_chip.child(crate::faces::portrait(t, "round-cat-face", &c.face, 20.0)),
         None => cat_chip = cat_chip.child(glyph(&crate::icons::ROUNDS, t.control.icon_sm, t.ink_muted())),
     }
     cat_chip = cat_chip.child(text(cat_name).font(t.ty.sm).color(t.ink()).truncate().max_w(160.0).min_w(0.0).a11y_hidden());
-    let mut cat_menu = DropdownMenu::new("round-cat-menu").min_width(200.0).label("Cattain");
-    cat_menu = cat_menu.item(DropdownMenuItem::new("No Cattain").checked(f.cat.is_empty()).on_select(|s: &mut App| {
+    let mut cat_menu = DropdownMenu::new("round-cat-menu").min_width(200.0).label("Cat");
+    cat_menu = cat_menu.item(DropdownMenuItem::new("No cat").checked(f.cat.is_empty()).on_select(|s: &mut App| {
         let f = s.form_mut();
         f.cat.clear();
         f.standing = false;
@@ -315,7 +315,7 @@ fn pickers(s: &App, t: &Theme, f: &RoundForm, menus: &mut Vec<El>) -> El {
             s.menu_open = None;
         }));
     }
-    let mut chips = row().w_full().gap(t.space.at(2.0)).center_y().child(picker(s, t, menus, "round-cat-menu", "Cattains", cat_chip, cat_menu));
+    let mut chips = row().w_full().gap(t.space.at(2.0)).center_y().child(picker(s, t, menus, "round-cat-menu", "Cats", cat_chip, cat_menu));
     // A standing round posts into the Cattain's own thread, which has its own folder: no project to choose.
     if !f.standing {
         chips = chips.child(picker(s, t, menus, "round-workspace-menu", "Projects", ws_chip, ws_menu));

@@ -19,9 +19,9 @@ fn card(s: &App, t: &Theme, c: &neko_protocol::Cat) -> El {
     let key = format!("settings-cat-{}", c.id);
     let n = s.tasks.iter().filter(|x| x.listed() && x.crew_of() == Some(c.id.as_str())).count();
     let count = match n {
-        0 => "No crew yet".to_owned(),
-        1 => "1 thread in its crew".to_owned(),
-        n => format!("{n} threads in its crew"),
+        0 => "No clowder yet".to_owned(),
+        1 => "1 thread in its clowder".to_owned(),
+        n => format!("{n} threads in its clowder"),
     };
     let mut head = row().w_full().gap(t.space.at(2.0)).center_y().child(text(c.name.clone()).role("heading").level(4).font(weight(t.ty.md, t.ty.semibold)).color(t.ink()).truncate().min_w(0.0).shrink());
     if !c.is_active() {
@@ -56,19 +56,19 @@ fn card(s: &App, t: &Theme, c: &neko_protocol::Cat) -> El {
 pub fn page(s: &App, t: &Theme, f: &Found) -> El {
     let active = s.active_cats().len();
     let about = format!(
-        "Cats with a thread of their own to talk to, their own files (RULES.md, CREW.md, NOTES.md, DIGEST.md) and a crew of threads. A retired Cattain keeps its threads readable and takes no new crew until you bring it back. {active} of at most {} are active.",
+        "Cats with a thread of their own to talk to, their own files (RULES.md, CLOWDER.md, NOTES.md, DIGEST.md) and a clowder of threads. A retired cat keeps its threads readable and takes no new threads until you bring it back. {active} of at most {} are active.",
         neko_protocol::cats::MAX_ACTIVE
     );
     let about = text(about).key("settings-cats-about").font(t.ty.base).color(t.ink_muted()).wrap().min_w(0.0);
     let mut part = rune::col().key("settings-cats").w_full().gap(t.space.at(3.0)).child(f.lit(t, "settings-cats-about", about));
     // Cattains are made here (the sidebar lists only the ones at work): name it, and its thread opens on its Profile.
-    let new = Button::new("settings-new-cat", "New Cattain…").variant(ButtonVariant::Secondary).size(Size::Sm).icon(&crate::ui::icons::PLUS).disabled(active >= neko_protocol::cats::MAX_ACTIVE).on_press(|s: &mut App| s.start_new_cat()).build(t);
+    let new = Button::new("settings-new-cat", "New cat…").variant(ButtonVariant::Secondary).size(Size::Sm).icon(&crate::ui::icons::PLUS).disabled(active >= neko_protocol::cats::MAX_ACTIVE).on_press(|s: &mut App| s.start_new_cat()).build(t);
     part = part.child(row().child(f.lit_hug(t, "settings-new-cat", new)));
     // A thread's agent may make one when the person asks ("make a Cattain for the iOS work"), unless they keep it to this page.
     if let Some((_, settings)) = &s.runtimes {
         let on = !settings.cattains_by_hand;
-        let sw = crate::ui::switch::Switch::<App>::new("settings-agents-make-cattains", "Agents may make Cattains", on)
-            .help("When you ask in a thread (\u{201c}make a Cattain for the iOS work\u{201d}), or when work clearly needs a standing owner, the agent makes one and tells you. Undo takes it back.")
+        let sw = crate::ui::switch::Switch::<App>::new("settings-agents-make-cattains", "Threads may make cats", on)
+            .help("When you ask in a thread (\u{201c}make a cat for the iOS work\u{201d}), or when work clearly needs a standing owner, Claude makes one and tells you. Undo takes it back.")
             .on_toggle(move |s: &mut App| s.set_agents_make_cattains(!on))
             .build(t);
         part = part.child(f.lit(t, "settings-agents-make-cattains", sw));

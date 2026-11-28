@@ -78,15 +78,15 @@ fn a_cattain_made_by_asking_shows_its_note_and_toast_opens_on_who_it_is_and_undo
         rt.frame(1.0);
     }
     click(&mut rt, "composer-input");
-    press(&mut rt, Key::Text("Make a Cattain for the iOS work [fake:mcp] mcp neko make_cattain {\"purpose\":\"iOS work\"}".into()), Mods::default());
+    press(&mut rt, Key::Text("Make a cat for the iOS work [fake:mcp] mcp neko make_cattain {\"purpose\":\"iOS work\"}".into()), Mods::default());
     press(&mut rt, Key::Enter, Mods::default());
     until(&mut rt, "the thread to finish", |rt| rt.state.open_task().is_some_and(|t| t.status == TaskStatus::Done));
     let thread = rt.state.open_task().unwrap().id.clone();
     until(&mut rt, "yuzu in the house and the note in the thread", |rt| rt.state.cats.iter().any(|c| c.name == "yuzu") && has_key(rt, |k| k.starts_with("cattain-made-") && k.ends_with("-open")));
     let yuzu = rt.state.cats.iter().find(|c| c.name == "yuzu").unwrap().clone();
     assert_eq!(yuzu.made_in.as_ref(), Some(&thread));
-    let note = rt.elements().into_iter().find(|e| e.role == "note" && e.label.as_deref().is_some_and(|l| l.starts_with("Made a Cattain"))).expect("the note");
-    assert_eq!(note.label.as_deref(), Some("Made a Cattain: yuzu \u{b7} iOS work"));
+    let note = rt.elements().into_iter().find(|e| e.role == "note" && e.label.as_deref().is_some_and(|l| l.starts_with("Made a cat"))).expect("the note");
+    assert_eq!(note.label.as_deref(), Some("Made a cat: yuzu \u{b7} iOS work"));
     assert_eq!(toast_titles(&rt), ["Made yuzu"], "the toast, once");
 
     // Open: yuzu's own thread, on who it is.
@@ -101,7 +101,7 @@ fn a_cattain_made_by_asking_shows_its_note_and_toast_opens_on_who_it_is_and_undo
     });
     settle(&mut rt);
     let facts = rt.elements().into_iter().find(|e| e.key.as_deref() == Some(&format!("settings-cat-{}-facts", yuzu.id))).expect("yuzu in Settings");
-    assert!(facts.text.as_deref().is_some_and(|t| t.contains("made in \u{201c}Make a Cattain for the iOS work")), "{:?}", facts.text);
+    assert!(facts.text.as_deref().is_some_and(|t| t.contains("made in \u{201c}Make a cat for the iOS work")), "{:?}", facts.text);
     assert!(has_key(&rt, |k| k == "settings-agents-make-cattains"));
 
     // Undo (⌘Z with the toast showing): retired, and the toast is gone.

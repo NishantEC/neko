@@ -128,7 +128,7 @@
     },
     {
       "do": "type",
-      "text": "Make a Cattain for the iOS work [fake:mcp] mcp neko make_cattain {\"purpose\":\"iOS work\"}"
+      "text": "Make a cat for the iOS work [fake:mcp] mcp neko make_cattain {\"purpose\":\"iOS work\"}"
     },
     {
       "do": "key",
@@ -154,7 +154,7 @@
       "do": "wait",
       "until": {
         "see": {
-          "name": "Could not make a Cattain · iOS work"
+          "name": "Could not make a cat · iOS work"
         }
       },
       "within": 10,
@@ -172,7 +172,7 @@
           {
             "gone": {
               "role": "note",
-              "label": "Made a Cattain"
+              "label": "Made a cat"
             }
           },
           {
@@ -183,7 +183,7 @@
           },
           {
             "sh": {
-              "run": "test \"$(grep -c 'at most 16 Cattains at work, and 16 are' fake-record.jsonl)\" -ge 1 && echo yes || echo no",
+              "run": "test \"$(grep -c 'at most 16 cats at work, and 16 are' fake-record.jsonl)\" -ge 1 && echo yes || echo no",
               "is": "yes"
             }
           },

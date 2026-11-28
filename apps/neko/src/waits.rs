@@ -1,4 +1,4 @@
-//! Timers and watches in the app (docs/knowledge/waits.md): what a thread rests on said in place ("Waiting until 18:00"), its timers
+//! Timers and watches in the app (docs/knowledge/waits.md): what a thread rests on said in place ("Napping until 18:00"), its timers
 //! and watches as quiet lines with Stop watching (the activity bar, Overview's Waiting on), the note where one woke the thread, and a
 //! standing round's words in its Cattain's thread. The daemon keeps them (`Task::waits`); this file only says them.
 
@@ -38,28 +38,37 @@ fn every_words(ms: i64) -> String {
     }
 }
 
-/// What a thread at rest waits on among its timers and watches, in a few words for its row and its run's line: "Waiting until 18:00",
-/// "Waiting on a file change", "Waiting on a check", or both ("Waiting until 18:00 or a file change"). None when it has none.
+/// What a thread at rest waits on among its timers and watches, in a few words for its row and its run's line: "Napping until 18:00",
+/// "Watching files", "Watching build.log" (one file), "Watching a check", or both ("Napping until 18:00 · watching files"). None
+/// when it has none.
 pub fn rest_words(task: &Task, now_ms: i64, zone: &dyn Zone) -> Option<String> {
     if task.waits.is_empty() {
         return None;
     }
     let soonest = task.waits.iter().filter(|w| w.kind == WaitKind::Timer).filter_map(|w| w.at_ms).min();
-    let files = task.waits.iter().filter(|w| w.kind == WaitKind::Files).count();
+    let files: Vec<&Wait> = task.waits.iter().filter(|w| w.kind == WaitKind::Files).collect();
     let checks = task.waits.iter().filter(|w| w.kind == WaitKind::Command).count();
-    let watch = match (files, checks) {
-        (0, 0) => None,
-        (1, 0) => Some("a file change".to_owned()),
-        (0, 1) => Some("a check".to_owned()),
-        (f, 0) => Some(format!("{f} watches")),
-        (0, c) => Some(format!("{c} checks")),
-        (1, 1) => Some("a file change or a check".to_owned()),
-        (f, c) => Some(format!("{} watches", f + c)),
+    // One file watched by name reads "build.log"; any other number of them, "files". A check is "a check", more are "2 checks".
+    let files_words = match files.as_slice() {
+        [] => None,
+        [one] if one.paths.len() == 1 => Some(one.paths[0].clone()),
+        _ => Some("files".to_owned()),
+    };
+    let checks_words = match checks {
+        0 => None,
+        1 => Some("a check".to_owned()),
+        n => Some(format!("{n} checks")),
+    };
+    let watch = match (files_words, checks_words) {
+        (None, None) => None,
+        (Some(f), None) => Some(f),
+        (None, Some(c)) => Some(c),
+        (Some(f), Some(c)) => Some(format!("{f} and {c}")),
     };
     Some(match (soonest, watch) {
-        (Some(at), None) => format!("Waiting until {}", at_words(at, now_ms, zone)),
-        (Some(at), Some(w)) => format!("Waiting until {} or {w}", at_words(at, now_ms, zone)),
-        (None, Some(w)) => format!("Waiting on {w}"),
+        (Some(at), None) => format!("Napping until {}", at_words(at, now_ms, zone)),
+        (Some(at), Some(w)) => format!("Napping until {} \u{b7} watching {w}", at_words(at, now_ms, zone)),
+        (None, Some(w)) => format!("Watching {w}"),
         (None, None) => return None,
     })
 }
@@ -124,7 +133,7 @@ pub fn rows(s: &App, t: &Theme, prefix: &str, task: &Task) -> Vec<El> {
     task.waits.iter().map(|w| wait_row(s, t, &format!("{prefix}-{}", w.id), &task.id, w)).collect()
 }
 
-/// The conversation's last line while the thread rests on its timers and watches alone (no kitten, no crew): "Waiting until 18:00",
+/// The conversation's last line while the thread rests on its timers and watches alone (no kitten, no clowder): "Napping until 18:00",
 /// the still ring before it, as the waiting line on kittens reads.
 pub fn waiting_line(s: &App, t: &Theme, task: &Task) -> Option<El> {
     if task.status != TaskStatus::Waiting || task.subagent.is_some() || !s.live_subagents(&task.id).is_empty() {
@@ -236,15 +245,15 @@ mod tests {
         let mut t = Task::blank(TaskId("t".into()), "default", "w", "t", NOW, None);
         assert_eq!(rest_words(&t, NOW, &z), None);
         t.waits = vec![wait(WaitKind::Timer, Some(NOW + 8 * 3_600_000))];
-        assert_eq!(rest_words(&t, NOW, &z).as_deref(), Some("Waiting until 18:00"));
+        assert_eq!(rest_words(&t, NOW, &z).as_deref(), Some("Napping until 18:00"));
         t.waits[0].at_ms = Some(NOW + 23 * 3_600_000);
-        assert_eq!(rest_words(&t, NOW, &z).as_deref(), Some("Waiting until tomorrow 09:00"));
+        assert_eq!(rest_words(&t, NOW, &z).as_deref(), Some("Napping until tomorrow 09:00"));
         t.waits = vec![wait(WaitKind::Files, None)];
-        assert_eq!(rest_words(&t, NOW, &z).as_deref(), Some("Waiting on a file change"));
+        assert_eq!(rest_words(&t, NOW, &z).as_deref(), Some("Watching build.log"));
         t.waits.push(wait(WaitKind::Timer, Some(NOW + 3_600_000)));
-        assert_eq!(rest_words(&t, NOW, &z).as_deref(), Some("Waiting until 11:00 or a file change"));
+        assert_eq!(rest_words(&t, NOW, &z).as_deref(), Some("Napping until 11:00 \u{b7} watching build.log"));
         t.waits = vec![wait(WaitKind::Command, None)];
-        assert_eq!(rest_words(&t, NOW, &z).as_deref(), Some("Waiting on a check"));
+        assert_eq!(rest_words(&t, NOW, &z).as_deref(), Some("Watching a check"));
     }
 
     #[test]

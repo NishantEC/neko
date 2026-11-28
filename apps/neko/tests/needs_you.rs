@@ -155,7 +155,7 @@ fn the_list_is_grouped_one_column_and_says_how_long_each_item_waited() {
     let rows: Vec<&serde_json::Value> = all.iter().map(|(_, n)| n).filter(|n| str_of(n, "key").starts_with("need-") && n.get("position").is_some()).collect();
     assert_eq!(rows.len(), 5, "every item is a row with its place");
     assert!(str_of(rows[0], "description").contains("No project, waiting 3 days"), "{}", rows[0]);
-    assert!(str_of(rows[3], "name").starts_with("The agent asks to run cargo test --package acme-api retry in Answer the question about the retry limit"), "led by a mark, saying who asks to run what, where: {}", rows[3]);
+    assert!(str_of(rows[3], "name").starts_with("Claude asks to run cargo test --package acme-api retry in Answer the question about the retry limit"), "led by a mark, saying who asks to run what, where: {}", rows[3]);
     // The destructive request keeps no default and no Always allow.
     let hero = need_key(&rt.state.needs[4].id);
     assert!(el(&rt, &format!("{hero}-allow")).is_some() && el(&rt, &format!("{hero}-always")).is_none());

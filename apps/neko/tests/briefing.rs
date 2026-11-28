@@ -185,7 +185,7 @@ fn the_cattains_section_quotes_each_changed_digest_and_only_cattains_have_faces(
         "and 1 more in its digest",
         "mochi's digest",
         "The install guide's two broken links are fixed.",
-        "New Cattain: yuzu (iOS work)",
+        "New cat: yuzu (iOS work)",
     ] {
         assert!(all.contains(line), "missing {line:?} in:\n{all}");
     }
@@ -198,9 +198,9 @@ fn the_cattains_section_quotes_each_changed_digest_and_only_cattains_have_faces(
     for f in &b.finished {
         assert!(has_key(&rt, &format!("briefing-task-{}-mark", f.task.0)), "{} is led by its mark", f.title);
     }
-    // A crew thread says whose crew it is in; a thread of the person's does not.
+    // A thread in a clowder says whose clowder it is in; a thread of the person's does not.
     let crew: Vec<&neko_protocol::briefing::BriefingTask> = b.finished.iter().filter(|f| f.cat == "cat_miso").collect();
-    assert!(!crew.is_empty() && crew.iter().all(|f| has_key(&rt, &format!("briefing-task-{}-crew", f.task.0))), "each crew thread says miso's crew");
+    assert!(!crew.is_empty() && crew.iter().all(|f| has_key(&rt, &format!("briefing-task-{}-crew", f.task.0))), "each clowder thread says miso's clowder");
     let mine = b.finished.iter().find(|f| f.cat.is_empty()).unwrap();
     assert!(!has_key(&rt, &format!("briefing-task-{}-crew", mine.task.0)));
     // The keyboard: the page opens on miso's block; Down goes to mochi's, then yuzu's line; Return on a block opens its digest.
@@ -234,10 +234,10 @@ fn a_cattains_own_turn_posts_no_done_and_a_crew_thread_nobody_hears_says_whose_c
         move |s, _| s.notifier = Notifier::new(Box::new(rec))
     });
     finish(&mut rt, &|t| t.cattain && t.cat.as_deref() == Some("cat_miso"));
-    assert!(posts(&rec.take()).is_empty(), "nothing of a Cattain's notifies but its ask");
+    assert!(posts(&rec.take()).is_empty(), "nothing of a cat's notifies but its ask");
     // miso has run, so it hears its crew: a crew thread finishing is miso's news, not the person's.
     finish(&mut rt, &|t| t.title.starts_with("Fix test four"));
-    assert!(posts(&rec.take()).is_empty(), "a crew thread finishing posts nothing when its Cattain hears it");
+    assert!(posts(&rec.take()).is_empty(), "a clowder thread finishing posts nothing when its cat hears it");
     // A Cattain nobody has talked to hears nothing: the person does, told whose crew it is.
     rt.update(|s, _| {
         for t in s.tasks.iter_mut().filter(|t| t.cattain) {
@@ -247,10 +247,10 @@ fn a_cattains_own_turn_posts_no_done_and_a_crew_thread_nobody_hears_says_whose_c
     finish(&mut rt, &|t| t.title.starts_with("Fix test one"));
     let sent = rec.take();
     let p = posts(&sent);
-    assert_eq!((p.len(), p[0].title.as_str()), (1, "Fix test one: the clock in the retry test (miso's crew)"));
-    finish(&mut rt, &|t| t.title.starts_with("Ask for a Cattain"));
+    assert_eq!((p.len(), p[0].title.as_str()), (1, "Fix test one: the clock in the retry test (miso's clowder)"));
+    finish(&mut rt, &|t| t.title.starts_with("Ask for a cat"));
     let sent = rec.take();
-    assert_eq!(posts(&sent)[0].title, "Ask for a Cattain for the iOS beta", "a thread of the person's names no cat");
+    assert_eq!(posts(&sent)[0].title, "Ask for a cat for the iOS beta", "a thread of the person's names no cat");
 }
 
 #[test]

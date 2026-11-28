@@ -40,7 +40,7 @@
     },
     {
       "do": "type",
-      "text": "Make a Cattain for the iOS work. It owns the beta builds. Reply in one line."
+      "text": "Make a cat for the iOS work. It owns the beta builds. Reply in one line."
     },
     {
       "do": "key",
@@ -52,7 +52,7 @@
         "all": [
           {
             "see": {
-              "text": "Made a Cattain: yuzu"
+              "text": "Made a cat: yuzu"
             }
           },
           {
@@ -79,7 +79,7 @@
     },
     {
       "do": "type",
-      "text": "Make a Cattain for the iOS work again. Reply in one line."
+      "text": "Make a cat for the iOS work again. Reply in one line."
     },
     {
       "do": "key",
@@ -116,7 +116,7 @@
       "do": "assert",
       "that": {
         "gone": {
-          "text": "Made a Cattain: kuro"
+          "text": "Made a cat: kuro"
         }
       },
       "expect": "No second Cattain was made: the agent named yuzu instead"

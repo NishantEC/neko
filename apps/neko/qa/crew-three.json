@@ -24,7 +24,7 @@
     {
       "do": "click",
       "on": {
-        "name": "Cattains",
+        "name": "Cats",
         "in": {
           "key": "settings-page"
         }
@@ -94,7 +94,7 @@
           {
             "see": {
               "key": "waiting-line",
-              "label": "Waiting on its crew"
+              "label": "Waiting on its clowder"
             }
           }
         ]
@@ -119,7 +119,7 @@
           },
           {
             "sh": {
-              "run": "test \"$(grep -c 'is started in your crew' fake-record.jsonl)\" -ge 3 && echo yes || echo no",
+              "run": "test \"$(grep -c 'is started in your clowder' fake-record.jsonl)\" -ge 3 && echo yes || echo no",
               "is": "yes"
             }
           }
@@ -155,7 +155,7 @@
       "do": "assert",
       "that": {
         "sh": {
-          "run": "n=$(grep '\"stdin\"' fake-record.jsonl | grep -c 'neko-wake kind=.\"crew' || true); test \"$n\" -ge 1 -a \"$n\" -le 2 && echo yes || echo \"no: $n wakes\"",
+          "run": "n=$(grep '\"stdin\"' fake-record.jsonl | grep -c 'neko-wake kind=.\"clowder' || true); test \"$n\" -ge 1 -a \"$n\" -le 2 && echo yes || echo \"no: $n wakes\"",
           "is": "yes"
         }
       },

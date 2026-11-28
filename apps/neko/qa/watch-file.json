@@ -52,7 +52,7 @@
           {
             "see": {
               "key": "waiting-line",
-              "label": "Waiting on a file change"
+              "label": "Watching"
             }
           },
           {
@@ -95,7 +95,7 @@
       "until": {
         "see": {
           "key": "waiting-line",
-          "label": "Waiting on a file change"
+          "label": "Watching"
         }
       },
       "within": 20,

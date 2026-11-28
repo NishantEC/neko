@@ -52,7 +52,7 @@
       "that": {
         "see": {
           "key": "round-cat",
-          "label": "No Cattain"
+          "label": "No cat"
         }
       },
       "expect": "A new round from the page belongs to nobody until a Cattain is chosen"

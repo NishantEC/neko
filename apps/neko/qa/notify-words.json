@@ -26,7 +26,7 @@
       "do": "wait",
       "until": {
         "see": {
-          "name": "Cattains",
+          "name": "Cats",
           "in": {
             "key": "settings-page"
           }
@@ -38,7 +38,7 @@
     {
       "do": "click",
       "on": {
-        "name": "Cattains",
+        "name": "Cats",
         "in": {
           "key": "settings-page"
         }
@@ -135,7 +135,7 @@
           },
           {
             "sh": {
-              "run": "grep '\"stdin\"' fake-record.jsonl | grep -c 'kind=.\"crew' | tr -d ' '",
+              "run": "grep '\"stdin\"' fake-record.jsonl | grep -c 'kind=.\"clowder' | tr -d ' '",
               "is": "1"
             }
           }

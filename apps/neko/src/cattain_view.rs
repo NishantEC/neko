@@ -51,7 +51,7 @@ pub fn band_lead(s: &App, t: &Theme, c: &Cat, min_title: f32) -> El {
         .child(face)
         .child(text(c.name.clone()).key("band-title").role("heading").level(1).font(weight(t.ty.lg, t.ty.semibold)).color(t.ink()).truncate().min_w(min_title.min(48.0)).max_w(260.0));
     let line = match (&c.purpose, c.is_active()) {
-        (_, false) => Some("Retired: takes no new crew".to_owned()),
+        (_, false) => Some("Retired: takes no new threads".to_owned()),
         (Some(p), true) if !p.is_empty() => Some(p.clone()),
         _ => None,
     };
@@ -86,7 +86,7 @@ pub fn intro(t: &Theme, c: &Cat) -> El {
 pub fn made_note(s: &App, t: &Theme, p: &neko_protocol::Part) -> Option<El> {
     let neko_protocol::PartBody::CattainMade { cat, name, purpose } = &p.body else { return None };
     let now = s.cat(cat);
-    let mut said = format!("Made a Cattain: {}", now.map_or(name.as_str(), |c| c.name.as_str()));
+    let mut said = format!("Made a cat: {}", now.map_or(name.as_str(), |c| c.name.as_str()));
     if let Some(pp) = purpose.as_ref().filter(|p| !p.is_empty()) {
         said.push_str(&format!(" \u{b7} {pp}"));
     }
@@ -210,13 +210,13 @@ fn crew(s: &App, t: &Theme, c: &Cat) -> El {
         rows.push(fold.build(t, inner));
     }
     if mine.is_empty() {
-        rows.push(text(format!("No threads in {}'s crew yet. A thread you start here reads its CREW.md on every run.", c.name)).key("cattain-crew-empty").font(t.ty.sm).color(t.ink_faint()).wrap().min_w(0.0));
+        rows.push(text(format!("No threads in {}'s clowder yet. A thread you start here reads its CLOWDER.md on every run.", c.name)).key("cattain-crew-empty").font(t.ty.sm).color(t.ink_faint()).wrap().min_w(0.0));
     }
     if c.is_active() {
         let id = c.id.clone();
-        rows.push(row().pt(t.space.at(1.0)).child(Button::<App>::new("cattain-new-crew", format!("New thread in {}'s crew", c.name)).variant(ButtonVariant::Secondary).size(Size::Sm).icon(&icons::PLUS).on_press(move |s: &mut App| s.new_crew_thread(&id)).build(t)));
+        rows.push(row().pt(t.space.at(1.0)).child(Button::<App>::new("cattain-new-crew", format!("New thread in {}'s clowder", c.name)).variant(ButtonVariant::Secondary).size(Size::Sm).icon(&icons::PLUS).on_press(move |s: &mut App| s.new_crew_thread(&id)).build(t)));
     }
-    section(t, "cattain-crew", "Crew", (!mine.is_empty()).then_some(mine.len()), rows)
+    section(t, "cattain-crew", "Clowder", (!mine.is_empty()).then_some(mine.len()), rows)
 }
 
 /// When a file last changed, in a few words ("2m", "never").
@@ -383,8 +383,8 @@ fn file_body(s: &App, t: &Theme, c: &Cat, name: &str) -> El {
             .child(reveal_button(t, "cattain-file-reveal", f.path.clone(), &format!("Reveal {name} in Finder"))),
     );
     let about = match name {
-        cats::RULES => format!("{} reads these on every run of its own thread, ahead of your words. Words for the agent only: they never change what Neko asks before a step.", c.name),
-        cats::CREW => format!("Every thread in {}'s crew reads this on every run, exactly as it is here.", c.name),
+        cats::RULES => format!("{} reads these on every run of its own thread, ahead of your words. Words for Claude only: they never change what Neko asks before a step.", c.name),
+        cats::CREW => format!("Every thread in {}'s clowder reads this on every run, exactly as it is here.", c.name),
         cats::NOTES => format!("{}'s own plan. It keeps this file; you read it here.", c.name),
         _ => format!("What happened, kept by {} for you. It shows in the Digest tab too.", c.name),
     };
@@ -398,7 +398,7 @@ fn file_body(s: &App, t: &Theme, c: &Cat, name: &str) -> El {
     let unsaved = s.file_unsaved(&c.id, name);
     let draft = s.cattains.drafts.get(&key).cloned().unwrap_or_else(|| rune::TextEdit::new(&f.text));
     let (a, b) = (c.id.clone(), name.to_owned());
-    let placeholder = if name == cats::RULES { "For example: Plan first. Hand the work to your crew. Never merge without asking." } else { "For example: Open a PR; never merge. Use British spelling." };
+    let placeholder = if name == cats::RULES { "For example: Plan first. Hand the work to your clowder. Never merge without asking." } else { "For example: Open a PR; never merge. Use British spelling." };
     body = body.child(Textarea::new("cattain-file", &draft, move |s: &mut App| s.file_draft_mut(&a, &b)).name(format!("{}'s {name}", c.name)).placeholder(placeholder).rows(8, 22).build(t));
     let mut buttons = row().key("cattain-file-actions").w_full().gap(t.space.at(2.0)).center_y();
     let (a, b, a2, b2) = (c.id.clone(), name.to_owned(), c.id.clone(), name.to_owned());
@@ -499,7 +499,7 @@ fn access_words(m: PermissionMode) -> &'static str {
 pub fn profile(s: &App, t: &Theme, c: &Cat, layer: &mut Vec<El>) -> El {
     let id = c.id.clone();
     let st = cattain_status(s, c);
-    let state = if c.is_active() { crate::sidebar::cat_words(s, c) } else { "Retired: takes no new crew".to_owned() };
+    let state = if c.is_active() { crate::sidebar::cat_words(s, c) } else { "Retired: takes no new threads".to_owned() };
     let rename = {
         let id = id.clone();
         Button::<App>::new("cat-rename", "Rename…").variant(ButtonVariant::Secondary).size(Size::Sm).on_press(move |s: &mut App| s.start_rename_cat(&id)).build(t)
@@ -522,7 +522,7 @@ pub fn profile(s: &App, t: &Theme, c: &Cat, layer: &mut Vec<El>) -> El {
     let purpose = {
         let (a, b) = (id.clone(), id.clone());
         let draft = s.cattains.purpose.get(&id).cloned().unwrap_or_else(|| rune::TextEdit::new(c.purpose.as_deref().unwrap_or("")));
-        Input::new("cat-purpose", &draft, move |s: &mut App| s.purpose_mut(&a)).name("Purpose").placeholder("What this Cattain is for, in a line").on_submit(move |s: &mut App| s.save_purpose(&b)).build(t)
+        Input::new("cat-purpose", &draft, move |s: &mut App| s.purpose_mut(&a)).name("Purpose").placeholder("What this cat is for, in a line").on_submit(move |s: &mut App| s.save_purpose(&b)).build(t)
     };
     let purpose_changed = s.cattains.purpose.get(&id).is_some_and(|d| d.text.split_whitespace().collect::<Vec<_>>().join(" ") != c.purpose.clone().unwrap_or_default());
     let mut purpose_part = col().key("cat-purpose-part").w_full().gap(t.space.at(1.5)).child(label(t, "Purpose")).child(purpose);
@@ -625,7 +625,7 @@ pub fn profile(s: &App, t: &Theme, c: &Cat, layer: &mut Vec<El>) -> El {
                 .pt(t.space.at(1.0)),
         )
         .child(fact_row(t, "cat-projects-row", "Works in", projects))
-        .child(text(format!("{}'s agent may start clowder threads only in these projects.", c.name)).font(t.ty.xs).color(t.ink_faint()).wrap().min_w(0.0).pt(t.space.at(1.0)));
+        .child(text(format!("{} may start threads in its clowder only in these projects.", c.name)).font(t.ty.xs).color(t.ink_faint()).wrap().min_w(0.0).pt(t.space.at(1.0)));
     let end = if c.is_active() {
         let a = id.clone();
         let last = s.active_cats().len() <= 1;

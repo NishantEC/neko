@@ -503,9 +503,9 @@ impl Core {
         });
         match hit {
             Some(w) => Ok(w.id.clone()),
-            None if all.is_empty() => Err(CatError::Refused(format!("Neko has no project called {named}, and no projects yet. Leave project out to make the Cattain with none."))),
+            None if all.is_empty() => Err(CatError::Refused(format!("Neko has no project called {named}, and no projects yet. Leave project out to make the cat with none."))),
             None => Err(CatError::Refused(format!(
-                "Neko has no project called {named}. Its projects are {}. Leave project out to make the Cattain with none.",
+                "Neko has no project called {named}. Its projects are {}. Leave project out to make the cat with none.",
                 all.iter().map(|w| w.name.clone()).collect::<Vec<_>>().join(", ")
             ))),
         }
@@ -515,7 +515,7 @@ impl Core {
     /// name from the pool unless one was asked for, the first face no active Cattain has, the asking thread's project unless another
     /// was named, and its RULES.md (the rules given, else one line). Refused at [`MAX_ACTIVE`], with the house listed.
     pub fn make_cattain(&mut self, asking: &TaskId, ask: &MakeAsk<'_>) -> Result<Made, CatError> {
-        let purpose = clean_purpose(ask.purpose)?.ok_or_else(|| CatError::Refused("make_cattain needs a purpose: a few words on what the Cattain looks after.".into()))?;
+        let purpose = clean_purpose(ask.purpose)?.ok_or_else(|| CatError::Refused("make_cattain needs a purpose: a few words on what the cat looks after.".into()))?;
         let name = ask.name.filter(|n| !n.trim().is_empty()).map(clean_name).transpose()?;
         let all = self.store.list_cats()?;
         let twin = all.iter().find(|c| c.is_active() && c.purpose.as_deref().is_some_and(|p| same_purpose(p, &purpose)) && name.as_deref().is_none_or(|n| name_key(n) == name_key(&c.name)));
@@ -525,7 +525,7 @@ impl Core {
         let active = all.iter().filter(|c| c.is_active()).count();
         if active >= MAX_ACTIVE {
             return Err(CatError::Refused(format!(
-                "Neko keeps at most {MAX_ACTIVE} Cattains at work, and {active} are:\n{}\nNo Cattain was made.\nAsk the person whether one of these should take the work,\nor whether they will retire one in Settings ▸ Cattains.",
+                "Neko keeps at most {MAX_ACTIVE} cats at work, and {active} are:\n{}\nNo cat was made.\nAsk the person whether one of these should take the work,\nor whether they will retire one in Settings ▸ Cats.",
                 self.house_lines()?.iter().map(|l| format!("- {l}")).collect::<Vec<_>>().join("\n")
             )));
         }
@@ -581,13 +581,13 @@ impl Core {
             let mut l = format!("- {}", line_of(c, self.project_name(c.workspace.as_deref()).as_deref()));
             l.push_str(if busy { ": working now" } else { ": at rest" });
             if crew > 0 {
-                l.push_str(&format!(", {crew} thread{} in its crew", if crew == 1 { "" } else { "s" }));
+                l.push_str(&format!(", {crew} thread{} in its clowder", if crew == 1 { "" } else { "s" }));
             }
             lines.push(l);
         }
         let n = lines.len();
         Ok(format!(
-            "{n} of at most {MAX_ACTIVE} Cattains are at work:\n{}\nThe person talks to each in its own thread in Neko. Reuse one whose purpose fits rather than making another.",
+            "{n} of at most {MAX_ACTIVE} cats are at work:\n{}\nThe person talks to each in its own thread in Neko. Reuse one whose purpose fits rather than making another.",
             lines.join("\n")
         ))
     }

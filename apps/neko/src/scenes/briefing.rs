@@ -256,7 +256,7 @@ pub fn briefing_cattains(s: &mut App) {
     let ok = |n, cat, title, ended, answer| Done { n, cat, ws: a, title, end: FinishedEnd::Done, ended, answer: Some(answer), changes: None, branch: None, offer: offer(false, None, false) };
     let (t1, f1) = finished(s, ok(61, "cat_miso", "Fix test one: the clock in the retry test", at_time(s, 0, 7, 30), "The retry test now takes its clock from the test, so it passes without waiting."));
     let (t2, f2) = finished(s, Done { end: FinishedEnd::Failed, ..ok(62, "cat_miso", "Fix test four: the flaky upload test", at_time(s, 0, 7, 38), "The upload server did not answer within 30 seconds.") });
-    let (t3, f3) = finished(s, ok(63, "", "Ask for a Cattain for the iOS beta", at_time(s, -1, 21, 13), "I made yuzu, a Cattain for the iOS work in acme-ios."));
+    let (t3, f3) = finished(s, ok(63, "", "Ask for a cat for the iOS beta", at_time(s, -1, 21, 13), "I made yuzu, a cat for the iOS work in acme-ios."));
     let made = yuzu(s, &t3);
     s.tasks.extend([t1, t2, t3]);
     // miso's and mochi's own threads, which Open digest opens (a Cattain's own thread is no row under Threads).

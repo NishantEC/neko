@@ -365,12 +365,12 @@ impl Core {
     /// round then says so and skips).
     fn check_round_parts(&self, cat: Option<&str>, standing: bool, workspace: Option<&str>) -> Result<(String, Workspace), RoundError> {
         let cat = match cat.filter(|c| !c.is_empty()) {
-            None if standing => return Err(RoundError::Refused("A round that posts into a Cattain's thread needs a Cattain. Choose one.".into())),
+            None if standing => return Err(RoundError::Refused("A round that posts into a cat's thread needs a cat. Choose one.".into())),
             None => String::new(),
             Some(cat) => {
-                let c = self.store.get_cat(cat)?.ok_or_else(|| RoundError::Refused("That Cattain is not there any more. Choose another.".into()))?;
+                let c = self.store.get_cat(cat)?.ok_or_else(|| RoundError::Refused("That cat is not there any more. Choose another.".into()))?;
                 if !c.is_active() {
-                    return Err(RoundError::Refused(format!("{} is retired. Choose another Cattain, or bring {} back from Settings.", c.name, c.name)));
+                    return Err(RoundError::Refused(format!("{} is retired. Choose another cat, or bring {} back from Settings.", c.name, c.name)));
                 }
                 c.id
             }

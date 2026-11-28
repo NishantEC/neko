@@ -57,7 +57,7 @@ fn the_mode_menu_offers_the_three_ways_with_their_keys() {
 fn a_steered_message_has_no_actions_and_a_queued_one_has_three() {
     let rt = runtime((1200.0, 800.0), false, scene("composer-queued"));
     assert_eq!(str_of(&node(&rt, "waiting-0"), "name"), "Steered, waiting to be read: Use the word Preferences, not Settings, in the toolbar");
-    assert!(!has_key(&rt, "waiting-0-send") && !has_key(&rt, "waiting-0-edit") && !has_key(&rt, "waiting-0-discard"), "it is already in the agent");
+    assert!(!has_key(&rt, "waiting-0-send") && !has_key(&rt, "waiting-0-edit") && !has_key(&rt, "waiting-0-discard"), "it is already with Claude");
     for n in [1, 2] {
         for what in ["send", "edit", "discard"] {
             assert!(has_key(&rt, &format!("waiting-{n}-{what}")), "waiting-{n}-{what}");
@@ -95,7 +95,7 @@ fn the_activity_bar_is_one_line_that_opens_to_each_kitten_with_its_own_stop() {
     assert!(has_key(&rt, "activity-list"));
     assert!(has_key(&rt, "activity-kitten-1-stop") && has_key(&rt, "activity-kitten-2-stop"));
     assert_eq!(str_of(&node(&rt, "activity-kitten-1-stop"), "name"), "Stop Kitten 1");
-    assert!(has_key(&rt, "activity-run-stop"), "the agent itself is the first line, with the same stop");
+    assert!(has_key(&rt, "activity-run-stop"), "Claude itself is the first line, with the same stop");
 }
 
 #[test]

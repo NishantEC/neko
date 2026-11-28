@@ -12,7 +12,7 @@ use crate::ui::radio_group::RadioGroup;
 
 /// What Settings says about full access, plainly.
 pub const FULL_ACCESS_WARNING: &str =
-    "With full access the agent runs any command, changes any file and reaches the internet without asking you. Use it only for work you could lose.";
+    "With full access Claude runs any command, changes any file and reaches the internet without asking you. Use it only for work you could lose.";
 
 /// A line led by a glyph, read as one status.
 fn said(t: &Theme, key: &str, icon: &'static rune::Icon, ink: rune::Color, words: &str, strong: bool) -> El {
@@ -48,7 +48,7 @@ pub fn page(s: &App, t: &Theme, f: &Found) -> El {
         PermissionMode::Ask => 1,
         PermissionMode::Full => 2,
     };
-    let mut perms = section(t, "settings-permissions", "How much the agent may do without asking", None);
+    let mut perms = section(t, "settings-permissions", "How much Claude may do without asking", None);
     // What this page sets: the default for new threads. A thread's own Access chip changes that thread alone.
     perms = perms.child(note(t, "settings-mode-default-words", "This is the default for new threads. A thread\u{2019}s own Access chip, under its composer, changes that thread alone (\u{2318}\u{21e7}A)."));
     // What the person's own Claude Code settings let it do, read from them (never written), when Neko follows them. It sits
@@ -58,7 +58,7 @@ pub fn page(s: &App, t: &Theme, f: &Found) -> El {
         perms = perms.child(said(t, "settings-rules", &icons::INFO, t.ink_faint(), &line, false));
     }
     perms = perms.child(
-        RadioGroup::<App>::new("settings-mode", "How much the agent may do without asking", &modes, Some(chosen))
+        RadioGroup::<App>::new("settings-mode", "How much Claude may do without asking", &modes, Some(chosen))
             .on_change(|s: &mut App, i| {
                 s.set_permission_mode(match i {
                     1 => PermissionMode::Ask,

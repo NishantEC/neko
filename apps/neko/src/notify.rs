@@ -397,7 +397,7 @@ pub enum Whose {
 /// A thread's title as a notification says it: "Fix login", or "Fix login (miso's crew)" for a crew thread.
 pub fn titled(title: &str, whose: &Whose) -> String {
     match whose {
-        Whose::Crew(name) => format!("{title} ({name}'s crew)"),
+        Whose::Crew(name) => format!("{title} ({name}'s clowder)"),
         _ => title.to_owned(),
     }
 }
@@ -662,7 +662,7 @@ mod tests {
             *kitten = Some("1.2".into());
             *via = vec!["1".into()];
         }
-        assert_eq!(note_for(&up, &Whose::Thread).body, "Needs you: Kitten 1.2 asks (via Kitten 1 and the agent): Should I rename all four?");
+        assert_eq!(note_for(&up, &Whose::Thread).body, "Needs you: Kitten 1.2 asks (via Kitten 1 and Claude): Should I rename all four?");
     }
 
     #[test]
@@ -674,7 +674,7 @@ mod tests {
             *question = "Merge acme#12?".into();
         }
         let n = note_for(&ask, &miso);
-        assert_eq!((n.title.as_str(), n.body.as_str()), ("miso asks", "Merge acme#12?"), "the Cattain tags the person");
+        assert_eq!((n.title.as_str(), n.body.as_str()), ("miso asks", "Merge acme#12?"), "the cat tags the person");
         assert_eq!(n.buttons, vec![Button::Reply { id: REPLY, placeholder: "Your answer", label: "Send" }], "answered from the banner as any question");
         // Its own request is the Cattain asking too; a kitten's request in its thread is the kitten's, under the thread's title.
         let own = note_for(&perm(T1, false), &miso);
@@ -685,15 +685,15 @@ mod tests {
         assert_eq!(note_for(&failure(T1), &miso).body, "Failed: Claude Code is not signed in.");
         let crew = Whose::Crew("miso".into());
         let p = note_for(&perm(T2, false), &crew);
-        assert_eq!((p.title.as_str(), p.body.as_str()), ("Run the tests (miso's crew)", "Needs you: Run a command: cargo test"));
-        assert_eq!(note_for(&question(T2), &crew).title, "Rename the button (miso's crew)");
+        assert_eq!((p.title.as_str(), p.body.as_str()), ("Run the tests (miso's clowder)", "Needs you: Run a command: cargo test"));
+        assert_eq!(note_for(&question(T2), &crew).title, "Rename the button (miso's clowder)");
         assert_eq!(titled("Fix login", &Whose::Thread), "Fix login");
         // The list as the app hands it: each item worded by whose it is, once.
         let (mut nt, r) = notifier();
         nt.needs_with(&[ask.clone(), perm(T2, false)], &away(), &|i| if i.task.0 == T1 { miso.clone() } else { crew.clone() });
         let sent = r.take();
         let titles: Vec<&str> = posted(&sent).iter().map(|n| n.title.as_str()).collect();
-        assert_eq!(titles, ["miso asks", "Run the tests (miso's crew)"]);
+        assert_eq!(titles, ["miso asks", "Run the tests (miso's clowder)"]);
         nt.needs_with(&[ask], &away(), &|_| Whose::Cattain("miso".into()));
         assert!(posted(&r.take()).is_empty(), "miso's question posts once");
     }

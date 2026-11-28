@@ -23,7 +23,7 @@
     {
       "do": "click",
       "on": {
-        "name": "Cattains",
+        "name": "Cats",
         "in": {
           "key": "settings-page"
         }
@@ -202,7 +202,7 @@
           },
           {
             "sh": {
-              "run": "test \"$(grep -c 'neko-cattain' fake-record.jsonl)\" -ge 1 && echo yes || echo no",
+              "run": "test \"$(grep -c '<neko-cat>' fake-record.jsonl)\" -ge 1 && echo yes || echo no",
               "is": "yes"
             }
           }

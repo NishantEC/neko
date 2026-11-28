@@ -87,15 +87,15 @@ fn a_cattain_has_its_own_thread_its_files_and_a_crew_that_reads_crew_md() {
     });
     until(&mut rt, "the app to start the daemon, connect and list the starter cats", |rt| rt.state.daemon == Daemon::Connected && rt.state.cats.len() == 3 && rt.state.cats[0].id == "cat_miso");
     folder.pid = neko_protocol::client::find(&dir).ok().map(|(i, _)| i.pid as i32);
-    assert!(!has_key(&rt, |k| k == "cat-cat_tofu" || k == "cattains-section" || k == "new-cat"), "no Cattain is at work: the sidebar lists none and has no New cat…");
+    assert!(!has_key(&rt, |k| k == "cat-cat_tofu" || k == "cattains-section" || k == "new-cat"), "no cat is at work: the sidebar lists none and has no New cat…");
 
-    // New Cattain… (Settings ▸ Cattains is where they are made): name it, and its own thread opens on its Profile.
+    // New cat… (Settings ▸ Cats is where they are made): name it, and its own thread opens on its Profile.
     rt.update(|s, _| {
         s.settings_open = true;
         s.settings_page = neko_app::settings_view::Page::Cattains;
     });
     settle(&mut rt);
-    assert!(has_key(&rt, |k| k == "settings-cat-cat_tofu"), "Settings lists every Cattain");
+    assert!(has_key(&rt, |k| k == "settings-cat-cat_tofu"), "Settings lists every cat");
     click(&mut rt, "settings-new-cat");
     type_in(&mut rt, "cat-name-input", "pip");
     press(&mut rt, Key::Enter, Mods::default());
@@ -127,38 +127,38 @@ fn a_cattain_has_its_own_thread_its_files_and_a_crew_that_reads_crew_md() {
     until(&mut rt, "its turn, led by its face", move |rt| rt.state.books.get(&o).is_some_and(|b| b.runs.len() == 1) && has_key(rt, |k| k.starts_with("turn-") && k.ends_with("-who")));
     let got = blocks(&record);
     assert_eq!(got.len(), 1);
-    assert!(got[0].starts_with("<neko-cattain>\nYou are pip, a Cattain in Neko") && got[0].contains("Your standing rules (RULES.md):\nPIP-RULE: answer in one short paragraph.\n</neko-cattain>"), "{}", got[0]);
+    assert!(got[0].starts_with("<neko-cat>\nYou are pip, one of the person's cats in Neko") && got[0].contains("Your standing rules (RULES.md):\nPIP-RULE: answer in one short paragraph.\n</neko-cat>"), "{}", got[0]);
     // What it wrote in its folder reaches the Digest tab.
     let p = pip.clone();
     until(&mut rt, "the digest it wrote", move |rt| rt.state.cattains.files.get(&(p.clone(), "DIGEST.md".to_owned())).is_some_and(|f| f.text.contains("Merge acme#12?")));
 
-    // CREW.md, then a thread in its crew, started from its Overview.
+    // CLOWDER.md, then a thread in its clowder, started from its Overview.
     let p = pip.clone();
-    rt.update(move |s, _| s.choose_file(&p, "CREW.md"));
-    until(&mut rt, "CREW.md in the editor", |rt| rt.elements().iter().any(|e| e.key.as_deref() == Some("cattain-file-body") && e.label.as_deref() == Some("CREW.md")));
+    rt.update(move |s, _| s.choose_file(&p, neko_protocol::cats::CREW));
+    until(&mut rt, "CLOWDER.md in the editor", |rt| rt.elements().iter().any(|e| e.key.as_deref() == Some("cattain-file-body") && e.label.as_deref() == Some(neko_protocol::cats::CREW)));
     type_in(&mut rt, "cattain-file-input", "PIP-CREW: open a PR; never merge.");
     click(&mut rt, "cattain-file-save");
     let p = pip.clone();
-    until(&mut rt, "CREW.md saved", move |rt| rt.state.cattains.files.get(&(p.clone(), "CREW.md".to_owned())).is_some_and(|f| f.text.starts_with("PIP-CREW")));
+    until(&mut rt, "CLOWDER.md saved", move |rt| rt.state.cattains.files.get(&(p.clone(), neko_protocol::cats::CREW.to_owned())).is_some_and(|f| f.text.starts_with("PIP-CREW")));
     rt.update(|s, _| s.select_tab(0));
-    until(&mut rt, "the Overview's crew", |rt| has_key(rt, |k| k == "cattain-new-crew"));
+    until(&mut rt, "the Overview's clowder", |rt| has_key(rt, |k| k == "cattain-new-crew"));
     click(&mut rt, "cattain-new-crew");
-    until(&mut rt, "New thread, in pip's crew", |rt| has_key(rt, |k| k == "new-thread-crew"));
+    until(&mut rt, "New thread, in pip's clowder", |rt| has_key(rt, |k| k == "new-thread-crew"));
     // Let the page's fade finish (headless frames otherwise stand still in time).
     for _ in 0..4 {
         rt.frame(1.0);
     }
     type_in(&mut rt, "composer-input", "Tidy the README [fake:plain]");
     press(&mut rt, Key::Enter, Mods::default());
-    until(&mut rt, "the crew thread to finish", |rt| rt.state.open_task().is_some_and(|t| !t.cattain && t.status == TaskStatus::Done));
+    until(&mut rt, "the clowder thread to finish", |rt| rt.state.open_task().is_some_and(|t| !t.cattain && t.status == TaskStatus::Done));
     let crew = rt.state.open_task().unwrap().clone();
-    assert_eq!(crew.crew_of(), Some(pip.as_str()), "the thread is in pip's crew");
-    let band = rt.elements().into_iter().find(|e| e.key.as_deref() == Some("task-cat")).expect("its crew in the band");
-    assert_eq!(band.label.as_deref(), Some("In pip's crew"));
-    assert!(!has_key(&rt, |k| k.starts_with("turn-") && k.ends_with("-who")), "a crew thread's turns have no face");
+    assert_eq!(crew.crew_of(), Some(pip.as_str()), "the thread is in pip's clowder");
+    let band = rt.elements().into_iter().find(|e| e.key.as_deref() == Some("task-cat")).expect("its clowder in the band");
+    assert_eq!(band.label.as_deref(), Some("In pip's clowder"));
+    assert!(!has_key(&rt, |k| k.starts_with("turn-") && k.ends_with("-who")), "a clowder thread's turns have no face");
     let got = blocks(&record);
     assert_eq!(got.len(), 2);
-    assert!(got[1].starts_with("<neko-crew>\nThis thread is in pip's crew.") && got[1].contains("PIP-CREW: open a PR; never merge.\n</neko-crew>") && !got[1].contains("PIP-RULE"), "{}", got[1]);
+    assert!(got[1].starts_with("<neko-clowder>\nThis thread is in pip's clowder.") && got[1].contains("PIP-CREW: open a PR; never merge.\n</neko-clowder>") && !got[1].contains("PIP-RULE"), "{}", got[1]);
 
     // The sidebar's Cattains row opens pip's own thread again.
     rt.update(|s, _| s.go_new_thread());

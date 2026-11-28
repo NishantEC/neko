@@ -24,7 +24,7 @@ fn sc(group: &'static str, what: &str, keys: &[&'static str], keywords: &'static
 /// Every shortcut, in the order the page lists them. What Return and ⌥Return do while the agent works follows the choice in
 /// General.
 pub fn rows(s: &App) -> Vec<Shortcut> {
-    let (first, second) = if s.queue_first() { ("Queue the words for after this run", "Steer: the agent reads them at its next step") } else { ("Steer: the agent reads them at its next step", "Queue the words for after this run") };
+    let (first, second) = if s.queue_first() { ("Queue the words for after this run", "Steer: Claude reads them at its next step") } else { ("Steer: Claude reads them at its next step", "Queue the words for after this run") };
     vec![
         sc("Go to", "New thread", &["⌘ N", "⌘ 1"], "compose start"),
         sc("Go to", "Search", &["⌘ K"], "find palette"),
@@ -51,10 +51,10 @@ pub fn rows(s: &App) -> Vec<Shortcut> {
         sc("Threads", "Close, go back or give focus back (on a request's own card: deny it)", &["Esc"], "escape back deny"),
         sc("Composer", "Send", &["↩"], "return enter"),
         sc("Composer", "New line", &["⇧ ↩"], "shift return"),
-        sc("Composer", &format!("While the agent works: {}", lower_first(first)), &["↩"], "steer queue return"),
-        sc("Composer", &format!("While the agent works: {}", lower_first(second)), &["⌥ ↩"], "steer queue option return"),
-        sc("Composer", "Send now (while the agent works: steer)", &["⌘ ↩"], "send now command return"),
-        sc("Composer", "While the agent works: interrupt and send", &["⇧ ⌘ ↩"], "interrupt shift command return"),
+        sc("Composer", &format!("While Claude works: {}", lower_first(first)), &["↩"], "steer queue return"),
+        sc("Composer", &format!("While Claude works: {}", lower_first(second)), &["⌥ ↩"], "steer queue option return"),
+        sc("Composer", "Send now (while Claude works: steer)", &["⌘ ↩"], "send now command return"),
+        sc("Composer", "While Claude works: interrupt and send", &["⇧ ⌘ ↩"], "interrupt shift command return"),
         sc("Composer", "Stop the run, from an empty composer", &["Esc"], "escape stop"),
         sc("Composer", "The last message, or the newest queued one, in an empty composer", &["↑"], "recall edit"),
         sc("Composer", "Start a new thread without opening it (New thread)", &["⌥ ⌘ ↩"], "background option command return"),

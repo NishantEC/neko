@@ -21,7 +21,7 @@
     {
       "do": "click",
       "on": {
-        "name": "Cattains",
+        "name": "Cats",
         "in": {
           "key": "settings-page"
         }
@@ -70,7 +70,7 @@
     },
     {
       "do": "type",
-      "text": "Start exactly one crew thread titled Say ready, with the brief: reply with the single word ready. Do not do it yourself. When it reports, write one line into your DIGEST.md saying: crew checked. Then reply in one line."
+      "text": "Start exactly one thread in your clowder titled Say ready, with the brief: reply with the single word ready. Do not do it yourself. When it reports, write one line into your DIGEST.md saying: clowder checked. Then reply in one line."
     },
     {
       "do": "key",

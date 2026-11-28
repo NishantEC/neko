@@ -116,13 +116,13 @@ fn check(scene: &str, dark: bool) {
         near(height(&r, "cattains-head"), header(&t), &format!("{at}: Cattains header height"));
         let mut crew: Vec<(String, f32, f32)> = r.iter().filter(|(k, _)| is_row(k, "cat-cat_") || is_row(k, "cattain-thread-task_")).map(|(k, v)| (k.clone(), v[1], v[1] + v[3])).collect();
         crew.sort_by(|a, b| a.1.total_cmp(&b.1));
-        assert!(!crew.is_empty(), "{at}: the Cattains list cats");
+        assert!(!crew.is_empty(), "{at}: the Cats list cats");
         near(crew[0].1 - bottom(&r, "cattains-head"), row_gap, &format!("{at}: the Cattains header to its first row"));
         for c in &crew {
-            near(c.2 - c.1, row_2(&t), &format!("{at}: Cattains row {} height", c.0));
+            near(c.2 - c.1, row_2(&t), &format!("{at}: Cats row {} height", c.0));
         }
         for w in crew.windows(2) {
-            near(w[1].1 - w[0].2, row_gap, &format!("{at}: gap between Cattains rows {} and {}", w[0].0, w[1].0));
+            near(w[1].1 - w[0].2, row_gap, &format!("{at}: gap between Cats rows {} and {}", w[0].0, w[1].0));
         }
         near(top(&r, "cattains-head") + header(&t) + row_gap, crew[0].1, &format!("{at}: the section is its header and its rows"));
     } else {

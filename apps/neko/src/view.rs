@@ -396,11 +396,11 @@ fn content_band(s: &App, t: &Theme, lights: f32, layer: &mut Vec<El>) -> El {
     // A thread in a Cattain's crew names it, quietly; pressing it opens the Cattain.
     if let Some(c) = task.crew_of().and_then(|c| s.cat(c)).filter(|_| !sub) {
         let id = c.id.clone();
-        let face = row().key("task-cat").role("button").label(format!("In {}'s crew", c.name)).help(format!("Open {}", c.name)).focusable(true).px(t.space.at(1.5)).h(t.control.sm).gap(t.space.at(1.5)).center_y().radius(t.radius.md).round_as(t);
+        let face = row().key("task-cat").role("button").label(format!("In {}'s clowder", c.name)).help(format!("Open {}", c.name)).focusable(true).px(t.space.at(1.5)).h(t.control.sm).gap(t.space.at(1.5)).center_y().radius(t.radius.md).round_as(t);
         band = band.child(
             paint_state(face, &t.mat.row, States::default())
                 .child(crate::faces::portrait(t, "task-cat-face", &c.face, 14.0))
-                .child(text(format!("{}'s crew", c.name)).font(weight(t.ty.sm, t.ty.medium)).color(t.ink_muted()).a11y_hidden())
+                .child(text(format!("{}'s clowder", c.name)).font(weight(t.ty.sm, t.ty.medium)).color(t.ink_muted()).a11y_hidden())
                 .on_press(move |s: &mut App| s.open_cattain(&id)),
         );
     }
@@ -642,7 +642,7 @@ fn dialogs(s: &App, t: &Theme, layer: &mut Vec<El>) {
         let cancel = Button::new("cat-name-cancel", "Cancel").variant(ButtonVariant::Secondary).on_press(|s: &mut App| s.naming = None).build(t);
         let save = Button::new("cat-name-save", if renaming.is_some() { "Rename" } else { "Make cat" }).disabled(edit.text.trim().is_empty()).on_press(|s: &mut App| s.finish_naming()).build(t);
         let (title, words, back) = match &renaming {
-            Some(n) => (format!("Rename {n}"), "Its threads keep it; the new name shows everywhere, and reaches the agent from the next run.".to_owned(), "cat-rename".to_owned()),
+            Some(n) => (format!("Rename {n}"), "Its threads keep it; the new name shows everywhere, and reaches Claude from the next run.".to_owned(), "cat-rename".to_owned()),
             None => ("New cat".to_owned(), "A name of up to 40 characters, not another cat's. You can give it a face, a purpose and standing rules on its page.".to_owned(), "settings-new-cat".to_owned()),
         };
         let mut dialog = Dialog::new("cat-name", title).description(words);

@@ -266,7 +266,7 @@ impl BriefingCounts {
                 parts.push(format!("{} {} updated", self.digests, if self.digests == 1 { "digest" } else { "digests" }));
             }
             if self.new_cattains > 0 {
-                parts.push(format!("{} new {}", self.new_cattains, if self.new_cattains == 1 { "Cattain" } else { "Cattains" }));
+                parts.push(format!("{} new {}", self.new_cattains, if self.new_cattains == 1 { "cat" } else { "cats" }));
             }
         }
         if parts.is_empty() {
@@ -671,7 +671,7 @@ mod tests {
     fn the_headline_names_what_matters() {
         let c = BriefingCounts { needs_you: 1, finished: 3, working: 2, rounds_ran: 1, rounds_not_run: 0, news: true, digests: 1, new_cattains: 0 };
         assert_eq!(c.headline(), "3 finished, 1 needs you");
-        assert_eq!(BriefingCounts { digests: 2, new_cattains: 1, rounds_ran: 1, news: true, ..BriefingCounts::default() }.headline(), "2 digests updated, 1 new Cattain");
+        assert_eq!(BriefingCounts { digests: 2, new_cattains: 1, rounds_ran: 1, news: true, ..BriefingCounts::default() }.headline(), "2 digests updated, 1 new cat");
         assert_eq!(BriefingCounts { digests: 1, news: true, ..BriefingCounts::default() }.headline(), "1 digest updated");
         assert_eq!(BriefingCounts { finished: 1, news: true, ..BriefingCounts::default() }.headline(), "1 finished");
         assert_eq!(BriefingCounts { needs_you: 2, news: true, ..BriefingCounts::default() }.headline(), "2 needs you");

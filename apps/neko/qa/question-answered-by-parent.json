@@ -40,7 +40,7 @@
       "do": "wait",
       "until": {
         "see": {
-          "text": "The agent answered Kitten 1"
+          "text": "Claude answered Kitten 1"
         }
       },
       "within": 30,
@@ -55,7 +55,7 @@
       "do": "wait",
       "until": {
         "see": {
-          "text": "Subagent 1 done"
+          "text": "Kitten 1 done"
         }
       },
       "within": 90,

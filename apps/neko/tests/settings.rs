@@ -44,7 +44,7 @@ fn the_list_has_eleven_pages_in_order_and_no_segmented_control() {
     let want: Vec<String> = Page::ALL.iter().map(|p| p.key()).collect();
     assert_eq!(rows, want);
     let titles: Vec<&str> = Page::ALL.iter().map(|p| p.title()).collect();
-    assert_eq!(titles, ["General", "Agents & models", "Permissions", "Projects", "Cattains", "Kittens", "Rounds & wakes", "Notifications", "Plugins", "Shortcuts", "Storage"]);
+    assert_eq!(titles, ["General", "Agents & models", "Permissions", "Projects", "Cats", "Kittens", "Rounds & wakes", "Notifications", "Plugins", "Shortcuts", "Storage"]);
     assert!(!rt.elements().iter().any(|e| e.key.as_deref().is_some_and(|k| k.starts_with("settings-page-") && k[14..].parse::<usize>().is_ok())), "no numbered segment is left");
     assert_eq!(text_of(&rt, "settings-title"), "Settings");
     assert_eq!(text_of(&rt, "settings-page-title"), "General", "Settings opens on General the first time");

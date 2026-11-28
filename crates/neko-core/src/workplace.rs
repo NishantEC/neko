@@ -184,7 +184,7 @@ pub fn prepare_copy(data_dir: &Path, kitten: &TaskId, branch: &str, source: &Pat
         let t = tree.to_string_lossy().into_owned();
         let made = git_out(&root, &["worktree", "add", "-b", branch, &t, base]).is_some() || git_out(&root, &["worktree", "add", &t, branch]).is_some();
         if !made {
-            return Err(PlaceError::Other("Neko could not make a copy of the project for this subagent.".into()));
+            return Err(PlaceError::Other("Neko could not make a copy of the project for this kitten.".into()));
         }
     }
     let canon_root = root.canonicalize().unwrap_or(root.clone());

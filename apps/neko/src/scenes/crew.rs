@@ -25,7 +25,7 @@ fn file(s: &App, name: &str, text: &str, minutes_ago: i64) -> CattainFile {
 
 fn files(s: &mut App, digest: &str, digest_ago: i64) {
     let all = [
-        file(s, cats::RULES, "- Plan in NOTES.md, then hand the work to my crew, one thread for each part.\n- Never merge without asking Asha.\n", 3 * 24 * 60),
+        file(s, cats::RULES, "- Plan in NOTES.md, then hand the work to my clowder, one thread for each part.\n- Never merge without asking Asha.\n", 3 * 24 * 60),
         file(s, cats::CREW, "- Commit on your own branch; never merge.\n- Say how you checked the fix.\n", 2 * 24 * 60),
         file(s, cats::NOTES, "# Plan\n\n1. One thread for each flaky test.\n2. When all three pass 20 runs, ask Asha about merging.\n", 30),
         file(s, cats::DIGEST, digest, digest_ago),
@@ -89,8 +89,8 @@ fn crew(s: &mut App, done: usize) -> (TaskId, Vec<TaskId>) {
     (own, ids)
 }
 
-fn started_answer(title: &str, n: u32) -> String {
-    format!("\"{title}\" is started in your crew in the project acme-api (thread task_{n:026}). It is working now. It reads your CREW.md on every run. Neko wakes you when its turn ends or when it needs the person. Do not poll or wait. If you have nothing else to do, update DIGEST.md and NOTES.md and end your turn now.")
+fn started_answer(title: &str, _n: u32) -> String {
+    format!("\"{title}\" is started in your clowder in the project acme-api. It is working now. It reads your clowder's standing words on every run. Neko wakes you when its turn ends or when it needs the person. Do not poll or wait. Name it to the person by its title. If you have nothing else to do, bring your digest and notes up to date and end your turn now.")
 }
 
 /// miso's first turn: it read its files, started three crew threads and said so.
@@ -103,7 +103,7 @@ fn first_turn(s: &App, own: &Task) -> (Vec<neko_protocol::Run>, Vec<neko_protoco
         sc.tool("mcp__neko__start_crew_thread", title, &format!("{{\n  \"title\": \"{title}\",\n  \"brief\": \"…\"\n}}"), &started_answer(title, 80 + i as u32), ToolState::Done, 1);
     }
     sc.tool("Write", "DIGEST.md", "{}", "Wrote the file.", ToolState::Done, 1);
-    sc.say("I started three threads in my crew, one for each flaky test. Each fixes its test on its own branch and does not merge.\n\nI will tell you when they are ready; nothing is merged unless you say so.", true);
+    sc.say("I started three threads in my clowder, one for each flaky test. Each fixes its test on its own branch and does not merge.\n\nI will tell you when they are ready; nothing is merged unless you say so.", true);
     let mut r = run("run_miso_1", own, RunStatus::Done, at, 26);
     r.changes = None;
     r.branch = None;
@@ -176,7 +176,7 @@ pub fn digest(s: &mut App) {
 /// A crew thread miso started: "Started by miso" above, miso's brief, its turn, then miso passing on the person's decision.
 pub fn started_by(s: &mut App) {
     let (_, ids) = crew(s, 2);
-    let t = s.tasks.iter().find(|t| t.id == ids[0]).cloned().expect("the crew thread");
+    let t = s.tasks.iter().find(|t| t.id == ids[0]).cloned().expect("the clowder thread");
     let at = start(s) + 60_000;
     let mut sc = Script::new(&t, "run_login_1", at);
     sc.tool("Read", "tests/login.rs", "{}", "#[test]\nfn signs_in() {", ToolState::Done, 1);

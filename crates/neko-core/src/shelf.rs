@@ -37,7 +37,7 @@ pub fn refusal(t: &Task, shelf: Shelf, on: bool) -> Option<&'static str> {
         return Some("A kitten is not a thread of its own.");
     }
     if t.cattain && on {
-        return Some("A Cattain's own thread stays where it is. Retire the Cattain in its Profile instead.");
+        return Some("A cat's own thread stays where it is. Retire the cat in its Profile instead.");
     }
     if !on {
         return None;

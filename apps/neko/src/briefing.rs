@@ -161,8 +161,8 @@ pub fn note_body(b: &Briefing, whose: &dyn Fn(&TaskId) -> Whose) -> String {
 /// "New Cattain: yuzu (iOS work)".
 pub fn new_cattain_words(n: &neko_protocol::briefing::BriefingNewCattain) -> String {
     match n.purpose.as_deref().filter(|p| !p.is_empty()) {
-        Some(p) => format!("New Cattain: {} ({p})", n.name),
-        None => format!("New Cattain: {}", n.name),
+        Some(p) => format!("New cat: {} ({p})", n.name),
+        None => format!("New cat: {}", n.name),
     }
 }
 

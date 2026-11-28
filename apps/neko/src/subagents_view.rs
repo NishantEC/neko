@@ -268,8 +268,8 @@ pub fn centred_note(t: &Theme, key: &str, said: &str) -> El {
         .child(hair())
 }
 
-/// The note where the agent wrote to one of its kittens: "The agent answered Kitten 1" (it was waiting on a question) or "The agent
-/// wrote to Kitten 1", and under it what it said, folded. `subject` is who wrote ("The agent", or "Kitten 1" for a kitten's own).
+/// The note where Claude wrote to one of its kittens: "Claude answered Kitten 1" (it was waiting on a question) or "Claude
+/// wrote to Kitten 1", and under it what it said, folded. `subject` is who wrote ("Claude", or "Kitten 1" for a kitten's own).
 pub fn to_kitten_note(s: &App, t: &Theme, p: &Part, subject: &str) -> Option<El> {
     let PartBody::ToSubagent { number, text: words, answer } = &p.body else { return None };
     let said = format!("{subject} {} {}", if *answer { "answered" } else { "wrote to" }, name(number));
@@ -282,7 +282,7 @@ pub fn to_kitten_note(s: &App, t: &Theme, p: &Part, subject: &str) -> Option<El>
 }
 
 /// The question a conversation ends on while it waits for an answer, led by a small amber mark: a thread's that asked the person ("Kitten
-/// 1 asks (via the agent)", or "The agent asks"), and a kitten's tab while it waits on its parent ("Kitten 1 asks the agent"). Who has it
+/// 1 asks (via Claude)", or "Claude asks"), and a kitten's tab while it waits on its parent ("Kitten 1 asks Claude"). Who has it
 /// is the quiet line under it. None when nothing is asked with Neko's tools.
 pub fn question_block(s: &App, t: &Theme, task: &Task, last: Option<&neko_protocol::Run>) -> Option<El> {
     if task.status != TaskStatus::Asked {
@@ -305,8 +305,8 @@ pub fn question_block(s: &App, t: &Theme, task: &Task, last: Option<&neko_protoc
                 Some((k, rest)) => (Some(k.as_str()), rest.to_vec()),
                 None => (None, Vec::new()),
             };
-            let head = if kitten.is_some() { crate::subagents::question_says(kitten, &via) } else { "The agent asks".to_owned() };
-            let under = a.unanswered.then(|| "The agent did not answer it, so Neko passed it to you.".to_owned());
+            let head = if kitten.is_some() { crate::subagents::question_says(kitten, &via) } else { "Claude asks".to_owned() };
+            let under = a.unanswered.then(|| "Claude did not answer it, so Neko passed it to you.".to_owned());
             (head, a.text.clone(), under)
         }
     };

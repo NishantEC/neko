@@ -361,7 +361,7 @@ fn task_rules_changed(s: &mut App) {
             p.seq += 1;
         }
         let first = b.parts[at].clone();
-        b.parts.insert(at, Part { id: PartId("part_rules".into()), seq, body: PartBody::RulesChanged { cat, name, file: Some("CREW.md".into()) }, ..first });
+        b.parts.insert(at, Part { id: PartId("part_rules".into()), seq, body: PartBody::RulesChanged { cat, name, file: Some(neko_protocol::cats::CLOWDER.into()) }, ..first });
     }
 }
 

@@ -102,7 +102,7 @@ fn face_lead(t: &Theme, key: &str, face: &str) -> El {
 /// "miso's crew" for a thread in a Cattain's crew, else nothing.
 fn crew_words(s: &App, task: &neko_protocol::TaskId) -> Option<String> {
     match s.whose(task) {
-        crate::notify::Whose::Crew(name) => Some(format!("{name}'s crew")),
+        crate::notify::Whose::Crew(name) => Some(format!("{name}'s clowder")),
         _ => None,
     }
 }
@@ -159,7 +159,7 @@ fn digest_block(s: &App, t: &Theme, c: &BriefingCattain, made: Option<&BriefingN
     };
     let mut who = row().key(format!("{key}-who")).w_full().gap(t.space.at(1.5)).center_y().child(text(c.name.clone()).key(format!("{key}-name")).font(weight(t.ty.md, t.ty.semibold)).color(t.ink()).truncate().min_w(0.0).shrink().a11y_hidden());
     if made.is_some() {
-        who = who.child(text("·").font(t.ty.sm).color(t.ink_faint()).a11y_hidden()).child(text("New Cattain").key(format!("{key}-made")).font(t.ty.sm).color(t.ink_muted()).a11y_hidden());
+        who = who.child(text("·").font(t.ty.sm).color(t.ink_faint()).a11y_hidden()).child(text("New cat").key(format!("{key}-made")).font(t.ty.sm).color(t.ink_muted()).a11y_hidden());
     }
     who = who
         .child(text("·").font(t.ty.sm).color(t.ink_faint()).a11y_hidden())
@@ -178,7 +178,7 @@ fn digest_block(s: &App, t: &Theme, c: &BriefingCattain, made: Option<&BriefingN
     }
     let mut label = format!("{}'s digest", c.name);
     if made.is_some() {
-        label = format!("{label}, a new Cattain");
+        label = format!("{label}, a new cat");
     }
     let says = |what: &str, v: &[String]| (!v.is_empty()).then(|| format!("{what}: {}", v.join("; ")));
     let desc = [says("Needs you", &c.needs), says("New", &c.new), Some(format!("written {when}"))].into_iter().flatten().collect::<Vec<_>>().join(". ");
@@ -480,7 +480,7 @@ pub fn briefing_view(s: &App, t: &Theme) -> El {
     // Cattains: each whose digest changed, in its own words, and each made by asking (a face means a Cattain: these alone have one).
     let ckeys = words::cattain_keys(b);
     if !ckeys.is_empty() {
-        let mut sec = col().key("briefing-cattains").w_full().gap(t.space.at(3.0)).child(head(t, "briefing-cattains", "Cattains", ckeys.len(), t.ink_faint()));
+        let mut sec = col().key("briefing-cattains").w_full().gap(t.space.at(3.0)).child(head(t, "briefing-cattains", "Cats", ckeys.len(), t.ink_faint()));
         let n = ckeys.len();
         let around = |i: usize| (i.checked_sub(1).map(|b| ckeys[b].clone()), ckeys.get(i + 1).cloned());
         let mut rows: Vec<El> = Vec::new();
@@ -494,7 +494,7 @@ pub fn briefing_view(s: &App, t: &Theme) -> El {
             let (before, after) = around(i);
             rows.push(new_cattain_row(s, t, m, i + 1, n, before, after));
         }
-        sec = sec.child(rows_well(t, "briefing-cattains-list", "Cattains", rows));
+        sec = sec.child(rows_well(t, "briefing-cattains-list", "Cats", rows));
         page = page.child(sec);
     }
 

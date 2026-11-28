@@ -42,7 +42,7 @@ fn stage(s: &mut App, thread: Task, subs: Vec<Task>) {
 
 /// The agent's call that started a kitten, with the words the tool answered it (the number is in them).
 fn start_tool(sc: &mut Script, number: &str, title: &str, secs: i64) {
-    let said = format!("Subagent {number} (\"{title}\") is started. It is working now. Neko wakes you with its report when it ends. Do not poll or wait. If you have nothing else to do, end your turn now.");
+    let said = format!("Kitten {number} (\"{title}\") is started. It is working now. Neko wakes you with its report when it ends. Do not poll or wait. If you have nothing else to do, end your turn now.");
     sc.tool("mcp__neko__start_subagent", title, &format!("{{\n  \"title\": \"{title}\"\n}}"), &said, ToolState::Done, secs);
 }
 
@@ -372,9 +372,9 @@ pub fn kittens_drafts(s: &mut App) {
     let mut sc = Script::new(&th, "run_1", start(s));
     sc.tool("Read", "src/auth.rs", "{\n  \"file_path\": \"src/auth.rs\"\n}", "pub fn sign_in() {}", ToolState::Done, 1);
     sc.say("The sign-in needs a sessions table. I wrote down two kittens for it and left them as drafts, so you can read what each will be told before anything starts.", true);
-    sc.tool("mcp__neko__start_subagent", "Write the migration", "{\n  \"draft\": true,\n  \"title\": \"Write the migration\"\n}", "Subagent 1 (\"Write the migration\") is saved as a draft. It does not run until the person starts it or you call start_drafts.", ToolState::Done, 1);
+    sc.tool("mcp__neko__start_subagent", "Write the migration", "{\n  \"draft\": true,\n  \"title\": \"Write the migration\"\n}", "Kitten 1 (\"Write the migration\") is saved as a draft. It does not run until the person starts it or you call start_drafts.", ToolState::Done, 1);
     card(&mut sc, &a, "1");
-    sc.tool("mcp__neko__start_subagent", "Update the tests", "{\n  \"draft\": true,\n  \"title\": \"Update the tests\"\n}", "Subagent 2 (\"Update the tests\") is saved as a draft. It does not run until the person starts it or you call start_drafts.", ToolState::Done, 1);
+    sc.tool("mcp__neko__start_subagent", "Update the tests", "{\n  \"draft\": true,\n  \"title\": \"Update the tests\"\n}", "Kitten 2 (\"Update the tests\") is saved as a draft. It does not run until the person starts it or you call start_drafts.", ToolState::Done, 1);
     card(&mut sc, &b, "2");
     sc.say("Start the first one when you are ready; the second follows it.", true);
     let mut r = run("run_1", &th, RunStatus::Done, start(s), 31);
@@ -516,7 +516,7 @@ pub fn question_answered(s: &mut App, open: bool) {
     sc2.seq = sc.seq;
     question_wake(&mut sc2);
     let answer = "Postgres. The person said production runs on Postgres, and the tests start one in CI. Keep the SQLite path working for local runs.";
-    sc2.tool("mcp__neko__message_subagent", "1", &format!("{{\n  \"id\": \"1\",\n  \"text\": \"{answer}\"\n}}"), "Subagent 1 has your answer and is working again.", ToolState::Done, 1);
+    sc2.tool("mcp__neko__message_subagent", "1", &format!("{{\n  \"id\": \"1\",\n  \"text\": \"{answer}\"\n}}"), "Kitten 1 has your answer and is working again.", ToolState::Done, 1);
     sc2.part(PartBody::ToSubagent { number: "1".into(), text: answer.into(), answer: true }, 0, true);
     sc2.say("Kitten 1 asked which database to target. You said production runs on Postgres, so I told it Postgres, with SQLite kept for local runs.", true);
     let mut second = run("run_2", &th, RunStatus::Done, start(s) + 6 * 60_000, 14);
@@ -557,7 +557,7 @@ pub fn question_to_person(s: &mut App) {
     sc2.seq = sc.seq;
     question_wake(&mut sc2);
     let q = "Which database should the migration target: SQLite or Postgres? Production's database is not named anywhere in the project.";
-    sc2.tool("mcp__neko__ask_person", "", &format!("{{\n  \"question\": \"{q}\",\n  \"subagent\": \"1\"\n}}"), "The person has Subagent 1's question in Needs you.", ToolState::Done, 1);
+    sc2.tool("mcp__neko__ask_person", "", &format!("{{\n  \"question\": \"{q}\",\n  \"subagent\": \"1\"\n}}"), "The person has Kitten 1's question in Needs you.", ToolState::Done, 1);
     sc2.say("Kitten 1 needs to know which database to target, and nothing in the project says which one production uses, so I passed its question to you.", true);
     let mut second = run("run_2", &th, RunStatus::Done, start(s) + 6 * 60_000, 9);
     second.changes = None;

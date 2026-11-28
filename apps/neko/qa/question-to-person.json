@@ -49,7 +49,7 @@
           },
           {
             "see": {
-              "text": "Kitten 1 asks (via the agent)"
+              "text": "Kitten 1 asks (via Claude)"
             }
           }
         ]
@@ -61,7 +61,7 @@
       "do": "assert",
       "that": {
         "see": {
-          "text": "Asks you (via the agent): "
+          "text": "Asks you (via Claude): "
         }
       },
       "expect": "Kitten 1's card says the person has its question"
@@ -90,7 +90,7 @@
       "do": "assert",
       "that": {
         "see": {
-          "text": "Kitten 1 asks (via the agent)"
+          "text": "Kitten 1 asks (via Claude)"
         }
       },
       "expect": "Led by \"Kitten 1 asks (via the agent)\""
@@ -141,7 +141,7 @@
       "do": "wait",
       "until": {
         "see": {
-          "text": "The agent answered Kitten 1"
+          "text": "Claude answered Kitten 1"
         }
       },
       "within": 60,
@@ -151,7 +151,7 @@
       "do": "wait",
       "until": {
         "see": {
-          "text": "Subagent 1 done"
+          "text": "Kitten 1 done"
         }
       },
       "within": 90,
@@ -163,7 +163,7 @@
         "all": [
           {
             "sh": {
-              "run": "grep '\"mcp_call\"' $work/fake-record.jsonl | grep -c 'The person has Subagent 1.s question in Needs you'",
+              "run": "grep '\"mcp_call\"' $work/fake-record.jsonl | grep -c 'The person has Kitten 1.s question in Needs you'",
               "is": "1"
             }
           },

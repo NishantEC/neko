@@ -366,8 +366,8 @@ fn cattains(s: &App, t: &Theme, layer: &mut Vec<El>) -> Option<El> {
     if at_work.is_empty() {
         return None;
     }
-    let head = row().key("cattains-head").w_full().h(header(t)).pl(t.metrics.gap).center_y().child(text("Cattains").key("cattains-heading").role("heading").level(2).font(weight(t.ty.sm, t.ty.semibold)).color(t.ink_muted()));
-    let mut list = col().key("cattains").role("list").label("Cattains").w_full().gap(t.space.at(ROW_GAP_STEPS)).focus_group();
+    let head = row().key("cattains-head").w_full().h(header(t)).pl(t.metrics.gap).center_y().child(text("Cats").key("cattains-heading").role("heading").level(2).font(weight(t.ty.sm, t.ty.semibold)).color(t.ink_muted()));
+    let mut list = col().key("cattains").role("list").label("Cats").w_full().gap(t.space.at(ROW_GAP_STEPS)).focus_group();
     for c in at_work {
         let work = s.cat_work(&c.id);
         let crew: Vec<&Task> = s.crew_at_work(&c.id);
@@ -408,7 +408,7 @@ fn cattains(s: &App, t: &Theme, layer: &mut Vec<El>) -> Option<El> {
         }
         list = list.child(group);
     }
-    Some(col().key("cattains-section").role("group").label("Cattains").w_full().gap(t.space.at(ROW_GAP_STEPS)).pt(t.space.at(GROUP_GAP_STEPS)).child(head).child(list))
+    Some(col().key("cattains-section").role("group").label("Cats").w_full().gap(t.space.at(ROW_GAP_STEPS)).pt(t.space.at(GROUP_GAP_STEPS)).child(head).child(list))
 }
 
 /// Threads: a header with View and New thread, then the threads in groups (a project's, or the one list), then Add project….

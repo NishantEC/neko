@@ -329,7 +329,7 @@ pub fn key_preview(s: &mut App, k: &KeyEvent, tx: &mut Tx) -> bool {
 /// The longest placeholder: a few words, never a sentence. What the keys do is in [`help`], the box's tooltip.
 pub const PLACEHOLDER_MAX: usize = 24;
 
-/// The placeholder of the composer: who the words go to, and while the agent works what Return does with them ("Steer Claude").
+/// The placeholder of the composer: who the words go to, and while Claude works what Return does with them ("Steer Claude").
 pub fn placeholder(s: &App, task: &Task, asking: bool) -> String {
     let named = |name: &str| {
         let p = format!("Message {name}");
@@ -366,9 +366,11 @@ pub fn help(s: &App, task: &Task, asking: bool) -> String {
     } else if task.status == TaskStatus::Waiting && s.live_subagents(&task.id).is_empty() && !task.waits.is_empty() {
         // Resting on its timers and watches: what it waits for, and that a message wakes it sooner.
         let rest = crate::waits::rest_words(task, s.now_ms, &*s.zone()).unwrap_or_else(|| "Waiting".to_owned());
-        format!("The agent is {}. A message wakes it now.", rest.replacen("Waiting", "waiting", 1))
+        let mut c = rest.chars();
+        let rest: String = c.next().map(|f| f.to_lowercase().chain(c).collect()).unwrap_or_default();
+        format!("{} is {rest}. A message wakes it now.", s.cattain_of(&task.id).map_or_else(|| "Claude".to_owned(), |c| c.name.clone()))
     } else if task.status == TaskStatus::Waiting {
-        "The agent is waiting on its kittens. A message wakes it; ⌘. stops it.".to_owned()
+        format!("{} is waiting on its kittens. A message wakes it; ⌘. stops it.", s.cattain_of(&task.id).map_or_else(|| "Claude".to_owned(), |c| c.name.clone()))
     } else if s.open_is_running() {
         match s.return_mode() {
             SendMode::Queue => "Return queues · ⌥Return steers · ⌘Return sends now · ⇧⌘Return interrupts".to_owned(),
@@ -414,7 +416,7 @@ pub fn mode_chip(s: &App, t: &Theme, layer: &mut Vec<El>) -> Option<El> {
     let face = crate::ui::agent::chip(t, "send-mode", None)
         .role("button")
         .label(format!("Send as: {word}"))
-        .help("How this message reaches the agent while it works")
+        .help("How this message reaches Claude while it works")
         .expanded(s.composer.mode_open)
         .focusable(true)
         .child(text(word).font(t.ty.sm).color(t.ink()).a11y_hidden())
@@ -607,7 +609,9 @@ pub fn activity_bar(s: &App, t: &Theme) -> Option<El> {
         let mut list = col().key("activity-list").role("list").w_full().pb(t.space.at(1.0));
         if s.open_is_running() {
             let stop: PressTx<App> = std::rc::Rc::new(|s: &mut App, _: &mut Tx| s.stop());
-            list = list.child(item(t, "activity-run", "The agent", "", "working", Some(("Stop the agent", stop))));
+            let who = talking_to(s, task);
+            let stop_words = format!("Stop {who}");
+            list = list.child(item(t, "activity-run", &who, "", "working", Some((stop_words.as_str(), stop))));
         }
         for k in kittens {
             let (id, id2) = (k.id.clone(), k.id.clone());
@@ -658,15 +662,15 @@ fn item(t: &Theme, key: &str, name: &str, detail: &str, age: &str, stop: Option<
 /// Settings ▸ Agents: what Return does while the agent works.
 pub fn settings_choice(s: &App, t: &Theme) -> Option<El> {
     let (_, settings) = s.runtimes.as_ref()?;
-    let options = [("Return steers, ⌥Return queues", Some("The words reach the agent at its next step.")), ("Return queues, ⌥Return steers", Some("The words wait and start the next run when this one ends."))];
+    let options = [("Return steers, ⌥Return queues", Some("The words reach Claude at its next step.")), ("Return queues, ⌥Return steers", Some("The words wait and start the next run when this one ends."))];
     let chosen = usize::from(settings.queue_first);
     Some(
         col()
             .key("settings-sending")
             .w_full()
             .gap(t.space.at(3.0))
-            .child(text("While the agent works").role("heading").level(3).font(weight(t.ty.md, t.ty.semibold)).color(t.ink()))
-            .child(crate::ui::radio_group::RadioGroup::<App>::new("settings-send", "What Return does while the agent works", &options, Some(chosen)).on_change(|s: &mut App, i| s.set_queue_first(i == 1)).build(t)),
+            .child(text("While Claude works").role("heading").level(3).font(weight(t.ty.md, t.ty.semibold)).color(t.ink()))
+            .child(crate::ui::radio_group::RadioGroup::<App>::new("settings-send", "What Return does while Claude works", &options, Some(chosen)).on_change(|s: &mut App, i| s.set_queue_first(i == 1)).build(t)),
     )
 }
 

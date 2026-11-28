@@ -142,7 +142,7 @@ mod tests {
         assert_eq!(mark_of(&t), Mark::NeedsYou, "the amber dot replaces the other marks");
         t.needs_you = false;
         t.thread_status = ThreadStatus::Waiting;
-        assert_eq!(mark_of(&t), Mark::Waiting, "no run, its subagents work: the pause glyph");
+        assert_eq!(mark_of(&t), Mark::Waiting, "no run, its kittens work: the pause glyph");
     }
 
     #[test]

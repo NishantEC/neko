@@ -229,9 +229,9 @@ fn the_waiting_line_names_the_live_subagents_as_links_that_open_them() {
 #[test]
 fn a_waiting_thread_can_be_stopped_like_a_working_one() {
     let rt = runtime((1200.0, 800.0), false, scene("subagents-waiting"));
-    assert!(rt.state.open_is_working(), "Stop and ⌘. reach a thread that rests on its subagents");
+    assert!(rt.state.open_is_working(), "Stop and ⌘. reach a thread that rests on its kittens");
     assert_eq!(str_of(&node(&rt, "reply-input"), "placeholder"), "Message Claude");
-    assert!(rt.elements().iter().any(|e| e.key.as_deref() == Some("reply-block") && e.help.as_deref() == Some("The agent is waiting on its kittens. A message wakes it; ⌘. stops it.")), "the keys are in the box's tooltip");
+    assert!(rt.elements().iter().any(|e| e.key.as_deref() == Some("reply-block") && e.help.as_deref() == Some("Claude is waiting on its kittens. A message wakes it; ⌘. stops it.")), "the keys are in the box's tooltip");
     assert_eq!(str_of(&node(&rt, "reply-submit"), "name"), "Stop", "its composer offers Stop");
 }
 
@@ -277,7 +277,7 @@ fn a_subagents_request_is_answered_in_place_and_says_who_asks() {
     let rt = runtime((1200.0, 800.0), false, scene("subagent-asks"));
     let t = texts(&rt);
     assert!(t.iter().any(|x| x == "Kitten 1 asks"), "{t:?}");
-    assert!(!t.iter().any(|x| x == "The agent asks"), "the kitten asks, not the agent");
+    assert!(!t.iter().any(|x| x == "Claude asks"), "the kitten asks, not Claude");
     for k in ["allow", "always", "deny"] {
         assert!(rt.elements().iter().any(|e| e.key.as_deref().is_some_and(|key| key.starts_with("perm-") && key.ends_with(&format!("-{k}")))), "{k}");
     }

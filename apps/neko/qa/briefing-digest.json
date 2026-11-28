@@ -19,7 +19,7 @@
       "do": "wait",
       "until": {
         "see": {
-          "name": "Cattains",
+          "name": "Cats",
           "in": {
             "key": "settings-page"
           }
@@ -31,7 +31,7 @@
     {
       "do": "click",
       "on": {
-        "name": "Cattains",
+        "name": "Cats",
         "in": {
           "key": "settings-page"
         }
@@ -106,7 +106,7 @@
       "do": "wait",
       "until": {
         "see": {
-          "name": "Cattains",
+          "name": "Cats",
           "in": {
             "key": "settings-page"
           }
@@ -117,7 +117,7 @@
     {
       "do": "click",
       "on": {
-        "name": "Cattains",
+        "name": "Cats",
         "in": {
           "key": "settings-page"
         }
@@ -264,7 +264,7 @@
       "do": "wait",
       "until": {
         "see": {
-          "name": "Cattains",
+          "name": "Cats",
           "in": {
             "key": "settings-page"
           }
@@ -275,7 +275,7 @@
     {
       "do": "click",
       "on": {
-        "name": "Cattains",
+        "name": "Cats",
         "in": {
           "key": "settings-page"
         }

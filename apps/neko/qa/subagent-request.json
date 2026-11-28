@@ -152,7 +152,7 @@
       "do": "wait",
       "until": {
         "see": {
-          "text": "Subagent 1 done"
+          "text": "Kitten 1 done"
         }
       },
       "within": 90,

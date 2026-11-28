@@ -203,7 +203,7 @@ pub fn send_now(shared: &Arc<Shared>, task: Task, id: &QueuedId) -> Reply {
     }
     let running = lock(&shared.runs.active).get(&task.id).map(|a| a.control.clone());
     match running {
-        Some(None) => Reply::error(ErrorCode::Busy, "Neko is still starting this thread's agent."),
+        Some(None) => Reply::error(ErrorCode::Busy, "Neko is still starting Claude for this thread."),
         Some(Some(c)) if c.takes_words() => {
             if !remove(shared, &task.id, id, "sent now") {
                 return Reply::error(ErrorCode::NotFound, "That message was already sent.");
@@ -238,10 +238,10 @@ pub fn discard(shared: &Shared, task: &TaskId, id: &QueuedId) -> Reply {
         return Reply::error(ErrorCode::NotFound, "That message was already sent.");
     };
     if q.kind == QueuedKind::Steered {
-        return Reply::error(ErrorCode::Refused, "The agent already has that message.");
+        return Reply::error(ErrorCode::Refused, "Claude already has that message.");
     }
     if q.kind == QueuedKind::Interrupting {
-        return Reply::error(ErrorCode::Refused, "That message is stopping the agent's turn and starts the next one.");
+        return Reply::error(ErrorCode::Refused, "That message is stopping Claude's turn and starts the next one.");
     }
     if remove(shared, task, id, "discarded") { Reply::Ok } else { Reply::error(ErrorCode::NotFound, "That message was already sent.") }
 }

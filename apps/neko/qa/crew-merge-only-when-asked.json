@@ -24,7 +24,7 @@
     {
       "do": "click",
       "on": {
-        "name": "Cattains",
+        "name": "Cats",
         "in": {
           "key": "settings-page"
         }
@@ -94,7 +94,7 @@
       "do": "assert",
       "that": {
         "sh": {
-          "run": "grep '\"stdin\"' fake-record.jsonl | grep -c 'neko-from cattain' || true",
+          "run": "grep '\"stdin\"' fake-record.jsonl | grep -c 'neko-from cat=' || true",
           "is": "0"
         }
       },
@@ -118,7 +118,7 @@
       "do": "wait",
       "until": {
         "sh": {
-          "run": "grep '\"stdin\"' fake-record.jsonl | grep -c 'neko-from cattain' | tr -d ' '",
+          "run": "grep '\"stdin\"' fake-record.jsonl | grep -c 'neko-from cat=' | tr -d ' '",
           "is": "1"
         }
       },
@@ -129,7 +129,7 @@
       "do": "assert",
       "that": {
         "sh": {
-          "run": "a=$(grep -n '\"stdin\"' fake-record.jsonl | grep 'Merge it' | head -1 | cut -d: -f1); b=$(grep -n '\"stdin\"' fake-record.jsonl | grep 'neko-from cattain' | head -1 | cut -d: -f1); test -n \"$a\" -a -n \"$b\" && test \"$b\" -gt \"$a\" && echo yes || echo no",
+          "run": "a=$(grep -n '\"stdin\"' fake-record.jsonl | grep 'Merge it' | head -1 | cut -d: -f1); b=$(grep -n '\"stdin\"' fake-record.jsonl | grep 'neko-from cat=' | head -1 | cut -d: -f1); test -n \"$a\" -a -n \"$b\" && test \"$b\" -gt \"$a\" && echo yes || echo no",
           "is": "yes"
         }
       },

@@ -39,9 +39,9 @@ fn file(s: &App, cat: &str, name: &str, text: &str, minutes_ago: Option<i64>, pr
     }
 }
 
-pub const MOCHI_RULES: &str = "# How I run the docs\n\n- Plan first, in NOTES.md.\n- Hand each page to a thread in my crew; one page per thread.\n- Never merge without asking Asha.\n";
+pub const MOCHI_RULES: &str = "# How I run the docs\n\n- Plan first, in NOTES.md.\n- Hand each page to a thread in my clowder; one page per thread.\n- Never merge without asking Asha.\n";
 const MOCHI_CREW: &str = "- Use British spelling.\n- Short sentences; one idea each.\n- Open a pull request; never merge it.\n- Name a file before you change it.\n";
-const MOCHI_NOTES: &str = "# Plan\n\n1. Fix the broken links in the guide (crew: Docs links).\n2. Rewrite the install page once Lee confirms the new steps.\n3. Then the changelog for 0.2.\n";
+const MOCHI_NOTES: &str = "# Plan\n\n1. Fix the broken links in the guide (clowder: Docs links).\n2. Rewrite the install page once Lee confirms the new steps.\n3. Then the changelog for 0.2.\n";
 const MOCHI_DIGEST: &str = "## Needs you\n\n- **Merge acme-docs#12?** The links fix is ready and its checks pass.\n\n## New\n\n- The install page draft is up for Lee to read.\n- Two redirects remain in the guide; both are external.\n\n## In progress\n\n- Docs links: 31 of 33 links fixed.\n- Release notes for 0.2: waiting on the merged changes.\n";
 
 /// mochi's files, as the daemon would say them.
@@ -222,7 +222,7 @@ pub fn retire(s: &mut App) {
 /// A thread in mochi's crew: its band names the crew.
 pub fn crew_thread(s: &mut App) {
     mochi(s);
-    let id = s.tasks.iter().find(|t| t.title == "Rewrite the install page").map(|t| t.id.clone()).expect("the crew thread");
+    let id = s.tasks.iter().find(|t| t.title == "Rewrite the install page").map(|t| t.id.clone()).expect("the clowder thread");
     s.books.insert(id.clone(), Book { loaded: true, ..Book::default() });
     s.open = Some(id);
 }
@@ -249,7 +249,7 @@ pub fn sidebar_at_work(s: &mut App) {
     let own = mochi(s);
     if let Some(t) = s.tasks.iter_mut().find(|t| t.id == own) {
         t.status = TaskStatus::Working;
-        t.latest_line = "Reading the crew's reports.".into();
+        t.latest_line = "Reading the clowder's reports.".into();
     }
 }
 

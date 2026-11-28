@@ -80,7 +80,7 @@ pub fn page(s: &App, t: &Theme, f: &Found) -> El {
         })
         .build(t);
     let uses = col().key("settings-uses").w_full().gap(t.space.at(3.0)).child(h4(t, "New threads use")).child(runtime);
-    let name = list.iter().find(|r| r.id == settings.runtime).map_or("the agent", |r| r.name.as_str());
+    let name = list.iter().find(|r| r.id == settings.runtime).map_or("Claude", |r| r.name.as_str());
     let model = section(t, "settings-model", "Model", None).child(note(
         t,
         "settings-model-words",

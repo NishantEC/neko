@@ -35,7 +35,7 @@ pub struct Cattains {
 pub fn file_words(name: &str) -> &'static str {
     match name {
         cats::RULES => "Its standing rules, read on every run",
-        cats::CREW => "Read by every thread in its crew",
+        cats::CREW => "Read by every thread in its clowder",
         cats::NOTES => "Its own plan, kept by it",
         cats::DIGEST => "What happened, kept by it for you",
         _ => "",
@@ -242,7 +242,7 @@ impl App {
     pub fn cattain_made_toast(&mut self, cat: &Cat) {
         let mut spec = crate::ui::toast::ToastSpec::new(format!("Made {}", cat.name)).action("Undo", format!("unmake:{}", cat.id));
         if let Some(p) = cat.purpose.as_ref().filter(|p| !p.is_empty()) {
-            spec = spec.description(format!("A Cattain for {p}"));
+            spec = spec.description(format!("A cat for {p}"));
         }
         self.toasts.push(spec);
     }

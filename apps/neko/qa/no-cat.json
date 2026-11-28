@@ -17,7 +17,7 @@
       "request": {
         "type": "save_cattain_file",
         "cat": "cat_miso",
-        "name": "CREW.md",
+        "name": "CLOWDER.md",
         "text": "QA-RULE-9: Use British spelling."
       }
     },
@@ -71,7 +71,7 @@
           },
           {
             "sh": {
-              "run": "grep -c 'neko-crew\\|neko-cattain\\|QA-RULE-9' fake-record.jsonl || true",
+              "run": "grep -c 'neko-clowder\\|<neko-cat>\\|QA-RULE-9' fake-record.jsonl || true",
               "is": "0"
             }
           }

@@ -109,9 +109,9 @@ pub fn waiting_words(s: &App, task: &Task) -> Option<String> {
     }
     let crew = live_crew(s, task.cat.as_deref()?);
     Some(match crew.len() {
-        0 => "Reading its crew's news".to_owned(),
-        n if n <= NAMED => format!("Waiting on its crew: {}", crate::subagents::names_sentence(&crew.iter().map(|x| x.title.clone()).collect::<Vec<_>>())),
-        n => format!("Waiting on its crew: {} and {} more", crew.iter().take(NAMED).map(|x| x.title.clone()).collect::<Vec<_>>().join(", "), n - NAMED),
+        0 => "Reading its clowder's news".to_owned(),
+        n if n <= NAMED => format!("Waiting on its clowder: {}", crate::subagents::names_sentence(&crew.iter().map(|x| x.title.clone()).collect::<Vec<_>>())),
+        n => format!("Waiting on its clowder: {} and {} more", crew.iter().take(NAMED).map(|x| x.title.clone()).collect::<Vec<_>>().join(", "), n - NAMED),
     })
 }
 
@@ -119,8 +119,8 @@ pub fn waiting_words(s: &App, task: &Task) -> Option<String> {
 pub fn run_words(s: &App, task: &Task) -> Option<String> {
     waiting_words(s, task)?;
     Some(match live_crew(s, task.cat.as_deref()?).len() {
-        0 => "Reading its crew's news".to_owned(),
-        n => format!("Waiting on its crew ({n})"),
+        0 => "Reading its clowder's news".to_owned(),
+        n => format!("Waiting on its clowder ({n})"),
     })
 }
 
@@ -144,7 +144,7 @@ pub fn waiting_line(s: &App, t: &Theme, task: &Task) -> Option<El> {
     if crew.is_empty() {
         return Some(line.child(words(sentence)));
     }
-    line = line.child(words("Waiting on its crew: ".to_owned()));
+    line = line.child(words("Waiting on its clowder: ".to_owned()));
     let shown = crew.len().min(NAMED);
     for (i, x) in crew.iter().take(shown).enumerate() {
         if i > 0 {
@@ -169,7 +169,7 @@ fn link(t: &Theme, key: &str, words: &str, press: impl Fn(&mut App) + 'static) -
 pub fn started_by(s: &App, t: &Theme, task: &Task) -> Option<El> {
     let c = s.cat(task.started_by.as_deref()?)?;
     let said = format!("Started by {}", c.name);
-    let mut line = row().key("task-started-by").role("note").label(format!("{said}, in its crew")).w_full().gap(t.space.at(2.0)).center_y().min_w(0.0);
+    let mut line = row().key("task-started-by").role("note").label(format!("{said}, in its clowder")).w_full().gap(t.space.at(2.0)).center_y().min_w(0.0);
     line = line.child(crate::faces::portrait(t, "task-started-by-face", &c.face, 14.0).a11y_hidden());
     line = line.child(text(said).font(t.ty.sm).color(t.ink_muted()).truncate().min_w(0.0).shrink().a11y_hidden());
     let id = c.id.clone();
@@ -229,11 +229,11 @@ mod tests {
         own.cattain = true;
         own.status = TaskStatus::Waiting;
         s.tasks = vec![own.clone(), crew_thread(1, TaskStatus::Working), crew_thread(2, TaskStatus::NeedsYou), crew_thread(3, TaskStatus::Done)];
-        assert_eq!(waiting_words(&s, &own).as_deref(), Some("Waiting on its crew: Fix 1 and Fix 2"));
-        assert_eq!(run_words(&s, &own).as_deref(), Some("Waiting on its crew (2)"));
+        assert_eq!(waiting_words(&s, &own).as_deref(), Some("Waiting on its clowder: Fix 1 and Fix 2"));
+        assert_eq!(run_words(&s, &own).as_deref(), Some("Waiting on its clowder (2)"));
         assert!(s.rests_on_crew(&own));
         s.tasks.extend((4..8).map(|n| crew_thread(n, TaskStatus::Working)));
-        assert_eq!(waiting_words(&s, &own).as_deref(), Some("Waiting on its crew: Fix 1, Fix 2, Fix 4 and 3 more"));
+        assert_eq!(waiting_words(&s, &own).as_deref(), Some("Waiting on its clowder: Fix 1, Fix 2, Fix 4 and 3 more"));
         own.status = TaskStatus::Done;
         assert_eq!(waiting_words(&s, &own), None);
     }

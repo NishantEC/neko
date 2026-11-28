@@ -24,7 +24,7 @@
     },
     {
       "do": "type",
-      "text": "Make a Cattain for the iOS work [fake:mcp] mcp neko list_cattains {} ; mcp neko make_cattain {\"purpose\":\"iOS work\"}"
+      "text": "Make a cat for the iOS work [fake:mcp] mcp neko list_cattains {} ; mcp neko make_cattain {\"purpose\":\"iOS work\"}"
     },
     {
       "do": "key",
@@ -37,7 +37,7 @@
           {
             "see": {
               "role": "note",
-              "label": "Made a Cattain: yuzu · iOS work"
+              "label": "Made a cat: yuzu · iOS work"
             }
           },
           {
@@ -68,13 +68,13 @@
           },
           {
             "sh": {
-              "run": "test \"$(grep -c 'Made a Cattain: yuzu (iOS work)' fake-record.jsonl)\" -ge 1 && echo yes || echo no",
+              "run": "test \"$(grep -c 'Made a cat: yuzu (iOS work)' fake-record.jsonl)\" -ge 1 && echo yes || echo no",
               "is": "yes"
             }
           },
           {
             "sh": {
-              "run": "test \"$(grep -c '3 of at most 16 Cattains are at work' fake-record.jsonl)\" -ge 1 && echo yes || echo no",
+              "run": "test \"$(grep -c '3 of at most 16 cats are at work' fake-record.jsonl)\" -ge 1 && echo yes || echo no",
               "is": "yes"
             }
           },
@@ -132,7 +132,7 @@
     {
       "do": "click",
       "on": {
-        "name": "Cattains",
+        "name": "Cats",
         "in": {
           "key": "settings-page"
         }

@@ -90,7 +90,7 @@
     {
       "do": "click",
       "on": {
-        "name": "Cattains",
+        "name": "Cats",
         "in": {
           "key": "settings-page"
         }
@@ -188,7 +188,7 @@
     {
       "do": "click",
       "on": {
-        "name": "Cattains",
+        "name": "Cats",
         "in": {
           "key": "settings-page"
         }
@@ -233,7 +233,7 @@
       "until": {
         "see": {
           "key": "task-cat",
-          "label": "In mochi's crew"
+          "label": "In mochi's clowder"
         }
       },
       "within": 10,

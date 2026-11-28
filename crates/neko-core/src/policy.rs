@@ -477,7 +477,7 @@ pub fn decide(action: &Action, cx: &Context<'_>) -> Verdict {
                 // A skill or a slash command is words the agent then follows: each one is its own rule.
                 "Skill" | "SlashCommand" => {
                     let title = if tool == "Skill" { format!("Use the skill {name}") } else { format!("Run the command {name}") };
-                    ask(title.trim().to_owned(), "Its words can tell the agent to do anything they say.", summary.clone(), false, format!("tool:{tool} {name}").trim().to_owned())
+                    ask(title.trim().to_owned(), "Its words can tell Claude to do anything they say.", summary.clone(), false, format!("tool:{tool} {name}").trim().to_owned())
                 }
                 _ => ask(format!("Use {tool}"), "Neko does not know what this tool does.", summary.clone(), false, format!("tool:{tool}")),
             }

@@ -29,23 +29,23 @@ fn top(rt: &Runtime<App>, key: &str) -> f32 {
 fn a_thread_resting_on_its_timer_says_until_when_in_its_row_its_conversation_and_above_the_composer() {
     let rt = runtime((1200.0, 800.0), false, scene("waits-timer"));
     let all = texts(&rt);
-    assert!(all.contains("Waiting until 18:00"), "the waiting line: {all}");
+    assert!(all.contains("Napping until 18:00"), "the waiting line: {all}");
     let t = rt.state.open_task().cloned().expect("the thread");
-    assert_eq!(rt.state.thread_line(&t).as_deref(), Some("Waiting until 18:00"), "its row's second line");
+    assert_eq!(rt.state.thread_line(&t).as_deref(), Some("Napping until 18:00"), "its row's second line");
     assert!(has_key(&rt, "waiting-line"));
     assert!(has_key(&rt, "activity-wait-wait_1"), "one quiet line above the composer");
     assert!(all.contains("Until 18:00, Check the install page is live and the old links redirect."), "{all}");
     assert!(all.contains("Stop the timer"));
     // The placeholder is a few words; what a message does is the box's tooltip (docs/knowledge/design.md, "The composer at rest").
     assert_eq!(neko_app::composer::placeholder(&rt.state, &t, false), "Message Claude");
-    assert_eq!(neko_app::composer::help(&rt.state, &t, false), "The agent is waiting until 18:00. A message wakes it now.", "the tooltip says what a message does");
+    assert_eq!(neko_app::composer::help(&rt.state, &t, false), "Claude is napping until 18:00. A message wakes it now.", "the tooltip says what a message does");
 }
 
 #[test]
 fn stop_watching_asks_the_daemon_to_stop_that_one() {
     let mut rt = runtime((1200.0, 800.0), false, scene("waits-watch"));
     let all = texts(&rt);
-    assert!(all.contains("Waiting on a file change or a check"), "{all}");
+    assert!(all.contains("Watching build/deploy.log and a check"), "{all}");
     assert!(has_key(&rt, "pane-wait-wait_2") && has_key(&rt, "pane-wait-wait_3"), "Overview's Waiting on lists both");
     assert!(all.contains("Watching build/deploy.log") && all.contains("Checking curl -fsI https://docs.example.com/install"), "{all}");
     // Each line has its own Stop watching (the press sends `stop_waiting`; the daemon's tests check what it does).
