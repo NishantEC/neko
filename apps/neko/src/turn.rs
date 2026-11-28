@@ -11,13 +11,13 @@ use rune::{El, Key, KeyEvent, Transition, Tx, col, el, row, text};
 use rune_ui_style::{ButtonVariant, Size, tabular, weight};
 
 use crate::state::App;
-use crate::ui::agent::{FoldLine, Marks, PressTx, Status, caption, elapsed, icon_button, mark_with, pre, return_presses, took};
+use crate::ui::agent::{FoldLine, Marks, PressTx, Status, caption, icon_button, mark_with, pre, return_presses, took};
 use crate::ui::reasoning::Reasoning;
 use crate::ui::base::{Shape, Theme, glyph};
 use crate::ui::button::Button;
 use crate::ui::icons;
 use crate::ui::message::{Bubble, Message};
-use crate::view::{COLUMN, raised, well};
+use crate::view::{COLUMN, raised};
 
 /// How a card that arrives settles in: up eight points and in, on the theme's settle (a fade alone under Reduce Motion).
 pub fn settling(e: El) -> El {
@@ -94,14 +94,15 @@ pub fn person_from_cat(s: &App, t: &Theme, key: &str, words_key: &str, words: &s
         .build(t)
 }
 
-/// A neutral step mark: rune-ui's `Marks::Neutral` (a tick and a dash in the third ink, a turning ring in the second), red only for a
-/// tool that could not run. A tick and a turning ring are two points under the icon's size, so a step stays quiet.
+/// A step's mark, from the one mark per state (`status_mark`): the turning teal ring while it runs, a tick once done, a red dot for a
+/// tool that could not run; a denied step is rune-ui's neutral dash. Two points under the icon's size, so a step stays quiet.
 fn mark(t: &Theme, st: ToolState) -> El {
     let i = t.control.icon;
+    let under = t.c.page.bg;
     match st {
-        ToolState::Running => mark_with(t, Status::Running, i - 2.0, Marks::Neutral).a11y_hidden(),
-        ToolState::Done => mark_with(t, Status::Done, i - 2.0, Marks::Neutral),
-        ToolState::Failed => mark_with(t, Status::Error, i, Marks::Neutral),
+        ToolState::Running => row().size(i, i).center().a11y_hidden().child(crate::status_mark::glyph(t, crate::status_mark::Mark::Working, i - 2.0, under)),
+        ToolState::Done => row().size(i, i).center().a11y_hidden().child(crate::status_mark::glyph(t, crate::status_mark::Mark::Done, i - 2.0, under)),
+        ToolState::Failed => row().size(i, i).center().a11y_hidden().child(crate::status_mark::glyph(t, crate::status_mark::Mark::Failed, i - 2.0, under)),
         ToolState::Denied => mark_with(t, Status::Denied, i, Marks::Neutral),
     }
 }
@@ -359,31 +360,9 @@ pub fn step_count<'a>(parts: impl Iterator<Item = &'a Part>) -> usize {
     parts.filter(|p| matches!(p.body, PartBody::Tool { .. })).count()
 }
 
-/// The band's run counter: while a run works, the step it is on; once it ends, how many steps and how long.
-pub fn counter(s: &App, t: &Theme) -> Option<El> {
-    let book = s.book()?;
-    let r = book.runs.last()?;
-    let n = step_count(book.parts.iter().filter(|p| p.run.as_ref() == Some(&r.id)));
-    let running = r.status == RunStatus::Running;
-    // Stop is polite first (docs/knowledge/run-guard.md): until the run ends, the band says it is stopping.
-    let stopping = running && s.stopping.contains(&r.id);
-    let words = if stopping {
-        "Stopping…".to_owned()
-    } else if running {
-        format!("Step {}", n + 1)
-    } else {
-        let secs = r.ended_ms.map_or(0.0, |e| (e - r.started_ms).max(0) as f64 / 1000.0).round().max(1.0);
-        // A run with no steps has only its time to show: "0 steps · 9s" says nothing a person wants.
-        if n == 0 { elapsed(secs) } else { format!("{n} step{} · {}", if n == 1 { "" } else { "s" }, elapsed(secs)) }
-    };
-    let label = if stopping { "Stopping".to_owned() } else if running { format!("Working, step {}", n + 1) } else { words.clone() };
-    let mut pill = well(t, row().key("run-counter").role("status").label(label).h(24.0).px(t.space.at(2.5)).gap(t.space.at(1.5)).center_y().radius(12.0));
-    if running {
-        let mut dot = el().size(6.0, 6.0).radius(3.0).fill(t.c.ring);
-        if !t.reduced_motion {
-            dot = dot.looping(rune::LoopSpec::opacity(1.4, 0.0, 0.3, 1.0));
-        }
-        pill = pill.child(dot.a11y_hidden());
-    }
-    Some(pill.child(text(words).font(tabular(weight(t.ty.xs, t.ty.semibold))).color(if running { t.c.accent.fg } else { t.ink_muted() }).a11y_hidden()))
+/// The band's one word about a run, only while Stop is being honoured (a polite stop takes a few seconds, docs/knowledge/run-guard.md):
+/// "Stopping…" in the second ink. No step pill and no breathing dot otherwise: the working ring says it works (one mark per state).
+pub fn stopping(s: &App, t: &Theme) -> Option<El> {
+    let r = s.book()?.runs.last()?;
+    (r.status == RunStatus::Running && s.stopping.contains(&r.id)).then(|| text("Stopping…").key("run-stopping").role("status").label("Stopping").font(t.ty.sm).color(t.ink_muted()))
 }

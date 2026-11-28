@@ -258,13 +258,18 @@ fn first_number(s: &str) -> Option<u32> {
     s.split_whitespace().next().and_then(|w| w.parse().ok())
 }
 
+/// The band has no step pill any more (one mark per state: the sidebar's ring and the running step say it works); the run's fold
+/// still counts its steps.
 #[test]
-fn the_bands_chip_and_the_runs_fold_count_the_same_steps() {
-    for name in ["task-from-round", "task-done", "task-real-run"] {
+fn the_band_has_no_step_pill_and_the_runs_fold_counts_the_steps() {
+    for name in ["task-from-round", "task-done", "task-real-run", "task-working"] {
         let rt = runtime((1200.0, 800.0), false, scene(name));
         let (chip, fold) = step_counts(&rt);
-        let (chip, fold) = (chip.unwrap_or_else(|| panic!("{name}: no chip")), fold.unwrap_or_else(|| panic!("{name}: no fold count")));
-        assert_eq!(first_number(&chip), first_number(&fold), "{name}: the chip says {chip:?}, the fold says {fold:?}");
+        assert!(chip.is_none(), "{name}: the band shows a step pill: {chip:?}");
+        if name != "task-working" {
+            let fold = fold.unwrap_or_else(|| panic!("{name}: no fold count"));
+            assert!(first_number(&fold).is_some_and(|n| n > 0), "{name}: the fold says {fold:?}");
+        }
     }
 }
 

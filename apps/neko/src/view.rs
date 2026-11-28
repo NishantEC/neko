@@ -14,7 +14,7 @@ use rune_ui_style::ButtonVariant;
 
 use crate::icons;
 use crate::state::{App, Confirm, Effect};
-use crate::ui::agent::{PressTx, Status, icon_button};
+use crate::ui::agent::{PressTx, icon_button};
 use crate::ui::alert_dialog::AlertDialog;
 use crate::ui::base::{Shape, Size, States, Theme, paint, paint_state};
 use crate::ui::button::Button;
@@ -110,6 +110,11 @@ pub fn theme(dark: bool, reduced_motion: bool) -> Theme {
     if flush {
         flatten(&mut t);
     }
+    // A text field never rings: the caret says where typing goes, and a ring round the resting composer after a pointer press is
+    // chrome (the well's focus and open rings are Rune's focus-within, drawn for the pointer too). Every other control keeps its ring,
+    // which Rune draws only after Tab or an arrow key since the last pointer press.
+    t.mat.well.focus = rune_ui_style::Delta::new();
+    t.mat.well.open = rune_ui_style::Delta::new();
     t
 }
 
@@ -297,22 +302,6 @@ pub fn toggle_button(t: &Theme, shown: bool) -> El {
     Tooltip::new(words).keys("⌃⌘S").wrap(b)
 }
 
-/// The mark a task's row shows for its state (rune-ui's step marks: a spinner while it works, the warning while it needs you), and
-/// the words that say it.
-pub fn status_mark(s: TaskStatus) -> (Status, &'static str) {
-    match s {
-        TaskStatus::New => (Status::Pending, "New"),
-        TaskStatus::Working => (Status::Running, "Working"),
-        // Drawn as the still ring (`subagents_view::status_glyph`): the kit has no mark for it.
-        TaskStatus::Waiting => (Status::Pending, "Waiting"),
-        TaskStatus::NeedsYou | TaskStatus::Asked => (Status::Waiting, "Needs you"),
-        TaskStatus::Done => (Status::Done, "Done"),
-        TaskStatus::Failed => (Status::Error, "Failed"),
-        TaskStatus::Stopped => (Status::Stopped, "Stopped"),
-        TaskStatus::Interrupted => (Status::Skipped, "Interrupted"),
-    }
-}
-
 /// The calm line when the daemon has not answered for a few seconds, with Retry (under the composer, Home's or the task's).
 pub fn slow_line(s: &App, t: &Theme) -> Option<El> {
     if !s.daemon_slow() {
@@ -374,9 +363,10 @@ fn content_band(s: &App, t: &Theme, lights: f32, layer: &mut Vec<El>) -> El {
         );
     }
     band = band.child(row().grow(1.0).min_w(t.space.at(4.0)).h_full());
-    let wide = s.width.unwrap_or(1200.0) >= 1000.0;
-    if let Some(c) = crate::task_view::run_counter(s, t).filter(|_| wide) {
-        band = band.child(c);
+    // No step pill and no breathing dot: the working ring in the sidebar and the conversation's own running step say it works. Only
+    // while Stop is being honoured does the band say so ("Stopping…").
+    if let Some(w) = crate::turn::stopping(s, t) {
+        band = band.child(w);
     }
     if let Some(w) = s.workspace_of(&task.workspace).filter(|_| own.is_none()) {
         band = band.child(

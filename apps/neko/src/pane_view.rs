@@ -360,7 +360,7 @@ fn kitten_body(s: &App, t: &Theme, kitten: &TaskId, layer: &mut Vec<El>) -> El {
     top = top.child(buttons);
     // The brief the thread gave it, folded.
     let open = s.pane.brief_open;
-    let fold = crate::ui::agent::FoldLine::<App>::new("pane-kitten-brief", "Brief", open).lead(crate::ui::agent::hollow_dot(t, t.control.icon)).on_toggle(|s: &mut App| s.pane.brief_open = !s.pane.brief_open);
+    let fold = crate::ui::agent::FoldLine::<App>::new("pane-kitten-brief", "Brief", open).lead(crate::status_mark::no_lead(t)).on_toggle(|s: &mut App| s.pane.brief_open = !s.pane.brief_open);
     let brief = if open { vec![text(task.words.clone()).key("pane-kitten-brief-words").font(t.ty.sm).color(t.ink_muted()).wrap().min_w(0.0).selectable(true).pl(t.space.at(1.5))] } else { Vec::new() };
     top = top.child(fold.build(t, brief));
     // A finished kitten's report comes first: its final words, in the second ink. They are said once: the conversation below leaves

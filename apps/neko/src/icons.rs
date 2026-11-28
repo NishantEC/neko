@@ -85,3 +85,17 @@ pub static DRIVE: Icon = Icon {
     view: 16.0,
     body: r#"<rect x="2.25" y="3.75" width="11.5" height="8.5" rx="2" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M2.5 8.75h11" fill="none" stroke="currentColor" stroke-width="1.5"/><circle cx="10.75" cy="10.5" r="0.85" fill="currentColor"/>"#,
 };
+
+/// Two bars: a thread or kitten that waits (on its subagents, its crew, or the agents above it). Still, because it is not busy.
+pub static PAUSE: Icon = Icon {
+    name: "neko-pause",
+    view: 16.0,
+    body: r#"<path d="M6 4.25v7.5M10 4.25v7.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>"#,
+};
+
+/// A dashed ring: queued, waiting its turn to start.
+pub static QUEUED: Icon = Icon {
+    name: "neko-queued",
+    view: 16.0,
+    body: r#"<path d="M8.48 2.52A5.5 5.5 0 0 1 10.75 3.24M12.21 4.46A5.5 5.5 0 0 1 13.31 6.58M13.48 8.48A5.5 5.5 0 0 1 12.76 10.75M11.54 12.21A5.5 5.5 0 0 1 9.42 13.31M7.52 13.48A5.5 5.5 0 0 1 5.25 12.76M3.79 11.54A5.5 5.5 0 0 1 2.69 9.42M2.52 7.52A5.5 5.5 0 0 1 3.24 5.25M4.46 3.79A5.5 5.5 0 0 1 6.58 2.69" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>"#,
+};

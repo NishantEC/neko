@@ -1,4 +1,4 @@
-//! rune-ui registry: response 0.9.0 Copied into your app by `rune-ui add response`; yours to change. Needs rune-kit's `markdown`
+//! rune-ui registry: response 0.10.0 Copied into your app by `rune-ui add response`; yours to change. Needs rune-kit's `markdown`
 //! feature, which `rune-ui add response` turns on in your Cargo.toml.
 //!
 //! The assistant's words, as Markdown drawn by rune-kit (pulldown-cmark): paragraphs, headings, lists, task lists, quotes, inline code,
@@ -85,13 +85,26 @@ impl Response {
             .text_width(column)
     }
 
+    /// The source with the caret at the end of its last text line: trailing whitespace goes first, so the caret never lands on a line
+    /// of its own. An unclosed code fence is left as it is (trimming inside a fence would change the code).
+    pub fn with_caret(mut src: String) -> String {
+        let fences = src.lines().filter(|l| l.trim_start().starts_with("```")).count();
+        if fences % 2 == 0 {
+            src.truncate(src.trim_end().len());
+            if !src.is_empty() {
+                src.push(' ');
+            }
+        } else if !src.is_empty() && !src.ends_with(char::is_whitespace) {
+            src.push(' ');
+        }
+        src.push_str(CARET);
+        src
+    }
+
     pub fn build(self, t: &Theme) -> El {
         let mut src = self.src;
         if self.streaming {
-            if !src.is_empty() && !src.ends_with(char::is_whitespace) {
-                src.push(' ');
-            }
-            src.push_str(CARET);
+            src = Response::with_caret(src);
         }
         let mut style = Response::style(t, self.column);
         if self.muted {
@@ -100,5 +113,26 @@ impl Response {
         let selectable = self.selectable.unwrap_or(!self.streaming);
         let md = Markdown::new(src).streaming(self.streaming).reveal(if self.streaming && !t.reduced_motion { 0.18 } else { 0.0 }).selectable(selectable).style(style).build(t.to_kit());
         col().key(self.key).role("document").label("Response").busy(self.streaming).w_full().max_w(self.column).min_w(0.0).child(md)
+    }
+}
+
+#[cfg(test)]
+mod caret_tests {
+    use super::*;
+
+    #[test]
+    fn caret_sits_on_the_last_text_line() {
+        assert_eq!(Response::with_caret("Hello.\n\n".to_owned()), format!("Hello. {CARET}"));
+        assert_eq!(Response::with_caret("Hello.".to_owned()), format!("Hello. {CARET}"));
+    }
+
+    #[test]
+    fn empty_source_is_the_caret_alone() {
+        assert_eq!(Response::with_caret(String::new()), CARET);
+    }
+
+    #[test]
+    fn open_fence_is_not_trimmed() {
+        assert_eq!(Response::with_caret("```rs\nlet a;\n".to_owned()), format!("```rs\nlet a;\n{CARET}"));
     }
 }

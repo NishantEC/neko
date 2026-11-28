@@ -36,7 +36,9 @@ fn a_thread_resting_on_its_timer_says_until_when_in_its_row_its_conversation_and
     assert!(has_key(&rt, "activity-wait-wait_1"), "one quiet line above the composer");
     assert!(all.contains("Until 18:00, Check the install page is live and the old links redirect."), "{all}");
     assert!(all.contains("Stop the timer"));
-    assert_eq!(neko_app::composer::placeholder(&rt.state, &t, false), "The agent is waiting until 18:00. Say something to wake it now", "the composer says what a message does");
+    // The placeholder is a few words; what a message does is the box's tooltip (docs/knowledge/design.md, "The composer at rest").
+    assert_eq!(neko_app::composer::placeholder(&rt.state, &t, false), "Message Claude");
+    assert_eq!(neko_app::composer::help(&rt.state, &t, false), "The agent is waiting until 18:00. A message wakes it now.", "the tooltip says what a message does");
 }
 
 #[test]

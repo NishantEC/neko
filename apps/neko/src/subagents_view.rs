@@ -10,7 +10,7 @@ use rune_ui_style::{ButtonVariant, weight};
 
 use crate::state::App;
 use crate::subagents::{kitten_word, name, names_sentence, order_words, place_words, question_line, wake_line};
-use crate::ui::agent::{FoldLine, Marks, PressTx, mark_with, mono};
+use crate::ui::agent::{FoldLine, PressTx, mono};
 use crate::ui::base::{Shape, SizeExt, Theme, glyph, hit_area, paint_state, recipes, states};
 use crate::ui::button::Button;
 use crate::ui::icons;
@@ -21,27 +21,15 @@ use crate::view::{COLUMN, raised};
 /// A card row's height: two lines and air.
 const ROW_H: f32 = 56.0;
 
-/// The still ring: the working ring held still, in the second ink. A thread that waits is not busy, and must not look as if it were.
+/// What waiting looks like (the waiting line, a kitten whose question is with the agents above it): the pause glyph in the second
+/// ink, still, because a thread that waits is not busy (`status_mark::Mark::Waiting`).
 pub fn still_ring(t: &Theme, size: f32) -> El {
-    let ink = t.ink_muted();
-    let track = rune::icon(&icons::RING, size).absolute(0.0, 0.0).color(ink.alpha(0.3));
-    let arc = rune::icon(&icons::ARC, size).absolute(0.0, 0.0).color(ink);
-    el().size(size, size).role("img").label("Waiting").child(track).child(arc)
+    crate::status_mark::glyph(t, crate::status_mark::Mark::Waiting, size, t.c.page.bg).role("img").label("Waiting")
 }
 
-/// The still ring in `ink` (the sidebar's mark takes its colour from the row's surface).
-pub fn still_ring_in(size: f32, ink: rune::Color) -> El {
-    let track = rune::icon(&icons::RING, size).absolute(0.0, 0.0).color(ink.alpha(0.3));
-    let arc = rune::icon(&icons::ARC, size).absolute(0.0, 0.0).color(ink);
-    el().size(size, size).child(track).child(arc)
-}
-
-/// A task's mark by its status, `size` across: the kit's neutral marks, and the still ring for Waiting.
+/// A task's mark by its status, `size` across: the one mark per state (`status_mark::glyph`).
 pub fn status_glyph(t: &Theme, st: TaskStatus, size: f32) -> El {
-    match st {
-        TaskStatus::Waiting => still_ring(t, size),
-        other => mark_with(t, crate::view::status_mark(other).0, size, Marks::Neutral),
-    }
+    crate::status_mark::glyph(t, crate::status_mark::mark_of_status(st), size, t.c.page.bg)
 }
 
 /// The ink a card's status word is in: work in the identity colour, a request amber, a failure red, the rest quiet.
@@ -238,7 +226,7 @@ pub fn wake_note(s: &App, t: &Theme, p: &Part) -> Option<El> {
     let open = s.is_open(&key);
     let k = key.clone();
     let title = if asked.is_some() { "The question".to_owned() } else { format!("Report from {}", name(number)) };
-    let fold = FoldLine::<App>::new(key.clone(), title, open).lead(crate::ui::agent::hollow_dot(t, t.control.icon)).on_toggle(move |s: &mut App| s.flip(&k));
+    let fold = FoldLine::<App>::new(key.clone(), title, open).lead(crate::status_mark::no_lead(t)).on_toggle(move |s: &mut App| s.flip(&k));
     let mut body = Vec::new();
     if open {
         let mut inner = col().key(format!("{key}-body")).w_full().gap(t.space.at(3.0)).pl(t.space.at(1.5));
@@ -288,7 +276,7 @@ pub fn to_kitten_note(s: &App, t: &Theme, p: &Part, subject: &str) -> Option<El>
     let key = crate::task_view::kk(format!("to-kitten-{}", p.seq));
     let open = s.is_open(&key);
     let k = key.clone();
-    let fold = FoldLine::<App>::new(key.clone(), if *answer { "The answer".to_owned() } else { "What it said".to_owned() }, open).lead(crate::ui::agent::hollow_dot(t, t.control.icon)).on_toggle(move |s: &mut App| s.flip(&k));
+    let fold = FoldLine::<App>::new(key.clone(), if *answer { "The answer".to_owned() } else { "What it said".to_owned() }, open).lead(crate::status_mark::no_lead(t)).on_toggle(move |s: &mut App| s.flip(&k));
     let body = if open { vec![col().key(format!("{key}-body")).w_full().pl(t.space.at(1.5)).child(Response::new(format!("{key}-words"), words.clone()).selectable(true).muted(true).column(COLUMN).build(t))] } else { Vec::new() };
     Some(col().w_full().gap(0.0).child(centred_note(t, &crate::task_view::kk(format!("to-kitten-line-{}", p.seq)), &said)).child(fold.build(t, body)))
 }

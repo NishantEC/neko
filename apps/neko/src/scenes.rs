@@ -1376,6 +1376,14 @@ fn task_real_run_open(s: &mut App) {
 
 fn task_context_open(s: &mut App) {
     real_run(s);
+    // Over half full, so the composer shows it ("62% context"); under that it is not shown.
+    for b in s.books.values_mut() {
+        for r in &mut b.runs {
+            if let Some(u) = r.usage.as_mut().filter(|u| u.context_tokens.is_some()) {
+                u.context_tokens = Some(124_000);
+            }
+        }
+    }
     s.context_open = true;
 }
 

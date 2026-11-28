@@ -232,45 +232,74 @@ pub fn key_preview(s: &mut App, k: &KeyEvent, tx: &mut Tx) -> bool {
     }
 }
 
-/// The placeholder of the composer, which says what Return does while the agent works.
+/// The longest placeholder: a few words, never a sentence. What the keys do is in [`help`], the box's tooltip.
+pub const PLACEHOLDER_MAX: usize = 24;
+
+/// The placeholder of the composer: who the words go to, and while the agent works what Return does with them ("Steer Claude").
 pub fn placeholder(s: &App, task: &Task, asking: bool) -> String {
-    let (ret, alt) = match s.return_mode() {
-        SendMode::Queue => ("Queue a message", "⌥↩ to steer"),
-        _ => ("Steer the agent", "⌥↩ to queue"),
+    let named = |name: &str| {
+        let p = format!("Message {name}");
+        if p.chars().count() <= PLACEHOLDER_MAX { p } else { "Message".to_owned() }
     };
     if asking {
-        "Waiting for your answer above. Escape denies it.".to_owned()
+        "Answer the request above".to_owned()
     } else if s.rests_on_crew(task) {
-        let name = s.cattain_of(&task.id).map_or_else(|| "The Cattain".to_owned(), |c| c.name.clone());
-        format!("{name} is waiting on its crew. Message {name} to wake it now")
-    } else if task.status == TaskStatus::Waiting && s.live_subagents(&task.id).is_empty() && !task.waits.is_empty() {
-        // Resting on its timers and watches: what it waits for, and that a message wakes it sooner.
-        let rest = crate::waits::rest_words(task, s.now_ms, &*s.zone()).unwrap_or_else(|| "Waiting".to_owned());
-        format!("The agent is {}. Say something to wake it now", rest.replacen("Waiting", "waiting", 1))
+        s.cattain_of(&task.id).map_or_else(|| "Message the Cattain".to_owned(), |c| named(&c.name))
     } else if task.status == TaskStatus::Waiting {
-        "The agent is waiting on its kittens. Say something to wake it, or press Escape to stop.".to_owned()
+        "Message Claude".to_owned()
     } else if s.open_is_running() {
-        format!("{ret} ({alt})")
+        match s.return_mode() {
+            SendMode::Queue => "Queue for Claude".to_owned(),
+            _ => "Steer Claude".to_owned(),
+        }
     } else if task.status == TaskStatus::Asked {
         "Answer the question".to_owned()
     } else if let Some(c) = s.cattain_of(&task.id) {
-        format!("Message {}", c.name)
+        named(&c.name)
     } else {
-        "Message the agent".to_owned()
+        "Message Claude".to_owned()
     }
 }
 
-/// The quiet line under the box while words are typed and the agent works: what each Return does.
+/// The composer's tooltip: what the keys do here, the words the placeholder leaves out.
+pub fn help(s: &App, task: &Task, asking: bool) -> String {
+    if asking {
+        "Answer the request above the box. Escape denies it.".to_owned()
+    } else if s.rests_on_crew(task) {
+        let name = s.cattain_of(&task.id).map_or_else(|| "The Cattain".to_owned(), |c| c.name.clone());
+        format!("{name} is waiting on its crew. A message wakes it now.")
+    } else if task.status == TaskStatus::Waiting && s.live_subagents(&task.id).is_empty() && !task.waits.is_empty() {
+        // Resting on its timers and watches: what it waits for, and that a message wakes it sooner.
+        let rest = crate::waits::rest_words(task, s.now_ms, &*s.zone()).unwrap_or_else(|| "Waiting".to_owned());
+        format!("The agent is {}. A message wakes it now.", rest.replacen("Waiting", "waiting", 1))
+    } else if task.status == TaskStatus::Waiting {
+        "The agent is waiting on its kittens. A message wakes it; Escape stops it.".to_owned()
+    } else if s.open_is_running() {
+        match s.return_mode() {
+            SendMode::Queue => "Return queues · ⌥Return steers · ⌘Return interrupts".to_owned(),
+            _ => "Return steers · ⌥Return queues · ⌘Return interrupts".to_owned(),
+        }
+    } else {
+        "Return sends · ⇧Return starts a new line".to_owned()
+    }
+}
+
+/// The quiet line under the box while words are typed and the agent works: what each Return does. Its row is kept, empty, the whole
+/// time the agent works, so the box does not jump up on the first key (and down again when the words are sent).
 pub fn key_hints(s: &App, t: &Theme) -> Option<El> {
-    if !s.open_is_running() || !s.has_words() || s.pending_request().is_some() {
+    if !s.open_is_running() {
         return None;
+    }
+    let room = row().w_full().h(t.ty.sm.line_height).pl(t.space.at(1.0)).center_y();
+    if !s.has_words() || s.pending_request().is_some() {
+        return Some(room.key("reply-hints-room").a11y_hidden());
     }
     let (a, b) = match s.return_mode() {
         SendMode::Queue => ("Return queues", "⌥Return steers"),
         _ => ("Return steers", "⌥Return queues"),
     };
     let said = format!("{a} · {b} · ⌘Return interrupts");
-    Some(text(said.clone()).key("reply-hints").role("note").label(said).font(t.ty.sm).color(t.ink_faint()).wrap().min_w(0.0).pl(t.space.at(1.0)))
+    Some(room.child(text(said.clone()).key("reply-hints").role("note").label(said).font(t.ty.sm).color(t.ink_faint()).truncate().min_w(0.0)))
 }
 
 /// The mode beside Send while words wait to go to a working agent: what Return does, and the other ways, each of which sends.
@@ -453,7 +482,7 @@ pub fn activity_bar(s: &App, t: &Theme) -> Option<El> {
         .radius(t.radius.lg)
         .round_as(t)
         .hover(t.c.hover)
-        .child(crate::subagents_view::still_ring(t, t.control.icon - 2.0).a11y_hidden())
+        .child(crate::status_mark::glyph(t, crate::status_mark::Mark::Working, t.control.icon - 2.0, t.c.page.bg))
         .child(text(said).font(t.ty.sm).color(t.ink_muted()).truncate().grow(1.0).shrink().min_w(0.0).a11y_hidden())
         .child(glyph(if open { &crate::ui::icons::CHEVRON_DOWN } else { &crate::ui::icons::CHEVRON_UP }, t.control.icon_sm, t.ink_faint()))
         .on_press(|s: &mut App| s.composer.activity_open = !s.composer.activity_open);

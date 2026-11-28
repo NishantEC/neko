@@ -353,7 +353,7 @@ fn working_row(s: &App, t: &Theme, w: &BriefingWorking, i: usize, n: usize) -> E
     // The working ring, as the sidebar draws it; a thread the window does not know yet still turns.
     let lead = match s.tasks.iter().find(|x| x.id == w.task) {
         Some(_) => mark_lead(s, t, &format!("{key}-mark"), &w.task, false, 0.0),
-        None => col().w(LEAD).min_w(LEAD).items_center().child(row().key(format!("{key}-mark")).size(crate::status_mark::SLOT, crate::status_mark::SLOT).center().child(crate::ui::base::spinner_in(t, crate::status_mark::MARK, t.c.accent.fg, "").a11y_hidden())).a11y_hidden(),
+        None => col().w(LEAD).min_w(LEAD).items_center().child(row().key(format!("{key}-mark")).size(crate::status_mark::SLOT, crate::status_mark::SLOT).center().child(crate::status_mark::glyph(t, crate::status_mark::Mark::Working, crate::status_mark::MARK, t.c.page.bg))).a11y_hidden(),
     };
     let mut second = format!("Working for {}", crate::needs_view::waited(w.since_ms, s.now_ms));
     if let Some(c) = crew_words(s, &w.task) {

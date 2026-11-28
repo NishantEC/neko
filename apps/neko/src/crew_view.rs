@@ -68,7 +68,7 @@ pub fn wake_note(s: &App, t: &Theme, p: &Part) -> Option<El> {
         "asked" => "Its question".to_owned(),
         _ => "What it said".to_owned(),
     };
-    let fold = FoldLine::<App>::new(fold_key.clone(), head, open).lead(crate::ui::agent::hollow_dot(t, t.control.icon)).on_toggle(move |s: &mut App| s.flip(&k));
+    let fold = FoldLine::<App>::new(fold_key.clone(), head, open).lead(crate::status_mark::no_lead(t)).on_toggle(move |s: &mut App| s.flip(&k));
     let mut body = Vec::new();
     if open {
         let mut inner = col().key(format!("{fold_key}-body")).w_full().gap(t.space.at(3.0)).pl(t.space.at(1.5));

@@ -274,11 +274,6 @@ fn from_round(s: &App, t: &Theme, task: &Task) -> Option<El> {
     Some(line)
 }
 
-/// The band's run counter (`turn::counter`).
-pub fn run_counter(s: &App, t: &Theme) -> Option<El> {
-    turn::counter(s, t)
-}
-
 /// What a run itself changed: between its checkpoints when it has them, else what its branch changed (from before undo).
 fn own_changes(r: &Run) -> Option<neko_protocol::Changes> {
     match &r.undo {
@@ -554,7 +549,7 @@ fn run_block(s: &App, t: &Theme, book: &Book, r: &Run, parts: &[&Part], task: &T
         })
         .flatten();
     let mut out = Vec::new();
-    let lead = crate::ui::agent::hollow_dot(t, t.control.icon);
+    let lead = crate::status_mark::no_lead(t);
     if work.is_empty() {
         // Nothing to open: one quiet line with the time.
         let mut words = if offer.undone { format!("{} · undone", worked_words(r)) } else { worked_words(r) };
@@ -679,15 +674,22 @@ pub fn cost_note(u: &TaskUsage) -> Option<String> {
     (u.cost.is_some() && u.pricing == Pricing::ApiEquivalent).then(|| format!("API-equivalent, as {} reports it. Not charged on a subscription.", u.reported_by))
 }
 
-/// The context ring in the composer's footer: rune-ui's Context (the ring face and its popover: context used and window, tokens in,
+/// The share of the context window over which the composer shows it ("62% context").
+pub const CONTEXT_SHOWN_FROM: f32 = 0.5;
+
+/// The context in the composer's footer, in words ("62% context") and only over half full: rune-ui's Context (the words face and its popover: context used and window, tokens in,
 /// out and cached, the cost when reported, and the note for a subscription). The only place money shows. None before any run
 /// reported usage.
 fn context_ring(s: &App, t: &Theme, book: &Book, layer: &mut Vec<El>) -> Option<El> {
     let u = task_usage(book)?;
     let meter = Meter { context: u.context, limit: u.window, input: u.input, output: u.output, cache: u.cached, cost: u.cost };
+    // Only once the context is more than half full: under that it is nothing to act on, and a ring at rest is one more mark.
+    if meter.share() <= CONTEXT_SHOWN_FROM {
+        return None;
+    }
     // The ring sits at the composer's left, so its breakdown opens from the trigger's start (the default hangs out over the sidebar);
     // a window the model did not report says so.
-    let mut ring = Context::<App>::new("ctx", &meter, s.context_open).placement(rune_kit::Placement::TopStart).limit_assumed(u.window_assumed).on_open(|s: &mut App, open| s.context_open = open);
+    let mut ring = Context::<App>::new("ctx", &meter, s.context_open).face(crate::ui::context::Face::Words).placement(rune_kit::Placement::TopStart).limit_assumed(u.window_assumed).on_open(|s: &mut App, open| s.context_open = open);
     if let Some(n) = cost_note(&u) {
         ring = ring.note(n);
     }
@@ -784,7 +786,7 @@ pub fn task_view(s: &App, t: &Theme, layer: &mut Vec<El>) -> El {
     }
     // The composer stands alone: who will answer is already in the band and in its placeholder ("Reply to miso"). The keys that choose
     // how words reach a working agent are read by the wrapper, before the text field sees them.
-    let composer = col().key("reply-block").w_full().on_key_preview(crate::composer::key_preview).child(composer.build(t));
+    let composer = col().key("reply-block").w_full().help(crate::composer::help(s, task, asking)).on_key_preview(crate::composer::key_preview).child(composer.build(t));
     let mut foot = col().key("reply-area").w_full().max_w(COLUMN).gap(t.space.at(2.0));
     // A subagent is read, not talked to: no composer, a quiet line and the way back (and Stop while it works).
     if task.subagent.is_some() {
@@ -811,7 +813,7 @@ pub fn task_view(s: &App, t: &Theme, layer: &mut Vec<El>) -> El {
     // Where the task came from stays in sight above the conversation (which scrolls to its newest words), not in it.
     // It has the page's own ground and a hairline under it, and is drawn above the conversation, so nothing shows through it.
     let from = from_round(s, t, task).or_else(|| crate::crew_view::started_by(s, t, task)).map(|line| {
-        row().key("task-round-strip").w_full().justify_center().px(inset).pt(t.space.at(2.0)).pb(t.space.at(2.0)).fill(t.c.page.bg).border_sides([0.0, 0.0, 0.0, 1.0], t.c.line).paint_order(1).child(col().w_full().max_w(COLUMN).child(line))
+        row().key("task-round-strip").w_full().justify_center().px(inset).pt(t.space.at(2.0)).pb(t.space.at(2.0)).fill(t.c.page.bg).border_sides([0.0, 0.0, 1.0, 0.0], t.c.line).paint_order(1).child(col().w_full().max_w(COLUMN).child(line))
     });
     let mut page = col().key("task").w_full().grow(1.0).min_h(0.0).items_center();
     if let Some(strip) = from {
@@ -836,7 +838,7 @@ fn status_line(s: &App, t: &Theme, task: &Task) -> El {
         .center_y()
         .justify_end()
         .pr(t.space.at(2.0))
-        .child(glyph(&icons::CIRCLE, t.control.icon_sm, t.ink_faint()))
+        .child(crate::status_mark::glyph(t, crate::status_mark::Mark::Queued, t.control.icon_sm, t.c.page.bg))
         .child(text("The agent has not started yet").font(t.ty.sm).color(t.ink_muted()).a11y_hidden())
         .child(text(format!("· Added {added}")).font(t.ty.sm).color(t.ink_faint()).a11y_hidden())
 }

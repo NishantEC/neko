@@ -22,13 +22,14 @@ fn node(rt: &Runtime<App>, key: &str) -> serde_json::Value {
 #[test]
 fn the_placeholder_says_what_return_does_and_nothing_extra_shows_at_rest() {
     let rt = runtime((1200.0, 800.0), false, scene("composer-working"));
-    assert_eq!(str_of(&node(&rt, "reply-input"), "placeholder"), "Steer the agent (⌥↩ to queue)");
+    assert_eq!(str_of(&node(&rt, "reply-input"), "placeholder"), "Steer Claude");
     assert_eq!(str_of(&node(&rt, "reply-submit"), "name"), "Stop", "an empty box offers Stop");
     for k in ["waiting", "activity-bar", "send-mode", "reply-hints"] {
+        // ("reply-hints-room", the hints' empty row, is kept: the box does not move on the first key.)
         assert!(!has_key(&rt, k), "{k} is not shown with nothing to say");
     }
     let rest = runtime((1200.0, 800.0), false, scene("composer-idle"));
-    assert_eq!(str_of(&node(&rest, "reply-input"), "placeholder"), "Message the agent");
+    assert_eq!(str_of(&node(&rest, "reply-input"), "placeholder"), "Message Claude");
     assert!(!has_key(&rest, "send-mode") && !has_key(&rest, "waiting") && !has_key(&rest, "activity-bar"));
 }
 
@@ -119,4 +120,60 @@ fn escape_stops_a_working_thread_even_with_words_typed_and_up_brings_a_message_b
     assert_eq!(rt.state.reply_box().map(|r| r.text.clone()).as_deref(), Some("Also rename it in the help pages."));
     press(&mut rt, Key::Down, Mods::default());
     assert_eq!(rt.state.reply_box().map(|r| r.text.clone()).as_deref(), Some(""));
+}
+
+fn top_of(rt: &Runtime<App>, key: &str) -> f32 {
+    rt.elements().into_iter().find(|e| e.key.as_deref() == Some(key)).unwrap_or_else(|| panic!("no {key}")).rect[1]
+}
+
+/// The box keeps its place: the hints' row is kept while the agent works, so the first key (which shows the hints and the mode) does
+/// not move the box up.
+#[test]
+fn the_box_does_not_move_on_the_first_key() {
+    for dark in [false, true] {
+        let mut rt = runtime((1200.0, 800.0), dark, scene("composer-working"));
+        let before = top_of(&rt, "reply");
+        click(&mut rt, "reply-input");
+        press(&mut rt, Key::Text("A".into()), Mods::default());
+        settle(&mut rt);
+        assert!(has_key(&rt, "reply-hints"), "the hints show once there are words");
+        assert_eq!(top_of(&rt, "reply"), before, "dark {dark}: the box moved on the first key");
+    }
+}
+
+/// A placeholder is a few words; what the keys do is in the box's tooltip.
+#[test]
+fn no_placeholder_is_longer_than_24_characters() {
+    let mut seen = 0;
+    for (name, sc) in scenes() {
+        let rt = runtime((1200.0, 800.0), false, *sc);
+        for (_, n) in nodes(&rt.accessibility_json()) {
+            let p = str_of(&n, "placeholder");
+            if !p.is_empty() && str_of(&n, "key").ends_with("-input") && (str_of(&n, "key").starts_with("reply") || str_of(&n, "key").starts_with("home") || str_of(&n, "key").starts_with("new-thread")) {
+                seen += 1;
+                assert!(p.chars().count() <= neko_app::composer::PLACEHOLDER_MAX, "{name}: {p:?} is {} characters", p.chars().count());
+            }
+        }
+    }
+    assert!(seen > 10, "composers were found ({seen})");
+}
+
+/// No ring after a pointer press: sending with the pointer leaves no ring on the composer (a text field never rings), and Tab then
+/// rings the next control.
+#[test]
+fn a_pointer_send_leaves_no_ring_and_tab_rings_the_next_control() {
+    rune_ui_style::fonts::install(neko_app::ui::FONTS);
+    for dark in [false, true] {
+        let t = neko_app::view::theme(dark, false);
+        assert!(t.mat.well.live().focus_ring.is_none(), "a text field has no ring");
+        let mut rt = runtime((1200.0, 800.0), dark, scene("composer-typing"));
+        click(&mut rt, "reply-input");
+        click(&mut rt, "reply-submit");
+        settle(&mut rt);
+        let ringed: Vec<String> = rt.elements().into_iter().filter(|e| e.focus_visible).filter_map(|e| e.key).collect();
+        assert!(ringed.iter().all(|k| k.ends_with("-input")), "dark {dark}: a ring after a pointer press: {ringed:?}");
+        tab(&mut rt, false);
+        let ringed: Vec<String> = rt.elements().into_iter().filter(|e| e.focus_visible).filter_map(|e| e.key).collect();
+        assert!(ringed.iter().any(|k| !k.ends_with("-input")), "dark {dark}: Tab rings the next control: {ringed:?}");
+    }
 }

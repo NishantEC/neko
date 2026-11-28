@@ -53,9 +53,9 @@ files = [
 
 [[item]]
 name = "context"
-version = "0.10.0"
+version = "0.11.0"
 files = [
-  { target = "src/ui/context.rs", sha256 = "6eaa3c8e366be7ab1fad5f95eb6b0917480c8ca62e5a7fa77122857b35eed2ed" },
+  { target = "src/ui/context.rs", sha256 = "28daa5a18e3e125cf55f7e61dcdda462760013045da921f5fedebc527b9e2b7f" },
 ]
 
 [[item]]
@@ -192,9 +192,9 @@ files = [
 
 [[item]]
 name = "response"
-version = "0.9.0"
+version = "0.10.0"
 files = [
-  { target = "src/ui/response.rs", sha256 = "a5de353d98269aabc782e29ec539ecdf9277cc8def7cdaba46c3d16ba9f6367b" },
+  { target = "src/ui/response.rs", sha256 = "f085fb63ce5cf0668e3ac64a8991247f1e86d0dc918e9919cd9962813f50cc6c" },
 ]
 
 [[item]]

@@ -1,10 +1,10 @@
-//! rune-ui registry: context 0.10.0 Copied into your app by `rune-ui add context`; yours to change.
+//! rune-ui registry: context 0.11.0 Copied into your app by `rune-ui add context`; yours to change.
 //!
 //! How full the model's context is, and what it has cost. The trigger is a small ghost button holding a **ring** (a 20 point circle
-//! whose quiet stroke fills clockwise from the top; the default) or a **bar** (a well holding an ink fill), with the share in tabular
-//! figures beside it (optional). Pressing it, or Return or Space while it has focus, opens a popover from the shared overlay layer:
+//! whose quiet stroke fills clockwise from the top; the default) a **bar** (a well holding an ink fill), or **words** (no
+//! mark, only "62% context"), with the share in tabular figures beside the ring or bar (optional; the words face says it already). Pressing it, or Return or Space while it has focus, opens a popover from the shared overlay layer:
 //! the context used against its window, the token totals (in, out, cached), the cost when there is one (no cost, no row), and an
-//! optional note line. Escape or a press outside closes it and focus goes back to the trigger. The fill takes the warning ink from
+//! optional note line. Escape or a press outside closes it and focus goes back to the trigger. The fill (or the words) takes the warning ink from
 //! 80% and the danger ink from 95%: colour as state.
 //!
 //! `placement(..)` moves the breakdown (above and to the right by default); `limit_assumed(true)` marks a window that is a guess.
@@ -57,6 +57,8 @@ pub enum Face {
     Ring,
     /// A short bar: a well holding an ink fill.
     Bar,
+    /// No ring or bar: only the share in words ("62% context"), in the second ink, with the warning and danger inks as the ring has.
+    Words,
 }
 
 /// What opening or closing does (`true`: opened).
@@ -79,7 +81,7 @@ impl<'a, S: 'static> Context<'a, S> {
         Context { key: key.into(), usage, open, face: Face::Ring, percent: true, note: None, placement: Placement::TopEnd, assumed: false, change: None }
     }
 
-    /// The ring (the default) or the bar.
+    /// The ring (the default), the bar or the words.
     pub fn face(mut self, f: Face) -> Self {
         self.face = f;
         self
@@ -151,11 +153,13 @@ impl<'a, S: 'static> Context<'a, S> {
         let trigger = format!("{}-trigger", self.key);
         let name = format!("Context {pct} used, {} of {} tokens{}", tokens(u.context), tokens(u.limit), if self.assumed { " (window assumed)" } else { "" });
         let mut face = row().key(trigger.clone()).role("meter").label(name).range_value(f64::from(share * 100.0), 0.0, 100.0).expanded(self.open).focusable(true).h(h).px(t.space.at(if self.face == Face::Ring { 1.5 } else { 2.0 })).gap(t.space.at(1.5)).center_y().radius(rune_ui_style::Radius::fit(t.radius.md, h)).round_as(t);
-        face = paint_state(face, &t.mat.ghost, Default::default()).child(match self.face {
-            Face::Ring => Context::<S>::ring(t, share, 20.0),
-            Face::Bar => Context::<S>::bar(t, share, 28.0),
-        });
-        if self.percent {
+        face = paint_state(face, &t.mat.ghost, Default::default());
+        match self.face {
+            Face::Ring => face = face.child(Context::<S>::ring(t, share, 20.0)),
+            Face::Bar => face = face.child(Context::<S>::bar(t, share, 28.0)),
+            Face::Words => face = face.child(text(format!("{pct} context")).font(tabular(t.ty.sm)).color(Context::<S>::ink(t, share, t.ink_muted())).a11y_hidden()),
+        }
+        if self.percent && self.face != Face::Words {
             face = face.child(text(pct.clone()).font(tabular(t.ty.sm)).color(t.ink_muted()).a11y_hidden());
         }
         let toggle = self.change.clone().map(|f| {

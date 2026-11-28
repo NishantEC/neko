@@ -49,7 +49,7 @@ fn no_money_is_on_screen_until_the_context_ring_is_opened() {
     let rt = runtime((1200.0, 800.0), false, scene("task-context-open"));
     let t = texts(&rt);
     assert!(t.iter().any(|x| x.contains("Not charged on a subscription")), "how to read the cost: {t:?}");
-    assert!(t.iter().any(|x| x == "61.4k") && t.iter().any(|x| x == "200k"), "how full the context is, used and window: {t:?}");
+    assert!(t.iter().any(|x| x == "124k") && t.iter().any(|x| x == "200k"), "how full the context is, used and window: {t:?}");
     // The note is for a subscription only: a cost charged per call has none.
     let mut charged = runtime((1200.0, 800.0), false, scene("task-context-open"));
     charged.update(|s, _| {
@@ -196,9 +196,21 @@ fn finished_runs_fold_and_the_choice_is_remembered() {
 
 #[test]
 fn the_context_ring_is_named_reached_and_left_by_the_keyboard() {
+    // At 31% the context is not shown (nothing to act on, one mark fewer); over half full it is words, "62% context", no ring.
     let mut rt = runtime((1200.0, 800.0), false, scene("task-real-run"));
-    let ring = rt.elements().into_iter().find(|e| e.key.as_deref() == Some("ctx-trigger")).expect("the ring");
-    assert_eq!(ring.label.as_deref(), Some("Context 31% used, 61.4k of 200k tokens"));
+    assert!(!has_key(&rt, "ctx-trigger"), "not shown at 31%");
+    rt.update(|s, _| {
+        let id = s.open.clone().expect("open");
+        for r in &mut s.books.get_mut(&id).expect("its book").runs {
+            if let Some(u) = r.usage.as_mut().filter(|u| u.context_tokens.is_some()) {
+                u.context_tokens = Some(124_000);
+            }
+        }
+    });
+    settle(&mut rt);
+    let ring = rt.elements().into_iter().find(|e| e.key.as_deref() == Some("ctx-trigger")).expect("the context");
+    assert_eq!(ring.label.as_deref(), Some("Context 62% used, 124k of 200k tokens"));
+    assert!(texts(&rt).iter().any(|w| w == "62% context"), "in words");
     let mut seen = Vec::new();
     for _ in 0..40 {
         tab(&mut rt, false);

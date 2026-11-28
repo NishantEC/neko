@@ -92,13 +92,12 @@ fn a_subagent_is_never_a_row_in_the_sidebar_and_the_thread_says_what_it_waits_on
 #[test]
 fn the_waiting_thread_still_ring_is_a_state_of_its_own_and_not_the_working_ring() {
     let rt = runtime((1200.0, 800.0), false, scene("subagents-waiting"));
-    // Its row's mark is the Waiting one (the still ring, in the second ink), not the working ring and not an amber dot.
+    // Its row's mark is the Waiting one (the pause glyph, in the second ink), not the working ring and not an amber dot.
     let thread = rt.state.tasks.iter().find(|t| t.id.0.ends_with("30")).expect("the thread");
     assert_eq!(neko_app::status_mark::mark_of(thread), neko_app::status_mark::Mark::Waiting);
     assert_eq!(thread.thread_status, neko_protocol::ThreadStatus::Waiting);
     assert!(rt.elements().iter().any(|e| e.key.as_deref().is_some_and(|k| k.starts_with("thread-") && k.ends_with("-mark"))), "the row has its mark");
-    let (words, _) = (neko_app::view::status_mark(TaskStatus::Waiting).1, ());
-    assert_eq!(words, "Waiting");
+    assert_eq!(neko_app::status_mark::mark_of_status(TaskStatus::Waiting), neko_app::status_mark::Mark::Waiting, "a waiting kitten has the same mark");
     assert_eq!(neko_app::briefing::task_words(TaskStatus::Waiting), "waiting on its kittens");
 }
 
@@ -231,7 +230,8 @@ fn the_waiting_line_names_the_live_subagents_as_links_that_open_them() {
 fn a_waiting_thread_can_be_stopped_like_a_working_one() {
     let rt = runtime((1200.0, 800.0), false, scene("subagents-waiting"));
     assert!(rt.state.open_is_working(), "Stop and Escape reach a thread that rests on its subagents");
-    assert_eq!(str_of(&node(&rt, "reply-input"), "placeholder"), "The agent is waiting on its kittens. Say something to wake it, or press Escape to stop.");
+    assert_eq!(str_of(&node(&rt, "reply-input"), "placeholder"), "Message Claude");
+    assert!(rt.elements().iter().any(|e| e.key.as_deref() == Some("reply-block") && e.help.as_deref() == Some("The agent is waiting on its kittens. A message wakes it; Escape stops it.")), "the keys are in the box's tooltip");
     assert_eq!(str_of(&node(&rt, "reply-submit"), "name"), "Stop", "its composer offers Stop");
 }
 
