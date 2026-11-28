@@ -1,6 +1,6 @@
 //! New thread (docs/knowledge/threads.md): the state behind the start screen. A thread needs no cat, so the screen asks for three
 //! things only: the project, where in it the thread works (a worktree of its own, or the folder itself) and the branch a worktree
-//! starts from. Return starts the thread and opens it; ⌘Return starts it and keeps a fresh screen open, to start several in a row.
+//! starts from. Return starts the thread and opens it; ⌥⌘Return starts it and keeps a fresh screen open, to start several in a row.
 //!
 //! The folder race (found in a real run): "Add folder…" then Return at once used to start the thread in No project, because the
 //! project became the composer's choice only when the daemon answered. The chip now names the folder at once ([`App::chip_project_name`]),
@@ -46,11 +46,11 @@ pub struct NewThread {
     pub branch_open: bool,
     /// The folder the person chose from the project menu, until the daemon has made it a project (its path).
     pub adding: Option<String>,
-    /// A send that came while a folder was being added; the answer sends it. `true`: it was ⌘Return.
+    /// A send that came while a folder was being added; the answer sends it. `true`: it was ⌥⌘Return.
     pub held: Option<bool>,
-    /// Threads started with ⌘Return, by request id, with their words (put back in the box if the daemon refuses them).
+    /// Threads started with ⌥⌘Return, by request id, with their words (put back in the box if the daemon refuses them).
     pub background: HashMap<u64, String>,
-    /// The daemon was not up yet when ⌘Return came: the words are sent in the background once it is.
+    /// The daemon was not up yet when ⌥⌘Return came: the words are sent in the background once it is.
     pub queued_background: bool,
 }
 
@@ -154,7 +154,7 @@ impl App {
         self.start_thread(false);
     }
 
-    /// ⌘Return in the composer: the thread starts, and this screen stays open with an empty box.
+    /// ⌥⌘Return in the composer: the thread starts, and this screen stays open with an empty box.
     pub fn submit_in_background(&mut self) {
         self.start_thread(true);
     }

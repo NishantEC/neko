@@ -248,11 +248,12 @@ fn approval(s: &App, t: &Theme, p: &Plugin, busy: bool) -> El {
     };
     let ask = ask_of(p);
     let (id, digest) = (p.id.clone(), p.digest.clone());
-    let approve = Button::<App>::new(format!("{key}-approve"), "Approve").size(Size::Sm).disabled(busy).on_press(move |s: &mut App| s.approve_plugin(&id, &digest)).build(t);
+    // Named by the plugin: Settings can list several waiting at once (`controls.rs`).
+    let approve = crate::controls::Control::<App>::new(format!("{key}-approve"), "Approve").name(format!("Approve {}", p.name)).size(Size::Sm).disabled(busy).on_press(move |s: &mut App| s.approve_plugin(&id, &digest)).build(t);
     let mut buttons = row().gap(t.space.at(2.0)).center_y().child(approve);
     if p.approval != neko_protocol::Approval::Declined {
         let id = p.id.clone();
-        buttons = buttons.child(Button::<App>::new(format!("{key}-decline"), "Decline").variant(ButtonVariant::Secondary).size(Size::Sm).disabled(busy).on_press(move |s: &mut App| s.decline_plugin(&id)).build(t));
+        buttons = buttons.child(crate::controls::Control::<App>::new(format!("{key}-decline"), "Decline").name(format!("Decline {}", p.name)).variant(ButtonVariant::Secondary).size(Size::Sm).disabled(busy).on_press(move |s: &mut App| s.decline_plugin(&id)).build(t));
     }
     well(t, col().key(format!("{key}-approval")).role("group").label(format!("Approval of {}", p.name)).w_full().padding(t.space.at(3.0)).gap(t.space.at(3.0)).radius(t.radius.lg).round_as(t))
         .child(text(lead).font(weight(t.ty.sm, t.ty.medium)).color(t.ink()).wrap().min_w(0.0))

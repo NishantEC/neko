@@ -290,7 +290,9 @@ pub fn thread_row(s: &App, t: &Theme, task: &Task, i: usize, n: usize, open: boo
     if !menu_open {
         menu = menu.group_opacity(0.0, 1.0);
     }
-    r.child(mark).child(words).child(menu).on_press(move |s: &mut App| s.open_task_id(&tid))
+    // A right-click opens the row's menu (the ⋯'s), as a Mac list's context menu does; it opens nothing else.
+    let menu_key = format!("thread-menu-{}", task.id.0);
+    r.child(mark).child(words).child(menu).on_press(move |s: &mut App| s.open_task_id(&tid)).on_secondary_press(move |s: &mut App, _: rune::PointerPress, _: &mut rune::Tx| s.menu_open = Some(menu_key.clone()))
 }
 
 /// A thread's menu: Pin, Settle, Mark as unread (or read), Archive, Remove thread…. Shown on hover; ⌘⇧P and ⌘⇧S do the first two.
@@ -660,9 +662,12 @@ fn group(s: &App, t: &Theme, g: &threads::Group<'_>, layer: &mut Vec<El>) -> El 
     let busy = group_needs(s, &w.id);
     let key = format!("ws-{}", w.id);
     let chevron = glyph(if folded { &crate::ui::icons::CHEVRON_RIGHT } else { &crate::ui::icons::CHEVRON_DOWN }, t.control.icon_sm, t.ink_faint());
+    // A list item, not a button: it holds New thread and the project's menu as its own buttons beside its name (never buttons inside
+    // a button; a pressable "group" would be read as a button). It is still the section's stop for the keys (Return, Left and Right
+    // fold it; the arrows move through the list) and says whether it is open.
     let mut head = row()
         .key(key.clone())
-        .role("button")
+        .role("listitem")
         .label(g.name.clone())
         .expanded(!folded)
         .focusable(true)

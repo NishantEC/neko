@@ -1,0 +1,29 @@
+{
+  "name": "ax-request",
+  "title": "A request's answers are in the accessibility tree, and the keyboard answers them",
+  "about": "Asking before risky steps, the agent wants to run cargo test, then cargo build --release. Each request card must be in the tree assistive technology reads, named by what it acts on: \"The agent asks to run cargo test\" with \"Allow cargo test once\" and \"Deny cargo test\". Command-Return allows the first once from the card; the second arrives after the conversation has grown (the case where Rune at 53f6d36 stopped sending the tree) and Command-Delete denies it. Headless, the checks read Rune's own tree; with --window they read the real NSAccessibility tree (scripts/qa/ax-texts.js), and fail when a drawn answer is missing from it (docs/knowledge/voiceover.md).",
+  "cli": ["fake"],
+  "window": true,
+  "steps": [
+    {"do": "key", "key": "cmd+,"},
+    {"do": "wait", "until": {"see": {"key": "settings-mode-1"}}, "expect": "Settings opens and lists the permission modes"},
+    {"do": "click", "on": {"key": "settings-mode-1"}},
+    {"do": "sleep", "secs": 0.5},
+    {"do": "key", "key": "cmd+n"},
+    {"do": "click", "on": {"key": "composer-input"}},
+    {"do": "type", "text": "Run the checks [fake:hook-twice]"},
+    {"do": "key", "key": "return"},
+    {"do": "wait", "until": {"see": {"role": "button", "name": "Allow cargo test once"}}, "within": 10, "expect": "The first request appears"},
+    {"do": "assert", "that": {"see": {"role": "button", "name": "Allow cargo test once"}}, "expect": "Its Allow once is in the tree, named by what it allows"},
+    {"do": "assert", "that": {"see": {"role": "button", "name": "Deny cargo test"}}, "expect": "Its Deny is in the tree, named by what it denies"},
+    {"do": "assert", "that": {"see": {"name": "The agent asks to run cargo test"}}, "expect": "The card says who asks to run what"},
+    {"do": "snap", "name": "request-card", "expect": "The card has the keyboard, with its ring; Allow once and Deny show their keys (⌘↩, ⌘⌫)"},
+    {"do": "key", "key": "cmd+return"},
+    {"do": "wait", "until": {"all": [{"see": {"label": "Allowed once"}}, {"see": {"role": "button", "name": "Deny cargo build --release"}}]}, "within": 10, "expect": "⌘↩ allowed it once; the second request appears"},
+    {"do": "assert", "that": {"see": {"role": "button", "name": "Allow cargo build --release once"}}, "expect": "The second card's Allow once is in the tree too, after the conversation grew"},
+    {"do": "assert", "that": {"see": {"role": "button", "name": "Deny cargo build --release"}}, "expect": "And its Deny"},
+    {"do": "key", "key": "cmd+backspace"},
+    {"do": "wait", "until": {"see": {"label": "Denied"}}, "within": 10, "expect": "⌘⌫ denied it and the agent carries on"},
+    {"do": "snap", "name": "answered", "expect": "Both requests answered from the keyboard: Allowed once, Denied"}
+  ]
+}

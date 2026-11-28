@@ -240,7 +240,7 @@ impl App {
 
     /// A Cattain an agent just made: the toast "Made yuzu", its purpose under it, with Undo (⌘Z too) for five seconds.
     pub fn cattain_made_toast(&mut self, cat: &Cat) {
-        let mut spec = crate::ui::toast::ToastSpec::new(format!("Made {}", cat.name)).action("Undo", format!("unmake:{}", cat.id)).timeout(crate::shelf::TOAST_SECONDS);
+        let mut spec = crate::ui::toast::ToastSpec::new(format!("Made {}", cat.name)).action("Undo", format!("unmake:{}", cat.id));
         if let Some(p) = cat.purpose.as_ref().filter(|p| !p.is_empty()) {
             spec = spec.description(format!("A Cattain for {p}"));
         }

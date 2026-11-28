@@ -38,7 +38,7 @@ fn typed_words_turn_stop_into_send_and_show_the_mode_and_the_hints() {
     let rt = runtime((1200.0, 800.0), false, scene("composer-typing"));
     assert_eq!(str_of(&node(&rt, "reply-submit"), "name"), "Send", "words to send, so the button sends");
     assert_eq!(str_of(&node(&rt, "send-mode"), "name"), "Send as: Steer");
-    assert_eq!(str_of(&node(&rt, "reply-hints"), "name"), "Return steers · ⌥Return queues · ⌘Return interrupts");
+    assert_eq!(str_of(&node(&rt, "reply-hints"), "name"), "Return steers · ⌥Return queues · ⌘Return sends now · ⇧⌘Return interrupts");
 }
 
 #[test]
@@ -107,11 +107,12 @@ fn a_thread_with_no_kitten_and_no_long_command_has_no_activity_bar() {
 }
 
 #[test]
-fn escape_stops_a_working_thread_even_with_words_typed_and_up_brings_a_message_back() {
+fn escape_with_words_typed_never_stops_and_up_brings_a_message_back() {
     let mut rt = runtime((1200.0, 800.0), false, scene("composer-typing"));
     click(&mut rt, "reply-input");
-    // No daemon here: Stop has nothing to reach, so what is checked is that the key is taken (the field does not blur on it).
+    // Words typed: Escape does not stop the run (⌘. does, from anywhere; `keys.rs`), and the words stay.
     press(&mut rt, Key::Escape, Mods::default());
+    assert!(rt.state.stops.is_empty(), "Escape stopped nothing");
     assert!(rt.state.reply_box().is_some_and(|r| r.text == "Also rename it in the help pages"), "the words stay");
     // ↑ in an empty box brings the thread's last message back, ↓ gives the empty draft back.
     let mut rt = runtime((1200.0, 800.0), false, scene("task-follow-up"));

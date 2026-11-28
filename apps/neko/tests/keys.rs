@@ -1,5 +1,7 @@
 //! The keyboard, with real key events through the real app: Tab once round every control in reading order, the arrows in the
-//! sidebar's list, Return to open, Return to send and Shift+Return for a new line, Escape to give focus back, ⌘N and ⌃⌘S.
+//! sidebar's list, Return to open, Return to send and Shift+Return for a new line, Escape to give focus back, ⌘N and ⌃⌘S; and its
+//! safety: Escape never answers a request or stops a run from a composer with words, a request never takes the keyboard from them,
+//! ⌘↩ and ⌘⌫ answer it, ⌘. stops (asking first when kittens would stop too), ⌃1 … ⌃9 switch threads without typing.
 
 mod support;
 use rune::{Key, Mods};
@@ -199,14 +201,165 @@ fn a_request_is_answered_from_the_keyboard_and_escape_denies() {
 }
 
 #[test]
-fn escape_stops_a_working_task_and_the_composer_shows_stop() {
+fn the_composer_shows_stop_while_it_works_and_escape_with_nothing_focused_stops_nothing() {
     let mut rt = runtime((1200.0, 800.0), false, scene("task-working"));
     assert!(rt.state.open_is_working());
     let stop = rt.elements().into_iter().find(|e| e.key.as_deref() == Some("reply-submit")).expect("the composer's button");
     assert_eq!(stop.label.as_deref(), Some("Stop"), "Send becomes Stop while it works");
-    // No daemon in this test: pressing Escape asks to stop (the request has nowhere to go), and takes the key.
     press(&mut rt, Key::Escape, Mods::default());
-    assert!(rt.state.open_is_working(), "the state changes only when the daemon says so");
+    assert!(rt.state.stops.is_empty(), "a stray Escape stops nothing");
+}
+
+fn cmd() -> Mods {
+    Mods { cmd: true, ..Mods::default() }
+}
+
+fn typed(rt: &rune::Runtime<neko_app::state::App>) -> String {
+    rt.state.reply_box().map(|r| r.text.clone()).unwrap_or_default()
+}
+
+#[test]
+fn escape_never_answers_a_request_or_loses_a_draft() {
+    let mut rt = runtime((1200.0, 800.0), false, scene("task-needs-you"));
+    let pending = rt.state.pending_request().expect("a request waits");
+    click(&mut rt, "reply-input");
+    press(&mut rt, Key::Text("abc".into()), Mods::default());
+    press(&mut rt, Key::Escape, Mods::default());
+    assert_eq!(rt.state.pending_request(), Some(pending), "the request still waits");
+    assert!(rt.state.answers.is_empty(), "Escape answered nothing: {:?}", rt.state.answers);
+    assert_eq!(typed(&rt), "abc", "the draft is intact");
+}
+
+#[test]
+fn a_request_arriving_while_words_are_typed_leaves_the_keyboard_and_the_draft_and_command_keys_answer_it() {
+    let mut rt = runtime((1200.0, 800.0), false, scene("task-needs-you"));
+    let pending = rt.state.pending_request().expect("a request waits");
+    click(&mut rt, "reply-input");
+    press(&mut rt, Key::Text("abc".into()), Mods::default());
+    // The request arrives now (the window last saw none).
+    rt.update(|s, _| s.request_seen = None);
+    settle(&mut rt);
+    assert_eq!(focus(&rt).as_deref(), Some("reply-input"), "the keyboard stays where the words are");
+    press(&mut rt, Key::Text("d".into()), Mods::default());
+    assert_eq!(typed(&rt), "abcd", "typing goes on into the draft");
+    assert_eq!(rt.state.pending_request().as_ref(), Some(&pending), "and the request still waits");
+    assert!(rt.state.answers.is_empty());
+    // Its card's answers are named by what they act on, and show their keys.
+    let all = nodes(&rt.accessibility_json());
+    let named = |n: &str| all.iter().any(|(_, x)| str_of(x, "role") == "button" && str_of(x, "name") == n);
+    assert!(named("Allow cargo test --package acme-app labels once") && named("Deny cargo test --package acme-app labels"), "the answers say what they act on");
+    assert!(rt.elements().iter().any(|e| e.key.as_deref() == Some(&format!("perm-{}-allow-keys", pending.0))), "Allow once shows ⌘↩");
+    // ⌘↩ allows once from the composer; ⌘⌫ denies (no daemon here: what is checked is the answer the window gave).
+    press(&mut rt, Key::Enter, cmd());
+    assert_eq!(rt.state.answers.last(), Some(&(pending.clone(), neko_protocol::Decision::AllowOnce)));
+    press(&mut rt, Key::Backspace, cmd());
+    assert_eq!(rt.state.answers.last(), Some(&(pending, neko_protocol::Decision::Deny)));
+    assert_eq!(typed(&rt), "abcd", "neither key edited the draft");
+}
+
+#[test]
+fn a_request_arriving_with_an_empty_composer_takes_the_keyboard_to_its_card_where_return_presses_nothing() {
+    let mut rt = runtime((1200.0, 800.0), false, scene("task-needs-you"));
+    let pending = rt.state.pending_request().expect("a request waits");
+    let card = format!("perm-{}", pending.0);
+    assert_eq!(focus(&rt).as_deref(), Some(card.as_str()), "the card has the keyboard");
+    assert!(rt.elements().iter().any(|e| e.key.as_deref() == Some(card.as_str()) && e.focus_visible), "with its ring");
+    press(&mut rt, Key::Enter, Mods::default());
+    assert!(rt.state.answers.is_empty(), "Return on the card answers nothing");
+    // Escape on the card itself denies (the one place it does).
+    press(&mut rt, Key::Escape, Mods::default());
+    assert_eq!(rt.state.answers.last(), Some(&(pending, neko_protocol::Decision::Deny)));
+}
+
+#[test]
+fn escape_stops_only_from_an_empty_composer_and_command_period_from_anywhere() {
+    // A working run and words typed: Escape does not stop.
+    let mut rt = runtime((1200.0, 800.0), false, scene("composer-typing"));
+    assert!(rt.state.open_is_working());
+    click(&mut rt, "reply-input");
+    assert!(!typed(&rt).is_empty());
+    press(&mut rt, Key::Escape, Mods::default());
+    assert!(rt.state.stops.is_empty(), "words typed: Escape stops nothing");
+    assert!(!typed(&rt).is_empty(), "and the words stay");
+    // The composer focused and empty: Escape stops (as in Claude Code).
+    let mut rt = runtime((1200.0, 800.0), false, scene("task-working"));
+    click(&mut rt, "reply-input");
+    assert!(typed(&rt).is_empty());
+    press(&mut rt, Key::Escape, Mods::default());
+    assert_eq!(rt.state.stops.len(), 1, "an empty composer's Escape stops");
+    // ⌘. stops from any focus: the words, a sidebar row, nothing.
+    let mut rt = runtime((1200.0, 800.0), false, scene("composer-typing"));
+    click(&mut rt, "reply-input");
+    press(&mut rt, Key::Command('.'), cmd());
+    assert_eq!(rt.state.stops.len(), 1, "⌘. from the composer with words");
+    rt.update(|s, tx| {
+        s.reply_mut().focused = false;
+        tx.blur();
+    });
+    settle(&mut rt);
+    press(&mut rt, Key::Command('.'), cmd());
+    assert_eq!(rt.state.stops.len(), 2, "⌘. with nothing focused");
+    for _ in 0..60 {
+        tab(&mut rt, false);
+        if focus(&rt).is_some_and(|k| k.starts_with("ws-") || k.starts_with("thread-")) {
+            break;
+        }
+    }
+    assert!(focus(&rt).is_some_and(|k| k.starts_with("ws-") || k.starts_with("thread-")), "{:?}", focus(&rt));
+    press(&mut rt, Key::Command('.'), cmd());
+    assert_eq!(rt.state.stops.len(), 3, "⌘. from the sidebar");
+}
+
+#[test]
+fn a_stop_that_would_end_kittens_asks_first() {
+    // Any scene whose thread works with kittens at work under it.
+    let (name, sc) = scenes()
+        .iter()
+        .copied()
+        .find(|(_, sc)| {
+            let rt = runtime((1200.0, 800.0), false, *sc);
+            rt.state.open.as_ref().is_some_and(|id| rt.state.open_is_working() && rt.state.open_subagent().is_none() && rt.state.live_kittens_under(id) > 0)
+        })
+        .expect("a scene with kittens at work");
+    let mut rt = runtime((1200.0, 800.0), false, sc);
+    let n = rt.state.live_kittens_under(rt.state.open.as_ref().unwrap());
+    press(&mut rt, Key::Command('.'), cmd());
+    assert!(rt.state.stops.is_empty(), "{name}: nothing stops before the answer");
+    settle(&mut rt);
+    let all = nodes(&rt.accessibility_json());
+    let words = if n == 1 { "Stop the agent and 1 kitten?".to_owned() } else { format!("Stop the agent and {n} kittens?") };
+    assert!(all.iter().any(|(_, x)| str_of(x, "name") == words), "{name}: the question says what stops: {words}");
+    // ⌘. again is Cancel, as in any Mac dialog; asked again, Stop stops.
+    press(&mut rt, Key::Command('.'), cmd());
+    assert!(rt.state.confirm.is_none() && rt.state.stops.is_empty());
+    press(&mut rt, Key::Command('.'), cmd());
+    rt.update(|s, _| s.confirmed());
+    assert_eq!(rt.state.stops.as_slice(), [rt.state.open.clone().unwrap()]);
+}
+
+#[test]
+fn control_digits_switch_threads_without_typing_into_the_composer() {
+    let mut rt = runtime((1200.0, 800.0), false, scene("tasks-home"));
+    click(&mut rt, "composer-input");
+    press(&mut rt, Key::Text("Fix".into()), Mods::default());
+    let second = rt.state.thread_order()[1].clone();
+    press(&mut rt, Key::Text("2".into()), Mods { ctrl: true, ..Mods::default() });
+    assert_eq!(rt.state.open.as_ref(), Some(&second), "⌃2 opens thread 2");
+    assert_eq!(rt.state.draft.text, "Fix", "and the draft is unchanged (no 2 typed)");
+}
+
+#[test]
+fn a_right_click_on_a_thread_row_opens_its_menu_and_nothing_else() {
+    let mut rt = runtime((1200.0, 800.0), false, scene("tasks-home"));
+    let id = rt.state.thread_order()[0].clone();
+    let (x, y) = rt.find(&format!("thread-{}", id.0)).expect("its row");
+    rt.secondary_down(x, y);
+    rt.secondary_up(x, y);
+    settle(&mut rt);
+    assert_eq!(rt.state.menu_open.as_deref(), Some(format!("thread-menu-{}", id.0).as_str()), "its menu");
+    assert_eq!(rt.state.open, None, "the thread did not open");
+    let items: Vec<String> = rt.elements().into_iter().filter(|e| e.key.as_deref().is_some_and(|k| k.starts_with(&format!("thread-menu-{}-item", id.0)))).filter_map(|e| e.label).collect();
+    assert!(items.iter().any(|i| i == "Pin to top") && items.iter().any(|i| i == "Archive"), "{items:?}");
 }
 
 #[test]

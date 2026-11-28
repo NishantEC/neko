@@ -1,4 +1,4 @@
-//! The composer while the agent works (docs/knowledge/composer.md): Return steers, ⌥Return queues and ⌘Return interrupts (the two
+//! The composer while the agent works (docs/knowledge/composer.md): Return steers, ⌥Return queues, ⌘Return sends now and ⇧⌘Return interrupts (the first two
 //! swap when Settings says so); what waits above the composer, one quiet row each; the activity bar, one thin line that opens on
 //! demand; and ↑ to bring a message back. At rest every key just sends.
 //!
@@ -194,15 +194,17 @@ impl App {
 }
 
 /// What Return with these modifiers sends as. `None`: the key is not ours (the text field takes it). `Some(None)`: send, with no mode
-/// (nothing runs, so every mode just sends). While the agent works: Return steers, ⌥Return queues, ⌘Return interrupts (Settings can
-/// swap the first two). At rest ⌘Return sends, as Return does; ⌥Return stays a new line, as it is in every text field.
-pub fn mode_of(cmd: bool, alt: bool, running: bool, queue_first: bool) -> Option<Option<SendMode>> {
+/// (nothing runs, so every mode just sends). While the agent works: Return steers, ⌥Return queues (Settings can swap the two),
+/// ⌘Return sends now (steers, whatever Return does), ⇧⌘Return interrupts. At rest ⌘Return sends, as Return does; ⌥Return and
+/// ⇧Return stay a new line, as in every text field. ⌘Return means "send now" everywhere (New thread: start it).
+pub fn mode_of(cmd: bool, alt: bool, shift: bool, running: bool, queue_first: bool) -> Option<Option<SendMode>> {
     let (first, second) = if queue_first { (SendMode::Queue, SendMode::Steer) } else { (SendMode::Steer, SendMode::Queue) };
-    match (cmd, alt, running) {
-        (false, false, true) => Some(Some(first)),
-        (true, false, true) => Some(Some(SendMode::Interrupt)),
-        (false, true, true) => Some(Some(second)),
-        (true, false, false) => Some(None),
+    match (cmd, alt, shift, running) {
+        (false, false, false, true) => Some(Some(first)),
+        (true, false, false, true) => Some(Some(SendMode::Steer)),
+        (true, false, true, true) => Some(Some(SendMode::Interrupt)),
+        (false, true, false, true) => Some(Some(second)),
+        (true, false, false, false) => Some(None),
         _ => None,
     }
 }
@@ -211,19 +213,20 @@ pub fn mode_of(cmd: bool, alt: bool, running: bool, queue_first: bool) -> Option
 pub fn key_preview(s: &mut App, k: &KeyEvent, tx: &mut Tx) -> bool {
     let m = k.mods;
     match k.key {
-        Key::Enter if !m.shift && !m.ctrl => {
+        Key::Enter if !m.ctrl && (!m.shift || m.cmd) => {
             if !s.has_words() || s.pending_request().is_some() {
                 return false;
             }
-            let Some(mode) = mode_of(m.cmd, m.alt, s.open_is_running(), s.queue_first()) else { return false };
+            let Some(mode) = mode_of(m.cmd, m.alt, m.shift, s.open_is_running(), s.queue_first()) else { return false };
             if !tx.key_repeat() {
                 s.send_words(mode);
             }
             true
         }
-        // Escape stops the agent whatever is typed; the field alone only does it while the box is empty.
-        Key::Escape if !(m.cmd || m.shift || m.alt || m.ctrl) && s.open_is_working() && s.pending_request().is_none() => {
-            s.stop();
+        // Escape stops the agent only from an empty box (as in Claude Code): with words typed it never does, so a reflexive Escape
+        // loses nothing. ⌘. stops from anywhere.
+        Key::Escape if !(m.cmd || m.shift || m.alt || m.ctrl) && !s.has_words() && s.open_is_working() && s.pending_request().is_none() => {
+            s.ask_stop();
             true
         }
         Key::Up if !(m.cmd || m.shift || m.alt || m.ctrl) => s.recall_up(),
@@ -264,7 +267,8 @@ pub fn placeholder(s: &App, task: &Task, asking: bool) -> String {
 /// The composer's tooltip: what the keys do here, the words the placeholder leaves out.
 pub fn help(s: &App, task: &Task, asking: bool) -> String {
     if asking {
-        "Answer the request above the box. Escape denies it.".to_owned()
+        // What cannot be undone has no key that allows it: only its own button does.
+        if s.request_in_view().is_some_and(|p| p.destructive) { "Answer the request above the box. ⌘⌫ denies it.".to_owned() } else { "Answer the request above the box. ⌘↩ allows it once, ⌘⌫ denies it.".to_owned() }
     } else if s.rests_on_crew(task) {
         let name = s.cattain_of(&task.id).map_or_else(|| "The cat".to_owned(), |c| c.name.clone());
         format!("{name} is waiting on its clowder. A message wakes it now.")
@@ -273,11 +277,11 @@ pub fn help(s: &App, task: &Task, asking: bool) -> String {
         let rest = crate::waits::rest_words(task, s.now_ms, &*s.zone()).unwrap_or_else(|| "Waiting".to_owned());
         format!("The agent is {}. A message wakes it now.", rest.replacen("Waiting", "waiting", 1))
     } else if task.status == TaskStatus::Waiting {
-        "The agent is waiting on its kittens. A message wakes it; Escape stops it.".to_owned()
+        "The agent is waiting on its kittens. A message wakes it; ⌘. stops it.".to_owned()
     } else if s.open_is_running() {
         match s.return_mode() {
-            SendMode::Queue => "Return queues · ⌥Return steers · ⌘Return interrupts".to_owned(),
-            _ => "Return steers · ⌥Return queues · ⌘Return interrupts".to_owned(),
+            SendMode::Queue => "Return queues · ⌥Return steers · ⌘Return sends now · ⇧⌘Return interrupts".to_owned(),
+            _ => "Return steers · ⌥Return queues · ⌘Return sends now · ⇧⌘Return interrupts".to_owned(),
         }
     } else {
         "Return sends · ⇧Return starts a new line".to_owned()
@@ -298,7 +302,7 @@ pub fn key_hints(s: &App, t: &Theme) -> Option<El> {
         SendMode::Queue => ("Return queues", "⌥Return steers"),
         _ => ("Return steers", "⌥Return queues"),
     };
-    let said = format!("{a} · {b} · ⌘Return interrupts");
+    let said = format!("{a} · {b} · ⌘Return sends now · ⇧⌘Return interrupts");
     Some(room.child(text(said.clone()).key("reply-hints").role("note").label(said).font(t.ty.sm).color(t.ink_faint()).truncate().min_w(0.0)))
 }
 
@@ -335,7 +339,7 @@ pub fn mode_chip(s: &App, t: &Theme, layer: &mut Vec<El>) -> Option<El> {
         .label("Send while it works")
         .item(item(ret, ret_keys))
         .item(item(alt, alt_keys))
-        .item(item(SendMode::Interrupt, "⌘↩"));
+        .item(item(SendMode::Interrupt, "⇧⌘↩"));
     Some(menu_named(menu, t, layer, "Send while it works", s.composer.mode_open))
 }
 
@@ -576,23 +580,26 @@ mod tests {
     }
 
     #[test]
-    fn return_steers_option_return_queues_and_command_return_interrupts_while_it_works() {
-        assert_eq!(mode_of(false, false, true, false), Some(Some(SendMode::Steer)));
-        assert_eq!(mode_of(false, true, true, false), Some(Some(SendMode::Queue)));
-        assert_eq!(mode_of(true, false, true, false), Some(Some(SendMode::Interrupt)));
-        // Settings swap the first two; interrupt is always ⌘Return.
-        assert_eq!(mode_of(false, false, true, true), Some(Some(SendMode::Queue)));
-        assert_eq!(mode_of(false, true, true, true), Some(Some(SendMode::Steer)));
-        assert_eq!(mode_of(true, false, true, true), Some(Some(SendMode::Interrupt)));
-        // Both modifiers are no mode of ours.
-        assert_eq!(mode_of(true, true, true, false), None);
+    fn return_steers_option_return_queues_command_return_sends_now_and_shift_command_return_interrupts_while_it_works() {
+        assert_eq!(mode_of(false, false, false, true, false), Some(Some(SendMode::Steer)));
+        assert_eq!(mode_of(false, true, false, true, false), Some(Some(SendMode::Queue)));
+        assert_eq!(mode_of(true, false, false, true, false), Some(Some(SendMode::Steer)), "⌘Return sends now");
+        assert_eq!(mode_of(true, false, true, true, false), Some(Some(SendMode::Interrupt)));
+        // Settings swap the first two; ⌘Return still sends now, and interrupt is always ⇧⌘Return.
+        assert_eq!(mode_of(false, false, false, true, true), Some(Some(SendMode::Queue)));
+        assert_eq!(mode_of(false, true, false, true, true), Some(Some(SendMode::Steer)));
+        assert_eq!(mode_of(true, false, false, true, true), Some(Some(SendMode::Steer)));
+        assert_eq!(mode_of(true, false, true, true, true), Some(Some(SendMode::Interrupt)));
+        // ⌥⌘ and ⇧ alone are no mode of ours (⇧Return is a new line).
+        assert_eq!(mode_of(true, true, false, true, false), None);
+        assert_eq!(mode_of(false, false, true, true, false), None);
     }
 
     #[test]
     fn at_rest_command_return_sends_and_option_return_stays_a_new_line() {
-        assert_eq!(mode_of(true, false, false, false), Some(None));
-        assert_eq!(mode_of(false, true, false, false), None);
-        assert_eq!(mode_of(false, false, false, false), None, "plain Return at rest is the composer's own submit");
+        assert_eq!(mode_of(true, false, false, false, false), Some(None));
+        assert_eq!(mode_of(false, true, false, false, false), None);
+        assert_eq!(mode_of(false, false, false, false, false), None, "plain Return at rest is the composer's own submit");
     }
 
     #[test]

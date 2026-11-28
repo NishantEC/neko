@@ -113,3 +113,10 @@ pub static COLLAPSE: Icon = Icon {
     view: 16.0,
     body: r#"<path d="M13.25 7H9V2.75M9 7l4.25-4.25M2.75 9H7v4.25M7 9l-4.25 4.25" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>"#,
 };
+
+/// The delete key (⌫), for a keycap: a key pointing left with a cross in it (rune-ui's Kbd draws ⌘ ⌥ ⇧ ⌃ ↩ only; an upstream ask).
+pub static KEY_DELETE: Icon = Icon {
+    name: "neko-key-delete",
+    view: 16.0,
+    body: r#"<path d="M5.6 3.75h6.4a1.75 1.75 0 0 1 1.75 1.75v5a1.75 1.75 0 0 1-1.75 1.75H5.6L2.25 8z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/><path d="m7.6 6.4 3.2 3.2m0-3.2-3.2 3.2" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/>"#,
+};

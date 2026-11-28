@@ -1,7 +1,7 @@
 {
   "name": "stop",
   "title": "Stop ends a run at once, by the button and by Escape",
-  "about": "A slow run is stopped with the composer's Stop button; it ends within about a second, the thread says it stopped, and a follow-up continues it. A second slow thread is stopped with Escape.",
+  "about": "A slow run is stopped with the composer's Stop button; it ends within about a second, the thread says it stopped, and a follow-up continues it. A second slow thread is stopped with Escape from its empty composer (the one place Escape stops a run).",
   "cli": [
     "fake"
   ],

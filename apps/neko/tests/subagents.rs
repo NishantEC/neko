@@ -229,9 +229,9 @@ fn the_waiting_line_names_the_live_subagents_as_links_that_open_them() {
 #[test]
 fn a_waiting_thread_can_be_stopped_like_a_working_one() {
     let rt = runtime((1200.0, 800.0), false, scene("subagents-waiting"));
-    assert!(rt.state.open_is_working(), "Stop and Escape reach a thread that rests on its subagents");
+    assert!(rt.state.open_is_working(), "Stop and ⌘. reach a thread that rests on its subagents");
     assert_eq!(str_of(&node(&rt, "reply-input"), "placeholder"), "Message Claude");
-    assert!(rt.elements().iter().any(|e| e.key.as_deref() == Some("reply-block") && e.help.as_deref() == Some("The agent is waiting on its kittens. A message wakes it; Escape stops it.")), "the keys are in the box's tooltip");
+    assert!(rt.elements().iter().any(|e| e.key.as_deref() == Some("reply-block") && e.help.as_deref() == Some("The agent is waiting on its kittens. A message wakes it; ⌘. stops it.")), "the keys are in the box's tooltip");
     assert_eq!(str_of(&node(&rt, "reply-submit"), "name"), "Stop", "its composer offers Stop");
 }
 
@@ -290,7 +290,7 @@ fn needs_you_reads_subagent_1_asks_with_the_thread_as_its_quiet_line_and_opens_t
     let item = rt.state.needs.iter().find(|i| i.subagent.is_some()).unwrap().clone();
     let key = need_key(&item.id);
     let row = node(&rt, &key);
-    assert!(str_of(&row, "name").starts_with("Kitten 1 asks: ") && str_of(&row, "name").contains("Run a command"), "{}", str_of(&row, "name"));
+    assert!(str_of(&row, "name").starts_with("Kitten 1 asks to run ") && str_of(&row, "name").ends_with(" in Fix login"), "who asks to run what, where: {}", str_of(&row, "name"));
     let t = texts(&rt);
     assert!(t.iter().any(|x| x == "Kitten 1 asks") && t.iter().any(|x| x == "in Fix login"), "{t:?}");
     assert_eq!(str_of(&node(&rt, &format!("{key}-open")), "name"), "Open Kitten 1");

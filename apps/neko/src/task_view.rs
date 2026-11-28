@@ -86,6 +86,11 @@ fn one_line(s: &str) -> String {
 /// What a step did, in a short human phrase: a shell step is its command; other tools read as words ("Read src/app.rs",
 /// "Edited notes.md", "Searched for “Settings”").
 pub fn phrase(name: &str, summary: &str, input: &str, running: bool, workdir: &str, home: Option<&str>) -> String {
+    cut_middle(&phrase_whole(name, summary, input, running, workdir, home), LINE_CHARS)
+}
+
+/// [`phrase`] whole, not cut to a line: what a step is named for assistive technology (a name is read, never drawn cut).
+pub fn phrase_whole(name: &str, summary: &str, input: &str, running: bool, workdir: &str, home: Option<&str>) -> String {
     let path = || show_path(summary, workdir, home);
     let tense = |now: &str, done: &str| if running { now.to_owned() } else { done.to_owned() };
     let words = match name {
@@ -109,7 +114,7 @@ pub fn phrase(name: &str, summary: &str, input: &str, running: bool, workdir: &s
             format!("{named} {summary}").trim().to_owned()
         }
     };
-    cut_middle(words.trim(), LINE_CHARS)
+    words.trim().to_owned()
 }
 
 /// Neko's own tools in a person's words: "Started Kitten 1 \u{b7} Check links", "Asked about kittens", "Stopped Kitten 2". None for
@@ -200,6 +205,14 @@ pub fn step_phrase(name: &str, summary: &str, input: &str, output: Option<&str>,
     match neko_phrase(name, summary, input, output, running) {
         Some(p) => cut_middle(p.trim(), LINE_CHARS),
         None => phrase(name, summary, input, running, workdir, home),
+    }
+}
+
+/// [`step_phrase`] whole, not cut to a line (a step's name).
+pub fn step_phrase_whole(name: &str, summary: &str, input: &str, output: Option<&str>, running: bool, workdir: &str, home: Option<&str>) -> String {
+    match neko_phrase(name, summary, input, output, running) {
+        Some(p) => p.trim().to_owned(),
+        None => phrase_whole(name, summary, input, running, workdir, home),
     }
 }
 
@@ -390,7 +403,7 @@ fn part_el(s: &App, t: &Theme, book: &Book, r: &Run, w: &Who, p: &Part, streamin
     match &p.body {
         PartBody::Thinking { .. } => turn::thought(s, t, &key, p),
         PartBody::Tool { .. } => turn::step(s, t, &key, p, &r.workdir),
-        PartBody::Permission { permission } => book.permissions.get(permission).map(|perm| turn::request(t, perm, &w.subject())),
+        PartBody::Permission { permission } => book.permissions.get(permission).map(|perm| turn::request(t, perm, &w.subject(), s.typing_in_composer())),
         PartBody::Agent { text: words, .. } if words.trim().is_empty() => None,
         PartBody::Agent { text: words, .. } => Some(answer(t, &key, words, streaming, last, muted)),
         PartBody::Notice { .. } => notice(t, p),
@@ -778,7 +791,7 @@ pub fn task_view(s: &App, t: &Theme, layer: &mut Vec<El>) -> El {
         .spellcheck(true)
         .phase(if working && !asking && !has_words { Phase::Streaming } else { Phase::Ready })
         .on_submit(|s: &mut App| s.follow_up())
-        .on_stop(|s: &mut App| s.stop());
+        .on_stop(|s: &mut App| s.ask_stop());
     if let Some(ring) = context_ring(s, t, book, layer) {
         composer = composer.tool(ring);
     }

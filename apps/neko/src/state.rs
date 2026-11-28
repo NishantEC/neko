@@ -70,6 +70,8 @@ pub enum Confirm {
     RemoveRound(String),
     /// Remove a plugin (its id): its settings and secrets go.
     RemovePlugin(String),
+    /// Stop a thread whose kittens would stop with it (Thread ▸ Stop asks first).
+    StopWithKittens { task: TaskId, kittens: usize },
 }
 
 /// What a cat is doing, as the sidebar and its page say it.
@@ -222,8 +224,8 @@ pub struct App {
     pub watching: Option<TaskId>,
     /// Requests sent and what their reply is for.
     pub asked: HashMap<u64, Asked>,
-    /// Something to say to assistive technology at the next frame (the words, and whether it interrupts).
-    pub announce: Option<(String, bool)>,
+    /// What to say to assistive technology at the next frame: a queue, merged into one announcement (`announce.rs`, [`App::say`]).
+    pub announce: crate::announce::Queue,
     /// Return was pressed in Home before the daemon answered: the words in the composer are sent as soon as it does.
     pub queued: bool,
     /// The daemon's list of tasks has arrived (until then the sidebar says it is loading).
@@ -254,6 +256,13 @@ pub struct App {
     pub focus_quiet: bool,
     /// The request in the open task the window last moved the keyboard for (a new one takes it out of the composer).
     pub request_seen: Option<PermissionId>,
+    /// When the keyboard last moved to another Needs you item: ⌘↩ is ignored for a moment after, so a doubled key cannot approve
+    /// the next request unread (`needs_view.rs`).
+    pub needs_moved: Option<std::time::Instant>,
+    /// The answers this window gave to requests, newest last (the last few): tests and the QA driver read them; never sent.
+    pub answers: Vec<(PermissionId, Decision)>,
+    /// The threads and kittens this window asked to stop, newest last (the last few): tests and the QA driver read them; never sent.
+    pub stops: Vec<TaskId>,
     /// The notification model and its poster (a recorder everywhere but the real window).
     pub notifier: Notifier,
     /// Neko is the frontmost app with its window focused (the real window reads it every frame).
@@ -519,7 +528,7 @@ impl Default for App {
             context_open: false,
             watching: None,
             asked: HashMap::new(),
-            announce: None,
+            announce: crate::announce::Queue::default(),
             queued: false,
             tasks_loaded: false,
             waiting_since: None,
@@ -535,6 +544,9 @@ impl Default for App {
             focus_next: None,
             focus_quiet: false,
             request_seen: None,
+            needs_moved: None,
+            answers: Vec::new(),
+            stops: Vec::new(),
             notifier: Notifier::default(),
             front: true,
             allowed: std::sync::Arc::new(std::sync::atomic::AtomicU8::new(0)),
@@ -770,8 +782,10 @@ impl App {
         self.needs_open = true;
         self.needs_notice = None;
         self.follow_open();
+        // With its ring: ⌘↩ acts on the item that has the keyboard, so it shows which one that is.
         self.focus_next = self.visible_needs().first().map(|i| need_key(&i.id));
-        self.focus_quiet = true;
+        self.focus_quiet = false;
+        self.needs_moved = Some(std::time::Instant::now());
     }
 
     /// Escape in the list: back to the task the person came from, else Home.
@@ -798,12 +812,12 @@ impl App {
         self.notifier.needs_with(&self.needs, &here, &|i| whose.get(&i.task).cloned().unwrap_or_default());
         let after = self.visible_needs().len();
         if self.needs_open && after < before {
-            self.announce = Some((left_words(after), false));
+            self.say(left_words(after), false);
         }
     }
 
     /// Hides an answered item at once and gives the keyboard to the next one (or the one before it, at the end).
-    pub(crate) fn answered(&mut self, item: &str) {
+    pub fn answered(&mut self, item: &str) {
         let shown: Vec<String> = self.visible_needs().iter().map(|i| i.id.clone()).collect();
         let at = shown.iter().position(|i| i == item);
         self.needs_hidden.insert(item.to_owned());
@@ -812,13 +826,15 @@ impl App {
             let next = shown.get(at + 1).or_else(|| at.checked_sub(1).and_then(|b| shown.get(b)));
             // After the last one, the keyboard goes to the sidebar's Needs you row (its empty page has no control of its own).
             self.focus_next = Some(next.map_or_else(|| "needs-you".to_owned(), |n| need_key(n)));
-            self.announce = Some((left_words(shown.len() - 1), false));
+            self.needs_moved = Some(std::time::Instant::now());
+            self.say(left_words(shown.len() - 1), false);
         }
     }
 
     /// An answer to a request in the list: the same request the task's own control sends.
     pub fn answer_need(&mut self, item: &str, decision: Decision) {
         let Some((task, perm)) = self.needs.iter().find(|i| i.id == item).and_then(|i| if let Need::Permission { permission } = &i.need { Some((i.task.clone(), permission.id.clone())) } else { None }) else { return };
+        self.note_answer(&perm, decision);
         if let Some(id) = self.send(Request::AnswerPermission { permission: perm, decision }) {
             self.asked.insert(id, Asked::Answer { item: item.to_owned(), task, from_notification: false });
             self.answered(item);
@@ -1143,6 +1159,7 @@ impl App {
                 // Its thread stays open and readable: a retired Cattain takes no new crew.
                 self.cat_request(Request::RetireCat { cat: id }, false);
             }
+            Some(Confirm::StopWithKittens { task, .. }) => self.stop_task(&task),
             Some(Confirm::ClearUndo) => {
                 if let Some(id) = self.send(Request::ClearUndo) {
                     self.asked.insert(id, Asked::ClearUndo);
@@ -1331,7 +1348,14 @@ impl App {
 
     /// An answer to a permission request.
     pub fn decide(&mut self, permission: &PermissionId, decision: Decision) {
+        self.note_answer(permission, decision);
         self.send(Request::AnswerPermission { permission: permission.clone(), decision });
+    }
+
+    fn note_answer(&mut self, permission: &PermissionId, decision: Decision) {
+        self.answers.push((permission.clone(), decision));
+        let extra = self.answers.len().saturating_sub(8);
+        self.answers.drain(..extra);
     }
 
     /// Settings (⌘,).
@@ -1669,19 +1693,24 @@ impl App {
         }
     }
 
-    /// Tells assistive technology what a task's new state means, when it matters.
+    /// Tells assistive technology what a task's new state means, when it matters. A thread that needs the person is urgent and is
+    /// merged with the others of the same frame; the thread in view says its answer's first line when it is done (its conversation is
+    /// not a live region while it streams, so this is the one time the answer is read out).
     fn say_status(&mut self, task: &Task) {
         use neko_protocol::TaskStatus as S;
-        let words = match task.status {
-            S::NeedsYou => Some((format!("{} needs you", task.title), true)),
-            S::Asked => Some((format!("{} has a question for you", task.title), true)),
-            S::Done => Some((format!("{} is done", task.title), false)),
-            S::Failed => Some((format!("{} could not finish", task.title), false)),
-            S::Stopped => Some((format!("Stopped: {}", task.title), false)),
-            _ => None,
-        };
-        if let Some(w) = words {
-            self.announce = Some(w);
+        let in_view = self.open.as_ref() == Some(&task.id);
+        match task.status {
+            // In view, the request's own announcement says it (who asks, what, and the keys: `lib.rs`).
+            S::NeedsYou if in_view => {}
+            S::NeedsYou => self.announce.push_needs(task.title.clone(), format!("{} needs you", task.title)),
+            S::Asked => self.announce.push_needs(task.title.clone(), format!("{} has a question for you", task.title)),
+            S::Done => {
+                let first = if in_view { self.last_words(&task.id).and_then(|w| w.lines().map(str::trim).find(|l| !l.is_empty()).map(str::to_owned)) } else { None };
+                self.say(first.map_or_else(|| format!("{} is done", task.title), |f| format!("{} is done: {f}", task.title)), false);
+            }
+            S::Failed => self.say(format!("{} could not finish", task.title), false),
+            S::Stopped => self.say(format!("Stopped: {}", task.title), false),
+            _ => {}
         }
     }
 
@@ -1789,7 +1818,7 @@ impl App {
                         self.notifier.stale(&task, &title);
                     } else {
                         self.needs_notice = Some("That was already answered.".to_owned());
-                        self.announce = Some(("That was already answered.".to_owned(), false));
+                        self.say("That was already answered.", false);
                     }
                 } else {
                     // Not answered: the item comes back, with why.
@@ -1839,7 +1868,7 @@ impl App {
             }
             Reply::Ok if matches!(asked, Some(Asked::Undo { .. })) => {
                 if let Some(Asked::Undo { redo, .. }) = asked {
-                    self.announce = Some((if redo { "Redone: the run's changes are back." } else { "Undone: the files are as they were before the run." }.to_owned(), false));
+                    self.say(if redo { "Redone: the run's changes are back." } else { "Undone: the files are as they were before the run." }, false);
                 }
                 return;
             }
@@ -1874,7 +1903,7 @@ impl App {
             }
             Reply::Ok if matches!(asked, Some(Asked::ClearUndo)) => {
                 self.ask_undo_storage();
-                self.announce = Some(("The undo history was cleared.".to_owned(), false));
+                self.say("The undo history was cleared.", false);
                 return;
             }
             Reply::Error { message, .. } if matches!(asked, Some(Asked::ClearUndo)) => {

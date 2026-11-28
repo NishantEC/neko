@@ -1,7 +1,7 @@
 {
   "name": "needs-you",
   "title": "Needs you: one list of what waits for the person",
-  "about": "In ask mode one thread waits on a permission request; another ends with a question. The Needs you row counts 2; the list shows both under No project, oldest first. Return answers the request with its default (Allow once) and the keyboard moves to the question; a typed reply is sent with Return; the list is then empty and says so. A second answer to the same question is refused.",
+  "about": "In ask mode one thread waits on a permission request; another ends with a question. The Needs you row counts 2; the list shows both under No project, oldest first. Command-Return allows the request once (Return would only open its thread) and the keyboard moves to the question, with its ring; a typed reply is sent with Return; the list is then empty and says so. A second answer to the same question is refused.",
   "cli": [
     "fake"
   ],
@@ -221,14 +221,18 @@
           "role": "listitem",
           "label": "Run the tests"
         },
-        "ring": false
+        "ring": true
       },
       "soft": true,
-      "expect": "The oldest item (the request) has the keyboard"
+      "expect": "The oldest item (the request) has the keyboard, with its ring (a key acts on it)"
+    },
+    {
+      "do": "sleep",
+      "secs": 0.5
     },
     {
       "do": "key",
-      "key": "return"
+      "key": "cmd+return"
     },
     {
       "do": "wait",
@@ -239,7 +243,7 @@
         }
       },
       "within": 5,
-      "expect": "Return allows it once and it leaves the list"
+      "expect": "⌘↩ allows it once and it leaves the list"
     },
     {
       "do": "assert",
@@ -248,10 +252,10 @@
           "role": "listitem",
           "label": "Plan the trip"
         },
-        "ring": false
+        "ring": true
       },
       "soft": true,
-      "expect": "The keyboard moves to the next item"
+      "expect": "The keyboard moves to the next item, with its ring"
     },
     {
       "do": "key",

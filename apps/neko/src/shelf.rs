@@ -1,5 +1,5 @@
 //! Pin, settle and archive in the window (docs/knowledge/threads.md): the requests, the toasts with Undo that follow them, ⌘Z, the
-//! keys on a thread (⌘⇧P, ⌘⇧S), and moving between threads by number and by step (⌥1 to ⌥9, ⌘⌥↑ and ⌘⌥↓). The daemon decides and
+//! keys on a thread (⌘⇧P, ⌘⇧S), and moving between threads by number and by step (⌃1 to ⌃9, ⌘[ and ⌘], ⌘⌥↑ and ⌘⌥↓). The daemon decides and
 //! pushes the task whole; nothing here changes a thread in the window before the daemon has.
 
 use neko_protocol::{Request, Task, TaskId, ThreadStatus};
@@ -7,8 +7,8 @@ use neko_protocol::{Request, Task, TaskId, ThreadStatus};
 use crate::state::{Asked, App};
 use crate::ui::toast::ToastSpec;
 
-/// How long a toast with Undo stays: the spec's five seconds.
-pub(crate) const TOAST_SECONDS: f64 = 5.0;
+// A toast with Undo stays as long as the kit's own (8 seconds, paused while the pointer is over it or focus is inside): long enough to
+// be read out by a screen reader and reached with the keyboard.
 
 /// Which of the three the person asked for.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -51,7 +51,7 @@ impl App {
         let title = t.title.clone();
         self.shelf_request(id, Shelf::Pin, pinned);
         if !pinned {
-            self.toasts.push(ToastSpec::new("Unpinned").description(title).action("Undo", format!("repin:{}", id.0)).timeout(TOAST_SECONDS));
+            self.toasts.push(ToastSpec::new("Unpinned").description(title).action("Undo", format!("repin:{}", id.0)));
         }
     }
 
@@ -64,7 +64,7 @@ impl App {
         }
         self.shelf_request(id, Shelf::Settle, settled);
         if settled {
-            self.toasts.push(ToastSpec::new("Settled").description(title).action("Undo", format!("unsettle:{}:{}", id.0, u8::from(was_pinned))).timeout(TOAST_SECONDS));
+            self.toasts.push(ToastSpec::new("Settled").description(title).action("Undo", format!("unsettle:{}:{}", id.0, u8::from(was_pinned))));
         }
     }
 
@@ -77,7 +77,7 @@ impl App {
         }
         self.shelf_request(id, Shelf::Archive, archived);
         if archived {
-            self.toasts.push(ToastSpec::new("Archived").description(title).action("Undo", format!("unarchive:{}", id.0)).timeout(TOAST_SECONDS));
+            self.toasts.push(ToastSpec::new("Archived").description(title).action("Undo", format!("unarchive:{}", id.0)));
         }
     }
 
@@ -110,8 +110,8 @@ impl App {
 
     /// The daemon refused: said in a quiet toast, in its words.
     pub fn shelf_refused(&mut self, words: String) {
-        self.announce = Some((words.clone(), false));
-        self.toasts.push(ToastSpec::new(words).tone(crate::ui::base::Tone::Warning).timeout(TOAST_SECONDS));
+        self.say(words.clone(), false);
+        self.toasts.push(ToastSpec::new(words).tone(crate::ui::base::Tone::Warning));
     }
 
     /// The thread ⌘⇧P and ⌘⇧S act on: the one in view.
@@ -136,7 +136,7 @@ impl App {
         }
     }
 
-    /// ⌥1 to ⌥9: the nth thread of the sidebar, in the order it is drawn.
+    /// ⌃1 to ⌃9: the nth thread of the sidebar, in the order it is drawn.
     pub fn open_nth_thread(&mut self, n: usize) -> bool {
         let Some(id) = self.thread_order().get(n).cloned() else { return false };
         self.open_task_id(&id);

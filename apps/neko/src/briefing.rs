@@ -281,7 +281,7 @@ impl App {
 
     /// The daemon marked it read: the page says so, and the keyboard goes to the sidebar's row.
     pub fn caught_up(&mut self) {
-        self.announce = Some(("You're caught up.".to_owned(), false));
+        self.say("You're caught up.".to_owned(), false);
         if self.briefing_open {
             self.focus_next = Some("briefing".to_owned());
         }

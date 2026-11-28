@@ -1,7 +1,7 @@
 {
   "name": "new-thread-background",
-  "title": "New thread: ⌘Return starts a thread and keeps the screen open",
-  "about": "⌘Return starts the thread without opening it: the screen stays on \"What should we work on?\" with an empty box and one quiet line saying it started. A second ⌘Return does the same. Both threads run, and both are in the sidebar.",
+  "title": "New thread: ⌥⌘Return starts a thread and keeps the screen open",
+  "about": "⌥⌘Return starts the thread without opening it (⌘Return starts and opens it, as Return does): the screen stays on \"What should we work on?\" with an empty box and one quiet line saying it started. A second ⌥⌘Return does the same. Both threads run, and both are in the sidebar.",
   "cli": [
     "fake"
   ],
@@ -19,7 +19,7 @@
     },
     {
       "do": "key",
-      "key": "cmd+return"
+      "key": "alt+cmd+return"
     },
     {
       "do": "wait",
@@ -74,7 +74,7 @@
     },
     {
       "do": "key",
-      "key": "cmd+return"
+      "key": "alt+cmd+return"
     },
     {
       "do": "wait",

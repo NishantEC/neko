@@ -51,7 +51,8 @@ pub(crate) fn press_row(t: &Theme, key: String, label: String, h: f32) -> El {
 
 /// A small word-button in a row's right slot.
 fn slot_button(t: &Theme, key: String, words: &str, name: &str, v: ButtonVariant, f: impl Fn(&mut App) + 'static) -> El {
-    Button::<App>::new(key, words).variant(v).size(Size::Sm).on_press(f).build(t).label(name.to_owned())
+    // The name on the button itself (`controls.rs`), not on the hit area round it.
+    crate::controls::Control::<App>::new(key, words).name(name).variant(v).size(Size::Sm).on_press(f).build(t)
 }
 
 // ---- Overview -------------------------------------------------------------------------------------------------------------------------
@@ -71,7 +72,8 @@ fn needs(s: &App, t: &Theme, root: &TaskId) -> Option<El> {
             (None, _) => crate::needs_view::what(item),
         };
         let since = age(s, item.since_ms);
-        let mut line = press_row(t, key.clone(), format!("{words}, {since}"), t.control.md + 4.0);
+        // A list item, not a button: it holds its own answers (never buttons inside a button). A press or Return still opens it.
+        let mut line = press_row(t, key.clone(), format!("{words}, {since}"), t.control.md + 4.0).role("listitem");
         let target = item.subagent.as_ref().map(|_| item.task.clone());
         line = line.child(el().size(8.0, 8.0).radius(4.0).fill(t.c.warning.fg).a11y_hidden());
         line = line.child(text(words).font(t.ty.sm).color(t.ink()).truncate().grow(1.0).min_w(0.0).a11y_hidden());
@@ -82,9 +84,10 @@ fn needs(s: &App, t: &Theme, root: &TaskId) -> Option<El> {
         if let Need::Permission { permission } = &item.need {
             let (a, b) = (item.id.clone(), item.id.clone());
             let destructive = permission.destructive;
+            let [allow_name, _, deny_name] = crate::keyboard::answer_names(permission);
             acts = acts
-                .child(slot_button(t, format!("{key}-allow"), "Allow once", &format!("Allow once: {}", permission.title), if destructive { ButtonVariant::Destructive } else { ButtonVariant::Secondary }, move |s: &mut App| s.answer_need(&a, neko_protocol::Decision::AllowOnce)))
-                .child(slot_button(t, format!("{key}-deny"), "Deny", &format!("Deny: {}", permission.title), ButtonVariant::Ghost, move |s: &mut App| s.answer_need(&b, neko_protocol::Decision::Deny)));
+                .child(slot_button(t, format!("{key}-allow"), "Allow once", &allow_name, if destructive { ButtonVariant::Destructive } else { ButtonVariant::Secondary }, move |s: &mut App| s.answer_need(&a, neko_protocol::Decision::AllowOnce)))
+                .child(slot_button(t, format!("{key}-deny"), "Deny", &deny_name, ButtonVariant::Ghost, move |s: &mut App| s.answer_need(&b, neko_protocol::Decision::Deny)));
         }
         line = line.child(el().size(slot_w, t.control.md).child(said).child(acts));
         rows.push(line.on_press(move |s: &mut App| match &target {
@@ -125,7 +128,8 @@ fn kittens(s: &App, t: &Theme, root: &TaskId) -> Option<El> {
         let label = format!("{who}: {}, {word}, {}", k.title, age(s, k.created_ms));
         let live = k.is_live_subagent();
         let id = k.id.clone();
-        let mut line = press_row(t, key.clone(), label, t.control.lg + 8.0).grow(1.0).min_w(0.0);
+        // A list item, not a button: a live kitten's row holds its Stop (never a button inside a button). A press still opens it.
+        let mut line = press_row(t, key.clone(), label, t.control.lg + 8.0).role("listitem").grow(1.0).min_w(0.0);
         line = line.child(status_glyph(t, k.status, t.control.icon - 2.0));
         let first = row().w_full().gap(t.space.at(1.5)).center_y().child(text(who.clone()).font(weight(t.ty.sm, t.ty.semibold)).color(t.ink()).a11y_hidden()).child(text(k.title.clone()).font(t.ty.sm).color(t.ink_muted()).truncate().min_w(0.0).grow(1.0).a11y_hidden());
         let second = text(facts.join(" \u{b7} ")).font(t.ty.xs).color(t.ink_faint()).truncate().min_w(0.0).a11y_hidden();
@@ -353,7 +357,7 @@ fn kitten_body(s: &App, t: &Theme, kitten: &TaskId, layer: &mut Vec<El>) -> El {
     let mut buttons = row().w_full().gap(t.space.at(2.0)).center_y().flex_wrap();
     if live {
         let sid = id.clone();
-        buttons = buttons.child(Button::<App>::new("pane-kitten-stop", "Stop").variant(ButtonVariant::Secondary).size(Size::Sm).icon(&icons::STOP).on_press(move |s: &mut App| s.stop_task(&sid)).build(t).label(format!("Stop {who}")));
+        buttons = buttons.child(crate::controls::Control::<App>::new("pane-kitten-stop", "Stop").name(format!("Stop {who}")).variant(ButtonVariant::Secondary).size(Size::Sm).icon(&icons::STOP).on_press(move |s: &mut App| s.stop_task(&sid)).build(t));
     }
     let mid = id.clone();
     buttons = buttons.child(Button::<App>::new("pane-kitten-main", "Open in main view").variant(ButtonVariant::Ghost).size(Size::Sm).on_press(move |s: &mut App| s.open_kitten_main(&mid)).build(t));

@@ -351,11 +351,12 @@ fn schedule_fields(s: &App, t: &Theme, f: &RoundForm) -> El {
             let mut days = row().key("round-days").role("group").label("Days").gap(t.space.at(1.5)).flex_wrap();
             for d in neko_protocol::schedule::Weekday::ALL {
                 let on = f.days[d.index()];
-                let b = Button::new(format!("round-day-{}", d.index()), d.short()).variant(if on { ButtonVariant::Default } else { ButtonVariant::Secondary }).size(Size::Sm).on_press(move |s: &mut App| {
+                // A toggle named by the day, its state on the button itself (`controls.rs`), not on the hit area round it.
+                let b = crate::controls::Control::<App>::new(format!("round-day-{}", d.index()), d.short()).name(d.name()).toggle(on).variant(if on { ButtonVariant::Default } else { ButtonVariant::Secondary }).size(Size::Sm).on_press(move |s: &mut App| {
                     let f = s.form_mut();
                     f.days[d.index()] = !f.days[d.index()];
                 });
-                days = days.child(b.build(t).role("checkbox").label(d.name()).checked(on));
+                days = days.child(b.build(t));
             }
             col_ = col_.child(days).child(row().gap(t.space.at(2.0)).center_y().child(text("at").font(t.ty.base).color(t.ink_muted())).child(time(f)));
         }

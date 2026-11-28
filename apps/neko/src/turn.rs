@@ -110,10 +110,14 @@ fn mark(t: &Theme, st: ToolState) -> El {
 /// A tool call on the rail: the phrase, its time or its note, folding to its input and output.
 pub fn step(s: &App, t: &Theme, key: &str, p: &Part, workdir: &str) -> Option<El> {
     let PartBody::Tool { name, summary, input, output, state, exit, .. } = &p.body else { return None };
-    let label = crate::task_view::step_phrase(name, summary, input, output.as_deref(), *state == ToolState::Running, workdir, s.home.as_deref());
+    let running = *state == ToolState::Running;
+    let label = crate::task_view::step_phrase(name, summary, input, output.as_deref(), running, workdir, s.home.as_deref());
+    // Drawn cut to a line, named whole: assistive technology reads the full command or path, never one with "…" in its middle.
+    let whole = crate::task_view::step_phrase_whole(name, summary, input, output.as_deref(), running, workdir, s.home.as_deref());
     let open = s.is_open(key);
     let k = key.to_owned();
-    let mut line = FoldLine::<App>::new(key.to_owned(), label, open).lead(mark(t, *state)).truncate_middle(true).on_toggle(move |s: &mut App| s.flip(&k));
+    let words = text(label).font(t.ty.base).color(t.ink_muted()).min_w(0.0).shrink().truncate_middle();
+    let mut line = FoldLine::<App>::new(key.to_owned(), whole, open).words(words).lead(mark(t, *state)).truncate_middle(true).on_toggle(move |s: &mut App| s.flip(&k));
     match (state, exit) {
         (ToolState::Denied, _) => line = line.meta("Denied".to_owned()),
         (ToolState::Failed, _) => line = line.meta("Could not run".to_owned()),
@@ -183,10 +187,12 @@ pub fn live_line(t: &Theme, r: &Run, name: &str, thinking: bool, steps: usize) -
 }
 
 /// A permission request, led by a small amber mark: "The agent asks" (or "Kitten 1 asks"), what it wants to do and why, the exact
-/// command, and the three answers (two for what cannot be taken back). The same keys and words as rune-ui's
-/// Confirmation: Tab reaches each answer, Return or Space gives it, Escape anywhere denies; the destructive form has no Always and
-/// Return gives no answer. Answered, it is one quiet line in the third ink.
-pub fn request(t: &Theme, p: &Permission, name: &str) -> El {
+/// command, and the three answers (two for what cannot be taken back), each named by what it acts on ("Allow cargo test once").
+/// Keys (docs/knowledge/app-shell.md, "Keyboard"): ⌘↩ allows once and ⌘⌫ denies from anywhere in the thread (the caps on the
+/// buttons say so; a destructive request has no key that allows it). The card takes the keyboard when it appears unless words are
+/// being typed (`typing`: then its edge turns amber and the keyboard stays). On the card, Return presses nothing and Escape denies;
+/// on an answer, Return or Space gives it (not on a destructive one). Answered, it is one quiet line in the third ink.
+pub fn request(t: &Theme, p: &Permission, name: &str, typing: bool) -> El {
     let key = format!("perm-{}", p.id.0);
     if p.state != PermissionState::Pending {
         // rune-ui's `Confirmation::answered_marks(Marks::Neutral)` draws the same line with the mark at the icon's full size; a step's
@@ -214,15 +220,19 @@ pub fn request(t: &Theme, p: &Permission, name: &str) -> El {
     let destructive = p.destructive;
     let id = p.id.clone();
     let decide = Rc::new(move |s: &mut App, d: neko_protocol::Decision| s.decide(&id, d));
-    let answer = |suffix: &str, words: &str, v: ButtonVariant, d: neko_protocol::Decision| {
+    let [allow_name, always_name, deny_name] = crate::keyboard::answer_names(p);
+    let answer = |suffix: &str, words: &str, name: String, keys: Option<&str>, v: ButtonVariant, d: neko_protocol::Decision| {
         let f = decide.clone();
         let g = decide.clone();
-        let mut b = Button::<App>::new(format!("{key}-{suffix}"), words).variant(v).on_press(move |s: &mut App| f(s, d));
+        let mut c = crate::controls::Control::<App>::new(format!("{key}-{suffix}"), words).name(name).variant(v);
+        if let Some(k) = keys {
+            c = c.keys(k);
+        }
         // A request that cannot be undone: Allow and Deny at one weight (both secondary), the red in Allow's words.
         if destructive && d == neko_protocol::Decision::AllowOnce {
-            b = b.recipe(crate::view::red_words(t));
+            c = c.recipe(crate::view::red_words(t));
         }
-        let b = b.build(t);
+        let b = c.on_press(move |s: &mut App| f(s, d)).build(t);
         let mut holder = row();
         if !destructive {
             holder = holder.on_key(move |s: &mut App, k: &KeyEvent, _: &mut Tx| return_presses(k, || g(s, d)));
@@ -232,14 +242,16 @@ pub fn request(t: &Theme, p: &Permission, name: &str) -> El {
     let mut answers = row().key(format!("{key}-answers")).gap(t.space.at(2.0)).flex_wrap().child(answer(
         "allow",
         "Allow once",
+        allow_name,
+        (!destructive).then_some(crate::keyboard::ALLOW_KEYS),
         if destructive { ButtonVariant::Secondary } else { ButtonVariant::Default },
         neko_protocol::Decision::AllowOnce,
     ));
     // "Always" only where a rule can cover the step (not a destructive one, not a line Neko cannot see all of).
     if !destructive && !p.always.is_empty() {
-        answers = answers.child(answer("always", "Always allow", ButtonVariant::Secondary, neko_protocol::Decision::AlwaysAllow));
+        answers = answers.child(answer("always", "Always allow", always_name, None, ButtonVariant::Secondary, neko_protocol::Decision::AlwaysAllow));
     }
-    answers = answers.child(answer("deny", "Deny", if destructive { ButtonVariant::Secondary } else { ButtonVariant::Ghost }, neko_protocol::Decision::Deny));
+    answers = answers.child(answer("deny", "Deny", deny_name, Some(crate::keyboard::DENY_KEYS), if destructive { ButtonVariant::Secondary } else { ButtonVariant::Ghost }, neko_protocol::Decision::Deny));
     let asks = if destructive { format!("{name} asks to do something that cannot be undone") } else { format!("{name} asks") };
     // A small mark leads it: amber for what needs the person, red when what is asked cannot be taken back.
     let mark_ink = if destructive { t.c.danger.fg } else { t.c.warning.fg };
@@ -269,17 +281,34 @@ pub fn request(t: &Theme, p: &Permission, name: &str) -> El {
         detail = detail.child(text(format!("Always allow covers {} in this thread, nothing wider.", p.always)).key(format!("{key}-scope")).font(t.ty.sm).color(t.ink_faint()).wrap().min_w(0.0));
     }
     body = body.child(detail.child(answers));
-    let how = if destructive || p.always.is_empty() { "Allow once or deny. Escape denies." } else { "Allow once, always allow, or deny. Escape denies." };
+    let how = if destructive {
+        "It cannot be undone: press Allow once to allow it. Command Delete or Escape denies."
+    } else {
+        "Command Return allows once, Command Delete denies; Escape here denies too."
+    };
     let edge = if destructive { t.c.danger.solid } else { t.c.warning.solid };
-    let card = col().key(key).role("alertdialog").label(format!("Permission: {}", p.title)).description(how).w_full().padding(t.space.at(4.0)).radius(t.radius.xl + 4.0).round_as(t);
+    let card = col()
+        .key(key)
+        .role("alertdialog")
+        .label(format!("{name} asks to {}", crate::keyboard::asks_to(p)))
+        .description(how)
+        // The keyboard comes here when the request appears (unless words are being typed): a stop where Return presses nothing.
+        .focusable(true)
+        .w_full()
+        .padding(t.space.at(4.0))
+        .radius(t.radius.xl + 4.0)
+        .round_as(t);
+    // While words are typed in the composer the card does not take the keyboard: its edge says it waits, in full amber.
+    let (width, alpha) = if typing { (2.0, 1.0) } else { (1.0, if t.dark { 0.45 } else { 0.4 }) };
     let f = decide.clone();
-    settling(raised(t, card).border(1.0, edge.alpha(if t.dark { 0.45 } else { 0.4 })).child(body)).on_key(move |s: &mut App, k: &KeyEvent, _: &mut Tx| match k.key {
-        Key::Escape => {
+    settling(raised(t, card).border(width, edge.alpha(alpha)).child(body)).on_key(move |s: &mut App, k: &KeyEvent, _: &mut Tx| match k.key {
+        // Escape denies only here, on the card or its answers; anywhere else it never answers a request.
+        Key::Escape if !(k.mods.cmd || k.mods.alt || k.mods.ctrl || k.mods.shift) => {
             f(s, neko_protocol::Decision::Deny);
             true
         }
-        // The destructive form keeps Return from reaching any default button: only a deliberate press answers it.
-        Key::Enter => destructive,
+        // Return on the card itself presses nothing (an answer with the keyboard took its own Return already): no default.
+        Key::Enter if !k.mods.cmd => true,
         _ => false,
     })
 }

@@ -187,7 +187,7 @@ fn a_toast_says_what_happened_with_an_undo_and_is_read_out_politely() {
 }
 
 #[test]
-fn a_toast_goes_by_itself_after_five_seconds_and_holds_while_the_pointer_is_over_it() {
+fn a_toast_goes_by_itself_after_the_kits_eight_seconds_and_holds_while_the_pointer_is_over_it() {
     let mut rt = runtime((1200.0, 800.0), false, scene("workspaces"));
     rt.update(|s, _| s.settle_thread(&neko_protocol::TaskId("task_none".into()), true));
     assert!(rt.state.toasts.is_empty(), "no such thread, no toast");
@@ -195,12 +195,12 @@ fn a_toast_goes_by_itself_after_five_seconds_and_holds_while_the_pointer_is_over
     rt.update(move |s, _| {
         s.pin_thread(&id, false);
     });
-    for t in [0.1, 1.0, 3.0] {
+    for t in [0.1, 1.0, 3.0, 3.0] {
         rt.frame(t);
     }
-    assert_eq!(rt.state.toasts.len(), 1, "still there inside five seconds");
+    assert_eq!(rt.state.toasts.len(), 1, "still there after seven seconds (time to hear it read and reach Undo)");
     rt.frame(2.0);
-    assert!(rt.state.toasts.is_empty(), "gone after five");
+    assert!(rt.state.toasts.is_empty(), "gone after eight");
 }
 
 #[test]
@@ -252,14 +252,21 @@ fn the_keys_work_with_a_row_clicked_and_with_the_composer_focused() {
 }
 
 #[test]
-fn alt_digits_and_cmd_alt_arrows_move_between_threads_in_the_order_they_are_drawn() {
+fn control_digits_brackets_and_cmd_alt_arrows_move_between_threads_in_the_order_they_are_drawn() {
     let mut rt = runtime((1200.0, 800.0), false, scene("threads-settled"));
     let order = rt.state.thread_order();
     let pinned: Vec<_> = ["Answer the question about the retry limit", "Find out why the nightly build", "Write the pricing page"].iter().map(|w| id_of(&rt, w)).collect();
     assert_eq!(order[..3], pinned[..], "Pinned first");
     assert!(!order.contains(&id_of(&rt, "Move the blog to the new layout")), "a shut fold's threads are not in the order");
-    // ⌥2 opens the second.
+    // ⌃2 opens the second (⌥2 types a character on a Mac: it opens nothing).
     press(&mut rt, Key::Text("2".into()), Mods { alt: true, ..Mods::default() });
+    assert_eq!(rt.state.open, None, "⌥2 is not a thread key");
+    press(&mut rt, Key::Text("2".into()), Mods { ctrl: true, ..Mods::default() });
+    assert_eq!(rt.state.open.as_ref(), Some(&order[1]));
+    // ⌘] and ⌘[ step too (Thread ▸ Next and Previous Thread).
+    press(&mut rt, Key::Command(']'), Mods { cmd: true, ..Mods::default() });
+    assert_eq!(rt.state.open.as_ref(), Some(&order[2]));
+    press(&mut rt, Key::Command('['), Mods { cmd: true, ..Mods::default() });
     assert_eq!(rt.state.open.as_ref(), Some(&order[1]));
     // ⌘⌥↓ and ⌘⌥↑ step, wrapping.
     press(&mut rt, Key::Down, Mods { cmd: true, alt: true, ..Mods::default() });
@@ -271,7 +278,7 @@ fn alt_digits_and_cmd_alt_arrows_move_between_threads_in_the_order_they_are_draw
     assert_eq!(rt.state.open.as_ref(), order.last());
     // A number past the end does nothing.
     let was = rt.state.open.clone();
-    press(&mut rt, Key::Text("9".into()), Mods { alt: true, ..Mods::default() });
+    press(&mut rt, Key::Text("9".into()), Mods { ctrl: true, ..Mods::default() });
     assert!(rt.state.open == was || order.len() >= 9);
 }
 

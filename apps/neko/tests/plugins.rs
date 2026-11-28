@@ -268,14 +268,22 @@ fn the_approval_card_shows_exactly_what_will_run_and_has_no_default_answer() {
     assert!(has_key(&rt, &format!("{key}-approve")) && has_key(&rt, &format!("{key}-decline")) && has_key(&rt, &format!("{key}-open")));
     assert_eq!(el(&rt, &format!("{key}-open")).label.as_deref().unwrap_or(""), "Open in Settings");
     assert!(!has_key(&rt, &format!("{key}-allow")) && !has_key(&rt, &format!("{key}-always")));
-    // Return on the card answers nothing; Return on Approve does not approve either (Space does, as on a destructive request).
+    // Return on Approve does not approve (Space does, as on a destructive request); ⌘↩ approves nothing either.
     tx_focus(&mut rt, &key);
-    press(&mut rt, Key::Enter, Mods::default());
-    assert!(rt.state.needs_open && rt.state.visible_needs().len() == 3, "Return on the card answers nothing");
     click_focus(&mut rt, &format!("{key}-approve"));
     press(&mut rt, Key::Enter, Mods::default());
     assert_eq!(rt.state.visible_needs().len(), 3, "Return does not approve");
-    // Open in Settings goes to Settings ▸ Plugins with the keyboard on that plugin's Approve.
+    tx_focus(&mut rt, &key);
+    std::thread::sleep(std::time::Duration::from_millis(450));
+    press(&mut rt, Key::Enter, Mods { cmd: true, ..Mods::default() });
+    assert!(rt.state.needs_open && rt.state.visible_needs().len() == 3, "⌘↩ approves no plugin");
+    // Return on the card opens it, as on every item, and answers nothing: Settings ▸ Plugins, the keyboard on its Approve.
+    press(&mut rt, Key::Enter, Mods::default());
+    assert!(rt.state.settings_open && rt.state.settings_page == neko_app::plugins::SETTINGS_PAGE && !rt.state.needs_open, "Return opens it in Settings");
+    assert_eq!(rt.state.visible_needs().len(), 3, "Return on the card answers nothing");
+    assert_eq!(focus(&rt), Some(format!("plugin-{}-approve", item.id.trim_start_matches("plugin:"))));
+    // Open in Settings does the same.
+    let mut rt = runtime((1200.0, 800.0), false, scene("needs-you-plugin"));
     click(&mut rt, &format!("{key}-open"));
     assert!(rt.state.settings_open && rt.state.settings_page == neko_app::plugins::SETTINGS_PAGE && !rt.state.needs_open);
     assert_eq!(focus(&rt), Some(format!("plugin-{}-approve", item.id.trim_start_matches("plugin:"))));

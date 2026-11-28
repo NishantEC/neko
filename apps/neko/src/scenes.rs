@@ -34,6 +34,8 @@ pub const SCENES: &[Scene] = &[
     ("task-stopping", |s| { task_stopping(s); finish(s) }),
     ("task-needs-you", |s| { task_needs_you(s); finish(s) }),
     ("task-needs-you-destructive", |s| { task_needs_you_destructive(s); finish(s) }),
+    ("task-needs-you-typing", |s| { task_needs_you(s); typing_over_request(s); finish(s) }),
+    ("stop-kittens", |s| { subagents::pane_kittens(s); stop_kittens(s); finish(s) }),
     ("task-done", |s| { task_done(s); finish(s) }),
     ("task-done-open", |s| { task_done_open(s); finish(s) }),
     ("task-follow-up", |s| { task_follow_up(s); finish(s) }),
@@ -416,7 +418,7 @@ fn new_thread_adding(s: &mut App) {
     s.begin_adding("/Users/example/Projects/acme-web");
 }
 
-/// After ⌘Return: the thread is in the sidebar, the box is empty and ready, and one quiet line says it started.
+/// After ⌥⌘Return: the thread is in the sidebar, the box is empty and ready, and one quiet line says it started.
 fn new_thread_started(s: &mut App) {
     new_thread_folder(s);
     s.draft = TextEdit::default();
@@ -1104,6 +1106,24 @@ fn task_needs_you(s: &mut App) {
     sc.ask("Run a command", "Commands can change anything on this Mac.", "cargo test --package acme-app labels", false, PermissionState::Pending);
     let r = run("run_1", task, RunStatus::Running, start(s), 0);
     open_with(s, TaskStatus::NeedsYou, vec![r], vec![sc]);
+}
+
+/// A request arrived while words were being typed: the keyboard and the draft stay in the composer, and the card's edge is amber.
+fn typing_over_request(s: &mut App) {
+    let pending = s.pending_request();
+    let draft = s.reply_mut();
+    *draft = rune::TextEdit::new("Also check the help pages");
+    draft.focused = true;
+    // The window has seen this request already: it does not move the keyboard (`lib.rs`, `poll`).
+    s.request_seen = pending;
+}
+
+/// Thread ▸ Stop on a thread whose kittens are at work: it asks first.
+fn stop_kittens(s: &mut App) {
+    if let Some(task) = s.open.clone() {
+        let kittens = s.live_kittens_under(&task).max(1);
+        s.confirm = Some(crate::state::Confirm::StopWithKittens { task, kittens });
+    }
 }
 
 fn task_needs_you_destructive(s: &mut App) {

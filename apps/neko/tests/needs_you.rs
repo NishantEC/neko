@@ -51,17 +51,99 @@ fn command_2_opens_the_list_with_the_keyboard_on_its_oldest_item_and_the_arrows_
     let mut rt = runtime((1200.0, 800.0), false, scene("needs-you"));
     press(&mut rt, Key::Enter, Mods::default());
     assert_eq!(rt.state.open.as_ref(), Some(&rt.state.needs[0].task), "Return on a failure opens its thread");
-    // A destructive request has no default: Return answers nothing.
+    // A destructive request: Return opens its thread as on any request, and answers nothing; neither does ⌘↩.
     let mut rt = runtime((1200.0, 800.0), false, scene("needs-you"));
     let last = ids.last().unwrap().clone();
     for _ in 0..ids.len() {
         press(&mut rt, Key::Down, Mods::default());
     }
     assert_eq!(focus(&rt), Some(need_key(&last)), "the list stops at its end");
-    press(&mut rt, Key::Enter, Mods::default());
-    assert!(rt.state.needs_open && rt.state.visible_needs().len() == ids.len(), "nothing answered, nothing opened");
+    std::thread::sleep(std::time::Duration::from_millis(450));
+    press(&mut rt, Key::Enter, Mods { cmd: true, ..Mods::default() });
+    assert!(rt.state.answers.is_empty() && rt.state.needs_open, "no key allows what cannot be undone");
     press(&mut rt, Key::Escape, Mods::default());
     assert!(!rt.state.needs_open, "Escape goes back");
+    let mut rt = runtime((1200.0, 800.0), false, scene("needs-you"));
+    for _ in 0..ids.len() {
+        press(&mut rt, Key::Down, Mods::default());
+    }
+    press(&mut rt, Key::Enter, Mods::default());
+    let task = rt.state.needs.iter().find(|i| i.id == last).unwrap().task.clone();
+    assert_eq!(rt.state.open.as_ref(), Some(&task), "Return opens the destructive request's thread");
+    assert!(rt.state.answers.is_empty(), "nothing answered");
+}
+
+/// The needs-you scene with a second, ordinary request right after its first one (so one request's answer hands the keyboard to
+/// another), the list open, and the keyboard on the first request.
+fn two_requests() -> (Runtime<App>, String, String) {
+    let mut rt = runtime((1200.0, 800.0), false, scene("needs-you"));
+    rt.update(|s, _| {
+        let at = s.needs.iter().position(|i| matches!(&i.need, Need::Permission { permission } if !permission.destructive)).expect("an ordinary request");
+        let mut next = s.needs[at].clone();
+        next.id = format!("{}-2", next.id);
+        if let Need::Permission { permission } = &mut next.need {
+            permission.id = neko_protocol::PermissionId(format!("{}-2", permission.id.0));
+            permission.detail = "npm run lint".into();
+        }
+        s.needs.insert(at + 1, next);
+    });
+    settle(&mut rt);
+    let ids: Vec<String> = rt.state.visible_needs().iter().map(|i| i.id.clone()).collect();
+    let at = rt.state.visible_needs().iter().position(|i| matches!(&i.need, Need::Permission { permission } if !permission.destructive)).unwrap();
+    while focus(&rt) != Some(need_key(&ids[at])) {
+        press(&mut rt, Key::Down, Mods::default());
+    }
+    (rt, ids[at].clone(), ids[at + 1].clone())
+}
+
+fn perm_of(rt: &Runtime<App>, item: &str) -> neko_protocol::PermissionId {
+    rt.state.needs.iter().find(|i| i.id == item).and_then(|i| if let Need::Permission { permission } = &i.need { Some(permission.id.clone()) } else { None }).unwrap()
+}
+
+fn cmd_return(rt: &mut Runtime<App>) {
+    press(rt, Key::Enter, Mods { cmd: true, ..Mods::default() });
+}
+
+#[test]
+fn return_on_a_request_opens_its_thread_and_never_approves_it() {
+    let (mut rt, first, _) = two_requests();
+    assert!(el(&rt, &need_key(&first)).is_some_and(|e| e.focus_visible), "the item a key would act on shows its ring");
+    let task = rt.state.needs.iter().find(|i| i.id == first).unwrap().task.clone();
+    press(&mut rt, Key::Enter, Mods::default());
+    assert_eq!(rt.state.open.as_ref(), Some(&task), "Return opens its thread");
+    assert!(rt.state.answers.is_empty(), "and leaves the request pending");
+}
+
+#[test]
+fn command_return_allows_once_and_a_doubled_one_does_not_reach_the_next_request() {
+    let (mut rt, first, second) = two_requests();
+    // Pressed at once after the keyboard arrived: ignored (a doubled key from the item before).
+    cmd_return(&mut rt);
+    assert!(rt.state.answers.is_empty(), "within 400 ms of the keyboard arriving nothing is approved");
+    std::thread::sleep(std::time::Duration::from_millis(450));
+    cmd_return(&mut rt);
+    assert_eq!(rt.state.answers, [(perm_of(&rt, &first), neko_protocol::Decision::AllowOnce)], "⌘↩ allows it once");
+    // The answer hides it and the next request takes the keyboard (as the daemon's acknowledgement does); the second ⌘↩ of a
+    // double press lands within 400 ms and does nothing.
+    rt.update(|s, _| s.answered(&first));
+    settle(&mut rt);
+    assert_eq!(focus(&rt), Some(need_key(&second)));
+    cmd_return(&mut rt);
+    assert_eq!(rt.state.answers.len(), 1, "the next request is not approved unread");
+}
+
+#[test]
+fn a_request_item_is_named_by_who_asks_to_run_what_and_where() {
+    let (rt, first, second) = two_requests();
+    let all = nodes(&rt.accessibility_json());
+    for (item, command) in [(&first, None), (&second, Some("npm run lint"))] {
+        let it = rt.state.needs.iter().find(|i| &i.id == item).unwrap();
+        let Need::Permission { permission } = &it.need else { unreachable!() };
+        let row = all.iter().map(|(_, n)| n).find(|n| str_of(n, "key") == need_key(item)).unwrap();
+        let name = str_of(row, "name");
+        assert!(name.contains(command.unwrap_or(permission.detail.as_str())), "the command is in the name: {name}");
+        assert!(name.starts_with("The agent asks to run ") && name.ends_with(&format!(" in {}", it.title)), "{name}");
+    }
 }
 
 #[test]
@@ -73,7 +155,7 @@ fn the_list_is_grouped_one_column_and_says_how_long_each_item_waited() {
     let rows: Vec<&serde_json::Value> = all.iter().map(|(_, n)| n).filter(|n| str_of(n, "key").starts_with("need-") && n.get("position").is_some()).collect();
     assert_eq!(rows.len(), 5, "every item is a row with its place");
     assert!(str_of(rows[0], "description").contains("No project, waiting 3 days"), "{}", rows[0]);
-    assert!(str_of(rows[3], "name").starts_with("The agent asks: Answer the question about the retry limit"), "led by a mark, saying who asks: {}", rows[3]);
+    assert!(str_of(rows[3], "name").starts_with("The agent asks to run cargo test --package acme-api retry in Answer the question about the retry limit"), "led by a mark, saying who asks to run what, where: {}", rows[3]);
     // The destructive request keeps no default and no Always allow.
     let hero = need_key(&rt.state.needs[4].id);
     assert!(el(&rt, &format!("{hero}-allow")).is_some() && el(&rt, &format!("{hero}-always")).is_none());

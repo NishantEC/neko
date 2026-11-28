@@ -4,6 +4,8 @@
 //! * File: **New Thread ⌘N**, **Search… ⌘K**, **Close Window ⌘W**
 //! * Edit: Undo ⌘Z, Redo ⇧⌘Z, Cut, Copy, Paste, Select All, then AppKit's Start Dictation and Emoji & Symbols ⌃⌘Space
 //! * View: **Home ⌘1**, **Needs You ⌘2**, **Rounds ⌘3**, **Briefing ⌘4**, **Hide Sidebar / Show Sidebar ⌃⌘S**, **Enter / Exit Full Screen ⌃⌘F**
+//! * Thread: **Stop ⌘.**, **Pin ⇧⌘P**, **Settle ⇧⌘S**, **Archive ⌃⌘A**, **Mark as Unread ⇧⌘U**, **Previous Thread ⌘[**, **Next Thread ⌘]**
+//!   (the thread in view; a thread's row has the same items on a right-click and under its ⋯)
 //! * Window: Minimize ⌘M, Zoom, Bring All to Front, the window list
 //! * Help: **Neko Help** (the public README), registered as the help menu so macOS adds its search field
 //!
@@ -53,6 +55,32 @@ pub const NATIVE: [(&str, &str, Option<&str>); 16] = [
     ("Window", "Bring All to Front", None),
 ];
 
+/// The chords the window reads in `lib.rs` that no menu item shows, listed so a test proves none takes a menu's or the system's.
+/// (⌘↩ and ⌘⌫ are not here: they answer a waiting request, send, or edit text, by where the keyboard is, as in any Mac app.)
+pub const WINDOW_KEYS: [(&str, &str); 21] = [
+    ("ctrl+1", "thread 1"),
+    ("ctrl+2", "thread 2"),
+    ("ctrl+3", "thread 3"),
+    ("ctrl+4", "thread 4"),
+    ("ctrl+5", "thread 5"),
+    ("ctrl+6", "thread 6"),
+    ("ctrl+7", "thread 7"),
+    ("ctrl+8", "thread 8"),
+    ("ctrl+9", "thread 9"),
+    ("alt+cmd+up", "the thread before"),
+    ("alt+cmd+down", "the thread after"),
+    ("cmd+d", "the Changes tab"),
+    ("alt+cmd+1", "pane tab 1"),
+    ("alt+cmd+2", "pane tab 2"),
+    ("alt+cmd+3", "pane tab 3"),
+    ("alt+cmd+4", "pane tab 4"),
+    ("alt+cmd+5", "pane tab 5"),
+    ("alt+cmd+6", "pane tab 6"),
+    ("alt+cmd+7", "pane tab 7"),
+    ("alt+cmd+8", "pane tab 8"),
+    ("alt+cmd+9", "pane tab 9"),
+];
+
 fn item(id: &'static str, title: &'static str, menu: Option<&'static str>, key: Option<&'static str>) -> Item {
     Item { id, title, menu, key, keys_first: true, separator: false }
 }
@@ -76,6 +104,16 @@ pub fn model(sidebar: bool, pane: bool, full_screen: bool) -> Vec<Item> {
         item("neko-pane", if pane { "Hide Pane" } else { "Show Pane" }, Some("View"), Some("alt+cmd+b")),
         item("neko-changes", "Changes", Some("View"), Some("shift+cmd+g")),
         Item { keys_first: false, ..item("neko-full-screen", if full_screen { "Exit Full Screen" } else { "Enter Full Screen" }, Some("View"), Some("ctrl+cmd+f")) },
+        // Stop is ⌘., as in Terminal and Xcode: Escape never stops a run from here (docs/knowledge/app-shell.md, "Keyboard").
+        item("neko-stop", "Stop", Some("Thread"), Some("cmd+.")),
+        Item { separator: true, ..item("neko-thread-sep", "", Some("Thread"), None) },
+        item("neko-pin", "Pin", Some("Thread"), Some("shift+cmd+p")),
+        item("neko-settle", "Settle", Some("Thread"), Some("shift+cmd+s")),
+        item("neko-archive", "Archive", Some("Thread"), Some("ctrl+cmd+a")),
+        item("neko-unread", "Mark as Unread", Some("Thread"), Some("shift+cmd+u")),
+        Item { separator: true, ..item("neko-thread-sep-2", "", Some("Thread"), None) },
+        item("neko-previous", "Previous Thread", Some("Thread"), Some("cmd+[")),
+        item("neko-next", "Next Thread", Some("Thread"), Some("cmd+]")),
         Item { keys_first: false, ..item("neko-help", "Neko Help", Some("Help"), None) },
     ]
 }
@@ -122,6 +160,40 @@ fn action(id: &str) -> fn(&mut App, &mut Tx) {
             tx.instant();
         },
         "neko-full-screen" => |_, tx| tx.toggle_full_screen(),
+        "neko-stop" => |s, tx| {
+            s.ask_stop();
+            tx.instant();
+        },
+        "neko-pin" => |s, _| {
+            if let Some(id) = s.thread_in_view() {
+                s.toggle_pin(&id);
+            }
+        },
+        "neko-settle" => |s, _| {
+            if let Some(id) = s.thread_in_view() {
+                s.toggle_settle(&id);
+            }
+        },
+        "neko-archive" => |s, _| {
+            if let Some(id) = s.thread_in_view() {
+                s.toggle_archive(&id);
+            }
+        },
+        "neko-unread" => |s, _| {
+            if let Some(id) = s.thread_in_view() {
+                s.toggle_unread(&id);
+            }
+        },
+        "neko-previous" => |s, tx| {
+            if s.step_thread(-1) {
+                tx.instant();
+            }
+        },
+        "neko-next" => |s, tx| {
+            if s.step_thread(1) {
+                tx.instant();
+            }
+        },
         "neko-help" => |_, tx| {
             let _ = tx.open_url_then(HELP_URL, |_: &mut App, _, _| {});
         },
@@ -247,24 +319,42 @@ mod tests {
         let lines: Vec<String> = model(true, false, false).iter().filter(|i| !i.separator).map(|i| format!("{} / {} / {}", i.menu.unwrap_or("Neko"), i.title, i.key.unwrap_or("-"))).collect();
         assert_eq!(
             lines,
-            ["Neko / About Neko / -", "Neko / Settings… / cmd+,", "File / New Thread / cmd+n", "File / Search… / cmd+k", "File / Close Window / cmd+w", "View / Home / cmd+1", "View / Needs You / cmd+2", "View / Rounds / cmd+3", "View / Briefing / cmd+4", "View / Hide Sidebar / ctrl+cmd+s", "View / Show Pane / alt+cmd+b", "View / Changes / shift+cmd+g", "View / Enter Full Screen / ctrl+cmd+f", "Help / Neko Help / -"]
+            ["Neko / About Neko / -", "Neko / Settings… / cmd+,", "File / New Thread / cmd+n", "File / Search… / cmd+k", "File / Close Window / cmd+w", "View / Home / cmd+1", "View / Needs You / cmd+2", "View / Rounds / cmd+3", "View / Briefing / cmd+4", "View / Hide Sidebar / ctrl+cmd+s", "View / Show Pane / alt+cmd+b", "View / Changes / shift+cmd+g", "View / Enter Full Screen / ctrl+cmd+f", "Thread / Stop / cmd+.", "Thread / Pin / shift+cmd+p", "Thread / Settle / shift+cmd+s", "Thread / Archive / ctrl+cmd+a", "Thread / Mark as Unread / shift+cmd+u", "Thread / Previous Thread / cmd+[", "Thread / Next Thread / cmd+]", "Help / Neko Help / -"]
         );
         let folded = model(false, true, true);
         assert!(folded.iter().any(|i| i.title == "Show Sidebar") && folded.iter().any(|i| i.title == "Hide Pane") && folded.iter().any(|i| i.title == "Exit Full Screen"), "titles follow the window");
     }
 
-    #[test]
-    fn no_two_items_share_a_key_neither_neko_s_nor_the_system_s() {
+    /// The first chord two of these share, by what each is called.
+    fn duplicate(all: impl IntoIterator<Item = (&'static str, String)>) -> Option<String> {
         let mut seen: Vec<(Shortcut, String)> = Vec::new();
-        let native = NATIVE.iter().filter_map(|(menu, title, key)| key.map(|k| (k, format!("{menu} ▸ {title}"))));
-        let ours = model(true, false, false).into_iter().filter_map(|i| i.key.map(|k| (k, format!("{:?} ▸ {}", i.menu, i.title))));
-        for (key, name) in native.chain(ours) {
+        for (key, name) in all {
             let parsed = key.parse::<Shortcut>().unwrap_or_else(|_| panic!("{key} parses"));
             if let Some((_, other)) = seen.iter().find(|(k, _)| *k == parsed) {
-                panic!("{name} and {other} both take {key}");
+                return Some(format!("{name} and {other} both take {key}"));
             }
             seen.push((parsed, name));
         }
+        None
+    }
+
+    /// Every chord in the menu bar and every chord the window reads by itself.
+    fn every_chord(model: Vec<Item>) -> Vec<(&'static str, String)> {
+        let native = NATIVE.iter().filter_map(|(menu, title, key)| key.map(|k| (k, format!("{menu} ▸ {title}"))));
+        let ours = model.into_iter().filter_map(|i| i.key.map(|k| (k, format!("{:?} ▸ {}", i.menu, i.title))));
+        let window = WINDOW_KEYS.iter().map(|(k, what)| (*k, (*what).to_owned()));
+        native.chain(ours).chain(window).collect()
+    }
+
+    #[test]
+    fn no_two_items_share_a_key_neither_neko_s_nor_the_system_s() {
+        if let Some(clash) = duplicate(every_chord(model(true, false, false))) {
+            panic!("{clash}");
+        }
+        // The check itself catches a chord bound twice: ⌘⇧G once more.
+        let mut twice = model(true, false, false);
+        twice.push(item("neko-changes-again", "Changes again", Some("View"), Some("shift+cmd+g")));
+        assert!(duplicate(every_chord(twice)).is_some_and(|c| c.contains("shift+cmd+g")), "a chord bound twice fails");
     }
 
     #[test]

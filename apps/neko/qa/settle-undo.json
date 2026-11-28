@@ -1,7 +1,7 @@
 {
   "name": "settle-undo",
   "title": "Settle puts a thread in its group's Settled fold with an Undo toast; Undo and the toast's timing; settling again by key",
-  "about": "Two finished threads in No project. The open one is settled with ⌘⇧S: a toast says so with Undo (a polite status), the thread leaves the list and the group ends in a closed Settled fold that says 1 thread, and the thread stays open. ⌘Z takes it back: the fold is gone and the thread is back in its place, above the older one. Settled again, the toast goes by itself after five seconds and the fold stays; pressing the fold opens it in place; ⌘⇧S on the settled thread brings it back with no toast.",
+  "about": "Two finished threads in No project. The open one is settled with ⌘⇧S: a toast says so with Undo (a polite status), the thread leaves the list and the group ends in a closed Settled fold that says 1 thread, and the thread stays open. ⌘Z takes it back: the fold is gone and the thread is back in its place, above the older one. Settled again, the toast goes by itself after the kit's 8 seconds and the fold stays; pressing the fold opens it in place; ⌘⇧S on the settled thread brings it back with no toast.",
   "cli": [
     "fake"
   ],
@@ -241,7 +241,7 @@
         }
       },
       "within": 12,
-      "expect": "The toast goes by itself after about five seconds"
+      "expect": "The toast goes by itself after about eight seconds"
     },
     {
       "do": "assert",

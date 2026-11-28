@@ -3,7 +3,7 @@
 //! the Briefing's line. No greeting, no house, no list of what is going on: the sidebar holds those.
 //!
 //! The question sits a little above the middle of the content, so the eye lands on it. The composer is four lines high at rest and
-//! grows to twelve. Return starts the thread and opens it; ⌘Return starts it and leaves this screen open with an empty box.
+//! grows to twelve. Return (or ⌘Return) starts the thread and opens it; ⌥⌘Return starts it and leaves this screen open with an empty box.
 
 use rune::{El, KeyEvent, Tx, col, el, row, text};
 use rune_ui_style::weight;
@@ -118,8 +118,8 @@ fn branch_chip(s: &App, t: &Theme, layer: &mut Vec<El>) -> Option<El> {
     Some(row().key("branch").center_y().child(menu_named(menu, t, layer, "Branches", s.new_thread.branch_open)))
 }
 
-/// The composer: four lines high at rest, twelve at most. ⌘Return is caught before the field sees it, so the field's own Return
-/// (start the thread and open it) is unchanged.
+/// The composer: four lines high at rest, twelve at most. ⌘Return starts the thread now, as Return does (⌘Return means "send now"
+/// everywhere); ⌥⌘Return starts it without opening it, caught before the field sees it.
 fn composer(s: &App, t: &Theme) -> El {
     let busy = s.creating.is_some() || s.new_thread.held.is_some();
     let field = PromptInput::new("composer", &s.draft, |s: &mut App| &mut s.draft)
@@ -130,8 +130,12 @@ fn composer(s: &App, t: &Theme) -> El {
         .on_submit(|s: &mut App| s.submit())
         .build(t);
     col().key("composer-block").w_full().on_key_preview(|s: &mut App, k: &KeyEvent, _: &mut Tx| {
-        if k.key == rune::Key::Enter && k.mods.cmd && !(k.mods.shift || k.mods.alt || k.mods.ctrl) {
-            s.submit_in_background();
+        if k.key == rune::Key::Enter && k.mods.cmd && !(k.mods.shift || k.mods.ctrl) {
+            if k.mods.alt {
+                s.submit_in_background();
+            } else {
+                s.submit();
+            }
             return true;
         }
         false

@@ -3,17 +3,20 @@
 //! It draws what the daemon says and sends what the person asks; it keeps no records of its own beyond where its window was.
 
 pub mod about;
+pub mod announce;
 pub mod briefing;
 pub mod briefing_view;
 pub mod cattain;
 pub mod cattain_view;
 pub mod clock;
 pub mod composer;
+pub mod controls;
 pub mod crew_view;
 pub mod deeplink;
 pub mod dock;
 pub mod faces;
 pub mod icons;
+pub mod keyboard;
 pub mod link;
 pub mod menu;
 pub mod needs_view;
@@ -153,6 +156,75 @@ fn chord(ev: &KeyEvent, tx: &Tx, ch: char, code: rune::PhysicalKeyCode) -> bool 
     ev.is_command(ch) || tx.physical_key() == Some(code)
 }
 
+/// The digit 1 to 9 a key is: by where it sits (whatever the layout and the modifiers make it type) or, from a script, by its text.
+fn digit(ev: &KeyEvent, tx: &Tx) -> Option<usize> {
+    const DIGITS: [rune::PhysicalKeyCode; 9] = [
+        rune::PhysicalKeyCode::Digit1,
+        rune::PhysicalKeyCode::Digit2,
+        rune::PhysicalKeyCode::Digit3,
+        rune::PhysicalKeyCode::Digit4,
+        rune::PhysicalKeyCode::Digit5,
+        rune::PhysicalKeyCode::Digit6,
+        rune::PhysicalKeyCode::Digit7,
+        rune::PhysicalKeyCode::Digit8,
+        rune::PhysicalKeyCode::Digit9,
+    ];
+    let typed = match &ev.key {
+        Key::Text(t) => t.parse::<usize>().ok().filter(|n| (1..=9).contains(n)).map(|n| n - 1),
+        _ => None,
+    };
+    DIGITS.iter().position(|code| tx.physical_key() == Some(*code)).or(typed)
+}
+
+/// The keys that act from anywhere, a field with the keyboard included. The window's preview (`view.rs`) runs them before a focused
+/// field types anything, and [`on_key`] runs them when nothing has focus (a preview runs only along the focus).
+///
+/// * ⌃1 … ⌃9 open the nth thread of the sidebar (⌥digit types a character on a Mac, so it is not used).
+/// * ⌘. stops the thread in view (Thread ▸ Stop), asking first when it would end kittens too.
+/// * With a request waiting in the thread in view: ⌘↩ allows it once (not a destructive one: that takes a press of its own
+///   button), ⌘⌫ denies it.
+pub fn global_keys(s: &mut App, ev: &KeyEvent, tx: &mut Tx) -> bool {
+    let m = ev.mods;
+    if m.ctrl
+        && !(m.cmd || m.alt || m.shift)
+        && let Some(i) = digit(ev, tx)
+    {
+        if s.open_nth_thread(i) {
+            tx.instant();
+        }
+        return true;
+    }
+    if ev.is_command('.') && !(m.shift || m.alt || m.ctrl) {
+        if !tx.key_repeat() {
+            s.ask_stop();
+        }
+        return true;
+    }
+    if m.cmd
+        && !(m.shift || m.alt || m.ctrl)
+        && matches!(ev.key, Key::Enter | Key::Backspace)
+        && let Some(p) = s.request_in_view()
+    {
+        if tx.key_repeat() {
+            return true;
+        }
+        if ev.key == Key::Backspace {
+            s.decide(&p.id, neko_protocol::Decision::Deny);
+        } else if p.destructive {
+            s.say("This step cannot be undone, so no key allows it: press its Allow once button.", false);
+        } else {
+            s.decide(&p.id, neko_protocol::Decision::AllowOnce);
+        }
+        return true;
+    }
+    false
+}
+
+/// The window's preview of every key while anything in it has focus: [`global_keys`], before the focused control sees the key.
+pub fn key_preview(s: &mut App, ev: &KeyEvent, tx: &mut Tx) -> bool {
+    global_keys(s, ev, tx)
+}
+
 /// Keys no control took.
 pub fn on_key(s: &mut App, ev: &KeyEvent, tx: &mut Tx) -> bool {
     let m = ev.mods;
@@ -246,28 +318,35 @@ pub fn on_key(s: &mut App, ev: &KeyEvent, tx: &mut Tx) -> bool {
     if ev.is_command('z') && !(m.shift || m.alt || m.ctrl) && s.undo_toast() {
         return true;
     }
-    // ⌥1 … ⌥9 open the nth thread of the sidebar; ⌘⌥↑ and ⌘⌥↓ the one before and after.
-    if m.alt && !(m.cmd || m.shift || m.ctrl) {
-        const DIGITS: [rune::PhysicalKeyCode; 9] = [rune::PhysicalKeyCode::Digit1, rune::PhysicalKeyCode::Digit2, rune::PhysicalKeyCode::Digit3, rune::PhysicalKeyCode::Digit4, rune::PhysicalKeyCode::Digit5, rune::PhysicalKeyCode::Digit6, rune::PhysicalKeyCode::Digit7, rune::PhysicalKeyCode::Digit8, rune::PhysicalKeyCode::Digit9];
-        // On a Mac the key types "¡" under Option, so it is read by where it sits; a script's key is the digit itself.
-        let typed = match &ev.key {
-            Key::Text(t) => t.parse::<usize>().ok().filter(|n| (1..=9).contains(n)).map(|n| n - 1),
-            _ => None,
-        };
-        if let Some(i) = DIGITS.iter().position(|code| tx.physical_key() == Some(*code)).or(typed) {
-            if s.open_nth_thread(i) {
-                tx.instant();
-            }
-            return true;
+    // ⌘[ and ⌘] (Thread ▸ Previous and Next Thread), and ⌘⌥↑ and ⌘⌥↓, the thread before and after in the sidebar.
+    let step = if m.cmd && !(m.shift || m.alt || m.ctrl) && (ev.is_command('[') || ev.is_command(']')) {
+        Some(if ev.is_command('[') { -1 } else { 1 })
+    } else if m.cmd && m.alt && !(m.shift || m.ctrl) && matches!(ev.key, Key::Up | Key::Down) {
+        Some(if ev.key == Key::Up { -1 } else { 1 })
+    } else {
+        None
+    };
+    if let Some(by) = step {
+        if s.step_thread(by) {
+            tx.instant();
         }
+        return true;
     }
-    if m.cmd && m.alt && !(m.shift || m.ctrl) && matches!(ev.key, Key::Up | Key::Down) && s.step_thread(if ev.key == Key::Up { -1 } else { 1 }) {
-        tx.instant();
+    // Thread ▸ Archive (⌃⌘A) and Mark as Unread (⇧⌘U), on the thread in view.
+    if m.cmd && m.ctrl && !(m.shift || m.alt) && ev.is_command('a') && let Some(id) = s.thread_in_view() {
+        s.toggle_archive(&id);
+        return true;
+    }
+    if m.cmd && m.shift && !(m.alt || m.ctrl) && ev.is_command('u') && let Some(id) = s.thread_in_view() {
+        s.toggle_unread(&id);
+        return true;
+    }
+    if global_keys(s, ev, tx) {
         return true;
     }
     if ev.key == Key::Escape && !(m.cmd || m.shift || m.alt || m.ctrl) {
-        // Escape closes the context panel first (focus goes back to its ring); then it stops the open task's agent while it
-        // works; otherwise it gives focus back.
+        // Escape closes, goes back or gives focus back. It never answers a request (⌘⌫ denies, and Escape on the request's own
+        // card) and never stops a run (⌘. stops, and Escape in an empty composer): a reflexive Escape loses nothing.
         if s.context_open {
             s.context_open = false;
             return true;
@@ -286,21 +365,9 @@ pub fn on_key(s: &mut App, ev: &KeyEvent, tx: &mut Tx) -> bool {
             s.leave_briefing();
             return true;
         }
-        // A request waiting in the open task: Escape answers it no (the destructive form has no other key), and the agent carries
-        // on. Only with nothing asked does Escape stop the run.
-        if !s.settings_open
-            && let Some(p) = s.pending_request()
-        {
-            s.decide(&p, neko_protocol::Decision::Deny);
-            return true;
-        }
         // A subagent is read, never stopped by a stray Escape (it has a Stop button): Escape goes back to the thread.
         if !s.settings_open && !s.rounds_open && s.open_subagent().is_some() {
             s.open_parent();
-            return true;
-        }
-        if !s.settings_open && s.open_is_working() {
-            s.stop();
             return true;
         }
         s.draft.focused = false;
@@ -337,17 +404,24 @@ pub fn poll(s: &mut App, t: f64, tx: &mut Tx) -> bool {
         let ring = !std::mem::take(&mut s.focus_quiet);
         tx.focus(key, ring);
     }
-    // A request appears in the open task: the keyboard leaves the composer, so Escape answers it no and Return presses nothing
-    // the person did not choose (the request's own answers are a Tab away).
-    let asking = if s.settings_open || s.needs_open || s.rounds_open || s.briefing_open { None } else { s.pending_request() };
+    // A request appears in the thread in view. Words being typed keep the keyboard (the card's amber edge and its keycaps say ⌘↩
+    // and ⌘⌫ answer it from there); otherwise the keyboard moves to the card, with its ring, where Return presses nothing.
+    let asking = s.request_in_view().map(|p| p.id);
     if asking != s.request_seen {
-        if asking.is_some() && s.reply_box().is_some_and(|r| r.focused) {
-            s.reply_mut().focused = false;
-            tx.blur();
+        if let Some(id) = &asking {
+            if !s.typing_in_composer() {
+                if s.open.is_some() {
+                    s.reply_mut().focused = false;
+                }
+                tx.focus(format!("perm-{}", id.0), true);
+            }
+            if let Some(words) = s.request_words(id) {
+                s.say(words, true);
+            }
         }
         s.request_seen = asking;
     }
-    if let Some((words, urgent)) = s.announce.take() {
+    if let Some((words, urgent)) = s.take_announcement() {
         tx.announce(words, if urgent { rune::LiveRegion::Assertive } else { rune::LiveRegion::Polite });
     }
     let (now, offset) = (s.clock)();

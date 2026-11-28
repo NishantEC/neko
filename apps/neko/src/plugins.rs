@@ -542,7 +542,7 @@ impl App {
                     self.upsert_plugin(p);
                 }
                 self.plugin_ui.add = None;
-                self.announce = Some((format!("Added {}. It waits for your approval.", list_words(&names)), false));
+                self.say(format!("Added {}. It waits for your approval.", list_words(&names)), false);
                 self.focus_next = first.map(|id| format!("plugin-{id}-approve"));
                 None
             }
@@ -554,7 +554,7 @@ impl App {
                 None
             }
             (Some(Asked::PluginFolder), Reply::Plugin { plugin }) => {
-                self.announce = Some((format!("Added {}. It waits for your approval.", plugin.name), false));
+                self.say(format!("Added {}. It waits for your approval.", plugin.name), false);
                 self.focus_next = Some(format!("plugin-{}-approve", plugin.id));
                 self.upsert_plugin(plugin);
                 None
@@ -578,8 +578,8 @@ impl App {
                 let name = p.name.clone();
                 self.upsert_plugin(p);
                 match did {
-                    Did::Approve => self.announce = Some((format!("Approved {name}."), false)),
-                    Did::Decline => self.announce = Some((format!("Declined {name}."), false)),
+                    Did::Approve => self.say(format!("Approved {name}."), false),
+                    Did::Decline => self.say(format!("Declined {name}."), false),
                     Did::Other => {}
                 }
                 None

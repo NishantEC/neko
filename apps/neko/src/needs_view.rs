@@ -1,10 +1,12 @@
 //! The Needs you list (docs/knowledge/needs-you.md): one calm column of everything waiting for the person, oldest first, grouped by
 //! workspace, each item answered where it is. ⌘2 or the sidebar's row opens it.
 //!
-//! Keys: Up and Down move between items, Return gives an item's default (Allow once for a request, the reply box for a question,
-//! the task for a failure; a destructive request has none), Escape goes back. Tab reaches each item's own controls. Answering an
-//! item hides it at once and the next one takes the keyboard. The answers are rune-ui's Buttons with the same words and looks as
-//! the task's Confirmation; Confirmation itself is not used here because Escape inside it denies, and here Escape goes back.
+//! Keys, as in a Mac list: Up and Down move between items, Return opens or expands one and never answers it (a request opens its
+//! thread, a question its reply box, a failure its thread, a plugin its Settings page), ⌘↩ gives a request Allow once (not a
+//! destructive one), Escape goes back. Tab reaches each item's own controls. Answering an item hides it at once and the next one takes
+//! the keyboard, with its ring; ⌘↩ is ignored for 400 ms after the keyboard moves to another item, so a doubled key cannot approve
+//! what nobody read. The answers have the same words and looks as the task's request card; that card is not used here because
+//! Escape on it denies, and here Escape goes back.
 
 use std::rc::Rc;
 
@@ -15,6 +17,7 @@ use rune_ui_style::{ButtonVariant, Size, weight};
 use crate::state::{App, Daemon, need_key};
 use crate::ui::agent::{PressTx, icon_button, mono, return_presses};
 use crate::ui::base::{Shape, States, Theme, paint, paint_state};
+use crate::controls::Control;
 use crate::ui::button::Button;
 use crate::ui::icons;
 use crate::ui::input::Input;
@@ -45,27 +48,34 @@ pub fn what(item: &NeedsItem) -> String {
     }
 }
 
-/// What Return does on an item's row.
+/// What Return does on an item's row: it opens or expands, never answers.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Default {
-    Allow,
+    /// The question's reply box.
     Reply,
+    /// The thread (a request, a failure).
     Open,
-    /// A destructive request: no default answer.
-    Nothing,
+    /// The plugin's page in Settings.
+    Settings,
 }
 
 pub fn default_of(item: &NeedsItem) -> Default {
     match &item.need {
-        Need::Permission { permission } if permission.destructive => Default::Nothing,
-        Need::Permission { .. } => Default::Allow,
+        Need::Permission { .. } | Need::Failure { .. } => Default::Open,
         Need::Question { .. } => Default::Reply,
         Need::Failure { .. } => Default::Open,
-        // Approving a plugin is a decision about what runs on this Mac: there is no default answer.
-        Need::Plugin { .. } => Default::Nothing,
-        // A Cattain's own rules change only when the person has read the change: no default either.
-        Need::Proposal { .. } => Default::Nothing,
+        Need::Plugin { .. } => Default::Settings,
+        // A cat's rules change only when the person has read the change: Return opens the cat, never approves.
+        Need::Proposal { .. } => Default::Open,
     }
+}
+
+/// How long ⌘↩ is ignored after the keyboard moves to another item.
+pub const SETTLE_MS: u128 = 400;
+
+/// The request ⌘↩ allows on an item's row: one that is not destructive.
+fn allows(item: &NeedsItem) -> bool {
+    matches!(&item.need, Need::Permission { permission } if !permission.destructive)
 }
 
 /// A button that Return presses too while it has focus (Space always does), as the task's answers are.
@@ -73,10 +83,20 @@ fn answer(t: &Theme, key: String, words: &str, v: ButtonVariant, return_presses_
     let f = Rc::new(f);
     let g = f.clone();
     let b = Button::<App>::new(key, words).variant(v).size(Size::Sm).on_press(move |s: &mut App| g(s)).build(t);
-    let mut holder = row();
-    if return_presses_it {
-        holder = holder.on_key(move |s: &mut App, k: &KeyEvent, _: &mut Tx| return_presses(k, || f(s)));
-    }
+    // Return presses it, or (a decision about what cannot be undone or what runs on this Mac) presses nothing: it never falls through
+    // to the row, which would open the item from under a focused answer.
+    let holder = row().on_key(move |s: &mut App, k: &KeyEvent, _: &mut Tx| if return_presses_it { return_presses(k, || f(s)) } else { k.key == Key::Enter && k.mods == rune::Mods::default() });
+    holder.child(b)
+}
+
+/// [`answer`] for a control with its own name.
+fn named(c: Control<App>, t: &Theme, return_presses_it: bool, f: impl Fn(&mut App) + 'static) -> El {
+    let f = Rc::new(f);
+    let g = f.clone();
+    let b = c.on_press(move |s: &mut App| g(s)).build(t);
+    // Return presses it, or (a decision about what cannot be undone or what runs on this Mac) presses nothing: it never falls through
+    // to the row, which would open the item from under a focused answer.
+    let holder = row().on_key(move |s: &mut App, k: &KeyEvent, _: &mut Tx| if return_presses_it { return_presses(k, || f(s)) } else { k.key == Key::Enter && k.mods == rune::Mods::default() });
     holder.child(b)
 }
 
@@ -91,9 +111,19 @@ fn copy_line(t: &Theme, key: &str, words: &str) -> El {
         .child(copy)
 }
 
-/// The keys on an item's row: Up and Down to the item before and after, Return for its default, Escape back.
-fn row_keys(s: &mut App, ev: &KeyEvent, tx: &mut Tx, item: &str, before: Option<&str>, after: Option<&str>, default: Default) -> bool {
-    let plain = !(ev.mods.cmd || ev.mods.alt || ev.mods.ctrl || ev.mods.shift);
+/// The keys on an item's row: Up and Down to the item before and after, Return to open it, ⌘↩ to allow a request once, Escape back.
+#[allow(clippy::too_many_arguments)]
+fn row_keys(s: &mut App, ev: &KeyEvent, tx: &mut Tx, item: &str, before: Option<&str>, after: Option<&str>, default: Default, allow: bool) -> bool {
+    let m = ev.mods;
+    if ev.key == Key::Enter && m.cmd && !(m.alt || m.ctrl || m.shift) {
+        // Only a press made after the item had the keyboard for a moment: a doubled ⌘↩ lands on the next item unread.
+        let settled = s.needs_moved.is_none_or(|at| at.elapsed().as_millis() >= SETTLE_MS);
+        if allow && settled && !tx.key_repeat() {
+            s.answer_need(item, Decision::AllowOnce);
+        }
+        return true;
+    }
+    let plain = !(m.cmd || m.alt || m.ctrl || m.shift);
     if !plain {
         return false;
     }
@@ -101,17 +131,17 @@ fn row_keys(s: &mut App, ev: &KeyEvent, tx: &mut Tx, item: &str, before: Option<
         Key::Up | Key::Down => {
             if let Some(k) = if ev.key == Key::Up { before } else { after } {
                 tx.focus(k.to_owned(), true);
+                s.needs_moved = Some(std::time::Instant::now());
             }
             true
         }
         Key::Enter => {
             match default {
-                Default::Allow => s.answer_need(item, Decision::AllowOnce),
                 Default::Reply => {
                     s.need_reply_mut(item).focused = true;
                 }
                 Default::Open => s.open_need(item),
-                Default::Nothing => {}
+                Default::Settings => s.open_need_in_settings(item),
             }
             true
         }
@@ -192,19 +222,18 @@ pub(crate) fn item_row(s: &App, t: &Theme, item: &NeedsItem, workspace: &str, po
             );
             let destructive = permission.destructive;
             let (a, b, c) = (id.clone(), id.clone(), id.clone());
-            // A request that cannot be undone: Allow and Deny at one weight (both secondary, neither the default), the red in Allow's words.
-            let allow = move |s: &mut App| s.answer_need(&a, Decision::AllowOnce);
-            controls = controls.child(if destructive {
-                Button::<App>::new(format!("{key}-allow"), "Allow once").variant(ButtonVariant::Secondary).size(Size::Sm).recipe(crate::view::red_words(t)).on_press(allow).build(t)
-            } else {
-                answer(t, format!("{key}-allow"), "Allow once", ButtonVariant::Default, true, allow)
-            });
+            // Named by what they act on ("Allow cargo test once"); Allow once shows its key, ⌘↩, while the row has the keyboard. A request that
+            // cannot be undone: Allow and Deny at one weight (both secondary, neither the default), the red in Allow's words, and no key allows it.
+            let [allow_name, always_name, deny_name] = crate::keyboard::answer_names(permission);
+            let mut allow = Control::<App>::new(format!("{key}-allow"), "Allow once").name(allow_name).size(Size::Sm);
+            allow = if destructive { allow.variant(ButtonVariant::Secondary).recipe(crate::view::red_words(t)) } else { allow.variant(ButtonVariant::Default).keys(crate::keyboard::ALLOW_KEYS) };
+            controls = controls.child(named(allow, t, !destructive, move |s: &mut App| s.answer_need(&a, Decision::AllowOnce)));
             // "Always" only where a rule can cover the step; the card says what it covers.
             if !destructive && !permission.always.is_empty() {
-                controls = controls.child(answer(t, format!("{key}-always"), "Always allow", ButtonVariant::Secondary, true, move |s: &mut App| s.answer_need(&b, Decision::AlwaysAllow)));
+                controls = controls.child(named(Control::new(format!("{key}-always"), "Always allow").name(always_name).variant(ButtonVariant::Secondary).size(Size::Sm), t, true, move |s: &mut App| s.answer_need(&b, Decision::AlwaysAllow)));
                 body = body.child(text(format!("Always allow covers {} in {}, nothing wider.", permission.always, item.title)).key(format!("{key}-scope")).font(t.ty.sm).color(t.ink_faint()).wrap().min_w(0.0));
             }
-            controls = controls.child(answer(t, format!("{key}-deny"), "Deny", if destructive { ButtonVariant::Secondary } else { ButtonVariant::Ghost }, !destructive, move |s: &mut App| s.answer_need(&c, Decision::Deny)));
+            controls = controls.child(named(Control::new(format!("{key}-deny"), "Deny").name(deny_name).variant(if destructive { ButtonVariant::Secondary } else { ButtonVariant::Ghost }).size(Size::Sm), t, !destructive, move |s: &mut App| s.answer_need(&c, Decision::Deny)));
         }
         Need::Question { unanswered, .. } => {
             if *unanswered {
@@ -238,8 +267,8 @@ pub(crate) fn item_row(s: &App, t: &Theme, item: &NeedsItem, workspace: &str, po
             body = body.child(crate::plugins_view::ask_details(s, t, &key, ask, true));
             let (a, b, c) = (id.clone(), id.clone(), id.clone());
             // Approving decides what runs on this Mac: Return answers nothing, as on a destructive request.
-            controls = controls.child(answer(t, format!("{key}-approve"), "Approve", ButtonVariant::Default, false, move |s: &mut App| s.approve_need(&a)));
-            controls = controls.child(answer(t, format!("{key}-decline"), "Decline", ButtonVariant::Secondary, false, move |s: &mut App| s.decline_need(&b)));
+            controls = controls.child(named(Control::new(format!("{key}-approve"), "Approve").name(format!("Approve {}", ask.name)).size(Size::Sm), t, false, move |s: &mut App| s.approve_need(&a)));
+            controls = controls.child(named(Control::new(format!("{key}-decline"), "Decline").name(format!("Decline {}", ask.name)).variant(ButtonVariant::Secondary).size(Size::Sm), t, false, move |s: &mut App| s.decline_need(&b)));
             let _ = c;
         }
     }
@@ -249,9 +278,14 @@ pub(crate) fn item_row(s: &App, t: &Theme, item: &NeedsItem, workspace: &str, po
     }
     controls = controls.child(open);
     body = body.child(controls);
-    let label = format!("{says}: {}: {asked}", item.title);
+    // A request is named by who asks to do what, and where: "The agent asks to run cargo test in Fix login".
+    let label = match &item.need {
+        Need::Permission { permission } => format!("{} to {} in {}", says, crate::keyboard::asks_to(permission), item.title),
+        _ => format!("{says}: {}: {asked}", item.title),
+    };
     let description = format!("{workspace}, waiting {since}");
     let default = default_of(item);
+    let allow = allows(item);
     let mine = item.id.clone();
     let r = col()
         .key(key)
@@ -267,7 +301,7 @@ pub(crate) fn item_row(s: &App, t: &Theme, item: &NeedsItem, workspace: &str, po
     let main = col().grow(1.0).min_w(0.0).gap(t.space.at(1.5)).child(who).child(head).child(body);
     paint_state(crate::turn::settling(crate::view::raised(t, r)), &t.mat.row, States::default())
         .child(row().w_full().gap(t.space.at(2.0)).items_start().child(lead).child(main))
-        .on_key(move |s: &mut App, ev: &KeyEvent, tx: &mut Tx| row_keys(s, ev, tx, &mine, before.as_deref(), after.as_deref(), default))
+        .on_key(move |s: &mut App, ev: &KeyEvent, tx: &mut Tx| row_keys(s, ev, tx, &mine, before.as_deref(), after.as_deref(), default, allow))
 }
 
 /// A proposal's change, as rune-ui's Diff draws a file: the lines kept, removed and added, open.

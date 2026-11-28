@@ -243,7 +243,8 @@ pub fn view(s: &App, cx: &mut Cx<App>) -> El {
     // A: in dark the window's one ground is the page's colour (the theme's `surface` is a step off it, for code blocks and slabs);
     // in light the window's ground under the sidebar. B: the warm window ground the inset card floats on.
     let ground = if flat() && t.dark { t.c.page.bg } else { t.c.surface.bg };
-    let mut root = row().key(ROOT).w_full().h_full().fill(ground).color(t.ink());
+    // The keys that act from anywhere (⌃1 … ⌃9, ⌘., a request's ⌘↩ and ⌘⌫) are read before a focused field types them (`lib.rs`).
+    let mut root = row().key(ROOT).w_full().h_full().fill(ground).color(t.ink()).on_key_preview(crate::key_preview);
     if shown {
         // Above the content beside it (while it comes in it paints over it, never under it), but under a dialog's scrim: `raise` put
         // it above the whole window, so an open dialog left the sidebar undimmed.
@@ -565,6 +566,18 @@ fn dialogs(s: &App, t: &Theme, layer: &mut Vec<El>) {
                 .action("Remove", |s: &mut App| s.confirmed())
                 .open(true)
                 .return_focus(format!("plugin-{id}-remove"))
+                .build(t, layer);
+        }
+        Some(Confirm::StopWithKittens { task, kittens }) => {
+            let who = if s.tasks.iter().any(|x| &x.id == task && x.subagent.is_some()) { "this kitten" } else { "the agent" };
+            let them = if *kittens == 1 { "1 kitten".to_owned() } else { format!("{kittens} kittens") };
+            AlertDialog::new("stop-kittens", format!("Stop {who} and {them}?"))
+                .description(if *kittens == 1 { "Its kitten stops too. What they changed so far stays." } else { "Its kittens stop too. What they changed so far stays." })
+                .destructive()
+                .cancel("Cancel", |s: &mut App| s.confirm = None)
+                .action("Stop", |s: &mut App| s.confirmed())
+                .open(true)
+                .return_focus("reply-input")
                 .build(t, layer);
         }
         Some(Confirm::ClearUndo) => {

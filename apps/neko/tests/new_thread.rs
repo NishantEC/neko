@@ -1,6 +1,7 @@
 //! New thread from end to end, headless, against a real daemon on a temporary data folder and the fake CLI: a folder chosen from the
 //! project chip and sent to at once (the folder race) starts the thread in that project; a repository offers where the thread works
-//! and the branch it starts from, and "In the folder" makes no worktree; ⌘Return starts a thread and keeps the screen open.
+//! and the branch it starts from, and "In the folder" makes no worktree; ⌥⌘Return starts a thread and keeps the screen open (⌘Return starts and opens it, as
+//! Return does: "send now").
 //!
 //! Needs the daemon binary: `NEKO_DAEMON_BIN` (scripts/check.sh builds it and sets it). The daemon started here is stopped by the
 //! PID it wrote, pass or fail; the real data folder is never touched.
@@ -162,18 +163,18 @@ fn a_folder_sent_to_at_once_a_repositorys_chips_in_the_folder_and_command_return
     assert_eq!(git(&repo, &["worktree", "list"]).lines().count(), worktrees_before, "no worktree was made");
     assert_eq!(git(&repo, &["branch", "--list", "neko/*"]), "", "no neko/ branch");
 
-    // ⌘Return starts a thread and keeps the screen: an empty box, no thread open, the next one typed at once.
+    // ⌥⌘Return starts a thread and keeps the screen: an empty box, no thread open, the next one typed at once.
     press(&mut rt, Key::Command('n'), Mods { cmd: true, ..Mods::default() });
     let before = rt.state.tasks.len();
     click(&mut rt, "composer-input");
     press(&mut rt, Key::Text("First in the background [fake:plain]".into()), Mods::default());
-    press(&mut rt, Key::Enter, Mods { cmd: true, ..Mods::default() });
+    press(&mut rt, Key::Enter, Mods { cmd: true, alt: true, ..Mods::default() });
     until(&mut rt, "the first background thread", |rt| rt.state.tasks.len() == before + 1);
     assert!(rt.state.open.is_none() && has_key(&rt, "new-thread-headline"), "the screen stays");
     assert!(rt.state.draft.text.is_empty(), "the box is empty");
     until(&mut rt, "the line that says it started", |rt| rt.state.notice.as_deref().is_some_and(|n| n.starts_with("Started First in the background")));
     press(&mut rt, Key::Text("Second in the background [fake:plain]".into()), Mods::default());
-    press(&mut rt, Key::Enter, Mods { cmd: true, ..Mods::default() });
+    press(&mut rt, Key::Enter, Mods { cmd: true, alt: true, ..Mods::default() });
     until(&mut rt, "the second background thread", |rt| rt.state.tasks.len() == before + 2);
     assert!(rt.state.open.is_none(), "still the start screen");
     let started: Vec<&str> = rt.state.tasks.iter().filter(|t| t.words.contains("in the background")).map(|t| t.words.as_str()).collect();

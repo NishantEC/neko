@@ -1,7 +1,7 @@
 {
   "name": "destructive",
   "title": "A destructive command asks with no default",
-  "about": "In \"Ask before risky steps\" the agent wants to run git reset --hard. The request has the destructive form: Allow once and Deny only, no Always and no default answer, so Return does nothing. Escape denies it.",
+  "about": "In \"Ask before risky steps\" the agent wants to run git reset --hard. The request has the destructive form: Allow once and Deny only, no Always and no default answer, so Return does nothing. Escape on its card denies it; with nothing asked, Command-period stops the run.",
   "cli": [
     "fake"
   ],
@@ -170,7 +170,7 @@
     },
     {
       "do": "key",
-      "key": "escape"
+      "key": "cmd+."
     },
     {
       "do": "wait",
@@ -180,7 +180,7 @@
         }
       },
       "within": 1.5,
-      "expect": "With nothing asked, Escape still stops the run"
+      "expect": "With nothing asked, ⌘. stops the run"
     }
   ]
 }

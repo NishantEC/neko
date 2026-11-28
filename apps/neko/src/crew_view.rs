@@ -53,7 +53,8 @@ pub fn wake_note(s: &App, t: &Theme, p: &Part) -> Option<El> {
     line = line.child(text(said).font(t.ty.xs).color(ink).truncate().min_w(0.0).shrink().a11y_hidden());
     if s.tasks.iter().any(|x| &x.id == thread) {
         let id = thread.clone();
-        line = line.child(Button::<App>::new(format!("{key}-open"), "Open").variant(ButtonVariant::Link).size(Size::Sm).on_press(move |s: &mut App| s.open_task_id(&id)).build(t));
+        // Named by its thread: a digest of several wakes has as many Opens, each saying which.
+        line = line.child(crate::controls::Control::<App>::new(format!("{key}-open"), "Open").name(format!("Open {now}")).variant(ButtonVariant::Link).size(Size::Sm).on_press(move |s: &mut App| s.open_task_id(&id)).build(t));
     }
     let mut note = col().w_full().gap(0.0).child(line.child(hair()));
     let asked = question.as_deref().filter(|_| status == "asked");
