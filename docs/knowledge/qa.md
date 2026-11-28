@@ -90,12 +90,15 @@ Claude Code (2026-11-28: `real-crew`, `real-make-cattain` twice, `real-kittens-o
 | `real-ask-mode` | a Bash and an edit of `.claude/settings.json` in Ask: 2 request cards, each Allow once, and at each card the step has not happened yet (0 silent edits) | roast batch 2: protected paths ask |
 | `real-hook-deny` | a denied command never runs, shows Denied, the run ends with words, nothing else tried | the hook's deny |
 | `real-nested-task` | a Claude Code Task subagent working 5.5 minutes (sleep 330, Bash timeout 600000): Done, not stopped for silence | roast batch 1: nested lines are alive |
-| `real-long-bash` | `sleep 400` with timeout 600000: Done, not Stalled | roast batch 1: an open tool is never stalled |
+| `real-long-bash` | `sleep 400` with timeout 600000: done, not stalled; then Stop ends a run quickly and a follow-up resumes | roast batch 1: an open tool is never stalled |
+| `real-permissions` | in Ask, a hook script in `.claude/hooks/` asks in the destructive form with no Always and is denied; a kitten's `env` holds no `NEKO_MCP_SECRET` | roast batch 2: protected paths, the MCP secret |
 | `real-plan-mode` | ExitPlanMode reaches the person as a request, counted in Needs you, nothing written before it is allowed | roast batch 2: ExitPlanMode is not internal |
 | `real-resume-missing` | the CLI's record of the conversation removed (this run's session file only); the follow-up is answered in a fresh session | roast batch 3: a lost session starts fresh |
 
-The six new ones (2026-11-29) are written and checked by `qa_rig.rs`, **not yet run**: they wait for the batches they prove and for
-the owner's OK to spend. Their selectors follow the fake scenarios of the same screens (`ask-mode`, `needs-you`).
+`real-long-bash` and `real-permissions` were written and run by the coordinator with roast batches 1 and 2. The other five new ones
+(`real-ask-mode`, `real-hook-deny`, `real-nested-task`, `real-plan-mode`, `real-resume-missing`, 2026-11-29) are written and checked
+by `qa_rig.rs`, **not yet run**: they wait for the batches they prove and for the owner's OK to spend. Their selectors follow the
+fake scenarios of the same screens (`ask-mode`, `needs-you`).
 
 ## Replay fixtures
 
@@ -559,9 +562,10 @@ Generated from `apps/neko/qa/*.json` (the docs lint, `crates/neko-core/tests/doc
 | `real-hook-deny` | A real run in Ask before risky steps is denied a command, does not run it, and carries on | real CLI |
 | `real-kittens-own-copy` | A real thread starts two writing kittens in their own copies and merges their work | real CLI |
 | `real-kittens` | A real thread starts two kittens, rests, and is woken by their reports | real CLI |
-| `real-long-bash` | A real run with one shell command that runs for 400 seconds ends Done, not stalled | real CLI |
+| `real-long-bash` | A real run with a silent command longer than five minutes ends done, not stalled; then Stop ends a run quickly | real CLI |
 | `real-make-cattain` | A real thread makes a Cattain when asked, and not when it is not asked | real CLI |
 | `real-nested-task` | A real run whose Task subagent works for more than 5 minutes ends Done, not stalled | real CLI |
+| `real-permissions` | Real runs under Ask: a protected path asks with no Always, and a kitten cannot read Neko's MCP secret | real CLI |
 | `real-plan-mode` | A real run's ExitPlanMode waits for the person in Needs you, and nothing is written before | real CLI |
 | `real-questions` | A real kitten asks its parent something only the person knows; the question reaches the person and the answer comes back down | real CLI |
 | `real-resume-missing` | A real follow-up whose Claude Code conversation is gone starts afresh and is answered | real CLI |
