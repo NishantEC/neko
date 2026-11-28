@@ -1,8 +1,9 @@
 #!/bin/bash
 # Quits the development copy of Neko if it is open, builds the current source, and opens it again with the same data.
 #
-#   scripts/show.sh          build, quit the open copy, open the new one
-#   scripts/show.sh --quit   only quit the open copy
+#   scripts/show.sh          build, wait until no run works, quit the open copy, open the new one
+#   scripts/show.sh --now    the same without waiting for runs (they are interrupted)
+#   scripts/show.sh --quit   only quit the open copy (it waits for runs too; --quit --now does not)
 #
 # The data folder is kept between runs, so tasks made while trying a build are still there in the next one. It is a
 # development folder of its own ($NEKO_DEV_DATA, default "~/Library/Application Support/neko-dev"): an installed Neko and its
@@ -39,7 +40,19 @@ quit_open_copy() {
   rm -f "$pid_file"
 }
 
-if [[ "${1:-}" == "--quit" ]]; then
+quit=false
+now=()
+for option in "$@"; do
+  case "$option" in
+    --quit) quit=true ;;
+    --now) now=(--now) ;;
+    *) printf 'Unknown option: %s\n' "$option" >&2; exit 2 ;;
+  esac
+done
+
+if $quit; then
+  # A run that works would be cut off by the quit: wait for it (docs/knowledge/run-guard.md, "A restart").
+  "$root/scripts/wait-idle.sh" "$data" ${now[@]+"${now[@]}"}
   quit_open_copy
   exit 0
 fi
@@ -49,6 +62,7 @@ mkdir -p "$data"
 # its own name and bundle id, the debug build, never installed.
 app="$("$root/scripts/build-app.sh" --dev | tail -n 1)"
 exe="$app/Contents/MacOS/neko"
+"$root/scripts/wait-idle.sh" "$data" ${now[@]+"${now[@]}"}
 quit_open_copy
 env_args=(--env "NEKO_DATA_DIR=$data" --env "RUNE_PREFS_DIR=$data/prefs")
 # A folder of the person's own cat pictures, if they named one (development builds only; docs/knowledge/design.md).
