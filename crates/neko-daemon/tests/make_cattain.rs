@@ -230,3 +230,48 @@ fn at_sixteen_the_agent_is_refused_with_the_house_listed_and_nothing_is_made() {
     assert_eq!(cats(&mut c).len(), 16);
     assert!(notes(&transcript(&mut c, &t.id)).is_empty());
 }
+
+/// Asked twice in one run (a real run called it again and then said "I didn't make a duplicate"), make_cattain makes one cat and
+/// answers the same both times, with one note. With a brief, the cat's own thread opens on it, from the asking thread, and nothing
+/// runs until Start; Start runs it told the brief, and is refused once it has run.
+#[test]
+fn twice_in_one_run_it_makes_one_cat_and_answers_the_same_and_a_brief_waits_for_start() {
+    let r = rig("make-cattain-twice");
+    let mut c = r.client();
+    let yuzu = || make(json!({"purpose": "iOS work", "name": "yuzu"}));
+    let t = create(&mut c, &script(&[yuzu(), yuzu()]));
+    done(&mut c, &t.id);
+    let made = r.mcp_calls("make_cattain");
+    assert_eq!(made.len(), 2);
+    assert_eq!((made[0]["text"].as_str(), made[0]["error"].as_bool()), (made[1]["text"].as_str(), Some(false)), "the same answer twice: {made:?}");
+    assert!(made[0]["text"].as_str().unwrap().starts_with("Made a Cattain: yuzu (iOS work)."));
+    assert_eq!(cats(&mut c).iter().filter(|x| x.name == "yuzu").count(), 1, "one cat");
+    assert_eq!(notes(&transcript(&mut c, &t.id)).len(), 1, "one note");
+    // A brief.
+    let brief = "Keep the docs current. Start with the README's install steps.";
+    let b = create(&mut c, &script(&[make(json!({"purpose": "Docs upkeep", "name": "kuro", "brief": brief}))]));
+    done(&mut c, &b.id);
+    let said = r.mcp_calls("make_cattain")[2]["text"].as_str().unwrap().to_owned();
+    assert!(said.contains("your brief is there") && said.contains("presses Start"), "{said}");
+    let kuro = cats(&mut c).into_iter().find(|x| x.name == "kuro").expect("kuro is in the house");
+    let own = kuro.thread.clone().expect("its own thread was made for the brief");
+    let tr = transcript(&mut c, &own);
+    let briefs: Vec<&PartBody> = tr.parts.iter().map(|p| &p.body).filter(|b| matches!(b, PartBody::Brief { .. })).collect();
+    assert_eq!(briefs.len(), 1, "{:?}", tr.parts);
+    assert!(matches!(briefs[0], PartBody::Brief { from, text, .. } if *from == b.id && text == brief));
+    assert!(tr.runs.is_empty(), "nothing runs until Start");
+    std::thread::sleep(Duration::from_millis(500));
+    assert!(transcript(&mut c, &own).runs.is_empty(), "still nothing");
+    // Start.
+    let Reply::Sent { fate: SendFate::Started { run } } = c.request(Request::StartBrief { task: own.clone() }).unwrap() else { panic!("start_brief") };
+    until("kuro's first run to end", || {
+        let tr = transcript(&mut c, &own);
+        tr.runs.len() == 1 && tr.runs[0].status == RunStatus::Done
+    });
+    let tr = transcript(&mut c, &own);
+    assert_eq!(tr.runs[0].id, run);
+    assert!(!tr.parts.iter().any(|p| matches!(p.body, PartBody::Person { .. })), "the brief stands for the words: no person part");
+    let told: Vec<String> = r.recorded().iter().filter(|v| v["stdin"]["type"] == "user").filter_map(|v| v["stdin"]["message"]["content"][0]["text"].as_str().map(str::to_owned)).collect();
+    assert!(told.iter().any(|w| w.contains(brief)), "the run was told the brief");
+    assert!(matches!(c.request(Request::StartBrief { task: own }).unwrap(), Reply::Error { code: ErrorCode::Refused, .. }), "once only");
+}

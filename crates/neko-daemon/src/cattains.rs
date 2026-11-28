@@ -116,11 +116,49 @@ pub fn may_make(core: &neko_core::Core, task: &neko_protocol::TaskId) -> bool {
     thread && !core.store.settings().is_ok_and(|s| s.cattains_by_hand)
 }
 
+/// The longest brief an agent may hand a Cattain it makes.
+pub const MAX_BRIEF: usize = 16 * 1024;
+
 /// Neko's `make_cattain` tool, from the run `run`: the Cattain is made (or one with that purpose is named), every screen hears it,
-/// and the thread that asked gets its note. The words tell the agent its name and to tell the person.
+/// and the thread that asked gets its note. The words tell the agent its name and to tell the person. Asked again in the same run for
+/// the same Cattain (its name, or its purpose when no name is given), it answers what it answered the first time and makes nothing
+/// (docs/knowledge/cats.md). A `brief` seeds the Cattain's own thread with it, from the asking thread, and nothing runs until the
+/// person presses Start.
 pub fn make_tool(shared: &Shared, run: &crate::runs::McpRun, args: &serde_json::Value) -> serde_json::Value {
     let text = |k: &str| args[k].as_str();
     let Some(purpose) = text("purpose") else { return answer("make_cattain needs a purpose: a few words on what the Cattain looks after.", true) };
+    let key = match text("name").map(str::trim).filter(|n| !n.is_empty()) {
+        Some(n) => format!("make_cattain name {}", n.to_lowercase()),
+        None => format!("make_cattain purpose {}", purpose.trim().trim_end_matches(['.', '!', '?']).split_whitespace().collect::<Vec<_>>().join(" ").to_lowercase()),
+    };
+    if let Some((words, error)) = lock(&run.book).said_once.get(&key).cloned() {
+        return answer(words, error);
+    }
+    let said = make_once(shared, run, args, purpose);
+    if let (Some(words), Some(error)) = (said["text"].as_str(), said["error"].as_bool()) {
+        let mut b = lock(&run.book);
+        b.said_once.insert(key, (words.to_owned(), error));
+        // The same Cattain asked for by its name answers the same too.
+        if !error
+            && let Some(name) = made_name(words)
+        {
+            b.said_once.entry(format!("make_cattain name {}", name.to_lowercase())).or_insert((words.to_owned(), error));
+        }
+    }
+    said
+}
+
+/// The name a `make_cattain` answer gave ("Made a Cattain: yuzu (…", "yuzu already looks after this …").
+fn made_name(words: &str) -> Option<&str> {
+    words.strip_prefix("Made a Cattain: ").and_then(|r| r.split(" (").next()).or_else(|| words.split(" already looks after this").next().filter(|n| n.len() < words.len()))
+}
+
+fn make_once(shared: &Shared, run: &crate::runs::McpRun, args: &serde_json::Value, purpose: &str) -> serde_json::Value {
+    let text = |k: &str| args[k].as_str();
+    let brief = text("brief").map(str::trim).filter(|b| !b.is_empty());
+    if brief.is_some_and(|b| b.len() > MAX_BRIEF) {
+        return answer(format!("A brief can be at most {} KB. Make it shorter.", MAX_BRIEF / 1024), true);
+    }
     let ask = neko_core::cats::MakeAsk { name: text("name"), purpose, project: text("project"), rules: text("rules") };
     let made = {
         let core = &mut *lock(&shared.core);
@@ -133,15 +171,19 @@ pub fn make_tool(shared: &Shared, run: &crate::runs::McpRun, args: &serde_json::
         core.make_cattain(&run.task, &ask)
     };
     match made {
-        Ok(neko_core::cats::Made::Reused(cat)) => answer(
-            format!(
-                "{} already looks after this ({}), so no Cattain was made. Tell the person to write to {} in its own thread in Neko.",
-                cat.name,
-                cat.purpose.clone().unwrap_or_default(),
-                cat.name
-            ),
-            false,
-        ),
+        Ok(neko_core::cats::Made::Reused(cat)) => {
+            let briefed = brief.is_some_and(|b| seed_brief(shared, run, &cat.id, b));
+            answer(
+                format!(
+                    "{} already looks after this ({}), so no Cattain was made.{} Tell the person to write to {} in its own thread in Neko.",
+                    cat.name,
+                    cat.purpose.clone().unwrap_or_default(),
+                    if briefed { " Your brief is in its own thread; it starts when the person presses Start." } else { "" },
+                    cat.name
+                ),
+                false,
+            )
+        }
         Ok(neko_core::cats::Made::New { cat, revision, rules: (file, file_rev) }) => {
             shared.broadcast(&ServerMessage::Event { revision, change: Change::CatAdded { cat: cat.clone() } });
             shared.broadcast(&ServerMessage::Event { revision: file_rev, change: Change::CattainFileChanged { file } });
@@ -154,18 +196,70 @@ pub fn make_tool(shared: &Shared, run: &crate::runs::McpRun, args: &serde_json::
                 }
             }
             let project = cat.workspace.as_deref().and_then(|w| lock(&shared.core).store.get_workspace(w).ok().flatten()).map(|w| format!(" in the project {}", w.name)).unwrap_or_default();
+            let briefed = brief.is_some_and(|b| seed_brief(shared, run, &cat.id, b));
             answer(
                 format!(
-                    "Made a Cattain: {} ({}){project}. Address it as {}. The person sees it in Neko (Settings ▸ Cattains, Search) and talks to it in its own thread; it has no work until they write to it there. Tell the person you made {} and what it is for.",
+                    "Made a Cattain: {} ({}){project}. Address it as {}. The person sees it in Neko (Settings ▸ Cattains, Search) and talks to it in its own thread; {} Tell the person you made {} and what it is for.",
                     cat.name,
                     cat.purpose.clone().unwrap_or_default(),
                     cat.name,
+                    if briefed { "your brief is there, and it starts on it when the person presses Start." } else { "it has no work until they write to it there." },
                     cat.name
                 ),
                 false,
             )
         }
         Err(e) => answer(e.to_string(), true),
+    }
+}
+
+/// Seeds a Cattain's own thread with the brief the agent of `run`'s thread wrote: one part, "From the agent in “<thread>”", and no run.
+/// Every screen hears the thread and the part. Whether it was seeded.
+fn seed_brief(shared: &Shared, run: &crate::runs::McpRun, cat: &str, brief: &str) -> bool {
+    let mut core = lock(&shared.core);
+    let from = core.store.get_task(&run.task).ok().flatten().map(|t| t.title).unwrap_or_default();
+    let Ok((thread, cat, made)) = core.cattain_thread(cat) else { return false };
+    if let Some(rev) = made {
+        shared.broadcast(&ServerMessage::Event { revision: rev, change: Change::TaskCreated { task: thread.clone() } });
+        shared.broadcast(&ServerMessage::Event { revision: rev, change: Change::CatUpdated { cat } });
+    }
+    let now = core.now();
+    let Ok(seq) = core.store.next_part_seq(&thread.id) else { return false };
+    let part = neko_protocol::Part {
+        id: neko_protocol::PartId(core.new_id("part")),
+        task: thread.id.clone(),
+        run: None,
+        seq,
+        at_ms: now,
+        ended_ms: Some(now),
+        body: neko_protocol::PartBody::Brief { from: run.task.clone(), thread: from, text: brief.to_owned() },
+    };
+    let Ok(rev) = core.store.insert_part(&part, now) else { return false };
+    shared.broadcast(&ServerMessage::Event { revision: rev, change: Change::PartChanged { part } });
+    true
+}
+
+/// Start, on a thread that opens on a brief: its first run is told the brief (the part already shows it, so no words of the person's
+/// are written). Refused once the thread has run, or with no brief.
+pub fn start_brief(shared: &std::sync::Arc<Shared>, task: &neko_protocol::TaskId) -> Reply {
+    let (t, brief, ran) = {
+        let core = lock(&shared.core);
+        let Ok(Some(t)) = core.store.get_task(task) else { return Reply::error(neko_protocol::ErrorCode::NotFound, "There is no such thread.") };
+        let parts = core.store.parts_of(task).unwrap_or_default();
+        let brief = parts.iter().rev().find_map(|p| match &p.body {
+            neko_protocol::PartBody::Brief { text, thread, .. } => Some(format!("A brief from the agent in the thread “{thread}”, which made you:\n\n{text}")),
+            _ => None,
+        });
+        let ran = !core.store.runs_of(task).unwrap_or_default().is_empty();
+        (t, brief, ran)
+    };
+    let Some(brief) = brief else { return Reply::error(neko_protocol::ErrorCode::Refused, "This thread has no brief to start.") };
+    if ran {
+        return Reply::error(neko_protocol::ErrorCode::Refused, "This thread has started already. Write to it instead.");
+    }
+    match crate::runs::start_shown(shared, t, brief) {
+        Ok(run) => Reply::Sent { fate: neko_protocol::SendFate::Started { run } },
+        Err(r) => r,
     }
 }
 
