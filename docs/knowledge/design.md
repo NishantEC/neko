@@ -11,7 +11,7 @@ This is the app's one design: there is no look switch.
 | `themes/neko.json` | The colours (warm neutrals; the deep teal is the theme's `identity` ramp and role, `blue` is the kit's blue), the type steps (`type.<step>`), the scrim (`number.scrim`), radius 9.6, continuous corners, Figtree. |
 | `view.rs` | `theme()` (the theme file as it is), `raised` and `well` surfaces, `state_ink`. |
 | `faces.rs` | The drawn face per face id, its ground, the wash and the `NEKO_CAT_ART` override, given to rune-ui's `Portrait` (the tile, the working ring, the state dots). |
-| `sidebar.rs`, `new_thread_view.rs`, `turn.rs`, `cattain_view.rs`, `review_view.rs` | The sidebar (A flush, B inset), New thread, a turn's pieces and the receipt, a Cattain's thread and pane. |
+| `sidebar.rs`, `new_thread_view.rs`, `turn.rs`, `cattain_view.rs`, `review_view.rs` | The sidebar (the floating card), New thread, a turn's pieces and the receipt, a Cattain's thread and pane. |
 
 ## Type scale (Figtree)
 
@@ -37,22 +37,24 @@ branch", no branch name); what undo has to say about it is one quiet line under 
 who answers is in the band and in its placeholder. Opening a page (Briefing, Needs you) puts the keyboard on its first item
 without drawing the focus ring; the ring shows once a key moves focus, as in Mac apps.
 
-**Surfaces: A and B (roast batch 7, owner's pick pending).** Two ways to build the window, both rendered side by side in light and
-dark (the batch's A, B and side-by-side renders, made with `NEKO_SURFACES` and `--snap`):
+**Surfaces: the owner's hybrid (roast batch 7, decided 2026-11-29).** The owner compared A (everything flush and flat) and B (the
+inset card sidebar with texture everywhere) in real renders and chose: "I want to use B, but not everywhere. Some of these make sense
+not to have a floating and texture; can be just plainer." The rule (`view::Surfaces::Hybrid`, the default):
 
-- **A (the default):** the sidebar is flush with the window's edges, full height, ended by one hairline; in dark the sidebar, the
-  content and the right pane are **one ground** (`page.bg`, `neutral.975`; tested: ΔE under 1 in `tests/sidebar_rhythm.rs`); no
-  grain and no gradient fills (the theme's `raised-top` equals `raised-bottom`, `ink-top` equals `ink-bottom`, grain 0); controls
-  keep their lit top edge and lose their contact shadow, which becomes a hairline rim (`view::flatten`); only what floats casts a
-  shadow (menus, the palette, sheets, toasts). The open sidebar row is the selected wash, as in Mac sidebars. Raised surfaces (a
-  receipt, a request, a Needs you card) are their fill and one hairline (`view::raised`): the floating surface in light, the ground
-  in dark. In light the sidebar is a step warmer than the paper beside it. The theme's dark `surface.bg` is a step off the ground
-  (`neutral.950`) for code blocks and slabs only.
-- **B (today's card):** the sidebar is an inset card on the window's ground, lifted 8.8% toward white in dark, lit from above, with
-  its shadows; raised surfaces a step above it with a faint gradient. Reached with `NEKO_SURFACES=card` in a development build
-  (`view::surfaces`; the old theme values are patched back in `view::card_theme_json`).
+- **The sidebar is the one thing that floats:** B's inset rounded card on its ground (8 points in, radius 14), with its texture (lit
+  from above in dark, the ground lifted 8.8% toward white) and its soft shadow (`sidebar::panel`).
+- **Everything else is plain:** the content area and the right pane are one flat ground, one colour per mode (`page.bg`; tested: ΔE
+  under 1 in dark in `tests/sidebar_rhythm.rs`, the sidebar card may differ); no grain, no gradient fills (the theme's `raised-top`
+  equals `raised-bottom`, `ink-top` equals `ink-bottom`, grain 0). Cards in the conversation and on pages (kitten cards, receipts and
+  change lines, requests and questions, Needs you and Briefing cards, Settings sections) are their fill and one hairline, no shadow
+  and no gradient (`view::raised`).
+- **Controls keep their lit edge** (the textured send button stays); their contact shadow becomes a hairline rim (`view::flatten`).
+- **Only true overlays cast a shadow:** menus, popovers, the palette, sheets, toasts.
+- The open sidebar row is the selected wash. The theme's dark `surface.bg` is a step off the ground (`neutral.950`) for code blocks
+  and slabs only.
 
-The owner picks one; the other goes. Until then A ships.
+A (flush sidebar) and B (texture everywhere) stay reachable in a development build for comparisons: `NEKO_SURFACES=flush` and
+`NEKO_SURFACES=card`.
 
 ## New thread
 
@@ -102,7 +104,7 @@ or focus its New thread and its menu; the group's header is a label, so it takes
 differ in weight only, because a second weight of colour would add chrome: the owner asked for less.
 
 A thread's row is 52 points, two lines, in the sidebar's own row material (hover, focus ring only for the keys, the open thread the
-selected wash in A, a raised pebble in B). It leads with the **status mark** (`status_mark.rs`): 12 points in a 16 point slot, an amber dot for Needs you, a red
+selected wash). It leads with the **status mark** (`status_mark.rs`): 12 points in a 16 point slot, an amber dot for Needs you, a red
 dot for Failed, a small turning ring in the identity teal for Working, nothing for Idle. No cat's portrait leads a row any more: a
 face means a Cattain. Line 1 is the title in the sm step (13/18; semibold while unread) with the row's whole width at rest: a 32
 character title fits at 256 points (tested). Line 2 is the xs step (12/16): `Needs you: …` amber, `Failed: …` red, else the agent's

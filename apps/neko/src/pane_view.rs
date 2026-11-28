@@ -461,7 +461,7 @@ fn body(s: &App, t: &Theme, root: &TaskId, layer: &mut Vec<El>) -> El {
 pub fn pane(s: &App, t: &Theme, root: &TaskId, layer: &mut Vec<El>) -> El {
     // The body that replaces another is gone in that frame and the new one fades in (never two drawn over each other).
     let page = crate::view::page_swap(body(s, t, root, layer));
-    col().key("pane").role("complementary").label("Details").w_full().h_full().fill(crate::sidebar::panel_bg(t)).child(header(s, t, root, true, layer)).child(page)
+    col().key("pane").role("complementary").label("Details").w_full().h_full().fill(crate::sidebar::pane_bg(t)).child(header(s, t, root, true, layer)).child(page)
 }
 
 /// The pane as a sheet over the conversation's right edge (a window under 1100 points): the same tabs and bodies under a close button.

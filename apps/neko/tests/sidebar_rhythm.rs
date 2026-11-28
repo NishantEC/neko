@@ -219,22 +219,31 @@ fn a_crew_thread_is_in_exactly_one_row_and_its_mark_aligns_with_the_cattains_nam
     }
 }
 
-/// A: one ground in dark. The sidebar, the content and the right pane are painted in one colour (ΔE under 1); B keeps its lifted card.
+/// One plain ground in dark for the content and the right pane (ΔE under 1) in the hybrid (the default) and in A; the hybrid's sidebar
+/// is the floating card, lifted off that ground; A's sidebar is the ground too; B lifts its card and its pane.
 #[test]
-fn a_has_one_ground_in_dark() {
+fn the_content_and_the_pane_are_one_ground_in_dark() {
     rune_ui_style::fonts::install(neko_app::ui::FONTS);
     let sc = scenes().iter().find(|s| s.0 == "pane-overview").expect("the scene").1;
-    for surfaces in [neko_app::view::Surfaces::Flush, neko_app::view::Surfaces::Card] {
-        neko_app::view::set_surfaces(Some(surfaces));
+    for surfaces in [None, Some(neko_app::view::Surfaces::Flush), Some(neko_app::view::Surfaces::Card)] {
+        neko_app::view::set_surfaces(surfaces);
+        assert!(surfaces.is_some() || neko_app::view::surfaces() == neko_app::view::Surfaces::Hybrid, "the hybrid is the default");
         let rt = runtime((1200.0, 800.0), true, sc);
         let fill = |k: &str| rt.elements().into_iter().find(|e| e.key.as_deref() == Some(k)).unwrap_or_else(|| panic!("no {k}")).fill;
-        let panel = if surfaces == neko_app::view::Surfaces::Flush { fill("sidebar-panel") } else { neko_app::sidebar::panel_bg(&neko_app::view::theme(true, false)) };
+        let t = neko_app::view::theme(true, false);
+        let card = neko_app::sidebar::panel_bg(&t);
         let (content, pane, ground) = (fill("content"), fill("pane"), fill("neko-root"));
-        let worst = [panel, content, pane].iter().map(|c| delta_e(*c, ground)).fold(0.0, f32::max);
-        if surfaces == neko_app::view::Surfaces::Flush {
-            assert!(worst < 1.0, "A: the sidebar, content and pane are one ground (ΔE {worst:.2})");
-        } else {
-            assert!(delta_e(panel, ground) > 1.0, "B: the card is lifted off the ground ({panel:?} on {ground:?})");
+        match surfaces {
+            None => {
+                let worst = [content, pane].iter().map(|c| delta_e(*c, ground)).fold(0.0, f32::max);
+                assert!(worst < 1.0, "hybrid: the content and the pane are one ground (ΔE {worst:.2})");
+                assert!(delta_e(card, ground) > 1.0, "hybrid: the sidebar card floats off the ground");
+            }
+            Some(neko_app::view::Surfaces::Flush) => {
+                let worst = [fill("sidebar-panel"), content, pane].iter().map(|c| delta_e(*c, ground)).fold(0.0, f32::max);
+                assert!(worst < 1.0, "A: the sidebar, content and pane are one ground (ΔE {worst:.2})");
+            }
+            _ => assert!(delta_e(card, ground) > 1.0, "B: the card is lifted off the ground ({card:?} on {ground:?})"),
         }
     }
     neko_app::view::set_surfaces(None);

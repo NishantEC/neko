@@ -162,7 +162,7 @@ fn crew_row(s: &App, t: &Theme, task: &Task) -> El {
     let words = crate::threads::state_words(task);
     let id = task.id.clone();
     press_row(t, format!("cattain-crew-{}", task.id.0), format!("{}, {words}, {project}, {when}", task.title), t.control.lg + 4.0)
-        .child(row().size(16.0, 16.0).center().child(crate::status_mark::bare_mark(t, &format!("cattain-crew-{}-mark", task.id.0), task, crate::sidebar::panel_bg(t), 12.0)).a11y_hidden())
+        .child(row().size(16.0, 16.0).center().child(crate::status_mark::bare_mark(t, &format!("cattain-crew-{}-mark", task.id.0), task, crate::sidebar::pane_bg(t), 12.0)).a11y_hidden())
         .child(
             col()
                 .grow(1.0)
@@ -490,7 +490,7 @@ pub fn profile(s: &App, t: &Theme, c: &Cat, layer: &mut Vec<El>) -> El {
         .w_full()
         .gap(t.space.at(3.0))
         .center_y()
-        .child(crate::faces::portrait_in(t, "cat-head-face", &c.face, 48.0, st, crate::sidebar::panel_bg(t)))
+        .child(crate::faces::portrait_in(t, "cat-head-face", &c.face, 48.0, st, crate::sidebar::pane_bg(t)))
         .child(
             col()
                 .grow(1.0)

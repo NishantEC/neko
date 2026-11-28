@@ -61,8 +61,14 @@ pub fn panel_bg(t: &Theme) -> Color {
     } else if crate::view::flush() {
         t.c.page.bg
     } else {
-        rune_ui_style::mix(t.c.surface.bg, Color::WHITE, 0.088)
+        // The card's lift is taken from the page's colour (the window's dark ground in every look).
+        rune_ui_style::mix(t.c.page.bg, Color::WHITE, 0.088)
     }
+}
+
+/// The right pane's ground: the content's own in A and the hybrid (one plain ground for the content and the pane), the panel's in B.
+pub fn pane_bg(t: &Theme) -> Color {
+    if crate::view::flat() { t.c.page.bg } else { panel_bg(t) }
 }
 
 /// How far the sidebar's content sits from the window's edges: B's inset, none in A.
@@ -157,7 +163,7 @@ fn pill(t: &Theme, key: &str, n: usize) -> El {
 /// The surface a row sits on (the portrait's dot is ringed in it): A's open row is the selected wash over the panel, B's a raised
 /// pebble.
 fn under(t: &Theme, selected: bool) -> Color {
-    match (selected, crate::view::flush()) {
+    match (selected, crate::view::flat()) {
         (false, _) => panel_bg(t),
         (true, true) => rune_ui_style::over(panel_bg(t), t.c.selected),
         (true, false) => crate::view::raised_fill(t),
@@ -192,7 +198,7 @@ fn row_frame(t: &Theme, key: String, title: &str, description: String, i: usize,
     r = if indent > 0.0 { r.ml(indent).w(SIDEBAR - 2.0 * t.space.at(2.0) - indent) } else { r.w_full() };
     // The row material gives hover and the focus ring in both states. The open row: A's selected wash (as a Mac sidebar), B's raised
     // pebble under it.
-    if crate::view::flush() {
+    if crate::view::flat() {
         return paint_state(r, &t.mat.row, States { selected, ..States::default() });
     }
     paint_state(if selected { raised(t, r) } else { r }, &t.mat.row, States::default())

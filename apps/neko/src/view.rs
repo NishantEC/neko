@@ -45,10 +45,13 @@ thread_local! {
 /// colour (a deep teal) for focus and work.
 pub const THEME: &str = include_str!("../themes/neko.json");
 
-/// Which surfaces the window is built of (docs/knowledge/design.md, "Surfaces: A and B"). The owner picks one from real renders; until
-/// then A is the default and B stays reachable for the pictures.
+/// Which surfaces the window is built of (docs/knowledge/design.md, "Surfaces"). The owner chose the hybrid: B's floating sidebar card
+/// is the one thing that floats, everything else is plain. A and B stay reachable in a development build for comparisons.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Surfaces {
+    /// The owner's pick (the default): the sidebar is B's inset card on its ground, with its texture and soft shadow; the content and
+    /// the right pane are one flat ground; cards are flat with a hairline; controls keep their lit edge; only overlays cast shadows.
+    Hybrid,
     /// A: a flush, full-height sidebar ended by one hairline; in dark one ground for the sidebar, the content and the pane; no grain
     /// and no gradient fills; controls keep their lit edge, and only what floats (menus, the palette, sheets, toasts) casts a shadow.
     Flush,
@@ -61,13 +64,17 @@ thread_local! {
     static SURFACES: std::cell::Cell<Option<Surfaces>> = const { std::cell::Cell::new(None) };
 }
 
-/// The surfaces in use: a test's choice, else `NEKO_SURFACES=card` in a development build (for B's pictures), else A.
+/// The surfaces in use: a test's choice, else `NEKO_SURFACES=card` (B) or `=flush` (A) in a development build, else the hybrid.
 pub fn surfaces() -> Surfaces {
     SURFACES.with(std::cell::Cell::get).unwrap_or_else(|| {
         static ENV: std::sync::OnceLock<Surfaces> = std::sync::OnceLock::new();
         *ENV.get_or_init(|| {
-            let card = cfg!(debug_assertions) && std::env::var("NEKO_SURFACES").is_ok_and(|v| v.eq_ignore_ascii_case("card") || v.eq_ignore_ascii_case("b"));
-            if card { Surfaces::Card } else { Surfaces::Flush }
+            let want = if cfg!(debug_assertions) { std::env::var("NEKO_SURFACES").unwrap_or_default().to_ascii_lowercase() } else { String::new() };
+            match want.as_str() {
+                "card" | "b" => Surfaces::Card,
+                "flush" | "a" => Surfaces::Flush,
+                _ => Surfaces::Hybrid,
+            }
         })
     })
 }
@@ -77,9 +84,14 @@ pub fn set_surfaces(s: Option<Surfaces>) {
     SURFACES.with(|c| c.set(s));
 }
 
-/// Whether the window is A's (flush sidebar, one ground in dark, flat surfaces).
+/// Whether the sidebar is flush with the window (A only).
 pub fn flush() -> bool {
     surfaces() == Surfaces::Flush
+}
+
+/// Whether everything but the sidebar card is plain (A and the hybrid): flat controls, flat cards with a hairline, one content ground.
+pub fn flat() -> bool {
+    surfaces() != Surfaces::Card
 }
 
 /// B's theme: the theme file with the materials it had before A (gradient fills on raised and ink controls, grain). The values are
@@ -113,9 +125,9 @@ fn card_theme_json() -> &'static str {
 /// in the theme file. In A the controls' contact shadows become a hairline and the danger control's gradient a fill (upstream ask:
 /// a theme number for the controls' shadow, `docs/knowledge/rune-ui-in-neko.md`).
 pub fn theme(dark: bool, reduced_motion: bool) -> Theme {
-    let flush = flush();
-    let mut t = Theme::from_json(if flush { THEME } else { card_theme_json() }, dark).expect("the theme file is valid (tested)").with_reduced_motion(reduced_motion);
-    if flush {
+    let flat = flat();
+    let mut t = Theme::from_json(if flat { THEME } else { card_theme_json() }, dark).expect("the theme file is valid (tested)").with_reduced_motion(reduced_motion);
+    if flat {
         flatten(&mut t);
     }
     // A text field never rings: the caret says where typing goes, and a ring round the resting composer after a pointer press is
@@ -154,7 +166,7 @@ fn flatten(t: &mut Theme) {
 pub fn raised_fill(t: &Theme) -> Color {
     if !t.dark {
         t.c.floating.bg
-    } else if flush() {
+    } else if flat() {
         t.c.page.bg
     } else {
         rune_ui_style::mix(t.c.surface.bg, Color::WHITE, 0.105)
@@ -164,7 +176,7 @@ pub fn raised_fill(t: &Theme) -> Color {
 /// A raised surface (a receipt, a card that asks, B's open sidebar row). A: its fill and one hairline, flat, no shadow. B: the
 /// theme's raised material, lit from above in dark.
 pub fn raised(t: &Theme, e: El) -> El {
-    if flush() {
+    if flat() {
         return e.fill(raised_fill(t)).border(1.0, t.c.line);
     }
     let e = paint(e, &t.mat.raised.base).fill(raised_fill(t));
@@ -230,7 +242,7 @@ pub fn view(s: &App, cx: &mut Cx<App>) -> El {
     // A warm window ground, the sidebar an inset panel on it, the content on paper.
     // A: in dark the window's one ground is the page's colour (the theme's `surface` is a step off it, for code blocks and slabs);
     // in light the window's ground under the sidebar. B: the warm window ground the inset card floats on.
-    let ground = if flush() && t.dark { t.c.page.bg } else { t.c.surface.bg };
+    let ground = if flat() && t.dark { t.c.page.bg } else { t.c.surface.bg };
     let mut root = row().key(ROOT).w_full().h_full().fill(ground).color(t.ink());
     if shown {
         // Above the content beside it (while it comes in it paints over it, never under it), but under a dialog's scrim: `raise` put
