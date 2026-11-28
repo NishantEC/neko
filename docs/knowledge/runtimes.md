@@ -112,6 +112,35 @@ process has exited and its stdout has ended. Two rules keep that moment harmless
   minutes. The fake CLI's `NEKO_FAKE_LINGER_MS` keeps it running that long after stdin closes, for the tests (`neko-core`'s
   `claude.rs`, `neko-daemon`'s `run_end.rs`).
 
+**The run's end, in order** (`runs::run`'s `finish`, protocol 28). Everything the run decides is written before it lets go of its slot:
+
+1. the end checkpoint, the tidy (`undo.md`);
+2. what it did not read: steers whose echo never came (each echo settles one, `composer.md`) and reports its model never began on;
+3. **one final status**, in one place (`RunBook::finish`, given whether the thread still waits on anything): Done, or **Waiting** when
+   kittens, an unread report, its crew, a timer or a watch remain, or Asked (a question put with Neko's tools, or a kitten's question
+   it left unanswered, which goes up as its own). Never Done and then Waiting: before, `subagents::ended` wrote Waiting after Done, and
+   every screen (and the notification) heard a "Done: Both subagents are running…" in between;
+4. the unread steers come back (queued after a run that ended well, held as Not read after a stop or a failure);
+5. then the slot is released, and the next queued message starts a run (`queue::after_run`, which also goes on after Waiting).
+
+Words a screen sends between 3 and 5 are held as a queued message (the run is still there, its input closed) and start the next run
+at 5. Before, the slot was released first, so words sent then could start a run whose Working the old run's Done then wrote over. A
+run that cannot start (a folder gone, no runtime) writes its notice and Failed before it lets go too, and keeps the person's words.
+Writes after the release that end a run's status are guarded by its id (`Store::set_task_status_for_run`). The daemon test
+`sends.rs` sends a follow-up within 50 ms of a run finishing, 200 times.
+
+## A lost session
+
+A run's `session` is written only from its CLI's own start (`system`/`init`), never from the session it was asked to resume: before,
+`RunBook::begin` stored the resumed id at once, so a resume that failed passed the dead id on to every later run and the thread was
+broken for good. A follow-up resumes the newest session a CLI confirmed.
+
+When the CLI cannot resume (Claude Code says "No conversation found with session ID: …" and exits before its start), the run does not
+fail: it starts a new session at once, without `--resume`, told what was said before in short (`runs::earlier`: the thread's first
+words, then the person's words and the agent's, newest kept, each cut to 600 characters, 6 KB in all, inside `<neko-earlier>`), then
+the words it was given. One quiet line in the transcript says "Started a new Claude Code session". The run after resumes the new
+session. The fake's `[fake:no-session]` rejects `--resume` with the real CLI's words (`sends.rs`).
+
 Measured on Claude Code 2.1.331 with `--replay-user-messages`, a steer sent at 4.0 s during a 10 s shell loop:
 
 ```text
@@ -121,7 +150,7 @@ Measured on Claude Code 2.1.331 with `--replay-user-messages`, a steer sent at 4
 [13.1] user isReplay=true  'Also: end your final line…'      the steer consumed INSIDE the same turn
 [14.4] result #1           '… meow'                          one result for both
 ```
-- A follow-up after a run is a new run with `--resume` and the conversation id the last run reported. So is a wake: a thread that rests
+- A follow-up after a run is a new run with `--resume` and the conversation id the last run's CLI reported at its start. So is a wake: a thread that rests
   while its subagents work is resumed with their reports as one user message (`subagents.md`). So is an answer: a kitten that asked
   with `ask_parent` is resumed with its parent's words (`message_subagent`) as its next user message.
 - **A run that asked ends `asked`.** A run whose agent called `ask_parent` or `ask_person` carries the question (`Run.ask`) and ends
@@ -196,8 +225,8 @@ timeout and a minute: `run-guard.md`, "Limits").
 ## The fake CLI
 
 `crates/neko-core/src/bin/neko-fake-claude.rs` speaks the same protocol from scripts picked by `[fake:NAME]` in the words: plain,
-long, thinking, tools, permission, destructive, outside, slow, spawn, spawn-stay, crash, limit, signin, stall, hook-shell,
-work (`work:SECS[:step=MS][:deaf][:separate]`: steps a quarter second apart; a user message that arrives meanwhile is folded into the running turn, as the real CLI does: read at the next step, echoed with `--replay-user-messages`, one result for both; with `separate` it waits and gets a turn and a result of its own; an `interrupt` control request ends the turn at once, `deaf` ignores it), hook-twice, hook-read, hook-destructive, hook-no-verdict, delegate (the lines after it, played through the MCP servers `--mcp-config` named, really started: `mcp SERVER TOOL {json}`, `poll N`, `stay N`; steps may also be one line apart by ` ; `), woken (a message that begins `<neko-wake`), plugin-tool:SERVER:TOOL, real (empty thinking, words between tools, a long path, a check that
+long, thinking, tools, permission, destructive, outside, slow, spawn, spawn-stay, crash, limit (or usage-limit), no-session (exits before its start, "No conversation found with session ID: …", when resumed), signin, stall, hook-shell,
+work (`work:SECS[:step=MS][:deaf][:separate][:once]`: steps a quarter second apart; a user message that arrives meanwhile is folded into the running turn, as the real CLI does: read at the next step, echoed with `--replay-user-messages`, one result for both; with `separate` it waits and gets a turn and a result of its own; an `interrupt` control request ends the turn at once, `deaf` ignores it; `once` reads only the first message sent meanwhile and exits after its result with the rest unread), hook-twice, hook-read, hook-destructive, hook-no-verdict, delegate (the lines after it, played through the MCP servers `--mcp-config` named, really started: `mcp SERVER TOOL {json}`, `poll N`, `stay N`; steps may also be one line apart by ` ; `), woken (a message that begins `<neko-wake`; `NEKO_FAKE_ON_WAKE` plays another script for it instead), plugin-tool:SERVER:TOOL, real (empty thinking, words between tools, a long path, a check that
 exits 1), nested-task-6min (a `Task` call whose subagent says only lines of its own for six minutes), silent-bash (a shell command with a ten-minute `timeout` that prints nothing for six minutes), git-stuck (a hung `git commit` holding the index lock that hears neither an interrupt nor SIGTERM), and a resumed conversation. A minute in those scripts is `NEKO_FAKE_MINUTE_MS`. `NEKO_FAKE_RECORD` names a file it appends its arguments, the content of every `--mcp-config` file it was given (read at start, since the file goes with the run) every stdin line and, for `delegate`, every MCP tool call it made (`{"mcp_call": {server, tool, ms, error, text}}`) to. `plugin-tool:SERVER:TOOL` calls `mcp__SERVER__TOOL` through the permission route, or fails at once with "No such tool available" when the config gave no such server. Like Claude Code it reads `permissions.allow` from `$HOME/.claude/settings.json` and runs the `PreToolUse`
 hooks given with `--settings` as the documentation says. Tests give it a HOME of their own. No test runs the real CLI.
 

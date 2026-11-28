@@ -155,7 +155,10 @@ person thinks of standing work while talking about it, and a cat made "on the fl
   bytes every run): make one only when the person asks for one, or when they hand over long-running work in several parts that clearly
   needs a standing owner, never for one task; call `list_cattains` first and use one whose purpose fits; a new one has no work until the
   person writes to it; tell the person its name and what it is for.
-- **`make_cattain {purpose, name?, project?, rules?}`.** Answers at once:
+- **`make_cattain {purpose, name?, project?, rules?, brief?}`.** Answers at once:
+  - **Once per run.** Asked again in the same run for the same Cattain (the same name, or the same purpose when no name is given), it
+    gives the first call's answer word for word and makes nothing: a real run called it twice and then told the person "I didn't make
+    a duplicate" under the note "Made a Cattain: yuzu" (`RunBook::said_once`; `make_cattain.rs`).
   - An active Cattain whose purpose is the same (case, spaces and end punctuation aside), with the same name when one was given, is
     named instead and nothing is made ("yuzu already looks after this (iOS work), so no Cattain was made. Tell the person to write to
     yuzu in its own thread in Neko."). This holds even at the limit.
@@ -169,6 +172,11 @@ person thinks of standing work while talking about it, and a cat made "on the fl
     person you made yuzu and what it is for."
 - **Nothing runs.** No thread is made and no run starts: like a Cattain made by hand, its own thread comes when it is first opened,
   and opens on who it is. Making one costs nothing, and Undo has nothing to stop.
+- **A brief** (`brief`, 16 KB at most, protocol 28): what the asking agent hands it to start on. Its own thread is made then and opens
+  on who it is, then one `brief` part, "From the agent in “Plan the iOS release”", the brief, and **Start** (with "Nothing runs until
+  you start it."). Still nothing runs: Start (`start_brief`) runs its first turn told the brief (no words of the person's are written;
+  the part stands for them), and goes once the thread has run. A brief for a Cattain that is named instead (same purpose) lands in its
+  thread the same way. The answer tells the agent the brief waits for Start.
 - **`list_cattains {}`.** "3 of at most 16 Cattains are at work:" and a line each (name, purpose, project, working now or at rest, its
   crew count). Read-only.
 - **What the person sees.**

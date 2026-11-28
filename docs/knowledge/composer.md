@@ -1,6 +1,7 @@
 # The composer while the agent works (2026-11-27)
 
-Words typed while a run goes can reach the agent three ways, and what has not yet gone waits above the composer. Protocol 16, store 12.
+Words typed while a run goes can reach the agent three ways, and what has not yet gone waits above the composer. Protocol 16, store 12;
+every send's fate and unread steers, protocol 28.
 The app's side is `apps/neko/src/composer.rs`; the daemon's is `crates/neko-daemon/src/queue.rs` and `crates/neko-core/src/queue.rs`.
 The scenarios are `steer`, `queue` and `interrupt` (`qa.md`).
 
@@ -8,7 +9,7 @@ The scenarios are `steer`, `queue` and `interrupt` (`qa.md`).
 
 | Key (while a run goes) | Mode | What the daemon does | What reaches the CLI |
 | --- | --- | --- | --- |
-| Return | **Steer** | Writes the words into the running agent's open input and records them in the transcript at once. A row waits above the composer until a later model call reads them. | One more `user` line on the same process's stdin. No run starts. |
+| Return | **Steer** | Writes the words into the running agent's open input. A row ("Steered") waits above the composer until the CLI's echo says it consumed them; then the words stand in the transcript where they were read. | One more `user` line on the same process's stdin. No run starts. |
 | ⌥Return | **Queue** | Keeps the words in the thread's list. When the run ends well they start the next run, one message per run, in order. | Nothing now; later a new run (`--resume`) whose first `user` line is the words. |
 | ⇧⌘Return | **Interrupt** | Marks the run as interrupted, sends the CLI's interrupt, and when the turn is over starts a new run with the words at once. | A `control_request` `{"subtype":"interrupt"}` on stdin; when the turn has ended, a new process (`--resume`) with the words. |
 
@@ -31,6 +32,8 @@ anywhere, `app-shell.md`, "Keyboard safety"). It never answers a request.
 One block with a hairline between rows, each one line, in the order the messages were sent:
 
 - **Steered** ("Steered · waiting to be read"): in the agent already. No actions: it cannot be taken back.
+- **Not read** (`unread`, protocol 28): steered into a run that ended, stopped or failed before the agent read it. Send (as Send now),
+  Edit and Discard. A steer left unread by a run that ended well is not held: it becomes a queued message and goes next.
 - **Queued**: Send now (steers it into the running agent, or starts a run when none goes), Edit (the message leaves the list and its
   words come back into the composer, in front of what is there) and Discard (×).
 - **Interrupting**: the turn is being stopped; no actions. A second ⌘Return while one is going waits as a Queued message.
@@ -39,7 +42,7 @@ One block with a hairline between rows, each one line, in the order the messages
 
 The list is the daemon's (`queued` table, `Transcript.queued`, `queue_changed {task, queued}` with the whole list). It is stored, so
 what was queued survives a restart. After a restart nothing is sent by itself: an interrupted run starts nothing, and an interrupt that
-never went through becomes a queued message; steered messages were written (the transcript has them) and are dropped from the list.
+never went through becomes a queued message; a steered message whose echo never came may not have been read, so it is held as Not read.
 
 ↑ in an empty composer brings back the newest queued message to edit, else the last message sent; ↓ gives the (empty) draft back while
 the words are unchanged.
@@ -52,7 +55,8 @@ When a run ends (`queue::after_run`, before anything else is decided about the t
   starts a run (`runs::start`). The rest stay for the next end.
 - It ended **stopped** or **failed**: nothing is sent. The list is held for the person (Send now, Edit, Discard still work). An
   interrupt that was cut short by Stop becomes a queued message. Nothing the person did not ask for runs after a Stop.
-- Steered rows are removed: the run is over, so whatever it read it read.
+- Steered rows the agent did not read come back (`queue::put_back`, before the run lets go of its slot): queued after a run that ended
+  done or interrupted, so they go next in the order they were sent; held as Not read after a stop or a failure.
 
 A run that starts from the list skips `subagents::ended` for the run that just ended: the thread is not resting, and a kitten's
 report is made when its last run ends.
@@ -70,10 +74,10 @@ was ending turns out to have failed, the message is held for the person like any
 
 ## Where steered words stand in the conversation
 
-The words are stored when they are sent, but the agent reads them at its next step, so whatever it said in the rest of the step it was
-taking stood before them and its answer to them seemed to come first. Now, when the next model call begins (`step_began`, the same moment
-the "Steered" row goes), the daemon moves the person's part to the end of the transcript (`Store::move_part_to_end`: a new `seq` and
-time, the event `part_moved`) and every screen hears `part_changed`; the app's book re-sorts a part whose `seq` changed.
+The agent reads steered words at its next step, so whatever it said in the rest of the step it was taking comes before them. The words
+are written to the transcript when the CLI consumes them (`queue::consumed`, the moment the "Steered" row goes), as a person part at the
+end, so its answer to them follows them. Until then the row above the composer shows them. (Before protocol 28 the part was written
+when the words were sent and moved to the end later, `Store::move_part_to_end`; words the agent never read stayed in the transcript.)
 
 The app draws them inside their run, at that point: the run's turn is cut there into pieces, the person's well between them. While it
 works, the live steps and the live line follow the words. Once it ends, the run keeps its **one** "Worked for" fold, in the first piece;
@@ -93,12 +97,35 @@ Stopped and the words wait as a queued message.
 
 ## How a steered message is known to be read
 
-With `--replay-user-messages` the CLI does echo each message when it consumes it, but the row does not use that yet: the echo is
-counted only to end the run (`runtimes.md`). For the row, Neko watches model calls: `StepBegan` (a top-level `message_start`) and `StepEnded`
-(`message_stop`). A steer written while a call goes cannot be in it, so it waits for the next call to begin; one written between calls
-is read by the next. That is a good guess, not a proof: the CLI's `message_start` arrives a moment after the call began, so a steer
-written in that moment can be marked read one call early. The row only says "waiting to be read"; the words are in the transcript
-either way, and the row goes when the run ends.
+From its echo alone. With `--replay-user-messages` the CLI echoes each `user` line on stdout when it consumes it
+(`AgentEvent::Consumed {text}`). The run keeps the messages written to it in order (`Active.steers`, each the person's row or a set of
+reports): the first echo is the run's own first message; each later one is the oldest steer not consumed yet, and with it any later
+steer the same echo holds whole (a CLI may join messages that waited). A steer is registered before it is written, so its echo cannot
+come first. What is left when the run ends was not read, and comes back (above). Model calls (`StepBegan`) no longer decide it: that
+was a guess, and it marked as read words a run then ended without reading.
+
+## Every send has a fate
+
+`follow_up` replies `sent {fate}` (protocol 28), and the app shows the words until their fate is on screen:
+
+| Fate | When | What the person sees |
+| --- | --- | --- |
+| `started {run}` | No run was going: the words start one (its id is chosen before the reply). | "Sending…" under the words at the thread's end, until the run is there (its person part opens it). |
+| `queued {queued}` | Queue, Interrupt, a second Interrupt, or any mode while the run starts or ends (its input closed). | The row above the composer. |
+| `steered {queued}` | Steer into a run whose input is open. | The "Steered" row, then the words where they were read. |
+| an error, with words | Too many waiting, empty words, a kitten, a thread that is gone. | The words back in the box and the reason under it. |
+
+Words with no reply, or a `started` whose run has not come, five seconds after they were sent (`START_WITHIN_MS`) say **Did not start**
+with **Retry**, which sends them again. A run that cannot start (a folder that is gone, a runtime missing) still keeps the person's words
+in the thread, with a notice that says why; that counts as their fate too. The daemon test `sends.rs` sends a follow-up within 50 ms of
+a run finishing, 200 times, and each one is started or queued and leads to a run; the app's `tests/composer.rs` checks "Sending…",
+"Did not start" and Retry, and the scenes `send-sending`, `send-did-not-start` and `composer-unread` draw them.
+
+**The vanished follow-up** (`real-make-cattain`, 2026-11-28), reproduced with the fake: on the second run the follow-up was steered
+into the running turn and answered there ("yuzu already owns…"), but the person's words were stored when sent and drawn after the run
+block, so it looked lost; on the first, it was sent the instant the run's last words streamed and refused. Both had a fate the screen
+did not show. A run's end also let go of its slot before it wrote its status, so words sent then could start a run whose Working the
+old run's Done wrote over (`runtimes.md`, "When a run ends").
 
 ## What the activity bar is
 
