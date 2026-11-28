@@ -72,7 +72,7 @@ pub fn page(s: &App, t: &Theme, f: &Found) -> El {
     let kittens = section(t, "settings-kitten-access", "Kittens", None).child(note(
         t,
         "settings-kitten-access-words",
-        "A kitten works under the same choice as the thread that started it, never more. Its \u{201c}Always allow\u{201d} answers are its own and start empty; what it asks comes to Needs you.",
+        "A kitten\u{2019}s run is one Neko starts by itself: it asks before risky steps unless you chose Full access or its cat\u{2019}s Profile says otherwise, and never has more than its thread. It shares its thread\u{2019}s \u{201c}Always allow\u{201d} answers; what it asks comes to Needs you.",
     ));
     col().w_full().gap(t.space.at(8.0)).child(f.lit(t, "settings-permissions", perms)).child(f.lit(t, "settings-kitten-access", kittens))
 }
