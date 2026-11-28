@@ -95,7 +95,7 @@ fn create(c: &mut Client, words: &str) -> Task {
 }
 
 fn follow_up(c: &mut Client, t: &TaskId, words: &str) {
-    assert_eq!(c.request(Request::FollowUp { task: t.clone(), words: words.into(), answering: None, mode: None }).unwrap(), Reply::Ok);
+    assert!(matches!(c.request(Request::FollowUp { task: t.clone(), words: words.into(), answering: None, mode: None }).unwrap(), Reply::Sent { .. }));
 }
 
 fn miso(c: &mut Client) -> Task {
