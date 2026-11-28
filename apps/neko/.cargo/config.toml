@@ -1,0 +1,5 @@
+# What `cargo test` and `cargo run` in the app give the daemon they start (a debug daemon reads it; a release build reads none of it):
+# Needs you is derived at most every 20 ms here, not every second, so a test that waits for it does not wait a second for each change
+# (docs/knowledge/needs-you.md). A variable already set in the shell wins.
+[env]
+NEKO_NEEDS_DEBOUNCE_MS = "20"

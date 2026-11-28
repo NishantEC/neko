@@ -6,9 +6,10 @@
 //! column: one left edge and one width. Nothing about money shows until the person opens the context ring in the composer.
 //! Colour is for state only.
 
+use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
 
-use neko_protocol::{Part, PartBody, PermissionState, Pricing, Run, RunStatus, Task, Tone as NoticeTone, ToolState};
+use neko_protocol::{Part, PartBody, PermissionState, Pricing, Run, RunId, RunStatus, Task, Tone as NoticeTone, ToolState};
 use rune::{El, Tx, col, el, row, text};
 use rune_ui_style::weight;
 
@@ -267,9 +268,10 @@ fn rules_changed(t: &Theme, p: &Part) -> Option<El> {
     )
 }
 
-/// What undo offers for a run (docs/knowledge/undo.md), from all of its task's runs.
-pub fn offer_of(book: &Book, r: &Run) -> Offer {
-    book.runs.iter().position(|x| x.id == r.id).map(|i| undo::offers(&book.runs).swap_remove(i)).unwrap_or_default()
+/// What undo offers for each run (docs/knowledge/undo.md), from all of its task's runs: worked out once for a frame, so drawing the
+/// runs one after another is linear in their number (asking for one run's offer worked all of them out each time).
+fn offers_by_run(book: &Book) -> HashMap<&RunId, Offer> {
+    book.runs.iter().map(|r| &r.id).zip(undo::offers(&book.runs)).collect()
 }
 
 /// "From the round Docs check, due 09:00": a task a round made says so, with the round's name as a link to the Rounds page.
@@ -310,6 +312,8 @@ fn blocks<'a>(book: &'a Book) -> Vec<Block<'a>> {
     // where the agent read them) stay in that run's block, where they fell: the run draws them at that point (`run_block`). Steered
     // words that came before the run said anything wait for its block.
     let mut held: Vec<&'a Part> = Vec::new();
+    // Runs by id, once: a part finds its run without a search of all of them.
+    let by_id: HashMap<&RunId, &'a Run> = book.runs.iter().map(|r| (&r.id, r)).collect();
     let within = |p: &Part| book.runs.iter().find(|r| r.started_ms <= p.at_ms && r.ended_ms.is_none_or(|e| p.at_ms <= e)).map(|r| r.id.clone());
     for p in &book.parts {
         if let PartBody::Person { .. } = p.body {
@@ -332,7 +336,7 @@ fn blocks<'a>(book: &'a Book) -> Vec<Block<'a>> {
             out.push(Block::Loose(p));
             continue;
         }
-        let Some(run) = p.run.as_ref().and_then(|id| book.runs.iter().find(|r| &r.id == id)) else {
+        let Some(run) = p.run.as_ref().and_then(|id| by_id.get(id).copied()) else {
             out.push(Block::Loose(p));
             continue;
         };
@@ -343,8 +347,9 @@ fn blocks<'a>(book: &'a Book) -> Vec<Block<'a>> {
     }
     out.extend(held.drain(..).map(Block::Person));
     // A run that has said nothing yet still shows (working, or its line).
+    let mut shown: HashSet<&RunId> = out.iter().filter_map(|b| if let Block::Run(x, _) = b { Some(&x.id) } else { None }).collect();
     for r in &book.runs {
-        if !out.iter().any(|b| matches!(b, Block::Run(x, _) if x.id == r.id)) {
+        if shown.insert(&r.id) {
             let at = out.iter().position(|b| match b {
                 Block::Person(p) | Block::Loose(p) => p.at_ms > r.started_ms,
                 Block::Run(x, _) => x.started_ms > r.started_ms,
@@ -490,7 +495,7 @@ fn worked_words(r: &Run) -> String {
 /// they come, and the live line. Once it ends: one "Worked for" fold that opens to its steps on the page's own edge (`indent(false)`),
 /// the final answer, notices, and the card if it earns one. Words the person steered in while it worked stand where the agent read
 /// them: the turn is cut there, the person's well between its pieces, and the run keeps its one fold (in the first piece).
-fn run_block(s: &App, t: &Theme, book: &Book, r: &Run, parts: &[&Part], task: &Task) -> Vec<El> {
+fn run_block(s: &App, t: &Theme, book: &Book, r: &Run, parts: &[&Part], task: &Task, offer: Offer) -> Vec<El> {
     let w = who(task);
     let steered: Vec<&Part> = parts.iter().copied().filter(|p| matches!(p.body, PartBody::Person { .. })).collect();
     let parts: Vec<&Part> = parts.iter().copied().filter(|p| !matches!(p.body, PartBody::Person { .. })).collect();
@@ -550,7 +555,6 @@ fn run_block(s: &App, t: &Theme, book: &Book, r: &Run, parts: &[&Part], task: &T
     let (work, tail) = parts.split_at(tail_from);
     let work: Vec<&Part> = work.iter().copied().filter(|p| part_el(s, t, book, r, &w, p, false, false, false).is_some() && !matches!(p.body, PartBody::Notice { .. } | PartBody::ToSubagent { .. } | PartBody::CattainMade { .. })).collect();
     let key = format!("worked-{}", r.id.0);
-    let offer = offer_of(book, r);
     // The newest run of a thread that rests on its subagents says so on its own line, never "done": the thread is not.
     let resting = book
         .runs
@@ -740,6 +744,7 @@ fn items_of(s: &App, t: &Theme, task: &Task, book: &Book) -> Vec<El> {
     }
     for b in blocks(book) {
         match b {
+    let mut offers = offers_by_run(book);
             // In a kitten's conversation every message after its brief is its parent's (an answer, or more to do).
             Block::Person(p) if task.subagent.is_some() => items.push(turn::person_from(s, t, &format!("part-{}", p.seq), &format!("part-{}-words", p.seq), p.body.text(), &crate::subagents::asked_whom(s.parent_of(task)))),
             // Words its Cattain sent it (`message_crew`) are the Cattain's, led by its face.
@@ -750,7 +755,7 @@ fn items_of(s: &App, t: &Theme, task: &Task, book: &Book) -> Vec<El> {
             Block::Loose(p) => items.extend(
                 notice(t, p).or_else(|| crate::cattain_view::brief(s, t, book, p)).or_else(|| rules_changed(t, p)).or_else(|| crate::subagents_view::wake_note(s, t, p)).or_else(|| crate::crew_view::wake_note(s, t, p)).or_else(|| crate::waits::wake_note(s, t, p)).or_else(|| crate::waits::round_message(s, t, p)).or_else(|| crate::land_view::merge_card(s, t, p)).or_else(|| crate::subagents_view::card_stack(s, t, &[p])),
             ),
-            Block::Run(r, parts) => items.extend(run_block(s, t, book, r, &parts, task)),
+            Block::Run(r, parts) => items.extend(run_block(s, t, book, r, &parts, task, offers.remove(&r.id).unwrap_or_default())),
         }
     }
     // Words on their way stand at the end until their fate is on screen.
