@@ -74,7 +74,9 @@ pub use waits::{EventKind, Wait, WaitKind};
 /// mode for runs Neko starts by itself, `away`, and the projects besides its own it may start crew threads in, `may_start_in`, set
 /// with `set_cat_away` and `set_cat_projects`; a Cattain's edit of its RULES.md or CREW.md is a proposal, `proposed` on the file and a
 /// `proposal` in Needs you, applied or discarded with `apply_cattain_proposal` and `discard_cattain_proposal`).
-pub const PROTOCOL_VERSION: u32 = 27;
+/// 28: every send has a fate (`follow_up` replies `sent`: started, with the run's id, queued or steered); a steer the agent did not
+/// read before its run ended comes back as `unread`; a thread made by an agent may open on its brief (`brief` part, `start_brief`).
+pub const PROTOCOL_VERSION: u32 = 28;
 
 /// The WebSocket path, versioned with the contract.
 pub const WS_PATH: &str = "/v1/ws";
@@ -660,6 +662,14 @@ pub enum PartBody {
         #[serde(default, skip_serializing_if = "String::is_empty")]
         from: String,
     },
+    /// What the agent of another thread handed this one when it made it (version 27, `make_cattain` with a brief): "From the agent in
+    /// “Plan the iOS release”", the brief, and Start while the thread has not run. Nothing runs until the person presses Start.
+    Brief {
+        /// The thread whose agent wrote it, and its title then.
+        from: TaskId,
+        thread: String,
+        text: String,
+    },
 }
 
 /// A failure the person can do something about (docs/knowledge/needs-you.md). Every other failure is a notice only.
@@ -919,6 +929,21 @@ pub enum QueuedKind {
     Steered,
     /// The turn is being stopped; a new one starts with these words.
     Interrupting,
+    /// Steered into a run that ended before the agent read it, and held for the person: "Not read" with Send (version 27). A steer
+    /// left unread by a run that ended well is queued instead, and goes next.
+    Unread,
+}
+
+/// What became of words sent to a thread (version 27): `follow_up` replies with it. A send that was refused is an error with words.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "fate", rename_all = "snake_case")]
+pub enum SendFate {
+    /// They started a run, this one: its person part opens it.
+    Started { run: RunId },
+    /// They wait above the composer and go when the run that is going ends (the row `queued` says so).
+    Queued { queued: QueuedId },
+    /// They were written into the running agent; the row `queued` says "Steered" until the agent reads them.
+    Steered { queued: QueuedId },
 }
 
 /// A message waiting above a thread's composer, until it is read, sent or discarded (version 16).
@@ -1169,6 +1194,9 @@ pub enum Request {
     SettleTask { task: TaskId, settled: bool },
     /// Start a draft kitten (version 19): it runs when there is room. Replies `task`; a kitten that is not a draft is refused.
     StartDraft { task: TaskId },
+    /// Start a thread on the brief an agent left in it (version 27, `make_cattain` with a brief): its first run is told the brief.
+    /// Replies `sent`; refused once the thread has run.
+    StartBrief { task: TaskId },
     /// Change a draft kitten's prompt (version 19). Replies `task`; a kitten that is not a draft is refused.
     EditDraft { task: TaskId, prompt: String },
     /// Throw a draft kitten away (version 19): it never runs and its card says so. Replies `task`.
@@ -1293,6 +1321,8 @@ pub enum ErrorCode {
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum Reply {
     Hello { daemon: String, protocol: u32, workspace: String },
+    /// What became of a follow-up (version 27).
+    Sent { fate: SendFate },
     Tasks { tasks: Vec<Task> },
     Task { task: Task },
     /// Subscribed; `revision` is the last change the store holds.
@@ -1490,7 +1520,7 @@ impl PartBody {
             PartBody::Wake { summary, .. } | PartBody::CrewWake { summary, .. } => summary,
             PartBody::EventWake { detail, .. } => detail,
             PartBody::Subagent { title, .. } => title,
-            PartBody::ToSubagent { text, .. } => text,
+            PartBody::ToSubagent { text, .. } | PartBody::Brief { text, .. } => text,
             PartBody::CattainMade { name, .. } => name,
             PartBody::Permission { .. } | PartBody::RulesChanged { .. } => "",
         }
