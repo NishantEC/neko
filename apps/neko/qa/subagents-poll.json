@@ -72,6 +72,22 @@
       "do": "wait",
       "until": {
         "see": {
+          "name": "Stop the agent and 1 kitten?"
+        }
+      },
+      "within": 5,
+      "expect": "Stop asks first, since the kittens stop too: Stop the agent and 1 kitten?"
+    },
+    {
+      "do": "click",
+      "on": {
+        "key": "stop-kittens-action"
+      }
+    },
+    {
+      "do": "wait",
+      "until": {
+        "see": {
           "role": "option",
           "label": "Check one",
           "name": "stopped"

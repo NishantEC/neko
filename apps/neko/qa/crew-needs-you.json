@@ -175,8 +175,7 @@
       "do": "wait",
       "until": {
         "see": {
-          "role": "button",
-          "name": "Allow once"
+          "key": "need-*-allow"
         }
       },
       "within": 10
@@ -184,8 +183,7 @@
     {
       "do": "click",
       "on": {
-        "role": "button",
-        "name": "Allow once"
+        "key": "need-*-allow"
       }
     },
     {

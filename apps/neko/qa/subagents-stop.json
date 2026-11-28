@@ -82,6 +82,22 @@
     {
       "do": "wait",
       "until": {
+        "see": {
+          "name": "Stop the agent and 2 kittens?"
+        }
+      },
+      "within": 5,
+      "expect": "Stop asks first, since the kittens stop too: Stop the agent and 2 kittens?"
+    },
+    {
+      "do": "click",
+      "on": {
+        "key": "stop-kittens-action"
+      }
+    },
+    {
+      "do": "wait",
+      "until": {
         "all": [
           {
             "see": {

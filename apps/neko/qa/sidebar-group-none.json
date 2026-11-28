@@ -34,13 +34,13 @@
         "all": [
           {
             "see": {
-              "role": "button",
+              "role": "listitem",
               "label_is": "acme-api"
             }
           },
           {
             "see": {
-              "role": "button",
+              "role": "listitem",
               "label_is": "mochi-notes"
             }
           }
@@ -180,7 +180,7 @@
       "that": {
         "order": [
           {
-            "role": "button",
+            "role": "listitem",
             "label_is": "acme-api"
           },
           {
@@ -188,7 +188,7 @@
             "label": "Rename the button"
           },
           {
-            "role": "button",
+            "role": "listitem",
             "label_is": "mochi-notes"
           },
           {
@@ -196,7 +196,7 @@
             "label": "Tidy the notes"
           },
           {
-            "role": "button",
+            "role": "listitem",
             "label_is": "No project"
           },
           {
@@ -236,19 +236,19 @@
         "all": [
           {
             "gone": {
-              "role": "button",
+              "role": "listitem",
               "label_is": "acme-api"
             }
           },
           {
             "gone": {
-              "role": "button",
+              "role": "listitem",
               "label_is": "mochi-notes"
             }
           },
           {
             "gone": {
-              "role": "button",
+              "role": "listitem",
               "label_is": "No project"
             }
           }
@@ -321,7 +321,7 @@
       "do": "assert",
       "that": {
         "gone": {
-          "role": "button",
+          "role": "listitem",
           "label_is": "acme-api"
         }
       },
@@ -346,13 +346,13 @@
         "all": [
           {
             "see": {
-              "role": "button",
+              "role": "listitem",
               "label_is": "acme-api"
             }
           },
           {
             "see": {
-              "role": "button",
+              "role": "listitem",
               "label_is": "No project"
             }
           }

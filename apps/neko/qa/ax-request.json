@@ -6,7 +6,9 @@
   "window": true,
   "steps": [
     {"do": "key", "key": "cmd+,"},
-    {"do": "wait", "until": {"see": {"key": "settings-mode-1"}}, "expect": "Settings opens and lists the permission modes"},
+    {"do": "wait", "until": {"see": {"key": "settings-page-permissions"}}, "expect": "Settings opens"},
+    {"do": "click", "on": {"key": "settings-page-permissions"}},
+    {"do": "wait", "until": {"see": {"key": "settings-mode-1"}}, "expect": "Settings ▸ Permissions lists the permission modes"},
     {"do": "click", "on": {"key": "settings-mode-1"}},
     {"do": "sleep", "secs": 0.5},
     {"do": "key", "key": "cmd+n"},

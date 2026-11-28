@@ -162,7 +162,7 @@
             "label": "Pinned thread"
           },
           {
-            "role": "button",
+            "role": "listitem",
             "label_is": "No project"
           },
           {

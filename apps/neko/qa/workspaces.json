@@ -36,13 +36,13 @@
         "all": [
           {
             "see": {
-              "role": "button",
+              "role": "listitem",
               "label_is": "acme-api"
             }
           },
           {
             "see": {
-              "role": "button",
+              "role": "listitem",
               "label_is": "mochi-notes"
             }
           }
@@ -235,7 +235,7 @@
     {
       "do": "click",
       "on": {
-        "role": "button",
+        "role": "listitem",
         "label_is": "acme-api"
       }
     },
@@ -266,7 +266,7 @@
         "all": [
           {
             "see": {
-              "role": "button",
+              "role": "listitem",
               "label_is": "acme-api"
             }
           },

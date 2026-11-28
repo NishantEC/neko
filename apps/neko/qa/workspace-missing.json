@@ -23,7 +23,7 @@
       "do": "wait",
       "until": {
         "see": {
-          "role": "button",
+          "role": "listitem",
           "label_is": "tofu-notes"
         }
       },

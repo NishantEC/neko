@@ -127,8 +127,12 @@
       "expect": "The thread's agent has no tool that answers a request (it has message_subagent, which approves nothing)"
     },
     {
+      "do": "sleep",
+      "secs": 0.5
+    },
+    {
       "do": "key",
-      "key": "return"
+      "key": "cmd+return"
     },
     {
       "do": "wait",
@@ -138,7 +142,7 @@
         }
       },
       "within": 10,
-      "expect": "Allowed once in Needs you"
+      "expect": "⌘↩ allowed it once in Needs you (Return only opens it)"
     },
     {
       "do": "key",

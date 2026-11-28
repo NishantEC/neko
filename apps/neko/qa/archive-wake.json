@@ -195,7 +195,7 @@
       "that": {
         "order": [
           {
-            "role": "button",
+            "role": "listitem",
             "label_is": "No project"
           },
           {

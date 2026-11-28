@@ -35,13 +35,13 @@
         "all": [
           {
             "see": {
-              "role": "button",
+              "role": "listitem",
               "label_is": "acme-api"
             }
           },
           {
             "see": {
-              "role": "button",
+              "role": "listitem",
               "label_is": "mochi-notes"
             }
           }

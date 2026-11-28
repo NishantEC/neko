@@ -34,13 +34,13 @@
         "all": [
           {
             "see": {
-              "role": "button",
+              "role": "listitem",
               "label_is": "acme-api"
             }
           },
           {
             "see": {
-              "role": "button",
+              "role": "listitem",
               "label_is": "mochi-notes"
             }
           },
@@ -206,7 +206,7 @@
       "that": {
         "order": [
           {
-            "role": "button",
+            "role": "listitem",
             "label_is": "acme-api"
           },
           {
@@ -218,7 +218,7 @@
             "label": "Check the API"
           },
           {
-            "role": "button",
+            "role": "listitem",
             "label_is": "mochi-notes"
           },
           {
@@ -226,7 +226,7 @@
             "label": "Count slowly"
           },
           {
-            "role": "button",
+            "role": "listitem",
             "label_is": "No project"
           }
         ]
