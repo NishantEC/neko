@@ -146,7 +146,7 @@ fn a_question_and_a_request_are_in_needs_you_first_and_never_also_finished() {
     let b = wait_for("two things waiting", || Some(briefing(&mut c)).filter(|b| b.needs.len() == 2));
     assert!(b.finished.is_empty(), "what waits for the person is not finished");
     assert!(b.needs.iter().any(|n| n.task == q.id) && b.needs.iter().any(|n| n.task == waiting.id));
-    assert_eq!(b.counts().headline(), "2 needs you");
+    assert_eq!(b.counts().headline(), "2 need you");
     // The same items Needs you lists, whole, so the app answers them with the cards it already has.
     let Reply::Needs { items } = c.request(Request::ListNeeds).unwrap() else { panic!("needs") };
     assert_eq!(b.needs, items);

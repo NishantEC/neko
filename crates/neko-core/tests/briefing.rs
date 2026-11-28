@@ -212,7 +212,7 @@ fn a_task_that_waits_for_the_person_is_in_needs_you_and_not_in_finished() {
     assert_eq!(b.working.iter().map(|w| (w.title.as_str(), w.since_ms)).collect::<Vec<_>>(), [("Still going", t0 + 4 * HOUR)]);
     let c = b.counts();
     assert_eq!((c.needs_you, c.finished, c.working, c.news), (2, 1, 1, true));
-    assert_eq!(c.headline(), "1 finished, 2 needs you");
+    assert_eq!(c.headline(), "1 finished, 2 need you");
 }
 
 #[test]
@@ -526,6 +526,17 @@ fn only_the_cattains_whose_digest_changed_in_the_window_are_there_with_their_nee
     // A digest emptied has nothing to say.
     let emptied = write_digest(&mut core, "cat_miso", "   \n");
     assert!(window(&core, emptied, emptied + 1).cattains.is_empty());
+}
+
+#[test]
+fn a_thread_id_in_a_digest_reads_as_the_threads_title() {
+    let d = dir();
+    let mut core = open(&d);
+    let (t, _) = core.create_task("Say ready").unwrap();
+    let at = write_digest(&mut core, "cat_miso", &format!("## Needs you\n- Nothing.\n\n## New\n- Started ({}); it said ready.\n- Another (task_01M8H91A9PQBH5PQ7M4TN2CX72) is gone.\n", t.id.0));
+    let b = window(&core, at, at + 1);
+    assert_eq!(b.cattains[0].new, vec!["Started (\u{201C}Say ready\u{201D}); it said ready.".to_owned(), "Another (a thread) is gone.".to_owned()]);
+    assert!(b.cattains[0].new.iter().all(|l| neko_protocol::words::banned(l).is_none()), "{:?}", b.cattains[0].new);
 }
 
 #[test]

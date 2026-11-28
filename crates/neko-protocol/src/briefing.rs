@@ -251,30 +251,30 @@ pub struct BriefingCounts {
 }
 
 impl BriefingCounts {
-    /// "3 finished, 1 needs you". When neither is there: the digests and new Cattains, then what the rounds did, then what is
+    /// "3 finished, 1 needs you", "6 finished, 2 need you" (counts agree with their noun: `words::plural`). When neither is there: the digests and new Cattains, then what the rounds did, then what is
     /// working.
     pub fn headline(&self) -> String {
         let mut parts = Vec::new();
         if self.finished > 0 {
             parts.push(format!("{} finished", self.finished));
         }
+        let plural = |n: u32, one: &str, many: &str| crate::words::plural(n as usize, one, many);
         if self.needs_you > 0 {
-            parts.push(format!("{} needs you", self.needs_you));
+            parts.push(plural(self.needs_you, "needs you", "need you"));
         }
         if parts.is_empty() {
             if self.digests > 0 {
-                parts.push(format!("{} {} updated", self.digests, if self.digests == 1 { "digest" } else { "digests" }));
+                parts.push(format!("{} updated", plural(self.digests, "digest", "digests")));
             }
             if self.new_cattains > 0 {
-                parts.push(format!("{} new {}", self.new_cattains, if self.new_cattains == 1 { "cat" } else { "cats" }));
+                parts.push(plural(self.new_cattains, "new cat", "new cats"));
             }
         }
         if parts.is_empty() {
-            let plural = |n: u32| if n == 1 { "round" } else { "rounds" };
             if self.rounds_ran > 0 {
-                parts.push(format!("{} {} ran", self.rounds_ran, plural(self.rounds_ran)));
+                parts.push(format!("{} ran", plural(self.rounds_ran, "round", "rounds")));
             } else if self.rounds_not_run > 0 {
-                parts.push(format!("{} {} did not run", self.rounds_not_run, plural(self.rounds_not_run)));
+                parts.push(format!("{} did not run", plural(self.rounds_not_run, "round", "rounds")));
             }
         }
         if parts.is_empty() && self.working > 0 {
@@ -674,7 +674,8 @@ mod tests {
         assert_eq!(BriefingCounts { digests: 2, new_cattains: 1, rounds_ran: 1, news: true, ..BriefingCounts::default() }.headline(), "2 digests updated, 1 new cat");
         assert_eq!(BriefingCounts { digests: 1, news: true, ..BriefingCounts::default() }.headline(), "1 digest updated");
         assert_eq!(BriefingCounts { finished: 1, news: true, ..BriefingCounts::default() }.headline(), "1 finished");
-        assert_eq!(BriefingCounts { needs_you: 2, news: true, ..BriefingCounts::default() }.headline(), "2 needs you");
+        assert_eq!(BriefingCounts { needs_you: 2, news: true, ..BriefingCounts::default() }.headline(), "2 need you", "the count agrees");
+        assert_eq!(BriefingCounts { finished: 6, needs_you: 2, news: true, ..BriefingCounts::default() }.headline(), "6 finished, 2 need you");
         assert_eq!(BriefingCounts { rounds_ran: 2, news: true, ..BriefingCounts::default() }.headline(), "2 rounds ran");
         assert_eq!(BriefingCounts { rounds_not_run: 1, news: true, ..BriefingCounts::default() }.headline(), "1 round did not run");
         assert_eq!(BriefingCounts { working: 1, ..BriefingCounts::default() }.headline(), "1 still working");

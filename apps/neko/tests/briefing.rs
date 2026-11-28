@@ -67,7 +67,7 @@ fn a_full_morning_says_its_sections_in_order_each_in_its_words() {
     let all = texts(&rt);
     for line in [
         "Since yesterday 18:00",
-        "6 finished, 2 needs you",
+        "6 finished, 2 need you",
         "Renamed the button and its menu item, and kept ⌘, as the shortcut.",
         "Could not finish",
         "Stopped",
@@ -288,7 +288,7 @@ fn an_empty_window_says_so_in_one_line_and_a_caught_up_page_says_when_the_next_o
 #[test]
 fn home_has_one_quiet_line_when_there_is_news_and_nothing_otherwise() {
     let rt = runtime((1200.0, 800.0), false, scene("home-briefing"));
-    assert!(texts(&rt).contains("While you were away: 6 finished, 2 needs you"));
+    assert!(texts(&rt).contains("While you were away: 6 finished, 2 need you"));
     assert!(has_key(&rt, "home-briefing") && has_key(&rt, "home-briefing-open"));
     for name in ["briefing-empty", "briefing-caught-up", "new-thread"] {
         let mut rt = runtime((1200.0, 800.0), false, scene(name));

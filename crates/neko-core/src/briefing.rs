@@ -191,10 +191,12 @@ impl Store {
         // A thread with no cat (version 14) has an empty id and an empty name.
         let task_cat = |c: &Option<String>| -> (String, String) { c.as_ref().map(|c| (c.clone(), cat_name(c))).unwrap_or_default() };
 
-        // The Cattains whose digest changed in the window: their Needs you and New lines, in their own words.
+        // The Cattains whose digest changed in the window: their Needs you and New lines, in their own words, but a thread's id in
+        // them reads as the thread's title (the person never sees an id).
         let mut cattains = Vec::new();
         for (cat, text, changed_ms) in self.digests_between(from, to)? {
             let Some(name) = cats.get(&cat).cloned() else { continue };
+            let text = neko_protocol::words::without_task_ids(&text, |id| self.get_task(&TaskId(id.to_owned())).ok().flatten().map(|t| t.title));
             let (needs, new) = digest_lines(&text);
             let more = |v: &[String]| v.len().saturating_sub(DIGEST_LINES) as u32;
             let (needs_more, new_more) = (more(&needs), more(&new));
