@@ -6,7 +6,8 @@
 #
 # Two Cargo workspaces: the daemon's (repository root) and the app's (apps/neko, its own because of Rune's patch table).
 # Build output goes to $NEKO_TARGET/core and $NEKO_TARGET/app (default ~/Library/Caches/neko/target).
-# A failed step's output is kept in $TMPDIR/neko-check/<step>.log. No formatter runs here on purpose.
+# Each run's step logs go in a folder of its own, $TMPDIR/neko-check.XXXXXX/<step>.log (gates run side by side never share one):
+# removed when every step passes, kept and named when one fails. No formatter runs here on purpose.
 set -uo pipefail
 root="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$root"
@@ -30,8 +31,7 @@ if [[ -x "$HOME/.agents/bin/machine-ok" ]]; then
 fi
 
 target="${NEKO_TARGET:-$HOME/Library/Caches/neko/target}"
-logs="${TMPDIR:-/tmp}/neko-check"
-mkdir -p "$logs"
+logs="$(mktemp -d "${TMPDIR:-/tmp}/neko-check.XXXXXX")" || { printf 'Could not make a folder for the logs\n' >&2; exit 2; }
 failed=()
 step() {
   local name="$1"; shift
@@ -67,7 +67,8 @@ else
 fi
 
 if (( ${#failed[@]} )); then
-  printf 'Failed: %s\n' "${failed[*]}"
+  printf 'Failed: %s (logs: %s)\n' "${failed[*]}" "$logs"
   exit 1
 fi
+rm -rf "$logs"
 printf 'All checks passed.\n'
