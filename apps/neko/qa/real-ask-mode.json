@@ -193,6 +193,17 @@
       "expect": "The run finishes"
     },
     {
+      "do": "click",
+      "on": {
+        "name": "Worked for",
+        "role": "button"
+      }
+    },
+    {
+      "do": "sleep",
+      "secs": 0.5
+    },
+    {
       "do": "assert",
       "that": {
         "all": [
@@ -211,7 +222,7 @@
           {
             "count": {
               "of": {
-                "label": "Allowed once"
+                "name_i": "allowed once"
               },
               "is": 2
             }

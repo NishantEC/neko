@@ -16,6 +16,17 @@
   },
   "steps": [
     {
+      "do": "daemon",
+      "request": {
+        "type": "set_settings",
+        "settings": {
+          "runtime": "claude",
+          "permission_mode": "full"
+        }
+      },
+      "expect": "Settings say Full access, which covers kittens: a kitten's run is one Neko starts by itself and asks before risky steps otherwise (permissions.md)"
+    },
+    {
       "do": "key",
       "key": "cmd+n"
     },

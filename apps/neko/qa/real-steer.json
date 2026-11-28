@@ -27,7 +27,7 @@
     {"do": "type", "text": "Also: end your final line with the word meow."},
     {"do": "key", "key": "return"},
     {"do": "snap", "name": "steered", "expect": "The steered message waits to be read"},
-    {"do": "allow-until", "until": {"all": [{"see": {"text": "meow", "in": {"key": "turn-*"}}}, {"gone": {"key": "run-*-working"}}]}, "within": 240, "expect": "The real run reads the steer in the same run and ends normally"},
+    {"do": "allow-until", "until": {"all": [{"see": {"text_i": "meow", "in": {"key": "turn-*"}}}, {"gone": {"key": "run-*-working"}}]}, "within": 240, "expect": "The real run reads the steer in the same run and ends normally"},
     {"do": "snap", "name": "steer-read", "expect": "The answer ends with meow"}
   ]
 }
