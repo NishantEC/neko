@@ -199,7 +199,7 @@ fn a_question_only_the_person_can_answer_reaches_them_and_the_answer_goes_back_d
     assert_eq!(k.subagent.as_ref().unwrap().question.as_ref().map(|q| (q.text.as_str(), q.with)), Some((Q, QuestionWith::Person)), "the card says the person has it");
     // The person answers in the thread; the agent passes the answer down.
     let reply = format!("Postgres. [fake:mcp] mcp neko message_subagent {}", json!({"id": "1", "text": "The person says: Postgres."}));
-    assert_eq!(c.request(Request::FollowUp { task: t.id.clone(), words: reply, answering: Some(run), mode: None }).unwrap(), Reply::Ok);
+    assert!(matches!(c.request(Request::FollowUp { task: t.id.clone(), words: reply, answering: Some(run), mode: None }).unwrap(), Reply::Sent { .. }));
     until("the kitten to finish with the answer", || done(&mut c, &t.id) && find_kitten(&mut c, &t.id, "1").is_some_and(|k| k.status == TaskStatus::Done));
     assert!(questions(&mut c).is_empty(), "answered");
     assert_eq!(notes(&transcript(&mut c, &t.id)), [("1".to_owned(), "The person says: Postgres.".to_owned(), true)]);
@@ -254,7 +254,7 @@ fn reports_wait_while_the_thread_waits_for_the_persons_answer() {
     assert_eq!(questions(&mut c).len(), 1, "the question is still the person's");
     let Need::Question { run, .. } = questions(&mut c).remove(0).need else { unreachable!() };
     let reply = format!("SQLite. [fake:mcp] mcp neko message_subagent {}", json!({"id": "1", "text": "SQLite."}));
-    assert_eq!(c.request(Request::FollowUp { task: t.id.clone(), words: reply, answering: Some(run), mode: None }).unwrap(), Reply::Ok);
+    assert!(matches!(c.request(Request::FollowUp { task: t.id.clone(), words: reply, answering: Some(run), mode: None }).unwrap(), Reply::Sent { .. }));
     until("Kitten 2's report to be read", || transcript(&mut c, &t.id).parts.iter().any(|p| matches!(&p.body, PartBody::Wake { number, status, .. } if number == "2" && status == "done")));
     until("everything to end", || done(&mut c, &t.id));
 }

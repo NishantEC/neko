@@ -141,7 +141,7 @@ fn always_allow_lasts_for_the_task_only_and_destructive_steps_are_never_always()
     assert_eq!(c.request(Request::AnswerPermission { permission: p.id, decision: Decision::AlwaysAllow }).unwrap(), Reply::Ok);
     events_until(&mut c, "done", task_is(&task.id, TaskStatus::Done));
     // The same kind of step in the same task goes ahead.
-    assert_eq!(c.request(Request::FollowUp { task: task.id.clone(), words: "Again [fake:permission]".into(), answering: None, mode: None }).unwrap(), Reply::Ok);
+    assert!(matches!(c.request(Request::FollowUp { task: task.id.clone(), words: "Again [fake:permission]".into(), answering: None, mode: None }).unwrap(), Reply::Sent { .. }));
     let changes = events_until(&mut c, "done again", task_is(&task.id, TaskStatus::Done));
     assert!(!changes.iter().any(|ch| matches!(ch, Change::PermissionChanged { .. })), "not asked again in this task");
     // Another task asks.
@@ -195,7 +195,7 @@ fn a_follow_up_continues_the_same_conversation() {
     let task = create(&mut c, "Hello [fake:plain]", None);
     events_until(&mut c, "done", task_is(&task.id, TaskStatus::Done));
     let first = transcript(&mut c, &task.id).runs[0].session.clone().unwrap();
-    assert_eq!(c.request(Request::FollowUp { task: task.id.clone(), words: "Tell me what I said.".into(), answering: None, mode: None }).unwrap(), Reply::Ok);
+    assert!(matches!(c.request(Request::FollowUp { task: task.id.clone(), words: "Tell me what I said.".into(), answering: None, mode: None }).unwrap(), Reply::Sent { .. }));
     events_until(&mut c, "done again", task_is(&task.id, TaskStatus::Done));
     let t = transcript(&mut c, &task.id);
     assert_eq!(t.runs.len(), 2);
@@ -327,7 +327,7 @@ fn failures_are_calm_notices_with_what_to_do_next() {
     let task = create(&mut c, "Hi [fake:plain]", Some(&notes));
     events_until(&mut c, "done", task_is(&task.id, TaskStatus::Done));
     std::fs::remove_dir_all(&outside).unwrap();
-    assert_eq!(c.request(Request::FollowUp { task: task.id.clone(), words: "Again".into(), answering: None, mode: None }).unwrap(), Reply::Ok);
+    assert!(matches!(c.request(Request::FollowUp { task: task.id.clone(), words: "Again".into(), answering: None, mode: None }).unwrap(), Reply::Sent { .. }));
     events_until(&mut c, "failed", task_is(&task.id, TaskStatus::Failed));
     let n = notices(&transcript(&mut c, &task.id));
     assert!(n.last().is_some_and(|n| n.0.contains("is gone") && n.1.as_deref().is_some_and(|x| x.contains("another folder"))), "{n:?}");
@@ -430,9 +430,9 @@ fn a_run_that_ends_with_a_question_leaves_the_task_with_the_person() {
     let task = create(&mut c, "Hello [fake:plain]", None);
     events_until(&mut c, "done", task_is(&task.id, TaskStatus::Done));
     // The fake repeats the follow-up's words last, so its answer ends with this question.
-    assert_eq!(c.request(Request::FollowUp { task: task.id.clone(), words: "Which branch should it go on?".into(), answering: None, mode: None }).unwrap(), Reply::Ok);
+    assert!(matches!(c.request(Request::FollowUp { task: task.id.clone(), words: "Which branch should it go on?".into(), answering: None, mode: None }).unwrap(), Reply::Sent { .. }));
     events_until(&mut c, "the person's turn", task_is(&task.id, TaskStatus::Asked));
     assert!(!TaskStatus::Asked.is_active(), "not working: a follow-up answers it");
-    assert_eq!(c.request(Request::FollowUp { task: task.id.clone(), words: "On main.".into(), answering: None, mode: None }).unwrap(), Reply::Ok);
+    assert!(matches!(c.request(Request::FollowUp { task: task.id.clone(), words: "On main.".into(), answering: None, mode: None }).unwrap(), Reply::Sent { .. }));
     events_until(&mut c, "done after the answer", task_is(&task.id, TaskStatus::Done));
 }

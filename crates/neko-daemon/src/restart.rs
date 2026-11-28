@@ -63,7 +63,7 @@ pub fn resume(shared: &Arc<Shared>, tasks: Vec<TaskId>) {
             continue;
         }
         match runs::start(shared, task, Some(WORDS.to_owned())) {
-            Ok(()) => eprintln!("neko-daemon: continuing {} after the restart", id.0),
+            Ok(_) => eprintln!("neko-daemon: continuing {} after the restart", id.0),
             Err(r) => eprintln!("neko-daemon: could not continue {} after the restart: {r:?}", id.0),
         }
     }

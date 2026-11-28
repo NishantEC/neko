@@ -83,6 +83,20 @@ fn argvs(path: &std::path::Path) -> Vec<Vec<String>> {
     record(path).iter().filter_map(|v| v["argv"].as_array().map(|a| a.iter().filter_map(|x| x.as_str().map(str::to_owned)).collect())).collect()
 }
 
+/// The fates a send may have (docs/knowledge/composer.md): written into the running agent, waiting above the composer, or a run
+/// (started, or queued for the moment the run that is ending lets go).
+fn is_steered(r: Reply) -> bool {
+    matches!(r, Reply::Sent { fate: SendFate::Steered { .. } })
+}
+
+fn waits(r: Reply) -> bool {
+    matches!(r, Reply::Sent { fate: SendFate::Queued { .. } })
+}
+
+fn sent(r: Reply) -> bool {
+    matches!(r, Reply::Sent { fate: SendFate::Started { .. } | SendFate::Queued { .. } })
+}
+
 fn queued_is(n: usize) -> impl Fn(&Transcript) -> bool {
     move |t| t.queued.len() == n
 }
@@ -98,14 +112,16 @@ fn steer_reaches_the_running_cli_and_the_row_clears_when_the_next_step_reads_it(
     let task = create(&mut c, "Do the work [fake:work:5]");
     working(&mut c, &task.id);
     // No mode is today's behaviour: steer.
-    assert_eq!(send(&mut c, &task.id, "Also check the docs", None), Reply::Ok);
+    assert!(is_steered(send(&mut c, &task.id, "Also check the docs", None)));
     let t = transcript(&mut c, &task.id);
-    assert!(t.parts.iter().any(|p| matches!(&p.body, PartBody::Person { text } if text == "Also check the docs")), "the words are in the transcript at once");
-    // The row waits until a model call that began after the one going now starts.
-    assert!(t.queued.iter().all(|q| q.kind == QueuedKind::Steered && q.words == "Also check the docs") || t.queued.is_empty());
+    // The row says Steered until the CLI's echo says it consumed the words; then they stand in the transcript, where it read them.
+    let shown = t.queued.iter().any(|q| q.kind == QueuedKind::Steered && q.words == "Also check the docs");
+    let read = t.parts.iter().any(|p| matches!(&p.body, PartBody::Person { text } if text == "Also check the docs"));
+    assert!(shown != read, "the words are on screen at once, as a Steered row or, once read, in the transcript: {:?}", t.queued);
     until(&mut c, &task.id, "the agent to read it", |t| agent_words(t).contains("Reading your message: Also check the docs"));
     until(&mut c, &task.id, "the row to clear", queued_is(0));
     let t = finished(&mut c, &task.id, 1);
+    assert_eq!(t.parts.iter().filter(|p| matches!(&p.body, PartBody::Person { text } if text == "Also check the docs")).count(), 1, "read, they stand once");
     assert_eq!(t.task.status, TaskStatus::Done);
     assert_eq!(user_messages(&rec), vec!["Do the work [fake:work:5]".to_owned(), "Also check the docs".to_owned()], "both reached the one process, the second mid-turn");
     assert_eq!(argvs(&rec).len(), 1, "one process: a steer starts no run");
@@ -121,7 +137,7 @@ fn a_steer_folded_into_the_running_turn_ends_the_run_promptly_with_the_words_in_
     let task = create(&mut c, "Do the work [fake:work:4:step=300]");
     working(&mut c, &task.id);
     let steered = Instant::now();
-    assert_eq!(send(&mut c, &task.id, "Also end with the word meow", Some(SendMode::Steer)), Reply::Ok);
+    assert!(is_steered(send(&mut c, &task.id, "Also end with the word meow", Some(SendMode::Steer))));
     let t = finished(&mut c, &task.id, 1);
     assert!(steered.elapsed() < Duration::from_secs(15), "the run ended on the one result, not on the silence limit ({:?})", steered.elapsed());
     assert_eq!(t.task.status, TaskStatus::Done, "ended well, not failed by the stall limit");
@@ -148,7 +164,7 @@ fn a_steer_the_cli_answers_in_a_turn_of_its_own_keeps_the_run_going_until_that_r
     let mut c = watcher(&d);
     let task = create(&mut c, "Do the work [fake:work:3:step=300:separate]");
     working(&mut c, &task.id);
-    assert_eq!(send(&mut c, &task.id, "Also end with the word meow", Some(SendMode::Steer)), Reply::Ok);
+    assert!(is_steered(send(&mut c, &task.id, "Also end with the word meow", Some(SendMode::Steer))));
     let t = finished(&mut c, &task.id, 1);
     assert_eq!(t.task.status, TaskStatus::Done);
     let said = agent_words(&t);
@@ -164,7 +180,7 @@ fn steered_messages_show_as_steered_until_read() {
     let mut c = watcher(&d);
     let task = create(&mut c, "Go [fake:work:4]");
     working(&mut c, &task.id);
-    assert_eq!(send(&mut c, &task.id, "One more thing", Some(SendMode::Steer)), Reply::Ok);
+    assert!(is_steered(send(&mut c, &task.id, "One more thing", Some(SendMode::Steer))));
     let mut saw = false;
     let end = Instant::now() + T;
     while Instant::now() < end {
@@ -190,7 +206,7 @@ fn two_queued_messages_run_in_order_after_the_turn_and_discard_drops_one() {
     let task = create(&mut c, "Start [fake:work:3]");
     working(&mut c, &task.id);
     for w in ["Second", "Third", "Fourth"] {
-        assert_eq!(send(&mut c, &task.id, w, Some(SendMode::Queue)), Reply::Ok);
+        assert!(waits(send(&mut c, &task.id, w, Some(SendMode::Queue))));
     }
     let t = until(&mut c, &task.id, "three queued", queued_is(3));
     assert!(t.queued.iter().all(|q| q.kind == QueuedKind::Queued));
@@ -218,7 +234,7 @@ fn interrupt_stops_the_turn_at_once_and_the_words_run_in_a_resumable_conversatio
     let task = create(&mut c, "A long job [fake:work:60]");
     working(&mut c, &task.id);
     let began = Instant::now();
-    assert_eq!(send(&mut c, &task.id, "Change of plan", Some(SendMode::Interrupt)), Reply::Ok);
+    assert!(waits(send(&mut c, &task.id, "Change of plan", Some(SendMode::Interrupt))));
     let t = until(&mut c, &task.id, "the interrupted run and the new one", |t| t.runs.len() == 2 && t.runs[0].status == RunStatus::Interrupted);
     assert!(began.elapsed() < Duration::from_secs(10), "not after the 60 seconds the job had left");
     assert_eq!(t.runs[0].reason.as_deref(), Some("You interrupted it with a new message."));
@@ -235,7 +251,7 @@ fn interrupt_stops_the_turn_at_once_and_the_words_run_in_a_resumable_conversatio
     assert!(a[1].iter().any(|x| x == "--resume"));
     assert_eq!(user_messages(&rec), vec!["A long job [fake:work:60]".to_owned(), "Change of plan".to_owned()]);
     // And it carries on: a plain follow-up after an interrupt resumes as after any run.
-    assert_eq!(send(&mut c, &task.id, "And then", None), Reply::Ok);
+    assert!(sent(send(&mut c, &task.id, "And then", None)));
     finished(&mut c, &task.id, 3);
 }
 
@@ -245,7 +261,7 @@ fn a_cli_that_does_not_hear_the_interrupt_is_stopped_and_the_words_still_run() {
     let mut c = watcher(&d);
     let task = create(&mut c, "Deaf [fake:work:120:deaf]");
     working(&mut c, &task.id);
-    assert_eq!(send(&mut c, &task.id, "Please stop that", Some(SendMode::Interrupt)), Reply::Ok);
+    assert!(waits(send(&mut c, &task.id, "Please stop that", Some(SendMode::Interrupt))));
     let t = until(&mut c, &task.id, "the interrupted run", |t| t.runs.len() == 2 && t.runs[0].status == RunStatus::Interrupted);
     assert_eq!(t.runs[0].status, RunStatus::Interrupted);
     finished(&mut c, &task.id, 2);
@@ -258,8 +274,8 @@ fn a_second_interrupt_while_one_is_going_waits_its_turn() {
     let mut c = watcher(&d);
     let task = create(&mut c, "Work [fake:work:60]");
     working(&mut c, &task.id);
-    assert_eq!(send(&mut c, &task.id, "First change", Some(SendMode::Interrupt)), Reply::Ok);
-    assert_eq!(send(&mut c, &task.id, "Second change", Some(SendMode::Interrupt)), Reply::Ok);
+    assert!(waits(send(&mut c, &task.id, "First change", Some(SendMode::Interrupt))));
+    assert!(waits(send(&mut c, &task.id, "Second change", Some(SendMode::Interrupt))));
     finished(&mut c, &task.id, 3);
     assert_eq!(user_messages(&rec), vec!["Work [fake:work:60]".to_owned(), "First change".to_owned(), "Second change".to_owned()]);
 }
@@ -270,7 +286,7 @@ fn stop_holds_the_queue_and_send_now_starts_a_run_from_it() {
     let mut c = watcher(&d);
     let task = create(&mut c, "Work [fake:work:60]");
     working(&mut c, &task.id);
-    assert_eq!(send(&mut c, &task.id, "Later", Some(SendMode::Queue)), Reply::Ok);
+    assert!(waits(send(&mut c, &task.id, "Later", Some(SendMode::Queue))));
     until(&mut c, &task.id, "it waits", queued_is(1));
     assert_eq!(c.request(Request::StopTask { task: task.id.clone() }).unwrap(), Reply::Ok);
     let t = until(&mut c, &task.id, "stopped", |t| t.task.status == TaskStatus::Stopped);
@@ -293,7 +309,7 @@ fn send_now_steers_a_queued_message_into_the_running_agent() {
     let mut c = watcher(&d);
     let task = create(&mut c, "Work [fake:work:5]");
     working(&mut c, &task.id);
-    assert_eq!(send(&mut c, &task.id, "Right away", Some(SendMode::Queue)), Reply::Ok);
+    assert!(waits(send(&mut c, &task.id, "Right away", Some(SendMode::Queue))));
     let t = until(&mut c, &task.id, "it waits", queued_is(1));
     assert_eq!(c.request(Request::SendQueuedNow { task: task.id.clone(), queued: t.queued[0].id.clone() }).unwrap(), Reply::Ok);
     until(&mut c, &task.id, "the agent to read it", |t| agent_words(t).contains("Reading your message: Right away"));
@@ -309,7 +325,7 @@ fn at_rest_every_mode_just_sends() {
     let task = create(&mut c, "Quick one [fake:plain]");
     finished(&mut c, &task.id, 1);
     for (i, mode) in [SendMode::Queue, SendMode::Interrupt, SendMode::Steer].into_iter().enumerate() {
-        assert_eq!(send(&mut c, &task.id, &format!("Again {i}"), Some(mode)), Reply::Ok);
+        assert!(sent(send(&mut c, &task.id, &format!("Again {i}"), Some(mode))));
         let t = finished(&mut c, &task.id, i + 2);
         assert!(t.queued.is_empty(), "nothing waits when nothing was running");
     }
@@ -323,7 +339,7 @@ fn what_was_queued_is_kept_across_a_restart_and_is_not_sent_by_itself() {
     let mut c = watcher(&d);
     let task = create(&mut c, "Work [fake:work:60]");
     working(&mut c, &task.id);
-    assert_eq!(send(&mut c, &task.id, "Keep me", Some(SendMode::Queue)), Reply::Ok);
+    assert!(waits(send(&mut c, &task.id, "Keep me", Some(SendMode::Queue))));
     until(&mut c, &task.id, "it waits", queued_is(1));
     drop(c);
     d.stop();

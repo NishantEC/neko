@@ -77,7 +77,7 @@ fn a_question_is_answered_from_the_list_once() {
     assert_eq!(question, "Should I rename all four to Preferences, or keep Settings?");
     let answer = |c: &mut Client, run: &RunId| c.request(Request::FollowUp { task: task.id.clone(), words: "All four.".into(), answering: Some(run.clone()), mode: None }).unwrap();
     assert_eq!(code(answer(&mut c, &RunId("run_another".into()))), Some(ErrorCode::AlreadyAnswered), "an answer to another run's question is stale");
-    assert_eq!(answer(&mut c, &run), Reply::Ok);
+    assert!(matches!(answer(&mut c, &run), Reply::Sent { fate: SendFate::Started { .. } }), "the answer starts a run");
     assert_eq!(code(answer(&mut c, &run)), Some(ErrorCode::AlreadyAnswered), "a second answer is refused, not sent to the agent");
     needs_until(&mut c, "the question to leave the list", <[NeedsItem]>::is_empty);
     let t = match c.request(Request::GetTranscript { task: task.id.clone() }).unwrap() {
@@ -139,7 +139,7 @@ fn a_folder_gone_before_the_run_is_listed() {
         std::thread::sleep(Duration::from_millis(50));
     }
     std::fs::remove_dir_all(&outside).unwrap();
-    assert_eq!(c.request(Request::FollowUp { task: task.id.clone(), words: "Again".into(), answering: None, mode: None }).unwrap(), Reply::Ok);
+    assert!(matches!(c.request(Request::FollowUp { task: task.id.clone(), words: "Again".into(), answering: None, mode: None }).unwrap(), Reply::Sent { .. }));
     let items = needs_until(&mut c, "the missing folder", |i| !i.is_empty());
     assert_eq!((items[0].workspace.as_str(), &items[0].task), (ws.as_str(), &task.id));
     assert!(matches!(&items[0].need, Need::Failure { failure: FailureKind::FolderMissing, command: None, .. }), "{items:?}");

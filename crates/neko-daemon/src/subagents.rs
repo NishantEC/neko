@@ -36,6 +36,9 @@ struct State {
     seen: HashMap<TaskId, Instant>,
     /// The earliest time something is due (a batch ending), if any.
     next: Option<Instant>,
+    /// Threads whose run failed before its model read the reports it carried (a usage limit, a CLI that could not start), and that
+    /// run: the reports wait for the person's next words, which carry them, rather than wake it into the same failure again.
+    held: HashMap<TaskId, neko_protocol::RunId>,
 }
 
 /// The daemon's subagent bookkeeping.
@@ -262,8 +265,46 @@ fn start_queued(shared: &Arc<Shared>) {
     }
 }
 
+/// The report ids a running run carries now (in its first message, or steered in) and has not settled: they are not delivered again.
+fn in_flight(shared: &Shared) -> HashSet<String> {
+    let active = lock(&shared.runs.active);
+    let mut ids = HashSet::new();
+    for a in active.values() {
+        ids.extend(a.carried.iter().map(|w| w.id.clone()));
+        for s in &a.steers {
+            if let crate::runs::Steered::Wake(w) = &s.what {
+                ids.extend(w.iter().map(|w| w.id.clone()));
+            }
+        }
+    }
+    ids
+}
+
+/// The reports waiting for a thread that no run carries: they go with the words of the run that starts now (`runs::run`).
+pub fn waiting_reports(shared: &Shared, task: &TaskId) -> Vec<WakeRow> {
+    let flying = in_flight(shared);
+    lock(&shared.core).store.pending_wakes().unwrap_or_default().into_iter().filter(|w| &w.task == task && !flying.contains(&w.id)).collect()
+}
+
+/// A run failed before its model read the reports it carried: they stay waiting, and wait for the person's next words.
+pub fn hold_reports(shared: &Shared, task: &TaskId, run: &neko_protocol::RunId) {
+    lock(&shared.subagents.state).held.insert(task.clone(), run.clone());
+}
+
+/// Whether a thread's reports wait for the person: its newest run is the one that failed with them unread.
+fn failed_before_start(shared: &Shared, task: &Task) -> bool {
+    let Some(run) = lock(&shared.subagents.state).held.get(&task.id).cloned() else { return false };
+    let newest = lock(&shared.core).store.runs_of(&task.id).ok().and_then(|mut r| r.pop()).map(|r| r.id);
+    if newest.as_ref() == Some(&run) {
+        return true;
+    }
+    lock(&shared.subagents.state).held.remove(&task.id);
+    false
+}
+
 fn deliver_wakes(shared: &Arc<Shared>) {
-    let pending = lock(&shared.core).store.pending_wakes().unwrap_or_default();
+    let flying = in_flight(shared);
+    let pending: Vec<WakeRow> = lock(&shared.core).store.pending_wakes().unwrap_or_default().into_iter().filter(|w| !flying.contains(&w.id)).collect();
     let mut by_task: Vec<(TaskId, Vec<WakeRow>)> = Vec::new();
     for w in pending {
         match by_task.iter_mut().find(|(t, _)| *t == w.task) {
@@ -283,21 +324,42 @@ fn deliver_wakes(shared: &Arc<Shared>) {
         };
         // It asked with Neko's tools and waits for the answer: the reports wait for it too, kept, and go once it runs again (its answer
         // starts a run, which they are steered into). Nothing is lost, and the question stays the one thing in front of whoever answers.
-        if waits_for_answer(shared, &task) {
+        if waits_for_answer(shared, &task) || failed_before_start(shared, &task) {
             continue;
         }
         let in_subagent = task.subagent.is_some();
-        let running = lock(&shared.runs.active).get(&task_id).map(|a| (a.control.clone(), a.book.clone()));
+        let running = lock(&shared.runs.active).get(&task_id).map(|a| a.control.clone());
         match running {
-            // Its run is going: the report is steered in, as one more message to it.
-            Some((Some(control), book)) => {
-                if control.steer(&rules::wake_message(&wakes, in_subagent)).is_ok() {
-                    let run = book.as_ref().map(|b| lock(b).run.id.clone());
-                    delivered(shared, &task, run.as_ref(), &wakes);
+            // Its run is going: the report is steered in, as one more message to it, and settled when the CLI consumes it
+            // (`queue::consumed`); a run that ends first leaves it waiting.
+            Some(Some(control)) if control.takes_words() => {
+                // Looked at again with the store and the runs both held: a report its run read meanwhile (settled), or one that run
+                // carries, is not steered in twice.
+                let (wakes, steer) = {
+                    let core = lock(&shared.core);
+                    let still: HashSet<String> = core.store.pending_wakes().unwrap_or_default().into_iter().map(|w| w.id).collect();
+                    let flying = in_flight(shared);
+                    let wakes: Vec<WakeRow> = wakes.into_iter().filter(|w| still.contains(&w.id) && !flying.contains(&w.id)).collect();
+                    if wakes.is_empty() {
+                        continue;
+                    }
+                    let words = rules::wake_message(&wakes, in_subagent);
+                    let mut active = lock(&shared.runs.active);
+                    let known = active.get_mut(&task_id).filter(|a| crate::runs::same_control(a, &control)).map(|a| a.steers.push(crate::runs::Steer::new(&words, crate::runs::Steered::Wake(wakes.clone())))).is_some();
+                    drop(core);
+                    (wakes, known.then_some(words))
+                };
+                let known = steer.is_some();
+                let words = steer.unwrap_or_default();
+                if known && control.steer(&words).is_err() {
+                    let ids: HashSet<String> = wakes.iter().map(|w| w.id.clone()).collect();
+                    if let Some(a) = lock(&shared.runs.active).get_mut(&task_id) {
+                        a.steers.retain(|s| !matches!(&s.what, crate::runs::Steered::Wake(w) if w.iter().any(|w| ids.contains(&w.id))));
+                    }
                 }
             }
-            // Starting up: the next pass looks again (its run ending pokes).
-            Some((None, _)) => {}
+            // Starting up, or ending: the next pass looks again (its run ending pokes).
+            Some(_) => {}
             None => {
                 // A Cattain's crew news alone waits longer for more (crew threads end minutes apart), and no more often than an hour
                 // allows; a kitten's report among it goes at once.
@@ -352,19 +414,9 @@ pub fn ended(shared: &Arc<Shared>, id: &TaskId) {
         return;
     }
     let Some(task) = lock(&shared.core).store.get_task(id).ok().flatten() else { return };
-    // A kitten's question it read and neither answered nor passed on goes up by itself: no question is left to sit. (Last words that
-    // only end with a question of the agent's own do not answer it either.)
-    if matches!(task.status, TaskStatus::Done | TaskStatus::Asked) {
-        pass_up_unanswered(shared, &task);
-    }
-    let task = lock(&shared.core).store.get_task(id).ok().flatten().unwrap_or(task);
-    // Waiting: no run, and its subagents are not all reported. Not while it waits for the answer to a question it put: that is the
-    // person's (or its parent's) turn, and the reports wait for the answer.
+    // Its status (Waiting while its subagents work, a kitten's question passed up) was decided by the run's end, before it let go of
+    // its slot (`runs::run`); nothing here writes it.
     let waits = waits_for_answer(shared, &task);
-    if matches!(task.status, TaskStatus::Done | TaskStatus::Asked) && !waits && has_live_children(shared, &task) {
-        set_status(shared, &task, TaskStatus::Waiting);
-    }
-    let task = lock(&shared.core).store.get_task(id).ok().flatten().unwrap_or(task);
     // The kittens whose question it passed up now say who has it.
     if waits {
         let chain = lock(&shared.core).store.newest_ask(&task.id).ok().flatten().map(|a| a.chain).unwrap_or_default();
@@ -411,9 +463,10 @@ pub fn touch_chain(shared: &Shared, task: &Task, chain: &[String]) {
 
 /// The agent's turn ended and a question one of its kittens put with `ask_parent` was in front of it, unanswered and not passed on: Neko
 /// passes it up itself, as this task's question (to the person for a thread, to its parent for a kitten), marked unanswered. One at a
-/// time: the next goes up when this one is answered and the agent's turn ends again.
-fn pass_up_unanswered(shared: &Shared, task: &Task) {
-    let mut core = lock(&shared.core);
+/// time: the next goes up when this one is answered and the agent's turn ends again. Returns the question for the run that is ending to
+/// carry (its end writes it, with the status Asked); None when there is none.
+pub fn unanswered_question(shared: &Shared, task: &Task) -> Option<RunAsk> {
+    let core = lock(&shared.core);
     let kids = core.store.children_of(&task.id).unwrap_or_default();
     for c in kids.iter().filter(|c| c.status == TaskStatus::Asked) {
         let Some(number) = c.subagent.as_ref().map(|s| s.number.clone()) else { continue };
@@ -422,28 +475,12 @@ fn pass_up_unanswered(shared: &Shared, task: &Task) {
         if !core.store.wake_delivered(&c.id, &their_run.id).unwrap_or(false) {
             continue;
         }
-        let Some(mine) = core.store.runs_of(&task.id).ok().and_then(|mut r| r.pop()) else { return };
-        if mine.ask.is_some() {
-            return;
-        }
         let mut chain = theirs.chain.clone();
         chain.push(number);
         let to = if task.subagent.is_some() { AskTo::Parent } else { AskTo::Person };
-        let ask = RunAsk { to, text: theirs.text, chain, unanswered: true };
-        let now = core.now();
-        if core.store.set_run_ask(&mine.id, &ask, now).is_err() {
-            return;
-        }
-        if let Ok(Some(run)) = core.store.get_run(&mine.id)
-            && let Ok(rev) = core.store.revision()
-        {
-            shared.broadcast(&ServerMessage::Event { revision: rev, change: Change::RunChanged { run } });
-        }
-        if let Ok((t, rev)) = core.store.set_task_status(&task.id, TaskStatus::Asked, now) {
-            shared.broadcast(&ServerMessage::Event { revision: rev, change: Change::TaskUpdated { task: t } });
-        }
-        return;
+        return Some(RunAsk { to, text: theirs.text, chain, unanswered: true });
     }
+    None
 }
 
 fn has_live_children(shared: &Shared, task: &Task) -> bool {

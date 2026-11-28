@@ -246,7 +246,7 @@ fn the_briefing_never_asks_a_model_for_anything() {
 fn cattain_writes(c: &mut Client, cat: &str, digest: &str) -> TaskId {
     let Reply::Task { task: own } = c.request(Request::OpenCattain { cat: cat.into() }).unwrap() else { panic!("open_cattain") };
     let words = format!("Keep your digest [fake:mcp] write DIGEST.md {digest}");
-    assert_eq!(c.request(Request::FollowUp { task: own.id.clone(), words, answering: None, mode: None }).unwrap(), Reply::Ok);
+    assert!(matches!(c.request(Request::FollowUp { task: own.id.clone(), words, answering: None, mode: None }).unwrap(), Reply::Sent { .. }));
     let want = format!("{}\n", digest.replace(r"\n", "\n"));
     wait_for("the Cattain's turn to end with its digest written", || {
         let file = match c.request(Request::GetCattainFile { cat: cat.into(), name: "DIGEST.md".into() }).unwrap() {

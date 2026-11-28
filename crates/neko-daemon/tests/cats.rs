@@ -211,7 +211,7 @@ fn a_cattains_own_thread_runs_in_its_folder_with_rules_md_its_model_and_its_proj
     save(&mut c, "cat_miso", "RULES.md", "MISO-RULE-1: plan first, then hand it on.");
     save(&mut c, "cat_miso", "CREW.md", "MISO-CREW-1");
     let Reply::Task { task: own } = c.request(Request::OpenCattain { cat: "cat_miso".into() }).unwrap() else { panic!("open_cattain") };
-    assert_eq!(c.request(Request::FollowUp { task: own.id.clone(), words: "What is open? [fake:cattain-notes]".into(), answering: None, mode: None }).unwrap(), Reply::Ok);
+    assert!(matches!(c.request(Request::FollowUp { task: own.id.clone(), words: "What is open? [fake:cattain-notes]".into(), answering: None, mode: None }).unwrap(), Reply::Sent { .. }));
     let seen = events_until(&mut c, "the digest it wrote", |ch| matches!(ch, Change::CattainFileChanged { file } if file.name == "DIGEST.md" && file.text.contains("Merge acme#12?")));
     assert!(seen.iter().any(|ch| matches!(ch, Change::CattainFileChanged { file } if file.name == "NOTES.md")));
     assert!(seen.iter().any(|ch| task_is(&own.id, TaskStatus::Done)(ch)), "the run ended first; its files were looked at after");
@@ -244,7 +244,7 @@ fn a_cattains_access_is_its_own_threads() {
     assert_eq!(c.request(Request::SetSettings { settings: s.clone() }).unwrap(), Reply::Settings { settings: s });
     cat(c.request(Request::SetCatAccess { cat: "cat_mochi".into(), access: Some(PermissionMode::Follow) }).unwrap());
     let Reply::Task { task: own } = c.request(Request::OpenCattain { cat: "cat_mochi".into() }).unwrap() else { panic!("open_cattain") };
-    assert_eq!(c.request(Request::FollowUp { task: own.id.clone(), words: "Hello [fake:plain]".into(), answering: None, mode: None }).unwrap(), Reply::Ok);
+    assert!(matches!(c.request(Request::FollowUp { task: own.id.clone(), words: "Hello [fake:plain]".into(), answering: None, mode: None }).unwrap(), Reply::Sent { .. }));
     events_until(&mut c, "done", task_is(&own.id, TaskStatus::Done));
     let t = crew(&mut c, "Hi [fake:plain]", "cat_mochi");
     events_until(&mut c, "crew done", task_is(&t.id, TaskStatus::Done));
@@ -284,12 +284,12 @@ fn an_edited_crew_md_reaches_the_next_run_and_the_thread_shows_one_line() {
     let mut c = watcher(&d);
     let task = crew(&mut c, "First [fake:plain]", "cat_miso");
     events_until(&mut c, "done", task_is(&task.id, TaskStatus::Done));
-    assert_eq!(c.request(Request::FollowUp { task: task.id.clone(), words: "Second [fake:plain]".into(), answering: None, mode: None }).unwrap(), Reply::Ok);
+    assert!(matches!(c.request(Request::FollowUp { task: task.id.clone(), words: "Second [fake:plain]".into(), answering: None, mode: None }).unwrap(), Reply::Sent { .. }));
     events_until(&mut c, "done again", task_is(&task.id, TaskStatus::Done));
     let line = |t: &Transcript| t.parts.iter().filter(|p| matches!(p.body, PartBody::RulesChanged { .. })).count();
     assert_eq!(line(&transcript(&mut c, &task.id)), 0, "unchanged rules: no line");
     save(&mut c, "cat_miso", "CREW.md", "Answer in one sentence.");
-    assert_eq!(c.request(Request::FollowUp { task: task.id.clone(), words: "Third [fake:plain]".into(), answering: None, mode: None }).unwrap(), Reply::Ok);
+    assert!(matches!(c.request(Request::FollowUp { task: task.id.clone(), words: "Third [fake:plain]".into(), answering: None, mode: None }).unwrap(), Reply::Sent { .. }));
     events_until(&mut c, "done a third time", task_is(&task.id, TaskStatus::Done));
     let t = transcript(&mut c, &task.id);
     assert_eq!(line(&t), 1);

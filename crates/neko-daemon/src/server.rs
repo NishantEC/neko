@@ -738,7 +738,7 @@ fn answer(text: &str, conn: u64, said_hello: &mut bool, shared: &Arc<Shared>) ->
                         Reply::error(ErrorCode::InvalidWords, "Type an answer first.")
                     } else {
                         match runs::start(shared, t, Some(words)) {
-                            Ok(()) => Reply::Ok,
+                            Ok(run) => Reply::Sent { fate: neko_protocol::SendFate::Started { run } },
                             // Another answer started a run first.
                             Err(Reply::Error { code: ErrorCode::Busy, .. }) => Reply::error(ErrorCode::AlreadyAnswered, "That was already answered."),
                             Err(r) => r,
@@ -758,6 +758,7 @@ fn answer(text: &str, conn: u64, said_hello: &mut bool, shared: &Arc<Shared>) ->
         Request::ArchiveTask { task, archived } => shelve(shared, &task, Shelf::Archive, archived),
         Request::StopWaiting { task, wait } => crate::waits::stop_request(shared, &task, &wait),
         Request::StartDraft { task } => crate::subagents::start_draft(shared, &task),
+        Request::StartBrief { task } => crate::cattains::start_brief(shared, &task),
         Request::EditDraft { task, prompt } => crate::subagents::edit_draft(shared, &task, &prompt),
         Request::DiscardDraft { task } => crate::subagents::discard_draft(shared, &task),
         Request::AnswerPermission { permission, decision } => runs::answer(shared, &permission, decision),

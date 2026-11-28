@@ -94,7 +94,7 @@ fn words_sent_while_the_cli_exits_after_its_result_wait_and_start_the_next_run_i
         result_in(&mut c, &t.id);
         let words = format!("And again ({mode:?}) [fake:plain]");
         // Before, a steer here was refused with "Claude Code has finished this turn." and the words went nowhere.
-        assert_eq!(follow_up(&mut c, &t.id, &words, mode), Reply::Ok, "{mode:?}: the words are taken");
+        assert!(matches!(follow_up(&mut c, &t.id, &words, mode), Reply::Sent { fate: SendFate::Queued { .. } }), "{mode:?}: the words are taken, and wait");
         let tr = transcript(&mut c, &t.id);
         assert_eq!(tr.runs.len(), 1, "{mode:?}: no run started yet");
         assert_eq!(tr.queued.iter().map(|q| (q.words.as_str(), q.kind)).collect::<Vec<_>>(), [(words.as_str(), QueuedKind::Queued)], "{mode:?}: held as a queued message");
@@ -115,7 +115,7 @@ fn a_cli_that_does_not_exit_after_its_result_is_ended_after_the_grace_and_the_wo
     let mut c = client(&d);
     let t = create(&mut c, "Make a Cattain for the iOS work [fake:plain]");
     let at = result_in(&mut c, &t.id);
-    assert_eq!(follow_up(&mut c, &t.id, "Make it again [fake:plain]", SendMode::Steer), Reply::Ok, "the words are taken");
+    assert!(matches!(follow_up(&mut c, &t.id, "Make it again [fake:plain]", SendMode::Steer), Reply::Sent { fate: SendFate::Queued { .. } }), "the words are taken, and wait");
     let first_done = {
         let mut c2 = client(&d);
         until("the first run to end", || transcript(&mut c2, &t.id).runs.first().is_some_and(|r| r.status != RunStatus::Running));

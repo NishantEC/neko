@@ -111,7 +111,7 @@ fn write(c: &mut Client, thread: &TaskId, steps: &[String]) {
         w.push('\n');
         w.push_str(s);
     }
-    assert_eq!(c.request(Request::FollowUp { task: thread.clone(), words: w, answering: None, mode: None }).unwrap(), Reply::Ok);
+    assert!(matches!(c.request(Request::FollowUp { task: thread.clone(), words: w, answering: None, mode: None }).unwrap(), Reply::Sent { .. }));
 }
 
 fn start_crew(title: &str, brief: &str) -> String {

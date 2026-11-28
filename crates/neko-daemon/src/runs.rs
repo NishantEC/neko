@@ -50,11 +50,45 @@ pub struct Active {
     pub mcp_secret: Option<String>,
     /// The person interrupted this run's turn: the run ends as interrupted, and the words that did it start the next (`queue.rs`).
     pub interrupting: bool,
-    /// A model call is going now (between `StepBegan` and `StepEnded`).
-    pub open_step: bool,
-    /// Steered messages not read yet; the flag says whether the next call to begin has them (a call already going does not), and the
-    /// person part that holds their words (moved to where the agent read them).
-    pub steers: Vec<(neko_protocol::QueuedId, bool, Option<neko_protocol::PartId>)>,
+    /// The run's id, chosen when it was asked for (a follow-up's reply names it).
+    pub run: neko_protocol::RunId,
+    /// The reports the run's first message carries (a wake, or reports that waited when the person wrote). They are settled when the
+    /// agent's first model call begins, which is when the model reads them; a run that ends before leaves them waiting.
+    pub carried: Vec<neko_core::subagents::WakeRow>,
+    /// The CLI has consumed the run's first message (its echo came).
+    pub first_read: bool,
+    /// Messages written into the running agent and not consumed yet, oldest first: each is settled by its echo alone
+    /// (docs/knowledge/runtimes.md, "When a run ends"). What is left when the run ends was not read.
+    pub steers: Vec<Steer>,
+}
+
+/// One message written into a running agent, until the CLI consumes it.
+pub struct Steer {
+    /// Its number in the daemon, so it is the one taken off when read.
+    pub id: u64,
+    pub words: String,
+    pub what: Steered,
+}
+
+static STEERS: AtomicU64 = AtomicU64::new(1);
+
+impl Steer {
+    pub fn new(words: &str, what: Steered) -> Steer {
+        Steer { id: STEERS.fetch_add(1, Ordering::Relaxed), words: words.to_owned(), what }
+    }
+}
+
+/// What a steered message was.
+pub enum Steered {
+    /// The person's words: the row above the composer that says "Steered" until it is read.
+    Person(neko_protocol::QueuedId),
+    /// Its kittens' (or crew's, timers') reports, steered in while it worked.
+    Wake(Vec<neko_core::subagents::WakeRow>),
+}
+
+/// The run that holds a task's slot now, if it is the one with this control.
+pub fn same_control(a: &Active, c: &Arc<dyn Control>) -> bool {
+    a.control.as_ref().is_some_and(|mine| std::ptr::eq(Arc::as_ptr(mine) as *const (), Arc::as_ptr(c) as *const ()))
 }
 
 /// A run, as its MCP server reaches it.
@@ -233,18 +267,34 @@ fn fail_before_run(shared: &Shared, task: &Task, text: String, next: Option<Stri
     }
 }
 
-/// Starts the task's agent on `words` (None: the task's own words, for its first run). Refused when one is already running.
-pub fn start(shared: &Arc<Shared>, task: Task, words: Option<String>) -> Result<(), Reply> {
-    start_with(shared, task, words, None)
+/// Starts the task's agent on `words` (None: the task's own words, for its first run). Refused when one is already running. Returns
+/// the run's id: its row is written a moment later, on the run's own thread, unless the run fails before it can start (a notice says
+/// why then).
+pub fn start(shared: &Arc<Shared>, task: Task, words: Option<String>) -> Result<neko_protocol::RunId, Reply> {
+    start_with(shared, task, words, None, true)
+}
+
+/// Starts a run told `words` that the transcript already shows in a part of its own (a brief, `make_cattain`): no person part is written.
+pub fn start_shown(shared: &Arc<Shared>, task: Task, words: String) -> Result<neko_protocol::RunId, Reply> {
+    start_with(shared, task, Some(words), None, false)
 }
 
 /// Wakes a thread with the reports of its subagents: a run that resumes its conversation and is told them (no words of the person's).
-pub fn start_wake(shared: &Arc<Shared>, task: Task, wakes: Vec<neko_core::subagents::WakeRow>) -> Result<(), Reply> {
-    start_with(shared, task, None, Some(wakes))
+pub fn start_wake(shared: &Arc<Shared>, task: Task, wakes: Vec<neko_core::subagents::WakeRow>) -> Result<neko_protocol::RunId, Reply> {
+    start_with(shared, task, None, Some(wakes), true)
 }
 
-fn start_with(shared: &Arc<Shared>, task: Task, words: Option<String>, wake: Option<Vec<neko_core::subagents::WakeRow>>) -> Result<(), Reply> {
+fn start_with(shared: &Arc<Shared>, task: Task, words: Option<String>, wake: Option<Vec<neko_core::subagents::WakeRow>>, shown: bool) -> Result<neko_protocol::RunId, Reply> {
     let cancelled = Arc::new(AtomicBool::new(false));
+    let run_id = neko_protocol::RunId(lock(&shared.core).new_id("run"));
+    // The reports the run's first message carries: a wake's, or reports that were waiting when the person wrote (they go with the
+    // words, so the agent reads them before anything else). Known to the run from the moment it holds the slot, so nothing delivers
+    // them again meanwhile; settled when the model first reads (`queue::step_began`); a run that ends before leaves them waiting
+    // (docs/knowledge/subagents.md).
+    let carried = match &wake {
+        Some(w) => w.clone(),
+        None => crate::subagents::waiting_reports(shared, &task.id),
+    };
     {
         let mut active = lock(&shared.runs.active);
         if active.contains_key(&task.id) {
@@ -253,7 +303,7 @@ fn start_with(shared: &Arc<Shared>, task: Task, words: Option<String>, wake: Opt
         if lock(&shared.runs.undoing).contains(&task.id) {
             return Err(Reply::error(ErrorCode::Busy, "Neko is undoing a run of this thread. Send it again in a moment."));
         }
-        active.insert(task.id.clone(), Active { control: None, book: None, cancelled: cancelled.clone(), secret: None, mcp_secret: None, interrupting: false, open_step: false, steers: Vec::new() });
+        active.insert(task.id.clone(), Active { control: None, book: None, cancelled: cancelled.clone(), secret: None, mcp_secret: None, interrupting: false, run: run_id.clone(), carried: carried.clone(), first_read: false, steers: Vec::new() });
     }
     // A run works: the Mac stays awake (docs/knowledge/run-guard.md, "Sleep").
     crate::power::poke(shared);
@@ -261,12 +311,13 @@ fn start_with(shared: &Arc<Shared>, task: Task, words: Option<String>, wake: Opt
     let id = task.id.clone();
     let threads = shared.runs.threads.clone();
     threads.fetch_add(1, Ordering::SeqCst);
+    let mine = run_id.clone();
     let spawned = std::thread::Builder::new().name(format!("neko-run-{}", workplace::short_id(&task.id))).spawn(move || {
-        run(&s, &task, words, wake, &cancelled);
+        run(&s, &task, words, wake, carried, shown, &mine, &cancelled);
         release(&s, &task.id, &cancelled);
         // Words that waited for this run to end start the next one (docs/knowledge/composer.md); then the run is not the last one yet.
-        // Otherwise a thread that rests while its subagents work is Waiting; a subagent that ended leaves its report
-        // (docs/knowledge/subagents.md).
+        // Otherwise a subagent that ended leaves its report, and the kittens a question came up from hear who has it
+        // (docs/knowledge/subagents.md). The thread's status was decided once, before the run let go of its slot.
         if !crate::queue::after_run(&s, &task.id) {
             crate::subagents::ended(&s, &task.id);
         }
@@ -277,11 +328,12 @@ fn start_with(shared: &Arc<Shared>, task: Task, words: Option<String>, wake: Opt
         lock(&shared.runs.active).remove(&id);
         return Err(Reply::error(ErrorCode::Internal, "Neko could not start a thread for this run."));
     }
-    Ok(())
+    Ok(run_id)
 }
 
 /// Forgets this run (and only this one: a new run of the task may already be starting), so the task can take a follow-up. Done
-/// before the run's last changes are pushed, so a screen that sees it end can send at once.
+/// after the run's final status is written and pushed: a run that ends never writes over one that started after it. Words a screen
+/// sends between the two wait as a queued message, which this run starts as soon as it is released (`queue::after_run`).
 fn release(shared: &Shared, task: &TaskId, mine: &Arc<AtomicBool>) {
     let mut active = lock(&shared.runs.active);
     if active.get(task).is_some_and(|a| Arc::ptr_eq(&a.cancelled, mine)) {
@@ -295,7 +347,14 @@ pub fn started_by_neko(task: &Task, words: Option<&str>, wake: bool) -> bool {
     wake || task.subagent.is_some() || (words.is_none() && (task.round.is_some() || task.started_by.is_some())) || words.is_some_and(|w| neko_core::crew::read_from_cattain(w).is_some())
 }
 
-fn run(shared: &Arc<Shared>, task: &Task, words: Option<String>, wake: Option<Vec<neko_core::subagents::WakeRow>>, cancelled: &Arc<AtomicBool>) {
+#[allow(clippy::too_many_arguments)]
+fn run(shared: &Arc<Shared>, task: &Task, words: Option<String>, wake: Option<Vec<neko_core::subagents::WakeRow>>, carried: Vec<neko_core::subagents::WakeRow>, shown: bool, run_id: &neko_protocol::RunId, cancelled: &Arc<AtomicBool>) {
+    // The person's words reach the transcript even when the run cannot start, so nothing they sent is lost.
+    let keep_words = |w: &Option<String>| {
+        if let Some(w) = w.as_ref().filter(|_| shown) {
+            person(shared, &task.id, w);
+        }
+    };
     // Where it works: prepared once, then the same for every follow-up. A subagent in the shared folder works where its parent works
     // (a folder that parent made and keeps); one with a copy of its own has a worktree made for it when it first runs. `owner` is the
     // task whose folder it is.
@@ -312,15 +371,14 @@ fn run(shared: &Arc<Shared>, task: &Task, words: Option<String>, wake: Option<Ve
     let place: Place = match place {
         Ok(p) => p,
         Err(PlaceError::Gone(f)) => {
-            if let Some(w) = &words {
-                person(shared, &task.id, w);
-            }
-            release(shared, &task.id, cancelled);
-            return fail_before_run(shared, task, format!("The folder {f} is gone."), Some("Put it back, or start a new thread with another folder.".into()), Some(FailureKind::FolderMissing));
+            keep_words(&words);
+            fail_before_run(shared, task, format!("The folder {f} is gone."), Some("Put it back, or start a new thread with another folder.".into()), Some(FailureKind::FolderMissing));
+            return release(shared, &task.id, cancelled);
         }
         Err(PlaceError::Other(why)) => {
-            release(shared, &task.id, cancelled);
-            return fail_before_run(shared, task, why, Some("Try again, or start a new thread without a folder.".into()), None);
+            keep_words(&words);
+            fail_before_run(shared, task, why, Some("Try again, or start a new thread without a folder.".into()), None);
+            return release(shared, &task.id, cancelled);
         }
     };
     {
@@ -330,11 +388,9 @@ fn run(shared: &Arc<Shared>, task: &Task, words: Option<String>, wake: Option<Ve
     }
     let settings = lock(&shared.core).store.settings().unwrap_or(neko_protocol::Settings { runtime: "claude".into(), permission_mode: Default::default(), own_mcp: false, queue_first: false, ask_first_subagent: false, cattains_by_hand: false, mac_may_sleep: false, resume_after_restart: false });
     let Some(runtime) = shared.runs.runtimes.iter().find(|r| r.id() == settings.runtime).cloned() else {
-        if let Some(w) = &words {
-            person(shared, &task.id, w);
-        }
-        release(shared, &task.id, cancelled);
-        return fail_before_run(shared, task, format!("Neko cannot run {} yet.", settings.runtime), Some("Choose Claude Code in Settings (⌘,), then send a follow-up.".into()), None);
+        keep_words(&words);
+        fail_before_run(shared, task, format!("Neko cannot run {} yet.", settings.runtime), Some("Choose Claude Code in Settings (⌘,), then send a follow-up.".into()), None);
+        return release(shared, &task.id, cancelled);
     };
     let detected = shared.runs.detections(Duration::from_secs(60)).remove(runtime.id()).unwrap_or_default();
     let who = Who {
@@ -351,17 +407,17 @@ fn run(shared: &Arc<Shared>, task: &Task, words: Option<String>, wake: Option<Ve
     } else {
         None
     };
+    // Only a session the CLI itself said it was in at a run's start is resumed: a run's session is written from its CLI's own start,
+    // never before (docs/knowledge/runtimes.md, "A lost session").
     let resume = lock(&shared.core).store.runs_of(&task.id).ok().and_then(|runs| runs.iter().rev().find_map(|r| r.session.clone()));
     // What the task's cat hands this run, read from its folder now (docs/knowledge/cats.md): RULES.md to a Cattain's own thread,
     // CREW.md to its crew. The run records the version. A Cattain's own thread runs with its access and model, and may read its project.
     let handed = match crate::cattains::handed(shared, task) {
         Ok(h) => h,
         Err(why) => {
-            if let Some(w) = &words {
-                person(shared, &task.id, w);
-            }
-            release(shared, &task.id, cancelled);
-            return fail_before_run(shared, task, why, Some("Try again in a moment.".into()), None);
+            keep_words(&words);
+            fail_before_run(shared, task, why, Some("Try again in a moment.".into()), None);
+            return release(shared, &task.id, cancelled);
         }
     };
     // A question it had put is answered by this run's words: the kittens it came up from are told who has it now.
@@ -385,19 +441,15 @@ fn run(shared: &Arc<Shared>, task: &Task, words: Option<String>, wake: Option<Ve
     let read_too = handed.as_ref().map(|h| lock(&shared.core).read_too(h)).unwrap_or_default();
     let begun = {
         let mut core = lock(&shared.core);
-        let r = RunBook::begin(&mut core, &task.id, who.clone(), place.clone(), mode, resume.clone(), words.as_deref(), handed.as_ref());
+        let r = RunBook::begin(&mut core, &task.id, who.clone(), place.clone(), mode, Some(run_id.clone()), words.as_deref().filter(|_| shown), handed.as_ref());
         r.map(|(book, outs)| {
             push(shared, &task.id, outs, None);
             book
         })
     };
-    // A wake: the reports are read by this run, so each leaves its note in the transcript and is settled.
-    if let (Ok(book), Some(wakes)) = (&begun, &wake) {
-        crate::subagents::delivered(shared, task, Some(&book.run.id), wakes);
-    }
     let Ok(book) = begun else {
-        release(shared, &task.id, cancelled);
-        return fail_before_run(shared, task, "Neko could not write to its store.".into(), None, None);
+        fail_before_run(shared, task, "Neko could not write to its store.".into(), None, None);
+        return release(shared, &task.id, cancelled);
     };
     crate::subagents::touch_chain(shared, task, &asked_before);
     let mut book = book;
@@ -413,15 +465,34 @@ fn run(shared: &Arc<Shared>, task: &Task, words: Option<String>, wake: Option<Ve
         let shares = task.subagent.as_ref().is_some_and(|s| s.placement == neko_protocol::SubPlace::Shared);
         let tidied = if shares || crate::subagents::has_live_subagents(shared, &task.id) || crate::waits::has_waits(&lock(&shared.core), &task.id) { workplace::Tidied::Kept } else { workplace::tidy(&shared.runs.data_dir, &task.id, &place) };
         crate::undo::after_run(shared, &task.id, matches!(tidied, workplace::Tidied::Removed { .. }) && place.branch.is_some());
-        release(shared, &task.id, cancelled);
+        // What the agent did not read: the person's steers come back above the composer (queued after a run that ended well, held as
+        // "Not read" after a stop or a failure); reports it did not read stay waiting (docs/knowledge/composer.md).
+        let well = matches!(outcome, Outcome::Done | Outcome::Interrupted);
+        let (unread, reports) = crate::queue::take_unread(shared, &task.id, cancelled);
+        if reports && matches!(outcome, Outcome::Failed(_)) {
+            crate::subagents::hold_reports(shared, &task.id, &run_id);
+        }
+        // One final status, decided here and written before the run lets go of its slot: Waiting when the thread still waits on its
+        // kittens, an unread report, its crew, a timer or a watch; a question a kitten put to it and it left unanswered goes up as its
+        // own (docs/knowledge/subagents.md).
+        let ended_well = outcome == Outcome::Done;
+        let passed_up = if ended_well { crate::subagents::unanswered_question(shared, task) } else { None };
+        let rests = ended_well && crate::subagents::waits_on_anything(shared, task);
         let mut b = lock(&book);
+        if b.run.ask.is_none()
+            && let Some(ask) = passed_up
+        {
+            b.run.ask = Some(ask);
+        }
         let mut core = lock(&shared.core);
         let now = core.now();
-        if let Ok(outs) = b.finish(&mut core, outcome, changes, now) {
+        if let Ok(outs) = b.finish(&mut core, outcome, changes, now, rests) {
             push(shared, &task.id, outs, None);
         }
         drop(core);
         drop(b);
+        crate::queue::put_back(shared, &task.id, &unread, well);
+        release(shared, &task.id, cancelled);
         // What the Cattain wrote in its folder during the run (NOTES.md, DIGEST.md) reaches every screen now.
         if let Some(h) = own {
             crate::cattains::look(shared, &h.cat.id);
@@ -451,6 +522,11 @@ fn run(shared: &Arc<Shared>, task: &Task, words: Option<String>, wake: Option<Ve
     let said = match &wake {
         Some(wakes) => neko_core::subagents::wake_message(wakes, task.subagent.is_some()),
         None => words.clone().unwrap_or_else(|| task.words.clone()),
+    };
+    // Reports that waited for the person's words go with them, after them.
+    let said = match (&wake, carried.is_empty()) {
+        (None, false) => format!("{said}\n\n{}", neko_core::subagents::wake_message(&carried, task.subagent.is_some())),
+        _ => said,
     };
     let said = match told {
         Some(line) => format!("{line}\n\n{said}"),
@@ -488,11 +564,13 @@ fn run(shared: &Arc<Shared>, task: &Task, words: Option<String>, wake: Option<Ve
         }
     }
     let spec = StartSpec { words: said, workdir: PathBuf::from(&place.workdir), resume, mode, hook, instructions, mcp_config: plugin_files.config.clone(), own_mcp: settings.own_mcp, model, add_dirs: read_too };
-    let started = match runtime.start(spec) {
+    let mut started = match runtime.start(spec.clone()) {
         Ok(s) => s,
         Err(f) => return finish(Outcome::Failed(f)),
     };
-    let control = started.control.clone();
+    let mut control = started.control.clone();
+    // Whether the CLI said which session it is in: a resume it could not make fails before that (docs/knowledge/runtimes.md).
+    let mut in_session = false;
     if let Some(a) = lock(&shared.runs.active).get_mut(&task.id) {
         a.control = Some(control.clone());
         a.book = Some(book.clone());
@@ -561,6 +639,33 @@ fn run(shared: &Arc<Shared>, task: &Task, words: Option<String>, wake: Option<Ve
                 drop(b);
                 return quit();
             }
+            // The conversation it was to resume is gone (Claude Code no longer has it): a new session starts at once, told in short
+            // what was said, and the transcript says so in one quiet line. The run goes on; the next one resumes the new session.
+            Some(neko_core::runtime::AgentEvent::Finished(o)) if !in_session && spec.resume.is_some() && lost_session(&o) && !cancelled.load(Ordering::SeqCst) && limit.is_none() => {
+                drop(b);
+                eprintln!("neko-daemon: Claude Code no longer has the session this thread resumed; starting a new one");
+                {
+                    let mut core = lock(&shared.core);
+                    if let Ok(outs) = conductor::standalone_notice(&mut core, task, Tone::Info, "Started a new Claude Code session".into(), None, None) {
+                        push(shared, &task.id, outs, None);
+                    }
+                }
+                let summary = lock(&shared.core).store.parts_of(&task.id).map(|p| earlier(&task.words, &p, &run_id)).unwrap_or_default();
+                let mut fresh = spec.clone();
+                fresh.resume = None;
+                fresh.words = if summary.is_empty() { spec.words.clone() } else { format!("{summary}\n\n{}", spec.words) };
+                started = match runtime.start(fresh) {
+                    Ok(s) => s,
+                    Err(f) => return finish(Outcome::Failed(f)),
+                };
+                control = started.control.clone();
+                if let Some(a) = lock(&shared.runs.active).get_mut(&task.id).filter(|a| Arc::ptr_eq(&a.cancelled, cancelled)) {
+                    a.control = Some(control.clone());
+                    a.first_read = false;
+                }
+                in_session = true;
+                heard = Instant::now();
+            }
             Some(neko_core::runtime::AgentEvent::Finished(o)) => {
                 drop(b);
                 // A run the limits ended failed with that reason, not "stopped".
@@ -580,11 +685,12 @@ fn run(shared: &Arc<Shared>, task: &Task, words: Option<String>, wake: Option<Ve
             }
             Some(neko_core::runtime::AgentEvent::StepBegan) => {
                 drop(b);
-                crate::queue::step_began(shared, &task.id);
+                crate::queue::step_began(shared, task, &run_id);
             }
-            Some(neko_core::runtime::AgentEvent::StepEnded) => {
+            Some(neko_core::runtime::AgentEvent::StepEnded) => {}
+            Some(neko_core::runtime::AgentEvent::Consumed { text }) => {
                 drop(b);
-                crate::queue::step_ended(shared, &task.id);
+                crate::queue::consumed(shared, task, &run_id, &text);
             }
             Some(neko_core::runtime::AgentEvent::RateLimit { status, resets_at }) => {
                 crate::subagents::rate_limit(shared, &status, resets_at);
@@ -597,6 +703,9 @@ fn run(shared: &Arc<Shared>, task: &Task, words: Option<String>, wake: Option<Ve
                 }
             }
             Some(ev) => {
+                if matches!(&ev, neko_core::runtime::AgentEvent::Started { session: Some(_), .. }) {
+                    in_session = true;
+                }
                 let mut core = lock(&shared.core);
                 let now = core.now();
                 if let Ok(outs) = b.on(&mut core, ev, now) {
@@ -612,6 +721,56 @@ fn run(shared: &Arc<Shared>, task: &Task, words: Option<String>, wake: Option<Ve
             }
         }
     }
+}
+
+/// Whether a run ended because the CLI could not resume the conversation it was given: Claude Code says "No conversation found with
+/// session ID: …" and exits before its start.
+fn lost_session(o: &Outcome) -> bool {
+    let said = match o {
+        Outcome::Failed(Failure::Crashed { words, .. } | Failure::Reported(words)) => words,
+        _ => return false,
+    };
+    said.to_lowercase().contains("no conversation found")
+}
+
+/// The longest summary of a thread a new session is told (its earlier session lost), and the most one message gives it.
+const EARLIER_LIMIT: usize = 6_000;
+const EARLIER_EACH: usize = 600;
+
+/// What was said in a thread before this run, in short, for a new session told it in place of a conversation Claude Code lost: the
+/// thread's first words (`first`, the task's own), then the person's words and the agent's, newest kept, each cut, built from Neko's
+/// own parts (no model).
+pub fn earlier(first: &str, parts: &[neko_protocol::Part], this_run: &neko_protocol::RunId) -> String {
+    let mut lines: Vec<String> = Vec::new();
+    let mut size = 0;
+    let said = parts.iter().filter(|p| p.run.as_ref() != Some(this_run)).filter_map(|p| match &p.body {
+        neko_protocol::PartBody::Person { text } => Some(("The person", text.as_str())),
+        neko_protocol::PartBody::Agent { text, .. } if !text.trim().is_empty() => Some(("You", text.as_str())),
+        _ => None,
+    });
+    // The first run is told the thread's own words, which no part holds.
+    let opening = (!first.trim().is_empty() && !parts.iter().any(|p| matches!(&p.body, neko_protocol::PartBody::Person { text } if text.trim() == first.trim()))).then_some(("The person", first));
+    let all: Vec<(&str, &str)> = opening.into_iter().chain(said).collect();
+    for (who, text) in all.into_iter().rev() {
+        let mut t: String = text.trim().chars().take(EARLIER_EACH).collect();
+        if t.len() < text.trim().len() {
+            t.push('…');
+        }
+        let line = format!("{who}: {t}");
+        if size + line.len() > EARLIER_LIMIT {
+            break;
+        }
+        size += line.len();
+        lines.push(line);
+    }
+    if lines.is_empty() {
+        return String::new();
+    }
+    lines.reverse();
+    format!(
+        "<neko-earlier>\nClaude Code no longer has this thread's earlier conversation, so this is a new session. What was said before, in short, oldest first:\n\n{}\n</neko-earlier>",
+        lines.join("\n\n")
+    )
 }
 
 fn person(shared: &Shared, task: &TaskId, words: &str) {
