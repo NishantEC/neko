@@ -409,7 +409,7 @@ fn part_el(s: &App, t: &Theme, book: &Book, r: &Run, w: &Who, p: &Part, streamin
         PartBody::Notice { .. } => notice(t, p),
         PartBody::ToSubagent { .. } => crate::subagents_view::to_kitten_note(s, t, p, &w.subject()),
         PartBody::CattainMade { .. } => crate::cattain_view::made_note(s, t, p),
-        PartBody::Person { .. } | PartBody::RulesChanged { .. } | PartBody::Subagent { .. } | PartBody::Wake { .. } | PartBody::CrewWake { .. } | PartBody::EventWake { .. } => None,
+        PartBody::Person { .. } | PartBody::RulesChanged { .. } | PartBody::Subagent { .. } | PartBody::Wake { .. } | PartBody::CrewWake { .. } | PartBody::EventWake { .. } | PartBody::Brief { .. } => None,
     }
 }
 
@@ -726,7 +726,8 @@ pub fn kk(key: String) -> String {
 fn items_of(s: &App, t: &Theme, task: &Task, book: &Book) -> Vec<El> {
     // The task's own words first (their text keyed "task-words", as in S0). A Cattain's own thread has none: it opens on who it is.
     let mut items = match s.cattain_of(&task.id) {
-        Some(c) if task.words.is_empty() && book.runs.is_empty() && book.parts.is_empty() => vec![crate::cattain_view::intro(t, c)],
+        // A brief another thread's agent left is not a run: it opens on who it is too, then the brief.
+        Some(c) if task.words.is_empty() && book.runs.is_empty() && book.parts.iter().all(|p| matches!(p.body, PartBody::Brief { .. })) => vec![crate::cattain_view::intro(t, c)],
         Some(_) if task.words.is_empty() => Vec::new(),
         // A crew thread its Cattain started opens on the Cattain's brief, led by its face: never read as the person's words.
         _ => match crate::crew_view::not_the_persons(s, task, &task.words, true) {
@@ -747,11 +748,13 @@ fn items_of(s: &App, t: &Theme, task: &Task, book: &Book) -> Vec<El> {
                 None => turn::person(s, t, &format!("part-{}", p.seq), &format!("part-{}-words", p.seq), p.body.text()),
             }),
             Block::Loose(p) => items.extend(
-                notice(t, p).or_else(|| rules_changed(t, p)).or_else(|| crate::subagents_view::wake_note(s, t, p)).or_else(|| crate::crew_view::wake_note(s, t, p)).or_else(|| crate::waits::wake_note(s, t, p)).or_else(|| crate::waits::round_message(s, t, p)).or_else(|| crate::subagents_view::card_stack(s, t, &[p])),
+                notice(t, p).or_else(|| crate::cattain_view::brief(s, t, book, p)).or_else(|| rules_changed(t, p)).or_else(|| crate::subagents_view::wake_note(s, t, p)).or_else(|| crate::crew_view::wake_note(s, t, p)).or_else(|| crate::waits::wake_note(s, t, p)).or_else(|| crate::waits::round_message(s, t, p)).or_else(|| crate::subagents_view::card_stack(s, t, &[p])),
             ),
             Block::Run(r, parts) => items.extend(run_block(s, t, book, r, &parts, task)),
         }
     }
+    // Words on their way stand at the end until their fate is on screen.
+    items.extend(crate::composer::sending(s, t, task));
     // A thread resting on its subagents ends on what it waits for (a Cattain, on its crew); one that asked, on its question.
     items.extend(crate::crew_view::waiting_line(s, t, task).or_else(|| crate::subagents_view::waiting_line(s, t, task)).or_else(|| crate::waits::waiting_line(s, t, task)));
     items.extend(crate::subagents_view::question_block(s, t, task, book.runs.last()));

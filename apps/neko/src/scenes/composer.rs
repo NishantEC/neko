@@ -78,6 +78,31 @@ pub fn interrupting(s: &mut App) {
     put(s, &id, q);
 }
 
+/// A steer the agent never read before its run was stopped: held above the composer as "Not read", with Send.
+pub fn unread(s: &mut App) {
+    super::task_done(s);
+    let id = s.open.clone().unwrap_or(TaskId(String::new()));
+    if let Some(t) = s.tasks.iter_mut().find(|t| t.id == id) {
+        t.status = neko_protocol::TaskStatus::Stopped;
+    }
+    put(s, &id, vec![queued(&id, 1, QueuedKind::Unread, "Also rename it in the help pages")]);
+}
+
+/// Words just sent at rest, before the daemon has said what became of them: "Sending…" at the end of the thread.
+pub fn sending(s: &mut App) {
+    super::task_done(s);
+    let id = s.open.clone().unwrap_or(TaskId(String::new()));
+    s.track_send(41, id, "Now rename it in the menus too".into(), None);
+}
+
+/// The same words five seconds on with no run: "Did not start" with Retry.
+pub fn did_not_start(s: &mut App) {
+    sending(s);
+    if let Some(w) = s.composer.sends.last_mut() {
+        w.at_ms -= crate::composer::START_WITHIN_MS + 1_000;
+    }
+}
+
 pub fn activity_collapsed(s: &mut App) {
     subagents::cards(s);
 }

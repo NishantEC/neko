@@ -431,6 +431,15 @@ pub fn poll(s: &mut App, t: f64, tx: &mut Tx) -> bool {
     (s.now_ms, s.utc_offset_s) = (now, offset);
     // Toasts: their timers start here and end here (rune-ui's host needs the poll hook for the clock).
     changed |= s.toasts.poll(t, tx);
+    // Words sent with no run yet say "Did not start" five seconds on: the window looks again then (`composer.rs`).
+    if let Some(ms) = s.sends_due_in() {
+        tx.wake_at(t + (ms.max(0) as f64) / 1000.0 + 0.05);
+    }
+    let late = s.composer.sends.iter().filter(|w| w.late(s.now_ms)).count();
+    if late != s.composer.late_seen {
+        s.composer.late_seen = late;
+        changed = true;
+    }
     if let Some(w) = WIDTH.with(Cell::get)
         && s.width != Some(w)
     {

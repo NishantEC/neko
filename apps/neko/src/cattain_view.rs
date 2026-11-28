@@ -112,6 +112,25 @@ pub fn made_note(s: &App, t: &Theme, p: &neko_protocol::Part) -> Option<El> {
     Some(line.child(hair()))
 }
 
+/// What the agent of another thread handed this one when it made it (`make_cattain` with a brief): the well of words a thread's first
+/// message has, led by "From the agent in “Plan the release”", and Start while the thread has not run. Nothing runs before Start.
+pub fn brief(s: &App, t: &Theme, book: &crate::state::Book, p: &neko_protocol::Part) -> Option<El> {
+    let neko_protocol::PartBody::Brief { thread, text: words, .. } = &p.body else { return None };
+    let from = if thread.is_empty() { "the agent of another thread".to_owned() } else { format!("the agent in \u{201c}{thread}\u{201d}") };
+    let key = format!("brief-{}", p.seq);
+    let well = crate::turn::person_from(s, t, &key, &format!("{key}-words"), words, &from);
+    if !book.runs.is_empty() || !book.loaded {
+        return Some(well);
+    }
+    let start = Button::new(crate::task_view::kk("brief-start".to_owned()), "Start")
+        .variant(ButtonVariant::Default)
+        .size(Size::Sm)
+        .on_press(|s: &mut App| s.start_brief())
+        .build(t);
+    let note = text("Nothing runs until you start it.").font(t.ty.xs).color(t.ink_faint());
+    Some(col().w_full().gap(t.space.at(2.0)).child(well).child(row().key(crate::task_view::kk("brief-actions".to_owned())).w_full().gap(t.space.at(3.0)).center_y().child(el().grow(1.0)).child(note).child(start)))
+}
+
 // ---- Overview ---------------------------------------------------------------------------------------------------------------------------
 
 /// Whether a Needs you item is the Cattain's: from its own thread (or a kitten of it), or from a thread in its crew.

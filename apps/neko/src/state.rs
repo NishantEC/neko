@@ -1331,6 +1331,15 @@ impl App {
         self.send_words(None);
     }
 
+    /// Start on a thread that opens on a brief another thread's agent left (`make_cattain`): its first run is told the brief.
+    pub fn start_brief(&mut self) {
+        if let Some(task) = self.open.clone()
+            && let Some(id) = self.send(Request::StartBrief { task })
+        {
+            self.asked.insert(id, Asked::Queued);
+        }
+    }
+
     /// Stop (the composer's button, Escape): the open task's agent stops.
     pub fn stop(&mut self) {
         if let Some(task) = self.open.clone() {
@@ -1598,9 +1607,9 @@ impl App {
                 }
                 // A run finished with nothing asked: "Done" (a question or a failure to act on is an item of the list instead).
                 // Not for a crew thread whose Cattain hears it: that news is the Cattain's. Not for a Cattain's own turn either: a Cattain
-                // tags the person with `ask_person` when something is theirs, and nothing else of a Cattain's notifies (a turn that ends
-                // while its crew works is Waiting a moment later). What needs the person still reaches Needs you (docs/knowledge/cats.md,
-                // "The crew"; needs-you.md, "Notifications").
+                // tags the person with `ask_person` when something is theirs, and nothing else of a Cattain's notifies. (A turn that ends
+                // while its crew or kittens work is Waiting from the start now, never Done first: the daemon decides one final status.)
+                // What needs the person still reaches Needs you (docs/knowledge/cats.md, "The crew"; needs-you.md, "Notifications").
                 let crews = task.round.is_none() && self.hears_its_crew(task.crew_of());
                 if task.is_thread() && !task.cattain && task.status == neko_protocol::TaskStatus::Done && before.is_some_and(neko_protocol::TaskStatus::is_active) && !crews {
                     let words = self.last_words(&task.id);
@@ -1636,12 +1645,16 @@ impl App {
                 self.upsert_workspace(workspace);
             }
             Change::RunChanged { run } => {
+                self.send_saw_run(&run);
                 // The pane's overview and the thread's changes end where the newest run left the folder: an undo or a new run moves it.
                 let had_changes = self.books.get(&run.task).and_then(|b| b.runs.iter().find(|r| r.id == run.id)).is_some_and(|r| r.undo.as_ref().is_some_and(neko_protocol::RunUndo::changed));
                 self.pane_run_changed(&run, had_changes);
                 self.books.entry(run.task.clone()).or_default().run(run);
             }
-            Change::PartChanged { part } => self.books.entry(part.task.clone()).or_default().part(part),
+            Change::PartChanged { part } => {
+                self.send_saw_part(&part);
+                self.books.entry(part.task.clone()).or_default().part(part);
+            }
             Change::PartDelta { task, part, text } => {
                 if let Some(b) = self.books.get_mut(&task) {
                     b.delta(&part, &text);
@@ -1720,6 +1733,10 @@ impl App {
     fn reply(&mut self, id: u64, reply: Reply) {
         let mine = self.creating.as_ref().is_some_and(|(c, _)| *c == id);
         let asked = self.asked.remove(&id);
+        // A follow-up's fate: what the window shows of the words now (`composer.rs`).
+        if matches!(asked, Some(Asked::FollowUp(..))) {
+            self.send_answered(id, &reply);
+        }
         if self.cattain_reply(&asked, &reply) {
             return;
         }

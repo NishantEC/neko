@@ -177,4 +177,85 @@ fn a_pointer_send_leaves_no_ring_and_tab_rings_the_next_control() {
         let ringed: Vec<String> = rt.elements().into_iter().filter(|e| e.focus_visible).filter_map(|e| e.key).collect();
         assert!(ringed.iter().any(|k| !k.ends_with("-input")), "dark {dark}: Tab rings the next control: {ringed:?}");
     }
+
+#[test]
+fn a_steer_the_agent_never_read_is_held_as_not_read_with_send() {
+    let rt = runtime((1200.0, 800.0), false, scene("composer-unread"));
+    assert_eq!(str_of(&node(&rt, "waiting-0"), "name"), "Not read: Also rename it in the help pages");
+    assert_eq!(str_of(&node(&rt, "waiting-0-send"), "name"), "Send");
+    assert!(has_key(&rt, "waiting-0-edit") && has_key(&rt, "waiting-0-discard"));
+}
+
+#[test]
+fn words_with_no_reply_say_sending_then_did_not_start_with_retry_after_five_seconds() {
+    let mut rt = runtime((1200.0, 800.0), false, scene("send-sending"));
+    assert_eq!(str_of(&node(&rt, "sending-0-state"), "name"), "Sending\u{2026}");
+    assert!(has_key(&rt, "sending-0-words") && !has_key(&rt, "sending-0-retry"));
+    // Five seconds on, no reply: the words did not start.
+    rt.update(|s, _| s.composer.sends[0].at_ms -= neko_app::composer::START_WITHIN_MS);
+    settle(&mut rt);
+    assert_eq!(str_of(&node(&rt, "sending-0-state"), "name"), "Did not start");
+    assert_eq!(str_of(&node(&rt, "sending-0-retry"), "name"), "Retry");
+    let rt = runtime((1200.0, 800.0), false, scene("send-did-not-start"));
+    assert!(has_key(&rt, "sending-0-retry"), "the scene shows the same");
+}
+
+#[test]
+fn a_sends_fate_takes_its_words_over() {
+    use neko_protocol::{QueuedId, Reply, RunId, SendFate};
+    // Started: the words wait for their run, and go when it arrives.
+    let mut rt = runtime((1200.0, 800.0), false, scene("send-sending"));
+    rt.update(|s, _| s.send_answered(41, &Reply::Sent { fate: SendFate::Started { run: RunId("run_next".into()) } }));
+    settle(&mut rt);
+    assert!(has_key(&rt, "sending-0"), "until the run is there");
+    rt.update(|s, _| {
+        let task = s.open.clone().unwrap();
+        let mut r = s.books[&task].runs[0].clone();
+        r.id = RunId("run_next".into());
+        s.change(neko_protocol::Change::RunChanged { run: r });
+    });
+    settle(&mut rt);
+    assert!(!has_key(&rt, "sending-0"), "the run holds them now");
+    // Queued: the row above the composer holds them.
+    let mut rt = runtime((1200.0, 800.0), false, scene("send-sending"));
+    rt.update(|s, _| s.send_answered(41, &Reply::Sent { fate: SendFate::Queued { queued: QueuedId("queued_9".into()) } }));
+    settle(&mut rt);
+    assert!(!has_key(&rt, "sending-0"));
+}
+
+/// A Cattain made with a brief (`make_cattain`): its own thread opens on who it is, then the brief from the thread that made it, with
+/// Start; nothing has run. Once a run is there, Start goes.
+#[test]
+fn a_brief_opens_the_thread_with_start_and_start_goes_once_it_ran() {
+    let mut rt = runtime((1200.0, 800.0), false, scene("cattain-made-brief"));
+    assert!(has_key(&rt, "cattain-intro"), "who it is first");
+    assert!(str_of(&node(&rt, "brief-1"), "name").contains("The agent in \u{201c}Make a Cattain for the iOS work\u{201d}"), "{}", node(&rt, "brief-1"));
+    assert!(has_key(&rt, "brief-1-from") && has_key(&rt, "brief-1-words"));
+    assert_eq!(str_of(&node(&rt, "brief-start"), "name"), "Start");
+    rt.update(|s, _| {
+        let task = s.open.clone().unwrap();
+        let run = neko_protocol::Run {
+            id: neko_protocol::RunId("run_1".into()),
+            task: task.clone(),
+            runtime: "claude".into(),
+            model: None,
+            status: neko_protocol::RunStatus::Running,
+            started_ms: s.now_ms,
+            ended_ms: None,
+            session: None,
+            workdir: "/Users/example".into(),
+            branch: None,
+            reason: None,
+            usage: None,
+            changes: None,
+            undo: None,
+            cat: None,
+            rules_hash: None,
+            ask: None,
+        };
+        s.change(neko_protocol::Change::RunChanged { run });
+    });
+    settle(&mut rt);
+    assert!(!has_key(&rt, "brief-start"), "it ran: nothing to start");
+    assert!(has_key(&rt, "brief-1-words"), "the brief stays");
 }

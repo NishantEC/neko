@@ -4,9 +4,11 @@
 //!
 //! The composer is rune-ui's PromptInput, which knows one way to send. The keys that choose a mode are read by the wrapper round it
 //! (`key_preview`), before the text field sees them; a typed message goes to the daemon with its mode, and the daemon decides when
-//! and how it reaches the agent.
+//! and how it reaches the agent. Every send has a fate the window shows: until the daemon answers, the words stand at the end of the
+//! thread as "Sending…"; a run they started, a row above the composer, or a refusal with its words takes them over; words with no run
+//! five seconds after they were sent say "Did not start" with Retry.
 
-use neko_protocol::{Queued, QueuedId, QueuedKind, Request, SendMode, Task, TaskId, TaskStatus};
+use neko_protocol::{Part, PartBody, Queued, QueuedId, QueuedKind, Reply, Request, Run, RunId, SendFate, SendMode, Task, TaskId, TaskStatus};
 use rune::{El, Key, KeyEvent, Tx, col, row, text};
 use rune_ui_style::{ButtonVariant as Variant, Size, weight};
 
@@ -22,9 +24,37 @@ pub const COMMAND_AFTER_MS: i64 = 5_000;
 /// Queued messages shown one by one; more fold behind "N queued".
 pub const SHOWN_QUEUED: usize = 2;
 
+/// How long sent words may wait for their run to start before they say they did not.
+pub const START_WITHIN_MS: i64 = 5_000;
+
+/// Words sent from a composer whose fate is not on screen yet: no reply, or a reply that names a run which has not started.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Sending {
+    /// The request that sent them.
+    pub request: u64,
+    pub task: TaskId,
+    pub words: String,
+    pub mode: Option<SendMode>,
+    /// When they were sent (the window's clock).
+    pub at_ms: i64,
+    /// The run the daemon said they started, until it does.
+    pub run: Option<RunId>,
+}
+
+impl Sending {
+    /// No run five seconds after they were sent.
+    pub fn late(&self, now_ms: i64) -> bool {
+        now_ms - self.at_ms >= START_WITHIN_MS
+    }
+}
+
 /// What the composer remembers beyond its words.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Composer {
+    /// Words sent whose fate is not on screen yet, oldest first.
+    pub sends: Vec<Sending>,
+    /// How many of them said "Did not start" when the window was last drawn.
+    pub late_seen: usize,
     /// The activity bar is open.
     pub activity_open: bool,
     /// The folded queue is open.
@@ -98,6 +128,7 @@ impl App {
         }
         let mode = self.open_is_running().then(|| mode.unwrap_or_else(|| self.return_mode()));
         if let Some(id) = self.send(Request::FollowUp { task: task.clone(), words: words.clone(), answering: None, mode }) {
+            self.track_send(id, task.clone(), words.clone(), mode);
             self.asked.insert(id, Asked::FollowUp(task.clone(), words));
             // The keyboard stays in the box: the next message can follow at once.
             let mut empty = rune::TextEdit::default();
@@ -107,6 +138,64 @@ impl App {
             self.composer.mode_open = false;
             self.at_bottom = true;
         }
+    }
+
+    /// Words went to the daemon: they stand as "Sending…" until their fate is on screen.
+    pub fn track_send(&mut self, request: u64, task: TaskId, words: String, mode: Option<SendMode>) {
+        let at_ms = self.now_ms;
+        self.composer.sends.push(Sending { request, task, words, mode, at_ms, run: None });
+    }
+
+    /// The daemon's reply to a follow-up: a run it started stands as "Sending…" until the run is there; a queued or steered message
+    /// is its row above the composer now; a refusal puts the words back in the box (`state.rs`).
+    pub fn send_answered(&mut self, request: u64, reply: &Reply) {
+        let Some(at) = self.composer.sends.iter().position(|s| s.request == request) else { return };
+        match reply {
+            Reply::Sent { fate: SendFate::Started { run } } => {
+                let task = self.composer.sends[at].task.clone();
+                if self.books.get(&task).is_some_and(|b| b.runs.iter().any(|r| &r.id == run)) {
+                    self.composer.sends.remove(at);
+                } else {
+                    self.composer.sends[at].run = Some(run.clone());
+                }
+            }
+            _ => {
+                self.composer.sends.remove(at);
+            }
+        }
+    }
+
+    /// A run arrived: the words that started it are in it now.
+    pub fn send_saw_run(&mut self, run: &Run) {
+        self.composer.sends.retain(|s| s.run.as_ref() != Some(&run.id));
+    }
+
+    /// The person's words arrived in the thread (a run that could not start still keeps them, with a notice that says why).
+    pub fn send_saw_part(&mut self, part: &Part) {
+        if let PartBody::Person { text } = &part.body
+            && let Some(at) = self.composer.sends.iter().position(|s| s.task == part.task && &s.words == text)
+        {
+            self.composer.sends.remove(at);
+        }
+    }
+
+    /// Retry on words that did not start: sent again as they were.
+    pub fn retry_send(&mut self, request: u64) {
+        let Some(at) = self.composer.sends.iter().position(|s| s.request == request) else { return };
+        let old = self.composer.sends.remove(at);
+        let mode = self.books.get(&old.task).is_some_and(|b| b.running().is_some()).then_some(old.mode).flatten();
+        if let Some(id) = self.send(Request::FollowUp { task: old.task.clone(), words: old.words.clone(), answering: None, mode }) {
+            self.track_send(id, old.task.clone(), old.words.clone(), mode);
+            self.asked.insert(id, Asked::FollowUp(old.task, old.words));
+        } else {
+            // Nothing to send it with: it stays, still not started.
+            self.composer.sends.insert(at, old);
+        }
+    }
+
+    /// In how many milliseconds a send turns late and must be drawn again, if one waits.
+    pub fn sends_due_in(&self) -> Option<i64> {
+        self.composer.sends.iter().filter(|s| !s.late(self.now_ms)).map(|s| s.at_ms + START_WITHIN_MS - self.now_ms).min()
     }
 
     pub fn send_queued_now(&mut self, queued: &QueuedId) {
@@ -353,6 +442,8 @@ fn waiting_row(t: &Theme, q: &Queued, n: usize, rule: bool) -> El {
         QueuedKind::Queued => ("Queued", ""),
         QueuedKind::Steered => ("Steered", "waiting to be read"),
         QueuedKind::Interrupting => ("Interrupting", ""),
+        // Steered into a run that ended before the agent read it: held for the person, who sends it (docs/knowledge/composer.md).
+        QueuedKind::Unread => ("Not read", ""),
     };
     let line = first_line(&q.words);
     let said = if tail.is_empty() { format!("{kind}: {line}") } else { format!("{kind}, {tail}: {line}") };
@@ -374,14 +465,33 @@ fn waiting_row(t: &Theme, q: &Queued, n: usize, rule: bool) -> El {
     if !tail.is_empty() {
         r = r.child(text(tail).font(t.ty.sm).color(t.ink_faint()).a11y_hidden().pr(t.space.at(2.0)));
     }
-    if q.kind == QueuedKind::Queued {
+    if matches!(q.kind, QueuedKind::Queued | QueuedKind::Unread) {
         let (send, edit, drop) = (q.clone(), q.clone(), q.id.clone());
+        let word = if q.kind == QueuedKind::Unread { "Send" } else { "Send now" };
         r = r
-            .child(ghost(t, format!("waiting-{n}-send"), "Send now", move |s: &mut App| s.send_queued_now(&send.id)))
+            .child(ghost(t, format!("waiting-{n}-send"), word, move |s: &mut App| s.send_queued_now(&send.id)))
             .child(ghost(t, format!("waiting-{n}-edit"), "Edit", move |s: &mut App| s.edit_queued(&edit)))
             .child(icon_button(t, &format!("waiting-{n}-discard"), "Discard", &crate::ui::icons::CLOSE, None, false, Some(discard_press(drop))));
     }
     r
+}
+
+/// The open thread's words on their way, at its end: the person's well, and under it "Sending…", or "Did not start" with Retry.
+pub fn sending(s: &App, t: &Theme, task: &Task) -> Vec<El> {
+    let mut out = Vec::new();
+    for (n, w) in s.composer.sends.iter().filter(|w| w.task == task.id).enumerate() {
+        let key = crate::task_view::kk(format!("sending-{n}"));
+        let late = w.late(s.now_ms);
+        let state = if late { "Did not start" } else { "Sending\u{2026}" };
+        let mut line = row().key(format!("{key}-state")).role("status").label(state).w_full().gap(t.space.at(2.0)).center_y().child(row().grow(1.0));
+        line = line.child(text(state).font(t.ty.xs).color(if late { t.ink_muted() } else { t.ink_faint() }).a11y_hidden());
+        if late {
+            let request = w.request;
+            line = line.child(ghost(t, format!("{key}-retry"), "Retry", move |s: &mut App| s.retry_send(request)));
+        }
+        out.push(col().key(key.clone()).w_full().gap(t.space.at(1.0)).child(crate::turn::person(s, t, &format!("{key}-message"), &format!("{key}-words"), &w.words)).child(line));
+    }
+    out
 }
 
 fn discard_press(id: QueuedId) -> PressTx<App> {

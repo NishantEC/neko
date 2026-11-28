@@ -102,6 +102,21 @@ pub fn first_thread(s: &mut App) {
     s.pane.tab.insert(own, crate::pane::Tab::Overview);
 }
 
+/// What the agent that made yuzu handed it to start on.
+pub const BRIEF: &str = "Own the iOS beta builds. First: the TestFlight build from Friday failed to upload; find out why and tell me what it needs.";
+
+/// yuzu's own thread when the agent that made it left a brief: who it is, the brief from that thread, and Start. Nothing has run.
+pub fn briefed(s: &mut App) {
+    first_thread(s);
+    let own = s.open.clone().unwrap_or(TaskId(String::new()));
+    let asked = s.tasks.iter().find(|t| t.title == "Make a Cattain for the iOS work").map(|t| t.id.clone()).unwrap_or(TaskId(String::new()));
+    let at = s.now_ms - 60_000;
+    let part = neko_protocol::Part { id: neko_protocol::PartId("part_brief".into()), task: own.clone(), run: None, seq: 1, at_ms: at, ended_ms: Some(at), body: PartBody::Brief { from: asked, thread: "Make a Cattain for the iOS work".into(), text: BRIEF.into() } };
+    s.books.insert(own, Book { loaded: true, parts: vec![part], ..Book::default() });
+    s.pane.choice = Some(false);
+    s.pane.sheet = false;
+}
+
 /// Settings ▸ Cattains with yuzu, made in that thread, and "Agents may make Cattains".
 pub fn settings(s: &mut App) {
     made(s);
