@@ -1,7 +1,7 @@
 {
   "name": "subagents-wake",
   "title": "A thread starts two subagents, rests, and one wake reads both reports",
-  "about": "The person asks a thread to check two things. The fake CLI starts two subagents through Neko's own MCP server and ends its turn. Two cards appear; the thread rests as Waiting (its row says two subagents work; the conversation ends on \"Waiting on Kitten 1 and Kitten 2\"); both subagents run; then both reports wake the thread once (\"Woken by Kitten 1 \u00b7 done\", \"Woken by Kitten 2 \u00b7 done\"), its final words read both reports and the thread is Done. The sidebar lists one row, never a subagent. The record shows one resumed start with one message holding two <neko-wake> reports.",
+  "about": "The person asks a thread to check two things. The fake CLI starts two subagents through Neko's own MCP server and ends its turn. Two cards appear; the thread rests as Waiting (its row says two subagents work; the conversation ends on \"Waiting on Kitten 1 and Kitten 2\"); both subagents run; then both reports wake the thread once (\"Woken by Kitten 1 · done\", \"Woken by Kitten 2 · done\"), its final words read both reports and the thread is Done. The sidebar lists one row, never a subagent. The record shows one resumed start with one message holding two <neko-wake> reports.",
   "cli": [
     "fake"
   ],
@@ -112,12 +112,12 @@
         "all": [
           {
             "see": {
-              "text": "Woken by Kitten 1 \u00b7 done"
+              "text": "Woken by Kitten 1 · done"
             }
           },
           {
             "see": {
-              "text": "Woken by Kitten 2 \u00b7 done"
+              "text": "Woken by Kitten 2 · done"
             }
           }
         ]
@@ -205,6 +205,13 @@
         }
       },
       "expect": "One resumed start, with one message holding two <neko-wake> reports"
+    },
+    {
+      "do": "assert",
+      "that": {
+        "banned_words": true
+      },
+      "expect": "Nothing the person reads says subagent, crew, Cattain or a thread's id (what the cat wrote included)"
     }
   ]
 }

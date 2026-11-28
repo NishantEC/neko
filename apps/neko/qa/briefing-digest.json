@@ -377,6 +377,13 @@
       "do": "snap",
       "name": "only-miso",
       "expect": "The Cattains section has miso's block alone"
+    },
+    {
+      "do": "assert",
+      "that": {
+        "banned_words": true
+      },
+      "expect": "Nothing the person reads says subagent, crew, Cattain or a thread's id (what the cat wrote included)"
     }
   ]
 }

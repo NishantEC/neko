@@ -158,11 +158,13 @@ Measured on Claude Code 2.1.331 with `--replay-user-messages`, a steer sent at 4
   while its kittens work is resumed with their reports as one user message (`subagents.md`). So is an answer: a kitten that asked
   with `ask_parent` is resumed with its parent's words (`message_subagent`) as its next user message.
 - **A run that asked ends `asked`.** A run whose agent called `ask_parent` or `ask_person` carries the question (`Run.ask`) and ends
-  `asked` whatever its last words are; without the tool, last words that end in a question mark still make it `asked`, as before. How a
+  `asked` whatever its last words are; it may give up to 4 short `options`, which the person picks with a button (protocol 28). Without
+  the tool, a question makes it `asked` only narrowly: the run's last paragraph is that one question alone and the run changed no file
+  ("Done. Want me to also update the docs?" after edits is not a question that stops the thread). How a
   kitten asks today on the real CLI in `-p`: it ends its turn with a question, or (told to in its few lines and the tool's
-  description) it calls `mcp__neko__ask_parent` and ends its turn. Claude Code's own `AskUserQuestion` is left as it was (a
-  bookkeeping tool Neko lets through); whether `-p` offers it to a kitten, and what it answers when no host fills in the answer, is
-  not measured yet (below).
+  description) it calls `mcp__neko__ask_parent` and ends its turn. Claude Code's own `AskUserQuestion` and `ExitPlanMode` are
+  requests with cards of their own (`permissions.md`). The answer's shape (`{"behavior":"allow","updatedInput":{…input,"answers":
+  {"<question>":"<label>"}}}`) is the Agent SDK's `canUseTool` contract; it is not yet measured on the real CLI (below).
 - A `rate_limit_event` becomes `AgentEvent::RateLimit {status, resets_at}`; the daemon holds back what it starts by itself while the
   status is not `allowed` or `allowed_warning` (`subagents.md`). `rejected` still ends the run as a usage limit.
 
@@ -271,5 +273,6 @@ fake CLI proves Neko's side only.
 12. A run stopped by SIGKILL resumes cleanly with `--resume`.
 13. `--append-system-prompt` with `--system-prompt-snapshot off` on a resumed run: the edited rules are what the model sees, and
     the person's own CLAUDE.md and settings still apply.
-14. Whether a kitten in `-p` is offered `AskUserQuestion`, and what happens when it calls it with Neko's plain allow (no answers filled in). If
-    it is offered and returns nothing useful, a kitten's request for it should be denied with words pointing at `ask_parent`.
+14. Whether a kitten in `-p` is offered `AskUserQuestion`. And on the real CLI (haiku, one cheap run each): that an `AskUserQuestion`
+    allowed with `updatedInput.answers` filled in reaches the model as the person's answers, and that `ExitPlanMode` denied with a
+    message keeps the run planning and the model reads the message.

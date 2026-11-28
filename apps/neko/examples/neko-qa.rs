@@ -496,6 +496,20 @@ impl Headless<'_> {
     /// Whether `c` holds now; Err says what was seen instead.
     fn check(&self, c: &Value) -> Result<(), String> {
         let rt = self.rt.as_ref();
+        // `banned_words`: nothing on screen says Neko's old words or a thread's raw id (`neko_protocol::words::banned`): what the
+        // agent wrote and Neko drew alike.
+        if c.get("banned_words").is_some() {
+            let rt = rt.ok_or("the app is not running")?;
+            let hits: Vec<String> = rt
+                .elements()
+                .iter()
+                .filter(|e| !e.exiting)
+                .flat_map(|e| [e.text.clone(), e.label.clone()])
+                .flatten()
+                .filter_map(|t| neko_protocol::words::banned(&t).map(|w| format!("{w}: {}", cut(&t, 80))))
+                .collect();
+            return if hits.is_empty() { Ok(()) } else { Err(format!("{} text(s) with a banned word: {}", hits.len(), hits.join(" | "))) };
+        }
         // Every sub-check is tried, and each that fails is named (never just the first).
         if let Some(list) = c["all"].as_array() {
             return text::every(list.iter().map(|x| self.check(x)).collect());

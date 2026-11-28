@@ -110,6 +110,13 @@
       "do": "snap",
       "name": "crew-woken",
       "expect": "miso after the crew thread reported"
+    },
+    {
+      "do": "assert",
+      "that": {
+        "banned_words": true
+      },
+      "expect": "Nothing the person reads says subagent, crew, Cattain or a thread's id (what the cat wrote included)"
     }
   ]
 }

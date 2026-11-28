@@ -181,6 +181,13 @@
       "do": "snap",
       "name": "digest",
       "expect": "The digest after the update: New lists the three crew threads, done"
+    },
+    {
+      "do": "assert",
+      "that": {
+        "banned_words": true
+      },
+      "expect": "Nothing the person reads says subagent, crew, Cattain or a thread's id (what the cat wrote included)"
     }
   ]
 }
