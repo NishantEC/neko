@@ -169,8 +169,9 @@ fn nothing_in_the_band_talks_while_a_run_works() {
         .iter()
         .map(|(_, n)| n)
         .filter(|n| n.get("states").and_then(|s| s.as_array()).is_some_and(|s| s.iter().any(|x| x.as_str().is_some_and(|x| x.starts_with("live")))))
-        .filter(|n| str_of(n, "role") != "log")
-        .map(|n| format!("{} {}", str_of(n, "key"), str_of(n, "name")))
+        // The conversation (`log`), and Rune's own announcer (an empty `status`: what `Tx::announce` says goes through it, once).
+        .filter(|n| str_of(n, "role") != "log" && !str_of(n, "name").is_empty())
+        .map(|n| n.to_string())
         .collect();
     assert!(live.is_empty(), "live regions while a run works: {live:?}");
 }

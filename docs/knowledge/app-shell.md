@@ -115,8 +115,8 @@ and drawn cut to a line.
 
 **Announcements are a queue** (`announce.rs`): every line said in a frame waits its turn; what needs the person goes first and
 assertively, several of them become one line ("2 threads need you: Fix login, Rename the button"), polite lines follow in order.
-Before, one slot held the next words and the last change of a frame overwrote it. The run counter is a plain label, not a live
-region; the thread in view says its answer's first line once when its run is done ("Fix login is done: The tests pass."). The
+Before, one slot held the next words and the last change of a frame overwrote it. The band has no run counter any more (it
+was a polite live region that spoke at every step); nothing but the conversation is a live region while a run works (tested); the thread in view says its answer's first line once when its run is done ("Fix login is done: The tests pass."). The
 conversation is still a `log` (a polite live region) while it streams: rune-ui's Conversation has no way to turn that off at this
 release (`.live(false)` is on the upstream branch; `rune-ui-in-neko.md`). Toasts stay the kit's 8 seconds (paused under the pointer
 or focus), not 5. Reduce Motion goes to rune-ui's theme (`Theme::with_reduced_motion`); the system's light/dark is read every frame
@@ -191,8 +191,8 @@ before `main` runs, measured with `--list-scenes` on a fresh copy), not the daem
   without scrolling in the default window (tested).
 - **The composer** (`reply`): Return sends a follow-up; while it works Send is Stop, ⌘. stops from anywhere and Escape stops only
   from the empty composer ("Keyboard safety" above; with the context panel open, Escape closes it first). While a request waits in
-  the task the composer shows Send (not Stop) and says "Waiting for your answer above: ⌘↩ allows once, ⌘⌫ denies" until the request
-  is answered; a request that appears while words are typed leaves them the keyboard. In the Needs you list Escape goes back,
+  the task the composer shows Send (not Stop) and says "Answer the request above"; its tooltip says "⌘↩ allows it once, ⌘⌫ denies it"
+  (only ⌘⌫ for a destructive one) until the request is answered; a request that appears while words are typed leaves them the keyboard. In the Needs you list Escape goes back,
   whatever the task behind it is doing.
 - After a thread is started from New thread with Return the keyboard is in its composer. After the last Needs you item is answered it is on the
   sidebar's Needs you row.

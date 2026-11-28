@@ -135,7 +135,7 @@ mod tests {
     use neko_protocol::{PermissionId, PermissionState, RunId};
 
     fn perm(tool: &str, title: &str, detail: &str) -> Permission {
-        Permission { id: PermissionId("p".into()), task: TaskId("t".into()), run: RunId("r".into()), tool: tool.into(), title: title.into(), why: String::new(), detail: detail.into(), destructive: false, state: PermissionState::Pending, asked_ms: 0, answered_ms: None }
+        Permission { id: PermissionId("p".into()), task: TaskId("t".into()), run: RunId("r".into()), tool: tool.into(), title: title.into(), why: String::new(), detail: detail.into(), destructive: false, state: PermissionState::Pending, asked_ms: 0, answered_ms: None, always: String::new() }
     }
 
     #[test]

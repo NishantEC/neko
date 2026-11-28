@@ -1340,6 +1340,9 @@ impl App {
 
     /// Stops a task's agent (the open thread's Stop, a kitten's), and remembers its running run until it ends ("Stopping…").
     pub fn stop_task(&mut self, id: &TaskId) {
+        self.stops.push(id.clone());
+        let extra = self.stops.len().saturating_sub(8);
+        self.stops.drain(..extra);
         if let Some(r) = self.books.get(id).and_then(Book::running) {
             self.stopping.insert(r.id.clone());
         }

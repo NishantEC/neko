@@ -63,7 +63,6 @@ pub fn default_of(item: &NeedsItem) -> Default {
     match &item.need {
         Need::Permission { .. } | Need::Failure { .. } => Default::Open,
         Need::Question { .. } => Default::Reply,
-        Need::Failure { .. } => Default::Open,
         Need::Plugin { .. } => Default::Settings,
         // A cat's rules change only when the person has read the change: Return opens the cat, never approves.
         Need::Proposal { .. } => Default::Open,
