@@ -167,6 +167,16 @@ pub fn raised(t: &Theme, e: El) -> El {
     }
 }
 
+/// A secondary button's words in the danger ink: Allow on a request that cannot be undone, which stands beside Deny at the same
+/// weight (both secondary, neither the default), so the red is in the words and not in a filled button that invites the press.
+pub fn red_words(t: &Theme) -> impl Fn(rune_ui_style::Parts) -> rune_ui_style::Parts + 'static {
+    let ink = t.c.danger.fg;
+    move |mut p: rune_ui_style::Parts| {
+        p.label = rune_ui_style::Tint::new(ink);
+        p
+    }
+}
+
 /// A well: a surface pressed into the page (the person's words, a receipt's files, Home's lists).
 pub fn well(t: &Theme, e: El) -> El {
     paint(e, &t.mat.well.base)

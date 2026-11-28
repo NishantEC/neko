@@ -217,7 +217,12 @@ pub fn request(t: &Theme, p: &Permission, name: &str) -> El {
     let answer = |suffix: &str, words: &str, v: ButtonVariant, d: neko_protocol::Decision| {
         let f = decide.clone();
         let g = decide.clone();
-        let b = Button::<App>::new(format!("{key}-{suffix}"), words).variant(v).on_press(move |s: &mut App| f(s, d)).build(t);
+        let mut b = Button::<App>::new(format!("{key}-{suffix}"), words).variant(v).on_press(move |s: &mut App| f(s, d));
+        // A request that cannot be undone: Allow and Deny at one weight (both secondary), the red in Allow's words.
+        if destructive && d == neko_protocol::Decision::AllowOnce {
+            b = b.recipe(crate::view::red_words(t));
+        }
+        let b = b.build(t);
         let mut holder = row();
         if !destructive {
             holder = holder.on_key(move |s: &mut App, k: &KeyEvent, _: &mut Tx| return_presses(k, || g(s, d)));
@@ -227,14 +232,14 @@ pub fn request(t: &Theme, p: &Permission, name: &str) -> El {
     let mut answers = row().key(format!("{key}-answers")).gap(t.space.at(2.0)).flex_wrap().child(answer(
         "allow",
         "Allow once",
-        if destructive { ButtonVariant::Destructive } else { ButtonVariant::Default },
+        if destructive { ButtonVariant::Secondary } else { ButtonVariant::Default },
         neko_protocol::Decision::AllowOnce,
     ));
     // "Always" only where a rule can cover the step (not a destructive one, not a line Neko cannot see all of).
     if !destructive && !p.always.is_empty() {
         answers = answers.child(answer("always", "Always allow", ButtonVariant::Secondary, neko_protocol::Decision::AlwaysAllow));
     }
-    answers = answers.child(answer("deny", "Deny", ButtonVariant::Ghost, neko_protocol::Decision::Deny));
+    answers = answers.child(answer("deny", "Deny", if destructive { ButtonVariant::Secondary } else { ButtonVariant::Ghost }, neko_protocol::Decision::Deny));
     let asks = if destructive { format!("{name} asks to do something that cannot be undone") } else { format!("{name} asks") };
     // A small mark leads it: amber for what needs the person, red when what is asked cannot be taken back.
     let mark_ink = if destructive { t.c.danger.fg } else { t.c.warning.fg };

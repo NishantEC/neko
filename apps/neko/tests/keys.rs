@@ -218,3 +218,29 @@ fn command_comma_opens_settings() {
     settle(&mut rt);
     assert!(rt.elements().iter().any(|e| e.key.as_deref() == Some("settings-title")));
 }
+
+/// A request that cannot be undone puts Allow and Deny at one weight: both secondary (one fill, one height), the red only in Allow's
+/// words, and neither is the default: Return on either, or on the card, answers nothing.
+#[test]
+fn a_destructive_request_has_two_equal_buttons_and_no_default() {
+    for dark in [false, true] {
+        let mut rt = runtime((1200.0, 800.0), dark, scene("task-needs-you-destructive"));
+        let find = |rt: &rune::Runtime<neko_app::state::App>, end: &str| rt.elements().into_iter().find(|e| e.key.as_deref().is_some_and(|k| k.starts_with("perm-") && k.ends_with(end))).unwrap_or_else(|| panic!("no {end}"));
+        let (allow, deny) = (find(&rt, "-allow"), find(&rt, "-deny"));
+        assert_eq!(allow.fill, deny.fill, "dark {dark}: one fill");
+        assert_eq!(allow.rect[3], deny.rect[3], "dark {dark}: one height");
+        let t = neko_app::view::theme(dark, false);
+        let words = |rt: &rune::Runtime<neko_app::state::App>, w: &str| rt.elements().into_iter().find(|e| e.text.as_deref() == Some(w)).and_then(|e| e.text_color);
+        assert_eq!(words(&rt, "Allow once"), Some(t.c.danger.fg), "dark {dark}: the red is in Allow's words");
+        assert_ne!(words(&rt, "Deny"), Some(t.c.danger.fg));
+        for end in ["-allow", "-deny"] {
+            let key = find(&rt, end).key.expect("key");
+            while focus(&rt).as_deref() != Some(key.as_str()) {
+                tab(&mut rt, false);
+            }
+            press(&mut rt, Key::Enter, Mods::default());
+            let pending = rt.state.pending_request().is_some();
+            assert!(pending && rt.elements().iter().any(|e| e.key.as_deref() == Some(key.as_str())), "dark {dark}: Return on {end} answered the request");
+        }
+    }
+}

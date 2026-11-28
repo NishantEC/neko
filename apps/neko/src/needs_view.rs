@@ -192,15 +192,19 @@ pub(crate) fn item_row(s: &App, t: &Theme, item: &NeedsItem, workspace: &str, po
             );
             let destructive = permission.destructive;
             let (a, b, c) = (id.clone(), id.clone(), id.clone());
-            controls = controls.child(answer(t, format!("{key}-allow"), "Allow once", if destructive { ButtonVariant::Destructive } else { ButtonVariant::Default }, !destructive, move |s: &mut App| {
-                s.answer_need(&a, Decision::AllowOnce)
-            }));
+            // A request that cannot be undone: Allow and Deny at one weight (both secondary, neither the default), the red in Allow's words.
+            let allow = move |s: &mut App| s.answer_need(&a, Decision::AllowOnce);
+            controls = controls.child(if destructive {
+                Button::<App>::new(format!("{key}-allow"), "Allow once").variant(ButtonVariant::Secondary).size(Size::Sm).recipe(crate::view::red_words(t)).on_press(allow).build(t)
+            } else {
+                answer(t, format!("{key}-allow"), "Allow once", ButtonVariant::Default, true, allow)
+            });
             // "Always" only where a rule can cover the step; the card says what it covers.
             if !destructive && !permission.always.is_empty() {
                 controls = controls.child(answer(t, format!("{key}-always"), "Always allow", ButtonVariant::Secondary, true, move |s: &mut App| s.answer_need(&b, Decision::AlwaysAllow)));
                 body = body.child(text(format!("Always allow covers {} in {}, nothing wider.", permission.always, item.title)).key(format!("{key}-scope")).font(t.ty.sm).color(t.ink_faint()).wrap().min_w(0.0));
             }
-            controls = controls.child(answer(t, format!("{key}-deny"), "Deny", ButtonVariant::Ghost, !destructive, move |s: &mut App| s.answer_need(&c, Decision::Deny)));
+            controls = controls.child(answer(t, format!("{key}-deny"), "Deny", if destructive { ButtonVariant::Secondary } else { ButtonVariant::Ghost }, !destructive, move |s: &mut App| s.answer_need(&c, Decision::Deny)));
         }
         Need::Question { unanswered, .. } => {
             if *unanswered {
