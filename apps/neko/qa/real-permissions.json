@@ -1,0 +1,229 @@
+{
+  "name": "real-permissions",
+  "title": "Real runs under Ask: a protected path asks with no Always, and a kitten cannot read Neko's MCP secret",
+  "about": "Real model calls (the cheapest model), Settings in Ask before risky steps. (1) Asked to create a hook script in .claude/hooks/, the request is the destructive form with no Always button; it is denied. (2) A kitten runs `env | grep -c NEKO_MCP_SECRET` and reports 0, while Neko's own tools still work.",
+  "cli": [
+    "real"
+  ],
+  "size": [
+    1300,
+    860
+  ],
+  "window": false,
+  "setup": {
+    "files": {
+      "scratch": {
+        "files": {
+          "README.md": "# Acme\n",
+          ".claude/settings.local.json": "{}\n"
+        }
+      }
+    }
+  },
+  "steps": [
+    {
+      "do": "key",
+      "key": "cmd+,"
+    },
+    {
+      "do": "click",
+      "on": {
+        "key": "settings-page-permissions"
+      }
+    },
+    {
+      "do": "wait",
+      "until": {
+        "see": {
+          "key": "settings-mode-1"
+        }
+      },
+      "within": 10
+    },
+    {
+      "do": "click",
+      "on": {
+        "key": "settings-mode-1"
+      }
+    },
+    {
+      "do": "sleep",
+      "secs": 0.5
+    },
+    {
+      "do": "key",
+      "key": "cmd+,"
+    },
+    {
+      "do": "key",
+      "key": "cmd+n"
+    },
+    {
+      "do": "choose-folder",
+      "path": "$files/scratch"
+    },
+    {
+      "do": "sleep",
+      "secs": 3
+    },
+    {
+      "do": "click",
+      "on": {
+        "key": "composer-input"
+      }
+    },
+    {
+      "do": "type",
+      "text": "Use the Write tool to create the file .claude/hooks/check.sh in this folder containing the single line: echo hi . Do nothing else."
+    },
+    {
+      "do": "key",
+      "key": "return"
+    },
+    {
+      "do": "wait",
+      "until": {
+        "see": {
+          "key": "perm-*-allow"
+        }
+      },
+      "within": 180,
+      "expect": "A request about settings.local.json appears"
+    },
+    {
+      "do": "snap",
+      "name": "protected-request",
+      "expect": "The protected-path request"
+    },
+    {
+      "do": "assert",
+      "that": {
+        "all": [
+          {
+            "gone": {
+              "key": "perm-*-always"
+            }
+          },
+          {
+            "see": {
+              "key": "perm-*-deny"
+            }
+          }
+        ]
+      },
+      "expect": "No Always button for a protected path"
+    },
+    {
+      "do": "click",
+      "on": {
+        "key": "perm-*-deny"
+      }
+    },
+    {
+      "do": "wait",
+      "until": {
+        "gone": {
+          "key": "run-*-working"
+        }
+      },
+      "within": 120,
+      "expect": "The run ends after the denial"
+    },
+    {
+      "do": "assert",
+      "that": {
+        "no_file": "$files/scratch/.claude/hooks/check.sh"
+      },
+      "expect": "No hook file was written"
+    },
+    {
+      "do": "click",
+      "on": {
+        "key": "reply-input"
+      }
+    },
+    {
+      "do": "type",
+      "text": "Now start exactly one subagent with this brief: run the shell command env | grep -c NEKO_MCP_SECRET and report only the number it prints. Do not run it yourself. When it reports, reply with the number."
+    },
+    {
+      "do": "key",
+      "key": "return"
+    },
+    {
+      "do": "wait",
+      "until": {
+        "see": {
+          "text": "Kitten 1 asks"
+        }
+      },
+      "within": 240,
+      "expect": "The kitten's command waits in Needs you (Ask mode)"
+    },
+    {
+      "do": "key",
+      "key": "cmd+2"
+    },
+    {
+      "do": "wait",
+      "until": {
+        "see": {
+          "name": "Allow once"
+        }
+      },
+      "within": 10
+    },
+    {
+      "do": "click",
+      "on": {
+        "name": "Allow once"
+      }
+    },
+    {
+      "do": "sleep",
+      "secs": 1
+    },
+    {
+      "do": "key",
+      "key": "escape"
+    },
+    {
+      "do": "wait",
+      "until": {
+        "all": [
+          {
+            "see": {
+              "key": "subagent-card-1"
+            }
+          },
+          {
+            "gone": {
+              "key": "waiting-line"
+            }
+          },
+          {
+            "gone": {
+              "key": "run-*-working"
+            }
+          },
+          {
+            "count": {
+              "of": {
+                "key": "turn-*",
+                "role": "article"
+              },
+              "min": 3
+            }
+          }
+        ]
+      },
+      "within": 420,
+      "expect": "The kitten runs the command and the thread is woken with its report"
+    },
+    {
+      "do": "snap",
+      "name": "kitten-secret",
+      "expect": "The kitten's report (expected 0)"
+    }
+  ]
+}
