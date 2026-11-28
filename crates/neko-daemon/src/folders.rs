@@ -45,7 +45,8 @@ fn watch(shared: &Shared) {
             std::thread::park();
             continue;
         }
-        let list = lock(&shared.core).workspaces().unwrap_or_default();
+        // The list is copied under the lock and the folders are looked at after it: a slow disk never holds the core.
+        let list: Vec<_> = lock(&shared.core).store.list_workspaces().unwrap_or_default().into_iter().map(neko_core::workspaces::with_missing).collect();
         for w in list {
             let was = known.insert(w.id.clone(), w.missing);
             // One not seen before counts as found (as it was when added): a folder gone since is pushed at once.

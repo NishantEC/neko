@@ -180,6 +180,19 @@ fn changes_of(run: &Run) -> Option<Changes> {
 }
 
 impl Store {
+    /// The briefing for the current window, or for the window given (see [`Core::briefing`]). It only reads, so a reader connection
+    /// ([`Store::open_reader`]) can make it without the core being locked.
+    pub fn briefing(&self, from: Option<i64>, to: Option<i64>, env: Env<'_>) -> Result<Briefing, StoreError> {
+        let read = self.briefing_read_ms()?;
+        let to = to.unwrap_or(env.now);
+        let default_from = match read {
+            Some(r) => r.min(to),
+            None => to - FIRST_WINDOW_MS,
+        };
+        let first = read.is_none() && from.is_none();
+        self.briefing_between(from.unwrap_or(default_from), to, first, read, env)
+    }
+
     /// The briefing for `[from, to)`: see the module documentation. `first`/`read_ms` say where `from` came from.
     pub fn briefing_between(&self, from: i64, to: i64, first: bool, read_ms: Option<i64>, env: Env<'_>) -> Result<Briefing, StoreError> {
         let needs = needs::derive(self)?;
@@ -315,14 +328,7 @@ impl Core {
     /// The briefing for the current window (the last "mark read" up to now; the first time, the last 24 hours), or for a window
     /// given: `from` inclusive, `to` exclusive, either left out for the current one's.
     pub fn briefing(&self, from: Option<i64>, to: Option<i64>, env: Env<'_>) -> Result<Briefing, StoreError> {
-        let read = self.store.briefing_read_ms()?;
-        let to = to.unwrap_or(env.now);
-        let default_from = match read {
-            Some(r) => r.min(to),
-            None => to - FIRST_WINDOW_MS,
-        };
-        let first = read.is_none() && from.is_none();
-        self.store.briefing_between(from.unwrap_or(default_from), to, first, read, env)
+        self.store.briefing(from, to, env)
     }
 
     /// The person has read it: the window starts at `now`. Returns the briefing for the new window and the event's revision.

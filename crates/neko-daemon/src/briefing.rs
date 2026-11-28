@@ -6,7 +6,6 @@
 //! - The morning notification is decided on the rounds scheduler's thread (`rounds.rs`): one thread, the clock handed in, no timer
 //!   while the morning is off and no round is on.
 
-use neko_core::Core;
 use neko_protocol::briefing::BriefingSettings;
 use neko_protocol::schedule::{format_at, parse_at};
 use neko_protocol::{Change, ErrorCode, Reply, ServerMessage};
@@ -34,8 +33,10 @@ pub fn mark_read(shared: &Shared) -> Reply {
         Ok((briefing, revision)) => {
             *lock(&shared.briefing_last) = Some(briefing.clone());
             shared.broadcast(&ServerMessage::Event { revision, change: Change::BriefingChanged { briefing: briefing.clone() } });
-            // The morning notification has nothing new to say any more: the scheduler looks again.
+            // The morning notification has nothing new to say any more: the scheduler looks again. So does the watcher of Needs you and
+            // the Briefing: a look that began before this commit would otherwise leave the old window as what screens last heard.
             shared.rounds.poke();
+            shared.needs_changed();
             Reply::Briefing { briefing }
         }
         Err(e) => internal(e),
@@ -65,15 +66,15 @@ pub fn set_settings(shared: &Shared, settings: BriefingSettings) -> Reply {
     }
 }
 
-/// Pushes the briefing when its content differs from what screens were last told. Called with the core locked, so the push leaves in
-/// order with the changes around it.
-pub fn push_if_changed(shared: &Shared, core: &Core) {
-    let Ok(now) = core.briefing(None, None, env(shared)) else { return };
+/// Pushes the briefing when its content differs from what screens were last told. It reads from `store` (a reader connection), so the
+/// core is not locked; the push is stamped `revision`, read before the records.
+pub fn push_if_changed(shared: &Shared, store: &neko_core::Store, revision: u64) {
+    let Ok(now) = store.briefing(None, None, env(shared)) else { return };
     let mut last = lock(&shared.briefing_last);
     if last.as_ref().is_some_and(|l| l.same_content(&now)) {
         return;
     }
     *last = Some(now.clone());
-    let revision = core.store.revision().unwrap_or(0);
+    drop(last);
     shared.broadcast(&ServerMessage::Event { revision, change: Change::BriefingChanged { briefing: now } });
 }

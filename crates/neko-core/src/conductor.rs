@@ -240,14 +240,15 @@ impl RunBook {
         Ok(out)
     }
 
-    /// The task whole, when the last line of its agent's words is not the one screens last heard (written with the part at `rev`).
+    /// The task's new line (a light change: Needs you is not looked at again for it), when the last line of its agent's words is not
+    /// the one screens last heard (written with the part at `rev`).
     fn line_out(&mut self, core: &mut Core, rev: u64) -> Result<Option<Out>, StoreError> {
         let Some(task) = core.store.get_task(&self.task)? else { return Ok(None) };
         if task.latest_line == self.last_line {
             return Ok(None);
         }
         self.last_line = task.latest_line.clone();
-        Ok(Some(Out::Change(rev, Change::TaskUpdated { task })))
+        Ok(Some(Out::Change(rev, Change::TaskLine { task: task.id, line: task.latest_line })))
     }
 
     fn count(&mut self, p: &Part) {

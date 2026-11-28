@@ -29,12 +29,20 @@ same after a restart (tested). A notice written before version 6 has no kind; it
 - `list_needs` answers with the list. `needs_changed` pushes it whole when it changes. A thread in the daemon looks again after a
   task's state changes, a request changes or a task is removed (a few at once are taken together), and pushes only a list that
   differs.
+- It is derived on a connection of its own that only reads (`Store::open_reader`), off the core's lock, at most once a second (a change
+  after a quiet second is looked at at once; changes within a second of a look are taken together). The Briefing is checked in the same
+  pass. With thousands of threads that work takes long, and a run writing its words never waits for it (`tests/lock_hold.rs` holds the
+  core's lock under 20 ms with ten thousand threads and four runs streaming). A working thread's newest line is a light change
+  (`task_line`, protocol 28) that does not mark Needs you at all. Debug builds: `NEKO_NEEDS_DEBOUNCE_MS` shortens the second (the test
+  harness sets 20) and `NEKO_LOCK_PROBE=<file>` writes the longest hold of the core's lock there.
 - Order: oldest first, grouped by workspace. The workspace whose item waited longest comes first.
 - Each item carries its task's cat and the cat's name (`cats.md`), empty strings for a thread with no cat (nearly every thread). The
-  card is led by a small amber or red dot and says "Claude asks", "Claude has a question", "Claude could not go on"
-  ("Kitten 1 asks" for a kitten's request; "Kitten 1 asks (via Claude)" and "Kitten 1.2 asks (via Kitten 1 and Claude)" for a
-  kitten's question the agent passed up, with "Claude did not answer it, so Neko passed it to you." under one Neko passed up; a
-  plug leads a plugin's). A rename of a cat pushes the list again.
+  card is led by a small amber or red dot and a verb phrase, `neko_protocol::status::need_leader`: "Wants to run cargo test", "Has a
+  question", "Has a plan for you to approve", "Stopped unexpectedly", "2 kittens ready to start", "Claude Code is not signed in",
+  "Plugin wants approval" ("Kitten 1 wants to edit a file", "Kitten 1 has a question" for a kitten's). A kitten's question the agent
+  passed up has a second short line, "Kitten 1 asked, through Claude" or "Kitten 1.2 asked, through Kitten 1 and Claude", and
+  "Claude did not answer it, so Neko passed it to you." under one Neko passed up; a plug leads a plugin's. A rename of a cat pushes
+  the list again.
 - An item's id is stable while it waits: `perm:<id>`, `question:<run id>`, `failure:<part id>`, `plugin:<plugin id>`.
 - A plugin's item (`Need::Plugin {ask}`) has no task, workspace or cat: its `task`, `workspace`, `cat` and `cat_name` are empty and its
   `title` is the plugin's name. They make a group of their own, ordered like any group by their oldest item. It says what will run: the
@@ -58,7 +66,7 @@ The app holds no list of its own. It hides an item it answered at once, until th
 
 ## The list (⌘2)
 
-A plugin's card (`plugins.md`, `app-shell.md`) is led by a plug, in a group headed "Plugins", shows the exact command and what the plugin is handed, and has Approve, Decline and Open in Settings; its notification has no buttons.
+A plugin's card (`plugins.md`, `app-shell.md`) is led by a plug, in a group headed "Plugins", shows the exact command and what the plugin is handed, and has Allow, Deny and Open in Settings (the requests are still `approve_plugin` and `decline_plugin`); its notification has no buttons.
 
 A row under New thread in the sidebar, with the count. ⌘1 is New thread and ⌘2 this list. View has both, with their keys.
 
@@ -66,8 +74,20 @@ A row under New thread in the sidebar, with the count. ⌘1 is New thread and �
   what is asked in a line or two, and its answers. The row's description says the workspace and the wait.
 - A request: Allow once, Always allow, Deny, the words and looks of the task's Confirmation. The destructive form has no Always and
   no default. Confirmation itself is not used: Escape inside it denies, and here Escape goes back.
-- A question: a reply box (placeholder "Answer the question") and Send.
+- A question: a button for each answer the agent offered and "Other…", which shows the reply box (placeholder "Your answer"); with no
+  answers offered, only the box (placeholder "Answer the question") and Send. A button sends its words as the answer (the same
+  `follow_up` with `answering` the box sends).
+- Claude Code's own questions (`AskUserQuestion`): each question with its small header, a pick for each answer (its description beside
+  it), "Other…" with a box for each question. One question with one answer to pick: a click answers. A multi-select, several questions,
+  or words typed: pick, then Send (multi-select picks join with ", "). Sends `answer_permission` with `allow_once` and the answers.
+- Claude Code's plan (`ExitPlanMode`): the plan as Markdown, Approve (the default, `allow_once`), and "Keep planning…", which shows a
+  note box and Send (`deny` with the note; Send waits for words). Never "Always". Escape answers neither card: they are answered with words.
+- Stopped unexpectedly: what happened and Retry (a follow-up, "Try again."). Kittens ready to start: Start sends `start_draft` for each of the
+  thread's draft kittens. The account (Claude Code not installed, signed out, at its limit): one card for Neko in a group headed "Neko",
+  with the line to copy, Open Terminal, and "Resets at 15:00" when it is known; no thread to open. A plugin's card says Allow and Deny.
 - A failure: what happened, what to do next, and the sign-in or install line with Copy.
+- The question and plan cards are drawn the same way inline in the thread where they wait (`ask_card.rs`), with the same keys, so what is
+  picked or typed in one is there in the other.
 - Open task, on every item, goes to the task (where the item waits: its newest part).
 - Keys, as in a Mac list (roast batch 5): the oldest item has the keyboard when the list opens, with its ring (a key acts on it).
   Up and Down move between items, across groups, and stop at the ends. Return opens or expands an item and never answers it: a

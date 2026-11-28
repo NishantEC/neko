@@ -44,10 +44,11 @@ pub fn home_of(dir: &Path) -> PathBuf {
     h
 }
 
-/// The daemon with the fake CLI and `env` (short run limits, a signed-out fake, …).
+/// The daemon with the fake CLI and `env` (short run limits, a signed-out fake, …). Needs you is derived at most every 20 ms here
+/// (a second in the daemon): a test that waits for it does not wait a second for each change.
 pub fn spawn_with(dir: &Path, env: &[(&str, &str)]) -> Child {
     let mut c = Command::new(env!("CARGO_BIN_EXE_neko-daemon"));
-    c.arg("--data-dir").arg(dir).env("NEKO_CLAUDE_BIN", fake_cli()).env("HOME", home_of(dir)).env("NEKO_HEAT", "ok").env_remove("NEKO_FAKE_AUTH").env_remove("NEKO_FAKE_SCRIPT").env_remove("NEKO_HOOK_EXPIRE_MS");
+    c.arg("--data-dir").arg(dir).env("NEKO_CLAUDE_BIN", fake_cli()).env("HOME", home_of(dir)).env("NEKO_HEAT", "ok").env("NEKO_NEEDS_DEBOUNCE_MS", "20").env_remove("NEKO_FAKE_AUTH").env_remove("NEKO_FAKE_SCRIPT").env_remove("NEKO_HOOK_EXPIRE_MS");
     for (k, v) in env {
         c.env(k, v);
     }

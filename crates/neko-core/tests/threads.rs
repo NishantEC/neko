@@ -78,7 +78,8 @@ fn the_agents_words_make_a_thread_unread_and_its_last_line_what_the_row_says() {
     let t1 = task(&core, &t.id);
     assert_eq!(t1.latest_line, "Renamed the label in three places.");
     assert!(t1.unread());
-    assert!(out.iter().any(|o| matches!(o, Out::Change(_, Change::TaskUpdated { task }) if task.latest_line == "Renamed the label in three places.")), "screens hear the new line");
+    assert!(out.iter().any(|o| matches!(o, Out::Change(_, Change::TaskLine { line, .. }) if line == "Renamed the label in three places.")), "screens hear the new line");
+    assert!(!out.iter().any(|o| matches!(o, Out::Change(_, Change::TaskUpdated { .. }))), "a line is a light change");
     finish(&mut core, &mut b, Outcome::Done);
     let t2 = task(&core, &t.id);
     assert_eq!((t2.status, t2.thread_status), (TaskStatus::Done, ThreadStatus::Idle));

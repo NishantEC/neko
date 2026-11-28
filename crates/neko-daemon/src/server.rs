@@ -46,7 +46,7 @@ struct Conn {
 
 /// What every connection's thread, and every run's, shares.
 pub struct Shared {
-    pub core: Mutex<Core>,
+    pub core: CoreMutex,
     conns: Mutex<HashMap<u64, Conn>>,
     token: String,
     pub port: u16,
@@ -79,8 +79,110 @@ struct NeedsWatch {
     asking: Mutex<std::collections::HashSet<TaskId>>,
 }
 
-pub fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
-    m.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
+/// What [`lock`] can lock: a plain mutex, or the core's ([`CoreMutex`]), which can time how long it is held.
+pub trait Lock {
+    type Guard<'a>
+    where
+        Self: 'a;
+    fn take(&self) -> Self::Guard<'_>;
+}
+
+impl<T> Lock for Mutex<T> {
+    type Guard<'a>
+        = MutexGuard<'a, T>
+    where
+        T: 'a;
+    fn take(&self) -> MutexGuard<'_, T> {
+        self.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
+    }
+}
+
+impl<L: Lock> Lock for Arc<L> {
+    type Guard<'a>
+        = L::Guard<'a>
+    where
+        L: 'a;
+    #[track_caller]
+    fn take(&self) -> L::Guard<'_> {
+        (**self).take()
+    }
+}
+
+#[track_caller]
+pub fn lock<L: Lock>(m: &L) -> L::Guard<'_> {
+    m.take()
+}
+
+/// The core's mutex. In a debug build with `NEKO_LOCK_PROBE=<file>`, it times each hold and keeps the longest in that file (nanoseconds,
+/// then where it was taken): the lock-hold test reads it (docs/knowledge/needs-you.md). A release build reads no variable and times
+/// nothing: the guard is the plain one.
+pub struct CoreMutex(Mutex<Core>);
+
+impl CoreMutex {
+    pub fn new(core: Core) -> Self {
+        CoreMutex(Mutex::new(core))
+    }
+}
+
+impl Lock for CoreMutex {
+    type Guard<'a> = CoreGuard<'a>;
+    #[track_caller]
+    fn take(&self) -> CoreGuard<'_> {
+        let at = std::panic::Location::caller();
+        let inner = self.0.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+        // The hold starts once the lock is had: waiting for it is not holding it.
+        let probe = probe_file().map(|_| (std::time::Instant::now(), at));
+        CoreGuard { inner: std::mem::ManuallyDrop::new(inner), probe }
+    }
+}
+
+pub struct CoreGuard<'a> {
+    inner: std::mem::ManuallyDrop<MutexGuard<'a, Core>>,
+    probe: Option<(std::time::Instant, &'static std::panic::Location<'static>)>,
+}
+
+impl std::ops::Deref for CoreGuard<'_> {
+    type Target = Core;
+    fn deref(&self) -> &Core {
+        &self.inner
+    }
+}
+
+impl std::ops::DerefMut for CoreGuard<'_> {
+    fn deref_mut(&mut self) -> &mut Core {
+        &mut self.inner
+    }
+}
+
+impl Drop for CoreGuard<'_> {
+    fn drop(&mut self) {
+        // SAFETY: dropped exactly once, here; `inner` is not used after.
+        unsafe { std::mem::ManuallyDrop::drop(&mut self.inner) };
+        if let Some((from, at)) = self.probe {
+            note_hold(from.elapsed(), at);
+        }
+    }
+}
+
+/// Where the longest hold is written: only in a debug build that was given `NEKO_LOCK_PROBE`.
+fn probe_file() -> Option<&'static Path> {
+    static FILE: std::sync::OnceLock<Option<std::path::PathBuf>> = std::sync::OnceLock::new();
+    if !cfg!(debug_assertions) {
+        return None;
+    }
+    FILE.get_or_init(|| neko_core::dev::var_os("NEKO_LOCK_PROBE").map(std::path::PathBuf::from)).as_deref()
+}
+
+fn note_hold(held: Duration, at: &std::panic::Location<'_>) {
+    static LONGEST: Mutex<u64> = Mutex::new(0);
+    let nanos = held.as_nanos().min(u128::from(u64::MAX)) as u64;
+    let mut longest = lock(&LONGEST);
+    if nanos > *longest
+        && let Some(file) = probe_file()
+    {
+        *longest = nanos;
+        let _ = std::fs::write(file, format!("{nanos} {}:{}\n", at.file(), at.line()));
+    }
 }
 
 impl Shared {
@@ -97,7 +199,7 @@ impl Shared {
         lock(&self.conns).values().any(|c| c.subscribed)
     }
 
-    /// Pushes a change to every subscribed connection. Called with the core locked, so events leave in revision order.
+    /// Pushes a change to every subscribed connection. Most callers hold the core locked, so events leave in revision order.
     pub fn broadcast(&self, msg: &ServerMessage) {
         if let ServerMessage::Event { change: Change::TaskUpdated { task }, .. } = msg
             && task.round.is_some()
@@ -152,8 +254,19 @@ impl Shared {
     }
 }
 
-/// The "Needs you" thread: after each marked change (a few at once are taken together), the list again, pushed when it changed.
+/// The most often "Needs you" and the Briefing are derived again: a second (`NEKO_NEEDS_DEBOUNCE_MS` shortens it in tests). A change
+/// after a quiet second is looked at at once; changes within a second of a look are taken together.
+fn needs_debounce() -> Duration {
+    Duration::from_millis(neko_core::dev::number("NEKO_NEEDS_DEBOUNCE_MS", 1000))
+}
+
+/// The "Needs you" thread: after each marked change (a few at once are taken together, and at most once a second), the list again,
+/// pushed when it changed. It reads from a connection of its own, so the core is not locked while the list and the Briefing are made
+/// (with thousands of threads that is long): a run writing its words never waits for it.
 fn watch_needs(shared: Arc<Shared>) {
+    let path = lock(&shared.core).store.path();
+    let mut reader: Option<neko_core::Store> = None;
+    let mut last_look: Option<std::time::Instant> = None;
     loop {
         {
             // At least once a minute: the account's item follows Claude Code's sign-in even when nothing else changes.
@@ -163,27 +276,40 @@ fn watch_needs(shared: Arc<Shared>) {
         if shared.stopping.load(Ordering::SeqCst) {
             return;
         }
-        std::thread::sleep(Duration::from_millis(20));
+        let rest = last_look.map_or(Duration::ZERO, |t| needs_debounce().saturating_sub(t.elapsed()));
+        std::thread::sleep(rest.max(Duration::from_millis(20)));
+        if shared.stopping.load(Ordering::SeqCst) {
+            return;
+        }
+        last_look = Some(std::time::Instant::now());
         *lock(&shared.needs.dirty) = false;
-        // The account's item is read before the core is locked: detection may run the CLI.
+        // The account's item is read before anything is locked: detection may run the CLI.
         let (account, fine) = crate::account::needs(&shared, std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_millis() as i64));
         *lock(&shared.needs.account) = (account.clone(), fine);
-        // The core stays locked while the list is pushed, so it leaves in order with the changes around it.
-        let core = lock(&shared.core);
-        if let Ok(items) = neko_core::needs::derive(&core.store).map(|i| neko_core::needs::with(i, account, fine)) {
+        if reader.is_none() {
+            reader = path.as_deref().and_then(|p| neko_core::Store::open_reader(p).ok());
+        }
+        let Some(store) = reader.as_ref() else { continue };
+        // The revision is read before the records: the push is stamped no later than what it shows.
+        let Ok(revision) = store.revision() else {
+            reader = None;
+            continue;
+        };
+        if let Ok(items) = neko_core::needs::derive(store).map(|i| neko_core::needs::with(i, account, fine)) {
             let mut last = lock(&shared.needs.last);
             if *last != items {
                 *last = items.clone();
-                let revision = core.store.revision().unwrap_or(0);
+                drop(last);
                 shared.broadcast(&ServerMessage::Event { revision, change: Change::NeedsChanged { items: items.clone() } });
+            } else {
+                drop(last);
             }
             // A thread whose subagent asks (or stopped asking) is told again: its flag and mark changed.
-            let now: std::collections::HashSet<TaskId> = items.iter().filter(|i| i.subagent.is_some()).filter_map(|i| core.store.get_task(&i.task).ok().flatten().and_then(|t| t.subagent).map(|s| s.root)).collect();
+            let now: std::collections::HashSet<TaskId> = items.iter().filter(|i| i.subagent.is_some()).filter_map(|i| store.get_task(&i.task).ok().flatten().and_then(|t| t.subagent).map(|s| s.root)).collect();
             let mut asking = lock(&shared.needs.asking);
             if *asking != now {
-                let revision = core.store.revision().unwrap_or(0);
                 for root in asking.symmetric_difference(&now) {
-                    if let Ok(Some(task)) = core.store.get_task(root) {
+                    if let Ok(Some(task)) = store.get_task(root) {
                         shared.broadcast(&ServerMessage::Event { revision, change: Change::TaskUpdated { task } });
                     }
                 }
@@ -191,7 +317,7 @@ fn watch_needs(shared: Arc<Shared>) {
             }
         }
         // The briefing is made of the same records (and more), so it is looked at after the same changes.
-        crate::briefing::push_if_changed(&shared, &core);
+        crate::briefing::push_if_changed(&shared, store, revision);
     }
 }
 
@@ -238,7 +364,7 @@ pub fn run(dir: &Path, port: u16) -> Result<(), StartError> {
     let runs = Runs::new(runtimes, dir.to_path_buf());
     let first = neko_core::needs::derive(&core.store).unwrap_or_default();
     let needs = NeedsWatch { account: Mutex::new((Vec::new(), None)), dirty: Mutex::new(false), wake: Condvar::new(), last: Mutex::new(first), asking: Mutex::new(Default::default()) };
-    let shared = Arc::new(Shared { core: Mutex::new(core), conns: Mutex::new(HashMap::new()), token, port, stopping: AtomicBool::new(false), runs, needs, rounds: crate::rounds::Hub::new(), briefing_last: Mutex::new(None), plugins: crate::plugins::Hub::new(), subagents: crate::subagents::Hub::new(), power: crate::power::Hub::new() });
+    let shared = Arc::new(Shared { core: CoreMutex::new(core), conns: Mutex::new(HashMap::new()), token, port, stopping: AtomicBool::new(false), runs, needs, rounds: crate::rounds::Hub::new(), briefing_last: Mutex::new(None), plugins: crate::plugins::Hub::new(), subagents: crate::subagents::Hub::new(), power: crate::power::Hub::new() });
     let for_needs = shared.clone();
     std::thread::Builder::new().name("neko-needs".into()).spawn(move || watch_needs(for_needs))?;
     crate::folders::spawn(shared.clone())?;
