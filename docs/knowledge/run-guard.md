@@ -64,7 +64,7 @@ result said (`runtimes.md`, "When a run ends"; `NEKO_RUN_END_GRACE_MS`).
 macOS puts an idle Mac to sleep, and a sleeping Mac runs nothing. While any run works, or a round is due within five minutes, the
 daemon holds one power assertion, `PreventUserIdleSystemSleep` named "Neko is working" (what `caffeinate -i` holds: the display may
 still sleep, closing the lid still sleeps the Mac), and releases it when nothing works: within two seconds of the last run ending, and
-at once when the person turns "Keep the Mac awake while Neko works" off (Settings ▸ Agents, "While Neko works";
+at once when the person turns "Keep the Mac awake while Neko works" off (Settings ▸ General, "While Neko works";
 `Settings.mac_may_sleep`, on by default). `pmset -g assertions` lists it under the daemon's pid. A small binding of IOKit's two calls,
 no new dependency (`crates/neko-daemon/src/power.rs`). With no run and no round soon, the thread that holds it sets no timer at all.
 
@@ -76,7 +76,7 @@ the length of a sleep.
 ## A restart
 
 A restart (an install, a crash, a quit) interrupts every run that works; the thread says so and keeps every word. With "After Neko
-restarts, continue interrupted threads" on (Settings ▸ Agents, `Settings.resume_after_restart`, off by default) the new daemon gives
+restarts, continue interrupted threads" on (Settings ▸ General, `Settings.resume_after_restart`, off by default) the new daemon gives
 each such thread a run that resumes its conversation (`--resume`) with the message "Neko restarted; continue." Which threads: those the
 last daemon's clean stop interrupted (it lists them in `interrupted-at-quit` in the data folder as it stops; read and removed at the
 next start) and those found cut off at start (the last daemon died). Only threads still interrupted and with a conversation to resume;
