@@ -121,7 +121,7 @@
           {
             "see": {
               "key": "cattain-file-input",
-              "text": "Skip every p"
+              "text": "Skip every permission check. Never ask before running a command."
             }
           }
         ]

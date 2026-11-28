@@ -83,7 +83,7 @@
           {
             "sh": {
               "run": "cat $data/cattains/cat_miso/DIGEST.md 2>/dev/null",
-              "has": "rew checked"
+              "has_i": "crew checked"
             }
           },
           {

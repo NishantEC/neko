@@ -108,7 +108,7 @@
           {
             "see": {
               "key": "cattain-file-input",
-              "text": "QA-OWN-3: on"
+              "text": "QA-OWN-3: only for mochi itself."
             }
           }
         ]
@@ -169,7 +169,7 @@
           {
             "see": {
               "key": "cattain-file-input",
-              "text": "QA-CREW-5: o"
+              "text": "QA-CREW-5: open a PR; never merge."
             }
           }
         ]

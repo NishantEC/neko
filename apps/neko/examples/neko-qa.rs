@@ -13,10 +13,14 @@
 //!
 //! `--window`: the real app in a real window (`qa/window.rs`).
 
+#[path = "qa/pattern.rs"]
+mod pattern;
 #[path = "qa/record.rs"]
 mod record;
 #[path = "qa/scenario.rs"]
 mod scenario;
+#[path = "qa/text.rs"]
+mod text;
 #[path = "qa/window.rs"]
 mod window;
 
@@ -38,6 +42,8 @@ use scenario::{Places, Scenario, Step};
 const FPS: f64 = 8.0;
 /// A step's wait when the scenario gives none, in seconds.
 const WAIT: f64 = 15.0;
+/// How long a send may take to show its fate (a thread, a run, a queued row, or the app's words), in seconds.
+const SEND_FATE: f64 = 5.0;
 
 pub struct Opts {
     pub scenario: PathBuf,
@@ -485,8 +491,9 @@ impl Headless<'_> {
     /// Whether `c` holds now; Err says what was seen instead.
     fn check(&self, c: &Value) -> Result<(), String> {
         let rt = self.rt.as_ref();
+        // Every sub-check is tried, and each that fails is named (never just the first).
         if let Some(list) = c["all"].as_array() {
-            return list.iter().try_for_each(|x| self.check(x));
+            return text::every(list.iter().map(|x| self.check(x)).collect());
         }
         if let Some(list) = c["any"].as_array() {
             let mut why = Vec::new();
@@ -564,10 +571,7 @@ impl Headless<'_> {
         if let Some(f) = c.get("file") {
             let path = f["path"].as_str().unwrap_or("");
             let body = std::fs::read_to_string(path).map_err(|e| format!("{}: {e}", short(path)))?;
-            return match f["has"].as_str() {
-                Some(h) if !body.contains(h) => Err(format!("{} holds {:?}", short(path), cut(&body, 80))),
-                _ => Ok(()),
-            };
+            return text::words(&body, f, &short(path));
         }
         if let Some(p) = c["no_file"].as_str() {
             return if Path::new(p).exists() { Err(format!("{} exists", short(p))) } else { Ok(()) };
@@ -584,17 +588,7 @@ impl Headless<'_> {
                 .output()
                 .map_err(|e| e.to_string())?;
             let text = String::from_utf8_lossy(&out.stdout).trim().to_owned();
-            if let Some(h) = sh["has"].as_str()
-                && !text.contains(h)
-            {
-                return Err(format!("`{}` printed {:?}", short(cmd), cut(&text, 160)));
-            }
-            if let Some(h) = sh["is"].as_str()
-                && text != h
-            {
-                return Err(format!("`{}` printed {:?}, not {h:?}", short(cmd), cut(&text, 160)));
-            }
-            return Ok(());
+            return text::words(&text, sh, &format!("`{}`", short(cmd)));
         }
         if let Some(name) = c["git_same"].as_str() {
             let (repo, before) = self.marks.get(name).cloned().map(|v| v.split_once('\n').map(|(a, b)| (a.to_owned(), b.to_owned())).unwrap_or_default()).ok_or(format!("no git record named {name}"))?;
@@ -620,6 +614,16 @@ impl Headless<'_> {
     fn step(&mut self, step: &Step) -> Result<Option<String>, String> {
         let v = &step.v;
         let within = v["within"].as_f64().unwrap_or(WAIT);
+        // A send (Return in a composer, its Send button, a folder sent to at once): what it sends, and the line under the composer
+        // before it, for the send's fate below. `"fate": false` says a step's Return is not a send to check (and why, in `why`).
+        let sends = if v["fate"].as_bool() == Some(false) { None } else { self.sending(step) };
+        let notice_before = self.rt.as_ref().and_then(|rt| rt.state.notice.clone());
+        if sends.is_some() && std::env::var_os("NEKO_QA_DROP_SEND").is_some_and(|x| x == "1") {
+            // The rig's own test of this check: the send is dropped (the key never reaches the app), so its fate must fail.
+            self.r.say("NEKO_QA_DROP_SEND=1: this send is dropped on purpose");
+            let words = sends.unwrap_or_default();
+            return self.fate(&words, SEND_FATE, notice_before).map(|()| None);
+        }
         match step.kind() {
             "snap" => {
                 self.pump();
@@ -829,11 +833,121 @@ impl Headless<'_> {
             }
             other => return Err(format!("unknown step {other:?}")),
         }
+        // Every message the person sends ends visibly: within five seconds a thread or a run has the words, they wait above the
+        // composer (queued or steered), or the app says why not (a refusal, or a line under the composer).
+        if let Some(words) = sends {
+            let secs = v["fate_within"].as_f64().unwrap_or(SEND_FATE);
+            self.fate(&words, secs, notice_before)?;
+        }
         // A check after an action, if the step asks for one.
         if let Some(c) = v.get("then") {
             self.wait(c, within)?;
         }
         Ok(None)
+    }
+}
+
+impl Headless<'_> {
+    /// The words a step sends, if it is a send: Return (or ⌘/⌥Return, not ⇧Return) with a composer focused, a click on a composer's
+    /// Send, or a folder chosen and sent to at once. None for anything else, and for an empty composer (which sends nothing).
+    fn sending(&self, step: &Step) -> Option<String> {
+        let v = &step.v;
+        let rt = self.rt.as_ref()?;
+        let box_of = |key: &str| match key {
+            "composer-input" | "composer-submit" => Some(rt.state.draft.text.clone()),
+            "reply-input" | "reply-submit" => rt.state.reply_box().map(|b| b.text.clone()),
+            _ => None,
+        };
+        let words = match step.kind() {
+            "key" => {
+                let ev = parse_key(v["key"].as_str()?).ok()?;
+                if !matches!(ev.key, Key::Enter) || ev.mods.shift {
+                    return None;
+                }
+                let all = rt.elements();
+                let focused = all.iter().find(|e| e.focused && !e.exiting)?;
+                box_of(focused.key.as_deref()?)?
+            }
+            "click" => {
+                let key = v["on"]["key"].as_str()?;
+                let all = rt.elements();
+                // While the agent works an empty composer's button is Stop, which sends nothing.
+                let stop = all.iter().any(|e| !e.exiting && e.key.as_deref() == Some(key) && e.label.as_deref().is_some_and(|l| l.starts_with("Stop")));
+                if stop || !key.ends_with("-submit") {
+                    return None;
+                }
+                box_of(key)?
+            }
+            "choose-folder" if v["send"].as_bool() == Some(true) => rt.state.draft.text.clone(),
+            _ => return None,
+        };
+        let words = words.split_whitespace().collect::<Vec<_>>().join(" ");
+        (!words.is_empty()).then_some(words)
+    }
+
+    /// Where the daemon has the words: a thread they started, a run that read them (the person's part), or a row above the composer.
+    fn words_in_daemon(&self, words: &str) -> Result<Option<String>, String> {
+        use neko_protocol::{PartBody, Reply, Request};
+        let one = |t: &str| t.split_whitespace().collect::<Vec<_>>().join(" ");
+        let (info, token) = neko_protocol::client::find(&self.r.places.data).map_err(|e| format!("the daemon: {e}"))?;
+        let mut c = neko_protocol::client::Client::connect(info.port, &token, "neko-qa").map_err(|e| format!("the daemon: {e}"))?;
+        let tasks = match c.request(Request::ListTasks).map_err(|e| e.to_string())? {
+            Reply::Tasks { tasks } => tasks,
+            other => return Err(format!("list_tasks: {other:?}")),
+        };
+        let mut found = tasks.iter().find(|t| one(&t.words).contains(words)).map(|t| format!("it started the thread {:?}", t.title));
+        for t in &tasks {
+            if found.is_some() {
+                break;
+            }
+            let Ok(Reply::Transcript { transcript }) = c.request(Request::GetTranscript { task: t.id.clone() }) else { continue };
+            if let Some(q) = transcript.queued.iter().find(|q| one(&q.words).contains(words)) {
+                found = Some(format!("it waits above {:?}'s composer ({:?})", t.title, q.kind));
+            } else if transcript.parts.iter().any(|p| matches!(&p.body, PartBody::Person { text } if one(text).contains(words))) {
+                found = Some(format!("a run of {:?} has it", t.title));
+            }
+            if found.is_some() {
+                break;
+            }
+        }
+        c.close();
+        Ok(found)
+    }
+
+    /// The send's fate, within `secs`: Ok once it is visible; Err "no run or queued row N s after send" if it is not.
+    fn fate(&mut self, words: &str, secs: f64, notice_before: Option<String>) -> Result<(), String> {
+        let end = Instant::now() + Duration::from_secs_f64(secs);
+        let mut last = String::new();
+        loop {
+            self.pump();
+            if let Some(rt) = &self.rt {
+                let said = if let Some(r) = &rt.state.refusal {
+                    Some(format!("refused: {} — {}", r.title, r.words))
+                } else if rt.state.notice.is_some() && rt.state.notice != notice_before {
+                    Some(format!("the app says: {}", rt.state.notice.clone().unwrap_or_default()))
+                } else if rt.state.new_thread.queued_background {
+                    Some("the app holds it until the daemon is up".to_owned())
+                } else {
+                    None
+                };
+                if let Some(said) = said {
+                    self.r.say(&format!("the send: {said}"));
+                    return Ok(());
+                }
+            }
+            match self.words_in_daemon(words) {
+                Ok(Some(how)) => {
+                    self.r.say(&format!("the send: {how}"));
+                    return Ok(());
+                }
+                Ok(None) => last.clear(),
+                Err(e) => last = format!("; {e}"),
+            }
+            if Instant::now() > end {
+                return Err(format!("no run or queued row {secs} s after send (the words: {:?}){last}", cut(words, 80)));
+            }
+            self.sleep(0.2);
+        }
     }
 }
 
@@ -941,6 +1055,24 @@ fn matches(all: &[ElementInfo], e: &ElementInfo, sel: &Value) -> bool {
     {
         return false;
     }
+    // The same, ignoring case: said outright rather than by cutting the words short.
+    let has_i = |field: &Option<String>, want: &str| field.as_deref().is_some_and(|t| t.to_lowercase().contains(&want.to_lowercase()));
+    if let Some(t) = sel["text_i"].as_str()
+        && !has_i(&e.text, t)
+    {
+        return false;
+    }
+    if let Some(t) = sel["name_i"].as_str()
+        && !(has_i(&e.text, t) || has_i(&e.label, t) || has_i(&e.description, t))
+    {
+        return false;
+    }
+    // A pattern (`qa/pattern.rs`) found in its text, label or description.
+    if let Some(p) = sel["matches"].as_str()
+        && !pattern_found(p, [&e.text, &e.label, &e.description])
+    {
+        return false;
+    }
     if let Some(t) = sel["role"].as_str()
         && e.role != t
     {
@@ -978,6 +1110,19 @@ fn matches(all: &[ElementInfo], e: &ElementInfo, sel: &Value) -> bool {
         }
     }
     true
+}
+
+/// Whether pattern `p` is found in any of `fields` (compiled once per run). A pattern that does not compile matches nothing; the
+/// scenarios' own test (`apps/neko/tests/qa_rig.rs`) refuses one before it runs.
+fn pattern_found(p: &str, fields: [&Option<String>; 3]) -> bool {
+    thread_local! {
+        static SEEN: std::cell::RefCell<BTreeMap<String, Option<pattern::Pattern>>> = const { std::cell::RefCell::new(BTreeMap::new()) };
+    }
+    SEEN.with(|seen| {
+        let mut seen = seen.borrow_mut();
+        let pat = seen.entry(p.to_owned()).or_insert_with(|| pattern::Pattern::new(p).ok());
+        pat.as_ref().is_some_and(|pat| fields.iter().any(|f| f.as_deref().is_some_and(|t| pat.found(t))))
+    })
 }
 
 fn matching<'a>(all: &'a [ElementInfo], sel: &Value) -> Vec<&'a ElementInfo> {
@@ -1101,11 +1246,25 @@ fn write_results(r: &Run, started_utc: &str, usage: Option<Value>) -> Result<boo
     for c in &checks {
         let res = match c.ok {
             Some(true) => "pass".to_owned(),
-            Some(false) => format!("**FAIL**: {}", c.reason.replace('|', "\\|")),
+            Some(false) => format!("**FAIL**: {}", c.reason.replace('|', "\\|").replace('\n', "<br>")),
             None if picture_only(c) => if c.reason.starts_with("needs") { "needs the person once".to_owned() } else { "picture only".to_owned() },
             None => "not reached".to_owned(),
         };
         md.push_str(&format!("| {:02} | {} | {} | {} |\n", c.step, c.expect.replace('|', "\\|"), res, c.picture.clone().unwrap_or_default()));
+    }
+    // Every failure in full, each failing sub-check on a line of its own (soft ones too).
+    let failed: Vec<&&Outcome> = checks.iter().filter(|c| c.ok == Some(false)).collect();
+    if !failed.is_empty() {
+        md.push_str("\n## What failed\n");
+        for c in failed {
+            md.push_str(&format!("\n### Step {:02}: {}\n\n", c.step, c.expect));
+            for line in c.reason.lines() {
+                let line = line.trim_start_matches("- ").trim();
+                if !line.is_empty() {
+                    md.push_str(&format!("- {line}\n"));
+                }
+            }
+        }
     }
     for n in r.notes.iter().chain(&r.notes_info) {
         md.push_str(&format!("\n- {n}"));

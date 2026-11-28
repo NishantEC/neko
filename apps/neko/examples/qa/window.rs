@@ -214,16 +214,36 @@ fn ax_words(pid: u32) -> Vec<String> {
 /// Checks a condition by the window's words. Ok(Some(())) held, Err failed, Ok(None) not checkable by words.
 fn check_words(c: &Value, words: &[String], title: &str) -> Result<Option<()>, String> {
     if let Some(list) = c["all"].as_array() {
+        // Every sub-check is tried and each that fails is named; those the words cannot check are left to the others.
         let mut any = false;
+        let mut results = Vec::new();
         for x in list {
-            if check_words(x, words, title)?.is_some() {
-                any = true;
+            match check_words(x, words, title) {
+                Ok(Some(())) => {
+                    any = true;
+                    results.push(Ok(()));
+                }
+                Ok(None) => {}
+                Err(e) => results.push(Err(e)),
             }
         }
+        crate::text::every(results)?;
         return Ok(any.then_some(()));
     }
-    let wants = |sel: &Value| -> Vec<String> { ["text", "label", "label_is", "name"].iter().filter_map(|k| sel[*k].as_str().map(str::to_owned)).collect() };
-    let seen = |w: &[String]| words.iter().any(|x| w.iter().all(|want| x.contains(want.as_str())));
+    // `text_i` and `name_i` are compared in lower case; a `matches` pattern is not checkable by the window's words.
+    let wants = |sel: &Value| -> Vec<String> {
+        let mut w: Vec<String> = ["text", "label", "label_is", "name"].iter().filter_map(|k| sel[*k].as_str().map(str::to_owned)).collect();
+        w.extend(["text_i", "name_i"].iter().filter_map(|k| sel[*k].as_str().map(|t| format!("\u{0}{}", t.to_lowercase()))));
+        if sel.get("matches").is_some() {
+            w.clear();
+        }
+        w
+    };
+    let holds = |x: &str, want: &str| match want.strip_prefix('\u{0}') {
+        Some(lower) => x.to_lowercase().contains(lower),
+        None => x.contains(want),
+    };
+    let seen = |w: &[String]| words.iter().any(|x| w.iter().all(|want| holds(x, want)));
     if let Some(sel) = c.get("see") {
         let w = wants(sel);
         if w.is_empty() {
@@ -243,7 +263,7 @@ fn check_words(c: &Value, words: &[String], title: &str) -> Result<Option<()>, S
         if w.is_empty() || sel["of"].get("in").is_some() || sel["of"].get("role").is_some() {
             return Ok(None);
         }
-        let n = words.iter().filter(|x| w.iter().all(|want| x.contains(want.as_str()))).count() as u64;
+        let n = words.iter().filter(|x| w.iter().all(|want| holds(x, want))).count() as u64;
         let min = sel["min"].as_u64().or(sel["is"].as_u64()).unwrap_or(0);
         return if n >= min { Ok(Some(())) } else { Err(format!("the window says {:?} {n} time(s)", w.join(" "))) };
     }
@@ -665,7 +685,8 @@ fn check_other(r: &Run, c: &Value) -> Option<Result<(), String>> {
         if results.is_empty() {
             return None;
         }
-        return Some(results.into_iter().collect());
+        // Each sub-check that fails is named, not only the first.
+        return Some(crate::text::every(results));
     }
     if c.get("notified").is_some() || c.get("badge").is_some() || c.get("withdrawn").is_some() || c.get("posts").is_some() {
         return Some(check_notify_log(r, c));
@@ -676,15 +697,12 @@ fn check_other(r: &Run, c: &Value) -> Option<Result<(), String>> {
     }
     if let Some(sh) = c.get("sh") {
         let out = Command::new("/bin/sh").arg("-c").arg(sh["run"].as_str().unwrap_or("")).current_dir(&r.places.work).env("HOME", &r.places.home).output().ok()?;
-        let text = String::from_utf8_lossy(&out.stdout).into_owned();
-        return Some(match sh["has"].as_str() {
-            Some(h) if !text.contains(h) => Err(format!("`{}` printed {:?}", sh["run"], cut(&text, 160))),
-            _ => Ok(()),
-        });
+        let text = String::from_utf8_lossy(&out.stdout).trim().to_owned();
+        return Some(crate::text::words(&text, sh, &format!("`{}`", sh["run"].as_str().unwrap_or(""))));
     }
     if let Some(f) = c.get("file") {
-        let body = std::fs::read_to_string(f["path"].as_str().unwrap_or("")).unwrap_or_default();
-        return Some(if body.contains(f["has"].as_str().unwrap_or("")) && !body.is_empty() { Ok(()) } else { Err("the file is missing or wrong".into()) });
+        let path = f["path"].as_str().unwrap_or("");
+        return Some(std::fs::read_to_string(path).map_err(|e| format!("{path}: {e}")).and_then(|body| crate::text::words(&body, f, path)));
     }
     None
 }
