@@ -199,8 +199,12 @@ pub fn on_key(s: &mut App, ev: &KeyEvent, tx: &mut Tx) -> bool {
         tx.instant();
         return true;
     }
-    // The right pane: ⌘⌥B shows or hides it, ⌘⌥1 … ⌘⌥9 its tabs in order, ⌘⇧G and ⌘D the Changes tab.
+    // The right pane: ⌘⌥B shows or hides it, ⌘⌥1 … ⌘⌥9 its tabs in order, ⌘⇧G and ⌘D the Changes tab, ⌥⌘↩ expands Review.
     if m.cmd && m.alt && !(m.shift || m.ctrl) {
+        if ev.key == Key::Enter && s.toggle_review_expanded() {
+            tx.instant();
+            return true;
+        }
         if chord(ev, tx, 'b', rune::PhysicalKeyCode::KeyB) {
             s.toggle_pane();
             tx.instant();

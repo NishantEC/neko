@@ -1,8 +1,9 @@
-//! rune-ui registry: diff 0.10.0 Copied into your app by `rune-ui add diff`; yours to change.
+//! rune-ui registry: diff 0.11.0 Copied into your app by `rune-ui add diff`; yours to change.
 //!
 //! A unified diff, one file at a time, on the slab: a header line (a chevron, the path cut at its start so the file name stays, and
 //! `+n −n` in the success and danger inks) that folds the file open or shut, then its lines in a monospaced face: added lines on the
-//! success wash with `+`, removed lines on the danger wash with `−`, context plain, hunk headers faint. The lines scroll sideways.
+//! success wash with `+`, removed lines on the danger wash with `−`, context plain, hunk headers faint. The lines scroll sideways, and their right edge fades out
+//! (24 points) so a line running past it shows it goes on; the lines end with room for the fade, so the last word is whole at the end.
 //! [`parse`] reads `git diff` output into files.
 //!
 //! **Figures**: the header counts the lines it is given; `stats(added, removed)` sets the figures when the lines are not all there (a
@@ -151,7 +152,7 @@ impl<'a, S: 'static> Diff<'a, S> {
         let mut s = slab(t, self.key.clone()).role("group").label(format!("Changes to {}", self.file.path)).child(hit_area(&trigger, head, 0.0, t.control.slop(h), self.toggle));
         if self.open {
             let style = mono(t, t.ty.sm);
-            let mut lines = col().w_full().gap(0.0);
+            let mut lines = col().w_full().pr(24.0).gap(0.0);
             for (kind, words) in &self.file.lines {
                 let (sign, fill, ink) = match kind {
                     Line::Added => ("+", Some(t.c.success.bg), t.ink()),
@@ -168,7 +169,7 @@ impl<'a, S: 'static> Diff<'a, S> {
                 lines = lines.child(r);
             }
             if !self.file.lines.is_empty() {
-                s = s.child(col().key(format!("{}-lines", self.key)).w_full().border_sides([1.0, 0.0, 0.0, 0.0], t.c.line).py(t.space.at(2.0)).scroll_x().selection_group(self.selectable).child(lines));
+                s = s.child(col().key(format!("{}-lines", self.key)).w_full().border_sides([1.0, 0.0, 0.0, 0.0], t.c.line).py(t.space.at(2.0)).scroll_x().clip_fade(0.0, 0.0, 24.0, 0.0).selection_group(self.selectable).child(lines));
             }
             if let Some(f) = self.foot {
                 s = s.child(row().key(format!("{}-foot", self.key)).w_full().border_sides([1.0, 0.0, 0.0, 0.0], t.c.line).px(t.space.at(3.0)).py(t.space.at(1.5)).gap(t.space.at(2.0)).center_y().child(f));

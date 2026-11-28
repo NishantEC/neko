@@ -13,7 +13,7 @@ use crate::ui::base::{Shape, Theme, glyph, paint_state};
 use crate::ui::button::Button;
 use crate::ui::icons;
 use crate::ui::response::Response;
-use crate::view::COLUMN;
+use crate::view::MEASURE;
 
 /// How many crew threads the waiting line names before "and 2 more".
 const NAMED: usize = 3;
@@ -76,7 +76,7 @@ pub fn wake_note(s: &App, t: &Theme, p: &Part) -> Option<El> {
             inner = inner.child(text(q.to_owned()).key(format!("{fold_key}-question")).role("note").font(t.ty.base).color(t.ink()).wrap().min_w(0.0).selectable(true));
         }
         if !summary.trim().is_empty() && asked.is_none_or(|q| q.trim() != summary.trim()) {
-            inner = inner.child(Response::new(format!("{fold_key}-summary"), summary.clone()).selectable(true).muted(true).column(COLUMN).build(t));
+            inner = inner.child(Response::new(format!("{fold_key}-summary"), summary.clone()).selectable(true).muted(true).column(MEASURE).build(t));
         }
         if !files.is_empty() {
             let mut list = col().key(format!("{fold_key}-files")).role("list").label("Files changed").w_full().gap(2.0);

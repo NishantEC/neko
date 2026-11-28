@@ -452,7 +452,7 @@ fn body(s: &App, t: &Theme, root: &TaskId, layer: &mut Vec<El>) -> El {
     match tab {
         Tab::Overview => overview_body(s, t, root),
         Tab::Digest | Tab::Files | Tab::Profile => el(),
-        Tab::Changes => crate::review_view::changes_tab(s, t, root),
+        Tab::Changes => crate::review_view::changes_tab(s, t, root, layer),
         Tab::Kitten(k) => kitten_body(s, t, &k, layer),
     }
 }

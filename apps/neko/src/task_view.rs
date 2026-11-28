@@ -22,7 +22,7 @@ use crate::ui::icons;
 use crate::ui::message::{BLOCK_GAP, Message};
 use crate::ui::prompt_input::{Phase, PromptInput};
 use crate::ui::response::Response;
-use crate::view::COLUMN;
+use crate::view::{COLUMN, MEASURE};
 use neko_protocol::undo::{self, Offer};
 
 /// The context window assumed when the CLI did not report one.
@@ -37,12 +37,13 @@ fn copy(t: &Theme, key: &str, words: String) -> El {
     icon_button(t, &format!("copy-{key}"), "Copy", &icons::COPY, None, false, Some(press))
 }
 
-/// The agent's words as Markdown on the page: rune-ui's `Response`, selectable once whole. Interim words (`muted`) are in the second
-/// ink, quieter than the answer. Only a run's final answer (`last`) has a copy button, right under it.
+/// The agent's words as Markdown on the page: rune-ui's `Response` at the prose measure, selectable once whole. Interim words
+/// (`muted`) are in the second ink, quieter than the answer. Only a run's final answer (`last`) has a copy button, right under it,
+/// shown while the pointer is on the answer or focus is in it.
 fn answer(t: &Theme, key: &str, words: &str, streaming: bool, last: bool, muted: bool) -> El {
-    let body = Response::new(format!("{key}-answer"), words).streaming(streaming).selectable(!streaming).muted(muted).column(COLUMN).build(t);
+    let body = Response::new(format!("{key}-answer"), words).streaming(streaming).selectable(!streaming).muted(muted).column(MEASURE).build(t);
     if last && !streaming {
-        return col().key(key.to_owned()).w_full().gap(t.space.at(BLOCK_GAP)).child(body).child(row().child(copy(t, key, words.to_owned())));
+        return col().key(key.to_owned()).w_full().gap(t.space.at(BLOCK_GAP)).hover_group().child(body).child(row().group_opacity(0.0, 1.0).child(copy(t, key, words.to_owned())));
     }
     body
 }

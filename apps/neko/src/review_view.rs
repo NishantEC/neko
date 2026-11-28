@@ -10,7 +10,8 @@ use neko_protocol::undo::{self, CUT_LINES};
 use neko_protocol::{DiffFile, DiffPatch, DiffSource, FileStatus, TaskId};
 use rune::{El, Tx, col, el, row, text};
 
-use crate::state::{App, Review};
+use crate::state::{App, Effect, Review};
+use crate::ui::dropdown_menu::{DropdownMenu, DropdownMenuItem};
 use crate::ui::agent::{PressTx, icon_button};
 use crate::ui::base::{ButtonVariant, Size, Theme};
 use crate::ui::button::Button;
@@ -98,13 +99,9 @@ pub fn file_lines(f: &DiffFile, open: bool, patch: Option<&DiffPatch>) -> Vec<(L
         .collect()
 }
 
-fn copy_button(t: &Theme, key: String, name: &str, icon: &'static rune::Icon, words: String) -> El {
-    let press: PressTx<App> = Rc::new(move |_: &mut App, tx: &mut Tx| tx.copy(words.clone()));
-    icon_button(t, &key, name, icon, None, false, Some(press))
-}
-
-/// An open file's foot items (`Diff::foot`): a note (moved from, mode, cut), then Show all, Copy diff, Copy path, Reveal in Finder.
-fn foot(t: &Theme, key: &str, root: &str, f: &DiffFile, patch: Option<&DiffPatch>) -> El {
+/// An open file's foot items (`Diff::foot`): a note (moved from, mode, cut), then Show all, and the file's actions (Copy diff, Copy
+/// path, Reveal in Finder) in one quiet "…" menu, so three icons do not sit under every file.
+fn foot(s: &App, t: &Theme, key: &str, root: &str, f: &DiffFile, patch: Option<&DiffPatch>, layer: &mut Vec<El>) -> El {
     let path = format!("{}/{}", root.trim_end_matches('/'), f.path);
     let mut notes = Vec::new();
     if let (Some(old), FileStatus::Renamed) = (&f.old_path, f.status) {
@@ -123,17 +120,26 @@ fn foot(t: &Theme, key: &str, root: &str, f: &DiffFile, patch: Option<&DiffPatch
         let p = f.path.clone();
         r = r.child(Button::new(format!("{key}-all"), "Show all").variant(ButtonVariant::Ghost).size(Size::Sm).on_press(move |s: &mut App| s.review_all(&p)).build(t));
     }
+    let menu_key = format!("{key}-actions");
+    let open = s.menu_open.as_deref() == Some(menu_key.as_str());
+    let k = menu_key.clone();
+    let face: PressTx<App> = Rc::new(move |s: &mut App, _: &mut Tx| s.menu_open = if s.menu_open.as_deref() == Some(k.as_str()) { None } else { Some(k.clone()) });
+    let name = format!("Actions for {}", f.path);
+    let trigger = icon_button(t, &format!("{key}-more"), &name, &icons::MORE, None, false, Some(face)).expanded(open);
+    let mut menu = DropdownMenu::new(menu_key).trigger(trigger).open(open).min_width(200.0).on_close(|s: &mut App| s.menu_open = None);
     if let Some(p) = patch.filter(|p| !p.lines.is_empty()) {
-        r = r.child(copy_button(t, format!("{key}-copy-diff"), "Copy diff", &icons::FILE_CODE, p.lines.join("\n")));
+        let words = p.lines.join("\n");
+        menu = menu.item(DropdownMenuItem::new("Copy diff").on_select(move |s: &mut App| s.effects.push(Effect::Copy(words.clone()))));
     }
-    r = r.child(copy_button(t, format!("{key}-copy-path"), "Copy path", &icons::COPY, path.clone()));
+    let copied = path.clone();
+    menu = menu.item(DropdownMenuItem::new("Copy path").on_select(move |s: &mut App| s.effects.push(Effect::Copy(copied.clone()))));
     let deleted = f.status == FileStatus::Deleted;
-    let reveal: PressTx<App> = Rc::new(move |_: &mut App, tx: &mut Tx| {
+    let at = {
         let p = std::path::Path::new(&path);
-        let at = if p.exists() { p.to_path_buf() } else { p.parent().map(std::path::Path::to_path_buf).unwrap_or_default() };
-        let _ = tx.reveal_path(&at);
-    });
-    r.child(icon_button(t, &format!("{key}-reveal"), if deleted { "Reveal its folder in Finder" } else { "Reveal in Finder" }, &icons::FOLDER_OPEN, None, false, Some(reveal)))
+        if p.exists() || !deleted { path.clone() } else { p.parent().map_or_else(String::new, |d| d.display().to_string()) }
+    };
+    menu = menu.item(DropdownMenuItem::new(if deleted { "Reveal its folder in Finder" } else { "Reveal in Finder" }).on_select(move |s: &mut App| s.effects.push(Effect::Reveal(at.clone()))));
+    r.child(crate::view::menu_named(menu, t, layer, &name, open))
 }
 
 /// The sources of the Changes tab, in the order of its switch.
@@ -150,7 +156,7 @@ fn nothing(source: DiffSource) -> &'static str {
 
 /// The Changes tab of the right pane: the source switch, the files as rune-ui's Diff (folded until opened, their lines asked for when they
 /// open), and under them Undo, Redo and Copy diff.
-pub fn changes_tab(s: &App, t: &Theme, root: &TaskId) -> El {
+pub fn changes_tab(s: &App, t: &Theme, root: &TaskId, layer: &mut Vec<El>) -> El {
     let r = s.review.as_ref().filter(|r| &r.task == root);
     let source = r.map_or(DiffSource::Thread, |r| r.source);
     let at = SOURCES.iter().position(|x| *x == source).unwrap_or(1);
@@ -158,7 +164,15 @@ pub fn changes_tab(s: &App, t: &Theme, root: &TaskId) -> El {
         .size(Size::Sm)
         .on_change(|s: &mut App, i| s.set_changes_source(SOURCES.get(i).copied().unwrap_or(DiffSource::Thread)))
         .build(t);
-    let mut page = col().key("changes").w_full().gap(t.space.at(3.0)).child(switch);
+    // Expand (⌥⌘↩): Review takes the conversation's area; the same button gives it back.
+    let expanded = s.review_expanded();
+    let words = if expanded { "Collapse" } else { "Expand" };
+    let grow = Button::<App>::new("changes-expand", words).variant(ButtonVariant::Ghost).size(Size::Sm).icon_only(if expanded { &crate::icons::COLLAPSE } else { &crate::icons::EXPAND }).on_press(|s: &mut App| {
+        s.toggle_review_expanded();
+    });
+    let grow = crate::ui::tooltip::Tooltip::new(words).keys("⌥⌘↩").wrap(grow.build(t));
+    let head = row().key("changes-head").w_full().gap(t.space.at(2.0)).center_y().child(switch).child(el().grow(1.0)).child(grow);
+    let mut page = col().key("changes").w_full().gap(t.space.at(3.0)).child(head);
     let book = s.books.get(root);
     // Whether the run's changes are in the folder now.
     if let (Some(r), Some(b)) = (r, book)
@@ -195,7 +209,7 @@ pub fn changes_tab(s: &App, t: &Theme, root: &TaskId) -> El {
                 let lines = file_lines(f, open, patch);
                 let p = f.path.clone();
                 let file = FileDiff { path: file_label(f), lines };
-                let diff = Diff::<App>::new(key.clone(), &file, open).stats(f.added as usize, f.removed as usize).hide_zero(true).selectable(true).foot(foot(t, &key, &d.root, f, patch)).on_toggle(move |s: &mut App| s.review_flip(&p));
+                let diff = Diff::<App>::new(key.clone(), &file, open).stats(f.added as usize, f.removed as usize).hide_zero(true).selectable(true).foot(foot(s, t, &key, &d.root, f, patch, layer)).on_toggle(move |s: &mut App| s.review_flip(&p));
                 list = list.child(diff.build(t));
             }
             page = page.child(list);

@@ -61,6 +61,8 @@ pub struct Pane {
     pub at_bottom: bool,
     /// A kitten tab's brief is open.
     pub brief_open: bool,
+    /// Review (the Changes tab) takes the conversation's area (Expand, ⌥⌘↩).
+    pub expanded: bool,
 }
 
 impl Default for Pane {
@@ -78,6 +80,7 @@ impl Default for Pane {
             asked: HashSet::new(),
             at_bottom: true,
             brief_open: false,
+            expanded: false,
         }
     }
 }
@@ -151,6 +154,30 @@ impl App {
     /// Escape on the sheet, its close button, a press outside it.
     pub fn close_sheet(&mut self) {
         self.pane.sheet = false;
+    }
+
+    /// Whether Review (the Changes tab) is what the pane shows for the thread in view.
+    pub fn reviewing(&self) -> bool {
+        self.pane_root().is_some_and(|r| self.tab_of(&r) == Tab::Changes) && self.pane_visible()
+    }
+
+    /// The pane's width as drawn: Review widens it to the most it may take (diffs need the room); every other tab the person's width.
+    pub fn pane_width_shown(&self) -> f32 {
+        if self.reviewing() { MAX_WIDTH } else { self.pane.width }
+    }
+
+    /// Whether Review takes the conversation's area now.
+    pub fn review_expanded(&self) -> bool {
+        self.pane.expanded && self.reviewing()
+    }
+
+    /// Expand (⌥⌘↩): Review takes the conversation's area, or gives it back. Only while Review shows; true when it was taken.
+    pub fn toggle_review_expanded(&mut self) -> bool {
+        if !self.reviewing() {
+            return false;
+        }
+        self.pane.expanded = !self.pane.expanded;
+        true
     }
 
     /// The width the pane was dragged to.

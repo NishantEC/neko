@@ -99,3 +99,17 @@ pub static QUEUED: Icon = Icon {
     view: 16.0,
     body: r#"<path d="M8.48 2.52A5.5 5.5 0 0 1 10.75 3.24M12.21 4.46A5.5 5.5 0 0 1 13.31 6.58M13.48 8.48A5.5 5.5 0 0 1 12.76 10.75M11.54 12.21A5.5 5.5 0 0 1 9.42 13.31M7.52 13.48A5.5 5.5 0 0 1 5.25 12.76M3.79 11.54A5.5 5.5 0 0 1 2.69 9.42M2.52 7.52A5.5 5.5 0 0 1 3.24 5.25M4.46 3.79A5.5 5.5 0 0 1 6.58 2.69" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>"#,
 };
+
+/// Two arrows out to the corners: Expand (Review takes the conversation's area).
+pub static EXPAND: Icon = Icon {
+    name: "neko-expand",
+    view: 16.0,
+    body: r#"<path d="M9.5 2.75h3.75V6.5M13.25 2.75 9 7M6.5 13.25H2.75V9.5M2.75 13.25 7 9" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>"#,
+};
+
+/// Two arrows in from the corners: Collapse (Review goes back to the pane).
+pub static COLLAPSE: Icon = Icon {
+    name: "neko-collapse",
+    view: 16.0,
+    body: r#"<path d="M13.25 7H9V2.75M9 7l4.25-4.25M2.75 9H7v4.25M7 9l-4.25 4.25" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>"#,
+};

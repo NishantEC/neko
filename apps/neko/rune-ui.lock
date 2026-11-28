@@ -74,9 +74,9 @@ files = [
 
 [[item]]
 name = "diff"
-version = "0.10.0"
+version = "0.11.0"
 files = [
-  { target = "src/ui/diff.rs", sha256 = "91203f09597bc605d4e69aa6fa785d5b1220bf5e259180050a65848d31a27336" },
+  { target = "src/ui/diff.rs", sha256 = "0815d8023e9c3a990f8dd4b51539d9db4d2ce887c93fa2e456cafcab98a74904" },
 ]
 
 [[item]]

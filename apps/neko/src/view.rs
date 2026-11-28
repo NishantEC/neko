@@ -28,8 +28,11 @@ use crate::ui::tooltip::Tooltip;
 pub const BAND: f32 = 52.0;
 /// The sidebar's width.
 pub const SIDEBAR: f32 = 256.0;
-/// The reading column of a task, and Home's composer.
+/// The reading column of a task, and Home's composer: code, cards, steps and the composer use its whole width.
 pub const COLUMN: f32 = 680.0;
+/// The measure of prose (the agent's answers, a report's summary): at most about 75 characters of 15 point Figtree a line, under the column
+/// so a long answer does not run to 100 characters a line.
+pub const MEASURE: f32 = 528.0;
 /// The key of the window's root (its size is the window's).
 pub const ROOT: &str = "neko-root";
 
@@ -244,13 +247,18 @@ pub fn view(s: &App, cx: &mut Cx<App>) -> El {
     let content = col().key("content").role("main").label(main_label(s)).grow(1.0).min_w(0.0).h_full().fill(t.c.page.bg).child(content_band(s, &t, if shown { 0.0 } else { lights }, &mut layer)).child(page);
     // A thread's right pane: docked beside the conversation (a region the person can drag), or a sheet over its right edge.
     let main = match s.pane_root() {
+        // Review expanded (⌥⌘↩): the pane takes the conversation's area, so a long diff line has the width of the content.
+        Some(thread) if s.review_expanded() => {
+            let side = crate::pane_view::pane(s, &t, &thread, &mut layer);
+            col().key("window-main").grow(1.0).min_w(0.0).h_full().child(col().key("review-expanded").w_full().h_full().child(side))
+        }
         Some(thread) if !s.pane_is_sheet() && s.pane_docked_open() => {
             let side = crate::pane_view::pane(s, &t, &thread, &mut layer);
             let split = Split::<App>::new("window", "Window regions")
                 .center(content)
-                .right(Region::new(side).name("details").width(s.pane.width).min(crate::pane::MIN_WIDTH).max(crate::pane::MAX_WIDTH).max_fraction(crate::pane::MAX_FRACTION).default(crate::pane::DEFAULT_WIDTH).collapsible(true))
+                .right(Region::new(side).name("details").width(s.pane_width_shown()).min(crate::pane::MIN_WIDTH).max(crate::pane::MAX_WIDTH).max_fraction(crate::pane::MAX_FRACTION).default(crate::pane::DEFAULT_WIDTH).collapsible(true))
                 .center_min(crate::pane::CENTER_MIN)
-                .on_resize(|s: &mut App, _, w| s.set_pane_width(w))
+                .on_resize(|s: &mut App, _, w| if !s.reviewing() { s.set_pane_width(w) })
                 .on_collapse(|s: &mut App, _, hidden| s.set_pane_open(!hidden))
                 .build(&t);
             col().key("window-main").grow(1.0).min_w(0.0).h_full().child(split)
@@ -271,9 +279,12 @@ pub fn view(s: &App, cx: &mut Cx<App>) -> El {
     let mut toasts = Vec::new();
     crate::ui::toast::Toasts::new("toasts", &s.toasts, |s: &mut App| &mut s.toasts).position(crate::ui::toast::Position::BottomCenter).on_action(|s: &mut App, tag: &str| s.toast_action(tag)).mount(&t, &mut toasts);
     let composer_top = if s.toasts.is_empty() { None } else { cx.window_layout_with("reply-area", |r| r[1].round()).or_else(|| cx.window_layout_with("composer-block", |r| r[1].round())) };
-    match composer_top.filter(|y| *y > 120.0) {
-        Some(top) => layer.push(col().key("toasts-above-composer").absolute(0.0, 0.0).w_full().h(top).children(toasts)),
-        None => layer.extend(toasts),
+    // Centred on the content column, not the window: beside the sidebar a window-centred toast sits off the reading line.
+    let column = if s.toasts.is_empty() { None } else { cx.window_layout_with("content", |r| (r[0].round(), r[2].round(), r[3].round())) };
+    match (composer_top.filter(|y| *y > 120.0), column) {
+        (top, Some((x, w, h))) => layer.push(col().key("toasts-in-column").absolute(x, 0.0).w(w).h(top.unwrap_or(h)).children(toasts)),
+        (Some(top), None) => layer.push(col().key("toasts-above-composer").absolute(0.0, 0.0).w_full().h(top).children(toasts)),
+        (None, None) => layer.extend(toasts),
     }
     crate::ui::base::overlay_root(root.child(main), layer)
 }
@@ -349,7 +360,7 @@ fn content_band(s: &App, t: &Theme, lights: f32, layer: &mut Vec<El>) -> El {
     let Some(task) = s.open_task().filter(|_| !s.settings_open && !s.needs_open && !s.rounds_open && !s.briefing_open) else { return band };
     let sub = task.subagent.is_some();
     // The title always wins the room: in a narrow content area the folder line goes first and the workspace's name shortens.
-    let room = s.width.map_or(f32::MAX, |w| w - if s.sidebar_shown() { crate::sidebar::outer_width() + 1.0 } else { 0.0 } - if s.pane_visible() && !s.pane_is_sheet() { s.pane.width + 1.0 } else { 0.0 });
+    let room = s.width.map_or(f32::MAX, |w| w - if s.sidebar_shown() { crate::sidebar::outer_width() + 1.0 } else { 0.0 } - if s.pane_visible() && !s.pane_is_sheet() { s.pane_width_shown() + 1.0 } else { 0.0 });
     let narrow = room < NARROW_BAND;
     let own = s.cattain_of(&task.id).filter(|_| !sub);
     band = if sub {
