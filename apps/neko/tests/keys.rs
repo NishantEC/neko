@@ -318,7 +318,7 @@ fn a_stop_that_would_end_kittens_asks_first() {
         .copied()
         .find(|(_, sc)| {
             let rt = runtime((1200.0, 800.0), false, *sc);
-            rt.state.open.as_ref().is_some_and(|id| rt.state.open_is_working() && rt.state.open_subagent().is_none() && rt.state.live_kittens_under(id) > 0)
+            rt.state.confirm.is_none() && rt.state.open.as_ref().is_some_and(|id| rt.state.open_is_working() && rt.state.open_subagent().is_none() && rt.state.live_kittens_under(id) > 0)
         })
         .expect("a scene with kittens at work");
     let mut rt = runtime((1200.0, 800.0), false, sc);
