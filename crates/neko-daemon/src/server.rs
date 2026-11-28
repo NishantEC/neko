@@ -113,8 +113,8 @@ pub fn lock<L: Lock>(m: &L) -> L::Guard<'_> {
     m.take()
 }
 
-/// The core's mutex. In a debug build with `NEKO_LOCK_PROBE=<file>`, it times each hold and keeps the longest in that file (nanoseconds,
-/// then where it was taken): the lock-hold test reads it (docs/knowledge/needs-you.md). A release build reads no variable and times
+/// The core's mutex. In a debug build with `NEKO_LOCK_PROBE=<file>`, it times each hold and keeps the longest of each place that takes the
+/// lock in that file (a line each, longest first: nanoseconds, then where): the lock-hold test reads it (docs/knowledge/needs-you.md). A release build reads no variable and times
 /// nothing: the guard is the plain one.
 pub struct CoreMutex(Mutex<Core>);
 
@@ -174,14 +174,21 @@ fn probe_file() -> Option<&'static Path> {
 }
 
 fn note_hold(held: Duration, at: &std::panic::Location<'_>) {
-    static LONGEST: Mutex<u64> = Mutex::new(0);
+    static LONGEST: Mutex<Vec<(u64, String)>> = Mutex::new(Vec::new());
     let nanos = held.as_nanos().min(u128::from(u64::MAX)) as u64;
+    let place = format!("{}:{}", at.file(), at.line());
     let mut longest = lock(&LONGEST);
-    if nanos > *longest
-        && let Some(file) = probe_file()
-    {
-        *longest = nanos;
-        let _ = std::fs::write(file, format!("{nanos} {}:{}\n", at.file(), at.line()));
+    match longest.iter_mut().find(|(_, p)| *p == place) {
+        Some((n, _)) if *n >= nanos => return,
+        Some((n, _)) => *n = nanos,
+        None => longest.push((nanos, place)),
+    }
+    // One line for each place the lock was taken, its longest hold first: the whole file is written again, which happens only when a
+    // place has a new longest.
+    if let Some(file) = probe_file() {
+        let mut lines = longest.clone();
+        lines.sort_by(|a, b| b.cmp(a));
+        let _ = std::fs::write(file, lines.iter().map(|(n, p)| format!("{n} {p}\n")).collect::<String>());
     }
 }
 
