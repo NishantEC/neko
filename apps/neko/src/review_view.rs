@@ -25,7 +25,7 @@ const SHOW: [&str; 3] = ["This run", "All runs", "Uncommitted"];
 /// Bytes in words, as the Finder counts them.
 pub fn size_words(b: u64) -> String {
     match b {
-        0..1_000 => format!("{b} byte{}", if b == 1 { "" } else { "s" }),
+        0..1_000 => neko_protocol::words::plural(b as usize, "byte", "bytes"),
         1_000..1_000_000 => format!("{:.1} KB", b as f64 / 1e3),
         1_000_000..1_000_000_000 => format!("{:.1} MB", b as f64 / 1e6),
         _ => format!("{:.1} GB", b as f64 / 1e9),
@@ -189,7 +189,7 @@ pub fn changes_tab(s: &App, t: &Theme, root: &TaskId, layer: &mut Vec<El>) -> El
         Some((Some(d), None)) => {
             let r = r.expect("a summary comes with its review");
             let n = d.files.len();
-            let summary = format!("{n} file{} changed, {} line{} added, {} removed", if n == 1 { "" } else { "s" }, d.added, if d.added == 1 { "" } else { "s" }, d.removed);
+            let summary = format!("{} changed, {} added, {} removed", neko_protocol::words::plural(n, "file", "files"), neko_protocol::words::plural(d.added as usize, "line", "lines"), d.removed);
             page = page.child(
                 row()
                     .key("changes-summary")
@@ -197,7 +197,7 @@ pub fn changes_tab(s: &App, t: &Theme, root: &TaskId, layer: &mut Vec<El>) -> El
                     .label(summary)
                     .gap(t.space.at(2.0))
                     .center_y()
-                    .child(text(format!("{n} file{}", if n == 1 { "" } else { "s" })).font(t.ty.sm).color(t.ink_muted()).a11y_hidden())
+                    .child(text(neko_protocol::words::plural(n, "file", "files")).font(t.ty.sm).color(t.ink_muted()).a11y_hidden())
                     .child(text(format!("+{}", d.added)).font(rune_ui_style::tabular(t.ty.sm)).color(t.c.success.fg).a11y_hidden())
                     .child(text(format!("\u{2212}{}", d.removed)).font(rune_ui_style::tabular(t.ty.sm)).color(t.c.danger.fg).a11y_hidden()),
             );

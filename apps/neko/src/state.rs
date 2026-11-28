@@ -44,6 +44,8 @@ pub enum Effect {
     Front,
     /// Scroll the conversation to the element with this key (a message Search found).
     ScrollTo(String),
+    /// Open Terminal.app (the account band: sign in there).
+    OpenTerminal,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]

@@ -74,7 +74,7 @@ fn a_subagent_is_never_a_row_in_the_sidebar_and_the_thread_says_what_it_waits_on
         s.tasks.iter_mut().find(|t| t.id.0 == sub_id(2)).unwrap().status = TaskStatus::Done;
     });
     settle(&mut rt);
-    assert!(texts(&rt).iter().any(|t| t == "Waiting on Kitten 1"), "{:?}", texts(&rt));
+    assert!(texts(&rt).iter().any(|t| t == "Waiting \u{b7} On Kitten 1"), "the row says its state, then what it rests on: {:?}", texts(&rt));
     rt.update(|s, _| {
         s.tasks.iter_mut().find(|t| t.id.0 == sub_id(1)).unwrap().status = TaskStatus::Done;
     });
@@ -98,7 +98,7 @@ fn the_waiting_thread_still_ring_is_a_state_of_its_own_and_not_the_working_ring(
     assert_eq!(thread.thread_status, neko_protocol::ThreadStatus::Waiting);
     assert!(rt.elements().iter().any(|e| e.key.as_deref().is_some_and(|k| k.starts_with("thread-") && k.ends_with("-mark"))), "the row has its mark");
     assert_eq!(neko_app::status_mark::mark_of_status(TaskStatus::Waiting), neko_app::status_mark::Mark::Waiting, "a waiting kitten has the same mark");
-    assert_eq!(neko_app::briefing::task_words(TaskStatus::Waiting), "waiting on its kittens");
+    assert_eq!(neko_app::briefing::task_words(TaskStatus::Waiting), "waiting");
 }
 
 #[test]
@@ -290,16 +290,16 @@ fn needs_you_reads_subagent_1_asks_with_the_thread_as_its_quiet_line_and_opens_t
     let item = rt.state.needs.iter().find(|i| i.subagent.is_some()).unwrap().clone();
     let key = need_key(&item.id);
     let row = node(&rt, &key);
-    assert!(str_of(&row, "name").starts_with("Kitten 1 asks to run ") && str_of(&row, "name").ends_with(" in Fix login"), "who asks to run what, where: {}", str_of(&row, "name"));
+    assert!(str_of(&row, "name").starts_with("Kitten 1 wants to ") && str_of(&row, "name").contains("Run a command"), "{}", str_of(&row, "name"));
     let t = texts(&rt);
-    assert!(t.iter().any(|x| x == "Kitten 1 asks") && t.iter().any(|x| x == "in Fix login"), "{t:?}");
+    assert!(t.iter().any(|x| x.starts_with("Kitten 1 wants to ")) && t.iter().any(|x| x == "in Fix login"), "{t:?}");
     assert_eq!(str_of(&node(&rt, &format!("{key}-open")), "name"), "Open Kitten 1");
     click(&mut rt, &format!("{key}-open"));
     assert_eq!(rt.state.open.as_ref(), Some(&item.task), "the row opens the subagent");
     assert!(has_key(&rt, "subagent-readonly"));
     // Its notification: the number asks, not a cat.
     let note = neko_app::notify::note_for(&item, &neko_app::notify::Whose::Thread);
-    assert!(note.body.starts_with("Needs you: Kitten 1 asks: "), "{}", note.body);
+    assert!(note.body.starts_with("Needs you: Kitten 1 wants to "), "{}", note.body);
 }
 
 #[test]
@@ -428,9 +428,28 @@ fn a_subagents_request_turns_its_threads_mark_amber_and_the_right_side_says_the_
     assert!(thread.needs_you, "a request one of its subagents has waiting is the thread's to show");
     assert_eq!(neko_app::status_mark::mark_of(thread), neko_app::status_mark::Mark::NeedsYou, "the amber dot, not the still ring");
     let all = texts(&rt);
-    assert!(all.iter().any(|t| t.starts_with("Needs you: ") && t.ends_with("· Kitten 1")), "the row's second line names the subagent: {all:?}");
+    assert!(all.iter().any(|t| t.starts_with("Needs you · ") && t.ends_with("· Kitten 1")), "the row's second line names the subagent: {all:?}");
     // The right of a row says what its mark says: a thread behind an amber dot shows its age, never "Working".
     let key = format!("thread-{}", thread.id.0);
     let n = node(&rt, &key);
     assert!(!str_of(&n, "description").ends_with("working"), "{}", str_of(&n, "description"));
+}
+
+#[test]
+fn a_brief_an_agent_wrote_is_labelled_and_on_the_left_never_the_persons_bubble() {
+    // A kitten's prompt: "Brief from Claude".
+    let rt = runtime((1200.0, 800.0), false, scene("subagent-view"));
+    assert!(texts(&rt).iter().any(|t| t == "Brief from Claude"), "{:?}", texts(&rt));
+    assert!(has_key(&rt, "task-message") && !has_key(&rt, "task-message-bubble"), "no bubble of the person's");
+    let brief = el(&rt, "task-message");
+    let words = el(&rt, "task-words");
+    assert!(words.rect[0] < rt.elements().iter().map(|e| e.rect[0] + e.rect[2]).fold(0.0, f32::max) / 2.0, "on the left: {:?}", words.rect);
+    assert!(brief.rect[2] > 0.0);
+    // A thread a cat started opens on its brief: "From miso", in the same plain form.
+    let rt = runtime((1200.0, 800.0), false, scene("crew-started-by"));
+    assert!(texts(&rt).iter().any(|t| t == "From miso"), "{:?}", texts(&rt));
+    assert!(!has_key(&rt, "task-message-bubble"));
+    // The person's own words keep their bubble.
+    let rt = runtime((1200.0, 800.0), false, scene("task-open"));
+    assert!(has_key(&rt, "task-message-bubble"));
 }

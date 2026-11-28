@@ -260,3 +260,32 @@ fn a_brief_opens_the_thread_with_start_and_start_goes_once_it_ran() {
     assert!(!has_key(&rt, "brief-start"), "it ran: nothing to start");
     assert!(has_key(&rt, "brief-1-words"), "the brief stays");
 }
+
+#[test]
+fn what_waits_for_the_persons_answer_comes_before_waiting_on_its_kittens() {
+    let mut rt = runtime((1200.0, 800.0), false, scene("task-asked"));
+    assert_eq!(str_of(&node(&rt, "reply-input"), "placeholder"), "Answer the question");
+    // The thread rests on its kittens, and a question of its is open: the answer is what it waits for first.
+    rt.update(|s, _| {
+        let id = s.open.clone().unwrap();
+        if let Some(t) = s.tasks.iter_mut().find(|t| t.id == id) {
+            t.status = neko_protocol::TaskStatus::Waiting;
+        }
+        s.needs.push(neko_protocol::NeedsItem {
+            id: "question:run_1".into(),
+            task: id,
+            workspace: String::new(),
+            title: "Rename".into(),
+            cat: String::new(),
+            cat_name: String::new(),
+            since_ms: 0,
+            need: neko_protocol::Need::Question { run: neko_protocol::RunId("run_1".into()), question: "Rename all four?".into(), kitten: None, via: vec![], unanswered: false, options: vec![] },
+            subagent: None,
+        });
+    });
+    settle(&mut rt);
+    assert_eq!(str_of(&node(&rt, "reply-input"), "placeholder"), "Answer the question", "the answer first, not the kittens");
+    let t = rt.state.tasks.iter().find(|t| Some(&t.id) == rt.state.open.as_ref()).unwrap().clone();
+    let said = neko_app::composer::help(&rt.state, &t, false);
+    assert!(said.contains("Claude is waiting for your answer") && !said.contains("kittens") && !said.contains("the agent"), "{said}");
+}

@@ -581,7 +581,7 @@ fn run_block(s: &App, t: &Theme, book: &Book, r: &Run, parts: &[&Part], task: &T
         let k = key.clone();
         let mut line = FoldLine::<App>::new(key.clone(), worked_words(r), s.is_open(&key)).lead(lead).indent(false).on_toggle(move |s: &mut App| s.flip(&k));
         // An undone run's steps stay readable, marked "undone".
-        let steps = (n > 0).then(|| format!("{n} step{}", if n == 1 { "" } else { "s" }));
+        let steps = (n > 0).then(|| neko_protocol::words::plural(n as usize, "step", "steps"));
         let meta = match (steps, offer.undone) {
             (Some(st), true) => Some(format!("{st} · undone")),
             (None, true) => Some("undone".to_owned()),
@@ -736,15 +736,17 @@ fn items_of(s: &App, t: &Theme, task: &Task, book: &Book) -> Vec<El> {
         // A crew thread its Cattain started opens on the Cattain's brief, led by its face: never read as the person's words.
         _ => match crate::crew_view::not_the_persons(s, task, &task.words, true) {
             Some((c, said)) => vec![turn::person_from_cat(s, t, "task-message", "task-words", said, c)],
+            // A kitten's first words are its brief, written by the agent that started it: "Brief from Claude", never a person's bubble.
+            None if task.subagent.is_some() => vec![turn::brief_from(s, t, "task-message", "task-words", &task.words, &crate::subagents::asked_whom(s.parent_of(task)))],
             None => vec![turn::person(s, t, "task-message", "task-words", &task.words)],
         },
     };
     if !task.cattain && book.loaded && book.runs.is_empty() && book.parts.is_empty() && task.status == neko_protocol::TaskStatus::New && task.subagent.is_none() {
         items.push(status_line(s, t, task));
     }
+    let mut offers = offers_by_run(book);
     for b in blocks(book) {
         match b {
-    let mut offers = offers_by_run(book);
             // In a kitten's conversation every message after its brief is its parent's (an answer, or more to do).
             Block::Person(p) if task.subagent.is_some() => items.push(turn::person_from(s, t, &format!("part-{}", p.seq), &format!("part-{}-words", p.seq), p.body.text(), &crate::subagents::asked_whom(s.parent_of(task)))),
             // Words its Cattain sent it (`message_crew`) are the Cattain's, led by its face.
@@ -818,6 +820,10 @@ pub fn task_view(s: &App, t: &Theme, layer: &mut Vec<El>) -> El {
     if task.subagent.is_some() {
         foot = foot.child(crate::subagents_view::readonly_foot(s, t, task));
     } else {
+        // Claude Code is not installed or not signed in: the one band that says so, above everything the box carries.
+        if let Some(b) = crate::account_band::band(s, t) {
+            foot = foot.child(b);
+        }
         // Above the box: what waits to be read or sent, then the one thin line of what still runs.
         if let Some(w) = crate::composer::waiting(s, t) {
             foot = foot.child(w);

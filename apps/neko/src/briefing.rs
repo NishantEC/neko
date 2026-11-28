@@ -31,38 +31,54 @@ pub fn since_phrase(ms: i64, now_ms: i64, zone: &dyn Zone) -> String {
     w.strip_prefix("today ").map_or(w.clone(), str::to_owned)
 }
 
-/// The heading: "Since yesterday 18:00".
+/// The heading: "Since yesterday 18:00", or "Nothing new since 08:01" when only what waited before is left (it is not news).
 pub fn heading(b: &Briefing, now_ms: i64, zone: &dyn Zone) -> String {
-    format!("Since {}", since_phrase(b.from_ms, now_ms, zone))
+    let c = b.counts();
+    let since = since_phrase(b.from_ms, now_ms, zone);
+    if !c.news && c.needs_you > 0 { format!("Nothing new since {since}") } else { format!("Since {since}") }
 }
 
-/// The line under the heading: what there is ("3 finished, 1 needs you"), or that there is nothing.
+/// The line under the heading: what there is ("3 finished, 1 needs you"), or what still waits ("2 still need you"), or that there
+/// is nothing.
 pub fn summary(b: &Briefing, now_ms: i64, zone: &dyn Zone) -> String {
     let c = b.counts();
     let words = c.headline();
     if c.news && !words.is_empty() {
         return words;
     }
-    let since = since_phrase(b.from_ms, now_ms, zone);
     if !c.news && c.needs_you > 0 {
-        return format!("Nothing new since {since}.");
+        return neko_protocol::words::plural(c.needs_you as usize, "still needs you", "still need you");
     }
-    format!("Nothing happened since {since}.")
+    format!("Nothing happened since {}.", since_phrase(b.from_ms, now_ms, zone))
 }
 
-/// How a finished thread ended, as a phrase on its own ("Finished", "Could not finish").
-pub fn end_words(e: FinishedEnd) -> &'static str {
-    match e {
-        FinishedEnd::Done => "Finished",
-        FinishedEnd::Failed => "Could not finish",
-        FinishedEnd::Stopped => "Stopped",
-        FinishedEnd::Interrupted => "Interrupted",
-    }
+/// How a finished thread ended: its word and, when it has one, why ("Finished"; "Failed" with its cause; "Stopped" with "You stopped
+/// it."; "Interrupted"). The three failure words are `describe`'s ([`neko_protocol::status`]), the same as the sidebar's, the band's
+/// and the notifications'; a failed run's cause is what it said (`answer`), else the words for a run that left none.
+pub fn end_described(e: FinishedEnd, answer: Option<&str>) -> (String, String) {
+    use neko_protocol::{Task, TaskStatus as S};
+    let status = match e {
+        FinishedEnd::Done => return ("Finished".to_owned(), String::new()),
+        FinishedEnd::Failed => S::Failed,
+        FinishedEnd::Stopped => S::Stopped,
+        FinishedEnd::Interrupted => S::Interrupted,
+    };
+    let mut t = Task::blank(TaskId(String::new()), "", "", "", 0, None);
+    t.status = status;
+    t.failure_line = answer.unwrap_or_default().to_owned();
+    let d = neko_protocol::status::describe(&t, None, None);
+    (d.word.to_owned(), d.reason)
+}
+
+/// The word and the reason of a finished thread in one line: "Failed \u{b7} Claude Code is not signed in.", "Finished".
+pub fn end_words(e: FinishedEnd, answer: Option<&str>) -> String {
+    let (word, reason) = end_described(e, answer);
+    if reason.is_empty() { word } else { format!("{word} \u{b7} {reason}") }
 }
 
 /// "3 files", "1 file".
 pub fn files(n: u32) -> String {
-    format!("{n} file{}", if n == 1 { "" } else { "s" })
+    neko_protocol::words::plural(n as usize, "file", "files")
 }
 
 /// What the cost line says: "$1.84". Under a cent it says so.
@@ -73,7 +89,7 @@ pub fn dollars(usd: f64) -> String {
 /// The totals in words, without the figures: "5 tasks finished", "14 files changed".
 pub fn totals_words(b: &Briefing) -> (String, Option<String>, Option<String>) {
     let t = &b.totals;
-    let tasks = format!("{} thread{} finished", t.finished, if t.finished == 1 { "" } else { "s" });
+    let tasks = format!("{} finished", neko_protocol::words::plural(t.finished as usize, "thread", "threads"));
     let changed = (t.files > 0).then(|| format!("{} changed", files(t.files)));
     let cost = t.cost_usd.map(|c| format!("{} as Claude Code reported it", dollars(c)));
     (tasks, changed, cost)
@@ -91,17 +107,12 @@ pub fn reason_words(r: &str) -> String {
     }
 }
 
-/// How a round's task stands, in a word or two.
-pub fn task_words(s: TaskStatus) -> &'static str {
-    match s {
-        TaskStatus::New | TaskStatus::Working => "working",
-        TaskStatus::NeedsYou | TaskStatus::Asked => "waiting for you",
-        TaskStatus::Waiting => "waiting on its kittens",
-        TaskStatus::Done => "done",
-        TaskStatus::Failed => "could not finish",
-        TaskStatus::Stopped => "stopped",
-        TaskStatus::Interrupted => "was interrupted",
-    }
+/// How a round's task stands, in a word: the words of `describe`, in lower case ("failed", "needs you", "waiting", "done").
+pub fn task_words(s: TaskStatus) -> String {
+    let mut t = neko_protocol::Task::blank(TaskId(String::new()), "", "", "", 0, None);
+    t.status = s;
+    let d = neko_protocol::status::describe(&t, None, None);
+    if d.state == neko_protocol::status::State::New { "working".to_owned() } else { d.word.to_lowercase() }
 }
 
 /// A round's line, in two parts: what it did ("Docs check ran") and what came of it ("done", "the last run is still working").
@@ -113,7 +124,7 @@ pub fn round_line(l: &neko_protocol::briefing::BriefingRound) -> (String, Option
         RoundOutcome::Braked => format!("{} turned itself off", l.name),
     };
     let after = match l.outcome {
-        RoundOutcome::Ran => l.task_status.map(|s| task_words(s).to_owned()),
+        RoundOutcome::Ran => l.task_status.map(task_words),
         RoundOutcome::Braked => l.reason.as_deref().map(|r| reason_words(r.trim_start_matches("Turned itself off ")).to_owned()),
         _ => l.reason.as_deref().map(reason_words),
     };
@@ -126,13 +137,9 @@ pub fn round_line(l: &neko_protocol::briefing::BriefingRound) -> (String, Option
 pub fn note_body(b: &Briefing, whose: &dyn Fn(&TaskId) -> Whose) -> String {
     if let Some(n) = b.needs.first() {
         let what = match &n.need {
-            Need::Permission { permission } => format!("{}: {}", permission.title, permission.detail),
             Need::Question { question, .. } => question.clone(),
-            Need::Failure { text, .. } => text.clone(),
             Need::Plugin { ask } => crate::plugins::note_words(ask),
-            Need::Proposal { proposal } => format!("to change its {}", proposal.file),
-            Need::MergeConflict { kitten, files, .. } => crate::land_view::conflict_words(kitten, files.len()),
-            Need::Drafts { .. } | Need::Account { .. } => neko_protocol::status::need_leader(n),
+            _ => crate::notify::wants_words(n),
         };
         // A plugin's item belongs to no thread: its words stand alone.
         if matches!(n.need, Need::Plugin { .. }) {
@@ -142,17 +149,15 @@ pub fn note_body(b: &Briefing, whose: &dyn Fn(&TaskId) -> Whose) -> String {
         return match (&n.need, &w) {
             (Need::Question { .. } | Need::Proposal { .. }, Whose::Cattain(name)) => format!("{name} asks: {what}"),
             (Need::Permission { .. }, Whose::Cattain(name)) if n.subagent.is_none() => format!("{name} asks: {what}"),
-            (Need::Failure { .. }, _) => format!("{} \u{b7} Failed: {what}", titled(&n.title, &w)),
             _ => format!("{} \u{b7} Needs you: {what}", titled(&n.title, &w)),
         };
     }
     if let Some(t) = b.finished.first() {
-        return format!("{} \u{b7} {}", titled(&t.title, &whose(&t.task)), end_words(t.end));
+        return format!("{} \u{b7} {}", titled(&t.title, &whose(&t.task)), end_words(t.end, t.answer.as_deref()));
     }
     if let Some(c) = b.cattains.first() {
         return match (c.needs.first(), c.new.first()) {
-            (Some(n), _) => format!("{}'s digest \u{b7} Needs you: {n}", c.name),
-            (None, Some(n)) => format!("{}'s digest \u{b7} New: {n}", c.name),
+            (Some(n), _) | (None, Some(n)) => format!("{} wrote: {n}", c.name),
             _ => format!("{} updated its digest", c.name),
         };
     }
@@ -283,7 +288,8 @@ impl App {
 
     /// The daemon marked it read: the page says so, and the keyboard goes to the sidebar's row.
     pub fn caught_up(&mut self) {
-        self.say("You're caught up.".to_owned(), false);
+        let waiting = self.visible_needs().len();
+        self.say(if waiting == 0 { "You're caught up.".to_owned() } else { format!("Marked as read. {}.", neko_protocol::words::plural(waiting, "still needs you", "still need you")) }, false);
         if self.briefing_open {
             self.focus_next = Some("briefing".to_owned());
         }

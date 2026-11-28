@@ -172,3 +172,68 @@ fn searchs_settings_actions_open_each_page() {
         assert!(rt.state.settings_open && rt.state.settings_page == p, "{id}");
     }
 }
+
+/// Every "Settings ▸ …" the app says to the person names a page that is in Settings, and is a link that opens it: the strings in the
+/// source (comments aside) and the text of every scene.
+#[test]
+fn every_settings_arrow_names_a_page_and_the_retire_dialog_links_to_it() {
+    let titles: Vec<&str> = Page::ALL.iter().map(|p| p.title()).collect();
+    let names_a_page = |after: &str| titles.iter().any(|t| after.starts_with(t));
+    let arrow = "Settings \u{25b8} ";
+    let mut seen = 0;
+    let mut dirs = vec![std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("src")];
+    while let Some(d) = dirs.pop() {
+        for e in std::fs::read_dir(&d).unwrap().flatten() {
+            let p = e.path();
+            if p.is_dir() {
+                if p.file_name().is_some_and(|n| n != "ui") {
+                    dirs.push(p);
+                }
+                continue;
+            }
+            if p.extension().is_none_or(|x| x != "rs") {
+                continue;
+            }
+            for line in std::fs::read_to_string(&p).unwrap().lines() {
+                if line.trim_start().starts_with("//") {
+                    continue;
+                }
+                // Neko's own settings only: "System Settings ▸ Notifications" is the Mac's.
+                for (i, _) in line.match_indices(arrow).filter(|(i, _)| !line[..*i].ends_with("System ")) {
+                    seen += 1;
+                    let after = &line[i + arrow.len()..];
+                    assert!(names_a_page(after), "{} says \"{arrow}{}\", which is no page of Settings ({titles:?})", p.display(), after.chars().take(24).collect::<String>());
+                }
+            }
+        }
+    }
+    assert!(seen > 0);
+    // Rendered: the text of every scene (at the wide size).
+    for (name, f) in scenes() {
+        for size in [SIZES[0]] {
+            let rt = runtime(size, false, *f);
+            for e in rt.elements() {
+                if let Some(t) = e.text.filter(|t| t.contains(arrow)) {
+                    let after = t.split(arrow).nth(1).unwrap_or("");
+                    assert!(names_a_page(after), "scene {name}: {t:?}");
+                }
+            }
+        }
+    }
+    // The retire dialog says where the cat comes back from, as a link that opens that page.
+    let mut rt = runtime((1200.0, 800.0), false, scene("cattain-retire"));
+    rt.update(|s, _| {
+        let id = s.cats.iter().find(|c| c.name == "miso").map(|c| c.id.clone()).unwrap();
+        s.confirm = Some(neko_app::state::Confirm::RetireCat(id));
+    });
+    settle(&mut rt);
+    assert!(has_key(&rt, "retire-cat-settings") && texts_joined(&rt).contains("Settings \u{25b8} Cats"));
+    assert!(texts_joined(&rt).contains("You can bring miso back from"), "{}", texts_joined(&rt));
+    click(&mut rt, "retire-cat-settings");
+    assert!(rt.state.settings_open && rt.state.confirm.is_none(), "the link closes the question and opens Settings");
+    assert_eq!(rt.state.settings_page, Page::Cattains);
+}
+
+fn texts_joined(rt: &Runtime<App>) -> String {
+    rt.elements().into_iter().filter_map(|e| e.text).collect::<Vec<_>>().join(" | ")
+}

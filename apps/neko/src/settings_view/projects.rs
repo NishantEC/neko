@@ -15,11 +15,7 @@ use crate::ui::button::Button;
 fn card(s: &App, t: &Theme, w: &neko_protocol::Workspace) -> El {
     let key = format!("settings-ws-{}", w.id);
     let n = s.tasks_in(&w.id).len();
-    let count = match n {
-        0 => "No threads yet".to_owned(),
-        1 => "1 thread".to_owned(),
-        n => format!("{n} threads"),
-    };
+    let count = if n == 0 { "No threads yet".to_owned() } else { neko_protocol::words::plural(n, "thread", "threads") };
     let folder = match &w.folder {
         Some(f) => crate::task_view::show_path(f, "", s.home.as_deref()),
         None => "No folder: each thread gets a scratch folder of its own".to_owned(),

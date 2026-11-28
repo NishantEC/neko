@@ -193,6 +193,10 @@ pub const SCENES: &[Scene] = &[
     ("briefing-empty", |s| { briefing::briefing_empty(s); finish(s) }),
     ("briefing-caught-up", |s| { briefing::briefing_caught_up(s); finish(s) }),
     ("briefing-caught-up-waiting", |s| { briefing::briefing_caught_up_waiting(s); finish(s) }),
+    ("briefing-waiting", |s| { briefing::briefing_waiting(s); finish(s) }),
+    ("briefing-digest-asks", |s| { briefing::briefing_digest_asks(s); finish(s) }),
+    ("task-account-band", |s| { status::task_account_band(s); finish(s) }),
+    ("new-thread-account-band", |s| { status::new_thread_account_band(s); finish(s) }),
     ("briefing-many", |s| { briefing::briefing_many(s); finish(s) }),
     ("briefing-morning-off", |s| { briefing::briefing_morning_off(s); finish(s) }),
     ("briefing-cattains", |s| { briefing::briefing_cattains(s); finish(s) }),
@@ -286,6 +290,7 @@ mod crew;
 mod make_cattain;
 mod plugins;
 mod search;
+mod status;
 mod subagents;
 mod waits;
 

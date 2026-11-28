@@ -19,12 +19,10 @@ fn undo_storage(s: &App, t: &Theme) -> El {
         None => "Storage used by undo: reading…".to_owned(),
         Some(u) if u.checkpoints == 0 => "Storage used by undo: none. No run has a checkpoint now.".to_owned(),
         Some(u) => format!(
-            "Storage used by undo: {} in Neko's folder, {} checkpoint{} in {} thread{}. Checkpoints of a git repository are kept in the repository itself.",
+            "Storage used by undo: {} in Neko's folder, {} in {}. Checkpoints of a git repository are kept in the repository itself.",
             crate::review_view::size_words(u.bytes),
-            u.checkpoints,
-            if u.checkpoints == 1 { "" } else { "s" },
-            u.tasks,
-            if u.tasks == 1 { "" } else { "s" }
+            neko_protocol::words::plural(u.checkpoints as usize, "checkpoint", "checkpoints"),
+            neko_protocol::words::plural(u.tasks as usize, "thread", "threads"),
         ),
     };
     let none = s.undo_storage.is_none_or(|u| u.checkpoints == 0 && u.bytes == 0);

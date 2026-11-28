@@ -131,12 +131,48 @@ fn cattain_row_keys(s: &mut App, ev: &KeyEvent, tx: &mut Tx, open: &dyn Fn(&mut 
     }
 }
 
-/// A label over a part of a Cattain's block ("Needs you", "New"), and its lines in the Cattain's own words.
-fn digest_part(t: &Theme, key: &str, label: &str, ink: rune::Color, line_ink: rune::Color, lines: &[String], more: u32) -> El {
-    let mut part = col().key(key.to_owned()).role("list").label(format!("{label}, in its digest")).w_full().gap(t.space.at(1.0));
-    part = part.child(text(label.to_owned()).key(format!("{key}-label")).font(weight(t.ty.xs, t.ty.semibold)).color(ink).a11y_hidden());
+/// The questions a thread's open ask asks, in its own words (`ask_person`, a plain question or a card of several).
+fn asked_words(item: &neko_protocol::NeedsItem) -> Vec<String> {
+    match &item.need {
+        neko_protocol::Need::Question { question, .. } => vec![question.clone()],
+        neko_protocol::Need::Permission { permission } => match &permission.person {
+            Some(neko_protocol::PersonAsk::Questions { questions }) => questions.iter().map(|q| q.question.clone()).collect(),
+            _ => Vec::new(),
+        },
+        _ => Vec::new(),
+    }
+}
+
+/// The open question of `cat`'s thread that a digest line quotes (the same words, case and edges aside): that line is shown as the
+/// real Needs you card, never as a quote of it.
+fn asked_by<'a>(needs: &[&'a neko_protocol::NeedsItem], cat: &str, line: &str) -> Option<&'a neko_protocol::NeedsItem> {
+    let same = |a: &str| a.trim().to_lowercase() == line.trim().to_lowercase();
+    needs.iter().copied().find(|i| i.cat == cat && asked_words(i).iter().any(|q| same(q)))
+}
+
+/// The ids of the Needs you items a Cattain's digest lines show as cards: the list above leaves them out, so each card stands once.
+fn claimed(b: &Briefing, needs: &[&neko_protocol::NeedsItem]) -> Vec<String> {
+    let mut out = Vec::new();
+    for c in &b.cattains {
+        for l in c.needs.iter().chain(&c.new) {
+            if let Some(i) = asked_by(needs, &c.cat, l) {
+                out.push(i.id.clone());
+            }
+        }
+    }
+    out
+}
+
+/// A part of a Cattain's block: its lines in its own words, quoted; a line that is one of its open questions is the real card.
+#[allow(clippy::too_many_arguments)]
+fn digest_part(s: &App, t: &Theme, key: &str, name: &str, cat: &str, line_ink: rune::Color, lines: &[String], more: u32) -> El {
+    let needs = s.visible_needs();
+    let mut part = col().key(key.to_owned()).role("list").label(format!("{name} wrote, in its digest")).w_full().gap(t.space.at(1.0));
     for (i, l) in lines.iter().enumerate() {
-        part = part.child(text(l.clone()).key(format!("{key}-{i}")).role("listitem").label(l.clone()).font(t.ty.base).color(line_ink).wrap().min_w(0.0));
+        match asked_by(&needs, cat, l) {
+            Some(item) => part = part.child(crate::needs_view::item_row(s, t, item, &crate::needs_view::group_name(s, &item.workspace), 1, 1, None, None)),
+            None => part = part.child(text(l.clone()).key(format!("{key}-{i}")).role("listitem").label(l.clone()).font(t.ty.base).color(line_ink).wrap().min_w(0.0)),
+        }
     }
     if let Some(m) = words::more_words(more) {
         part = part.child(text(m).key(format!("{key}-more")).font(t.ty.sm).color(t.ink_faint()));
@@ -167,11 +203,15 @@ fn digest_block(s: &App, t: &Theme, c: &BriefingCattain, made: Option<&BriefingN
         .child(el().grow(1.0))
         .child(open);
     let mut body = col().grow(1.0).min_w(0.0).gap(t.space.at(2.5)).child(who.mt(-t.space.at(0.5)).mb(-t.space.at(1.0)));
+    // Its lines are its own words, quoted under its name: never under a label of Neko's (the Needs you list is Neko's).
+    if !c.needs.is_empty() || !c.new.is_empty() {
+        body = body.child(text(format!("{} wrote:", c.name)).key(format!("{key}-wrote")).font(weight(t.ty.xs, t.ty.semibold)).color(t.ink_faint()).a11y_hidden());
+    }
     if !c.needs.is_empty() {
-        body = body.child(digest_part(t, &format!("{key}-needs"), "Needs you", t.c.warning.fg, t.ink(), &c.needs, c.needs_more));
+        body = body.child(digest_part(s, t, &format!("{key}-needs"), &c.name, &c.cat, t.ink(), &c.needs, c.needs_more));
     }
     if !c.new.is_empty() {
-        body = body.child(digest_part(t, &format!("{key}-new"), "New", t.ink_muted(), t.ink_muted(), &c.new, c.new_more));
+        body = body.child(digest_part(s, t, &format!("{key}-new"), &c.name, &c.cat, t.ink_muted(), &c.new, c.new_more));
     }
     if c.needs.is_empty() && c.new.is_empty() {
         body = body.child(text("Nothing under Needs you or New.").key(format!("{key}-quiet")).font(t.ty.base).color(t.ink_muted()).wrap().min_w(0.0));
@@ -180,8 +220,8 @@ fn digest_block(s: &App, t: &Theme, c: &BriefingCattain, made: Option<&BriefingN
     if made.is_some() {
         label = format!("{label}, a new cat");
     }
-    let says = |what: &str, v: &[String]| (!v.is_empty()).then(|| format!("{what}: {}", v.join("; ")));
-    let desc = [says("Needs you", &c.needs), says("New", &c.new), Some(format!("written {when}"))].into_iter().flatten().collect::<Vec<_>>().join(". ");
+    let says = |v: &[String]| (!v.is_empty()).then(|| format!("{} wrote: {}", c.name, v.join("; ")));
+    let desc = [says(&c.needs), says(&c.new), Some(format!("written {when}"))].into_iter().flatten().collect::<Vec<_>>().join(". ");
     let r = row().key(key.clone()).role("listitem").label(label).description(desc).position_in_set(pos, n).focusable(true).w_full().px(t.space.at(4.0)).py(t.space.at(3.5)).gap(t.space.at(3.5)).items_start();
     paint_state(r, &t.mat.row, States::default())
         .child(face_lead(t, &format!("{key}-face"), s.cat_face(&c.cat)))
@@ -235,7 +275,8 @@ fn finished_row(s: &App, t: &Theme, item: &BriefingTask, pos: usize, n: usize, b
     let key = task_key(&item.task);
     let zone = s.zone();
     let failed = item.end == FinishedEnd::Failed;
-    let says = words::end_words(item.end).to_owned();
+    let (says, why) = words::end_described(item.end, item.answer.as_deref());
+    let line = words::end_words(item.end, item.answer.as_deref());
     let when = words::when(item.ended_ms, s.now_ms, &*zone);
     let (task, run) = (item.task.clone(), item.run.clone());
     let open = {
@@ -258,6 +299,10 @@ fn finished_row(s: &App, t: &Theme, item: &BriefingTask, pos: usize, n: usize, b
     let who = who.child(el().grow(1.0)).child(open);
     let title = text(item.title.clone()).key(format!("{key}-title")).font(weight(t.ty.md, t.ty.semibold)).color(t.ink()).truncate().min_w(0.0);
     let mut body = col().grow(1.0).min_w(0.0).gap(t.space.at(1.0)).child(who.mt(-t.space.at(1.0)).mb(-t.space.at(0.5))).child(title);
+    // Why it ended as it did, in the words `describe` gives the sidebar's row ("You stopped it."); a failed run's cause is its answer.
+    if !why.is_empty() && item.answer.as_deref() != Some(why.as_str()) {
+        body = body.child(text(why.clone()).key(format!("{key}-why")).font(t.ty.base).color(if failed { t.c.danger.fg } else { t.ink_muted() }).wrap().min_w(0.0).a11y_hidden());
+    }
     if let Some(a) = &item.answer {
         body = body.child(text(a.clone()).key(format!("{key}-answer")).font(t.ty.base).color(t.ink_muted()).wrap().min_w(0.0).a11y_hidden());
     }
@@ -287,8 +332,8 @@ fn finished_row(s: &App, t: &Theme, item: &BriefingTask, pos: usize, n: usize, b
     if has_foot {
         body = body.child(foot);
     }
-    let mut label = format!("{says}: {}", item.title);
-    if let Some(a) = &item.answer {
+    let mut label = format!("{line}: {}", item.title);
+    if let Some(a) = item.answer.as_ref().filter(|a| !line.ends_with(a.as_str())) {
         label = format!("{label}. {a}");
     }
     let id = item.task.clone();
@@ -432,7 +477,9 @@ pub fn briefing_view(s: &App, t: &Theme) -> El {
     let needs: Vec<&neko_protocol::NeedsItem> = s.visible_needs();
     let counts = b.counts();
     // Nothing new, and read before: the caught-up state. Nothing new and never read: the window says so in one line.
-    let caught = !counts.news && b.read_ms.is_some();
+    // "You're caught up" only when nothing waits either: what still waits is not news, but it is not done.
+    let quiet = !counts.news;
+    let caught = quiet && b.read_ms.is_some() && needs.is_empty() && counts.needs_you == 0;
     let mut headline = col()
         .key("briefing-head")
         .w_full()
@@ -453,10 +500,13 @@ pub fn briefing_view(s: &App, t: &Theme) -> El {
         }
     }
 
-    // Needs you: the very cards of the Needs you list, answered where they are.
+    // Needs you: the very cards of the Needs you list, answered where they are. A card a Cattain's digest shows (a question it asked
+    // with ask_person, quoted in its digest) stands there instead, once.
+    let taken = claimed(b, &needs);
+    let needs: Vec<&neko_protocol::NeedsItem> = needs.into_iter().filter(|i| !taken.contains(&i.id)).collect();
     if !needs.is_empty() {
         let keys: Vec<String> = needs.iter().map(|i| crate::state::need_key(&i.id)).collect();
-        let mut sec = col().key("briefing-needs").w_full().gap(t.space.at(3.0)).child(head(t, "briefing-needs", if caught { "Still waiting for you" } else { "Needs you" }, needs.len(), t.c.warning.fg));
+        let mut sec = col().key("briefing-needs").w_full().gap(t.space.at(3.0)).child(head(t, "briefing-needs", if quiet { "Still waiting for you" } else { "Needs you" }, needs.len(), t.c.warning.fg));
         let mut at = 0usize;
         let groups: Vec<(String, Vec<&&neko_protocol::NeedsItem>)> = if grouped { group_by(&needs, |i| i.workspace.as_str()) } else { vec![(String::new(), needs.iter().collect())] };
         for (ws, list) in groups {

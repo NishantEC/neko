@@ -47,9 +47,33 @@ Migration 9 reads every existing task as read as of its last activity and fills 
   now means a cat. Colours are taken toward their strong ink until they reach 3:1 (dots) and 4.5:1 (ring) against the panel.
 - **Line 1:** the title (semibold while unread), and at the right the age (`now`, `2m`, `3h`, `Mon`, `Oct 3`) or **Working** in
   teal, only while the mark is the working ring: a thread that needs the person shows its age beside the amber dot, never "Working". Under the pointer the age gives way to a menu: Mark as unread (or read), Remove thread….
-- **Line 2**, the first that applies: `Needs you: <what>` in amber (a kitten's request reads `Needs you: Run a command · Kitten 1`);
-  `Failed: <why>` in red; what it waits on ("Waiting on Kitten 1", "2 kittens working", "1 kitten working, 1 waiting its turn", "2 draft kittens"; `App::thread_line`); the agent's latest line. A thread that
-  has said nothing yet says what it is ("Not started", "Working…").
+- **Line 2**, the first that applies: the thread's state as `describe` says it ("The status", below): `Needs you · Run cargo test` in
+  amber (a kitten's request reads `Needs you · Run a command · Kitten 1`), `Failed · Claude Code is not signed in.` in red,
+  `Stopped · You stopped it.`, `Interrupted · Neko closed while this was running. Its work so far is kept.`, `Waiting · Napping until
+  18:00` or `Waiting · On Kitten 1`; else what its kittens do ("2 kittens working", "1 kitten working, 1 waiting its turn", "2 draft
+  kittens"; `App::thread_line`); else the agent's latest line. A thread that has said nothing yet says what it is ("Not started",
+  "Working…").
+
+## The status
+
+`neko_protocol::status::describe(task, need, waiting)` is the one place a thread's state gets its words. It answers a word and, when
+there is one, a reason; `.line()` joins them with " · ". The sidebar's row (`threads::second_line`, `state_words`), the band
+(`band-state`, shown only for a state that needs saying), the Briefing's rows, the transcript's failure footer and the notifications all
+call it or the helpers beside it, so one thing never goes by two names (`tests/one_status.rs` follows three threads through every
+surface). Waiting's reason is the app's own words for what it rests on (`waits.rs`, `subagents.rs`).
+
+Three failure words, each with its own meaning:
+
+- **Failed**: an error ended the run. It always has its cause ("Claude Code is not signed in."); a run that left none says "Claude
+  Code stopped before it finished."
+- **Stopped**: the person stopped it. "You stopped it."
+- **Interrupted**: Neko closed while it ran. "Neko closed while this was running. Its work so far is kept."
+
+What waits for the person leads with a verb phrase in sentence case, `need_leader`: "Wants to run cargo test", "Has a question",
+"Kitten 1 wants to edit a file", "Stopped unexpectedly", "2 kittens ready to start". The Needs you cards lead with it and the
+notifications say "Needs you: " and it. A row says the short form, `need_reason`, after "Needs you · ". With no item to name, a thread
+that needs the person says "Needs you" and no reason. A crash, a stall or a time limit waits in Needs you as "Stopped unexpectedly";
+that is the thread's word on every surface, not "Failed". Counts agree with their noun (`neko_protocol::words::plural`).
 - **Order inside a group:** threads that need the person first, then by last activity, newest first. A thread that works keeps the
   place it had when it began (`App::sort_hold`), so a row does not move under the pointer as its words stream; it moves when the work
   ends. Opening a thread does not reorder anything.

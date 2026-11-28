@@ -202,8 +202,8 @@ before `main` runs, measured with `--list-scenes` on a fresh copy), not the daem
 - A sidebar row leads with a status mark, not a cat's face (`threads.md`): a turning ring while it works, an amber dot when it needs
   the person (a request waits, or the run ended with a question), a red dot when it failed and has not been opened since. The title
   is bold while there is activity the person has not seen; opening the thread (and anything that arrives while it is in view and Neko
-  is in front) reads it. Under the title: `Needs you: …`, `Failed: …`, else the agent's last line. The row's description says the state,
-  the line and the age in words. When the run ended with a question the composer says "Answer the question".
+  is in front) reads it. Under the title: the thread's state as `describe` says it (`Needs you · …`, `Failed · …`, `Stopped · …`, `Waiting · …`), else the agent's last line. The band says the same after the title for a state that needs saying. The row's description says the state,
+  the line and the age in words. When the run ended with a question the composer says "Answer the question. Claude is waiting for your answer", ahead of anything it rests on.
 - **The task's folder** is in the pane's Overview (the newest run's working folder, else the chosen one, shortened with `~` and cut in its
   middle, the branch, Reveal in Finder and Copy branch), not in the band. The window title follows the task. Finishing, failing and
   needing you are announced (`Tx::announce`).

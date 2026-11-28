@@ -119,7 +119,7 @@ pub fn order_words(t: &Task) -> Option<String> {
 /// How many kittens work and how many wait their turn, in a sentence that does not claim more than is true: "2 kittens working",
 /// "1 kitten working, 1 waiting its turn", "2 kittens waiting their turn". None when there are none.
 pub fn crowd_words(working: usize, queued: usize) -> Option<String> {
-    let kittens = |n: usize| if n == 1 { "1 kitten".to_owned() } else { format!("{n} kittens") };
+    let kittens = |n: usize| neko_protocol::words::plural(n, "kitten", "kittens");
     match (working, queued) {
         (0, 0) => None,
         (w, 0) => Some(format!("{} working", kittens(w))),

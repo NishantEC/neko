@@ -69,7 +69,7 @@ fn a_full_morning_says_its_sections_in_order_each_in_its_words() {
         "Since yesterday 18:00",
         "6 finished, 2 need you",
         "Renamed the button and its menu item, and kept ⌘, as the shortcut.",
-        "Could not finish",
+        "Failed",
         "Stopped",
         "Interrupted",
         "Undone",
@@ -277,12 +277,38 @@ fn an_empty_window_says_so_in_one_line_and_a_caught_up_page_says_when_the_next_o
     let rt = runtime((1200.0, 800.0), false, scene("briefing-morning-off"));
     assert!(texts(&rt).contains("Morning briefings are off. Turn them on in Settings."));
 
-    // Read, nothing new, a request that waited before still waits: it stays in sight, under the caught-up line.
+    // Read, nothing new, but two requests that waited before still wait: that is not "caught up". The heading says nothing is new and
+    // the line under it says how many still need the person; the cards stay in sight.
     let rt = runtime((1200.0, 800.0), false, scene("briefing-caught-up-waiting"));
     let all = texts(&rt);
-    assert!(all.contains("You're caught up") && all.contains("Still waiting for you"), "{all}");
+    assert!(!all.contains("You're caught up") && !has_key(&rt, "briefing-caught-up"), "something waits: {all}");
+    assert!(all.contains("Nothing new since 08:01") && all.contains("2 still need you") && all.contains("Still waiting for you"), "{all}");
     assert!(has_key(&rt, "briefing-needs") && !has_key(&rt, "briefing-read"));
-    assert!(y_of(&rt, "briefing-caught-up") < y_of(&rt, "briefing-needs"));
+}
+
+#[test]
+fn waiting_items_are_never_caught_up_and_the_headline_counts_them() {
+    let rt = runtime((1200.0, 800.0), false, scene("briefing-waiting"));
+    let all = texts(&rt);
+    assert!(all.contains("2 need you"), "the headline: {all}");
+    assert!(!all.contains("caught up") && !has_key(&rt, "briefing-caught-up"), "{all}");
+    assert!(has_key(&rt, "briefing-needs"), "the two cards are the Needs you list's own");
+}
+
+#[test]
+fn a_digest_line_is_quoted_under_the_cats_name_and_an_open_question_of_its_is_the_real_card() {
+    let rt = runtime((1200.0, 800.0), false, scene("briefing-cattains"));
+    let on_screen: Vec<String> = rt.elements().into_iter().filter_map(|e| e.text).collect();
+    assert!(on_screen.contains(&"miso wrote:".to_owned()) && on_screen.contains(&"mochi wrote:".to_owned()), "each digest is under its cat's name: {on_screen:?}");
+    assert!(!has_key(&rt, "briefing-digest-cat_miso-needs-label") && !has_key(&rt, "briefing-digest-cat_mochi-new-label"), "no label of Neko's over a cat's lines");
+    // No question of miso's is open: its line stays a quote.
+    assert!(has_key(&rt, "briefing-digest-cat_miso-needs-0"));
+    // With one open (the same words, in any case), the line is the Needs you card and stands once.
+    let rt = runtime((1200.0, 800.0), false, scene("briefing-digest-asks"));
+    assert!(!has_key(&rt, "briefing-digest-cat_miso-needs-0"), "the quote gave way to the card");
+    let cards = has_key(&rt, &need_key("question:run_miso_ask"));
+    assert!(cards, "the card is there");
+    assert!(!has_key(&rt, "briefing-needs"), "and not again in the list above");
 }
 
 #[test]

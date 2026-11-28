@@ -29,9 +29,9 @@ fn each_row_says_its_state_its_line_and_its_age_in_words() {
     let working = described(&rt, "Draft the release notes");
     assert!(working.contains("working"), "{working}");
     let failed = described(&rt, "Sync the changelog");
-    assert!(failed.contains("failed") && failed.contains("Failed: Claude Code is not signed in."), "{failed}");
+    assert!(failed.contains("failed") && failed.contains("Failed · Claude Code is not signed in."), "{failed}");
     let asks = described(&rt, "Find out why the nightly build");
-    assert!(asks.contains("needs you") && asks.contains("Needs you: Run a command"), "{asks}");
+    assert!(asks.contains("needs you") && asks.contains("Needs you · Run cargo test"), "{asks}");
     let unread = described(&rt, "What changed this week");
     assert!(unread.contains("unread"), "a finished thread nobody opened: {unread}");
     // The needs-you thread is first, then the rest by last activity.

@@ -393,6 +393,11 @@ fn content_band(s: &App, t: &Theme, lights: f32, layer: &mut Vec<El>) -> El {
     } else {
         band.child(text(task.title.clone()).key("band-title").role("heading").level(1).font(weight(t.ty.lg, t.ty.semibold)).color(t.ink()).truncate().min_w(TITLE_MIN).shrink())
     };
+    // Its state in words when it has one that needs saying, the words of the row's second line ("Failed · Claude Code is not signed
+    // in."): a quiet line after the title. A thread that works, is done or is new says nothing here.
+    if !sub && let Some(state) = state_line(s, t, task, narrow) {
+        band = band.child(state);
+    }
     // A thread in a Cattain's crew names it, quietly; pressing it opens the Cattain.
     if let Some(c) = task.crew_of().and_then(|c| s.cat(c)).filter(|_| !sub) {
         let id = c.id.clone();
@@ -435,6 +440,22 @@ fn content_band(s: &App, t: &Theme, lights: f32, layer: &mut Vec<El>) -> El {
         band = band.child(crate::pane_view::toggle_button(t, s.pane_visible()));
     }
     band
+}
+
+/// The thread's state in the band: [`crate::threads::described`]'s word and reason, in the ink of the row's second line. Only the
+/// states that need saying (Needs you, Failed, Stopped, Interrupted, Waiting); a narrow band keeps the word and drops the reason.
+fn state_line(s: &App, t: &Theme, task: &neko_protocol::Task, narrow: bool) -> Option<El> {
+    use neko_protocol::status::State;
+    let d = s.thread_described(task);
+    let ink = match d.state {
+        State::NeedsYou => t.c.warning.fg,
+        State::Failed => t.c.danger.fg,
+        State::Stopped | State::Interrupted | State::Waiting => t.ink_muted(),
+        State::Working | State::Done | State::New => return None,
+    };
+    let line = d.line();
+    let shown = if narrow { d.word.to_owned() } else { line.clone() };
+    Some(text(shown).key("band-state").role("note").label(line).font(weight(t.ty.sm, t.ty.medium)).color(ink).truncate().min_w(0.0).shrink().max_w(if narrow { 120.0 } else { 340.0 }))
 }
 
 /// The task's menu at the band's right: Remove task…, off while its agent works.
@@ -537,11 +558,25 @@ fn dialogs(s: &App, t: &Theme, layer: &mut Vec<El>) {
                 1 => format!(" Its thread stays readable, still {name}'s."),
                 n => format!(" Its {n} threads stay readable, still {name}'s."),
             };
-            AlertDialog::new("retire-cat", format!("Retire {name}?"))
-                .description(format!("{name} takes no new work after this, and its rounds stop running.{tasks} You can bring {name} back from Settings ▸ Cats."))
-                .destructive()
-                .cancel("Cancel", |s: &mut App| s.confirm = None)
-                .action("Retire", |s: &mut App| s.confirmed())
+            // Where it comes back from is a link: it closes the question and opens that page of Settings.
+            let back = row()
+                .key("retire-cat-back")
+                .w_full()
+                .flex_wrap()
+                .center_y()
+                .child(text(format!("You can bring {name} back from ")).font(t.ty.base).color(t.ink_muted()))
+                .child(crate::settings_view::page_link(t, "retire-cat-settings", crate::settings_view::Page::Cattains))
+                .child(text(".").font(t.ty.base).color(t.ink_muted()));
+            Dialog::<App>::new("retire-cat", format!("Retire {name}?"))
+                .width(400.0)
+                .click_outside(false)
+                .description(format!("{name} takes no new work after this, and its rounds stop running.{tasks}"))
+                .child(back)
+                .footer(vec![
+                    Button::<App>::new("retire-cat-cancel", "Cancel").variant(ButtonVariant::Secondary).on_press(|s: &mut App| s.confirm = None).build(t),
+                    Button::<App>::new("retire-cat-action", "Retire").variant(ButtonVariant::Destructive).on_press(|s: &mut App| s.confirmed()).build(t),
+                ])
+                .on_close(|s: &mut App| s.confirm = None)
                 .open(true)
                 .return_focus("cat-retire")
                 .build(t, layer);

@@ -176,7 +176,7 @@ pub fn new_thread(s: &App, t: &Theme, layer: &mut Vec<El>) -> El {
         .max_w(WIDTH)
         .gap(t.space.at(6.0))
         .child(text(headline(s)).key("new-thread-headline").role("heading").level(1).font(weight(t.ty.xl, t.ty.semibold)).color(t.ink()).wrap().min_w(0.0).align(rune::Align::Center))
-        .child(col().w_full().gap(t.space.at(3.0)).child(composer(s, t)).child(chips));
+        .child(col().w_full().gap(t.space.at(3.0)).children(crate::account_band::band(s, t)).child(composer(s, t)).child(chips));
     if let Some(line) = crate::view::slow_line(s, t) {
         page = page.child(line);
     }

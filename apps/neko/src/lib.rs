@@ -4,6 +4,7 @@
 
 pub mod about;
 pub mod announce;
+pub mod account_band;
 pub mod ask_card;
 pub mod briefing;
 pub mod briefing_view;
@@ -413,6 +414,7 @@ pub fn poll(s: &mut App, t: f64, tx: &mut Tx) -> bool {
             state::Effect::Copy(words) => tx.copy(words),
             state::Effect::PickFolder(pick) => pick_folder(s, pick, tx),
             state::Effect::ScrollTo(key) => tx.scroll_into_view(key),
+            state::Effect::OpenTerminal => open_terminal(s),
             state::Effect::Front => {
                 if s.persist {
                     rune_notify::bring_to_front();
@@ -565,6 +567,13 @@ pub fn app() -> rune::App<App> {
         app = app.menu_item(item);
     }
     app
+}
+
+/// Opens Terminal.app, where the account band's line is run. The real window only; tests and pictures open nothing.
+fn open_terminal(s: &App) {
+    if s.persist {
+        let _ = std::process::Command::new("open").args(["-a", "Terminal"]).spawn();
+    }
 }
 
 /// A link the system opened with Neko (`neko://task/<id>`, from a notification, a browser or `open`): the task, in front.

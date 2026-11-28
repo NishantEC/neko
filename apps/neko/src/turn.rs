@@ -43,9 +43,19 @@ pub fn person(s: &App, t: &Theme, key: &str, words_key: &str, words: &str) -> El
         .build(t)
 }
 
-/// Words a kitten was sent by the agent that started it (an answer, or more to do), in its own conversation: the same well as the
-/// person's, with who wrote them above it ("From the agent"), so they are never read as the person's.
+/// Words a kitten was sent by the agent that started it (an answer, or more to do), in its own conversation: on the left like any
+/// other agent's words, not in the person's bubble, with who wrote them above ("From Claude"), so they are never read as the person's.
 pub fn person_from(s: &App, t: &Theme, key: &str, words_key: &str, words: &str, from: &str) -> El {
+    agent_words(s, t, key, words_key, words, from, &format!("From {from}"))
+}
+
+/// A kitten's brief (the first words of its conversation), written by the agent that started it: "Brief from Claude", on the left.
+pub fn brief_from(s: &App, t: &Theme, key: &str, words_key: &str, words: &str, from: &str) -> El {
+    agent_words(s, t, key, words_key, words, from, &format!("Brief from {from}"))
+}
+
+/// Words an agent wrote into a conversation, under a label that says who: the plain left-hand form of an agent's message.
+fn agent_words(s: &App, t: &Theme, key: &str, words_key: &str, words: &str, from: &str, label: &str) -> El {
     let (key, words_key) = (crate::task_view::kk(key.to_owned()), crate::task_view::kk(words_key.to_owned()));
     let (key, words_key) = (key.as_str(), words_key.as_str());
     let said = text(words.to_owned()).key(words_key.to_owned()).font(t.ty.md).color(t.ink()).wrap().min_w(0.0).selectable(true);
@@ -57,9 +67,8 @@ pub fn person_from(s: &App, t: &Theme, key: &str, words_key: &str, words: &str, 
     if let Some(c) = who.get_mut(0..1) {
         c.make_ascii_uppercase();
     }
-    Message::user(key.to_owned(), who)
-        .header(text(format!("From {from}")).key(format!("{key}-from")).font(t.ty.xs).color(t.ink_muted()).a11y_hidden())
-        .bubble(Bubble::Well)
+    Message::assistant(key.to_owned(), who)
+        .header(text(label.to_owned()).key(format!("{key}-from")).font(t.ty.xs).color(t.ink_muted()).a11y_hidden())
         .column(COLUMN)
         .child(said)
         .actions(copy)
@@ -67,8 +76,8 @@ pub fn person_from(s: &App, t: &Theme, key: &str, words_key: &str, words: &str, 
         .build(t)
 }
 
-/// Words a Cattain wrote to a thread of its crew (its brief, or what it sent with `message_crew`): the same well as the person's, led
-/// by its 14 point face and "From miso", so they are never read as the person's.
+/// Words a Cattain wrote to a thread of its crew (its brief, or what it sent with `message_crew`): on the left, not in the person's
+/// bubble, led by its 14 point face and "From miso", so they are never read as the person's.
 pub fn person_from_cat(s: &App, t: &Theme, key: &str, words_key: &str, words: &str, cat: &neko_protocol::Cat) -> El {
     let (key, words_key) = (crate::task_view::kk(key.to_owned()), crate::task_view::kk(words_key.to_owned()));
     let (key, words_key) = (key.as_str(), words_key.as_str());
@@ -84,9 +93,8 @@ pub fn person_from_cat(s: &App, t: &Theme, key: &str, words_key: &str, words: &s
         .child(crate::faces::portrait(t, &format!("{key}-from-face"), &cat.face, 14.0))
         .child(text(format!("From {}", cat.name)).font(t.ty.xs).color(t.ink_muted()))
         .a11y_hidden();
-    Message::user(key.to_owned(), cat.name.clone())
+    Message::assistant(key.to_owned(), cat.name.clone())
         .header(head)
-        .bubble(Bubble::Well)
         .column(COLUMN)
         .child(said)
         .actions(copy)
@@ -141,7 +149,7 @@ pub fn step(s: &App, t: &Theme, key: &str, p: &Part, workdir: &str) -> Option<El
                 body.push(caption(t, if failed { "Error" } else { "Output" }));
                 body.push(pre(t, &format!("{key}-output"), o, if failed { t.c.danger.fg } else { t.ink_muted() }, 240.0));
             }
-            None if failed => body.push(text("It did not finish.").font(t.ty.sm).color(t.c.danger.fg)),
+            None if failed => body.push(text("Failed \u{b7} It left no output.").font(t.ty.sm).color(t.c.danger.fg)),
             None => {}
         }
     }
@@ -371,10 +379,12 @@ pub fn change_line(t: &Theme, r: &Run, o: &Offer, changed: Option<neko_protocol:
     if changed.is_none() && !failed {
         return o.line.as_ref().map(note);
     }
-    let files = |n: u32| format!("{n} file{}", if n == 1 { "" } else { "s" });
+    let files = |n: u32| neko_protocol::words::plural(n as usize, "file", "files");
+    // A failure says what every surface says of one: its word and its cause (`neko_protocol::status`), then what it changed.
+    let failure = || crate::briefing::end_words(neko_protocol::briefing::FinishedEnd::Failed, r.reason.as_deref().filter(|w| !w.is_empty()));
     let words = match (r.status, changed) {
-        (RunStatus::Failed, Some(c)) => format!("Could not finish \u{b7} changed {}", files(c.files)),
-        (RunStatus::Failed, None) => "Could not finish".to_owned(),
+        (RunStatus::Failed, Some(c)) => format!("{} \u{b7} changed {}", failure(), files(c.files)),
+        (RunStatus::Failed, None) => failure(),
         (RunStatus::Stopped, Some(c)) => format!("Stopped after changing {}", files(c.files)),
         (RunStatus::Interrupted, Some(c)) => format!("Interrupted after changing {}", files(c.files)),
         (_, Some(c)) if o.undone => format!("Changed {}, now undone", files(c.files)),

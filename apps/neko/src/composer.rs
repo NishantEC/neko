@@ -340,8 +340,17 @@ pub fn placeholder(s: &App, task: &Task, asking: bool) -> String {
         let p = format!("Message {name}");
         if p.chars().count() <= PLACEHOLDER_MAX { p } else { "Message".to_owned() }
     };
+    // What waits for the person's answer comes first, even while the thread rests on its kittens or its clowder.
+    let asked = task.status == TaskStatus::Asked
+        || s.thread_need(task).is_some_and(|n| match &n.need {
+            neko_protocol::Need::Question { .. } => true,
+            neko_protocol::Need::Permission { permission } => matches!(permission.person, Some(neko_protocol::PersonAsk::Questions { .. })),
+            _ => false,
+        });
     if asking {
         "Answer the request above".to_owned()
+    } else if asked {
+        "Answer the question".to_owned()
     } else if s.rests_on_crew(task) {
         s.cattain_of(&task.id).map_or_else(|| "Message the cat".to_owned(), |c| named(&c.name))
     } else if task.status == TaskStatus::Waiting {
@@ -351,8 +360,6 @@ pub fn placeholder(s: &App, task: &Task, asking: bool) -> String {
             SendMode::Queue => "Queue for Claude".to_owned(),
             _ => "Steer Claude".to_owned(),
         }
-    } else if task.status == TaskStatus::Asked {
-        "Answer the question".to_owned()
     } else if let Some(c) = s.cattain_of(&task.id) {
         named(&c.name)
     } else {
@@ -365,6 +372,9 @@ pub fn help(s: &App, task: &Task, asking: bool) -> String {
     if asking {
         // What cannot be undone has no key that allows it: only its own button does.
         if s.request_in_view().is_some_and(|p| p.destructive) { "Answer the request above the box. ⌘⌫ denies it.".to_owned() } else { "Answer the request above the box. ⌘↩ allows it once, ⌘⌫ denies it.".to_owned() }
+    } else if task.status == TaskStatus::Asked || s.thread_need(task).is_some_and(|n| matches!(n.need, neko_protocol::Need::Question { .. })) {
+        // What waits for the person's answer comes first, even while the thread rests on its kittens or its clowder.
+        format!("{} is waiting for your answer. Pick one above, or write your own here.", s.cattain_of(&task.id).map_or_else(|| "Claude".to_owned(), |c| c.name.clone()))
     } else if s.rests_on_crew(task) {
         let name = s.cattain_of(&task.id).map_or_else(|| "The cat".to_owned(), |c| c.name.clone());
         format!("{name} is waiting on its clowder. A message wakes it now.")

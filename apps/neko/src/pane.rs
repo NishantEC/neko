@@ -87,12 +87,12 @@ impl Default for Pane {
 
 /// "+19 −7 · 3 files": a change's figures in words, with the real minus sign.
 pub fn changes_words(files: u32, added: u32, removed: u32) -> String {
-    format!("+{added} \u{2212}{removed} \u{b7} {files} file{}", if files == 1 { "" } else { "s" })
+    format!("+{added} \u{2212}{removed} \u{b7} {}", neko_protocol::words::plural(files as usize, "file", "files"))
 }
 
 /// "3 files", "1 file".
 pub fn files_words(n: u32) -> String {
-    format!("{n} file{}", if n == 1 { "" } else { "s" })
+    neko_protocol::words::plural(n as usize, "file", "files")
 }
 
 impl App {

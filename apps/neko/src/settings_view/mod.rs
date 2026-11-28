@@ -26,6 +26,21 @@ use crate::ui::sidebar::SidebarItem;
 pub use notifications::{SYSTEM_NOTIFICATIONS, permission_words};
 pub use permissions::FULL_ACCESS_WARNING;
 
+/// "Settings ▸ Cats" as a link that opens that page: every "Settings ▸ …" the person reads is one (`tests/settings.rs` checks each
+/// names a page).
+pub fn page_link(t: &Theme, key: &str, page: Page) -> El {
+    use crate::ui::base::{Shape as _, States, paint_state};
+    let words = format!("Settings \u{25b8} {}", page.title());
+    let face = rune::row().key(key.to_owned()).role("link").label(words.clone()).focusable(true).px(2.0).radius(t.radius.sm).round_as(t).center_y();
+    paint_state(face, &t.mat.row, States::default())
+        .child(text(words).font(t.ty.base).color(t.c.accent.fg).a11y_hidden())
+        .on_press(move |s: &mut App| {
+            s.confirm = None;
+            s.open_settings();
+            s.set_settings_page(page);
+        })
+}
+
 /// The page list's width, without its inset.
 pub const NAV: f32 = 200.0;
 /// The widest a page's column grows.

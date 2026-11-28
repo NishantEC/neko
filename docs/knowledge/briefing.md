@@ -109,8 +109,8 @@ new briefing and pushes it to every screen.
   that happens twice (01:30 when they go back) comes once, at its first occurrence (tested on New York's real rules).
 - **The daemon only says when.** It pushes `briefing_due {counts}`, not stored, to the screens. The app decides to post (it holds
   the notification model): title "Your briefing: 3 finished, 1 needs you", body one line of what is first (what needs the person,
-  else the newest finished task, else a cat's digest, else a new cat), in the words "<title> · Needs you: …", "<title> · Failed: …",
-  "<title> · Finished", "miso asks: …" (a cat's own question or request), "miso's digest · Needs you: …" or "New cat: yuzu
+  else the newest finished task, else a cat's digest, else a new cat), in the words "<title> · Needs you: …" (the leader, `threads.md`, "The status"),
+  "<title> · Failed · …" (a finished row's word and cause), "<title> · Finished", "miso asks: …" (a cat's own question or request), "miso wrote: …" or "New cat: yuzu
   (iOS work)"; a clowder thread's title says "(miso's clowder)" (`needs-you.md`, "Notifications"); silent, no actions. Same rules as Needs you: the system's permission and Focus apply, and nothing
   is posted when Neko is in front on the Briefing. A click opens `neko://briefing` (`deeplink::is_briefing`, read strictly: that
   exact link, a trailing slash allowed); opening the page, or Mark as read, takes the notification back.
@@ -125,11 +125,15 @@ a screen only as long as the daemon runs; Neko cannot wake the Mac. These are Ro
 - **The page** (⌘4, View ▸ Briefing, the sidebar row between New thread and Needs you, `neko://briefing`). Between New thread and Needs you
   because the day reads in that order (where am I, what happened, what must I do), and ⌘1 to ⌘3 keep their keys.
   - The heading is the window ("Since yesterday 18:00"; "Since 08:30" for today) over the date, and under it the headline.
+    Only what waited before the window is left: the heading says "Nothing new since 08:01" and the line under it "2 still need you".
+    **"You're caught up"** (and its check) shows only when nothing waits either: read, nothing new and nothing in Needs you.
   - **Needs you** reuses the Needs you cards (`needs_view::item_row`): the same requests, answers, reply boxes and keys, answered
     where they are and gone at once; Escape goes back.
   - **Cats** is one well: a block per cat whose digest changed, led by its face (the only faces on the page), its name and
     "wrote today 07:42", **Open digest** at the right (its own thread, on the Digest tab), then "Needs you" and "New" each over its
-    lines as the cat wrote them, and "and 1 more in its digest"; then a row per cat made by asking, "New cat: yuzu (iOS
+    lines as the cat wrote them, all under "miso wrote:" (its name; never a "Needs you" label, which is Neko's), and "and 1 more in its digest". A line that is
+    one of the cat's open `ask_person` questions (the same words, case and edges aside) is the real Needs you card in its place, once:
+    the Needs you list above leaves that card out; then a row per cat made by asking, "New cat: yuzu (iOS
     work)" with **Open thread** (one that also wrote says "New cat" in its block's head instead). Not grouped by project: a cat
     is not a project's.
   - **Finished** is one calm well of rows, each led by its thread's status mark (`threads.md`: the red dot for a thread that could not

@@ -179,7 +179,7 @@
       "do": "assert",
       "that": {
         "see": {
-          "text": "Failed: "
+          "text": "Failed · "
         }
       },
       "expect": "Its second line says Failed and why"
@@ -215,7 +215,7 @@
       "do": "assert",
       "that": {
         "see": {
-          "text": "Needs you: "
+          "text": "Needs you · "
         }
       },
       "expect": "Its second line says Needs you and what is asked"

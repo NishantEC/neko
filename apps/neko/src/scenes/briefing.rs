@@ -286,6 +286,48 @@ pub fn briefing_cattains(s: &mut App) {
     s.open_briefing();
 }
 
+/// Two requests began to wait in the window and nothing else happened: nothing is "caught up", the headline says "2 need you".
+pub fn briefing_waiting(s: &mut App) {
+    quiet_morning(s);
+    s.tasks.clear();
+    let mut items = Vec::new();
+    for (n, minutes, detail) in [(71, 50, "cargo test"), (72, 20, "git status")] {
+        let mut t = task(n, "Fix the flaky retry test", minutes);
+        t.status = TaskStatus::NeedsYou;
+        t.workspace = "ws_acme".into();
+        items.push(permission_item(s, &t, "Run a command", detail, false, minutes));
+        s.tasks.push(t);
+    }
+    let mut b = empty_briefing(s);
+    b.read_ms = None;
+    b.needs = items.clone();
+    s.needs = items;
+    s.briefing = Some(b);
+    s.open_briefing();
+}
+
+/// miso's digest quotes a question miso is waiting on with `ask_person`: the line is the real Needs you card, once, not a quote.
+pub fn briefing_digest_asks(s: &mut App) {
+    briefing_cattains(s);
+    let own = s.tasks.iter().find(|t| t.cat.as_deref() == Some("cat_miso") && t.cattain).map(|t| t.id.clone()).expect("miso's own thread");
+    let question = miso_digest(s).needs[0].to_lowercase();
+    let item = NeedsItem {
+        id: "question:run_miso_ask".into(),
+        task: own,
+        workspace: "ws_acme".into(),
+        title: "miso".into(),
+        cat: "cat_miso".into(),
+        cat_name: "miso".into(),
+        since_ms: at_time(s, 0, 7, 42),
+        need: Need::Question { run: RunId("run_miso_ask".into()), question, kitten: None, via: Vec::new(), unanswered: false, options: Vec::new() },
+        subagent: None,
+    };
+    s.needs = vec![item.clone()];
+    if let Some(b) = &mut s.briefing {
+        b.needs = vec![item];
+    }
+}
+
 /// The same, but mochi's digest changed with nothing under Needs you or New: its block says so in one quiet line.
 pub fn briefing_cattains_quiet(s: &mut App) {
     briefing_cattains(s);

@@ -402,6 +402,16 @@ pub fn titled(title: &str, whose: &Whose) -> String {
     }
 }
 
+/// What an item wants, in the words every surface uses for it ([`neko_protocol::status::need_leader`]: "Wants to run cargo test",
+/// "Kitten 1 wants to edit a file", "Stopped unexpectedly"), and what it is about when the leader does not say so (a long command).
+pub fn wants_words(item: &NeedsItem) -> String {
+    let lead = neko_protocol::status::need_leader(item);
+    match &item.need {
+        Need::Permission { permission: p } if !p.detail.is_empty() && !lead.contains(&p.detail) => format!("{lead}: {}", p.detail),
+        _ => lead,
+    }
+}
+
 /// The notification for an item: the thread's title ("Fix login (miso's crew)" in a crew), then "Needs you: …" with what is asked in
 /// short, and its actions. No cat is named (docs/knowledge/needs-you.md): the thread is the person's, whoever its agent is. The one
 /// exception is a Cattain asking in its own thread (its `ask_person`, a turn that ended asking, or its own request): "miso asks", then
@@ -411,11 +421,8 @@ pub fn note_for(item: &NeedsItem, whose: &Whose) -> Note {
     let (body, buttons) = match &item.need {
         Need::Permission { permission: p } => {
             info.push(("permission".into(), p.id.0.clone()));
-            // A subagent's request says which one asks: its number.
-            let body = match item.subagent.as_deref() {
-                Some(n) => short(&format!("Needs you: {} asks: {}: {}", crate::subagents::name(n), p.title, p.detail), BODY_CHARS),
-                None => short(&format!("Needs you: {}: {}", p.title, p.detail), BODY_CHARS),
-            };
+            // A subagent's request says which one asks: "Kitten 1 wants to edit a file".
+            let body = short(&format!("Needs you: {}", wants_words(item)), BODY_CHARS);
             if p.destructive {
                 // The destructive form has no default and never confirms from a banner: the notification only opens the task.
                 info.push(("destructive".into(), "1".into()));
@@ -437,18 +444,19 @@ pub fn note_for(item: &NeedsItem, whose: &Whose) -> Note {
             let from = kitten.as_deref().map(|k| format!("{}: ", crate::subagents::question_says(Some(k), via))).unwrap_or_default();
             (short(&format!("Needs you: {from}{question}"), BODY_CHARS), vec![Button::Reply { id: REPLY, placeholder: "Your answer", label: "Send" }])
         }
-        Need::Failure { text, .. } => (short(&format!("Failed: {text}"), BODY_CHARS), Vec::new()),
+        // A run that ended badly waits in Needs you, so the thread's word is "Needs you" here as on every other surface.
+        Need::Failure { .. } => (short(&format!("Needs you: {}", wants_words(item)), BODY_CHARS), Vec::new()),
         // Approving a plugin is never done from a banner: the notification only opens the list.
         Need::Plugin { ask } => {
             info.push(("plugin".into(), ask.plugin.clone()));
             (short(&crate::plugins::note_words(ask), BODY_CHARS), Vec::new())
         }
         // A Cattain's change to its own rules is read whole before it is applied: the notification only opens it.
-        Need::Proposal { proposal } => (short(&format!("Needs you: to change its {}", proposal.file), BODY_CHARS), Vec::new()),
+        Need::Proposal { .. } => (short(&format!("Needs you: {}", wants_words(item)), BODY_CHARS), Vec::new()),
         // The merge is the person's to settle in the thread: the notification only opens it.
         Need::MergeConflict { kitten, files, .. } => (short(&format!("Needs you: {}: {}", crate::land_view::conflict_words(kitten, files.len()), files.join(", ")), BODY_CHARS), Vec::new()),
         // Starting kittens and signing in are the person's to do in Neko or in Terminal: the notification only opens it.
-        Need::Drafts { .. } | Need::Account { .. } => (short(&format!("Needs you: {}", neko_protocol::status::need_leader(item)), BODY_CHARS), Vec::new()),
+        Need::Drafts { .. } | Need::Account { .. } => (short(&format!("Needs you: {}", wants_words(item)), BODY_CHARS), Vec::new()),
     };
     // A Cattain's own question or request is the Cattain asking the person: its name asks, and what it asks is the whole body. (A
     // kitten's request in its thread stays the thread's: the kitten asks, not the Cattain.)
@@ -643,7 +651,7 @@ mod tests {
         let sent = r.take();
         let p = posted(&sent);
         assert_eq!(p.len(), 1);
-        assert_eq!((p[0].id.as_str(), p[0].title.as_str(), p[0].body.as_str()), ("neko.task.task_00000000000000000000000001", "Run the tests", "Needs you: Run a command: cargo test"));
+        assert_eq!((p[0].id.as_str(), p[0].title.as_str(), p[0].body.as_str()), ("neko.task.task_00000000000000000000000001", "Run the tests", "Needs you: Wants to run cargo test"));
         assert_eq!(
             p[0].buttons,
             vec![Button::Action { id: ALLOW_ONCE, label: "Allow once" }, Button::Action { id: ALWAYS_ALLOW, label: "Always allow" }, Button::Action { id: DENY, label: "Deny" }],
@@ -657,7 +665,7 @@ mod tests {
         let q = note_for(&question(T2), &Whose::Thread);
         assert_eq!((q.body.as_str(), &q.buttons[..]), ("Needs you: Should I rename all four?", &[Button::Reply { id: REPLY, placeholder: "Your answer", label: "Send" }][..]));
         let f = note_for(&failure(T2), &Whose::Thread);
-        assert_eq!((f.body.as_str(), f.buttons.len()), ("Failed: Claude Code is not signed in.", 0));
+        assert_eq!((f.body.as_str(), f.buttons.len()), ("Needs you: Claude Code is not signed in", 0));
         // A kitten's question the agent passed up says whose it is.
         let mut up = question(T2);
         if let Need::Question { kitten, via, .. } = &mut up.need {
@@ -680,14 +688,14 @@ mod tests {
         assert_eq!(n.buttons, vec![Button::Reply { id: REPLY, placeholder: "Your answer", label: "Send" }], "answered from the banner as any question");
         // Its own request is the Cattain asking too; a kitten's request in its thread is the kitten's, under the thread's title.
         let own = note_for(&perm(T1, false), &miso);
-        assert_eq!((own.title.as_str(), own.body.as_str(), own.buttons.len()), ("miso asks", "Run a command: cargo test", 3));
+        assert_eq!((own.title.as_str(), own.body.as_str(), own.buttons.len()), ("miso asks", "Wants to run cargo test", 3));
         let mut kitten = perm(T1, false);
         kitten.subagent = Some("1".into());
         assert_eq!(note_for(&kitten, &miso).title, "Run the tests");
-        assert_eq!(note_for(&failure(T1), &miso).body, "Failed: Claude Code is not signed in.");
+        assert_eq!(note_for(&failure(T1), &miso).body, "Needs you: Claude Code is not signed in");
         let crew = Whose::Crew("miso".into());
         let p = note_for(&perm(T2, false), &crew);
-        assert_eq!((p.title.as_str(), p.body.as_str()), ("Run the tests (miso's clowder)", "Needs you: Run a command: cargo test"));
+        assert_eq!((p.title.as_str(), p.body.as_str()), ("Run the tests (miso's clowder)", "Needs you: Wants to run cargo test"));
         assert_eq!(note_for(&question(T2), &crew).title, "Rename the button (miso's clowder)");
         assert_eq!(titled("Fix login", &Whose::Thread), "Fix login");
         // The list as the app hands it: each item worded by whose it is, once.

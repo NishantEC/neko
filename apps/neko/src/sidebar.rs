@@ -254,7 +254,7 @@ pub fn nest_indent(t: &Theme) -> f32 {
 pub fn thread_row(s: &App, t: &Theme, task: &Task, i: usize, n: usize, open: bool, prefix: &str, indent: f32, project: Option<&str>, layer: &mut Vec<El>) -> El {
     let key = format!("{prefix}-{}", task.id.0);
     // A request of one of its subagents is the thread's to show: "Needs you: Run a command · Kitten 1".
-    let need = s.visible_needs().into_iter().find(|x| x.task == task.id || s.tasks.iter().any(|u| u.id == x.task && u.subagent.as_ref().is_some_and(|o| o.root == task.id)));
+    let need = s.thread_need(task);
     let line = threads::second_line(task, need, s.thread_line(task).as_deref());
     let state = threads::state_words(task);
     let age = threads::age(s.now_ms, s.utc_offset_s, task.activity_ms.max(task.created_ms));
@@ -353,7 +353,7 @@ pub fn cat_words(s: &App, c: &neko_protocol::Cat) -> String {
 }
 
 /// The Cattains: only the ones at work now (its own thread or a crew thread working, a request or a question waiting for the
-/// person). Each is a two-line row, its portrait in its state, its name and one line of what it is doing: "needs you: Run a
+/// person). Each is a two-line row, its portrait in its state, its name and one line of what it is doing: "Needs you · Run a
 /// command", the crew thread's title, "working on 2" with its crew threads nested under it, or its own latest line. A press opens its
 /// thread. A napping Cattain is not here; all of them are in Settings ▸ Cattains and in Search. With none at work the section is absent.
 fn cattains(s: &App, t: &Theme, layer: &mut Vec<El>) -> Option<El> {
@@ -375,7 +375,7 @@ fn cattains(s: &App, t: &Theme, layer: &mut Vec<El>) -> Option<El> {
         let napping = s.cat_state(&c.id) == CatState::Napping;
         let needs: Vec<&NeedsItem> = s.visible_needs().into_iter().filter(|i| i.cat == c.id).collect();
         let (st, ink, said, line) = if let Some(first) = needs.first() {
-            let line = if crew.len() >= 2 { format!("needs you · {} threads", crew.len()) } else { format!("needs you: {}", threads::need_words(first)) };
+            let line = if crew.len() >= 2 { format!("Needs you \u{b7} {}", neko_protocol::words::plural(crew.len(), "thread", "threads")) } else { format!("Needs you \u{b7} {}", threads::need_words(first)) };
             let said = if needs.len() == 1 { format!("{line}, 1 waiting") } else { format!("{line}, {} waiting", needs.len()) };
             (Some(TaskStatus::NeedsYou), t.c.warning.fg, said, line)
         } else if napping {
@@ -567,7 +567,7 @@ fn fold_line(t: &Theme, key: String, words: &str, n: usize, open: bool, press: i
         .key(key)
         .role("button")
         .label(words.to_owned())
-        .description(if n == 1 { "1 thread".to_owned() } else { format!("{n} threads") })
+        .description(neko_protocol::words::plural(n, "thread", "threads"))
         .expanded(open)
         .focusable(true)
         .w_full()
@@ -641,7 +641,7 @@ fn group_state(s: &App, w: &Workspace) -> String {
         parts.push("Folder not found".to_owned());
     }
     if busy > 0 {
-        parts.push(format!("{busy} need{} you", if busy == 1 { "s" } else { "" }));
+        parts.push(neko_protocol::words::plural(busy as usize, "needs you", "need you"));
     }
     parts.join(", ")
 }

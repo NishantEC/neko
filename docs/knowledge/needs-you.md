@@ -103,6 +103,16 @@ A row under New thread in the sidebar, with the count. ⌘1 is New thread and �
 - The rows are `listitem`s with their place in a named `list`. When an item leaves the list, the live region says how many are
   left; a task that starts needing the person is announced as before.
 
+## The account band
+
+While Claude Code is not installed or not signed in, Needs you has its one account item and the app shows one band above the composer on
+every thread and on New thread (`account_band.rs`): what is wrong, what to do, the line to copy (`claude auth login`) and **Open
+Terminal** (`open -a Terminal`; the real window only). Sends stay possible. A send is refused before any run (`ErrorCode::Account`): no
+failed run, the words stay in the box (the thread's composer, or New thread's), and the daemon's message stands under it. The usage limit
+has no band: it is the one item in Needs you, with "Resets at 15:00" when the time is known. A crash, a stall or a time limit is an item
+too ("Stopped unexpectedly", with Retry); kittens waiting for Start are one item per thread ("2 kittens ready to start"). The
+Briefing says "You're caught up" only when none of these waits (`briefing.md`).
+
 ## The sidebar and the Dock
 
 - Each task row keeps its one mark. A workspace section's count is how many items wait there (not what is working).
@@ -121,13 +131,14 @@ When each is posted:
   you: " and what is asked, at most 140 characters. **No cat is named**, with one exception: a cat asking in its own thread (its
   `ask_person`, a turn that ended asking, or its own request) is titled "miso asks", and what it asks is the whole body ("Merge
   acme#12?", "Run a command: cargo test"), with the same reply field or answers. A kitten's request in a cat's thread stays the
-  thread's ("miso", "Needs you: Kitten 1 asks: …"). Why: a face and a name now mean a cat, and a cat tags the person only
+  thread's ("miso", "Needs you: Kitten 1 wants to …"). Why: a face and a name now mean a cat, and a cat tags the person only
   for what is theirs (`cats.md`), so its name on a banner says who wants the person.
-  - A request: "Needs you: Run a command: cargo test" (a kitten's: "Needs you: Kitten 1 asks: …"), with Allow once (first), Always allow and Deny as actions. A destructive request has no
+  - A request: "Needs you: Wants to run cargo test" (a kitten's: "Needs you: Kitten 1 wants to …"; a long command follows after a colon), with Allow once (first), Always allow and Deny as actions. A destructive request has no
     actions: its notification only opens the task.
   - A question: "Needs you: " and the question, with a reply field ("Your answer", Send). A kitten's passed-up question: "Needs you:
-    Kitten 1 asks (via Claude): …". The row's second line says "Needs you: a question from Kitten 1".
-  - A failure: "Failed: " and its words. No actions.
+    Kitten 1 asks (via Claude): …". The row's second line says "Needs you · " and the question's first words, "· Kitten 1".
+  - A run that stopped unexpectedly, the account, kittens waiting for Start: "Needs you: " and the leader ("Stopped unexpectedly", "Claude
+    Code is not signed in"). No actions. The words are `neko_protocol::status::need_leader` (`threads.md`, "The status").
 - A run that finished done (status from working to done), while "When a task finishes" is on, unless Neko is in front on that task:
   title the thread's title, body "Done" or "Done: " and the first line of the answer. Not for a clowder thread whose cat hears it:
   that news is the cat's, and it keeps it in its digest (`cats.md`, "The clowder"); a clowder thread nobody hears (its cat has not

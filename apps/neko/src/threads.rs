@@ -1,7 +1,7 @@
 //! The words and the order of the sidebar's threads (docs/knowledge/threads.md): how a thread's age reads, which line goes under its
 //! title, how rows are ordered inside a group, and how the groups are made. No drawing here, so each rule is a plain test.
 
-use neko_protocol::{Need, NeedsItem, Task, TaskId, ThreadStatus, Workspace};
+use neko_protocol::{NeedsItem, Task, TaskId, ThreadStatus, Workspace};
 
 use crate::state::{App, SECTION_ROWS};
 
@@ -51,22 +51,19 @@ pub const ARCHIVED: &str = "archived";
 /// What a thread's second line says, and in which ink.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Line {
-    /// `Needs you: <short title>`, amber.
+    /// "Needs you · Run cargo test", amber.
     NeedsYou(String),
-    /// `Failed: <reason>`, red.
+    /// "Failed · Claude Code is not signed in.", red.
     Failed(String),
-    /// The agent's last line, or a plain word for a thread that has said nothing yet, in the second ink.
+    /// "Stopped · You stopped it.", "Waiting · Napping until 18:00", the agent's last line, or a plain word for a thread that has said
+    /// nothing yet, in the second ink.
     Quiet(String),
 }
 
 impl Line {
-    /// The line as it is drawn and read: with its "Needs you: " or "Failed: " in front.
+    /// The line as it is drawn and read.
     pub fn spoken(&self) -> String {
-        match self {
-            Line::NeedsYou(w) => format!("Needs you: {w}"),
-            Line::Failed(w) => format!("Failed: {w}"),
-            Line::Quiet(w) => w.clone(),
-        }
+        self.words().to_owned()
     }
 
     pub fn words(&self) -> &str {
@@ -76,33 +73,37 @@ impl Line {
     }
 }
 
-/// What a request or question says, short, for "Needs you: …". A subagent's request says whose it is ("Run a command · Kitten 1").
+/// What a request or question says in a few words, after "Needs you · " ([`neko_protocol::status::need_reason`]: one source).
 pub fn need_words(item: &NeedsItem) -> String {
-    let n = &item.need;
-    match n {
-        Need::Permission { permission } => match &item.subagent {
-            Some(number) => format!("{} · {}", permission.title, crate::subagents::name(number)),
-            None => permission.title.clone(),
-        },
-        Need::Question { kitten: Some(k), .. } => format!("a question from {}", crate::subagents::name(k)),
-        Need::Question { .. } => "a question".to_owned(),
-        Need::Failure { .. } => "could not go on".to_owned(),
-        Need::Plugin { .. } => "a plugin".to_owned(),
-        Need::Proposal { proposal } => format!("a change to its {}", proposal.file),
-        Need::MergeConflict { kitten, .. } => format!("a merge conflict with {}", crate::subagents::name(kitten)),
-        Need::Drafts { .. } | Need::Account { .. } => neko_protocol::status::need_reason(item),
-    }
+    neko_protocol::status::need_reason(item)
 }
 
-/// The line under a thread's title: the first that applies of Needs you, Failed, what it waits on ("Waiting on Kitten 1", "2
-/// kittens working": `subagents`, from [`App::thread_line`]), then the agent's latest line. A thread that has said nothing yet says
-/// what it is.
+/// What a thread rests on, after "Waiting · ": the words of [`App::thread_line`] without their own "Waiting" ("Waiting on Kitten 1" is
+/// read "On Kitten 1"; "Napping until 18:00" and "2 kittens working" stand as they are).
+pub fn waiting_reason(line: &str) -> String {
+    let rest = line.strip_prefix("Waiting ").unwrap_or(line);
+    let mut c = rest.chars();
+    c.next().map(|f| f.to_uppercase().collect::<String>() + c.as_str()).unwrap_or_default()
+}
+
+/// The thread's state ([`neko_protocol::status::describe`]: the one function every surface calls). `waiting` is what it rests on, from
+/// [`App::thread_line`]; it is passed on only while the thread rests.
+pub fn described(task: &Task, need: Option<&NeedsItem>, waiting: Option<&str>) -> neko_protocol::status::Described {
+    let rest = waiting.filter(|_| task.thread_status == ThreadStatus::Waiting || task.status == neko_protocol::TaskStatus::Waiting).map(waiting_reason);
+    neko_protocol::status::describe(task, need, rest.as_deref())
+}
+
+/// The line under a thread's title: its state in words when it has one that needs saying (Needs you, Failed, Stopped, Interrupted,
+/// Waiting: `describe`, "Failed · Claude Code is not signed in."), else what its kittens do ("2 kittens working": `subagents`, from
+/// [`App::thread_line`]), then the agent's latest line. A thread that has said nothing yet says what it is.
 pub fn second_line(task: &Task, need: Option<&NeedsItem>, subagents: Option<&str>) -> Line {
-    if task.needs_you {
-        return Line::NeedsYou(need.map_or_else(|| "waiting for you".to_owned(), |n| need_words(n)));
-    }
-    if task.thread_status == ThreadStatus::Failed {
-        return Line::Failed(if task.failure_line.is_empty() { "the last run did not finish".to_owned() } else { task.failure_line.clone() });
+    use neko_protocol::status::State;
+    let d = described(task, need, subagents);
+    match d.state {
+        State::NeedsYou => return Line::NeedsYou(d.line()),
+        State::Failed => return Line::Failed(d.line()),
+        State::Stopped | State::Interrupted | State::Waiting => return Line::Quiet(d.line()),
+        State::Working | State::Done | State::New => {}
     }
     if let Some(w) = subagents {
         return Line::Quiet(w.to_owned());
@@ -110,47 +111,34 @@ pub fn second_line(task: &Task, need: Option<&NeedsItem>, subagents: Option<&str
     if !task.latest_line.is_empty() {
         return Line::Quiet(task.latest_line.clone());
     }
-    Line::Quiet(
-        match (task.thread_status, task.status) {
-            (ThreadStatus::Working, _) => "Working…",
-            (_, neko_protocol::TaskStatus::New) => "Not started",
-            (_, neko_protocol::TaskStatus::Failed) => "The last run did not finish",
-            (_, neko_protocol::TaskStatus::Stopped) => "Stopped",
-            (_, neko_protocol::TaskStatus::Interrupted) => "Interrupted",
-            _ => "Done",
-        }
-        .to_owned(),
-    )
+    Line::Quiet(if d.state == State::Working { "Working…".to_owned() } else { d.word.to_owned() })
 }
 
-/// The thread's state in words, for assistive technology (the mark and the bold title carry it to the eye).
+/// The thread's state in words, for assistive technology (the mark and the bold title carry it to the eye): its word as `describe`
+/// says it, in lower case, then what else is true of it.
 pub fn state_words(task: &Task) -> String {
-    let mut parts: Vec<&str> = Vec::new();
-    if task.needs_you {
-        parts.push("needs you");
+    use neko_protocol::status::State;
+    let mut parts: Vec<String> = Vec::new();
+    let d = neko_protocol::status::describe(task, None, None);
+    match d.state {
+        State::NeedsYou | State::Working | State::Failed | State::Waiting | State::Stopped | State::Interrupted => parts.push(d.word.to_lowercase()),
+        State::Done | State::New => {}
     }
-    match task.thread_status {
-        ThreadStatus::Working => parts.push("working"),
-        ThreadStatus::Failed => parts.push("failed"),
-        ThreadStatus::Waiting => parts.push("waiting"),
-        ThreadStatus::Idle => {}
-    }
-    match task.status {
-        neko_protocol::TaskStatus::Stopped => parts.push("stopped"),
-        neko_protocol::TaskStatus::Interrupted => parts.push("interrupted"),
-        _ => {}
+    // A thread with a request that still works says both.
+    if task.needs_you && task.thread_status == ThreadStatus::Working {
+        parts.push("working".to_owned());
     }
     if task.pinned {
-        parts.push("pinned");
+        parts.push("pinned".to_owned());
     }
     if task.settled {
-        parts.push("settled");
+        parts.push("settled".to_owned());
     }
     if task.archived {
-        parts.push("archived");
+        parts.push("archived".to_owned());
     }
     if task.unread() {
-        parts.push("unread");
+        parts.push("unread".to_owned());
     }
     parts.join(", ")
 }
@@ -193,6 +181,17 @@ fn civil(days: i64) -> (i64, u32, u32) {
 }
 
 impl App {
+    /// The item in Needs you that is this thread's: its own, or one of its kittens' (the first, the oldest). None when nothing of it
+    /// waits.
+    pub fn thread_need(&self, task: &Task) -> Option<&NeedsItem> {
+        self.visible_needs().into_iter().find(|x| x.task == task.id || self.tasks.iter().any(|u| u.id == x.task && u.subagent.as_ref().is_some_and(|o| o.root == task.id)))
+    }
+
+    /// The thread's state in words, as every surface says it: the row's second line, the band, the notification, the Briefing.
+    pub fn thread_described(&self, task: &Task) -> neko_protocol::status::Described {
+        described(task, self.thread_need(task), self.thread_line(task).as_deref())
+    }
+
     /// The time a thread is placed by: its last activity, but held while it works, so a row does not move under the pointer as its
     /// words stream (the time it had when it began to work); it moves when the work ends.
     pub fn sort_ms(&self, t: &Task) -> i64 {
@@ -363,12 +362,24 @@ mod tests {
         let mut task = t("a", 1);
         task.latest_line = "Renamed the label.".into();
         assert_eq!(second_line(&task, None, None), Line::Quiet("Renamed the label.".into()));
-        assert_eq!(second_line(&task, None, Some("Waiting on Kitten 1")), Line::Quiet("Waiting on Kitten 1".into()), "what it waits on comes before its last words");
+        assert_eq!(second_line(&task, None, Some("2 kittens working")), Line::Quiet("2 kittens working".into()), "what its kittens do comes before its last words");
+        let mut rests = t("r", 1);
+        rests.status = TaskStatus::Waiting;
+        rests.thread_status = ThreadStatus::Waiting;
+        assert_eq!(second_line(&rests, None, Some("Waiting on Kitten 1")), Line::Quiet("Waiting \u{b7} On Kitten 1".into()), "what it rests on follows the word");
+        assert_eq!(second_line(&rests, None, Some("Napping until 18:00")).words(), "Waiting \u{b7} Napping until 18:00");
         task.thread_status = ThreadStatus::Failed;
-        task.failure_line = "Claude Code stopped unexpectedly.".into();
-        assert_eq!(second_line(&task, None, Some("2 kittens working")), Line::Failed("Claude Code stopped unexpectedly.".into()));
+        task.failure_line = "Claude Code is not signed in.".into();
+        assert_eq!(second_line(&task, None, Some("2 kittens working")), Line::Failed("Failed \u{b7} Claude Code is not signed in.".into()));
+        task.failure_line.clear();
+        assert_eq!(second_line(&task, None, None), Line::Failed(format!("Failed \u{b7} {}", neko_protocol::status::NO_CAUSE)), "a failure always has a cause");
         task.needs_you = true;
-        assert_eq!(second_line(&task, None, None), Line::NeedsYou("waiting for you".into()), "Needs you comes before Failed");
+        assert_eq!(second_line(&task, None, None), Line::NeedsYou("Needs you".into()), "Needs you comes before Failed; with no item there is no reason");
+        let mut stopped = t("s", 1);
+        stopped.status = TaskStatus::Stopped;
+        assert_eq!(second_line(&stopped, None, None), Line::Quiet("Stopped \u{b7} You stopped it.".into()));
+        stopped.status = TaskStatus::Interrupted;
+        assert_eq!(second_line(&stopped, None, None).words().split(" \u{b7} ").next(), Some("Interrupted"));
         let mut quiet = t("b", 1);
         assert_eq!(second_line(&quiet, None, None), Line::Quiet("Not started".into()));
         quiet.status = TaskStatus::Working;

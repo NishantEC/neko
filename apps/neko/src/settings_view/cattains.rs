@@ -18,11 +18,7 @@ fn capital(s: &str) -> String {
 fn card(s: &App, t: &Theme, c: &neko_protocol::Cat) -> El {
     let key = format!("settings-cat-{}", c.id);
     let n = s.tasks.iter().filter(|x| x.listed() && x.crew_of() == Some(c.id.as_str())).count();
-    let count = match n {
-        0 => "No clowder yet".to_owned(),
-        1 => "1 thread in its clowder".to_owned(),
-        n => format!("{n} threads in its clowder"),
-    };
+    let count = if n == 0 { "No clowder yet".to_owned() } else { format!("{} in its clowder", neko_protocol::words::plural(n, "thread", "threads")) };
     let mut head = row().w_full().gap(t.space.at(2.0)).center_y().child(text(c.name.clone()).role("heading").level(4).font(weight(t.ty.md, t.ty.semibold)).color(t.ink()).truncate().min_w(0.0).shrink());
     if !c.is_active() {
         head = head.child(Badge::new(format!("{key}-retired"), "Retired").tone(Tone::Neutral).dot().build(t));
