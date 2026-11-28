@@ -1,6 +1,6 @@
 # The store (S1, 2026-11-26)
 
-`crates/neko-core`. (Version 21 is the permission gate; version 20 is timers and watches; version 19 is a Cattain's crew; version 18 is a Cattain made by asking; version 17 is Cattains; version 16 is questions going up; version 15 is kittens' place, order and drafts; version 14 is search; version 13 is pin, settle and archive.) (The right pane, protocol 15, changed nothing here: the pane's open state is the app's prefs, its overview is derived from checkpoints.) SQLite through `rusqlite` with the `bundled` feature, at `<data>/neko.sqlite3`.
+`crates/neko-core`. (Version 21 is the permission gate; version 20 is timers and watches; version 19 is a cat's clowder; version 18 is a cat made by asking; version 17 is cats; version 16 is questions going up; version 15 is kittens' place, order and drafts; version 14 is search; version 13 is pin, settle and archive.) (The right pane, protocol 15, changed nothing here: the pane's open state is the app's prefs, its overview is derived from checkpoints.) SQLite through `rusqlite` with the `bundled` feature, at `<data>/neko.sqlite3`.
 
 ## Records
 
@@ -43,7 +43,7 @@
 - Version 11 (new thread) adds `tasks.in_folder` and `tasks.from_branch` (work in the project's own folder with no worktree; the local branch a worktree starts from). `cat_id` was already nullable: no data changes and old tasks keep their cat, but nothing assigns one to a new task any more (`cats.md`, `threads.md`).
 - Version 21 (the permission gate; protocol 26) adds `cats.away` (the mode for runs Neko starts by itself, none: the default) and
   `cats.may_start_in` (a JSON list of workspace ids, `[]`), the table `cattain_proposals (cat_id, name, content, asked_ms)` (a
-  Cattain's proposed RULES.md or CREW.md, one per file) and `cattain_file_history (seq, cat_id, name, content, by, at_ms)` (every
+  cat's proposed RULES.md or CREW.md, one per file) and `cattain_file_history (seq, cat_id, name, content, by, at_ms)` (every
   version of those files that was in use). Events: `cat_away`, `cat_projects`, `cattain_proposal`, `cattain_proposal_applied`,
   `cattain_proposal_discarded`, `cattain_proposal_dropped`. Permissions are unchanged: an "always" rule that names several programs
   is stored as one `rule` with the rules apart by new lines, and a thread's rules are read with its kittens'.

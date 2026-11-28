@@ -593,10 +593,10 @@ pub fn profile(s: &App, t: &Theme, c: &Cat, layer: &mut Vec<El>) -> El {
         .child(fact_row(t, "cat-project-row", "Project", project))
         .child(fact_row(t, "cat-model-row", "Model", model))
         .child(fact_row(t, "cat-access-row", "Access", access))
-        .child(text(format!("{}'s own thread runs with these when you write to it. Its crew never has more access than {} ({}).", c.name, c.name, access_words(own_mode))).font(t.ty.xs).color(t.ink_faint()).wrap().min_w(0.0).pt(t.space.at(1.0)))
+        .child(text(format!("{}'s own thread runs with these when you write to it. Its clowder never has more access than {} ({}).", c.name, c.name, access_words(own_mode))).font(t.ty.xs).color(t.ink_faint()).wrap().min_w(0.0).pt(t.space.at(1.0)))
         .child(fact_row(t, "cat-away-row", "Away", away))
         .child(
-            text(format!("Rounds, crew threads, wakes and kittens of {}'s run as {} while you are away.", c.name, access_words(effective)))
+            text(format!("Rounds, clowder threads, wakes and kittens of {}'s run as {} while you are away.", c.name, access_words(effective)))
                 .key("cat-away-effective")
                 .role("status")
                 .font(t.ty.xs)
@@ -605,8 +605,8 @@ pub fn profile(s: &App, t: &Theme, c: &Cat, layer: &mut Vec<El>) -> El {
                 .min_w(0.0)
                 .pt(t.space.at(1.0)),
         )
-        .child(fact_row(t, "cat-projects-row", "Crew in", projects))
-        .child(text(format!("{}'s agent may start crew threads only in these projects.", c.name)).font(t.ty.xs).color(t.ink_faint()).wrap().min_w(0.0).pt(t.space.at(1.0)));
+        .child(fact_row(t, "cat-projects-row", "Works in", projects))
+        .child(text(format!("{}'s agent may start clowder threads only in these projects.", c.name)).font(t.ty.xs).color(t.ink_faint()).wrap().min_w(0.0).pt(t.space.at(1.0)));
     let end = if c.is_active() {
         let a = id.clone();
         let last = s.active_cats().len() <= 1;

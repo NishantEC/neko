@@ -1,7 +1,7 @@
 {
   "name": "subagents-own-copy",
   "title": "Two kittens write in a copy of their own and the thread merges them",
-  "about": "The agent starts two kittens with placement own_copy in a git project. Each card says it works in its own copy on its own branch. Both write a file and commit; the thread is woken, merges both branches (the fake CLI runs a squash merge for each branch a report names) and ends. Both branches and both copies exist, the merge is the thread's own run's change (two files), the person's checkout is untouched, and undoing the thread's run leaves the kittens' branches and copies alone.",
+  "about": "The agent starts two kittens with placement own_copy in a git project. Each card says it works in its own copy on its own branch. Both write a file and commit; the thread is woken, merges both branches (the fake CLI runs a squash merge for each branch a report names) and ends. Both branches and both copies exist, the merge is the thread's own run's change (two files), the person's checkout is untouched, and undoing the thread's run leaves the kittens' branches and copies alone. Settings are at Full access first: a kitten's run is one Neko starts by itself, which asks before risky steps unless Settings say Full access (permissions.md), and this scenario is about where kittens work.",
   "cli": [
     "fake"
   ],
@@ -21,6 +21,17 @@
     }
   },
   "steps": [
+    {
+      "do": "daemon",
+      "request": {
+        "type": "set_settings",
+        "settings": {
+          "runtime": "claude",
+          "permission_mode": "full"
+        }
+      },
+      "expect": "Settings say Full access, which covers kittens"
+    },
     {
       "do": "git-record",
       "repo": "$files/acme-api",

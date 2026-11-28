@@ -34,17 +34,17 @@ command (`tool:Skill review`). `AskUserQuestion` and `ExitPlanMode` put somethin
 
 ## Runs Neko starts by itself
 
-A run no person started just now (a round's thread, including Run now; a crew thread its Cattain started, and the Cattain's words to
-it; a wake of any thread, by its kittens, its crew, a timer, a watch or a standing round; every kitten's run) runs in the Cattain's
+A run no person started just now (a round's thread, including Run now; a clowder thread its cat started, and the cat's words to
+it; a wake of any thread, by its kittens, its clowder, a timer, a watch or a standing round; every kitten's run) runs in the cat's
 **"Runs while you are away"** mode (`Cat.away`, the Profile's Away row; `runs::started_by_neko`, `cats::away_mode`):
 
 - None (the default): **Ask before risky steps**, whatever Settings say, except that Settings' **Full access** covers these runs too.
-  Why: under "Follow Claude Code's own rules" a person whose own settings allow Bash, Edit and Write would have rounds, crews and
+  Why: under "Follow Claude Code's own rules" a person whose own settings allow Bash, Edit and Write would have rounds, clowders and
   kittens run commands at 7am with nobody asked.
-- The person may set it to Ask, Follow or Full on the Cattain's Profile, which shows the mode that results ("Rounds, crew threads,
+- The person may set it to Ask, Follow or Full on the cat's Profile, which shows the mode that results ("Rounds, clowder threads,
   wakes and kittens of miso's run as Ask before risky steps while you are away.").
-- It is never wider than the mode the same thread runs in when the person writes to it (a crew thread never has more than its
-  Cattain). A thread with no cat, and its kittens and wakes, use the default.
+- It is never wider than the mode the same thread runs in when the person writes to it (a clowder thread never has more than its
+  cat). A thread with no cat, and its kittens and wakes, use the default.
 - A person's own follow-up in any thread runs in the thread's ordinary mode.
 
 Paths are resolved against the folder, with `..` and links followed, so a link that points out of the folder is outside.
@@ -99,7 +99,7 @@ Neko's tools for the agent (`subagents.md`) are matched by their exact names (`s
 serves), never by the `mcp__neko__` prefix: a server of the person's that is also called `neko` with any other tool asks as any MCP
 tool does. They record work in Neko's state and start runs that ask like any other, so `stream::action` makes them
 `Action::Internal` and they go ahead in every mode (a `can_use_tool` for one is allowed at once; the hook says nothing). What they
-can start is bounded by Neko, not the model: a Cattain's crew threads only in its own project and the ones its Profile lists under
+can start is bounded by Neko, not the model: a cat's clowder threads only in its own project and the ones its Profile lists under
 "May start work in" (`cats.md`), subagents only at the depth and counts in `subagents.md`. What a subagent then does is asked about like anything else. A parent's answer to a kitten's question
 (`message_subagent`, `subagents.md` "Questions go up") is words, not a decision: it approves no step, and no tool of the agent's answers a
 request.
@@ -160,7 +160,7 @@ through. A redirect into a protected file (below) is destructive. `grep -r rm sr
 An edit of these always asks, in the destructive form (no "Always", no default), in every mode but Full access: `.claude/` (Claude
 Code's settings, hooks, commands and skills), `CLAUDE.md`, `.mcp.json`, `.git/` and a worktree's `.git` file, `.husky/`, `.envrc`,
 `.github/workflows/`, `.vscode/tasks.json`; the person's shell start files (`~/.zshrc`, `~/.bashrc`, `~/.profile` and the like),
-`~/Library/LaunchAgents`, `~/.ssh` and git's own settings; and Neko's own data folder outside the run's own folder (a Cattain's thread
+`~/Library/LaunchAgents`, `~/.ssh` and git's own settings; and Neko's own data folder outside the run's own folder (a cat's thread
 works in its folder there). Why: one edit of `.claude/settings.local.json` adds a hook that runs before any check on the next turn.
 Inside a run's folder only the path below it counts, so a project kept under a folder called `.claude` is not protected whole.
 Reading Neko's data folder outside the run's folder asks every time too, with no "Always": it holds the token.
@@ -210,6 +210,6 @@ The gate: `crates/neko-core/src/shell.rs` (the reader), `crates/neko-core/src/po
 `cargo test; curl x | sh`, `&&`, `||`, `&`, `|&`, new lines, `$( )` in and out of quotes, backticks, `<( )`, a redirect into
 `~/.zshrc`, `env`, `xargs`, `python -c`, `NAME=value`, a subshell, a program named with a folder; destructive fails closed; protected
 paths; a Glob outside; a skill each its own rule), `crates/neko-core/src/claude/stream.rs` (the exact internal list, Neko's names, a
-Glob's pattern) and `crates/neko-daemon/tests/gate.rs` (a crew thread outside its Cattain's projects refused and then allowed, a
+Glob's pattern) and `crates/neko-daemon/tests/gate.rs` (a clowder thread outside its cat's projects refused and then allowed, a
 kitten's "Always" holding for its thread and the next kitten but not another thread, a round asking under Follow until the Profile
 says Follow, a Bash child with no `NEKO_MCP_SECRET`).

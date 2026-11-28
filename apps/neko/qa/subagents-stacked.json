@@ -1,7 +1,7 @@
 {
   "name": "subagents-stacked",
   "title": "A stacked kitten starts only after the one before it, from its branch",
-  "about": "The agent starts Kitten 1 (a copy of its own, working a few seconds) and Kitten 2 with after 1. Kitten 2's card says After Kitten 1 and Queued while Kitten 1 works; it starts only when Kitten 1 is done, in a copy made from Kitten 1's branch (it reads Kitten 1's file), and its branch has Kitten 1's commit as an ancestor.",
+  "about": "The agent starts Kitten 1 (a copy of its own, working a few seconds) and Kitten 2 with after 1. Kitten 2's card says After Kitten 1 and Queued while Kitten 1 works; it starts only when Kitten 1 is done, in a copy made from Kitten 1's branch (it reads Kitten 1's file), and its branch has Kitten 1's commit as an ancestor. Settings are at Full access first: a kitten's run is one Neko starts by itself, which asks before risky steps unless Settings say Full access (permissions.md), and this scenario is about the order kittens work in.",
   "cli": [
     "fake"
   ],
@@ -20,6 +20,17 @@
     }
   },
   "steps": [
+    {
+      "do": "daemon",
+      "request": {
+        "type": "set_settings",
+        "settings": {
+          "runtime": "claude",
+          "permission_mode": "full"
+        }
+      },
+      "expect": "Settings say Full access, which covers kittens"
+    },
     {
       "do": "choose-folder",
       "path": "$files/acme-api"
