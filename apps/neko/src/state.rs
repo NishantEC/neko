@@ -1636,8 +1636,11 @@ impl App {
             Change::NeedsChanged { items } => self.set_needs(items),
             Change::CatAdded { cat } => {
                 // A Cattain an agent made says so once, with Undo (docs/knowledge/cats.md, "Made by asking").
-                if cat.made_in.is_some() && self.cat(&cat.id).is_none() {
-                    self.cattain_made_toast(&cat);
+                if self.cat(&cat.id).is_none() {
+                    if cat.made_in.is_some() {
+                        self.cattain_made_toast(&cat);
+                    }
+                    self.cattains.made_now.insert(cat.id.clone());
                 }
                 self.upsert_cat(cat);
             }

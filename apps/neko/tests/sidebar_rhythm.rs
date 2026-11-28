@@ -155,3 +155,101 @@ fn a_section_header_has_no_fill_at_rest() {
         assert_eq!(fill(&rt).a, 0.0, "after a click");
     }
 }
+
+/// A row's title has the row's width at rest: a 32 character title is not cut at the sidebar's 256 points, and the thread's menu (which
+/// lies over the title's end only under the pointer) takes none of it.
+#[test]
+fn a_thread_title_of_32_characters_fits_and_the_menu_takes_no_width_at_rest() {
+    let sc = scenes().iter().find(|s| s.0 == "workspaces").expect("the scene").1;
+    let title = "Rewrite the install page for 0.2";
+    assert_eq!(title.chars().count(), 32);
+    assert_eq!(neko_app::view::SIDEBAR, 256.0);
+    for dark in [false, true] {
+        let mut rt = runtime((1200.0, 800.0), dark, sc);
+        let id = rt.state.tasks.iter().find(|t| t.is_thread() && t.listed() && !t.archived && !t.settled).expect("a thread").id.clone();
+        rt.update(move |s, _| s.tasks.iter_mut().find(|t| t.id == id).expect("it").title = title.to_owned());
+        settle(&mut rt);
+        let e = rt.elements().into_iter().find(|e| e.key.as_deref().is_some_and(|k| k.starts_with("thread-") && k.ends_with("-title")) && e.text.as_deref() == Some(title)).expect("the title");
+        assert!(!e.text_cut, "dark {dark}: the title is cut in a {} point box", e.rect[2]);
+        assert!(e.rect[2] >= 200.0, "dark {dark}: the title's box is {} points at rest", e.rect[2]);
+    }
+}
+
+/// A crew thread nested under its Cattain is in that one row: not also in its project's group, so one thread is one row and the open
+/// one is the one selected row. The nested row's mark starts where the Cattain's name does.
+#[test]
+fn a_crew_thread_is_in_exactly_one_row_and_its_mark_aligns_with_the_cattains_name() {
+    for scene in ["crew-thread", "crew-at-work", "sidebar-cattains"] {
+        let sc = scenes().iter().find(|s| s.0 == scene).unwrap_or_else(|| panic!("no scene {scene}")).1;
+        for dark in [false, true] {
+            let rt = runtime((1200.0, 800.0), dark, sc);
+            let at = format!("{scene} dark {dark}");
+            let mut seen = std::collections::HashMap::<String, usize>::new();
+            for e in rt.elements() {
+                let Some(k) = e.key.as_deref() else { continue };
+                let id = k.strip_prefix("cattain-thread-").or_else(|| k.strip_prefix("thread-")).filter(|rest| rest.starts_with("task_") && !rest.contains('-'));
+                if let Some(id) = id {
+                    *seen.entry(id.to_owned()).or_default() += 1;
+                }
+            }
+            assert!(!seen.is_empty(), "{at}: rows");
+            for (id, n) in &seen {
+                assert_eq!(*n, 1, "{at}: {id} is in {n} rows");
+            }
+            let all = nodes(&rt.accessibility_json());
+            let chosen = all.iter().filter(|(_, n)| str_of(n, "role") == "list-box-option" && has(n, "states", "selected")).count();
+            assert!(chosen <= 1, "{at}: {chosen} selected rows");
+            if rt.state.open.is_some() {
+                assert_eq!(chosen, 1, "{at}: the open thread's one row is selected");
+            }
+            // Every nested mark starts at its Cattain's name.
+            let r = rects(&rt);
+            let mut nested = 0;
+            for (k, v) in &r {
+                let Some(id) = k.strip_prefix("cattain-thread-").and_then(|x| x.strip_suffix("-mark")) else { continue };
+                let cat = rt.state.tasks.iter().find(|t| t.id.0 == id).and_then(|t| t.crew_of().map(str::to_owned)).expect("a crew thread");
+                let name = r.get(&format!("cat-{cat}-name")).unwrap_or_else(|| panic!("{at}: the name of {cat}"));
+                assert!((v[0] - name[0]).abs() <= 1.0, "{at}: the mark of {id} at x {} and {cat}'s name at x {}", v[0], name[0]);
+                nested += 1;
+            }
+            if scene != "sidebar-cattains" {
+                assert!(nested >= 2, "{at}: the crew is nested under its Cattain");
+            }
+        }
+    }
+}
+
+/// A: one ground in dark. The sidebar, the content and the right pane are painted in one colour (ΔE under 1); B keeps its lifted card.
+#[test]
+fn a_has_one_ground_in_dark() {
+    rune_ui_style::fonts::install(neko_app::ui::FONTS);
+    let sc = scenes().iter().find(|s| s.0 == "pane-overview").expect("the scene").1;
+    for surfaces in [neko_app::view::Surfaces::Flush, neko_app::view::Surfaces::Card] {
+        neko_app::view::set_surfaces(Some(surfaces));
+        let rt = runtime((1200.0, 800.0), true, sc);
+        let fill = |k: &str| rt.elements().into_iter().find(|e| e.key.as_deref() == Some(k)).unwrap_or_else(|| panic!("no {k}")).fill;
+        let panel = if surfaces == neko_app::view::Surfaces::Flush { fill("sidebar-panel") } else { neko_app::sidebar::panel_bg(&neko_app::view::theme(true, false)) };
+        let (content, pane, ground) = (fill("content"), fill("pane"), fill("neko-root"));
+        let worst = [panel, content, pane].iter().map(|c| delta_e(*c, ground)).fold(0.0, f32::max);
+        if surfaces == neko_app::view::Surfaces::Flush {
+            assert!(worst < 1.0, "A: the sidebar, content and pane are one ground (ΔE {worst:.2})");
+        } else {
+            assert!(delta_e(panel, ground) > 1.0, "B: the card is lifted off the ground ({panel:?} on {ground:?})");
+        }
+    }
+    neko_app::view::set_surfaces(None);
+}
+
+/// CIE76 ΔE between two opaque colours (Rune's colours are linear sRGB; D65).
+fn delta_e(a: rune::Color, b: rune::Color) -> f32 {
+    fn lab(c: rune::Color) -> [f32; 3] {
+        let (r, g, b) = (c.r, c.g, c.b);
+        let x = (0.4124 * r + 0.3576 * g + 0.1805 * b) / 0.95047;
+        let y = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+        let z = (0.0193 * r + 0.1192 * g + 0.9505 * b) / 1.08883;
+        let f = |t: f32| if t > 0.008856 { t.cbrt() } else { 7.787 * t + 16.0 / 116.0 };
+        [116.0 * f(y) - 16.0, 500.0 * (f(x) - f(y)), 200.0 * (f(y) - f(z))]
+    }
+    let (p, q) = (lab(a), lab(b));
+    ((p[0] - q[0]).powi(2) + (p[1] - q[1]).powi(2) + (p[2] - q[2]).powi(2)).sqrt()
+}

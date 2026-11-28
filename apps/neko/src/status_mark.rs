@@ -21,7 +21,7 @@ pub const SLOT: f32 = 16.0;
 /// The ring's size.
 pub const MARK: f32 = 12.0;
 /// How far down the slot the mark is: the title's line, in a 52 point row.
-const TOP: f32 = 10.0;
+const TOP: f32 = 9.0;
 /// The dots' size: lighter than the ring, because a filled disc weighs more than a thin arc.
 const DOT: f32 = 8.0;
 

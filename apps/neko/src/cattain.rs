@@ -27,6 +27,8 @@ pub struct Cattains {
     pub purpose: HashMap<String, TextEdit>,
     /// The Cattain whose thread is being made (asked with `open_cattain`), and the tab to show once it opens.
     pub opening: Option<(String, Tab)>,
+    /// The Cattains made while the app has been open: they stay in the sidebar's Cattains until the app quits, napping or not.
+    pub made_now: HashSet<String>,
 }
 
 /// What each file is for, in a line (the Files tab and the Overview's strip).

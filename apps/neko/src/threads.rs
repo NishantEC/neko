@@ -203,9 +203,32 @@ impl App {
         threads
     }
 
-    /// The threads of the section that are listed in a group: pinned ones are in Pinned, archived ones are out of the lists.
+    /// A Cattain's crew threads at work now (working, waiting on a request, or asked a question), newest first.
+    pub fn crew_at_work(&self, cat: &str) -> Vec<&Task> {
+        self.cat_work(cat).into_iter().filter(|x| x.crew_of() == Some(cat)).collect()
+    }
+
+    /// The crew threads the sidebar draws nested under their Cattain (two or more of one Cattain's crew at work, the Cattain at
+    /// work). While they are there they leave their project's group and Pinned, so a thread is in exactly one row.
+    pub fn nested_crew(&self) -> Vec<TaskId> {
+        let mut out = Vec::new();
+        for c in self.active_cats() {
+            if self.cat_state(&c.id) == crate::state::CatState::Napping {
+                continue;
+            }
+            let crew = self.crew_at_work(&c.id);
+            if crew.len() >= 2 {
+                out.extend(crew.into_iter().map(|x| x.id.clone()));
+            }
+        }
+        out
+    }
+
+    /// The threads of the section that are listed in a group: pinned ones are in Pinned, archived ones are out of the lists, and a
+    /// crew thread nested under its Cattain is there only.
     fn listed(&self, of: impl Fn(&Task) -> bool) -> (Vec<&Task>, Vec<&Task>) {
-        let mine = |t: &&Task| t.listed() && !t.pinned && !t.archived && of(t);
+        let nested = self.nested_crew();
+        let mine = |t: &&Task| t.listed() && !t.pinned && !t.archived && of(t) && !nested.contains(&t.id);
         let all: Vec<&Task> = self.tasks.iter().filter(mine).collect();
         let (settled, active): (Vec<&Task>, Vec<&Task>) = all.into_iter().partition(|t| t.settled);
         (self.ordered(active), self.ordered(settled))
@@ -234,7 +257,8 @@ impl App {
     /// The Pinned group: every pinned thread of any project (archived ones are out), those that need the person first. None when
     /// nothing is pinned.
     pub fn pinned_group(&self) -> Option<Group<'_>> {
-        let threads = self.ordered(self.tasks.iter().filter(|t| t.listed() && t.pinned && !t.archived).collect());
+        let nested = self.nested_crew();
+        let threads = self.ordered(self.tasks.iter().filter(|t| t.listed() && t.pinned && !t.archived && !nested.contains(&t.id)).collect());
         (!threads.is_empty()).then(|| Group { id: PINNED.to_owned(), name: "Pinned".to_owned(), workspace: None, threads, settled: Vec::new() })
     }
 

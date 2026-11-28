@@ -1,6 +1,6 @@
 {
   "name": "neko",
-  "description": "Neko's theme (House): warm paper on a warm window ground, deep warm charcoal in dark, one identity colour (a deep teal, in the theme's identity ramp) for focus and work, comfortable density, radius 9.6, continuous corners, Figtree, House's type scale and a black scrim.",
+  "description": "Neko's theme (House): warm paper beside a warm sidebar in light, one deep warm charcoal ground in dark, one identity colour (a deep teal, in the theme's identity ramp) for focus and work, flat surfaces (no grain, no gradient fills; controls keep their lit edge), comfortable density, radius 9.6, continuous corners, Figtree, House's type scale and a black scrim.",
   "base": {
     "spacing": {
       "$type": "number",
@@ -62,7 +62,7 @@
         "$value": 15
       },
       "line-height": {
-        "$value": 21
+        "$value": 22
       },
       "weight": {
         "$value": 400
@@ -76,7 +76,7 @@
         "$value": 15
       },
       "line-height": {
-        "$value": 23
+        "$value": 22
       },
       "weight": {
         "$value": 400
@@ -87,10 +87,10 @@
     },
     "lg": {
       "size": {
-        "$value": 18
+        "$value": 17
       },
       "line-height": {
-        "$value": 24
+        "$value": 22
       },
       "weight": {
         "$value": 600
@@ -539,13 +539,13 @@
           "$value": "{neutral.0}"
         },
         "raised-bottom": {
-          "$value": "{neutral.100}"
+          "$value": "{neutral.0}"
         },
         "raised-edge": {
           "$value": "{neutral.0} / 0.92"
         },
         "ink-top": {
-          "$value": "{neutral.750}"
+          "$value": "{neutral.900}"
         },
         "ink-bottom": {
           "$value": "{neutral.900}"
@@ -578,7 +578,7 @@
           "$value": 3.0
         },
         "grain": {
-          "$value": 0.06
+          "$value": 0
         },
         "texture": {
           "$value": 1.0
@@ -761,13 +761,13 @@
           "$value": "{neutral.850}"
         },
         "raised-bottom": {
-          "$value": "{neutral.900}"
+          "$value": "{neutral.850}"
         },
         "raised-edge": {
           "$value": "{neutral.0} / 0.08"
         },
         "ink-top": {
-          "$value": "{neutral.0}"
+          "$value": "{neutral.150}"
         },
         "ink-bottom": {
           "$value": "{neutral.150}"
@@ -800,7 +800,7 @@
           "$value": 3.0
         },
         "grain": {
-          "$value": 0.1
+          "$value": 0
         },
         "texture": {
           "$value": 1.0

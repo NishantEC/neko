@@ -52,14 +52,35 @@ pub fn header(t: &Theme) -> f32 {
     t.control.sm
 }
 
-/// The panel's colour: in light a step lighter than the window's ground; in dark the window's ground lifted a fixed step (the
-/// page and the ground are one colour in dark, so the lift is taken from the ground, never from the page).
+/// The panel's colour: in light a step warmer than the page (the paper), as Mac sidebars sit beside their content. In dark, A: the
+/// window's one ground; B: the ground lifted a fixed step (the page and the ground are one colour in dark, so the lift is taken from
+/// the ground, never from the page).
 pub fn panel_bg(t: &Theme) -> Color {
-    if t.dark { rune_ui_style::mix(t.c.surface.bg, Color::WHITE, 0.088) } else { rune_ui_style::mix(t.c.page.bg, t.c.surface.bg, 0.35) }
+    if !t.dark {
+        rune_ui_style::mix(t.c.page.bg, t.c.surface.bg, 0.35)
+    } else if crate::view::flush() {
+        t.c.surface.bg
+    } else {
+        rune_ui_style::mix(t.c.surface.bg, Color::WHITE, 0.088)
+    }
 }
 
-/// The sidebar as an inset panel on the window's ground: a hairline, a soft shadow, lit from above in dark.
+/// How far the sidebar's content sits from the window's edges: B's inset, none in A.
+pub fn inset() -> f32 {
+    if crate::view::flush() { 0.0 } else { INSET }
+}
+
+/// The width the sidebar takes in the window (A: the sidebar and its hairline; B: the panel and its inset either side).
+pub fn outer_width() -> f32 {
+    if crate::view::flush() { SIDEBAR + 1.0 } else { SIDEBAR + 2.0 * INSET }
+}
+
+/// The sidebar. A: flush with the window's edges, full height, ended by one hairline. B: an inset panel on the window's ground, a
+/// hairline, a soft shadow, lit from above in dark.
 pub fn panel(t: &Theme, inner: El) -> El {
+    if crate::view::flush() {
+        return col().key("sidebar-panel").w(SIDEBAR + 1.0).h_full().fill(panel_bg(t)).border_sides([0.0, 1.0, 0.0, 0.0], t.c.line).child(inner.w(SIDEBAR).h_full());
+    }
     let edge = if t.dark { Color::WHITE.alpha(0.08) } else { Color::BLACK.alpha(0.07) };
     let mut p = inner.w_full().h_full().radius(PANEL_RADIUS).round_as(t).fill(panel_bg(t)).border(1.0, edge);
     p = p
@@ -68,7 +89,7 @@ pub fn panel(t: &Theme, inner: El) -> El {
     if t.dark {
         p = p.box_shadow(Shadow { y: 1.0, inset: true, color: Color::WHITE.alpha(0.06), ..Shadow::default() });
     }
-    col().w(SIDEBAR + 2.0 * INSET).h_full().padding(INSET).child(p.clip_rounded(PANEL_RADIUS))
+    col().key("sidebar-panel").w(SIDEBAR + 2.0 * INSET).h_full().padding(INSET).child(p.clip_rounded(PANEL_RADIUS))
 }
 
 
@@ -79,8 +100,9 @@ fn search_button(t: &Theme) -> El {
 }
 
 pub fn sidebar(s: &App, t: &Theme, lights: f32, layer: &mut Vec<El>) -> El {
-    // The panel starts INSET down and in: its band is twice that shorter, so the lights stay on the window's centre line.
-    let band = row().key("sidebar-band").w_full().h(BAND - 2.0 * INSET).center_y().pr(INSET).window_drag().child(lights_room((lights - INSET).max(0.0))).child(row().grow(1.0).h_full()).child(search_button(t)).child(toggle_button(t, true));
+    // B's panel starts INSET down and in: its band is twice that shorter, so the lights stay on the window's centre line.
+    let inset = inset();
+    let band = row().key("sidebar-band").w_full().h(BAND - 2.0 * inset).center_y().pr(INSET).window_drag().child(lights_room((lights - inset).max(0.0))).child(row().grow(1.0).h_full()).child(search_button(t)).child(toggle_button(t, true));
     // New thread is where the person starts: the row is selected while its composer (Home, until it is its own page) is what shows.
     let at_home = s.open.is_none() && !s.settings_open && !s.needs_open && !s.rounds_open && !s.briefing_open;
     let new = SidebarItem::new("new-thread", "New thread").icon(&icons::COMPOSE).selected(at_home).on_press(|s: &mut App| s.new_thread_here()).build(t);
@@ -132,9 +154,14 @@ fn pill(t: &Theme, key: &str, n: usize) -> El {
     row().h(18.0).min_w(18.0).px(t.space.at(1.5)).radius(9.0).center().fill(t.c.warning.bg).child(text(n.to_string()).key(key.to_owned()).font(tabular(weight(t.ty.xs, t.ty.semibold))).color(t.c.warning.fg).a11y_hidden())
 }
 
-/// The surface a row sits on (the portrait's dot is ringed in it).
+/// The surface a row sits on (the portrait's dot is ringed in it): A's open row is the selected wash over the panel, B's a raised
+/// pebble.
 fn under(t: &Theme, selected: bool) -> Color {
-    if selected { crate::view::raised_fill(t) } else { panel_bg(t) }
+    match (selected, crate::view::flush()) {
+        (false, _) => panel_bg(t),
+        (true, true) => rune_ui_style::over(panel_bg(t), t.c.selected),
+        (true, false) => crate::view::raised_fill(t),
+    }
 }
 
 /// A row's frame: an option in a list with its place in it, selected as a raised pebble, Return presses it, the row material gives
@@ -163,19 +190,24 @@ fn row_frame(t: &Theme, key: String, title: &str, description: String, i: usize,
         .hover_group();
     // A nested row (a Cattain's thread under the Cattain) steps in: the same row, narrower, so its pebble and its hit area start further in.
     r = if indent > 0.0 { r.ml(indent).w(SIDEBAR - 2.0 * t.space.at(2.0) - indent) } else { r.w_full() };
-    // The row material gives hover and the focus ring in both states; the open row is raised under it.
+    // The row material gives hover and the focus ring in both states. The open row: A's selected wash (as a Mac sidebar), B's raised
+    // pebble under it.
+    if crate::view::flush() {
+        return paint_state(r, &t.mat.row, States { selected, ..States::default() });
+    }
     paint_state(if selected { raised(t, r) } else { r }, &t.mat.row, States::default())
 }
 
-/// A Cattain's row: its portrait in its state, its name and a line under it, selected as a raised pebble.
+/// A Cattain's row: its portrait in its state, its name and a line under it, selected (A: the selected wash; B: a raised pebble).
+/// The name is the row title's step, medium (semibold while its thread is open); its left edge is where nested rows put their mark.
 #[allow(clippy::too_many_arguments)]
 fn face_row(t: &Theme, key: String, title: &str, description: String, face: &str, st: Option<TaskStatus>, meta: El, i: usize, n: usize, selected: bool, waiting: usize) -> El {
     let r = row_frame(t, key.clone(), title, description, i, n, selected, 0.0);
     let words = col()
         .grow(1.0)
         .min_w(0.0)
-        .gap(1.0)
-        .child(text(title.to_owned()).font(weight(t.ty.base, if selected { t.ty.semibold } else { t.ty.medium })).color(t.ink()).truncate().min_w(0.0).a11y_hidden())
+        .gap(LINE_GAP)
+        .child(text(title.to_owned()).key(format!("{key}-name")).font(weight(t.ty.sm, if selected { t.ty.semibold } else { t.ty.medium })).color(t.ink()).truncate().min_w(0.0).a11y_hidden())
         .child(meta);
     let portrait = crate::faces::portrait_in(t, &format!("{key}-face"), face, FACE, st, under(t, selected));
     let r = r.child(portrait).child(words);
@@ -195,14 +227,23 @@ fn meta_line(t: &Theme, parts: Vec<(String, Color, bool)>) -> El {
     m
 }
 
-/// The width of a thread row's right side: the age, and under the pointer its menu.
-const RIGHT_AGE: f32 = 38.0;
-/// And of "Working".
-const RIGHT_WORKING: f32 = 46.0;
+/// The gap between a two-line row's lines.
+const LINE_GAP: f32 = 2.0;
+/// The age's slot at the right of a thread row's second line (tabular figures, so "3h" and "40m" end on one edge).
+pub const AGE_SLOT: f32 = 28.0;
+/// The room the thread's menu takes over the right end of the title while the pointer is on the row.
+const MENU_SLOT: f32 = 28.0;
+/// How far a nested row (a Cattain's crew thread) steps in: the Cattain's portrait and the gap after it, so the nested mark starts
+/// where the Cattain's name does.
+pub fn nest_indent(t: &Theme) -> f32 {
+    crate::ui::portrait::ringed(FACE) + t.space.at(2.0)
+}
 
-/// A thread's row (spec: two lines, 52 points): its status mark; the title, semibold while there is activity the person has not
-/// seen, and at the right the age or "Working" (the thread's menu under the pointer); under the title the first line that applies
-/// ([`threads::second_line`]). `project` is the project's name on the second line's right, when the section is not grouped.
+/// A thread's row (two lines, 52 points): its status mark; the title in the row step (13/18), semibold while there is activity the
+/// person has not seen, with the whole row's width at rest; under it the first line that applies ([`threads::second_line`]), and at
+/// its right the age, always, in a 28 point slot. Under the pointer the thread's menu lies over the title's right end, on the row's
+/// own ground, and takes no width at rest. `project` is the project's name before the age, when the row is not under its project
+/// (the one list, Pinned, a Cattain's crew).
 #[allow(clippy::too_many_arguments)]
 pub fn thread_row(s: &App, t: &Theme, task: &Task, i: usize, n: usize, open: bool, prefix: &str, indent: f32, project: Option<&str>, layer: &mut Vec<El>) -> El {
     let key = format!("{prefix}-{}", task.id.0);
@@ -211,46 +252,37 @@ pub fn thread_row(s: &App, t: &Theme, task: &Task, i: usize, n: usize, open: boo
     let line = threads::second_line(task, need, s.thread_line(task).as_deref());
     let state = threads::state_words(task);
     let age = threads::age(s.now_ms, s.utc_offset_s, task.activity_ms.max(task.created_ms));
-    // The right side says the state the mark says: "Working" only while the mark is the working ring, never beside an amber dot.
-    let working = crate::status_mark::mark_of(task) == crate::status_mark::Mark::Working;
     let description = format!("{}{}{}", if state.is_empty() { String::new() } else { format!("{state}. ") }, line.spoken(), if project.is_some_and(|p| !p.is_empty()) { format!(", in {}", project.unwrap_or_default()) } else { String::new() });
     let tid = task.id.clone();
-    let r = row_frame(t, key.clone(), &task.title, format!("{description}, {}", if working { "working".to_owned() } else { age.clone() }), i, n, open, indent);
+    let r = row_frame(t, key.clone(), &task.title, format!("{description}, {age}"), i, n, open, indent);
     let unread = task.unread();
-    let title = text(task.title.clone()).font(weight(t.ty.base, if unread { t.ty.semibold } else { t.ty.regular })).color(t.ink()).truncate().grow(1.0).min_w(0.0).a11y_hidden();
-    // The right side: the age (or "Working" in teal), and the menu in its place while the pointer is over the row or the menu is open.
-    let menu_open = s.menu_open.as_deref() == Some(format!("thread-menu-{}", task.id.0).as_str());
-    let said = if working {
-        text("Working").font(weight(t.ty.xs, t.ty.medium)).color(crate::status_mark::ink(t, crate::status_mark::Mark::Working, under(t, open)).unwrap_or(t.c.accent.fg)).a11y_hidden()
-    } else {
-        text(age).font(tabular(t.ty.xs)).color(t.ink_faint()).a11y_hidden()
-    };
-    let slot_h = row_2(t) / 2.0;
-    let right_w = if working { RIGHT_WORKING } else { RIGHT_AGE };
-    let mut said = row().absolute(0.0, 0.0).size(right_w, slot_h).justify_end().center_y().child(said);
-    let mut menu = row().absolute(0.0, 0.0).size(right_w, slot_h).justify_end().center_y().child(thread_menu(s, t, task, layer));
-    if menu_open {
-        said = said.opacity(0.0);
-    } else {
-        said = said.group_opacity(1.0, 0.0);
-        menu = menu.group_opacity(0.0, 1.0);
-    }
-    let right = el().size(right_w, slot_h).child(said).child(menu);
-    let first = row().w_full().gap(t.space.at(1.0)).center_y().child(title).child(right);
-    let mut second = row().w_full().gap(t.space.at(1.5)).min_w(0.0);
+    let title = text(task.title.clone()).key(format!("{key}-title")).font(weight(t.ty.sm, if unread { t.ty.semibold } else { t.ty.regular })).color(t.ink()).truncate().w_full().min_w(0.0).a11y_hidden();
+    let mut second = row().w_full().gap(t.space.at(1.5)).center_y().min_w(0.0);
     let ink = match &line {
         Line::NeedsYou(_) => t.c.warning.fg,
         Line::Failed(_) => t.c.danger.fg,
         Line::Quiet(_) => t.ink_muted(),
     };
-    let said_line = line.spoken();
-    second = second.child(text(said_line).font(tabular(t.ty.xs)).color(ink).truncate().min_w(0.0).grow(1.0).a11y_hidden());
+    second = second.child(text(line.spoken()).font(t.ty.xs).color(ink).truncate().min_w(0.0).grow(1.0).a11y_hidden());
     if let Some(p) = project.filter(|p| !p.is_empty()) {
-        second = second.child(text(p.to_owned()).font(t.ty.xs).color(t.ink_faint()).truncate().max_w(88.0).a11y_hidden());
+        second = second.child(text(p.to_owned()).font(t.ty.xs).color(t.ink_faint()).truncate().max_w(72.0).a11y_hidden());
     }
-    let words = col().grow(1.0).min_w(0.0).gap(1.0).child(first).child(second);
+    second = second.child(row().key(format!("{key}-age")).w(AGE_SLOT).justify_end().child(text(age).font(tabular(t.ty.xs)).color(t.ink_faint()).a11y_hidden()));
+    let words = col().grow(1.0).min_w(0.0).gap(LINE_GAP).child(title).child(second);
     let mark = crate::status_mark::status_mark(t, &format!("{key}-mark"), task, under(t, open));
-    r.child(mark).child(words).on_press(move |s: &mut App| s.open_task_id(&tid))
+    // The menu: over the title's right end, on the row's own ground under the pointer, so the title keeps its width at rest.
+    let menu_open = s.menu_open.as_deref() == Some(format!("thread-menu-{}", task.id.0).as_str());
+    let row_w = SIDEBAR - 2.0 * t.space.at(2.0) - indent;
+    let title_h = t.ty.sm.line_height;
+    let words_h = title_h + LINE_GAP + t.ty.xs.line_height;
+    let menu_h = 20.0;
+    let y = (row_2(t) - words_h) / 2.0 + (title_h - menu_h) / 2.0;
+    let ground = rune_ui_style::over(under(t, open), t.c.hover);
+    let mut menu = row().key(format!("{key}-menu")).absolute(row_w - t.space.at(2.0) - MENU_SLOT, y).size(MENU_SLOT, menu_h).justify_end().center_y().radius(t.radius.md).round_as(t).fill(ground).child(thread_menu(s, t, task, layer));
+    if !menu_open {
+        menu = menu.group_opacity(0.0, 1.0);
+    }
+    r.child(mark).child(words).child(menu).on_press(move |s: &mut App| s.open_task_id(&tid))
 }
 
 /// A thread's menu: Pin, Settle, Mark as unread (or read), Archive, Remove thread…. Shown on hover; ⌘⇧P and ⌘⇧S do the first two.
@@ -315,7 +347,12 @@ pub fn cat_words(s: &App, c: &neko_protocol::Cat) -> String {
 /// command", the crew thread's title, "working on 2" with its crew threads nested under it, or its own latest line. A press opens its
 /// thread. A napping Cattain is not here; all of them are in Settings ▸ Cattains and in Search. With none at work the section is absent.
 fn cattains(s: &App, t: &Theme, layer: &mut Vec<El>) -> Option<El> {
-    let at_work: Vec<&neko_protocol::Cat> = s.active_cats().into_iter().filter(|c| s.cat_state(&c.id) != CatState::Napping).collect();
+    // At work, or its thread is the one open, or it was made while the app was open: those stay here.
+    let shown_here = |c: &&neko_protocol::Cat| {
+        let open = c.thread.is_some() && s.open == c.thread;
+        s.cat_state(&c.id) != CatState::Napping || open || s.cattains.made_now.contains(&c.id)
+    };
+    let at_work: Vec<&neko_protocol::Cat> = s.active_cats().into_iter().filter(shown_here).collect();
     if at_work.is_empty() {
         return None;
     }
@@ -323,21 +360,26 @@ fn cattains(s: &App, t: &Theme, layer: &mut Vec<El>) -> Option<El> {
     let mut list = col().key("cattains").role("list").label("Cattains").w_full().gap(t.space.at(ROW_GAP_STEPS)).focus_group();
     for c in at_work {
         let work = s.cat_work(&c.id);
-        let crew: Vec<&Task> = work.iter().copied().filter(|x| x.crew_of() == Some(c.id.as_str())).collect();
+        let crew: Vec<&Task> = s.crew_at_work(&c.id);
         let own = work.iter().copied().find(|x| x.cattain);
+        let napping = s.cat_state(&c.id) == CatState::Napping;
         let needs: Vec<&NeedsItem> = s.visible_needs().into_iter().filter(|i| i.cat == c.id).collect();
         let (st, ink, said, line) = if let Some(first) = needs.first() {
             let line = if crew.len() >= 2 { format!("needs you · {} threads", crew.len()) } else { format!("needs you: {}", threads::need_words(first)) };
             let said = if needs.len() == 1 { format!("{line}, 1 waiting") } else { format!("{line}, {} waiting", needs.len()) };
-            (TaskStatus::NeedsYou, t.c.warning.fg, said, line)
+            (Some(TaskStatus::NeedsYou), t.c.warning.fg, said, line)
+        } else if napping {
+            // Here because its thread is open or it is new: what it is for, quietly.
+            let words = c.purpose.as_deref().map(str::trim).filter(|p| !p.is_empty()).map_or_else(|| cat_words(s, c), str::to_owned);
+            (None, t.ink_muted(), words.clone(), words)
         } else if crew.len() >= 2 {
             let line = format!("working on {}", crew.len());
-            (TaskStatus::Working, t.c.accent.fg, line.clone(), line)
+            (Some(TaskStatus::Working), t.c.accent.fg, line.clone(), line)
         } else if let Some(x) = crew.first() {
-            (TaskStatus::Working, t.ink_muted(), format!("working on {}", x.title), x.title.clone())
+            (Some(TaskStatus::Working), t.ink_muted(), format!("working on {}", x.title), x.title.clone())
         } else {
             let words = own.map(|x| x.latest_line.clone()).filter(|l| !l.is_empty()).unwrap_or_else(|| "Working…".to_owned());
-            (TaskStatus::Working, t.ink_muted(), format!("working: {words}"), words)
+            (Some(TaskStatus::Working), t.ink_muted(), format!("working: {words}"), words)
         };
         let id = c.id.clone();
         let open = c.thread.is_some() && s.open == c.thread && !s.settings_open && !s.needs_open && !s.rounds_open && !s.briefing_open;
@@ -346,10 +388,12 @@ fn cattains(s: &App, t: &Theme, layer: &mut Vec<El>) -> Option<El> {
         let meta = meta_line(t, vec![(line, ink, strong)]);
         // One list per Cattain: it, then (when it has several at work) its crew threads as options of the same list, in the order drawn.
         let mut group = col().key(format!("cattain-{}", c.id)).role("listbox").label(c.name.clone()).w_full().gap(t.space.at(ROW_GAP_STEPS));
-        group = group.child(face_row(t, format!("cat-{}", c.id), &c.name, said, &c.face, Some(st), meta, 0, n, open, needs.len()).on_press(move |s: &mut App| s.open_cattain(&id)));
+        group = group.child(face_row(t, format!("cat-{}", c.id), &c.name, said, &c.face, st, meta, 0, n, open, needs.len()).on_press(move |s: &mut App| s.open_cattain(&id)));
         if crew.len() >= 2 {
+            // Nested here, these threads are out of their project's group (`App::nested_crew`): line 2 names the project.
             for (i, task) in crew.iter().enumerate() {
-                group = group.child(thread_row(s, t, task, i + 1, n, s.row_is_open(task), "cattain-thread", t.space.at(3.0), None, layer));
+                let from = s.workspace_of(&task.workspace).map_or_else(String::new, |w| s.project_name(w));
+                group = group.child(thread_row(s, t, task, i + 1, n, s.row_is_open(task), "cattain-thread", nest_indent(t), Some(&from), layer));
             }
         }
         list = list.child(group);
@@ -570,9 +614,16 @@ fn archived(s: &App, t: &Theme, g: &threads::Group<'_>, layer: &mut Vec<El>) -> 
     sec
 }
 
+/// How many things in a project's group need the person: the project's items, less those of a crew thread nested under its
+/// Cattain (its row, and its count, are there).
+fn group_needs(s: &App, id: &str) -> usize {
+    let nested = s.nested_crew();
+    s.visible_needs().iter().filter(|i| i.workspace == id && !nested.contains(&i.task)).count()
+}
+
 /// What a group's header says about its project, after its name.
 fn group_state(s: &App, w: &Workspace) -> String {
-    let busy = s.needs_in(&w.id);
+    let busy = group_needs(s, &w.id);
     let mut parts = Vec::new();
     if !w.is_active() {
         parts.push("Earlier, removed project".to_owned());
@@ -598,7 +649,7 @@ fn group(s: &App, t: &Theme, g: &threads::Group<'_>, layer: &mut Vec<El>) -> El 
     };
     let id = w.id.clone();
     let folded = s.folded.contains(&w.id);
-    let busy = s.needs_in(&w.id);
+    let busy = group_needs(s, &w.id);
     let key = format!("ws-{}", w.id);
     let chevron = glyph(if folded { &crate::ui::icons::CHEVRON_RIGHT } else { &crate::ui::icons::CHEVRON_DOWN }, t.control.icon_sm, t.ink_faint());
     let mut head = row()

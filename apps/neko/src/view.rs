@@ -42,22 +42,118 @@ thread_local! {
 /// colour (a deep teal) for focus and work.
 pub const THEME: &str = include_str!("../themes/neko.json");
 
+/// Which surfaces the window is built of (docs/knowledge/design.md, "Surfaces: A and B"). The owner picks one from real renders; until
+/// then A is the default and B stays reachable for the pictures.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Surfaces {
+    /// A: a flush, full-height sidebar ended by one hairline; in dark one ground for the sidebar, the content and the pane; no grain
+    /// and no gradient fills; controls keep their lit edge, and only what floats (menus, the palette, sheets, toasts) casts a shadow.
+    Flush,
+    /// B: the sidebar as an inset card on the window's ground, lifted a step in dark, lit from above, with its shadows.
+    Card,
+}
+
+thread_local! {
+    /// A test's choice of surfaces (none: the environment's, else A).
+    static SURFACES: std::cell::Cell<Option<Surfaces>> = const { std::cell::Cell::new(None) };
+}
+
+/// The surfaces in use: a test's choice, else `NEKO_SURFACES=card` in a development build (for B's pictures), else A.
+pub fn surfaces() -> Surfaces {
+    SURFACES.with(std::cell::Cell::get).unwrap_or_else(|| {
+        static ENV: std::sync::OnceLock<Surfaces> = std::sync::OnceLock::new();
+        *ENV.get_or_init(|| {
+            let card = cfg!(debug_assertions) && std::env::var("NEKO_SURFACES").is_ok_and(|v| v.eq_ignore_ascii_case("card") || v.eq_ignore_ascii_case("b"));
+            if card { Surfaces::Card } else { Surfaces::Flush }
+        })
+    })
+}
+
+/// Sets the surfaces for this thread (tests; `None` gives back the default).
+pub fn set_surfaces(s: Option<Surfaces>) {
+    SURFACES.with(|c| c.set(s));
+}
+
+/// Whether the window is A's (flush sidebar, one ground in dark, flat surfaces).
+pub fn flush() -> bool {
+    surfaces() == Surfaces::Flush
+}
+
+/// B's theme: the theme file with the materials it had before A (gradient fills on raised and ink controls, grain). The values are
+/// the old file's, kept here so both can be rendered side by side until the owner picks.
+fn card_theme_json() -> &'static str {
+    static JSON: std::sync::OnceLock<String> = std::sync::OnceLock::new();
+    JSON.get_or_init(|| {
+        let mut v: serde_json::Value = serde_json::from_str(THEME).expect("the theme file is JSON");
+        for (mode, part, key, value) in [
+            ("light", "component", "raised-top", serde_json::json!("{neutral.0}")),
+            ("light", "component", "raised-bottom", serde_json::json!("{neutral.100}")),
+            ("light", "component", "ink-top", serde_json::json!("{neutral.750}")),
+            ("dark", "component", "raised-top", serde_json::json!("{neutral.850}")),
+            ("dark", "component", "raised-bottom", serde_json::json!("{neutral.900}")),
+            ("dark", "component", "ink-top", serde_json::json!("{neutral.0}")),
+            ("light", "number", "grain", serde_json::json!(0.06)),
+            ("dark", "number", "grain", serde_json::json!(0.1)),
+        ] {
+            v["modes"][mode][part][key]["$value"] = value;
+        }
+        v.to_string()
+    })
+}
+
 /// The theme in the system's appearance, with the person's Reduce Motion. House's type scale, its identity colour and its scrim are
-/// in the theme file.
+/// in the theme file. In A the controls' contact shadows become a hairline and the danger control's gradient a fill (upstream ask:
+/// a theme number for the controls' shadow, `docs/knowledge/rune-ui-in-neko.md`).
 pub fn theme(dark: bool, reduced_motion: bool) -> Theme {
-    Theme::from_json(THEME, dark).expect("the theme file is valid (tested)").with_reduced_motion(reduced_motion)
+    let flush = flush();
+    let mut t = Theme::from_json(if flush { THEME } else { card_theme_json() }, dark).expect("the theme file is valid (tested)").with_reduced_motion(reduced_motion);
+    if flush {
+        flatten(&mut t);
+    }
+    t
 }
 
-/// The fill of a raised surface: the floating surface in light; in dark, a small step above the sidebar's panel (which is itself a
-/// step above the ground), so the light from above (its top edge and a faint gradient, [`raised`]) does the lifting rather than a
-/// lighter fill.
+/// A's controls: no drop shadow (only what floats casts one), no gradient fill; the lit top edge stays, and a raised control or chip
+/// that lost its shadow gets a hairline rim so it still reads on the paper.
+fn flatten(t: &mut Theme) {
+    use rune_ui_style::Layer;
+    let rim = t.c.line.alpha((t.c.line.a * 1.6).min(1.0));
+    let flat = |r: &mut rune_ui_style::Recipe, add_rim: bool| {
+        let had_shadow = r.layers.iter().any(|l| matches!(l, Layer::Shadow(_)));
+        r.layers.retain(|l| !matches!(l, Layer::Shadow(_)));
+        for l in &mut r.layers {
+            if let Layer::Gradient { bottom, .. } = l {
+                *l = Layer::Fill(*bottom);
+            }
+        }
+        if add_rim && had_shadow && !r.layers.iter().any(|l| matches!(l, Layer::InnerRim { .. })) {
+            r.layers.push(Layer::InnerRim { color: rim, width: 1.0 });
+        }
+    };
+    flat(&mut t.mat.raised.base, true);
+    flat(&mut t.mat.chip.base, true);
+    flat(&mut t.mat.ink.base, false);
+    flat(&mut t.mat.danger.base, false);
+}
+
+/// The fill of a raised surface (a receipt, a request, a Needs you card, B's open sidebar row). A: the floating surface in light,
+/// the one ground in dark (a hairline sets it off, [`raised`]). B: in dark a small step above the sidebar's panel, lit from above.
 pub fn raised_fill(t: &Theme) -> Color {
-    if t.dark { rune_ui_style::mix(t.c.surface.bg, Color::WHITE, 0.105) } else { t.c.floating.bg }
+    if !t.dark {
+        t.c.floating.bg
+    } else if flush() {
+        t.c.surface.bg
+    } else {
+        rune_ui_style::mix(t.c.surface.bg, Color::WHITE, 0.105)
+    }
 }
 
-/// A raised surface (a busy cat's tile, the open sidebar row, a receipt, a card that asks): the theme's raised material, lit from
-/// above in dark.
+/// A raised surface (a receipt, a card that asks, B's open sidebar row). A: its fill and one hairline, flat, no shadow. B: the
+/// theme's raised material, lit from above in dark.
 pub fn raised(t: &Theme, e: El) -> El {
+    if flush() {
+        return e.fill(raised_fill(t)).border(1.0, t.c.line);
+    }
     let e = paint(e, &t.mat.raised.base).fill(raised_fill(t));
     if t.dark {
         e.gradient(Color::WHITE.alpha(0.035), Color::WHITE.alpha(0.0)).box_shadow(Shadow { y: 1.0, inset: true, color: Color::WHITE.alpha(0.09), ..Shadow::default() })
@@ -254,7 +350,7 @@ fn content_band(s: &App, t: &Theme, lights: f32, layer: &mut Vec<El>) -> El {
     let Some(task) = s.open_task().filter(|_| !s.settings_open && !s.needs_open && !s.rounds_open && !s.briefing_open) else { return band };
     let sub = task.subagent.is_some();
     // The title always wins the room: in a narrow content area the folder line goes first and the workspace's name shortens.
-    let room = s.width.map_or(f32::MAX, |w| w - if s.sidebar_shown() { SIDEBAR + 2.0 * crate::sidebar::INSET + 1.0 } else { 0.0 } - if s.pane_visible() && !s.pane_is_sheet() { s.pane.width + 1.0 } else { 0.0 });
+    let room = s.width.map_or(f32::MAX, |w| w - if s.sidebar_shown() { crate::sidebar::outer_width() + 1.0 } else { 0.0 } - if s.pane_visible() && !s.pane_is_sheet() { s.pane.width + 1.0 } else { 0.0 });
     let narrow = room < NARROW_BAND;
     let own = s.cattain_of(&task.id).filter(|_| !sub);
     band = if sub {
