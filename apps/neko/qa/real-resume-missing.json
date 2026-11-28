@@ -1,0 +1,146 @@
+{
+  "name": "real-resume-missing",
+  "title": "A real follow-up whose Claude Code conversation is gone starts afresh and is answered",
+  "about": "Real model calls (the cheapest model). A first turn is answered; then the CLI's own record of that conversation is removed (the session file this run made under ~/.claude/projects, for this run's folder only), as a cleanup or another Mac would leave it. The follow-up's --resume fails; Neko starts a fresh session that carries what the thread said (roast batch 3) and the follow-up is answered in the same thread, not stuck and not a bare error.",
+  "cli": [
+    "real"
+  ],
+  "spend": {
+    "usd": 0.03,
+    "minutes": 4
+  },
+  "setup": {
+    "files": {
+      "scratch": {
+        "files": {
+          "README.md": "# Scratch\n"
+        }
+      }
+    }
+  },
+  "steps": [
+    {
+      "do": "key",
+      "key": "cmd+n"
+    },
+    {
+      "do": "choose-folder",
+      "path": "$files/scratch"
+    },
+    {
+      "do": "sleep",
+      "secs": 3
+    },
+    {
+      "do": "click",
+      "on": {
+        "key": "composer-input"
+      }
+    },
+    {
+      "do": "type",
+      "text": "Reply with the single word: one"
+    },
+    {
+      "do": "key",
+      "key": "return"
+    },
+    {
+      "do": "allow-until",
+      "until": {
+        "all": [
+          {
+            "all": [
+              {
+                "gone": {
+                  "key": "run-*-working"
+                }
+              },
+              {
+                "gone": {
+                  "key": "reply-submit",
+                  "label": "Stop"
+                }
+              }
+            ]
+          },
+          {
+            "see": {
+              "name": "Worked for"
+            }
+          }
+        ]
+      },
+      "within": 180,
+      "expect": "The first turn is answered"
+    },
+    {
+      "do": "run",
+      "cmd": "real=$(eval echo ~$(id -un)); slug=$(basename $work | tr . -); n=0; for f in \"$real\"/.claude/projects/*\"$slug\"*/*.jsonl; do [ -f \"$f\" ] && rm -f \"$f\" && n=$((n+1)); done; test $n -ge 1"
+    },
+    {
+      "do": "click",
+      "on": {
+        "key": "reply-input"
+      }
+    },
+    {
+      "do": "type",
+      "text": "Reply with the single word: two"
+    },
+    {
+      "do": "key",
+      "key": "return"
+    },
+    {
+      "do": "allow-until",
+      "until": {
+        "all": [
+          {
+            "count": {
+              "of": {
+                "key": "turn-*",
+                "role": "article"
+              },
+              "min": 2
+            }
+          },
+          {
+            "all": [
+              {
+                "gone": {
+                  "key": "run-*-working"
+                }
+              },
+              {
+                "gone": {
+                  "key": "reply-submit",
+                  "label": "Stop"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "within": 240,
+      "expect": "The follow-up ends"
+    },
+    {
+      "do": "assert",
+      "that": {
+        "see": {
+          "text": "two",
+          "in": {
+            "key": "turn-*"
+          }
+        }
+      },
+      "expect": "The follow-up is answered in the same thread, in a fresh session"
+    },
+    {
+      "do": "snap",
+      "name": "resumed-fresh",
+      "expect": "The thread after the lost conversation"
+    }
+  ]
+}

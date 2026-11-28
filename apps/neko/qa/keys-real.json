@@ -1,0 +1,53 @@
+{
+  "name": "keys-real",
+  "title": "The keyboard in the launched app: Escape while typing, a request mid-typing, ⌃2 from the composer, a doubled Return in Needs you",
+  "about": "Window only, the fake CLI, real key events in the launched development app (2 captures a second for the clip). The four moments the roast found the keyboard destroys or approves something (docs/knowledge/keyboard-checklist.md): Escape with words in the box keeps the request and the words; a request that arrives while the person types takes no keystroke; ⌃2 with the composer focused opens the second thread and leaves the draft as it was; a doubled Return in Needs you opens the item and approves nothing. Written for roast batch 5, which makes it pass; run it after that lands.",
+  "cli": ["fake"],
+  "window": true,
+  "headless": false,
+  "size": [1300, 860],
+  "steps": [
+    {"do": "key", "key": "cmd+,"},
+    {"do": "wait", "until": {"see": {"name": "Permissions"}}, "within": 10, "expect": "Settings opens"},
+    {"do": "click", "on": {"key": "settings-page-permissions"}},
+    {"do": "click", "on": {"key": "settings-mode-1"}},
+    {"do": "sleep", "secs": 0.5},
+    {"do": "key", "key": "cmd+,"},
+
+    {"do": "key", "key": "cmd+n"},
+    {"do": "click", "on": {"key": "composer-input"}},
+    {"do": "type", "text": "First thread [fake:hook-shell]"},
+    {"do": "key", "key": "return"},
+    {"do": "wait", "until": {"see": {"name": "Allow"}}, "within": 15, "expect": "The first thread waits on a request"},
+
+    {"do": "click", "on": {"key": "reply-input"}},
+    {"do": "type", "text": "abc"},
+    {"do": "key", "key": "escape"},
+    {"do": "sleep", "secs": 0.5},
+    {"do": "snap", "name": "escape-while-typing", "expect": "After Escape with words in the box"},
+    {"do": "assert", "that": {"all": [{"see": {"name": "Allow"}}, {"gone": {"name": "Denied"}}, {"see": {"text": "abc"}}]}, "expect": "Escape while typing keeps the request waiting and the words in the box"},
+
+    {"do": "key", "key": "cmd+n"},
+    {"do": "click", "on": {"key": "composer-input"}},
+    {"do": "type", "text": "Second thread [fake:hook-shell]"},
+    {"do": "key", "key": "cmd+return"},
+    {"do": "type", "text": "typing while a request arrives one two three four five six seven eight nine ten"},
+    {"do": "sleep", "secs": 1},
+    {"do": "snap", "name": "request-mid-typing", "expect": "A request arrived while the person typed"},
+    {"do": "assert", "that": {"all": [{"see": {"text": "typing while a request arrives one two three four five six seven eight nine ten"}}, {"see": {"name": "2 waiting"}}]}, "expect": "Every keystroke reached the box, and both requests still wait"},
+
+    {"do": "key", "key": "ctrl+2"},
+    {"do": "sleep", "secs": 0.5},
+    {"do": "snap", "name": "ctrl-2", "expect": "⌃2 with the composer focused"},
+    {"do": "assert", "that": {"see": {"text": "Second thread"}}, "expect": "⌃2 opens the second thread"},
+    {"do": "key", "key": "cmd+n"},
+    {"do": "assert", "that": {"see": {"text": "typing while a request arrives one two three four five six seven eight nine ten"}}, "expect": "The draft is as it was"},
+
+    {"do": "key", "key": "cmd+2"},
+    {"do": "wait", "until": {"see": {"name": "2 waiting"}}, "within": 5, "expect": "Needs you lists both requests"},
+    {"do": "key", "key": "return", "times": 2, "gap": 0.1, "fate": false, "why": "Return in Needs you is not a send"},
+    {"do": "sleep", "secs": 1},
+    {"do": "snap", "name": "doubled-return", "expect": "After a doubled Return in Needs you"},
+    {"do": "assert", "that": {"all": [{"gone": {"name": "Allowed once"}}, {"see": {"name": "2 waiting"}}]}, "expect": "A doubled Return opens an item and approves nothing"}
+  ]
+}

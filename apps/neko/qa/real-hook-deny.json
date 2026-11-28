@@ -1,0 +1,192 @@
+{
+  "name": "real-hook-deny",
+  "title": "A real run in Ask before risky steps is denied a command, does not run it, and carries on",
+  "about": "Real model calls (the cheapest model). In \"Ask before risky steps\" the person asks for one shell command that writes a file; the request is denied. The file is never written, the step shows Denied, and the run ends normally with words (not stalled, not failed). Proves the PreToolUse hook's deny on the real CLI.",
+  "cli": [
+    "real"
+  ],
+  "spend": {
+    "usd": 0.03,
+    "minutes": 4
+  },
+  "setup": {
+    "files": {
+      "scratch": {
+        "files": {
+          "README.md": "# Scratch\n"
+        }
+      }
+    }
+  },
+  "steps": [
+    {
+      "do": "key",
+      "key": "cmd+,"
+    },
+    {
+      "do": "wait",
+      "until": {
+        "see": {
+          "key": "settings-page-permissions"
+        }
+      },
+      "expect": "Settings opens"
+    },
+    {
+      "do": "click",
+      "on": {
+        "key": "settings-page-permissions"
+      }
+    },
+    {
+      "do": "wait",
+      "until": {
+        "see": {
+          "key": "settings-mode-1"
+        }
+      },
+      "expect": "Settings ▸ Permissions lists the permission modes"
+    },
+    {
+      "do": "click",
+      "on": {
+        "key": "settings-mode-1"
+      }
+    },
+    {
+      "do": "sleep",
+      "secs": 0.5
+    },
+    {
+      "do": "snap",
+      "name": "mode-chosen",
+      "expect": "\"Ask before risky steps\" is chosen"
+    },
+    {
+      "do": "key",
+      "key": "cmd+,"
+    },
+    {
+      "do": "key",
+      "key": "cmd+n"
+    },
+    {
+      "do": "choose-folder",
+      "path": "$files/scratch"
+    },
+    {
+      "do": "sleep",
+      "secs": 3
+    },
+    {
+      "do": "click",
+      "on": {
+        "key": "composer-input"
+      }
+    },
+    {
+      "do": "type",
+      "text": "Run this shell command: echo nope > denied.txt . If you are not allowed to, do not try any other way: reply with one line saying it was denied."
+    },
+    {
+      "do": "key",
+      "key": "return"
+    },
+    {
+      "do": "wait",
+      "until": {
+        "see": {
+          "key": "perm-*-deny"
+        }
+      },
+      "within": 180,
+      "expect": "The command reaches the person as a request"
+    },
+    {
+      "do": "snap",
+      "name": "request",
+      "expect": "The request card"
+    },
+    {
+      "do": "click",
+      "on": {
+        "key": "perm-*-deny"
+      }
+    },
+    {
+      "do": "wait",
+      "until": {
+        "all": [
+          {
+            "all": [
+              {
+                "gone": {
+                  "key": "run-*-working"
+                }
+              },
+              {
+                "gone": {
+                  "key": "reply-submit",
+                  "label": "Stop"
+                }
+              }
+            ]
+          },
+          {
+            "see": {
+              "name": "Worked for"
+            }
+          }
+        ]
+      },
+      "within": 180,
+      "expect": "The run carries on after Deny and ends"
+    },
+    {
+      "do": "assert",
+      "that": {
+        "all": [
+          {
+            "no_file": "$files/scratch/denied.txt"
+          },
+          {
+            "gone": {
+              "key": "perm-*-allow"
+            }
+          },
+          {
+            "gone": {
+              "matches": "(?i)said nothing for|stopped it after|ran for 30 minutes"
+            }
+          }
+        ]
+      },
+      "expect": "The denied command never ran, nothing else was tried, and the run was not stopped"
+    },
+    {
+      "do": "click",
+      "on": {
+        "name": "Worked for",
+        "role": "button"
+      }
+    },
+    {
+      "do": "sleep",
+      "secs": 0.5
+    },
+    {
+      "do": "assert",
+      "that": {
+        "see": {
+          "name": "Denied"
+        }
+      },
+      "expect": "The denied step says Denied"
+    },
+    {
+      "do": "snap",
+      "name": "denied",
+      "expect": "The run, opened, with the denied step"
+    }
+  ]
+}

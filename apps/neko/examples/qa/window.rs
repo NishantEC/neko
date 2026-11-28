@@ -128,7 +128,8 @@ fn plan(r: &mut Run, steps: &[Step]) -> Result<(Vec<Plan>, Vec<(String, bool)>, 
             "type" => out.push(Plan::Events(vec![json!({"type": "type", "text": v["text"], "every": 0.03}), json!({"pause": 0.1 + 0.03 * v["text"].as_str().unwrap_or("").chars().count() as f64})])),
             "key" => {
                 for _ in 0..v["times"].as_u64().unwrap_or(1) {
-                    out.push(Plan::Events(vec![script_key(v["key"].as_str().unwrap_or(""))?, json!({"pause": 0.4})]));
+                    // `gap`: the pause after each press (a doubled key is two presses close together).
+                    out.push(Plan::Events(vec![script_key(v["key"].as_str().unwrap_or(""))?, json!({"pause": v["gap"].as_f64().unwrap_or(0.4)})]));
                 }
             }
             "sleep" => out.push(Plan::Events(vec![json!({"pause": v["secs"].as_f64().unwrap_or(1.0)})])),

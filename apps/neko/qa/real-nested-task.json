@@ -1,0 +1,169 @@
+{
+  "name": "real-nested-task",
+  "title": "A real run whose Task subagent works for more than 5 minutes ends Done, not stalled",
+  "about": "Real model calls (the cheapest model), in \"Full access\" so nothing waits on the person. The agent starts one Claude Code Task subagent that runs a shell command for 5.5 minutes (sleep 330, the Bash timeout raised to 600000 ms). The top-level stream says little while the subagent works; its nested lines count as alive (roast batch 1), so the run ends Done, not stopped for silence after 5 minutes.",
+  "cli": [
+    "real"
+  ],
+  "spend": {
+    "usd": 0.08,
+    "minutes": 12
+  },
+  "setup": {
+    "files": {
+      "scratch": {
+        "files": {
+          "README.md": "# Scratch\n"
+        }
+      }
+    }
+  },
+  "steps": [
+    {
+      "do": "key",
+      "key": "cmd+,"
+    },
+    {
+      "do": "wait",
+      "until": {
+        "see": {
+          "key": "settings-page-permissions"
+        }
+      },
+      "expect": "Settings opens"
+    },
+    {
+      "do": "click",
+      "on": {
+        "key": "settings-page-permissions"
+      }
+    },
+    {
+      "do": "wait",
+      "until": {
+        "see": {
+          "key": "settings-mode-2"
+        }
+      },
+      "expect": "Settings ▸ Permissions lists the permission modes"
+    },
+    {
+      "do": "click",
+      "on": {
+        "key": "settings-mode-2"
+      }
+    },
+    {
+      "do": "sleep",
+      "secs": 0.5
+    },
+    {
+      "do": "snap",
+      "name": "mode-chosen",
+      "expect": "\"Full access\" is chosen"
+    },
+    {
+      "do": "key",
+      "key": "cmd+,"
+    },
+    {
+      "do": "key",
+      "key": "cmd+n"
+    },
+    {
+      "do": "choose-folder",
+      "path": "$files/scratch"
+    },
+    {
+      "do": "sleep",
+      "secs": 3
+    },
+    {
+      "do": "click",
+      "on": {
+        "key": "composer-input"
+      }
+    },
+    {
+      "do": "type",
+      "text": "Use the Task tool to start exactly one subagent (subagent_type general-purpose) with this instruction: run the shell command sleep 330 && echo nested > nested.txt with the Bash tool, setting its timeout parameter to 600000, and wait for it to finish. Do not run the command yourself. When the subagent has finished, reply with one line saying done."
+    },
+    {
+      "do": "key",
+      "key": "return"
+    },
+    {
+      "do": "wait",
+      "until": {
+        "see": {
+          "key": "run-*-working"
+        }
+      },
+      "within": 120,
+      "expect": "The run is working"
+    },
+    {
+      "do": "allow-until",
+      "until": {
+        "any": [
+          {
+            "all": [
+              {
+                "all": [
+                  {
+                    "gone": {
+                      "key": "run-*-working"
+                    }
+                  },
+                  {
+                    "gone": {
+                      "key": "reply-submit",
+                      "label": "Stop"
+                    }
+                  }
+                ]
+              },
+              {
+                "see": {
+                  "name": "Worked for"
+                }
+              }
+            ]
+          },
+          {
+            "see": {
+              "matches": "(?i)said nothing for"
+            }
+          }
+        ]
+      },
+      "within": 900,
+      "snap_first": true,
+      "expect": "The run ends (after more than 5 minutes)"
+    },
+    {
+      "do": "assert",
+      "that": {
+        "all": [
+          {
+            "file": {
+              "path": "$files/scratch/nested.txt",
+              "has": "nested"
+            }
+          },
+          {
+            "gone": {
+              "matches": "(?i)said nothing for|stopped it after|ran for 30 minutes"
+            }
+          }
+        ]
+      },
+      "expect": "The subagent's command finished and the run was not stopped for silence: Done, not Stalled"
+    },
+    {
+      "do": "snap",
+      "name": "nested-done",
+      "expect": "The finished run"
+    }
+  ]
+}

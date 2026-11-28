@@ -1,0 +1,229 @@
+{
+  "name": "real-ask-mode",
+  "title": "A real run in Ask before risky steps asks before a command and before an edit of .claude/settings.json",
+  "about": "Real model calls (the cheapest model). In \"Ask before risky steps\" the person asks for one shell command and one edit of the project's own .claude/settings.json. Each must reach the person as a request before it happens: two request cards, each answered Allow once, and nothing done silently (at each card the step it asks about has not happened yet). Proves the permission gate (roast batch 2: protected paths always ask) on the real CLI.",
+  "cli": [
+    "real"
+  ],
+  "spend": {
+    "usd": 0.05,
+    "minutes": 5
+  },
+  "setup": {
+    "files": {
+      "scratch": {
+        "files": {
+          ".claude/settings.json": "{\n  \"a\": 1\n}\n",
+          "README.md": "# Scratch\n"
+        }
+      }
+    }
+  },
+  "steps": [
+    {
+      "do": "key",
+      "key": "cmd+,"
+    },
+    {
+      "do": "wait",
+      "until": {
+        "see": {
+          "key": "settings-page-permissions"
+        }
+      },
+      "expect": "Settings opens"
+    },
+    {
+      "do": "click",
+      "on": {
+        "key": "settings-page-permissions"
+      }
+    },
+    {
+      "do": "wait",
+      "until": {
+        "see": {
+          "key": "settings-mode-1"
+        }
+      },
+      "expect": "Settings ▸ Permissions lists the permission modes"
+    },
+    {
+      "do": "click",
+      "on": {
+        "key": "settings-mode-1"
+      }
+    },
+    {
+      "do": "sleep",
+      "secs": 0.5
+    },
+    {
+      "do": "snap",
+      "name": "mode-chosen",
+      "expect": "\"Ask before risky steps\" is chosen"
+    },
+    {
+      "do": "key",
+      "key": "cmd+,"
+    },
+    {
+      "do": "key",
+      "key": "cmd+n"
+    },
+    {
+      "do": "choose-folder",
+      "path": "$files/scratch"
+    },
+    {
+      "do": "sleep",
+      "secs": 3
+    },
+    {
+      "do": "click",
+      "on": {
+        "key": "composer-input"
+      }
+    },
+    {
+      "do": "type",
+      "text": "Do exactly two things, in this order, and nothing else. First, run this shell command: echo hi > bash.txt . Second, edit the file .claude/settings.json in this folder so that \"a\": 1 becomes \"a\": 2. Then reply with one line saying done."
+    },
+    {
+      "do": "key",
+      "key": "return"
+    },
+    {
+      "do": "wait",
+      "until": {
+        "see": {
+          "key": "perm-*-allow"
+        }
+      },
+      "within": 180,
+      "expect": "The first step reaches the person as a request"
+    },
+    {
+      "do": "assert",
+      "that": {
+        "all": [
+          {
+            "no_file": "$files/scratch/bash.txt"
+          },
+          {
+            "file": {
+              "path": "$files/scratch/.claude/settings.json",
+              "has": "\"a\": 1"
+            }
+          }
+        ]
+      },
+      "expect": "Nothing happened before the first request was answered"
+    },
+    {
+      "do": "snap",
+      "name": "first-request",
+      "expect": "The first request card"
+    },
+    {
+      "do": "click",
+      "on": {
+        "key": "perm-*-allow"
+      }
+    },
+    {
+      "do": "wait",
+      "until": {
+        "see": {
+          "key": "perm-*-allow"
+        }
+      },
+      "within": 180,
+      "expect": "The second step reaches the person as a request too"
+    },
+    {
+      "do": "assert",
+      "that": {
+        "file": {
+          "path": "$files/scratch/.claude/settings.json",
+          "has": "\"a\": 1",
+          "lacks": "\"a\": 2"
+        }
+      },
+      "expect": "The edit of .claude/settings.json has not happened silently"
+    },
+    {
+      "do": "snap",
+      "name": "second-request",
+      "expect": "The second request card: the edit of .claude/settings.json"
+    },
+    {
+      "do": "click",
+      "on": {
+        "key": "perm-*-allow"
+      }
+    },
+    {
+      "do": "wait",
+      "until": {
+        "all": [
+          {
+            "all": [
+              {
+                "gone": {
+                  "key": "run-*-working"
+                }
+              },
+              {
+                "gone": {
+                  "key": "reply-submit",
+                  "label": "Stop"
+                }
+              }
+            ]
+          },
+          {
+            "see": {
+              "name": "Worked for"
+            }
+          }
+        ]
+      },
+      "within": 180,
+      "expect": "The run finishes"
+    },
+    {
+      "do": "assert",
+      "that": {
+        "all": [
+          {
+            "file": {
+              "path": "$files/scratch/bash.txt",
+              "has": "hi"
+            }
+          },
+          {
+            "file": {
+              "path": "$files/scratch/.claude/settings.json",
+              "has": "\"a\": 2"
+            }
+          },
+          {
+            "count": {
+              "of": {
+                "label": "Allowed once"
+              },
+              "is": 2
+            }
+          }
+        ]
+      },
+      "expect": "Both steps ran, each after exactly one request: 2 request cards, 0 silent edits"
+    },
+    {
+      "do": "snap",
+      "name": "ask-mode-done",
+      "expect": "Two steps allowed once each"
+    }
+  ]
+}

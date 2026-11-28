@@ -1,0 +1,196 @@
+{
+  "name": "real-plan-mode",
+  "title": "A real run's ExitPlanMode waits for the person in Needs you, and nothing is written before",
+  "about": "Real model calls (the cheapest model). In \"Ask before risky steps\" the agent plans first: it enters plan mode and asks to leave it with its plan (ExitPlanMode). That is a decision for the person, not one of Claude Code's own bookkeeping steps (roast batch 2): it reaches the person as a request and is counted in Needs you, and no file is written until it is allowed.",
+  "cli": [
+    "real"
+  ],
+  "spend": {
+    "usd": 0.04,
+    "minutes": 5
+  },
+  "setup": {
+    "files": {
+      "scratch": {
+        "files": {
+          "README.md": "# Scratch\n"
+        }
+      }
+    }
+  },
+  "steps": [
+    {
+      "do": "key",
+      "key": "cmd+,"
+    },
+    {
+      "do": "wait",
+      "until": {
+        "see": {
+          "key": "settings-page-permissions"
+        }
+      },
+      "expect": "Settings opens"
+    },
+    {
+      "do": "click",
+      "on": {
+        "key": "settings-page-permissions"
+      }
+    },
+    {
+      "do": "wait",
+      "until": {
+        "see": {
+          "key": "settings-mode-1"
+        }
+      },
+      "expect": "Settings ▸ Permissions lists the permission modes"
+    },
+    {
+      "do": "click",
+      "on": {
+        "key": "settings-mode-1"
+      }
+    },
+    {
+      "do": "sleep",
+      "secs": 0.5
+    },
+    {
+      "do": "snap",
+      "name": "mode-chosen",
+      "expect": "\"Ask before risky steps\" is chosen"
+    },
+    {
+      "do": "key",
+      "key": "cmd+,"
+    },
+    {
+      "do": "key",
+      "key": "cmd+n"
+    },
+    {
+      "do": "choose-folder",
+      "path": "$files/scratch"
+    },
+    {
+      "do": "sleep",
+      "secs": 3
+    },
+    {
+      "do": "click",
+      "on": {
+        "key": "composer-input"
+      }
+    },
+    {
+      "do": "type",
+      "text": "Plan before you act. Call the EnterPlanMode tool, then call the ExitPlanMode tool with this plan: create plan.txt containing the word planned. Do not create any file before the plan is approved. Once it is approved, create plan.txt containing the word planned and reply with one line saying done."
+    },
+    {
+      "do": "key",
+      "key": "return"
+    },
+    {
+      "do": "wait",
+      "until": {
+        "see": {
+          "key": "perm-*-allow"
+        }
+      },
+      "within": 180,
+      "expect": "Leaving plan mode reaches the person as a request"
+    },
+    {
+      "do": "assert",
+      "that": {
+        "all": [
+          {
+            "no_file": "$files/scratch/plan.txt"
+          },
+          {
+            "see": {
+              "key": "needs-you",
+              "name": "1 waiting"
+            }
+          }
+        ]
+      },
+      "expect": "Needs you counts it, and nothing was written before the plan was approved"
+    },
+    {
+      "do": "key",
+      "key": "cmd+2"
+    },
+    {
+      "do": "wait",
+      "until": {
+        "count": {
+          "of": {
+            "role": "listitem",
+            "in": {
+              "role": "list"
+            }
+          },
+          "min": 1
+        }
+      },
+      "within": 5,
+      "expect": "The Needs you list shows the plan waiting"
+    },
+    {
+      "do": "snap",
+      "name": "plan-in-needs-you",
+      "expect": "The plan, waiting in Needs you"
+    },
+    {
+      "do": "key",
+      "key": "escape"
+    },
+    {
+      "do": "allow-until",
+      "until": {
+        "all": [
+          {
+            "all": [
+              {
+                "gone": {
+                  "key": "run-*-working"
+                }
+              },
+              {
+                "gone": {
+                  "key": "reply-submit",
+                  "label": "Stop"
+                }
+              }
+            ]
+          },
+          {
+            "see": {
+              "name": "Worked for"
+            }
+          }
+        ]
+      },
+      "within": 240,
+      "expect": "Once allowed, the run goes on and ends"
+    },
+    {
+      "do": "assert",
+      "that": {
+        "file": {
+          "path": "$files/scratch/plan.txt",
+          "has": "planned"
+        }
+      },
+      "expect": "The plan was carried out after it was approved"
+    },
+    {
+      "do": "snap",
+      "name": "plan-done",
+      "expect": "The finished run"
+    }
+  ]
+}
