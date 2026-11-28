@@ -2,7 +2,8 @@
 //! `--mcp-config`, as a stdio server named `neko`; its tools are `mcp__neko__*`.
 //!
 //! It is a thin line from the agent to the daemon and keeps nothing. It reads the daemon's loopback port and the run's own secret
-//! from its environment (set on the CLI by Neko and inherited here: never in argv or in a file), and forwards each tool call to
+//! from its environment, which Claude Code sets from this server's own entry in the run's 0600 config (never the CLI's environment,
+//! which every command the agent runs inherits, and never argv), and forwards each tool call to
 //! `POST /v1/mcp` with the secret as its bearer. The daemon knows from the secret which run is asking. Every tool answers at once:
 //! the helper gives the daemon ten seconds and says so when it does not answer.
 //!

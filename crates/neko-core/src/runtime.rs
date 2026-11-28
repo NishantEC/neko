@@ -83,9 +83,6 @@ pub struct StartSpec {
     /// A file of MCP servers for this run alone (the plugins that go to the task's cat): handed on as `--mcp-config`. Written by the
     /// daemon with mode 0600 and removed when the run ends; the CLI keeps its own MCP servers too (docs/knowledge/plugins.md).
     pub mcp_config: Option<PathBuf>,
-    /// How Neko's own MCP server (`neko-daemon --mcp`, named in `mcp_config`) reaches the daemon: set in the CLI's environment, so
-    /// the server it starts inherits it. Never in argv or in the config file.
-    pub mcp: Option<McpLink>,
     /// Also load the MCP servers in the person's own Claude Code settings. Off: `--strict-mcp-config`, so the run has only what
     /// `mcp_config` names.
     pub own_mcp: bool,
@@ -96,7 +93,9 @@ pub struct StartSpec {
     pub add_dirs: Vec<PathBuf>,
 }
 
-/// What a run's own MCP server needs to reach the daemon (docs/knowledge/subagents.md).
+/// What a run's own MCP server needs to reach the daemon (docs/knowledge/subagents.md): written into Neko's own entry of the run's
+/// `mcp_config` (its `env`, a 0600 file removed when the run ends), so only that server has it; never the CLI's environment, which
+/// every command the agent runs and every other server would inherit, and never argv.
 #[derive(Clone, PartialEq, Eq)]
 pub struct McpLink {
     pub port: u16,
@@ -142,10 +141,13 @@ pub enum Action {
     /// A tool of an MCP server (`mcp__<server>__<tool>`): a plugin of Neko's, or one of the person's own Claude Code servers. `input` is
     /// what it was called with, as compact JSON (shortened).
     Mcp { server: String, tool: String, input: String },
+    /// Something Claude Code puts to the person themselves (`AskUserQuestion`, `ExitPlanMode`): asked about until Neko shows each as a
+    /// card of its own. `detail` is what it puts, shortened.
+    Person { tool: String, detail: String },
     /// Anything else, named by the tool.
     Other { summary: String },
-    /// Claude Code's own bookkeeping (its plan, a subagent, a question to the person): nothing on the Mac changes by it, so Neko
-    /// leaves it to Claude Code.
+    /// Claude Code's own bookkeeping (its to-do list, a subagent, a tool search) and Neko's own named tools: nothing on the Mac
+    /// changes by it, so Neko leaves it to Claude Code.
     Internal { tool: String },
 }
 

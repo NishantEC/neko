@@ -229,7 +229,8 @@ pub fn request(t: &Theme, p: &Permission, name: &str) -> El {
         if destructive { ButtonVariant::Destructive } else { ButtonVariant::Default },
         neko_protocol::Decision::AllowOnce,
     ));
-    if !destructive {
+    // "Always" only where a rule can cover the step (not a destructive one, not a line Neko cannot see all of).
+    if !destructive && !p.always.is_empty() {
         answers = answers.child(answer("always", "Always allow", ButtonVariant::Secondary, neko_protocol::Decision::AlwaysAllow));
     }
     answers = answers.child(answer("deny", "Deny", ButtonVariant::Ghost, neko_protocol::Decision::Deny));
@@ -258,8 +259,11 @@ pub fn request(t: &Theme, p: &Permission, name: &str) -> El {
     if !p.detail.is_empty() {
         detail = detail.child(pre(t, &format!("{key}-detail"), &p.detail, t.ink(), 160.0));
     }
+    if !destructive && !p.always.is_empty() {
+        detail = detail.child(text(format!("Always allow covers {} in this thread, nothing wider.", p.always)).key(format!("{key}-scope")).font(t.ty.sm).color(t.ink_faint()).wrap().min_w(0.0));
+    }
     body = body.child(detail.child(answers));
-    let how = if destructive { "Allow once or deny. Escape denies." } else { "Allow once, always allow, or deny. Escape denies." };
+    let how = if destructive || p.always.is_empty() { "Allow once or deny. Escape denies." } else { "Allow once, always allow, or deny. Escape denies." };
     let edge = if destructive { t.c.danger.solid } else { t.c.warning.solid };
     let card = col().key(key).role("alertdialog").label(format!("Permission: {}", p.title)).description(how).w_full().padding(t.space.at(4.0)).radius(t.radius.xl + 4.0).round_as(t);
     let f = decide.clone();

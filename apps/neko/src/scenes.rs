@@ -109,6 +109,8 @@ pub const SCENES: &[Scene] = &[
     ("cattain-files-editing", |s| { cattains::files_editing(s); finish(s) }),
     ("cattain-files-notes", |s| { cattains::files_notes(s); finish(s) }),
     ("cattain-profile", |s| { cattains::profile(s); finish(s) }),
+    ("cattain-profile-away", |s| { cattains::profile_away(s); finish(s) }),
+    ("needs-you-proposal", |s| { cattains::needs_you_proposal(s); finish(s) }),
     ("cattain-retire", |s| { cattains::retire(s); finish(s) }),
     ("crew-thread", |s| { cattains::crew_thread(s); finish(s) }),
     ("new-thread-crew", |s| { cattains::new_thread_crew(s); finish(s) }),
@@ -302,6 +304,8 @@ pub fn sample_cats() -> Vec<Cat> {
         created_ms: 1,
         retired_ms: None,
         made_in: None,
+        away: None,
+        may_start_in: Vec::new(),
     };
     vec![cat("cat_miso", "miso", "ginger", None), cat("cat_mochi", "mochi", "snow", Some("Writes and tidies the docs.")), cat("cat_tofu", "tofu", "calico", Some("Runs the tests and fixes what breaks."))]
 }
@@ -513,6 +517,11 @@ fn cat_name(s: &App, id: &Option<String>) -> String {
     id.as_deref().map(|id| s.cat(id).map_or_else(|| "Neko".to_owned(), |c| c.name.clone())).unwrap_or_default()
 }
 
+/// What "Always allow" covers for a sample command, as the daemon words it (`policy::rule_words`): its program's commands.
+pub(crate) fn always_words(detail: &str, destructive: bool) -> String {
+    if destructive { String::new() } else { detail.split_whitespace().next().map(|p| format!("{p} commands")).unwrap_or_default() }
+}
+
 fn permission_item(s: &App, task: &Task, title: &str, detail: &str, destructive: bool, minutes: i64) -> NeedsItem {
     let p = Permission {
         id: PermissionId(format!("perm_{}", task.id.0)),
@@ -523,6 +532,7 @@ fn permission_item(s: &App, task: &Task, title: &str, detail: &str, destructive:
         why: "Commands can change anything on this Mac.".into(),
         detail: detail.into(),
         destructive,
+        always: always_words(detail, destructive),
         state: PermissionState::Pending,
         asked_ms: ago(s, minutes),
         answered_ms: None,
@@ -988,7 +998,7 @@ impl Script {
         let id = PermissionId(format!("perm_{}_{}", self.run.0, self.seq + 1));
         self.perms.insert(
             id.clone(),
-            Permission { id: id.clone(), task: self.task.clone(), run: self.run.clone(), tool: "Bash".into(), title: title.into(), why: why.into(), detail: detail.into(), destructive, state, asked_ms: self.at, answered_ms: None },
+            Permission { id: id.clone(), task: self.task.clone(), run: self.run.clone(), tool: "Bash".into(), title: title.into(), why: why.into(), detail: detail.into(), destructive, always: always_words(detail, destructive), state, asked_ms: self.at, answered_ms: None },
         );
         self.part(PartBody::Permission { permission: id }, 6, true)
     }

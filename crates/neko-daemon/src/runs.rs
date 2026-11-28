@@ -33,7 +33,7 @@ pub const STALL: Duration = Duration::from_secs(5 * 60);
 impl Limits {
     /// [`WALL`] and [`STALL`]; tests shorten them with `NEKO_RUN_LIMIT_MS` and `NEKO_RUN_STALL_MS`.
     pub fn from_env() -> Limits {
-        let ms = |k: &str, d: Duration| std::env::var(k).ok().and_then(|v| v.parse().ok()).map_or(d, Duration::from_millis);
+        let ms = |k: &str, d: Duration| neko_core::dev::var(k).and_then(|v| v.parse().ok()).map_or(d, Duration::from_millis);
         Limits { wall: ms("NEKO_RUN_LIMIT_MS", WALL), stall: ms("NEKO_RUN_STALL_MS", STALL) }
     }
 }
@@ -289,6 +289,12 @@ fn release(shared: &Shared, task: &TaskId, mine: &Arc<AtomicBool>) {
     }
 }
 
+/// Whether Neko starts this run by itself, with no person writing now: a wake (kittens' reports, its crew, a timer, a watch, a standing
+/// round), a kitten's run, a round's thread or a crew thread its Cattain started on its first words, and words its Cattain wrote to it.
+pub fn started_by_neko(task: &Task, words: Option<&str>, wake: bool) -> bool {
+    wake || task.subagent.is_some() || (words.is_none() && (task.round.is_some() || task.started_by.is_some())) || words.is_some_and(|w| neko_core::crew::read_from_cattain(w).is_some())
+}
+
 fn run(shared: &Arc<Shared>, task: &Task, words: Option<String>, wake: Option<Vec<neko_core::subagents::WakeRow>>, cancelled: &Arc<AtomicBool>) {
     // Where it works: prepared once, then the same for every follow-up. A subagent in the shared folder works where its parent works
     // (a folder that parent made and keeps); one with a copy of its own has a worktree made for it when it first runs. `owner` is the
@@ -362,10 +368,18 @@ fn run(shared: &Arc<Shared>, task: &Task, words: Option<String>, wake: Option<Ve
     let asked_before = lock(&shared.core).store.newest_ask(&task.id).ok().flatten().map(|a| a.chain).unwrap_or_default();
     let own = handed.as_ref().filter(|h| h.own);
     // Everything else a Cattain hands (its crew, and kittens working for it or its crew) never has more access than the Cattain.
-    let mode = match handed.as_ref() {
+    let person_mode = match handed.as_ref() {
         Some(h) if h.own => h.cat.access.unwrap_or(settings.permission_mode),
         Some(h) => neko_core::crew::crew_mode(settings.permission_mode, h.cat.access),
         None => settings.permission_mode,
+    };
+    // A run Neko starts by itself (a round's, a crew thread its Cattain started or wrote to, a wake, a kitten) runs in the Cattain's mode
+    // for runs while the person is away: "Ask before risky steps" unless its Profile says otherwise (Full access when Settings say so),
+    // and never wider than the same thread's own (docs/knowledge/permissions.md, "Runs Neko starts by itself").
+    let mode = if started_by_neko(task, words.as_deref(), wake.is_some()) {
+        neko_protocol::cats::away_mode(settings.permission_mode, handed.as_ref().and_then(|h| h.cat.away), person_mode)
+    } else {
+        person_mode
     };
     let model = own.and_then(|h| h.cat.model.clone());
     let read_too = handed.as_ref().map(|h| lock(&shared.core).read_too(h)).unwrap_or_default();
@@ -420,8 +434,8 @@ fn run(shared: &Arc<Shared>, task: &Task, words: Option<String>, wake: Option<Ve
         return finish(Outcome::Stopped);
     }
     // Asking before risky steps, the run's hook helper reaches the daemon with a secret of its own.
-    // The helper is this binary (`NEKO_HOOK_HELPER` names another, for tests); the runtime refuses to start without it.
-    let helper = std::env::var_os("NEKO_HOOK_HELPER").filter(|h| !h.is_empty()).map(PathBuf::from).or_else(|| std::env::current_exe().ok()).unwrap_or_default();
+    // The helper is this binary (`NEKO_HOOK_HELPER` names another in a debug build, for tests); the runtime refuses to start without it.
+    let helper = neko_core::dev::var_os("NEKO_HOOK_HELPER").map(PathBuf::from).or_else(|| std::env::current_exe().ok()).unwrap_or_default();
     let hook = (mode == PermissionMode::Ask).then(|| crate::files::random_hex(32).ok()).flatten().map(|secret| HookLink { port: shared.port, secret, helper });
     if mode == PermissionMode::Ask && hook.is_none() {
         return finish(Outcome::Failed(Failure::Crashed { code: None, words: "Neko could not make a secret for this run's hook.".into() }));
@@ -448,7 +462,7 @@ fn run(shared: &Arc<Shared>, task: &Task, words: Option<String>, wake: Option<Ve
     let thread_title = task.subagent.as_ref().and_then(|s| lock(&shared.core).store.get_task(&s.root).ok().flatten()).map(|t| t.title);
     let instructions = Some(neko_core::subagents::instructions(cat_block.as_deref(), task.subagent.as_ref().zip(thread_title.as_deref()).map(|(s, t)| (s.number.as_str(), t, s.branch.as_deref())), !settings.cattains_by_hand));
     // This run's own MCP server finds the daemon with a secret made for this run alone.
-    let mcp_helper = std::env::var_os("NEKO_MCP_HELPER").filter(|h| !h.is_empty()).map(PathBuf::from).or_else(|| std::env::current_exe().ok()).unwrap_or_default();
+    let mcp_helper = neko_core::dev::var_os("NEKO_MCP_HELPER").map(PathBuf::from).or_else(|| std::env::current_exe().ok()).unwrap_or_default();
     let Some(mcp_secret) = crate::files::random_hex(32).ok() else {
         return finish(Outcome::Failed(Failure::Crashed { code: None, words: "Neko could not make a secret for this run's tools.".into() }));
     };
@@ -460,7 +474,9 @@ fn run(shared: &Arc<Shared>, task: &Task, words: Option<String>, wake: Option<Ve
     }
     // The plugins this cat may use, approved as they are now, in a config for this run alone; it goes when this function returns, which
     // is when the run ends (docs/knowledge/plugins.md). A plugin's tool asks through the same route as every other tool.
-    let plugin_files = crate::plugins::for_run(shared, &shared.runs.data_dir, &handed.as_ref().map_or_else(|| task.cat.clone().unwrap_or_default(), |h| h.cat.id.clone()), &run_id.0, &mcp_helper);
+    let link = neko_core::runtime::McpLink { port: shared.port, secret: mcp_secret };
+    let plugin_files = crate::plugins::for_run(shared, &shared.runs.data_dir, &handed.as_ref().map_or_else(|| task.cat.clone().unwrap_or_default(), |h| h.cat.id.clone()), &run_id.0, &mcp_helper, &link);
+
     {
         let mut b = lock(&book);
         b.set_plugins(plugin_files.names.clone());
@@ -471,7 +487,7 @@ fn run(shared: &Arc<Shared>, task: &Task, words: Option<String>, wake: Option<Ve
             }
         }
     }
-    let spec = StartSpec { words: said, workdir: PathBuf::from(&place.workdir), resume, mode, hook, instructions, mcp_config: plugin_files.config.clone(), mcp: Some(neko_core::runtime::McpLink { port: shared.port, secret: mcp_secret }), own_mcp: settings.own_mcp, model, add_dirs: read_too };
+    let spec = StartSpec { words: said, workdir: PathBuf::from(&place.workdir), resume, mode, hook, instructions, mcp_config: plugin_files.config.clone(), own_mcp: settings.own_mcp, model, add_dirs: read_too };
     let started = match runtime.start(spec) {
         Ok(s) => s,
         Err(f) => return finish(Outcome::Failed(f)),

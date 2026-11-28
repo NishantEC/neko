@@ -40,6 +40,8 @@ fn yuzu(made_in: &TaskId, created_ms: i64) -> Cat {
         created_ms,
         retired_ms: None,
         made_in: Some(made_in.clone()),
+        away: None,
+        may_start_in: Vec::new(),
     }
 }
 
@@ -91,7 +93,7 @@ pub fn first_thread(s: &mut App) {
     let rules = "Own the beta builds and the release notes.\n";
     for &name in cats::FILES {
         let text = if name == cats::RULES { rules } else { "" };
-        let f = CattainFile { cat: "cat_yuzu".into(), name: name.into(), text: text.into(), cut: false, previous: false, changed_ms: (name == cats::RULES).then_some(s.now_ms - 60_000), path: format!("/Users/example/Library/Application Support/neko/cattains/cat_yuzu/{name}"), editable: cats::editable(name) };
+        let f = CattainFile { cat: "cat_yuzu".into(), name: name.into(), text: text.into(), cut: false, previous: false, proposed: None, changed_ms: (name == cats::RULES).then_some(s.now_ms - 60_000), path: format!("/Users/example/Library/Application Support/neko/cattains/cat_yuzu/{name}"), editable: cats::editable(name) };
         s.take_cattain_file(f);
     }
     s.open = Some(own.clone());

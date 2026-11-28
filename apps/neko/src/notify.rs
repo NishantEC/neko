@@ -420,6 +420,9 @@ pub fn note_for(item: &NeedsItem, whose: &Whose) -> Note {
                 // The destructive form has no default and never confirms from a banner: the notification only opens the task.
                 info.push(("destructive".into(), "1".into()));
                 (body, Vec::new())
+            } else if p.always.is_empty() {
+                // No "always" covers it (a command line Neko cannot see all of): once or no.
+                (body, vec![Button::Action { id: ALLOW_ONCE, label: "Allow once" }, Button::Action { id: DENY, label: "Deny" }])
             } else {
                 let b = vec![
                     Button::Action { id: ALLOW_ONCE, label: "Allow once" },
@@ -440,10 +443,12 @@ pub fn note_for(item: &NeedsItem, whose: &Whose) -> Note {
             info.push(("plugin".into(), ask.plugin.clone()));
             (short(&crate::plugins::note_words(ask), BODY_CHARS), Vec::new())
         }
+        // A Cattain's change to its own rules is read whole before it is applied: the notification only opens it.
+        Need::Proposal { proposal } => (short(&format!("Needs you: to change its {}", proposal.file), BODY_CHARS), Vec::new()),
     };
     // A Cattain's own question or request is the Cattain asking the person: its name asks, and what it asks is the whole body. (A
     // kitten's request in its thread stays the thread's: the kitten asks, not the Cattain.)
-    let asks = matches!(item.need, Need::Question { .. }) || matches!(item.need, Need::Permission { .. }) && item.subagent.is_none();
+    let asks = matches!(item.need, Need::Question { .. } | Need::Proposal { .. }) || matches!(item.need, Need::Permission { .. }) && item.subagent.is_none();
     let (title, body) = match whose {
         Whose::Cattain(name) if asks => (format!("{name} asks"), body.strip_prefix("Needs you: ").map(str::to_owned).unwrap_or(body)),
         _ => (titled(&item.title, whose), body),
@@ -587,6 +592,7 @@ mod tests {
             why: "Commands can change anything on this Mac.".into(),
             detail: if destructive { "rm -rf build".into() } else { "cargo test".into() },
             destructive,
+            always: if destructive { String::new() } else { "cargo commands".into() },
             state: PermissionState::Pending,
             asked_ms: 1,
             answered_ms: None,

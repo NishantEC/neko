@@ -37,9 +37,12 @@ fn rig(name: &str, extra: &[(&str, &str)]) -> Rig {
 }
 
 impl Rig {
+    /// A screen, with Settings at Full access: a kitten's run is one Neko starts by itself, which asks before risky steps unless Settings
+    /// say Full access (permissions.md, "Runs Neko starts by itself"), and this file is about where kittens work, not what they ask.
     fn client(&self) -> Client {
         let mut c = self.d.client();
         assert!(matches!(c.request(Request::Subscribe).unwrap(), Reply::Subscribed { .. }));
+        set_settings(&mut c, false);
         c
     }
 
@@ -121,7 +124,7 @@ fn add(c: &mut Client, folder: &Path) -> Workspace {
 }
 
 fn set_settings(c: &mut Client, ask_first_subagent: bool) {
-    let s = Settings { runtime: "claude".into(), permission_mode: PermissionMode::Follow, own_mcp: false, queue_first: false, ask_first_subagent, cattains_by_hand: false, mac_may_sleep: false, resume_after_restart: false };
+    let s = Settings { runtime: "claude".into(), permission_mode: PermissionMode::Full, own_mcp: false, queue_first: false, ask_first_subagent, cattains_by_hand: false, mac_may_sleep: false, resume_after_restart: false };
     assert_eq!(c.request(Request::SetSettings { settings: s.clone() }).unwrap(), Reply::Settings { settings: s });
 }
 

@@ -18,7 +18,7 @@ use crate::server::{Shared, lock};
 pub const KEEP_MS: i64 = 30 * 24 * 60 * 60 * 1000;
 
 fn keep_ms() -> i64 {
-    std::env::var("NEKO_UNDO_KEEP_MS").ok().and_then(|v| v.parse().ok()).unwrap_or(KEEP_MS)
+    neko_core::dev::number("NEKO_UNDO_KEEP_MS", KEEP_MS)
 }
 
 fn refname(task: &TaskId, run: &RunId, kind: &str) -> String {

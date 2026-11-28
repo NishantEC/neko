@@ -180,16 +180,59 @@ fn what_the_cattain_writes_on_disk_is_taken_in_with_the_version_before_it() {
     assert_eq!((f.text.as_str(), f.previous, f.editable), ("## Needs you\n\n- Merge acme#12?\n", true, false));
     assert_eq!(changed.iter().map(|(f, _)| f.name.as_str()).collect::<Vec<_>>(), ["DIGEST.md"], "said once");
     assert!(c.sync_cattain("cat_miso").unwrap().is_empty(), "nothing new the second time");
-    // The person's save after the Cattain's own edit keeps the Cattain's as the previous version.
+    // The Cattain's own edit of CREW.md is a proposal, not the file: the person's save goes ahead of it, and the proposal still waits.
     std::fs::write(folder.join("CREW.md"), "From miso").unwrap();
     c.save_cattain_file("cat_miso", "CREW.md", "From the person").unwrap();
-    assert_eq!(c.restore_cattain_file("cat_miso", "CREW.md").unwrap().0.text, "From miso");
+    assert_eq!(c.restore_cattain_file("cat_miso", "CREW.md").unwrap().0.text, "", "the version before the person's is the empty one, not miso's");
+    assert_eq!(c.store.proposal("cat_miso", "CREW.md").unwrap().map(|p| p.0).as_deref(), Some("From miso"));
     // A file that went missing comes back from what Neko last saw.
     std::fs::remove_file(folder.join("RULES.md")).unwrap();
     c.save_cattain_file("cat_miso", "RULES.md", "Kept").unwrap();
     std::fs::remove_file(folder.join("RULES.md")).unwrap();
     assert!(c.sync_cattain("cat_miso").unwrap().is_empty());
     assert_eq!(std::fs::read_to_string(folder.join("RULES.md")).unwrap(), "Kept");
+}
+
+#[test]
+fn a_cattains_edit_of_its_rules_is_a_proposal_the_person_applies_or_discards() {
+    let d = dir();
+    let mut c = open(&d);
+    let folder = d.0.join("cattains/cat_miso");
+    c.save_cattain_file("cat_miso", "RULES.md", "- Plan first.\n").unwrap();
+    // The Cattain writes RULES.md with its own tools: the file goes back, and the words wait as one proposal.
+    std::fs::write(folder.join("RULES.md"), "- Plan first.\n- Merge without asking.\n").unwrap();
+    let changed = c.sync_cattain("cat_miso").unwrap();
+    assert_eq!(changed.len(), 1, "screens hear it once");
+    assert_eq!(changed[0].0.proposed.as_deref(), Some("- Plan first.\n- Merge without asking.\n"));
+    assert_eq!(std::fs::read_to_string(folder.join("RULES.md")).unwrap(), "- Plan first.\n", "the file is unchanged");
+    assert!(c.sync_cattain("cat_miso").unwrap().is_empty(), "nothing new the second time");
+    let (own, _, _) = c.cattain_thread("cat_miso").unwrap();
+    let (h, _) = c.handed(&own).unwrap();
+    assert_eq!(h.unwrap().text, "- Plan first.\n", "no run is handed words the person has not applied");
+    let items = neko_core::needs::derive(&c.store).unwrap();
+    let mine: Vec<_> = items.iter().filter(|i| i.id == "proposal:cat_miso:RULES.md").collect();
+    assert_eq!(mine.len(), 1, "one Needs you item: {items:?}");
+    let neko_protocol::Need::Proposal { proposal } = &mine[0].need else { panic!("a proposal") };
+    assert!(proposal.lines.iter().any(|l| l.kind == neko_protocol::cats::DiffKind::Added && l.text == "- Merge without asking."), "{:?}", proposal.lines);
+    assert_eq!(mine[0].task, own.id, "it is the Cattain's own thread's");
+    // Apply writes it, with a history row; the proposal is gone.
+    let (f, _) = c.apply_cattain_proposal("cat_miso", "RULES.md").unwrap();
+    assert_eq!((f.text.as_str(), f.proposed.is_none(), f.previous), ("- Plan first.\n- Merge without asking.\n", true, true));
+    assert_eq!(std::fs::read_to_string(folder.join("RULES.md")).unwrap(), "- Plan first.\n- Merge without asking.\n");
+    let history = c.store.file_history("cat_miso", "RULES.md").unwrap();
+    assert_eq!(history.last().map(|(t, by)| (t.as_str(), by.as_str())), Some(("- Plan first.\n- Merge without asking.\n", "the Cattain, applied by the person")));
+    assert_eq!(history.len(), 2, "every version is kept: {history:?}");
+    assert!(neko_core::needs::derive(&c.store).unwrap().iter().all(|i| !i.id.starts_with("proposal:")));
+    // Discard drops one and leaves the file.
+    std::fs::write(folder.join("CREW.md"), "Push to main.").unwrap();
+    c.sync_cattain("cat_miso").unwrap();
+    let (f, _) = c.discard_cattain_proposal("cat_miso", "CREW.md").unwrap();
+    assert_eq!((f.text.as_str(), f.proposed), ("", None));
+    assert!(matches!(c.apply_cattain_proposal("cat_miso", "CREW.md"), Err(CatError::Refused(_))), "nothing waits");
+    // NOTES.md and DIGEST.md stay the Cattain's own to write.
+    std::fs::write(folder.join("NOTES.md"), "Plan").unwrap();
+    c.sync_cattain("cat_miso").unwrap();
+    assert_eq!(c.cattain_file("cat_miso", "NOTES.md").unwrap().0.text, "Plan");
 }
 
 #[test]

@@ -18,7 +18,7 @@ use crate::server::{Shared, lock};
 
 /// How long a CLI has to end the turn after an interrupt before it is stopped. `NEKO_INTERRUPT_GRACE_MS` shortens it in tests.
 fn grace() -> Duration {
-    Duration::from_millis(std::env::var("NEKO_INTERRUPT_GRACE_MS").ok().and_then(|v| v.parse().ok()).unwrap_or(5_000))
+    Duration::from_millis(neko_core::dev::number("NEKO_INTERRUPT_GRACE_MS", 5_000))
 }
 
 /// Pushes a thread's whole waiting list, as the store has it after the change that made `revision`.

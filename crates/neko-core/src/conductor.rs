@@ -420,7 +420,18 @@ impl RunBook {
             return Ok(vec![Out::Answer { request, answer: Answer::Allow }]);
         }
         let always = core.store.always_rules(&self.task)?;
-        let cx = policy::Context { workdir: std::path::Path::new(&self.place.workdir), mode: self.mode, plain: self.place.plain, always: &always, plugins: &self.plugins, read_too: &self.read_too };
+        let home = std::env::var_os("HOME").map(std::path::PathBuf::from);
+        let data = core.data_dir().to_path_buf();
+        let cx = policy::Context {
+            workdir: std::path::Path::new(&self.place.workdir),
+            mode: self.mode,
+            plain: self.place.plain,
+            always: &always,
+            plugins: &self.plugins,
+            read_too: &self.read_too,
+            home: home.as_deref(),
+            data: Some(&data),
+        };
         let ask = match policy::decide(&action, &cx) {
             Verdict::Allow => {
                 if hook && let Some(t) = &tool_use {
@@ -443,6 +454,7 @@ impl RunBook {
             why: ask.why,
             detail: ask.detail,
             destructive: ask.destructive,
+            always: policy::rule_words(&ask.rule),
             state: PermissionState::Pending,
             asked_ms: now,
             answered_ms: None,
@@ -460,8 +472,8 @@ impl RunBook {
         let Some(p) = core.store.get_permission(perm)? else { return Err(AnswerError::NotFound) };
         let state = match d {
             Decision::AllowOnce => PermissionState::Allowed,
-            // A destructive step is never allowed always: it counts once.
-            Decision::AlwaysAllow if p.destructive => PermissionState::Allowed,
+            // A destructive step, or one no rule can cover, is never allowed always: it counts once.
+            Decision::AlwaysAllow if p.destructive || p.always.is_empty() => PermissionState::Allowed,
             Decision::AlwaysAllow => PermissionState::AlwaysAllowed,
             Decision::Deny => PermissionState::Denied,
         };

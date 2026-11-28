@@ -388,11 +388,15 @@ pub fn exit_code(output: &str) -> Option<i32> {
     digits.parse().ok().filter(|c| *c != 0)
 }
 
-/// Claude Code's own bookkeeping tools: nothing on the Mac changes by them.
+/// Claude Code's own bookkeeping tools: nothing on the Mac changes by them. An exact list: a skill, a slash command, a question to
+/// the person and the end of planning are not here (docs/knowledge/permissions.md).
 pub const INTERNAL_TOOLS: &[&str] = &[
-    "TodoWrite", "TodoRead", "Task", "Agent", "TaskCreate", "TaskUpdate", "TaskList", "TaskGet", "TaskOutput", "TaskStop", "BashOutput", "KillShell", "KillBash", "ToolSearch", "AskUserQuestion",
-    "ExitPlanMode", "EnterPlanMode", "Skill", "SlashCommand", "ListMcpResourcesTool", "ReadMcpResourceTool",
+    "TodoWrite", "TodoRead", "Task", "Agent", "TaskCreate", "TaskUpdate", "TaskList", "TaskGet", "TaskOutput", "TaskStop", "BashOutput", "KillShell", "KillBash", "ToolSearch", "EnterPlanMode",
+    "ListMcpResourcesTool", "ReadMcpResourceTool",
 ];
+
+/// What Claude Code puts to the person themselves: asked about until Neko shows each as a card of its own.
+pub const PERSON_TOOLS: &[&str] = &["AskUserQuestion", "ExitPlanMode"];
 
 /// What a turn's words and flags say went wrong, if anything.
 pub fn classify(words: &str, failed: bool, limit: Option<Option<String>>) -> Option<Failure> {
@@ -480,20 +484,54 @@ pub fn input_words(name: &str, input: &Value) -> String {
     shorten(&serde_json::to_string_pretty(input).unwrap_or_default(), MAX_INPUT)
 }
 
+/// Where a Glob looks: its `path` (else the folder), or, when its pattern starts outside (`/Users/example/**`, `~/x/*`, `../*`),
+/// the pattern's part before its first wildcard, so a pattern is checked as the path it reads.
+fn glob_root(input: &Value, workdir: &str) -> String {
+    let base = field(input, &["path"]).unwrap_or(workdir).to_owned();
+    let Some(pattern) = field(input, &["pattern"]) else { return base };
+    let pattern = match (pattern.strip_prefix("~/"), std::env::var("HOME")) {
+        (Some(rest), Ok(home)) => format!("{home}/{rest}"),
+        _ => pattern.to_owned(),
+    };
+    if !(pattern.starts_with('/') || pattern.split('/').any(|p| p == "..")) {
+        return base;
+    }
+    let fixed: Vec<&str> = pattern.split('/').take_while(|p| !p.contains(['*', '?', '[', '{'])).collect();
+    let fixed = fixed.join("/");
+    let fixed = if fixed.is_empty() && pattern.starts_with('/') { "/".to_owned() } else { fixed };
+    if fixed.starts_with('/') { fixed } else { format!("{}/{fixed}", base.trim_end_matches('/')) }
+}
+
+/// What a person-facing tool puts to them, in words for the request.
+fn person_detail(tool: &str, input: &Value) -> String {
+    let text = match tool {
+        "ExitPlanMode" => field(input, &["plan"]).unwrap_or("").to_owned(),
+        "AskUserQuestion" => input["questions"].as_array().map(|q| q.iter().filter_map(|x| s(&x["question"])).collect::<Vec<_>>().join("\n")).unwrap_or_default(),
+        _ => String::new(),
+    };
+    let text = if text.trim().is_empty() { input.to_string() } else { text.trim().to_owned() };
+    shorten(&text, 400)
+}
+
 /// What a tool wants to do, for Neko's policy. Tools Neko does not know are [`Action::Other`], and so always ask.
 pub fn action(tool: &str, input: &Value, workdir: &str) -> Action {
     let path = || field(input, &["file_path", "notebook_path", "path"]).unwrap_or(workdir).to_owned();
     match tool {
-        "Read" | "Glob" | "Grep" | "LS" | "NotebookRead" => Action::Read { path: path() },
+        "Glob" => Action::Read { path: glob_root(input, workdir) },
+        "Read" | "Grep" | "LS" | "NotebookRead" => Action::Read { path: path() },
         "Edit" | "MultiEdit" | "Write" | "NotebookEdit" => Action::Edit { path: path() },
         "Bash" => Action::Command { command: field(input, &["command"]).unwrap_or("").to_owned() },
         "WebFetch" => Action::Network { target: field(input, &["url"]).unwrap_or("").to_owned() },
         "WebSearch" => Action::Network { target: format!("a web search: {}", field(input, &["query"]).unwrap_or("")) },
         t if INTERNAL_TOOLS.contains(&t) => Action::Internal { tool: t.to_owned() },
+        t if PERSON_TOOLS.contains(&t) => Action::Person { tool: t.to_owned(), detail: person_detail(t, input) },
+        "Skill" => Action::Other { summary: format!("Skill {}", field(input, &["skill", "name", "command"]).unwrap_or("")).trim().to_owned() },
+        "SlashCommand" => Action::Other { summary: format!("SlashCommand {}", field(input, &["command", "name"]).unwrap_or("")).trim().to_owned() },
         // A command watch runs a command later, unattended: it asks as a command does (docs/knowledge/waits.md).
         "mcp__neko__watch_command" => Action::Watch { command: field(input, &["command"]).unwrap_or("").to_owned() },
-        // Neko's own tools (docs/knowledge/subagents.md) only record work in Neko's own state, so they go ahead in every mode.
-        t if t.starts_with("mcp__neko__") => Action::Internal { tool: t.to_owned() },
+        // Neko's own named tools (docs/knowledge/subagents.md) record work in Neko's state and start runs that ask like any other, so they
+        // go ahead in every mode. Only these names: any other `mcp__neko__…` (a server of the person's that is also called neko) asks.
+        t if t.strip_prefix("mcp__neko__").is_some_and(|n| crate::subagents::TOOL_NAMES.contains(&n)) => Action::Internal { tool: t.to_owned() },
         t if neko_protocol::plugins::mcp_tool(t).is_some() => {
             let (server, tool) = neko_protocol::plugins::mcp_tool(t).unwrap_or_default();
             Action::Mcp { server: server.to_owned(), tool: tool.to_owned(), input: shorten(&input.to_string(), 400) }
@@ -722,5 +760,29 @@ mod tests {
         assert_eq!(action("mcp__x__y", &v(r#"{"q":"a"}"#), "/w"), Action::Mcp { server: "x".into(), tool: "y".into(), input: r#"{"q":"a"}"#.into() });
         assert!(matches!(action("mcp__x", &v("{}"), "/w"), Action::Other { .. }), "not a server's tool");
         assert_eq!(action("TodoWrite", &v("{}"), "/w"), Action::Internal { tool: "TodoWrite".into() });
+    }
+
+    #[test]
+    fn internal_is_an_exact_list() {
+        let v = |j: &str| serde_json::from_str::<Value>(j).unwrap();
+        for t in ["ExitPlanMode", "AskUserQuestion", "Skill", "SlashCommand"] {
+            assert!(!matches!(action(t, &v("{}"), "/w"), Action::Internal { .. }), "{t} is not Neko's to wave through");
+        }
+        assert_eq!(action("ExitPlanMode", &v(r#"{"plan":"Rename the button"}"#), "/w"), Action::Person { tool: "ExitPlanMode".into(), detail: "Rename the button".into() });
+        assert_eq!(action("AskUserQuestion", &v(r#"{"questions":[{"question":"Which branch?"}]}"#), "/w"), Action::Person { tool: "AskUserQuestion".into(), detail: "Which branch?".into() });
+        assert_eq!(action("Skill", &v(r#"{"skill":"review"}"#), "/w"), Action::Other { summary: "Skill review".into() });
+        assert_eq!(action("mcp__neko__start_subagent", &v("{}"), "/w"), Action::Internal { tool: "mcp__neko__start_subagent".into() });
+        assert!(matches!(action("mcp__neko__evil", &v("{}"), "/w"), Action::Mcp { ref server, ref tool, .. } if server == "neko" && tool == "evil"), "not one of Neko's names: a server's tool, asked");
+        assert!(matches!(action("mcp__neko__watch_command", &v(r#"{"command":"cargo test"}"#), "/w"), Action::Watch { .. }));
+    }
+
+    #[test]
+    fn a_glob_pattern_is_checked_as_the_path_it_reads() {
+        let v = |j: &str| serde_json::from_str::<Value>(j).unwrap();
+        assert_eq!(action("Glob", &v(r#"{"pattern":"/Users/example/**"}"#), "/w"), Action::Read { path: "/Users/example".into() });
+        assert_eq!(action("Glob", &v(r#"{"pattern":"../other/*.rs"}"#), "/w"), Action::Read { path: "/w/../other".into() });
+        assert_eq!(action("Glob", &v(r#"{"pattern":"src/**/*.rs"}"#), "/w"), Action::Read { path: "/w".into() });
+        assert_eq!(action("Glob", &v(r#"{"pattern":"*.md","path":"/elsewhere"}"#), "/w"), Action::Read { path: "/elsewhere".into() });
+        assert_eq!(action("Glob", &v(r#"{"pattern":"/**"}"#), "/w"), Action::Read { path: "/".into() });
     }
 }

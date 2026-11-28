@@ -159,6 +159,15 @@ impl Core {
             Some(p) => Some(self.project_named(p).map_err(|e| e.to_string().replace("make the Cattain with none", "use your own project"))?),
             None => c.workspace.clone().filter(|w| self.store.get_workspace(w).ok().flatten().is_some_and(|w| w.is_active())),
         };
+        // Its own project, and the ones the person listed on its Profile ("May start work in"): never another (permissions.md).
+        if let Some(w) = workspace.as_deref().filter(|w| c.workspace.as_deref() != Some(*w) && !c.may_start_in.iter().any(|m| m == *w)) {
+            let name = self.store.get_workspace(w).ok().flatten().map_or_else(|| w.to_owned(), |w| w.name);
+            let own = c.workspace.as_deref().and_then(|o| self.store.get_workspace(o).ok().flatten()).map_or_else(|| "you have no project of your own".to_owned(), |o| format!("yours is {}", o.name));
+            return Err(format!(
+                "You may not start work in {name}: {own}. Nothing was started. Ask the person (with mcp__neko__ask_person, or under Needs you in DIGEST.md); they can add {name} under \"May start work in\" on {}'s Profile.",
+                c.name
+            ));
+        }
         let (id, w, _, now) = self.plan_task(ask.brief, workspace.as_deref(), Some(&c.id)).map_err(|e| e.to_string())?;
         let mut task = Task::blank(id, &w.id, ask.brief, &title, now, Some(&c.id));
         task.folder = w.folder.clone();

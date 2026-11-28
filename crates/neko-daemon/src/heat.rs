@@ -60,7 +60,7 @@ pub fn level() -> Heat {
 
 /// How long to wait before looking again while something is held back (tests shorten it).
 pub fn recheck() -> Duration {
-    Duration::from_millis(std::env::var("NEKO_HEAT_RECHECK_MS").ok().and_then(|v| v.parse().ok()).unwrap_or(30_000))
+    Duration::from_millis(neko_core::dev::number("NEKO_HEAT_RECHECK_MS", 30_000))
 }
 
 fn read(program: &str, args: &[&str]) -> Option<String> {

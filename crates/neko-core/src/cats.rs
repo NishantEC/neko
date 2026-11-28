@@ -17,7 +17,7 @@ use crate::records::log_event;
 use crate::store::{Store, StoreError};
 use crate::Core;
 
-const CAT_COLUMNS: &str = "id, name, face, purpose, workspace_id, created_ms, retired_ms, thread_id, model, access, made_in";
+const CAT_COLUMNS: &str = "id, name, face, purpose, workspace_id, created_ms, retired_ms, thread_id, model, access, made_in, away, may_start_in";
 
 /// Active cats first, oldest first; then the retired ones.
 const CAT_ORDER: &str = "ORDER BY (retired_ms IS NOT NULL), created_ms, id";
@@ -35,6 +35,8 @@ fn cat_of(r: &rusqlite::Row<'_>) -> rusqlite::Result<Cat> {
         model: r.get(8)?,
         access: r.get::<_, Option<String>>(9)?.and_then(|a| crate::store::status_of::<PermissionMode>(&a).ok()),
         made_in: r.get::<_, Option<String>>(10)?.map(TaskId),
+        away: r.get::<_, Option<String>>(11)?.and_then(|a| crate::store::status_of::<PermissionMode>(&a).ok()),
+        may_start_in: serde_json::from_str(&r.get::<_, String>(12)?).unwrap_or_default(),
     })
 }
 
@@ -189,8 +191,23 @@ impl Store {
     pub fn insert_cat(&mut self, c: &Cat, now_ms: i64) -> Result<u64, StoreError> {
         let tx = self.conn.transaction()?;
         tx.execute(
-            &format!("INSERT INTO cats ({CAT_COLUMNS}, name_key) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12)"),
-            params![c.id, c.name, c.face, c.purpose, c.workspace, c.created_ms, c.retired_ms, c.thread.as_ref().map(|t| &t.0), c.model, c.access.map(crate::store::status_name), c.made_in.as_ref().map(|t| &t.0), name_key(&c.name)],
+            &format!("INSERT INTO cats ({CAT_COLUMNS}, name_key) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14)"),
+            params![
+                c.id,
+                c.name,
+                c.face,
+                c.purpose,
+                c.workspace,
+                c.created_ms,
+                c.retired_ms,
+                c.thread.as_ref().map(|t| &t.0),
+                c.model,
+                c.access.map(crate::store::status_name),
+                c.made_in.as_ref().map(|t| &t.0),
+                c.away.map(crate::store::status_name),
+                serde_json::to_string(&c.may_start_in).unwrap_or_else(|_| "[]".into()),
+                name_key(&c.name)
+            ],
         )?;
         crate::cattains::insert_files(&tx, [c.id.as_str()])?;
         let seq = match &c.made_in {
@@ -206,8 +223,21 @@ impl Store {
     pub fn write_cat(&mut self, c: &Cat, kind: &str, now_ms: i64) -> Result<(Cat, u64), StoreError> {
         let tx = self.conn.transaction()?;
         tx.execute(
-            "UPDATE cats SET name = ?2, name_key = ?3, face = ?4, purpose = ?5, workspace_id = ?6, retired_ms = ?7, thread_id = ?8, model = ?9, access = ?10 WHERE id = ?1",
-            params![c.id, c.name, name_key(&c.name), c.face, c.purpose, c.workspace, c.retired_ms, c.thread.as_ref().map(|t| &t.0), c.model, c.access.map(crate::store::status_name)],
+            "UPDATE cats SET name = ?2, name_key = ?3, face = ?4, purpose = ?5, workspace_id = ?6, retired_ms = ?7, thread_id = ?8, model = ?9, access = ?10, away = ?11, may_start_in = ?12 WHERE id = ?1",
+            params![
+                c.id,
+                c.name,
+                name_key(&c.name),
+                c.face,
+                c.purpose,
+                c.workspace,
+                c.retired_ms,
+                c.thread.as_ref().map(|t| &t.0),
+                c.model,
+                c.access.map(crate::store::status_name),
+                c.away.map(crate::store::status_name),
+                serde_json::to_string(&c.may_start_in).unwrap_or_else(|_| "[]".into())
+            ],
         )?;
         if let Some(t) = &c.thread {
             tx.execute("UPDATE tasks SET title = ?2 WHERE id = ?1 AND title != ?2", params![t.0, c.name])?;
@@ -281,7 +311,7 @@ impl Core {
         let purpose = clean_purpose(purpose.unwrap_or(""))?;
         let workspace = self.check_workspace(workspace)?;
         let now = self.now();
-        let cat = Cat { id: self.new_id("cat"), name, face, purpose, workspace, thread: None, model: None, access: None, created_ms: now, retired_ms: None, made_in };
+        let cat = Cat { id: self.new_id("cat"), name, face, purpose, workspace, thread: None, model: None, access: None, created_ms: now, retired_ms: None, made_in, away: None, may_start_in: Vec::new() };
         let rev = self.store.insert_cat(&cat, now)?;
         self.sync_cattain(&cat.id)?;
         Ok((cat, rev))
@@ -333,6 +363,28 @@ impl Core {
         let mut cat = self.cat(id)?;
         cat.access = access;
         self.write(&cat, "cat_access")
+    }
+
+    /// The mode for runs Neko starts by itself for it (None: "Ask before risky steps"), from their next run.
+    pub fn set_cat_away(&mut self, id: &str, away: Option<PermissionMode>) -> Result<(Cat, u64), CatError> {
+        let mut cat = self.cat(id)?;
+        cat.away = away;
+        self.write(&cat, "cat_away")
+    }
+
+    /// The projects besides its own it may start crew threads in ("May start work in"): each one there and not removed, once.
+    pub fn set_cat_projects(&mut self, id: &str, projects: &[String]) -> Result<(Cat, u64), CatError> {
+        let mut cat = self.cat(id)?;
+        let mut list = Vec::new();
+        for p in projects {
+            if let Some(w) = self.check_workspace(Some(p))?
+                && !list.contains(&w)
+            {
+                list.push(w);
+            }
+        }
+        cat.may_start_in = list;
+        self.write(&cat, "cat_projects")
     }
 
     /// Retires a cat: it takes no new crew. Its threads stay readable. The last active cat cannot be retired.

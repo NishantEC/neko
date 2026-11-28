@@ -57,11 +57,11 @@ impl Hub {
 }
 
 fn batch() -> Duration {
-    Duration::from_millis(std::env::var("NEKO_WAKE_BATCH_MS").ok().and_then(|v| v.parse().ok()).unwrap_or(rules::BATCH_MS))
+    Duration::from_millis(neko_core::dev::number("NEKO_WAKE_BATCH_MS", rules::BATCH_MS))
 }
 
 pub(crate) fn max_runs() -> usize {
-    std::env::var("NEKO_MAX_RUNS").ok().and_then(|v| v.parse().ok()).unwrap_or(rules::MAX_RUNS)
+    neko_core::dev::number("NEKO_MAX_RUNS", rules::MAX_RUNS)
 }
 
 /// Something happened that may let a subagent start or a thread wake.

@@ -90,6 +90,20 @@ pub fn change(shared: &Shared, cat: &str, name: &str, text: Option<&str>) -> Rep
     }
 }
 
+/// `apply_cattain_proposal` (`apply`) and `discard_cattain_proposal`: the file as it is now, to the asker and to every screen (Needs you
+/// follows the file's change).
+pub fn proposal(shared: &Shared, cat: &str, name: &str, apply: bool) -> Reply {
+    let core = &mut *lock(&shared.core);
+    let done = if apply { core.apply_cattain_proposal(cat, name) } else { core.discard_cattain_proposal(cat, name) };
+    match done {
+        Ok((file, revision)) => {
+            shared.broadcast(&ServerMessage::Event { revision, change: Change::CattainFileChanged { file: file.clone() } });
+            Reply::CattainFile { file }
+        }
+        Err(e) => refused(e),
+    }
+}
+
 // ---- Making one by asking (version 22) ----------------------------------------------------------------------------------------
 
 fn answer(text: impl Into<String>, error: bool) -> serde_json::Value {

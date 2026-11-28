@@ -70,7 +70,11 @@ pub use waits::{EventKind, Wait, WaitKind};
 /// `standing` (it posts into its Cattain's own thread).
 /// 26: runs that live (`Settings.mac_may_sleep`: unless it is on, the Mac stays awake while runs work; `Settings.resume_after_restart`:
 /// threads a restart interrupted continue by themselves).
-pub const PROTOCOL_VERSION: u32 = 26;
+/// 27: the permission gate (a request says what "Always allow" covers, `always`, empty when it is never offered; a Cattain has the
+/// mode for runs Neko starts by itself, `away`, and the projects besides its own it may start crew threads in, `may_start_in`, set
+/// with `set_cat_away` and `set_cat_projects`; a Cattain's edit of its RULES.md or CREW.md is a proposal, `proposed` on the file and a
+/// `proposal` in Needs you, applied or discarded with `apply_cattain_proposal` and `discard_cattain_proposal`).
+pub const PROTOCOL_VERSION: u32 = 27;
 
 /// The WebSocket path, versioned with the contract.
 pub const WS_PATH: &str = "/v1/ws";
@@ -702,13 +706,16 @@ pub enum Need {
     /// A plugin waits for the person to approve exactly what it will run (or, when it changed, to approve it again). It belongs to no
     /// task: the item's `task`, `workspace`, `cat` and `cat_name` are empty and its `title` is the plugin's name.
     Plugin { ask: PluginAsk },
+    /// A Cattain wrote its RULES.md or CREW.md (version 27): the change waits as a proposal until the person applies or discards it.
+    /// The item's `task` is the Cattain's own thread, `title` its name.
+    Proposal { proposal: cats::Proposal },
 }
 
 /// One thing waiting for the person, derived by the daemon from what it stores (permissions, runs, notices). The list is oldest
 /// first, grouped by workspace.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct NeedsItem {
-    /// Stable while it waits: `perm:<id>`, `question:<run id>`, `failure:<part id>`, `plugin:<id>`.
+    /// Stable while it waits: `perm:<id>`, `question:<run id>`, `failure:<part id>`, `plugin:<id>`, `proposal:<cat>:<file>`.
     pub id: String,
     pub task: TaskId,
     pub workspace: String,
@@ -780,6 +787,10 @@ pub struct Permission {
     pub detail: String,
     /// Deletes or overwrites: no default answer, no "always".
     pub destructive: bool,
+    /// What "Always allow" would let go ahead for the rest of the thread, in words ("cargo and git commands", version 27). Empty:
+    /// it is never offered (a destructive step, a protected path, a command line Neko cannot see all of).
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub always: String,
     pub state: PermissionState,
     pub asked_ms: i64,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -981,6 +992,20 @@ pub enum Request {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         access: Option<PermissionMode>,
     },
+    /// The mode for runs Neko starts by itself for a Cattain (version 27): its rounds, crew threads, wakes and kittens. None: "Ask
+    /// before risky steps" (Full access when Settings say Full access). Never wider than the Cattain's own access. Answers `cat`.
+    SetCatAway {
+        cat: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        away: Option<PermissionMode>,
+    },
+    /// The projects (workspace ids) besides its own a Cattain may start crew threads in (version 27). Answers `cat`.
+    SetCatProjects { cat: String, projects: Vec<String> },
+    /// Writes the Cattain's proposed RULES.md or CREW.md (version 27): it becomes the file, and what was there its previous version.
+    /// Answers `cattain_file`.
+    ApplyCattainProposal { cat: String, name: String },
+    /// Drops the Cattain's proposed RULES.md or CREW.md (version 27); the file stays as it is. Answers `cattain_file`.
+    DiscardCattainProposal { cat: String, name: String },
     /// A Cattain's own thread (version 21), made the first time it is asked for: answers `task`. Every screen hears `task_created` and
     /// `cat_updated` when it was made now.
     OpenCattain { cat: String },

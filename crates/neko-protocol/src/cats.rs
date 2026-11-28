@@ -81,6 +81,13 @@ pub struct Cat {
     /// The thread whose agent made it with Neko's `make_cattain` (version 22). None: made by hand, or a starter.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub made_in: Option<crate::TaskId>,
+    /// The mode for runs Neko starts by itself for it (version 27): its rounds, the crew threads its agent starts, wakes and kittens.
+    /// None: "Ask before risky steps", or Full access when Settings say Full access ([`away_mode`]).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub away: Option<crate::PermissionMode>,
+    /// The projects (workspace ids) besides its own it may start crew threads in (version 27): "May start work in" on its Profile.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub may_start_in: Vec<String>,
 }
 
 impl Cat {
@@ -114,6 +121,84 @@ pub struct CattainFile {
     /// The person may save it ([`editable`]).
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub editable: bool,
+    /// What the Cattain wrote that waits for the person (version 27): RULES.md and CREW.md change only when the person applies it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub proposed: Option<String>,
+}
+
+/// A Cattain's edit of its RULES.md or CREW.md, waiting for the person (version 27).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Proposal {
+    pub cat: String,
+    /// RULES.md or CREW.md.
+    pub file: String,
+    /// The file as it is, and as the Cattain wrote it.
+    pub current: String,
+    pub proposed: String,
+    /// The change, line by line.
+    pub lines: Vec<DiffLine>,
+    pub since_ms: i64,
+}
+
+/// One line of a proposal's change.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct DiffLine {
+    pub kind: DiffKind,
+    pub text: String,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum DiffKind {
+    Same,
+    Added,
+    Removed,
+}
+
+/// The change from `a` to `b`, line by line (the longest common run of lines kept; at most 400 lines each way are compared, the rest
+/// shown as removed and added).
+pub fn line_diff(a: &str, b: &str) -> Vec<DiffLine> {
+    let x: Vec<&str> = a.lines().collect();
+    let y: Vec<&str> = b.lines().collect();
+    let (n, m) = (x.len().min(400), y.len().min(400));
+    // lcs[i][j]: the longest common run of x[i..n] and y[j..m].
+    let mut lcs = vec![vec![0u16; m + 1]; n + 1];
+    for i in (0..n).rev() {
+        for j in (0..m).rev() {
+            lcs[i][j] = if x[i] == y[j] { lcs[i + 1][j + 1] + 1 } else { lcs[i + 1][j].max(lcs[i][j + 1]) };
+        }
+    }
+    let line = |kind, t: &str| DiffLine { kind, text: t.to_owned() };
+    let (mut i, mut j, mut out) = (0, 0, Vec::new());
+    while i < n && j < m {
+        if x[i] == y[j] {
+            out.push(line(DiffKind::Same, x[i]));
+            i += 1;
+            j += 1;
+        } else if lcs[i + 1][j] >= lcs[i][j + 1] {
+            out.push(line(DiffKind::Removed, x[i]));
+            i += 1;
+        } else {
+            out.push(line(DiffKind::Added, y[j]));
+            j += 1;
+        }
+    }
+    out.extend(x[i..].iter().map(|t| line(DiffKind::Removed, t)));
+    out.extend(y[j..].iter().map(|t| line(DiffKind::Added, t)));
+    out
+}
+
+/// The mode a run Neko starts by itself for this Cattain runs in (version 27): its own `away`, else "Ask before risky steps" (Full
+/// access when Settings say Full access), never wider than `cap`, the mode the same thread runs in when the person writes to it.
+pub fn away_mode(settings: crate::PermissionMode, away: Option<crate::PermissionMode>, cap: crate::PermissionMode) -> crate::PermissionMode {
+    use crate::PermissionMode::{Ask, Follow, Full};
+    let rank = |m: crate::PermissionMode| match m {
+        Ask => 0,
+        Follow => 1,
+        Full => 2,
+    };
+    let base = away.unwrap_or(if settings == Full { Full } else { Ask });
+    if rank(base) <= rank(cap) { base } else { cap }
 }
 
 /// The version of a block's words (a Cattain's RULES.md, a crew's CREW.md): FNV-1a (64 bits) of their bytes, as 16 hex digits. It

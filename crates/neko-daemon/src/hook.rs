@@ -32,7 +32,7 @@ pub fn decision(answer: Answer, why: &str) -> String {
 
 /// How long the daemon keeps a hook's request open: a day less a minute (Claude Code waits a day), or `NEKO_HOOK_EXPIRE_MS`.
 fn expiry() -> Duration {
-    Duration::from_millis(std::env::var("NEKO_HOOK_EXPIRE_MS").ok().and_then(|v| v.parse().ok()).unwrap_or(86_340_000))
+    Duration::from_millis(neko_core::dev::number("NEKO_HOOK_EXPIRE_MS", 86_340_000))
 }
 
 /// Whether the helper has hung up (Claude Code ended it).

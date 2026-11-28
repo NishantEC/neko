@@ -48,13 +48,39 @@ fn a_crew_thread_carries_the_brief_the_title_and_who_started_it_in_the_cattains_
     assert_eq!(c.store.get_task(&t.id).unwrap().unwrap().started_by.as_deref(), Some("cat_miso"));
     assert_eq!(c.store.queued_crew().unwrap().iter().map(|x| x.id.clone()).collect::<Vec<_>>(), [t.id.clone()]);
     assert_eq!(c.store.crew_of("cat_miso").unwrap().len(), 1);
-    // A project named by its folder's last part; an unknown one is refused with the projects there are; No project for a Cattain with none.
+    // A project named by its folder's last part (one mochi may start work in); an unknown one is refused with the projects there are; No
+    // project for a Cattain with none.
+    c.set_cat_projects("cat_mochi", std::slice::from_ref(&w.id)).unwrap();
     let (named, _) = c.create_crew_thread("cat_mochi", &CrewAsk { project: Some("acme-web"), in_folder: true, ..ask("Docs", "Tidy the docs.") }).unwrap();
     assert_eq!((named.workspace.as_str(), named.in_folder), (w.id.as_str(), true));
     let e = c.create_crew_thread("cat_mochi", &CrewAsk { project: Some("acme-ios"), ..ask("X", "Y") }).unwrap_err();
     assert!(e.contains("no project called acme-ios") && e.contains("acme-web") && e.contains("use your own project"), "{e}");
     let (none, _) = c.create_crew_thread("cat_tofu", &ask("X", "Y")).unwrap();
     assert_eq!(none.workspace, neko_core::DEFAULT_WORKSPACE);
+}
+
+#[test]
+fn a_cattain_starts_crew_threads_only_in_its_own_project_and_the_ones_on_its_profile() {
+    let d = dir();
+    let mut c = open(&d);
+    std::fs::create_dir_all(d.0.join("acme-api")).unwrap();
+    let api = c.add_workspace(&d.0.join("acme-api").to_string_lossy()).unwrap().workspace;
+    let web = c.add_workspace(&d.0.join("acme-web").to_string_lossy()).unwrap().workspace;
+    c.set_cat_workspace("cat_miso", Some(&api.id)).unwrap();
+    let before = c.store.crew_of("cat_miso").unwrap().len();
+    let e = c.create_crew_thread("cat_miso", &CrewAsk { project: Some("acme-web"), ..ask("Fix the header", "Fix it.") }).unwrap_err();
+    assert!(e.contains("You may not start work in acme-web") && e.contains("yours is acme-api") && e.contains("Ask the person") && e.contains("May start work in"), "{e}");
+    assert_eq!(c.store.crew_of("cat_miso").unwrap().len(), before, "no thread was made");
+    // Its own project, by name or left out, is fine; so is No project (a scratch folder).
+    assert_eq!(c.create_crew_thread("cat_miso", &CrewAsk { project: Some("acme-api"), ..ask("A", "B") }).unwrap().0.workspace, api.id);
+    assert_eq!(c.create_crew_thread("cat_miso", &ask("A", "B")).unwrap().0.workspace, api.id);
+    // Once the person lists acme-web on its Profile, the same call makes a crew thread there.
+    let (cat, _) = c.set_cat_projects("cat_miso", std::slice::from_ref(&web.id)).unwrap();
+    assert_eq!(cat.may_start_in, [web.id.clone()]);
+    let (t, _) = c.create_crew_thread("cat_miso", &CrewAsk { project: Some("acme-web"), ..ask("Fix the header", "Fix it.") }).unwrap();
+    assert_eq!(t.workspace, web.id);
+    assert_eq!(c.store.get_cat("cat_miso").unwrap().unwrap().may_start_in, [web.id.clone()], "kept");
+    assert!(matches!(c.set_cat_projects("cat_miso", &["ws_gone".to_owned()]), Err(neko_core::CatError::Refused(_))), "a project that is not there");
 }
 
 #[test]
@@ -140,7 +166,7 @@ fn a_version_18_store_opens_with_no_thread_started_by_a_cattain_and_every_wake_a
         s.connection().execute("INSERT INTO wakes (id, task_id, subagent_id, status, summary, files, state, created_ms) VALUES ('wake_old', 'task_old', 'task_old', 'done', 'x', '[]', 'delivered', 1)", []).unwrap();
     }
     let c = open(&d);
-    assert_eq!((c.store.version().unwrap(), SCHEMA_VERSION), (20, 20));
+    assert_eq!((c.store.version().unwrap(), SCHEMA_VERSION), (21, 21));
     assert_eq!(c.store.get_task(&TaskId("task_old".into())).unwrap().unwrap().started_by, None);
     let kind: String = c.store.connection().query_row("SELECT kind FROM wakes WHERE id = 'wake_old'", [], |r| r.get(0)).unwrap();
     assert_eq!(kind, "subagent");

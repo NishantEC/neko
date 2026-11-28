@@ -57,7 +57,7 @@ impl Limits {
     /// The defaults, or `NEKO_UNDO_MAX_FILES` and `NEKO_UNDO_MAX_BYTES` (tests).
     pub fn from_env() -> Limits {
         let d = Limits::default();
-        let n = |k: &str, v: u64| std::env::var(k).ok().and_then(|s| s.parse().ok()).unwrap_or(v);
+        let n = |k: &str, v: u64| crate::dev::number(k, v);
         Limits { files: n("NEKO_UNDO_MAX_FILES", d.files), bytes: n("NEKO_UNDO_MAX_BYTES", d.bytes), time: d.time }
     }
 }

@@ -41,6 +41,7 @@ pub fn what(item: &NeedsItem) -> String {
         Need::Question { question, .. } => question.clone(),
         Need::Failure { text, .. } => text.clone(),
         Need::Plugin { ask } => crate::plugins::ask_sentence(ask),
+        Need::Proposal { proposal } => format!("Change its {}", proposal.file),
     }
 }
 
@@ -62,6 +63,8 @@ pub fn default_of(item: &NeedsItem) -> Default {
         Need::Failure { .. } => Default::Open,
         // Approving a plugin is a decision about what runs on this Mac: there is no default answer.
         Need::Plugin { .. } => Default::Nothing,
+        // A Cattain's own rules change only when the person has read the change: no default either.
+        Need::Proposal { .. } => Default::Nothing,
     }
 }
 
@@ -140,6 +143,7 @@ pub(crate) fn item_row(s: &App, t: &Theme, item: &NeedsItem, workspace: &str, po
         Need::Question { kitten, via, .. } => crate::subagents::question_says(kitten.as_deref(), via),
         Need::Failure { .. } => "The agent could not go on".to_owned(),
         Need::Plugin { ask } => if ask.changed { "A plugin changed" } else { "A plugin asks" }.to_owned(),
+        Need::Proposal { .. } => format!("{} asks", item.cat_name),
     };
     let lead = if let Need::Plugin { .. } = &item.need {
         el().key(format!("{key}-mark")).size(LEAD, LEAD).center().child(crate::ui::base::glyph(&crate::ui::icons::PLUG, t.control.icon, crate::plugins_view::tile_ink(t))).a11y_hidden()
@@ -162,15 +166,15 @@ pub(crate) fn item_row(s: &App, t: &Theme, item: &NeedsItem, workspace: &str, po
     };
     let body = col().w_full().gap(t.space.at(2.5));
     // A plugin's card shows what will run in its own block, not as a sentence.
-    let mut body = if matches!(item.need, Need::Plugin { .. }) { body } else { body.child(text(asked.clone()).key(format!("{key}-what")).font(t.ty.base).color(t.ink_muted()).wrap().min_w(0.0).a11y_hidden()) };
+    let mut body = if matches!(item.need, Need::Plugin { .. } | Need::Proposal { .. }) { body } else { body.child(text(asked.clone()).key(format!("{key}-what")).font(t.ty.base).color(t.ink_muted()).wrap().min_w(0.0).a11y_hidden()) };
     let id = item.id.clone();
     let open = {
         let id = id.clone();
         if matches!(item.need, Need::Plugin { .. }) {
             answer(t, format!("{key}-open"), "Open in Settings", ButtonVariant::Ghost, true, move |s: &mut App| s.open_need_in_settings(&id))
         } else {
-            let words = item.subagent.as_deref().map_or_else(|| "Open thread".to_owned(), crate::subagents::name);
-            answer(t, format!("{key}-open"), &if item.subagent.is_some() { format!("Open {words}") } else { words }, ButtonVariant::Ghost, true, move |s: &mut App| s.open_need(&id))
+            let words = if matches!(item.need, Need::Proposal { .. }) { item.cat_name.clone() } else { item.subagent.as_deref().map_or_else(|| "Open thread".to_owned(), crate::subagents::name) };
+            answer(t, format!("{key}-open"), &if item.subagent.is_some() || matches!(item.need, Need::Proposal { .. }) { format!("Open {words}") } else { words }, ButtonVariant::Ghost, true, move |s: &mut App| s.open_need(&id))
         }
     };
     let mut controls = row().key(format!("{key}-answers")).w_full().gap(t.space.at(2.0)).center_y().flex_wrap();
@@ -191,8 +195,10 @@ pub(crate) fn item_row(s: &App, t: &Theme, item: &NeedsItem, workspace: &str, po
             controls = controls.child(answer(t, format!("{key}-allow"), "Allow once", if destructive { ButtonVariant::Destructive } else { ButtonVariant::Default }, !destructive, move |s: &mut App| {
                 s.answer_need(&a, Decision::AllowOnce)
             }));
-            if !destructive {
+            // "Always" only where a rule can cover the step; the card says what it covers.
+            if !destructive && !permission.always.is_empty() {
                 controls = controls.child(answer(t, format!("{key}-always"), "Always allow", ButtonVariant::Secondary, true, move |s: &mut App| s.answer_need(&b, Decision::AlwaysAllow)));
+                body = body.child(text(format!("Always allow covers {} in {}, nothing wider.", permission.always, item.title)).key(format!("{key}-scope")).font(t.ty.sm).color(t.ink_faint()).wrap().min_w(0.0));
             }
             controls = controls.child(answer(t, format!("{key}-deny"), "Deny", ButtonVariant::Ghost, !destructive, move |s: &mut App| s.answer_need(&c, Decision::Deny)));
         }
@@ -215,6 +221,14 @@ pub(crate) fn item_row(s: &App, t: &Theme, item: &NeedsItem, workspace: &str, po
             if let Some(c) = command.as_ref().filter(|_| matches!(failure, FailureKind::NotSignedIn | FailureKind::NotInstalled)) {
                 body = body.child(copy_line(t, &format!("{key}-command"), c));
             }
+        }
+        Need::Proposal { proposal } => {
+            body = body.child(text(format!("{} wrote a new {}. It takes effect only when you apply it.", item.cat_name, proposal.file)).key(format!("{key}-what")).font(t.ty.base).color(t.ink_muted()).wrap().min_w(0.0));
+            body = body.child(proposal_diff(t, &key, proposal));
+            let (a, b) = (id.clone(), id.clone());
+            // Applying changes what every run of the Cattain or its crew is handed: Return answers nothing, as on a plugin.
+            controls = controls.child(answer(t, format!("{key}-apply"), "Apply", ButtonVariant::Default, false, move |s: &mut App| s.apply_proposal(&a)));
+            controls = controls.child(answer(t, format!("{key}-discard"), "Discard", ButtonVariant::Secondary, false, move |s: &mut App| s.discard_proposal(&b)));
         }
         Need::Plugin { ask } => {
             body = body.child(crate::plugins_view::ask_details(s, t, &key, ask, true));
@@ -250,6 +264,16 @@ pub(crate) fn item_row(s: &App, t: &Theme, item: &NeedsItem, workspace: &str, po
     paint_state(crate::turn::settling(crate::view::raised(t, r)), &t.mat.row, States::default())
         .child(row().w_full().gap(t.space.at(2.0)).items_start().child(lead).child(main))
         .on_key(move |s: &mut App, ev: &KeyEvent, tx: &mut Tx| row_keys(s, ev, tx, &mine, before.as_deref(), after.as_deref(), default))
+}
+
+/// A proposal's change, as rune-ui's Diff draws a file: the lines kept, removed and added, open.
+pub fn proposal_diff(t: &Theme, key: &str, p: &neko_protocol::cats::Proposal) -> El {
+    use crate::ui::diff::{Diff, FileDiff, Line};
+    use neko_protocol::cats::DiffKind;
+    let lines = p.lines.iter().map(|l| (match l.kind { DiffKind::Same => Line::Context, DiffKind::Added => Line::Added, DiffKind::Removed => Line::Removed }, l.text.clone())).collect();
+    let file = FileDiff { path: p.file.clone(), lines };
+    let (added, removed) = (p.lines.iter().filter(|l| l.kind == DiffKind::Added).count(), p.lines.iter().filter(|l| l.kind == DiffKind::Removed).count());
+    Diff::<App>::new(format!("{key}-diff"), &file, true).stats(added, removed).hide_zero(true).selectable(true).build(t)
 }
 
 /// How long the empty line waits before it fades in: an answered item's exit (seconds).

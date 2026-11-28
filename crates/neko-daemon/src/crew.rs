@@ -331,13 +331,13 @@ pub fn has_live_crew(core: &neko_core::Core, task: &Task) -> bool {
 
 /// How long a Cattain's crew wakes wait for each other: half a minute (`NEKO_CREW_BATCH_MS` shortens it in tests).
 pub fn batch() -> Duration {
-    Duration::from_millis(std::env::var("NEKO_CREW_BATCH_MS").ok().and_then(|v| v.parse().ok()).unwrap_or(rules::BATCH_MS))
+    Duration::from_millis(neko_core::dev::number("NEKO_CREW_BATCH_MS", rules::BATCH_MS))
 }
 
 /// Whether this Cattain was woken by its crew as often as an hour allows (`NEKO_CREW_WAKES_PER_HOUR` changes it in tests). Its news
 /// waits, kept, and the hub looks again in a minute.
 pub fn over_budget(shared: &Shared, task: &TaskId) -> Option<Instant> {
-    let most = std::env::var("NEKO_CREW_WAKES_PER_HOUR").ok().and_then(|v| v.parse().ok()).unwrap_or(rules::WAKES_PER_HOUR);
+    let most = neko_core::dev::number("NEKO_CREW_WAKES_PER_HOUR", rules::WAKES_PER_HOUR);
     let core = lock(&shared.core);
     let since = core.now() - 3_600_000;
     (core.store.crew_wakes_since(task, since).unwrap_or(0) >= most).then(|| Instant::now() + Duration::from_secs(60))

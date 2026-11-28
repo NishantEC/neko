@@ -256,6 +256,7 @@ fn runs_parts_and_permissions_round_trip() {
         why: "Commands can change anything on this Mac.".into(),
         detail: "cargo test".into(),
         destructive: false,
+        always: String::new(),
         state: PermissionState::Pending,
         asked_ms: 3,
         answered_ms: None,
@@ -302,6 +303,7 @@ fn perm() -> Permission {
         why: "Commands can change anything on this Mac.".into(),
         detail: "cargo test".into(),
         destructive: false,
+        always: String::new(),
         state: PermissionState::Pending,
         asked_ms: 3,
         answered_ms: None,
@@ -396,6 +398,8 @@ fn cat() -> Cat {
         created_ms: 1,
         retired_ms: None,
         made_in: None,
+        away: None,
+        may_start_in: Vec::new(),
     }
 }
 
@@ -419,7 +423,7 @@ fn cats_round_trip() {
     pinned(ClientMessage { id: 17, request: Request::GetCattainFile { cat: c(), name: "DIGEST.md".into() } }, r#"{"id":17,"type":"get_cattain_file","cat":"cat_miso","name":"DIGEST.md"}"#);
     pinned(ClientMessage { id: 18, request: Request::SaveCattainFile { cat: c(), name: "CREW.md".into(), text: "Open a PR.\n".into() } }, r#"{"id":18,"type":"save_cattain_file","cat":"cat_miso","name":"CREW.md","text":"Open a PR.\n"}"#);
     pinned(ClientMessage { id: 19, request: Request::RestoreCattainFile { cat: c(), name: "RULES.md".into() } }, r#"{"id":19,"type":"restore_cattain_file","cat":"cat_miso","name":"RULES.md"}"#);
-    let file = CattainFile { cat: c(), name: "RULES.md".into(), text: "- Use British spelling.".into(), cut: false, previous: true, changed_ms: Some(9), path: "/Users/example/neko/cattains/cat_miso/RULES.md".into(), editable: true };
+    let file = CattainFile { cat: c(), name: "RULES.md".into(), text: "- Use British spelling.".into(), cut: false, previous: true, changed_ms: Some(9), path: "/Users/example/neko/cattains/cat_miso/RULES.md".into(), editable: true, proposed: None };
     let fj = r#"{"cat":"cat_miso","name":"RULES.md","text":"- Use British spelling.","previous":true,"changed_ms":9,"path":"/Users/example/neko/cattains/cat_miso/RULES.md","editable":true}"#;
     pinned(Reply::CattainFile { file: file.clone() }, &format!(r#"{{"type":"cattain_file","file":{fj}}}"#));
     pinned(Change::CattainFileChanged { file: CattainFile { name: "DIGEST.md".into(), previous: false, changed_ms: None, editable: false, text: String::new(), path: "/d".into(), ..file } }, r#"{"type":"cattain_file_changed","file":{"cat":"cat_miso","name":"DIGEST.md","text":"","path":"/d"}}"#);
@@ -459,7 +463,7 @@ fn cats_round_trip() {
     assert!(json.ends_with(r#""cat":"cat_miso","rules_hash":"cbf29ce484222325"}"#), "{json}");
     pinned(PartBody::RulesChanged { cat: c(), name: "miso".into(), file: None }, r#"{"kind":"rules_changed","cat":"cat_miso","name":"miso"}"#);
     pinned(PartBody::RulesChanged { cat: c(), name: "miso".into(), file: Some("CREW.md".into()) }, r#"{"kind":"rules_changed","cat":"cat_miso","name":"miso","file":"CREW.md"}"#);
-    assert_eq!(PROTOCOL_VERSION, 26);
+    assert_eq!(PROTOCOL_VERSION, 27);
     // A Cattain's own thread says so; any other thread writes nothing.
     let mut own = task();
     own.cattain = true;
@@ -623,7 +627,7 @@ fn a_cattain_made_by_asking_round_trips() {
     assert!(!old.cattains_by_hand, "agents may make Cattains unless the person said otherwise");
     let pool = neko_protocol::cats::NAME_POOL;
     assert!(pool.len() > neko_protocol::cats::MAX_ACTIVE && !pool.iter().any(|n| neko_protocol::cats::STARTERS.iter().any(|s| s.1 == *n)));
-    assert_eq!(PROTOCOL_VERSION, 26);
+    assert_eq!(PROTOCOL_VERSION, 27);
 }
 
 #[test]
@@ -643,7 +647,7 @@ fn a_crew_round_trips() {
         PartBody::CrewWake { thread: TaskId("task_2".into()), title: "Fix login".into(), status: "asked".into(), summary: "Which?".into(), files: vec![], question: Some("Which?".into()) },
         r#"{"kind":"crew_wake","thread":"task_2","title":"Fix login","status":"asked","summary":"Which?","question":"Which?"}"#,
     );
-    assert_eq!(PROTOCOL_VERSION, 26);
+    assert_eq!(PROTOCOL_VERSION, 27);
 }
 
 #[test]
@@ -668,5 +672,37 @@ fn timers_and_watches_round_trip() {
         r#"{"kind":"event_wake","event":"round","note":"Docs check","detail":"Check the links","from":"round_1"}"#,
     );
     pinned(PartBody::EventWake { event: EventKind::WatchEnded, note: String::new(), detail: String::new(), at_ms: None, from: String::new() }, r#"{"kind":"event_wake","event":"watch_ended"}"#);
-    assert_eq!(PROTOCOL_VERSION, 26);
+    assert_eq!(PROTOCOL_VERSION, 27);
+}
+
+#[test]
+fn the_permission_gate_round_trips() {
+    // Version 27: what "Always allow" covers, a Cattain's mode while the person is away and its projects, and its proposals.
+    let mut p = perm();
+    p.always = "cargo commands".into();
+    let json = serde_json::to_string(&p).unwrap();
+    assert!(json.contains(r#""destructive":false,"always":"cargo commands","state":"pending""#), "{json}");
+    let mut c = cat();
+    c.away = Some(PermissionMode::Follow);
+    c.may_start_in = vec!["ws_2".into()];
+    let json = serde_json::to_string(&c).unwrap();
+    assert!(json.ends_with(r#""away":"follow","may_start_in":["ws_2"]}"#), "{json}");
+    let old: Cat = serde_json::from_str(r#"{"id":"cat_miso","name":"miso","face":"ginger","created_ms":1}"#).unwrap();
+    assert_eq!((old.away, old.may_start_in.len()), (None, 0), "a cat from before version 27 has neither");
+    pinned(ClientMessage { id: 1, request: Request::SetCatAway { cat: "cat_miso".into(), away: Some(PermissionMode::Ask) } }, r#"{"id":1,"type":"set_cat_away","cat":"cat_miso","away":"ask"}"#);
+    pinned(ClientMessage { id: 2, request: Request::SetCatProjects { cat: "cat_miso".into(), projects: vec!["ws_2".into()] } }, r#"{"id":2,"type":"set_cat_projects","cat":"cat_miso","projects":["ws_2"]}"#);
+    pinned(ClientMessage { id: 3, request: Request::ApplyCattainProposal { cat: "cat_miso".into(), name: "RULES.md".into() } }, r#"{"id":3,"type":"apply_cattain_proposal","cat":"cat_miso","name":"RULES.md"}"#);
+    pinned(ClientMessage { id: 4, request: Request::DiscardCattainProposal { cat: "cat_miso".into(), name: "CREW.md".into() } }, r#"{"id":4,"type":"discard_cattain_proposal","cat":"cat_miso","name":"CREW.md"}"#);
+    let lines = neko_protocol::cats::line_diff("a\nb\n", "a\nc\n");
+    let proposal = neko_protocol::cats::Proposal { cat: "cat_miso".into(), file: "RULES.md".into(), current: "a\nb\n".into(), proposed: "a\nc\n".into(), lines, since_ms: 5 };
+    pinned(
+        Need::Proposal { proposal },
+        r#"{"kind":"proposal","proposal":{"cat":"cat_miso","file":"RULES.md","current":"a\nb\n","proposed":"a\nc\n","lines":[{"kind":"same","text":"a"},{"kind":"removed","text":"b"},{"kind":"added","text":"c"}],"since_ms":5}}"#,
+    );
+    use neko_protocol::cats::away_mode;
+    assert_eq!(away_mode(PermissionMode::Follow, None, PermissionMode::Follow), PermissionMode::Ask, "by default a run Neko starts by itself asks before risky steps");
+    assert_eq!(away_mode(PermissionMode::Full, None, PermissionMode::Full), PermissionMode::Full, "Full access in Settings covers runs while the person is away");
+    assert_eq!(away_mode(PermissionMode::Follow, Some(PermissionMode::Follow), PermissionMode::Follow), PermissionMode::Follow);
+    assert_eq!(away_mode(PermissionMode::Follow, Some(PermissionMode::Full), PermissionMode::Follow), PermissionMode::Follow, "never wider than the thread's own");
+    assert_eq!(PROTOCOL_VERSION, 27);
 }

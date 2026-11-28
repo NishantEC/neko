@@ -55,9 +55,10 @@ pub struct Conn {
     shared: Arc<Shared>,
 }
 
-/// The daemon binary: `NEKO_DAEMON_BIN`, else `neko-daemon` beside the app's own executable (inside `Neko.app`, `Contents/MacOS`).
+/// The daemon binary: `NEKO_DAEMON_BIN` in a debug build (tests and the QA rig), else `neko-daemon` beside the app's own executable
+/// (inside `Neko.app`, `Contents/MacOS`). A release build never reads the variable (docs/knowledge/permissions.md, "Test overrides").
 pub fn daemon_binary() -> Option<PathBuf> {
-    if let Some(p) = std::env::var_os("NEKO_DAEMON_BIN").filter(|p| !p.is_empty()) {
+    if let Some(p) = std::env::var_os("NEKO_DAEMON_BIN").filter(|p| cfg!(debug_assertions) && !p.is_empty()) {
         return Some(PathBuf::from(p));
     }
     let beside = std::env::current_exe().ok()?.parent()?.join("neko-daemon");

@@ -394,6 +394,28 @@ const MIGRATIONS: &[Migration] = &[
     ALTER TABLE wakes ADD COLUMN title TEXT;
     ALTER TABLE wakes ADD COLUMN at_ms INTEGER;
     ALTER TABLE rounds ADD COLUMN standing INTEGER NOT NULL DEFAULT 0;"),
+    // 21: the permission gate (docs/knowledge/permissions.md, docs/knowledge/cats.md). A cat's mode for the runs Neko starts by itself
+    // (`away`, none: "Ask before risky steps") and the projects besides its own it may start crew threads in (`may_start_in`, a JSON
+    // list); a Cattain's edit of its RULES.md or CREW.md waits as a proposal (one per file, the newest); and every version of those
+    // files is kept (`cattain_file_history`, who wrote it). No cat has either setting; no proposal waits; the history starts now.
+    Migration::Sql("ALTER TABLE cats ADD COLUMN away TEXT;
+    ALTER TABLE cats ADD COLUMN may_start_in TEXT NOT NULL DEFAULT '[]';
+    CREATE TABLE cattain_proposals (
+        cat_id TEXT NOT NULL,
+        name TEXT NOT NULL,
+        content TEXT NOT NULL,
+        asked_ms INTEGER NOT NULL,
+        PRIMARY KEY (cat_id, name)
+    );
+    CREATE TABLE cattain_file_history (
+        seq INTEGER PRIMARY KEY AUTOINCREMENT,
+        cat_id TEXT NOT NULL,
+        name TEXT NOT NULL,
+        content TEXT NOT NULL,
+        by TEXT NOT NULL,
+        at_ms INTEGER NOT NULL
+    );
+    CREATE INDEX cattain_file_history_by_file ON cattain_file_history(cat_id, name, seq);"),
 ];
 
 /// Migration 9's step: each task's `latest_line` from its newest agent words.

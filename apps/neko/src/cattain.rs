@@ -188,6 +188,44 @@ impl App {
         self.cat_change(Request::SetCatAccess { cat: cat.to_owned(), access });
     }
 
+    /// "Runs while you are away" on the Profile.
+    pub fn set_cat_away(&mut self, cat: &str, away: Option<PermissionMode>) {
+        self.menu_open = None;
+        self.cat_change(Request::SetCatAway { cat: cat.to_owned(), away });
+    }
+
+    /// "May start work in" on the Profile: a project is added to the list, or taken off it.
+    pub fn flip_cat_project(&mut self, cat: &str, workspace: &str) {
+        self.menu_open = None;
+        let Some(mut list) = self.cat(cat).map(|c| c.may_start_in.clone()) else { return };
+        if let Some(at) = list.iter().position(|w| w == workspace) {
+            list.remove(at);
+        } else {
+            list.push(workspace.to_owned());
+        }
+        self.cat_change(Request::SetCatProjects { cat: cat.to_owned(), projects: list });
+    }
+
+    /// Apply on a Cattain's proposed change to its RULES.md or CREW.md (in Needs you).
+    pub fn apply_proposal(&mut self, item: &str) {
+        self.proposal_answer(item, true);
+    }
+
+    /// Discard on a Cattain's proposed change.
+    pub fn discard_proposal(&mut self, item: &str) {
+        self.proposal_answer(item, false);
+    }
+
+    fn proposal_answer(&mut self, item: &str, apply: bool) {
+        let Some((cat, name)) = self.needs.iter().find(|i| i.id == item).and_then(|i| if let neko_protocol::Need::Proposal { proposal } = &i.need { Some((proposal.cat.clone(), proposal.file.clone())) } else { None }) else { return };
+        let r = if apply { Request::ApplyCattainProposal { cat: cat.clone(), name: name.clone() } } else { Request::DiscardCattainProposal { cat: cat.clone(), name: name.clone() } };
+        if apply {
+            self.cattains.drafts.remove(&(cat, name));
+        }
+        self.cattain_request(r);
+        self.answered(item);
+    }
+
     /// New thread, in the Cattain's crew: the screen opens with its crew chip.
     pub fn new_crew_thread(&mut self, cat: &str) {
         self.go_new_thread();

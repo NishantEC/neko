@@ -86,7 +86,7 @@ pub struct ClaudeRuntime {
 pub const STOP_GRACE_ENV: &str = "NEKO_STOP_GRACE_MS";
 
 fn stop_grace_from_env() -> Duration {
-    Duration::from_millis(std::env::var(STOP_GRACE_ENV).ok().and_then(|v| v.parse().ok()).unwrap_or(2_000))
+    Duration::from_millis(crate::dev::number(STOP_GRACE_ENV, 2_000))
 }
 
 /// Names the grace, in milliseconds, a CLI has to exit after the `result` that ended its run (default ten seconds). Tests shorten it.
@@ -94,7 +94,7 @@ pub const END_GRACE_ENV: &str = "NEKO_RUN_END_GRACE_MS";
 
 /// The grace from [`END_GRACE_ENV`], else ten seconds.
 pub fn end_grace_from_env() -> Duration {
-    Duration::from_millis(std::env::var(END_GRACE_ENV).ok().and_then(|v| v.parse().ok()).unwrap_or(10_000))
+    Duration::from_millis(crate::dev::number(END_GRACE_ENV, 10_000))
 }
 
 impl ClaudeRuntime {
@@ -263,11 +263,8 @@ impl Runtime for ClaudeRuntime {
             env.push((HOOK_PORT_ENV.to_owned(), h.port.to_string()));
             env.push((HOOK_SECRET_ENV.to_owned(), h.secret.clone()));
         }
-        // Neko's own MCP server finds the daemon through these, inherited from the CLI that starts it; nothing secret is in argv.
-        if let Some(m) = &spec.mcp {
-            env.push((crate::runtime::MCP_PORT_ENV.to_owned(), m.port.to_string()));
-            env.push((crate::runtime::MCP_SECRET_ENV.to_owned(), m.secret.clone()));
-        }
+        // Neko's own MCP server finds the daemon through its own entry in `mcp_config`, not the CLI's environment: a command the agent
+        // runs, or another server, never inherits it (docs/knowledge/subagents.md).
         let mut args = arguments(spec.resume.as_deref(), spec.mode, hook.map(|h| h.helper.as_path()), spec.instructions.as_deref(), spec.mcp_config.as_deref(), spec.own_mcp);
         for dir in &spec.add_dirs {
             args.push("--add-dir".into());

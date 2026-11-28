@@ -1,7 +1,8 @@
 //! "Needs you" (docs/knowledge/needs-you.md): what waits for the person, derived from what the store holds. Nothing here is stored
 //! of its own, so the list is the same after a restart and every screen sees the same one.
 //!
-//! Four things count, and nothing else (the fourth, a plugin waiting for approval, belongs to no task: docs/knowledge/plugins.md):
+//! These count, and nothing else (a plugin waiting for approval belongs to no task: docs/knowledge/plugins.md; a Cattain's proposed
+//! RULES.md or CREW.md is its own thread's: docs/knowledge/cats.md):
 //!
 //! - a permission request still pending;
 //! - a run that ended with a question (the task is `asked`);
@@ -89,6 +90,26 @@ pub fn derive(store: &Store) -> Result<Vec<NeedsItem>, StoreError> {
         }
         let since_ms = store.plugin_row(&p.id)?.map_or(p.created_ms, |r| r.manifest_ms);
         items.push(NeedsItem { id: format!("plugin:{}", p.id), task: TaskId(String::new()), workspace: String::new(), title: p.name.clone(), cat: String::new(), cat_name: String::new(), since_ms, need: Need::Plugin { ask: crate::plugins::ask_of(&p) }, subagent: None });
+    }
+    // A Cattain's edit of its RULES.md or CREW.md waits for the person, in its own thread's project.
+    let cats: HashMap<String, neko_protocol::cats::Cat> = store.list_cats()?.into_iter().map(|c| (c.id.clone(), c)).collect();
+    for (cat, file, proposed, since_ms) in store.proposals()? {
+        let Some(c) = cats.get(&cat) else { continue };
+        let current = store.cattain_text(&cat, &file)?;
+        let thread = c.thread.clone().and_then(|t| tasks.get(&t).cloned());
+        let workspace = thread.as_ref().map_or_else(|| c.workspace.clone().unwrap_or_else(|| crate::DEFAULT_WORKSPACE.to_owned()), |t| t.workspace.clone());
+        let lines = neko_protocol::cats::line_diff(&current, &proposed);
+        items.push(NeedsItem {
+            id: format!("proposal:{cat}:{file}"),
+            task: thread.map_or_else(|| TaskId(String::new()), |t| t.id),
+            workspace,
+            title: format!("{}'s {file}", c.name),
+            cat: cat.clone(),
+            cat_name: c.name.clone(),
+            since_ms,
+            need: Need::Proposal { proposal: neko_protocol::cats::Proposal { cat, file, current, proposed, lines, since_ms } },
+            subagent: None,
+        });
     }
     Ok(order(items))
 }

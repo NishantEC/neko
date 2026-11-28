@@ -88,6 +88,7 @@ pub fn need_words(item: &NeedsItem) -> String {
         Need::Question { .. } => "a question".to_owned(),
         Need::Failure { .. } => "could not go on".to_owned(),
         Need::Plugin { .. } => "a plugin".to_owned(),
+        Need::Proposal { proposal } => format!("a change to its {}", proposal.file),
     }
 }
 

@@ -205,10 +205,11 @@ fn a_thread_starts_two_subagents_rests_with_no_process_and_is_woken_once_for_bot
     let neko = &cfg["content"]["mcpServers"]["neko"];
     assert_eq!(neko["type"], "stdio");
     assert_eq!(neko["args"], json!(["--mcp"]));
-    assert!(neko.get("env").is_none(), "the secret is in the CLI's environment, not the config: {neko}");
+    // The run's secret is in Neko's own entry, for that server alone; not in the CLI's environment or arguments (gate.rs checks a
+    // command's environment).
+    assert!(neko["env"]["NEKO_MCP_SECRET"].as_str().is_some_and(|s| !s.is_empty()) && neko["env"]["NEKO_MCP_PORT"].as_str().is_some(), "{neko}");
     assert!(neko["command"].as_str().unwrap().ends_with("neko-daemon"));
-    let all = std::fs::read_to_string(&r.record).unwrap();
-    assert!(!all.contains("NEKO_MCP_SECRET"), "no secret in what the CLI was handed");
+    assert!(argvs.iter().flatten().all(|a| !a.contains("NEKO_MCP_SECRET")), "no secret in the command line");
     // Subagents never notify and are not listed as threads: the thread's list entry is the only one without a `subagent`.
     assert_eq!(tasks(&mut c).iter().filter(|t| t.subagent.is_none()).count(), 1);
 }

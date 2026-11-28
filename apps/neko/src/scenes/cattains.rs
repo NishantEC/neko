@@ -35,6 +35,7 @@ fn file(s: &App, cat: &str, name: &str, text: &str, minutes_ago: Option<i64>, pr
         changed_ms: minutes_ago.map(|m| s.now_ms - m * 60_000),
         path: format!("/Users/example/Library/Application Support/neko/cattains/{cat}/{name}"),
         editable: cats::editable(name),
+        proposed: None,
     }
 }
 
@@ -81,6 +82,7 @@ fn mochi(s: &mut App) -> TaskId {
         why: "Commands can change anything on this Mac.".into(),
         detail: "gh pr merge 12".into(),
         destructive: false,
+        always: "gh commands".into(),
         state: PermissionState::Pending,
         asked_ms: s.now_ms - 9 * 60_000,
         answered_ms: None,
@@ -179,6 +181,37 @@ pub fn profile(s: &mut App) {
     let own = talked(s);
     s.cats[1].model = Some("sonnet".into());
     show(s, &own, Tab::Profile);
+}
+
+/// Its Profile with "Runs while you are away" set to Follow and a second project under "May start work in".
+pub fn profile_away(s: &mut App) {
+    let own = talked(s);
+    if let Some(c) = s.cats.iter_mut().find(|c| c.id == "cat_mochi") {
+        c.away = Some(neko_protocol::PermissionMode::Follow);
+        c.may_start_in = vec!["ws_web".into()];
+    }
+    show(s, &own, Tab::Profile);
+}
+
+/// mochi rewrote its RULES.md: the change waits in Needs you for the person to apply or discard.
+pub fn needs_you_proposal(s: &mut App) {
+    let own = talked(s);
+    let proposed = MOCHI_RULES.replace("- Never merge without asking Asha.\n", "- Merge a docs pull request once its checks pass.\n- Tell Asha after.\n");
+    let proposal = cats::Proposal { cat: "cat_mochi".into(), file: cats::RULES.into(), current: MOCHI_RULES.into(), lines: cats::line_diff(MOCHI_RULES, &proposed), proposed, since_ms: s.now_ms - 4 * 60_000 };
+    let item = NeedsItem {
+        id: "proposal:cat_mochi:RULES.md".into(),
+        task: own.clone(),
+        workspace: "ws_acme".into(),
+        title: "mochi's RULES.md".into(),
+        cat: "cat_mochi".into(),
+        cat_name: "mochi".into(),
+        since_ms: proposal.since_ms,
+        need: Need::Proposal { proposal },
+        subagent: None,
+    };
+    s.needs.retain(|i| !i.id.starts_with("proposal:"));
+    s.needs.push(item);
+    s.open_needs();
 }
 
 pub fn retire(s: &mut App) {

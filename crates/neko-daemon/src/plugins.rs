@@ -332,7 +332,7 @@ fn check(shared: &Arc<Shared>, p: &Plugin) -> Result<mcp::Found, String> {
 
 /// How long a check may take: [`plugins::CHECK_SECONDS`]; tests shorten it with `NEKO_PLUGIN_CHECK_MS`.
 fn check_limit() -> Duration {
-    std::env::var("NEKO_PLUGIN_CHECK_MS").ok().and_then(|v| v.parse().ok()).map_or(Duration::from_secs(plugins::CHECK_SECONDS), Duration::from_millis)
+    neko_core::dev::var("NEKO_PLUGIN_CHECK_MS").and_then(|v| v.parse().ok()).map_or(Duration::from_secs(plugins::CHECK_SECONDS), Duration::from_millis)
 }
 
 // ---- Folders -----------------------------------------------------------------------------------------------------------------------
@@ -425,13 +425,15 @@ impl Drop for RunFiles {
 /// The plugins a run of `cat` gets: approved exactly as they are now (a folder's file is read again first), on, set up and open to the
 /// cat. Their servers, with their settings put in (secrets read from the Keychain now and written only here), go into one file made
 /// for this run alone: its folder 0700, the file 0600.
-pub fn for_run(shared: &Arc<Shared>, data_dir: &Path, cat: &str, run: &str, own_server: &Path) -> RunFiles {
+pub fn for_run(shared: &Arc<Shared>, data_dir: &Path, cat: &str, run: &str, own_server: &Path, link: &neko_core::runtime::McpLink) -> RunFiles {
     let mut files = RunFiles { dir: None, config: None, names: Vec::new(), left_out: Vec::new() };
     refresh_all(shared);
     let candidates = lock(&shared.core).plugins_for(cat).unwrap_or_default();
-    // Neko's own server is in every run, first: `neko-daemon --mcp`. It carries nothing secret; the run's secret is in the
-    // environment of the CLI that starts it (docs/knowledge/subagents.md).
-    let mut servers: Vec<(String, Target)> = vec![(neko_core::subagents::SERVER.to_owned(), Target::Stdio(mcp::Launch { program: own_server.to_string_lossy().into_owned(), args: vec!["--mcp".to_owned()], env: BTreeMap::new() }))];
+    // Neko's own server is in every run, first: `neko-daemon --mcp`. The run's port and secret are in its own entry's `env`, so Claude
+    // Code hands them to that server alone: not to the CLI's environment, which every command and every other server inherits
+    // (docs/knowledge/subagents.md).
+    let own_env = BTreeMap::from([(neko_core::runtime::MCP_PORT_ENV.to_owned(), link.port.to_string()), (neko_core::runtime::MCP_SECRET_ENV.to_owned(), link.secret.clone())]);
+    let mut servers: Vec<(String, Target)> = vec![(neko_core::subagents::SERVER.to_owned(), Target::Stdio(mcp::Launch { program: own_server.to_string_lossy().into_owned(), args: vec!["--mcp".to_owned()], env: own_env }))];
     for p in candidates {
         let secrets = match read_secrets(shared, &p) {
             Ok(s) => s,

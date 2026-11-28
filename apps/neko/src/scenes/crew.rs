@@ -20,7 +20,7 @@ const DIGEST_BEFORE: &str = "## Needs you\n\n- Nothing yet.\n\n## New\n\n- Start
 const DIGEST_AFTER: &str = "## Needs you\n\n- **Fix the flaky search test** waits for you to allow `npm test -- --runInBand`.\n- **Merge the login and upload fixes?** Both pass 20 runs in a row. Say so in my thread and I will tell them.\n\n## New\n\n- Login: the test raced the session cookie; it now waits for it. Branch `neko/4f2a`.\n- Upload: a fixed port clashed with another test; it takes a free one now. Branch `neko/7c1e`.\n\n## In progress\n\n- Fix the flaky search test: waiting on you, above.\n";
 
 fn file(s: &App, name: &str, text: &str, minutes_ago: i64) -> CattainFile {
-    CattainFile { cat: "cat_miso".into(), name: name.into(), text: text.into(), cut: false, previous: true, changed_ms: Some(s.now_ms - minutes_ago * 60_000), path: format!("{FOLDER}/{name}"), editable: cats::editable(name) }
+    CattainFile { cat: "cat_miso".into(), name: name.into(), text: text.into(), cut: false, previous: true, proposed: None, changed_ms: Some(s.now_ms - minutes_ago * 60_000), path: format!("{FOLDER}/{name}"), editable: cats::editable(name) }
 }
 
 fn files(s: &mut App, digest: &str, digest_ago: i64) {
@@ -69,6 +69,7 @@ fn crew(s: &mut App, done: usize) -> (TaskId, Vec<TaskId>) {
         why: "Commands can change anything on this Mac.".into(),
         detail: "npm test -- --runInBand tests/search.test.ts".into(),
         destructive: false,
+        always: "npm commands".into(),
         state: PermissionState::Pending,
         asked_ms: s.now_ms - 6 * 60_000,
         answered_ms: None,

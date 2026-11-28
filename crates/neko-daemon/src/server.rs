@@ -221,9 +221,9 @@ pub fn run(dir: &Path, port: u16) -> Result<(), StartError> {
     crate::subagents::recover(&mut core);
     let listener = TcpListener::bind(SocketAddr::from((Ipv4Addr::LOCALHOST, port)))?;
     let port = listener.local_addr()?.port();
-    // The run guard is this binary (`--neko-run-guard`). `NEKO_CLAUDE_BIN` points at another `claude` (tests use the fake).
+    // The run guard is this binary (`--neko-run-guard`). `NEKO_CLAUDE_BIN` points at another `claude` in a debug build (tests use the fake).
     let guard = std::env::current_exe()?;
-    let claude_bin = std::env::var_os("NEKO_CLAUDE_BIN").filter(|b| !b.is_empty()).map(std::path::PathBuf::from);
+    let claude_bin = neko_core::dev::var_os("NEKO_CLAUDE_BIN").map(std::path::PathBuf::from);
     let runtimes: Vec<Arc<dyn Runtime>> = vec![Arc::new(neko_core::claude::ClaudeRuntime::new(claude_bin, guard))];
     let runs = Runs::new(runtimes, dir.to_path_buf());
     let first = neko_core::needs::derive(&core.store).unwrap_or_default();
@@ -622,6 +622,10 @@ fn answer(text: &str, conn: u64, said_hello: &mut bool, shared: &Arc<Shared>) ->
         Request::SetCatWorkspace { cat, workspace } => one_cat(shared, |c| c.set_cat_workspace(&cat, workspace.as_deref())),
         Request::SetCatModel { cat, model } => one_cat(shared, |c| c.set_cat_model(&cat, model.as_deref())),
         Request::SetCatAccess { cat, access } => one_cat(shared, |c| c.set_cat_access(&cat, access)),
+        Request::SetCatAway { cat, away } => one_cat(shared, |c| c.set_cat_away(&cat, away)),
+        Request::SetCatProjects { cat, projects } => one_cat(shared, |c| c.set_cat_projects(&cat, &projects)),
+        Request::ApplyCattainProposal { cat, name } => crate::cattains::proposal(shared, &cat, &name, true),
+        Request::DiscardCattainProposal { cat, name } => crate::cattains::proposal(shared, &cat, &name, false),
         Request::OpenCattain { cat } => crate::cattains::open(shared, &cat),
         Request::GetCattainFile { cat, name } => crate::cattains::get(shared, &cat, &name),
         Request::SaveCattainFile { cat, name, text } => crate::cattains::change(shared, &cat, &name, Some(&text)),

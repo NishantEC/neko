@@ -455,6 +455,19 @@ fn face_picker(t: &Theme, c: &Cat) -> El {
     swatches
 }
 
+/// The narrower of Settings' mode and the Cattain's own: what its crew runs with (the daemon's `crew::crew_mode`).
+fn crew_mode(settings: PermissionMode, own: Option<PermissionMode>) -> PermissionMode {
+    let rank = |m: PermissionMode| match m {
+        PermissionMode::Ask => 0,
+        PermissionMode::Follow => 1,
+        PermissionMode::Full => 2,
+    };
+    match own {
+        Some(c) if rank(c) < rank(settings) => c,
+        _ => settings,
+    }
+}
+
 fn access_words(m: PermissionMode) -> &'static str {
     match m {
         PermissionMode::Follow => "Follow Claude Code's own rules",
@@ -509,7 +522,7 @@ pub fn profile(s: &App, t: &Theme, c: &Cat, layer: &mut Vec<El>) -> El {
         let (a, ws) = (id.clone(), w.id.clone());
         menu = menu.item(DropdownMenuItem::new(w.name.clone()).checked(c.workspace.as_deref() == Some(w.id.as_str())).on_select(move |s: &mut App| s.set_cat_workspace(&a, Some(ws.clone()))));
     }
-    let project = picker(s, t, layer, "cat-workspace-menu", "Project", current.unwrap_or_else(|| "None".to_owned()), menu);
+    let project = picker(s, t, layer, "cat-workspace-menu", "Project", current.clone().unwrap_or_else(|| "None".to_owned()), menu);
     // Model.
     let model_shown = match c.model.as_deref() {
         None => "Default".to_owned(),
@@ -538,6 +551,41 @@ pub fn profile(s: &App, t: &Theme, c: &Cat, layer: &mut Vec<El>) -> El {
         menu = menu.item(DropdownMenuItem::new(access_words(m)).checked(c.access == Some(m)).on_select(move |s: &mut App| s.set_cat_access(&a, Some(m))));
     }
     let access = picker(s, t, layer, "cat-access-menu", "Access", access_shown, menu);
+    // Runs Neko starts by itself while the person is away: its rounds, the crew threads it starts, wakes and kittens.
+    let own_mode = c.access.unwrap_or(setting);
+    let default_away = neko_protocol::cats::away_mode(setting, None, PermissionMode::Full);
+    // The chip says the mode; the menu marks which one is the default.
+    let away_shown = access_words(c.away.unwrap_or(default_away)).to_owned();
+    let mut menu = DropdownMenu::new("cat-away-menu").min_width(280.0).label("Runs while you are away");
+    {
+        let a = id.clone();
+        menu = menu.item(DropdownMenuItem::new(format!("Default ({})", access_words(default_away))).checked(c.away.is_none()).on_select(move |s: &mut App| s.set_cat_away(&a, None))).separator();
+    }
+    for m in [PermissionMode::Ask, PermissionMode::Follow, PermissionMode::Full] {
+        let a = id.clone();
+        menu = menu.item(DropdownMenuItem::new(access_words(m)).checked(c.away == Some(m)).on_select(move |s: &mut App| s.set_cat_away(&a, Some(m))));
+    }
+    let away = picker(s, t, layer, "cat-away-menu", "Runs while you are away", away_shown, menu);
+    let effective = neko_protocol::cats::away_mode(setting, c.away, crew_mode(setting, c.access));
+    // Where its agent may start crew threads: its own project, and the ones listed here.
+    let others: Vec<_> = s.workspaces.iter().filter(|w| w.is_active() && w.folder.is_some() && c.workspace.as_deref() != Some(w.id.as_str())).collect();
+    let listed: Vec<String> = others.iter().filter(|w| c.may_start_in.contains(&w.id)).map(|w| w.name.clone()).collect();
+    let own_name = current.clone();
+    let crew_shown = match (own_name.as_deref(), listed.len()) {
+        (Some(o), 0) => format!("{o} only"),
+        (None, 0) => "No project only".to_owned(),
+        (Some(o), _) => format!("{o}, {}", listed.join(", ")),
+        (None, _) => listed.join(", "),
+    };
+    let mut menu = DropdownMenu::new("cat-projects-menu").min_width(240.0).label("May start work in");
+    if let Some(o) = own_name.as_deref() {
+        menu = menu.item(DropdownMenuItem::new(format!("{o} (its project)")).checked(true).disabled(true)).separator();
+    }
+    for w in &others {
+        let (a, ws) = (id.clone(), w.id.clone());
+        menu = menu.item(DropdownMenuItem::new(w.name.clone()).checked(c.may_start_in.contains(&w.id)).on_select(move |s: &mut App| s.flip_cat_project(&a, &ws)));
+    }
+    let projects = picker(s, t, layer, "cat-projects-menu", "May start work in", crew_shown, menu);
     let facts = col()
         .key("cat-facts")
         .w_full()
@@ -545,7 +593,20 @@ pub fn profile(s: &App, t: &Theme, c: &Cat, layer: &mut Vec<El>) -> El {
         .child(fact_row(t, "cat-project-row", "Project", project))
         .child(fact_row(t, "cat-model-row", "Model", model))
         .child(fact_row(t, "cat-access-row", "Access", access))
-        .child(text(format!("{}'s own thread runs with these. Its crew runs as Settings say.", c.name)).font(t.ty.xs).color(t.ink_faint()).wrap().min_w(0.0).pt(t.space.at(1.0)));
+        .child(text(format!("{}'s own thread runs with these when you write to it. Its crew never has more access than {} ({}).", c.name, c.name, access_words(own_mode))).font(t.ty.xs).color(t.ink_faint()).wrap().min_w(0.0).pt(t.space.at(1.0)))
+        .child(fact_row(t, "cat-away-row", "Away", away))
+        .child(
+            text(format!("Rounds, crew threads, wakes and kittens of {}'s run as {} while you are away.", c.name, access_words(effective)))
+                .key("cat-away-effective")
+                .role("status")
+                .font(t.ty.xs)
+                .color(t.ink_faint())
+                .wrap()
+                .min_w(0.0)
+                .pt(t.space.at(1.0)),
+        )
+        .child(fact_row(t, "cat-projects-row", "Crew in", projects))
+        .child(text(format!("{}'s agent may start crew threads only in these projects.", c.name)).font(t.ty.xs).color(t.ink_faint()).wrap().min_w(0.0).pt(t.space.at(1.0)));
     let end = if c.is_active() {
         let a = id.clone();
         let last = s.active_cats().len() <= 1;
