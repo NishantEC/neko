@@ -338,14 +338,14 @@ fn a_cats_rules_cannot_make_a_step_skip_nekos_check() {
     let plain = create(&mut c, "[fake:hook-shell]", Some("cat_tofu"));
     let ch = events_until(&mut c, "tofu's command to be asked", task_is(&plain.id, TaskStatus::NeedsYou));
     let p = ch.iter().find_map(|c| if let Change::PermissionChanged { permission } = c { Some(permission.clone()) } else { None }).unwrap();
-    assert_eq!(c.request(Request::AnswerPermission { permission: p.id, decision: Decision::Deny }).unwrap(), Reply::Ok);
+    assert_eq!(c.request(Request::AnswerPermission { permission: p.id, decision: Decision::Deny, answers: vec![], note: None }).unwrap(), Reply::Ok);
     events_until(&mut c, "tofu done", task_is(&plain.id, TaskStatus::Done));
     let task = create(&mut c, "[fake:hook-shell]", Some("cat_miso"));
     let ch = events_until(&mut c, "miso's command to be asked all the same", task_is(&task.id, TaskStatus::NeedsYou));
     let p = ch.iter().find_map(|c| if let Change::PermissionChanged { permission } = c { Some(permission.clone()) } else { None }).expect("the hook still asks");
     assert_eq!((p.detail.as_str(), p.state), ("cargo test", PermissionState::Pending));
     assert_eq!(std::fs::read_to_string(&log).unwrap().lines().count(), 2, "the hook ran for both");
-    assert_eq!(c.request(Request::AnswerPermission { permission: p.id, decision: Decision::Deny }).unwrap(), Reply::Ok);
+    assert_eq!(c.request(Request::AnswerPermission { permission: p.id, decision: Decision::Deny, answers: vec![], note: None }).unwrap(), Reply::Ok);
     events_until(&mut c, "miso done", task_is(&task.id, TaskStatus::Done));
     // Both runs got the same flags; the rules are one argument's value and nothing more.
     let runs: Vec<_> = starts(&record).into_iter().filter(|(a, _)| a.iter().any(|x| x == "-p")).collect();

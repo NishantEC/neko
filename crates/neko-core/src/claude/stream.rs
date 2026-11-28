@@ -518,6 +518,30 @@ fn person_detail(tool: &str, input: &Value) -> String {
     shorten(&text, 400)
 }
 
+/// What a person-facing tool puts to the person, whole, for its card: the plan, or each question with its answers.
+pub fn person_ask(tool: &str, input: &Value) -> Option<neko_protocol::PersonAsk> {
+    use neko_protocol::{AskOption, AskQuestion, PersonAsk};
+    match tool {
+        "ExitPlanMode" => Some(PersonAsk::Plan { plan: field(input, &["plan"]).unwrap_or("").trim().to_owned() }),
+        "AskUserQuestion" => {
+            let questions: Vec<AskQuestion> = input["questions"]
+                .as_array()?
+                .iter()
+                .filter_map(|q| {
+                    let question = s(&q["question"])?.trim().to_owned();
+                    let options = q["options"]
+                        .as_array()
+                        .map(|o| o.iter().filter_map(|x| Some(AskOption { label: s(&x["label"]).or_else(|| x.as_str())?.trim().to_owned(), description: s(&x["description"]).unwrap_or("").trim().to_owned() })).collect())
+                        .unwrap_or_default();
+                    Some(AskQuestion { question, header: s(&q["header"]).unwrap_or("").trim().to_owned(), options, multi: q["multiSelect"].as_bool().unwrap_or(false) })
+                })
+                .collect();
+            (!questions.is_empty()).then_some(PersonAsk::Questions { questions })
+        }
+        _ => None,
+    }
+}
+
 /// What a tool wants to do, for Neko's policy. Tools Neko does not know are [`Action::Other`], and so always ask.
 pub fn action(tool: &str, input: &Value, workdir: &str) -> Action {
     let path = || field(input, &["file_path", "notebook_path", "path"]).unwrap_or(workdir).to_owned();
@@ -529,7 +553,7 @@ pub fn action(tool: &str, input: &Value, workdir: &str) -> Action {
         "WebFetch" => Action::Network { target: field(input, &["url"]).unwrap_or("").to_owned() },
         "WebSearch" => Action::Network { target: format!("a web search: {}", field(input, &["query"]).unwrap_or("")) },
         t if INTERNAL_TOOLS.contains(&t) => Action::Internal { tool: t.to_owned() },
-        t if PERSON_TOOLS.contains(&t) => Action::Person { tool: t.to_owned(), detail: person_detail(t, input) },
+        t if PERSON_TOOLS.contains(&t) => Action::Person { tool: t.to_owned(), detail: person_detail(t, input), ask: person_ask(t, input) },
         "Skill" => Action::Other { summary: format!("Skill {}", field(input, &["skill", "name", "command"]).unwrap_or("")).trim().to_owned() },
         "SlashCommand" => Action::Other { summary: format!("SlashCommand {}", field(input, &["command", "name"]).unwrap_or("")).trim().to_owned() },
         // A command watch runs a command later, unattended: it asks as a command does (docs/knowledge/waits.md).
@@ -773,8 +797,14 @@ mod tests {
         for t in ["ExitPlanMode", "AskUserQuestion", "Skill", "SlashCommand"] {
             assert!(!matches!(action(t, &v("{}"), "/w"), Action::Internal { .. }), "{t} is not Neko's to wave through");
         }
-        assert_eq!(action("ExitPlanMode", &v(r#"{"plan":"Rename the button"}"#), "/w"), Action::Person { tool: "ExitPlanMode".into(), detail: "Rename the button".into() });
-        assert_eq!(action("AskUserQuestion", &v(r#"{"questions":[{"question":"Which branch?"}]}"#), "/w"), Action::Person { tool: "AskUserQuestion".into(), detail: "Which branch?".into() });
+        assert_eq!(
+            action("ExitPlanMode", &v(r#"{"plan":"Rename the button"}"#), "/w"),
+            Action::Person { tool: "ExitPlanMode".into(), detail: "Rename the button".into(), ask: Some(neko_protocol::PersonAsk::Plan { plan: "Rename the button".into() }) }
+        );
+        let q = action("AskUserQuestion", &v(r#"{"questions":[{"question":"Which branch?","header":"Branch","multiSelect":false,"options":[{"label":"main","description":"The default"},{"label":"release"}]}]}"#), "/w");
+        let Action::Person { detail, ask: Some(neko_protocol::PersonAsk::Questions { questions }), .. } = q else { panic!("{q:?}") };
+        assert_eq!(detail, "Which branch?");
+        assert_eq!((questions[0].header.as_str(), questions[0].options.len(), questions[0].options[0].description.as_str(), questions[0].multi), ("Branch", 2, "The default", false));
         assert_eq!(action("Skill", &v(r#"{"skill":"review"}"#), "/w"), Action::Other { summary: "Skill review".into() });
         assert_eq!(action("mcp__neko__start_subagent", &v("{}"), "/w"), Action::Internal { tool: "mcp__neko__start_subagent".into() });
         assert!(matches!(action("mcp__neko__evil", &v("{}"), "/w"), Action::Mcp { ref server, ref tool, .. } if server == "neko" && tool == "evil"), "not one of Neko's names: a server's tool, asked");

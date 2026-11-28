@@ -90,6 +90,7 @@ pub fn need_words(item: &NeedsItem) -> String {
         Need::Plugin { .. } => "a plugin".to_owned(),
         Need::Proposal { proposal } => format!("a change to its {}", proposal.file),
         Need::MergeConflict { kitten, .. } => format!("a merge conflict with {}", crate::subagents::name(kitten)),
+        Need::Drafts { .. } | Need::Account { .. } => neko_protocol::status::need_reason(item),
     }
 }
 

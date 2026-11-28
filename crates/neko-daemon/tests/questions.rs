@@ -189,7 +189,7 @@ fn a_question_only_the_person_can_answer_reaches_them_and_the_answer_goes_back_d
     let t = create(&mut c, &script(&[start("Plan the migration", &asks(Q))]));
     until("the question in Needs you", || questions(&mut c).len() == 1);
     let item = questions(&mut c).remove(0);
-    let Need::Question { run, question, kitten: who, via, unanswered } = item.need.clone() else { unreachable!() };
+    let Need::Question { run, question, kitten: who, via, unanswered, .. } = item.need.clone() else { unreachable!() };
     assert_eq!((question.as_str(), who.as_deref(), via.len(), unanswered), (Q, Some("1"), 0, false), "Kitten 1 asks, via the agent");
     assert_eq!((item.task.clone(), item.title.clone()), (t.id.clone(), t.title.clone()), "it is the thread's to answer");
     let thread = task(&mut c, &t.id);

@@ -167,7 +167,8 @@ fn finished_shows_each_way_a_task_ends_with_its_first_sentence() {
     core.store.interrupt_leftovers(t0 + 6 * HOUR).unwrap();
 
     let b = window(&core, t0, t0 + 24 * HOUR);
-    assert_eq!(b.finished.len(), 6);
+    assert_eq!(b.finished.len(), 5, "the crash waits in Needs you (Retry), not among the finished");
+    assert!(b.needs.iter().any(|n| n.title == "Crash"), "{:?}", b.needs);
     let by = |title: &str| b.finished.iter().find(|t| t.title == title).unwrap_or_else(|| panic!("no {title}: {:?}", b.finished.iter().map(|t| &t.title).collect::<Vec<_>>()));
     let t = by("Rename the label");
     assert_eq!((t.end, t.task.clone()), (FinishedEnd::Done, done));
@@ -176,13 +177,12 @@ fn finished_shows_each_way_a_task_ends_with_its_first_sentence() {
     assert_eq!(t.branch.as_deref(), Some("neko/abc"));
     assert_eq!(t.run, run);
     assert!(t.cat.is_empty() && t.cat_name.is_empty(), "a thread has no cat to lead it (protocol 14)");
-    assert_eq!(by("Crash").end, FinishedEnd::Failed);
     assert_eq!(by("Stopped by hand").end, FinishedEnd::Stopped);
     assert_eq!(by("Stopped by hand").answer.as_deref(), Some("I got as far as the tests."));
     assert_eq!(by("Cut off").end, FinishedEnd::Interrupted);
     assert_eq!(by("Silent").answer, None, "a run that said nothing has no sentence");
     assert_eq!(by("Fenced").answer.as_deref(), Some("Code"));
-    assert_eq!(b.totals.finished, 6);
+    assert_eq!(b.totals.finished, 5);
     assert_eq!((b.totals.files, b.totals.added, b.totals.removed), (3, 40, 5));
 }
 

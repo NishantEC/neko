@@ -326,6 +326,11 @@ pub fn key_preview(s: &mut App, k: &KeyEvent, tx: &mut Tx) -> bool {
     }
 }
 
+/// Who the person is talking to in this thread, for its words: the cat's name in a cat's own thread, Claude in any other.
+fn talking_to(s: &App, task: &Task) -> String {
+    s.cattain_of(&task.id).map_or_else(|| "Claude".to_owned(), |c| c.name.clone())
+}
+
 /// The longest placeholder: a few words, never a sentence. What the keys do is in [`help`], the box's tooltip.
 pub const PLACEHOLDER_MAX: usize = 24;
 

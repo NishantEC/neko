@@ -478,7 +478,7 @@ pub fn unanswered_question(shared: &Shared, task: &Task) -> Option<RunAsk> {
         let mut chain = theirs.chain.clone();
         chain.push(number);
         let to = if task.subagent.is_some() { AskTo::Parent } else { AskTo::Person };
-        return Some(RunAsk { to, text: theirs.text, chain, unanswered: true });
+        return Some(RunAsk { to, text: theirs.text, chain, unanswered: true, options: theirs.options });
     }
     None
 }
@@ -1148,6 +1148,18 @@ fn ask(shared: &Arc<Shared>, run: &McpRun, args: &Value, to: AskTo) -> Value {
     if lock(&shared.runs.active).get(&run.task).is_some_and(|a| a.cancelled.load(Ordering::SeqCst)) {
         return answer("The person stopped this thread, so nothing was asked.", true);
     }
+    // The answers it offers the person (or its parent): a few short ones, as given.
+    let options: Vec<String> = match &args["options"] {
+        Value::Null => Vec::new(),
+        Value::Array(a) => {
+            let o: Vec<String> = a.iter().filter_map(|v| v.as_str()).map(|v| v.split_whitespace().collect::<Vec<_>>().join(" ")).filter(|v| !v.is_empty()).collect();
+            if o.len() > neko_protocol::MAX_OPTIONS || o.iter().any(|v| v.chars().count() > neko_protocol::MAX_OPTION_CHARS) {
+                return answer(format!("Give at most {} options, each a few words (at most {} characters).", neko_protocol::MAX_OPTIONS, neko_protocol::MAX_OPTION_CHARS), true);
+            }
+            o
+        }
+        _ => return answer("options is a list of short answers, as text.", true),
+    };
     let mut chain = Vec::new();
     let mut passing = None;
     if let Some(n) = args["subagent"].as_str().map(str::trim).filter(|n| !n.is_empty()) {
@@ -1164,7 +1176,7 @@ fn ask(shared: &Arc<Shared>, run: &McpRun, args: &Value, to: AskTo) -> Value {
         let mut b = lock(&run.book);
         let mut core = lock(&shared.core);
         let now = core.now();
-        match b.set_ask(&mut core, RunAsk { to, text: question.to_owned(), chain, unanswered: false }, now) {
+        match b.set_ask(&mut core, RunAsk { to, text: question.to_owned(), chain, unanswered: false, options }, now) {
             Ok(outs) => runs::push(shared, &run.task, outs, run.control.as_ref()),
             Err(e) => return answer(format!("Neko could not keep the question: {e}"), true),
         }

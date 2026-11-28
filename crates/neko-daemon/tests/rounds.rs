@@ -185,7 +185,7 @@ fn a_round_becomes_due_and_starts_by_itself_and_an_unattended_step_that_would_as
     assert_eq!(c.request(Request::SetRoundsPaused { paused: true }).unwrap(), Reply::Ok);
     assert_eq!(round(&mut c, &r.id).status, RoundStatus::Paused);
     // The person answers (no): the task ends.
-    assert_eq!(c.request(Request::AnswerPermission { permission: unattended.id.clone(), decision: Decision::Deny }).unwrap(), Reply::Ok);
+    assert_eq!(c.request(Request::AnswerPermission { permission: unattended.id.clone(), decision: Decision::Deny, answers: vec![], note: None }).unwrap(), Reply::Ok);
     wait_for("the task to end", || tasks_of(&mut c, &r.id).into_iter().find(|t| t.status == TaskStatus::Done));
     clock(&mut c, 181);
     let h = wait_for("the paused skip", || Some(history(&mut c, &r.id)).filter(|h| h.len() == 3));

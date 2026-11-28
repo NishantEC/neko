@@ -142,6 +142,7 @@ fn permission_of(row: &rusqlite::Row<'_>) -> rusqlite::Result<Permission> {
         asked_ms: row.get(9)?,
         answered_ms: row.get(10)?,
         always: crate::policy::rule_words(&row.get::<_, Option<String>>(11)?.unwrap_or_default()),
+        person: row.get::<_, Option<String>>(12)?.and_then(|j| serde_json::from_str(&j).ok()),
     })
 }
 
@@ -353,8 +354,8 @@ impl Store {
     pub fn insert_permission(&mut self, p: &Permission, rule: &str, now_ms: i64) -> Result<u64, StoreError> {
         let tx = self.conn.transaction()?;
         tx.execute(
-            &format!("INSERT INTO permissions ({PERMISSION_COLUMNS}, rule) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12)"),
-            params![p.id.0, p.task.0, p.run.0, p.tool, p.title, p.why, p.detail, p.destructive as i64, status_name(p.state), p.asked_ms, p.answered_ms, rule],
+            &format!("INSERT INTO permissions ({PERMISSION_COLUMNS}, rule, person) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13)"),
+            params![p.id.0, p.task.0, p.run.0, p.tool, p.title, p.why, p.detail, p.destructive as i64, status_name(p.state), p.asked_ms, p.answered_ms, rule, p.person.as_ref().and_then(|a| serde_json::to_string(a).ok())],
         )?;
         let seq = log(&tx, now_ms, &p.id.0, "permission_asked", serde_json::json!({ "task": p.task.0, "tool": p.tool }))?;
         tx.commit()?;
@@ -374,26 +375,26 @@ impl Store {
     }
 
     pub fn get_permission(&self, id: &PermissionId) -> Result<Option<Permission>, StoreError> {
-        let mut st = self.conn.prepare_cached(&format!("SELECT {PERMISSION_COLUMNS}, rule FROM permissions WHERE id = ?1"))?;
+        let mut st = self.conn.prepare_cached(&format!("SELECT {PERMISSION_COLUMNS}, rule, person FROM permissions WHERE id = ?1"))?;
         Ok(st.query_row([&id.0], permission_of).optional()?)
     }
 
     pub fn permissions_of(&self, task: &TaskId) -> Result<Vec<Permission>, StoreError> {
-        let mut st = self.conn.prepare_cached(&format!("SELECT {PERMISSION_COLUMNS}, rule FROM permissions WHERE task_id = ?1 ORDER BY asked_ms, id"))?;
+        let mut st = self.conn.prepare_cached(&format!("SELECT {PERMISSION_COLUMNS}, rule, person FROM permissions WHERE task_id = ?1 ORDER BY asked_ms, id"))?;
         let rows = st.query_map([&task.0], permission_of)?;
         Ok(rows.collect::<Result<_, _>>()?)
     }
 
     /// The run's requests still waiting.
     pub fn pending_of_run(&self, run: &RunId) -> Result<Vec<Permission>, StoreError> {
-        let mut st = self.conn.prepare_cached(&format!("SELECT {PERMISSION_COLUMNS}, rule FROM permissions WHERE run_id = ?1 AND state = 'pending' ORDER BY asked_ms"))?;
+        let mut st = self.conn.prepare_cached(&format!("SELECT {PERMISSION_COLUMNS}, rule, person FROM permissions WHERE run_id = ?1 AND state = 'pending' ORDER BY asked_ms"))?;
         let rows = st.query_map([&run.0], permission_of)?;
         Ok(rows.collect::<Result<_, _>>()?)
     }
 
     /// Every request still waiting, in any task, oldest first ("Needs you").
     pub fn pending_permissions(&self) -> Result<Vec<Permission>, StoreError> {
-        let mut st = self.conn.prepare_cached(&format!("SELECT {PERMISSION_COLUMNS}, rule FROM permissions WHERE state = 'pending' ORDER BY asked_ms, id"))?;
+        let mut st = self.conn.prepare_cached(&format!("SELECT {PERMISSION_COLUMNS}, rule, person FROM permissions WHERE state = 'pending' ORDER BY asked_ms, id"))?;
         let rows = st.query_map([], permission_of)?;
         Ok(rows.collect::<Result<_, _>>()?)
     }

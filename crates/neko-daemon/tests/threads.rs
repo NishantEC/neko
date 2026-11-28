@@ -80,11 +80,11 @@ fn a_request_in_a_thread_is_working_with_the_needs_you_flag_and_a_failure_is_fai
     assert_eq!((t.thread_status, t.needs_you), (ThreadStatus::Working, true), "the agent waits, still working, and the person is needed");
     let crashed = create(&mut c, "Hi [fake:crash]");
     let f = task_until(&mut c, &crashed.id, "the crash", |t| t.status == TaskStatus::Failed);
-    assert_eq!((f.thread_status, f.needs_you), (ThreadStatus::Failed, false));
+    assert_eq!((f.thread_status, f.needs_you), (ThreadStatus::Failed, true), "it stopped unexpectedly: the person can retry it");
     assert!(!f.failure_line.is_empty());
     mark(&mut c, &crashed.id, true);
     assert_eq!(get(&mut c, &crashed.id).thread_status, ThreadStatus::Idle, "opened since it failed");
     let signin = create(&mut c, "Hi [fake:signin]");
     let s = task_until(&mut c, &signin.id, "the sign-in failure", |t| t.status == TaskStatus::Failed);
-    assert!(s.needs_you, "a failure to act on is on the Needs you list, so it is flagged");
+    assert!(!s.needs_you && s.thread_status == ThreadStatus::Failed, "signing in is the account's one item in Needs you, not the thread's");
 }

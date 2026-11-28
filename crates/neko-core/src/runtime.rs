@@ -149,9 +149,9 @@ pub enum Action {
     /// A tool of an MCP server (`mcp__<server>__<tool>`): a plugin of Neko's, or one of the person's own Claude Code servers. `input` is
     /// what it was called with, as compact JSON (shortened).
     Mcp { server: String, tool: String, input: String },
-    /// Something Claude Code puts to the person themselves (`AskUserQuestion`, `ExitPlanMode`): asked about until Neko shows each as a
-    /// card of its own. `detail` is what it puts, shortened.
-    Person { tool: String, detail: String },
+    /// Something Claude Code puts to the person themselves (`AskUserQuestion`, `ExitPlanMode`): a request with a card of its own (the
+    /// plan, or the questions and their answers: `ask`). `detail` is what it puts, shortened.
+    Person { tool: String, detail: String, ask: Option<neko_protocol::PersonAsk> },
     /// Anything else, named by the tool.
     Other { summary: String },
     /// Claude Code's own bookkeeping (its to-do list, a subagent, a tool search) and Neko's own named tools: nothing on the Mac
@@ -271,6 +271,13 @@ pub trait Control: Send + Sync {
     fn steer(&self, words: &str) -> Result<(), ControlError>;
     /// The answer to a [`AgentEvent::PermissionAsked`].
     fn answer(&self, id: &str, answer: Answer) -> Result<(), ControlError>;
+    /// The person's answer to a person-facing tool (`AskUserQuestion`, `ExitPlanMode`): allowed with `answers` (what the person picked,
+    /// question by question, filled into the tool's input as `answers`), or denied with `message` (what the agent reads: the person's
+    /// note). The default is [`Control::answer`] alone.
+    fn answer_person(&self, id: &str, allow: bool, answers: &[neko_protocol::QuestionAnswer], message: Option<&str>) -> Result<(), ControlError> {
+        let _ = (answers, message);
+        self.answer(id, if allow { Answer::Allow } else { Answer::Deny })
+    }
     /// Stops it, politely first (docs/knowledge/run-guard.md): the CLI's own interrupt where it has one (its turn ends, the
     /// conversation is kept), then SIGTERM to it and everything it started, then SIGKILL to whatever is left. The event stream ends
     /// with [`Outcome::Stopped`] within a second for a CLI that hears its interrupt, and within a few seconds at most. Calling it twice

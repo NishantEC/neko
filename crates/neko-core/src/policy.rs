@@ -294,7 +294,8 @@ fn covered(rule: &str, always: &[String]) -> bool {
 
 /// What an "always" rule covers, in words for the card ("cargo and git commands", "requests to example.com"). Empty for none.
 pub fn rule_words(rule: &str) -> String {
-    if rule.is_empty() {
+    // What Claude Code puts to the person (its plan, its questions) is theirs to answer each time: never "always".
+    if rule.is_empty() || rule.starts_with("person:") {
         return String::new();
     }
     let list = |items: Vec<String>| match items.len() {
@@ -460,14 +461,15 @@ pub fn decide(action: &Action, cx: &Context<'_>) -> Verdict {
             let why = if ours { format!("{server} is a plugin you approved in Neko. Its tools can reach whatever the plugin can.") } else { format!("{server} is an MCP server from your own Claude Code settings. Its tools can reach whatever it can.") };
             ask(format!("Use {tool} from {server}"), &why, input.clone(), false, format!("tool:mcp__{server}__{tool}"))
         }
-        // Claude Code would ask the person themselves (a question, its plan): until Neko shows these as cards of their own, it asks.
-        Action::Person { tool, detail } => {
-            let title = match tool.as_str() {
-                "AskUserQuestion" => "Ask you a question",
-                "ExitPlanMode" => "Finish planning and start the work",
-                _ => "Ask you something",
+        // Claude Code puts these to the person themselves (a question, its plan): always theirs to answer, on a card of its own
+        // (`Permission.person`), never allowed always.
+        Action::Person { tool, detail, .. } => {
+            let (title, why) = match tool.as_str() {
+                "AskUserQuestion" => ("Ask you a question", "Claude asks you this before it goes on."),
+                "ExitPlanMode" => ("Finish planning and start the work", "Claude made a plan. It starts the work when you approve it."),
+                _ => ("Ask you something", "Claude Code puts this to you."),
             };
-            ask(title.into(), "Claude Code puts this to you, and Neko cannot show it in its own form yet.", detail.clone(), false, format!("person:{tool}"))
+            ask(title.into(), why, detail.clone(), false, format!("person:{tool}"))
         }
         Action::Other { summary } => {
             let mut words = summary.split_whitespace();
@@ -762,7 +764,7 @@ mod tests {
         let c = cx(&[], false);
         let a = asked(decide(&crate::claude::stream::action("Glob", &serde_json::json!({"pattern": "/Users/example/**"}), "/tmp/neko-policy-w"), &c));
         assert_eq!(a.title, "Read outside the thread's folder");
-        let p = asked(decide(&Action::Person { tool: "ExitPlanMode".into(), detail: "Plan".into() }, &c));
+        let p = asked(decide(&Action::Person { tool: "ExitPlanMode".into(), detail: "Plan".into(), ask: None }, &c));
         assert_eq!(p.rule, "person:ExitPlanMode");
         let s = asked(decide(&Action::Other { summary: "Skill review".into() }, &c));
         assert_eq!((s.title.as_str(), s.rule.as_str()), ("Use the skill review", "tool:Skill review"));

@@ -165,7 +165,7 @@ fn the_threads_always_answers_cover_the_thread_but_a_shared_kittens_commands_alw
     until("kitten 1 to ask", || !pending(&mut c, &one.id).is_empty());
     let p = pending(&mut c, &one.id).remove(0);
     assert_eq!(p.always, "cargo commands", "the card says what Always covers");
-    assert_eq!(c.request(Request::AnswerPermission { permission: p.id.clone(), decision: Decision::AlwaysAllow }).unwrap(), Reply::Ok);
+    assert_eq!(c.request(Request::AnswerPermission { permission: p.id.clone(), decision: Decision::AlwaysAllow, answers: vec![], note: None }).unwrap(), Reply::Ok);
     until("kitten 1 to finish", || task(&mut c, &one.id).status == TaskStatus::Done);
     until("the thread to rest", || matches!(task(&mut c, &t.id).status, TaskStatus::Done | TaskStatus::Asked));
     // The thread itself runs `cargo test` with no question: the kitten's answer is the thread's.

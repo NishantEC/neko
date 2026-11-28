@@ -382,7 +382,7 @@ fn a_subagent_asks_for_the_same_permissions_as_its_thread_and_the_request_says_w
     assert!(th.needs_you);
     until("the thread to rest", || task(&mut c, &t.id).thread_status == ThreadStatus::Waiting);
     // It is asked in Ask mode like the thread would: the person says no, and the subagent reports that.
-    assert_eq!(c.request(Request::AnswerPermission { permission: permission.id.clone(), decision: Decision::Deny }).unwrap(), Reply::Ok);
+    assert_eq!(c.request(Request::AnswerPermission { permission: permission.id.clone(), decision: Decision::Deny, answers: vec![], note: None }).unwrap(), Reply::Ok);
     until("the thread to read the report and finish", || {
         let tr = transcript(&mut c, &t.id);
         tr.runs.len() == 2 && tr.runs[1].status == RunStatus::Done

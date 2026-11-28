@@ -215,7 +215,7 @@ fn a_command_watch_asks_first_under_ask_before_risky_steps() {
     let p = asked.unwrap();
     assert_eq!((p.title.as_str(), p.detail.as_str()), ("Run a check again and again", "gh pr checks 12"));
     assert!(task(&mut c, &t.id).waits.is_empty(), "nothing is watched before the person allows it");
-    assert_eq!(c.request(Request::AnswerPermission { permission: p.id.clone(), decision: Decision::Deny }).unwrap(), Reply::Ok);
+    assert_eq!(c.request(Request::AnswerPermission { permission: p.id.clone(), decision: Decision::Deny, answers: vec![], note: None }).unwrap(), Reply::Ok);
     until("the run to end", || !task(&mut c, &t.id).status.is_active());
     assert!(task(&mut c, &t.id).waits.is_empty(), "denied: no watch");
 }

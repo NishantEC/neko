@@ -1,13 +1,15 @@
 //! "Needs you" (docs/knowledge/needs-you.md): what waits for the person, derived from what the store holds. Nothing here is stored
 //! of its own, so the list is the same after a restart and every screen sees the same one.
 //!
-//! These count, and nothing else (a plugin waiting for approval belongs to no task: docs/knowledge/plugins.md; a Cattain's proposed
-//! RULES.md or CREW.md is its own thread's: docs/knowledge/cats.md):
+//! These count, and nothing else (a plugin waiting for approval and an account problem belong to no task: docs/knowledge/plugins.md,
+//! needs-you.md; a cat's proposed RULES.md or CLOWDER.md is its own thread's: docs/knowledge/cats.md):
 //!
-//! - a permission request still pending;
-//! - a run that ended with a question (the task is `asked`);
-//! - a run that failed for a reason the person can act on (not signed in, the usage limit, the folder missing, the CLI missing):
-//!   the task is `failed` and its newest error notice says which.
+//! - a permission request still pending (Claude Code's own `AskUserQuestion` and `ExitPlanMode` are requests too, with a card of
+//!   their own);
+//! - a run that ended with a question (the task is `asked`), with the answers the agent offered;
+//! - a thread's last run that failed for a reason the person can act on: the folder missing, or it stopped unexpectedly (a crash, a
+//!   stall, the time limit: Retry). Not signed in, not installed and the usage limit are one account item for Neko, not each thread's;
+//! - kittens written down as drafts that wait for the person's Start, one item per thread.
 //!
 //! The list is oldest first, grouped by workspace: the workspace whose item has waited longest comes first, and inside it the
 //! items wait in order.
@@ -32,6 +34,8 @@ pub fn derive(store: &Store) -> Result<Vec<NeedsItem>, StoreError> {
     let shown = |t: &Task| t.subagent.as_ref().and_then(|s| tasks.get(&s.root)).map_or_else(|| t.title.clone(), |r| r.title.clone());
     let who = |t: &Task| t.subagent.as_ref().map(|s| s.number.clone());
     let mut items = Vec::new();
+    // Account problems, one of each kind, since the first thread each stopped.
+    let mut account: Vec<(FailureKind, i64, String, Option<String>)> = Vec::new();
     for p in store.pending_permissions()? {
         let Some(t) = tasks.get(&p.task) else { continue };
         items.push(NeedsItem { id: format!("perm:{}", p.id.0), task: t.id.clone(), workspace: t.workspace.clone(), title: shown(t), cat: cat_id(t), cat_name: cat_name(t), since_ms: p.asked_ms, need: Need::Permission { permission: p }, subagent: who(t) });
@@ -49,7 +53,7 @@ pub fn derive(store: &Store) -> Result<Vec<NeedsItem>, StoreError> {
                         Some((first, rest)) => (Some(first.clone()), rest.to_vec()),
                         None => (None, Vec::new()),
                     };
-                    let question = Need::Question { run: run.id.clone(), question: cut_question(&a.text), kitten, via, unanswered: a.unanswered };
+                    let question = Need::Question { run: run.id.clone(), question: cut_question(&a.text), kitten, via, unanswered: a.unanswered, options: a.options.clone() };
                     items.push(NeedsItem { id: format!("question:{}", run.id.0), task: t.id.clone(), workspace: t.workspace.clone(), title: t.title.clone(), cat: cat_id(t), cat_name: cat_name(t), since_ms: since, need: question, subagent: None });
                     continue;
                 }
@@ -61,13 +65,22 @@ pub fn derive(store: &Store) -> Result<Vec<NeedsItem>, StoreError> {
                     continue;
                 };
                 let since = run.ended_ms.unwrap_or(run.started_ms);
-                items.push(NeedsItem { id: format!("question:{}", run.id.0), task: t.id.clone(), workspace: t.workspace.clone(), title: t.title.clone(), cat: cat_id(t), cat_name: cat_name(t), since_ms: since, need: Need::Question { run: run.id, question: question_of(words), kitten: None, via: Vec::new(), unanswered: false }, subagent: None });
+                items.push(NeedsItem { id: format!("question:{}", run.id.0), task: t.id.clone(), workspace: t.workspace.clone(), title: t.title.clone(), cat: cat_id(t), cat_name: cat_name(t), since_ms: since, need: Need::Question { run: run.id, question: question_of(words), kitten: None, via: Vec::new(), unanswered: false, options: Vec::new() }, subagent: None });
             }
             TaskStatus::Failed => {
                 // The newest error notice says why the last attempt failed.
                 let Some(part) = store.newest_error_notice(&t.id)? else { continue };
                 let Some(kind) = failure_of(&part) else { continue };
                 let PartBody::Notice { text, next, .. } = &part.body else { continue };
+                if kind.is_account() {
+                    // One item for Neko, whichever threads it stopped.
+                    match account.iter_mut().find(|a| a.0 == kind) {
+                        Some(a) if part.at_ms < a.1 => *a = (kind, part.at_ms, text.clone(), next.clone()),
+                        Some(_) => {}
+                        None => account.push((kind, part.at_ms, text.clone(), next.clone())),
+                    }
+                    continue;
+                }
                 items.push(NeedsItem {
                     id: format!("failure:{}", part.id.0),
                     task: t.id.clone(),
@@ -82,6 +95,18 @@ pub fn derive(store: &Store) -> Result<Vec<NeedsItem>, StoreError> {
             }
             _ => {}
         }
+        // Kittens waiting for the person's Start: one item for the thread.
+        let drafts = store.drafts_waiting(&t.id)?;
+        if drafts > 0 {
+            let since = store.children_of(&t.id)?.iter().filter(|c| c.subagent.as_ref().is_some_and(|s| s.draft)).map(|c| c.created_ms).min().unwrap_or(t.created_ms);
+            items.push(NeedsItem { id: format!("drafts:{}", t.id.0), task: t.id.clone(), workspace: t.workspace.clone(), title: t.title.clone(), cat: cat_id(t), cat_name: cat_name(t), since_ms: since, need: Need::Drafts { count: drafts }, subagent: None });
+        }
+    }
+    // Not signed in, not installed, the usage limit: once each, for Neko (the daemon puts what it detects now in place of the first
+    // two: `with`).
+    for (kind, since_ms, text, next) in account {
+        let resets = next.as_deref().and_then(|n| n.strip_prefix("It resets ")).and_then(|r| r.split(". ").next()).map(|r| r.trim_end_matches('.').to_owned());
+        items.push(account_item(kind, text, next, None, resets, since_ms));
     }
     // Neko tried to merge a kitten's branch into the thread's and it conflicts: the thread's branch was left as it was (protocol 29).
     for part in store.merge_cards()? {
@@ -129,6 +154,42 @@ pub fn derive(store: &Store) -> Result<Vec<NeedsItem>, StoreError> {
         });
     }
     Ok(order(items))
+}
+
+/// The list with the account as the runtime's detection finds it (which the store does not hold): a problem it detects (`account`)
+/// takes the place of what failed threads said of signing in and installing; a detection that found it installed and signed in after a
+/// thread said otherwise (`fine_since`, ms) drops what that thread said (the person fixed it since). A thread that failed after that
+/// detection still counts: the CLI's own check can say signed in while its sign-in no longer works. The usage limit stays as the
+/// threads said it. The list stays in order.
+pub fn with(mut items: Vec<NeedsItem>, account: Vec<NeedsItem>, fine_since: Option<i64>) -> Vec<NeedsItem> {
+    let stale = |i: &NeedsItem| matches!(i.need, Need::Account { failure, .. } if failure != FailureKind::UsageLimit) && (!account.is_empty() || fine_since.is_some_and(|f| i.since_ms < f));
+    if !items.iter().any(stale) && account.is_empty() {
+        return items;
+    }
+    items.retain(|i| !stale(i));
+    items.extend(account);
+    order(items)
+}
+
+/// Neko's one item for an account problem (no task, no workspace): `account:<kind>`.
+pub fn account_item(failure: FailureKind, text: String, next: Option<String>, command: Option<String>, resets: Option<String>, since_ms: i64) -> NeedsItem {
+    let command = command.or_else(|| next.as_deref().and_then(command_of));
+    let kind = match failure {
+        FailureKind::NotInstalled => "not_installed",
+        FailureKind::NotSignedIn => "signed_out",
+        _ => "usage_limit",
+    };
+    NeedsItem {
+        id: format!("account:{kind}"),
+        task: TaskId(String::new()),
+        workspace: String::new(),
+        title: "Claude Code".to_owned(),
+        cat: String::new(),
+        cat_name: String::new(),
+        since_ms,
+        need: Need::Account { failure, text, next, command, resets },
+        subagent: None,
+    }
 }
 
 /// What kind of failure an error notice reports, when it is one the person can act on (not signed in, the usage limit, the CLI or

@@ -848,7 +848,7 @@ impl App {
     pub fn answer_need(&mut self, item: &str, decision: Decision) {
         let Some((task, perm)) = self.needs.iter().find(|i| i.id == item).and_then(|i| if let Need::Permission { permission } = &i.need { Some((i.task.clone(), permission.id.clone())) } else { None }) else { return };
         self.note_answer(&perm, decision);
-        if let Some(id) = self.send(Request::AnswerPermission { permission: perm, decision }) {
+        if let Some(id) = self.send(Request::AnswerPermission { permission: perm, decision, answers: vec![], note: None }) {
             self.asked.insert(id, Asked::Answer { item: item.to_owned(), task, from_notification: false });
             self.answered(item);
         }
@@ -905,7 +905,7 @@ impl App {
             }
             ClickDo::Answer { task, permission, decision } => {
                 let item = format!("perm:{}", permission.0);
-                if let Some(id) = self.send(Request::AnswerPermission { permission, decision }) {
+                if let Some(id) = self.send(Request::AnswerPermission { permission, decision, answers: vec![], note: None }) {
                     self.asked.insert(id, Asked::Answer { item: item.clone(), task, from_notification: true });
                     self.needs_hidden.insert(item);
                 }
@@ -1407,7 +1407,7 @@ impl App {
     /// An answer to a permission request.
     pub fn decide(&mut self, permission: &PermissionId, decision: Decision) {
         self.note_answer(permission, decision);
-        self.send(Request::AnswerPermission { permission: permission.clone(), decision });
+        self.send(Request::AnswerPermission { permission: permission.clone(), decision, answers: vec![], note: None });
     }
 
     fn note_answer(&mut self, permission: &PermissionId, decision: Decision) {
@@ -1644,6 +1644,12 @@ impl App {
             Change::TaskCreated { task } => {
                 self.pane_task_seen(&task, false);
                 self.upsert(task);
+            }
+            // A working thread's newest line (version 28): its row follows the words; nothing else about it changed.
+            Change::TaskLine { task, line } => {
+                if let Some(t) = self.tasks.iter_mut().find(|t| t.id == task) {
+                    t.latest_line = line;
+                }
             }
             Change::TaskUpdated { task } => {
                 let before = self.tasks.iter().find(|t| t.id == task.id).map(|t| t.status);

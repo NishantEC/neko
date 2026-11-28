@@ -123,8 +123,8 @@ fn permissions_are_asked_in_the_task_and_answered_once() {
     let p = pending(&changes);
     assert_eq!((p.title.as_str(), p.detail.as_str(), p.destructive), ("Run a command", "cargo test", false));
     assert!(changes.iter().any(|ch| matches!(ch, Change::PartChanged { part } if matches!(&part.body, PartBody::Permission { permission } if *permission == p.id))), "the request is a part of the transcript");
-    assert_eq!(c.request(Request::AnswerPermission { permission: p.id.clone(), decision: Decision::AllowOnce }).unwrap(), Reply::Ok);
-    let again = c.request(Request::AnswerPermission { permission: p.id.clone(), decision: Decision::Deny }).unwrap();
+    assert_eq!(c.request(Request::AnswerPermission { permission: p.id.clone(), decision: Decision::AllowOnce, answers: vec![], note: None }).unwrap(), Reply::Ok);
+    let again = c.request(Request::AnswerPermission { permission: p.id.clone(), decision: Decision::Deny, answers: vec![], note: None }).unwrap();
     assert!(matches!(again, Reply::Error { code: ErrorCode::AlreadyAnswered, .. }), "answering twice is refused: {again:?}");
     events_until(&mut c, "the task to be done", task_is(&task.id, TaskStatus::Done));
     let t = transcript(&mut c, &task.id);
@@ -138,7 +138,7 @@ fn always_allow_lasts_for_the_task_only_and_destructive_steps_are_never_always()
     let mut c = watcher(&d);
     let task = create(&mut c, "[fake:permission]", None);
     let p = pending(&events_until(&mut c, "a request", task_is(&task.id, TaskStatus::NeedsYou)));
-    assert_eq!(c.request(Request::AnswerPermission { permission: p.id, decision: Decision::AlwaysAllow }).unwrap(), Reply::Ok);
+    assert_eq!(c.request(Request::AnswerPermission { permission: p.id, decision: Decision::AlwaysAllow, answers: vec![], note: None }).unwrap(), Reply::Ok);
     events_until(&mut c, "done", task_is(&task.id, TaskStatus::Done));
     // The same kind of step in the same task goes ahead.
     assert!(matches!(c.request(Request::FollowUp { task: task.id.clone(), words: "Again [fake:permission]".into(), answering: None, mode: None }).unwrap(), Reply::Sent { .. }));
@@ -147,7 +147,7 @@ fn always_allow_lasts_for_the_task_only_and_destructive_steps_are_never_always()
     // Another task asks.
     let other = create(&mut c, "[fake:permission]", None);
     let p = pending(&events_until(&mut c, "a request in the other task", task_is(&other.id, TaskStatus::NeedsYou)));
-    assert_eq!(c.request(Request::AnswerPermission { permission: p.id, decision: Decision::Deny }).unwrap(), Reply::Ok);
+    assert_eq!(c.request(Request::AnswerPermission { permission: p.id, decision: Decision::Deny, answers: vec![], note: None }).unwrap(), Reply::Ok);
     events_until(&mut c, "done", task_is(&other.id, TaskStatus::Done));
     assert!(agent_words(&transcript(&mut c, &other.id)).contains("did not run"), "denied");
     // Destructive: "always" counts once.
@@ -155,7 +155,7 @@ fn always_allow_lasts_for_the_task_only_and_destructive_steps_are_never_always()
     let p = pending(&events_until(&mut c, "a destructive request", task_is(&rm.id, TaskStatus::NeedsYou)));
     assert!(p.destructive);
     assert_eq!(p.title, "Run a command that deletes or overwrites");
-    assert_eq!(c.request(Request::AnswerPermission { permission: p.id.clone(), decision: Decision::AlwaysAllow }).unwrap(), Reply::Ok);
+    assert_eq!(c.request(Request::AnswerPermission { permission: p.id.clone(), decision: Decision::AlwaysAllow, answers: vec![], note: None }).unwrap(), Reply::Ok);
     events_until(&mut c, "done", task_is(&rm.id, TaskStatus::Done));
     assert_eq!(transcript(&mut c, &rm.id).permissions[0].state, PermissionState::Allowed);
     c.request(Request::FollowUp { task: rm.id.clone(), words: "[fake:destructive]".into(), answering: None, mode: None }).unwrap();
@@ -184,7 +184,7 @@ fn stop_is_quick_and_a_waiting_request_expires() {
     c.request(Request::StopTask { task: ask.id.clone() }).unwrap();
     let changes = events_until(&mut c, "stopped", task_is(&ask.id, TaskStatus::Stopped));
     assert!(changes.iter().any(|ch| matches!(ch, Change::PermissionChanged { permission } if permission.id == p.id && permission.state == PermissionState::Expired)));
-    let late = c.request(Request::AnswerPermission { permission: p.id, decision: Decision::AllowOnce }).unwrap();
+    let late = c.request(Request::AnswerPermission { permission: p.id, decision: Decision::AllowOnce, answers: vec![], note: None }).unwrap();
     assert!(matches!(late, Reply::Error { code: ErrorCode::AlreadyAnswered, .. }), "{late:?}");
 }
 
@@ -293,7 +293,7 @@ fn a_plain_folder_is_worked_in_directly_and_its_first_edit_asks() {
     let task = create(&mut c, "[fake:tools]", Some(&folder));
     let p = pending(&events_until(&mut c, "the first edit to ask", task_is(&task.id, TaskStatus::NeedsYou)));
     assert_eq!(p.title, "Edit files in this folder");
-    c.request(Request::AnswerPermission { permission: p.id, decision: Decision::AllowOnce }).unwrap();
+    c.request(Request::AnswerPermission { permission: p.id, decision: Decision::AllowOnce, answers: vec![], note: None }).unwrap();
     events_until(&mut c, "done", task_is(&task.id, TaskStatus::Done));
     let run = &transcript(&mut c, &task.id).runs[0];
     assert_eq!(run.workdir, folder.to_string_lossy());
@@ -334,23 +334,35 @@ fn failures_are_calm_notices_with_what_to_do_next() {
 }
 
 #[test]
-fn not_installed_and_signed_out_are_said_before_anything_runs() {
-    let d = Daemon::start_with(temp_dir("missing"), &[("NEKO_CLAUDE_BIN", "/nonexistent/claude")]);
-    let mut c = watcher(&d);
-    let task = create(&mut c, "Hi", None);
-    events_until(&mut c, "failed", task_is(&task.id, TaskStatus::Failed));
-    let n = notices(&transcript(&mut c, &task.id));
-    assert!(n[0].0.contains("not installed") && n[0].1.as_deref().unwrap().contains("install.sh"), "{n:?}");
-    let Reply::Runtimes { runtimes, .. } = c.request(Request::ListRuntimes).unwrap() else { panic!("runtimes") };
-    assert!(!runtimes[0].found);
-    drop(c);
-    drop(d);
-    let d = Daemon::start_with(temp_dir("signed-out"), &[("NEKO_FAKE_AUTH", "out")]);
-    let mut c = watcher(&d);
-    let task = create(&mut c, "Hi", None);
-    events_until(&mut c, "failed", task_is(&task.id, TaskStatus::Failed));
-    let n = notices(&transcript(&mut c, &task.id));
-    assert!(n[0].0.contains("not signed in"), "{n:?}");
+fn not_installed_and_signed_out_hold_the_send_and_need_the_person_once() {
+    // A send while Claude Code is not installed, or not signed in, is held: no thread is made to fail, the words stay with the
+    // screen, and Needs you has one item for the account, with the line to run.
+    for (name, env, says, command) in [
+        ("missing", ("NEKO_CLAUDE_BIN", "/nonexistent/claude"), "not installed", "curl -fsSL https://claude.ai/install.sh | bash"),
+        ("signed-out", ("NEKO_FAKE_AUTH", "out"), "not signed in", "claude auth login"),
+    ] {
+        let d = Daemon::start_with(temp_dir(name), &[env]);
+        let mut c = watcher(&d);
+        for _ in 0..2 {
+            let r = c.request(Request::CreateTask { crew: None, words: "Hi".into(), workspace: None, in_folder: false, from_branch: None }).unwrap();
+            assert!(matches!(&r, Reply::Error { code: ErrorCode::Account, message } if message.contains(says) && message.contains("your words are kept")), "{name}: {r:?}");
+        }
+        let Reply::Tasks { tasks } = c.request(Request::ListTasks).unwrap() else { panic!("tasks") };
+        assert!(tasks.is_empty(), "{name}: no thread was made, so none failed");
+        let deadline = Instant::now() + T;
+        let items = loop {
+            let Reply::Needs { items } = c.request(Request::ListNeeds).unwrap() else { panic!("needs") };
+            if !items.is_empty() || Instant::now() > deadline {
+                break items;
+            }
+            std::thread::sleep(Duration::from_millis(100));
+        };
+        assert_eq!(items.len(), 1, "{name}: exactly one account item: {items:?}");
+        let neko_protocol::Need::Account { text, command: cmd, .. } = &items[0].need else { panic!("{name}: {items:?}") };
+        assert!(text.contains(says) && cmd.as_deref() == Some(command) && items[0].task.0.is_empty(), "{name}: {items:?}");
+        drop(c);
+        drop(d);
+    }
 }
 
 #[test]
@@ -427,10 +439,8 @@ fn when_the_daemon_dies_the_run_dies_with_it_and_a_restart_marks_it_interrupted(
 fn a_run_that_ends_with_a_question_leaves_the_task_with_the_person() {
     let d = Daemon::start("asked");
     let mut c = watcher(&d);
-    let task = create(&mut c, "Hello [fake:plain]", None);
-    events_until(&mut c, "done", task_is(&task.id, TaskStatus::Done));
-    // The fake repeats the follow-up's words last, so its answer ends with this question.
-    assert!(matches!(c.request(Request::FollowUp { task: task.id.clone(), words: "Which branch should it go on?".into(), answering: None, mode: None }).unwrap(), Reply::Sent { .. }));
+    // Its last paragraph is one question, alone, and it changed nothing: the narrow fallback for a question not put with ask_person.
+    let task = create(&mut c, "Rename it [fake:question]", None);
     events_until(&mut c, "the person's turn", task_is(&task.id, TaskStatus::Asked));
     assert!(!TaskStatus::Asked.is_active(), "not working: a follow-up answers it");
     assert!(matches!(c.request(Request::FollowUp { task: task.id.clone(), words: "On main.".into(), answering: None, mode: None }).unwrap(), Reply::Sent { .. }));

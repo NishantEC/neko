@@ -69,6 +69,8 @@ pub struct Shared {
 /// Keeps "Needs you" (docs/knowledge/needs-you.md) pushed: a change to a task's state, a request or a task's removal marks it, and
 /// its own thread derives the list again from the store and pushes it whole when it differs.
 struct NeedsWatch {
+    /// The account as detection last found it: its item, when it is in trouble, and whether it is installed and signed in.
+    account: Mutex<(Vec<NeedsItem>, Option<i64>)>,
     dirty: Mutex<bool>,
     wake: Condvar,
     last: Mutex<Vec<NeedsItem>>,
@@ -154,19 +156,21 @@ impl Shared {
 fn watch_needs(shared: Arc<Shared>) {
     loop {
         {
-            let mut dirty = lock(&shared.needs.dirty);
-            while !*dirty {
-                dirty = shared.needs.wake.wait(dirty).unwrap_or_else(std::sync::PoisonError::into_inner);
-            }
+            // At least once a minute: the account's item follows Claude Code's sign-in even when nothing else changes.
+            let dirty = lock(&shared.needs.dirty);
+            let _ = shared.needs.wake.wait_timeout_while(dirty, Duration::from_secs(60), |d| !*d).unwrap_or_else(std::sync::PoisonError::into_inner);
         }
         if shared.stopping.load(Ordering::SeqCst) {
             return;
         }
         std::thread::sleep(Duration::from_millis(20));
         *lock(&shared.needs.dirty) = false;
+        // The account's item is read before the core is locked: detection may run the CLI.
+        let (account, fine) = crate::account::needs(&shared, std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_millis() as i64));
+        *lock(&shared.needs.account) = (account.clone(), fine);
         // The core stays locked while the list is pushed, so it leaves in order with the changes around it.
         let core = lock(&shared.core);
-        if let Ok(items) = neko_core::needs::derive(&core.store) {
+        if let Ok(items) = neko_core::needs::derive(&core.store).map(|i| neko_core::needs::with(i, account, fine)) {
             let mut last = lock(&shared.needs.last);
             if *last != items {
                 *last = items.clone();
@@ -233,7 +237,7 @@ pub fn run(dir: &Path, port: u16) -> Result<(), StartError> {
     let runtimes: Vec<Arc<dyn Runtime>> = vec![Arc::new(neko_core::claude::ClaudeRuntime::new(claude_bin, guard))];
     let runs = Runs::new(runtimes, dir.to_path_buf());
     let first = neko_core::needs::derive(&core.store).unwrap_or_default();
-    let needs = NeedsWatch { dirty: Mutex::new(false), wake: Condvar::new(), last: Mutex::new(first), asking: Mutex::new(Default::default()) };
+    let needs = NeedsWatch { account: Mutex::new((Vec::new(), None)), dirty: Mutex::new(false), wake: Condvar::new(), last: Mutex::new(first), asking: Mutex::new(Default::default()) };
     let shared = Arc::new(Shared { core: Mutex::new(core), conns: Mutex::new(HashMap::new()), token, port, stopping: AtomicBool::new(false), runs, needs, rounds: crate::rounds::Hub::new(), briefing_last: Mutex::new(None), plugins: crate::plugins::Hub::new(), subagents: crate::subagents::Hub::new(), power: crate::power::Hub::new() });
     let for_needs = shared.clone();
     std::thread::Builder::new().name("neko-needs".into()).spawn(move || watch_needs(for_needs))?;
@@ -571,6 +575,10 @@ fn answer(text: &str, conn: u64, said_hello: &mut bool, shared: &Arc<Shared>) ->
             Err(e) => internal(e),
         },
         Request::CreateTask { words, workspace, in_folder, from_branch, crew } => {
+            // Held while Claude Code is not installed or not signed in: no thread is made to fail.
+            if let Some(held) = crate::account::hold(shared) {
+                return (id, held, Flow::Continue);
+            }
             let made = {
                 let mut core = lock(&shared.core);
                 // A thread in a Cattain's crew (docs/knowledge/cats.md): with no project chosen, it is made in the Cattain's.
@@ -751,7 +759,10 @@ fn answer(text: &str, conn: u64, said_hello: &mut bool, shared: &Arc<Shared>) ->
                         }
                     }
                 }
-                Ok(Some(t)) => crate::queue::send(shared, t, words, mode.unwrap_or_default()),
+                Ok(Some(t)) => match crate::account::hold(shared) {
+                    Some(held) => held,
+                    None => crate::queue::send(shared, t, words, mode.unwrap_or_default()),
+                },
                 Ok(None) => Reply::error(ErrorCode::NotFound, "There is no such thread."),
                 Err(e) => internal(e),
             }
@@ -768,7 +779,7 @@ fn answer(text: &str, conn: u64, said_hello: &mut bool, shared: &Arc<Shared>) ->
         Request::StartBrief { task } => crate::cattains::start_brief(shared, &task),
         Request::EditDraft { task, prompt } => crate::subagents::edit_draft(shared, &task, &prompt),
         Request::DiscardDraft { task } => crate::subagents::discard_draft(shared, &task),
-        Request::AnswerPermission { permission, decision } => runs::answer(shared, &permission, decision),
+        Request::AnswerPermission { permission, decision, answers, note } => runs::answer_with(shared, &permission, decision, &answers, note.as_deref()),
         Request::WatchTask { task } => {
             if let Some(c) = lock(&shared.conns).get_mut(&conn) {
                 c.watching = task;
@@ -803,7 +814,11 @@ fn answer(text: &str, conn: u64, said_hello: &mut bool, shared: &Arc<Shared>) ->
             }
         }
         Request::ListNeeds => match neko_core::needs::derive(&lock(&shared.core).store) {
-            Ok(items) => Reply::Needs { items },
+            // The account as the Needs you thread last found it (detection may run the CLI; a request does not wait on it).
+            Ok(items) => {
+                let (account, fine) = lock(&shared.needs.account).clone();
+                Reply::Needs { items: neko_core::needs::with(items, account, fine) }
+            }
             Err(e) => internal(e),
         },
         r @ (Request::ListPlugins

@@ -92,7 +92,7 @@ fn a_question_waits_until_a_follow_up_starts_a_new_run() {
     finish(&mut core, &mut b, Outcome::Done);
     let items = derive(&core.store).unwrap();
     assert_eq!(items.len(), 1);
-    assert_eq!(items[0].need, Need::Question { run: b.run.id.clone(), question: "Should I rename all four, or keep Settings?".into(), kitten: None, via: vec![], unanswered: false });
+    assert_eq!(items[0].need, Need::Question { run: b.run.id.clone(), question: "Should I rename all four, or keep Settings?".into(), kitten: None, via: vec![], unanswered: false, options: vec![] });
     assert_eq!(items[0].since_ms, b.run.ended_ms.unwrap(), "it has waited since the run ended");
     // The answer is a follow-up: a new run, working, then done.
     let mut next = begin(&mut core, &d, &task.id);
@@ -123,34 +123,82 @@ fn only_a_failure_the_person_can_act_on_needs_them() {
     let mut b = begin(&mut core, &d, &stopped.id);
     finish(&mut core, &mut b, Outcome::Stopped);
     let items = derive(&core.store).unwrap();
-    let kinds: Vec<(TaskId, FailureKind, Option<String>)> = items
+    // Signing in, installing and the usage limit are the account's: one item each for Neko, with no thread (version 28).
+    let account: Vec<(&str, FailureKind, Option<String>)> = items
         .iter()
-        .map(|i| match &i.need {
-            Need::Failure { failure, command, .. } => (i.task.clone(), *failure, command.clone()),
-            n => panic!("only failures here: {n:?}"),
+        .filter_map(|i| match &i.need {
+            Need::Account { failure, command, .. } => Some((i.id.as_str(), *failure, command.clone())),
+            _ => None,
         })
         .collect();
     assert_eq!(
-        kinds,
+        account,
         vec![
-            (signin, FailureKind::NotSignedIn, Some("claude auth login".into())),
-            (limit.clone(), FailureKind::UsageLimit, None),
-            (gone, FailureKind::FolderMissing, None),
-            (missing, FailureKind::NotInstalled, Some("curl -fsSL https://claude.ai/install.sh | bash".into())),
-        ],
-        "a crash, a reported failure, the limits, a missing hook, an unchecked step and a stop need nothing"
+            ("account:signed_out", FailureKind::NotSignedIn, Some("claude auth login".into())),
+            ("account:usage_limit", FailureKind::UsageLimit, None),
+            ("account:not_installed", FailureKind::NotInstalled, Some("curl -fsSL https://claude.ai/install.sh | bash".into())),
+        ]
     );
-    let Need::Failure { text, next, .. } = &items[1].need else { unreachable!() };
-    assert_eq!((text.as_str(), next.as_deref()), ("Claude Code has reached its usage limit.", Some("It resets at 17:00. Send a follow-up then to carry on.")));
-    // A follow-up that fails again for another reason replaces it; one that starts a run ends it.
+    assert!(items.iter().all(|i| ![&signin, &limit, &missing].contains(&&i.task)), "not each thread's: {items:?}");
+    let Some(Need::Account { text, next, resets, .. }) = items.iter().find(|i| i.id == "account:usage_limit").map(|i| &i.need) else { unreachable!() };
+    assert_eq!((text.as_str(), next.as_deref(), resets.as_deref()), ("Claude Code has reached its usage limit.", Some("It resets at 17:00. Send a follow-up then to carry on."), Some("at 17:00")));
+    // Each thread's own: its folder gone, and every run that stopped unexpectedly (a crash, a reported failure, a stall, the time
+    // limit), to retry. A missing hook, an unchecked step and a stop need nothing.
+    let threads: Vec<FailureKind> = items
+        .iter()
+        .filter_map(|i| match &i.need {
+            Need::Failure { failure, .. } => Some(*failure),
+            Need::Account { .. } => None,
+            n => panic!("only failures here: {n:?}"),
+        })
+        .collect();
+    let mut sorted = threads.clone();
+    sorted.sort_by_key(|k| format!("{k:?}"));
+    assert_eq!(sorted, [FailureKind::Crashed, FailureKind::Crashed, FailureKind::FolderMissing, FailureKind::Stalled, FailureKind::TimedOut]);
+    assert!(items.iter().any(|i| i.task == gone));
+    // A follow-up that starts a run ends it; one that fails again for a crash is a thread's own, to retry.
     let mut b = begin(&mut core, &d, &limit);
-    assert!(derive(&core.store).unwrap().iter().all(|i| i.task != limit));
+    assert!(derive(&core.store).unwrap().iter().all(|i| i.id != "account:usage_limit"), "the limit's only thread is working again");
     finish(&mut core, &mut b, Outcome::Failed(Failure::Crashed { code: None, words: String::new() }));
-    assert!(derive(&core.store).unwrap().iter().all(|i| i.task != limit), "its newest failure is not one to act on");
+    let items = derive(&core.store).unwrap();
+    assert!(items.iter().any(|i| i.task == limit && matches!(i.need, Need::Failure { failure: FailureKind::Crashed, .. })), "{items:?}");
+}
+
+#[test]
+fn a_stalled_last_run_needs_the_person_once_and_an_older_one_under_a_newer_done_does_not() {
+    let d = dir();
+    let mut core = open(&d);
+    let (t, _) = core.create_task("Fix the build").unwrap();
+    let mut b = begin(&mut core, &d, &t.id);
+    finish(&mut core, &mut b, Outcome::Failed(Failure::Stalled));
+    let items = derive(&core.store).unwrap();
+    assert_eq!(items.len(), 1, "{items:?}");
+    assert!(matches!(items[0].need, Need::Failure { failure: FailureKind::Stalled, .. }));
+    assert_eq!(neko_protocol::status::need_leader(&items[0]), "Stopped unexpectedly");
+    // Retried, and done: the stall is history.
+    let mut b = begin(&mut core, &d, &t.id);
+    say(&mut core, &mut b, "Fixed it.");
+    finish(&mut core, &mut b, Outcome::Done);
+    assert!(derive(&core.store).unwrap().is_empty());
+}
+
+#[test]
+fn kittens_written_down_as_drafts_are_one_item_for_their_thread() {
+    let d = dir();
+    let mut core = open(&d);
+    let (t, _) = core.create_task("Split the work").unwrap();
+    let draft = neko_core::subagents::NewSubagent { draft: true, ..Default::default() };
+    core.create_subagent(&t.id, "One", "Do one.", draft.clone()).unwrap();
+    core.create_subagent(&t.id, "Two", "Do two.", draft).unwrap();
+    let items = derive(&core.store).unwrap();
+    assert_eq!(items.len(), 1, "{items:?}");
+    assert_eq!((items[0].id.clone(), items[0].task.clone(), items[0].need.clone()), (format!("drafts:{}", t.id.0), t.id.clone(), Need::Drafts { count: 2 }));
+    assert_eq!(neko_protocol::status::need_leader(&items[0]), "2 kittens ready to start");
+    assert!(core.store.get_task(&t.id).unwrap().unwrap().needs_you, "the thread is marked");
 }
 
 fn item(id: &str, ws: &str, since: i64) -> NeedsItem {
-    NeedsItem { id: id.into(), task: TaskId(format!("task_{id}")), workspace: ws.into(), title: id.into(), cat: "cat_miso".into(), cat_name: "miso".into(), since_ms: since, need: Need::Question { run: neko_protocol::RunId("r".into()), question: "?".into(), kitten: None, via: vec![], unanswered: false }, subagent: None }
+    NeedsItem { id: id.into(), task: TaskId(format!("task_{id}")), workspace: ws.into(), title: id.into(), cat: "cat_miso".into(), cat_name: "miso".into(), since_ms: since, need: Need::Question { run: neko_protocol::RunId("r".into()), question: "?".into(), kitten: None, via: vec![], unanswered: false, options: vec![] }, subagent: None }
 }
 
 #[test]

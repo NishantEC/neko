@@ -11,6 +11,8 @@
 //! | `thinking` | Thinks, then answers. |
 //! | `tools` | Reads a file (no question), edits one (asks; allowed, it really changes `README.md` and adds `NOTES.md`), lists a folder, then answers. |
 //! | `permission` | Asks to run `cargo test` and waits; answers by what Neko said. |
+//! | `plan` | Calls Claude Code's own `ExitPlanMode` with a two-step plan (asked with `can_use_tool`) and waits: approved, it says it did the work; denied, it says "I'll keep planning." and the message it was sent. The answer is recorded (`{"person_answer": …}`). |
+//! | `askq` | Calls `AskUserQuestion` with one question ("Which branch should it go on?", main or release) and waits: allowed, it says the answers it found in `updatedInput.answers`. The answer is recorded. |
 //! | `destructive` | Asks to run `rm -rf build`. |
 //! | `outside` | Asks to read `/etc/hosts`. |
 //! | `slow` | A word every 200 ms for ten minutes (to be stopped). |
@@ -33,7 +35,7 @@
 //! | `hook-destructive` | Runs `git reset --hard HEAD~1`. |
 //! | `real` | The shapes a real run showed: empty thinking, several words between tools, a long absolute path, a check that exits 1. |
 //! | `plugin-tool:SERVER:TOOL` | Calls the tool `mcp__SERVER__TOOL` (asking, as Claude Code would about an MCP tool), then says whether it ran. When `--mcp-config` did not give a server called SERVER there is no such tool: the call fails at once, asking nothing. |
-//! | `mcp` (or `delegate`, or `steps`) | Plays the lines after the tag through the MCP servers `--mcp-config` gave, really started (stdio, with this process's environment): `mcp SERVER TOOL {json}` calls `mcp__SERVER__TOOL` (asking first, as Claude Code does) and reads the server's answer, `poll N` calls `mcp__neko__subagents` N times, `stay N` keeps streaming N seconds, `write NAME TEXT` writes a file in its folder (`\n` in TEXT is a new line), `sh COMMAND` runs a shell command there, `tools LABEL` records the tools Neko's server offered (`{"neko_tools": "a,b", "label": LABEL}` in the record). Steps are one per line, or several on one line apart by ` ; ` (what stands before the tag is the person's words). `steps` is the same script for a prompt that sits inside another script's step (a subagent's), where a second `mcp` tag would cut that step: its steps must be on lines of their own. Then it ends its turn. A message that begins `<neko-wake` is answered by saying which reports it read; with `NEKO_FAKE_WAKE_SH` set it first runs that shell command in its folder for each report that names a branch (`{branch}` is replaced), as a thread that merges would. A `kind="question"` wake (a kitten asks) is handled as `NEKO_FAKE_ON_QUESTION` says, rules apart by `|`, by the kitten's number: `1=answer:TEXT` answers it with `message_subagent`, `1=up` passes it up (`ask_person` in a thread, `ask_parent` in a kitten); with no rule it is read and left. A `kind="crew"` wake (a Cattain hears its crew) is read, then the Cattain calls `mcp__neko__crew` and rewrites DIGEST.md (Needs you, New, In progress) and NOTES.md in its folder, recording `{"digest": ...}`; `NEKO_FAKE_ON_CREW` adds script steps apart by ` ; ` that it plays next (`mcp neko message_crew {...}`). A `kind="timer"`, `kind="watch"` or `kind="round"` wake is read and named in the answer ("Timer wait_…: its note", "Watch wait_… changed: build.log", "Round Docs check: its first line"). |
+//! | `mcp` (or `delegate`, or `steps`) | Plays the lines after the tag through the MCP servers `--mcp-config` gave, really started (stdio, with this process's environment): `mcp SERVER TOOL {json}` calls `mcp__SERVER__TOOL` (asking first, as Claude Code does) and reads the server's answer, `poll N` calls `mcp__neko__subagents` N times, `stay N` keeps streaming N seconds, `write NAME TEXT` writes a file in its folder (`\n` in TEXT is a new line), `sh COMMAND` runs a shell command there, `tools LABEL` records the tools Neko's server offered (`{"neko_tools": "a,b", "label": LABEL}` in the record). Steps are one per line, or several on one line apart by ` ; ` (what stands before the tag is the person's words). `steps` is the same script for a prompt that sits inside another script's step (a subagent's), where a second `mcp` tag would cut that step: its steps must be on lines of their own. Then it ends its turn. A message that begins `<neko-wake` is answered by saying which reports it read; with `NEKO_FAKE_WAKE_SH` set it first runs that shell command in its folder for each report that names a branch (`{branch}` is replaced), as a thread that merges would. A `kind="question"` wake (a kitten asks) is handled as `NEKO_FAKE_ON_QUESTION` says, rules apart by `|`, by the kitten's number: `1=answer:TEXT` answers it with `message_subagent`, `1=up` passes it up (`ask_person` in a thread, `ask_parent` in a kitten); with no rule it is read and left. A `kind="clowder"` wake (a cat hears its clowder) is read, then the cat calls `mcp__neko__crew` and rewrites DIGEST.md (Needs you, New, In progress) and NOTES.md in its folder, recording `{"digest": ...}`; `NEKO_FAKE_ON_CREW` adds script steps apart by ` ; ` that it plays next (`mcp neko message_crew {...}`). A `kind="timer"`, `kind="watch"` or `kind="round"` wake is read and named in the answer ("Timer wait_…: its note", "Watch wait_… changed: build.log", "Round Docs check: its first line"). |
 //! | `cattain-notes` | Writes NOTES.md and DIGEST.md in its folder, as a Cattain keeps them, then answers. |
 //! | `hook-no-verdict` | Says a hook gave no usable answer for `cargo test`, then runs it anyway, as Claude Code does (it fails open). |
 //!
@@ -432,6 +434,27 @@ impl Fake {
         out(json!({"type":"assistant","message":{"id":id,"model":model(),"content":[{"type":"thinking","thinking":"","signature":"c2lnbmF0dXJl"}]},"parent_tool_use_id":null,"session_id":self.session}));
     }
 
+    /// A person-facing tool of Claude Code's own (`ExitPlanMode`, `AskUserQuestion`): announced, asked with `can_use_tool`, and the
+    /// whole answer returned (and recorded as `person_answer`), so a test sees the `updatedInput` or the `message` Neko sent.
+    fn person_tool(&mut self, name: &str, input: Value) -> Value {
+        let tool_id = self.id("toolu");
+        let msg = self.message();
+        out(json!({"type":"assistant","message":{"id":msg,"model":model(),"content":[{"type":"tool_use","id":tool_id,"name":name,"input":input}]},"parent_tool_use_id":null,"session_id":self.session}));
+        let req = self.id("req");
+        out(json!({"type":"control_request","request_id":req,"request":{"subtype":"can_use_tool","tool_name":name,"input":input,"tool_use_id":tool_id}}));
+        let response = loop {
+            let Ok(v) = self.input.recv() else { std::process::exit(0) };
+            if v["type"] == "control_response" && v["response"]["request_id"] == req {
+                break v["response"]["response"].clone();
+            }
+            self.queued.push(v);
+        };
+        keep(&json!({"person_answer": {"tool": name, "response": response}}));
+        let (content, error) = if response["behavior"] == "allow" { ("User has answered.".to_owned(), false) } else { (response["message"].as_str().unwrap_or("denied").to_owned(), true) };
+        out(json!({"type":"user","message":{"role":"user","content":[{"type":"tool_result","tool_use_id":tool_id,"is_error":error,"content":content}]},"parent_tool_use_id":null,"session_id":self.session}));
+        response
+    }
+
     fn wait_answer(&mut self, req: &str) -> bool {
         loop {
             let Ok(v) = self.input.recv() else { std::process::exit(0) };
@@ -725,6 +748,29 @@ impl Fake {
                 let ran = self.tool("Bash", json!({"command":"cargo test","description":"Run the tests"}), true, "test result: ok. 12 passed");
                 self.say(if ran { "The tests pass." } else { "Okay, I did not run the tests." }, 2, Duration::from_millis(20));
                 self.result("Done.", false);
+            }
+            // Claude Code's own person-facing tools: ExitPlanMode (a plan to approve) and AskUserQuestion (questions with answers to
+            // pick). Asked through `can_use_tool`, as the real CLI asks them in `-p`; the whole answer is recorded (`person_answer`).
+            "plan" => {
+                let response = self.person_tool("ExitPlanMode", json!({"plan": "1. Rename the Settings button to Preferences.\n2. Run the tests."}));
+                let text = if response["behavior"] == "allow" {
+                    "The plan is approved, so I renamed the button and the tests pass.".to_owned()
+                } else {
+                    format!("I'll keep planning. {}", response["message"].as_str().unwrap_or(""))
+                };
+                self.say(&text, 2, Duration::from_millis(10));
+                self.result(&text, false);
+            }
+            "askq" => {
+                let questions = json!([{"question": "Which branch should it go on?", "header": "Branch", "multiSelect": false, "options": [{"label": "main", "description": "The default branch"}, {"label": "release"}]}]);
+                let response = self.person_tool("AskUserQuestion", json!({"questions": questions}));
+                let answers = &response["updatedInput"]["answers"];
+                let text = match answers.as_object() {
+                    Some(a) if response["behavior"] == "allow" => format!("You picked {}. I'll go on with that.", a.values().filter_map(Value::as_str).collect::<Vec<_>>().join(", ")),
+                    _ => "I have no answer, so I stopped there.".to_owned(),
+                };
+                self.say(&text, 2, Duration::from_millis(10));
+                self.result(&text, false);
             }
             "destructive" => {
                 let ran = self.tool("Bash", json!({"command":"rm -rf build"}), true, "");

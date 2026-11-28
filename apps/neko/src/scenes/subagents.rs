@@ -561,7 +561,7 @@ pub fn question_to_person(s: &mut App) {
     sc2.say("Kitten 1 needs to know which database to target, and nothing in the project says which one production uses, so I passed its question to you.", true);
     let mut second = run("run_2", &th, RunStatus::Done, start(s) + 6 * 60_000, 9);
     second.changes = None;
-    second.ask = Some(neko_protocol::RunAsk { to: neko_protocol::AskTo::Person, text: q.into(), chain: vec!["1".into()], unanswered: false });
+    second.ask = Some(neko_protocol::RunAsk { to: neko_protocol::AskTo::Person, text: q.into(), chain: vec!["1".into()], unanswered: false, options: vec![] });
     open_thread(s, &th, vec![first, second], vec![sc, sc2]);
     sub_book(s, &a, RunStatus::Done, asked_work);
     sub_book(s, &b, RunStatus::Running, |_| {});
@@ -578,7 +578,7 @@ fn question_item(s: &App, th: &Task, run: &str, question: &str, kitten: &str, vi
         cat: th.cat.clone().unwrap_or_default(),
         cat_name: cat_name(s, &th.cat),
         since_ms: s.now_ms - minutes * 60_000,
-        need: neko_protocol::Need::Question { run: neko_protocol::RunId(run.into()), question: question.into(), kitten: Some(kitten.into()), via: via.iter().map(|v| (*v).to_owned()).collect(), unanswered },
+        need: neko_protocol::Need::Question { run: neko_protocol::RunId(run.into()), question: question.into(), kitten: Some(kitten.into()), via: via.iter().map(|v| (*v).to_owned()).collect(), unanswered, options: vec![] },
         subagent: None,
     }
 }
@@ -629,7 +629,7 @@ pub fn question_kitten_answered(s: &mut App) {
     let mut first = run(&format!("run_{}", a.id.0), &a, RunStatus::Done, start(s) + 3 * 60_000, 40);
     first.changes = None;
     first.branch = None;
-    first.ask = Some(neko_protocol::RunAsk { to: neko_protocol::AskTo::Parent, text: DB_Q.into(), chain: Vec::new(), unanswered: false });
+    first.ask = Some(neko_protocol::RunAsk { to: neko_protocol::AskTo::Parent, text: DB_Q.into(), chain: Vec::new(), unanswered: false, options: vec![] });
     let id2 = format!("run_{}_2", a.id.0);
     let mut sc2 = Script::new(&a, &id2, start(s) + 7 * 60_000);
     sc2.seq = sc.seq;

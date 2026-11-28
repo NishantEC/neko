@@ -85,7 +85,7 @@ fn mochi(s: &mut App) -> TaskId {
         always: "gh commands".into(),
         state: PermissionState::Pending,
         asked_ms: s.now_ms - 9 * 60_000,
-        answered_ms: None,
+        answered_ms: None, person: None,
     };
     s.needs = vec![NeedsItem {
         id: "perm:perm_links".into(),

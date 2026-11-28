@@ -447,6 +447,8 @@ pub fn note_for(item: &NeedsItem, whose: &Whose) -> Note {
         Need::Proposal { proposal } => (short(&format!("Needs you: to change its {}", proposal.file), BODY_CHARS), Vec::new()),
         // The merge is the person's to settle in the thread: the notification only opens it.
         Need::MergeConflict { kitten, files, .. } => (short(&format!("Needs you: {}: {}", crate::land_view::conflict_words(kitten, files.len()), files.join(", ")), BODY_CHARS), Vec::new()),
+        // Starting kittens and signing in are the person's to do in Neko or in Terminal: the notification only opens it.
+        Need::Drafts { .. } | Need::Account { .. } => (short(&format!("Needs you: {}", neko_protocol::status::need_leader(item)), BODY_CHARS), Vec::new()),
     };
     // A Cattain's own question or request is the Cattain asking the person: its name asks, and what it asks is the whole body. (A
     // kitten's request in its thread stays the thread's: the kitten asks, not the Cattain.)
@@ -597,13 +599,13 @@ mod tests {
             always: if destructive { String::new() } else { "cargo commands".into() },
             state: PermissionState::Pending,
             asked_ms: 1,
-            answered_ms: None,
+            answered_ms: None, person: None,
         };
         NeedsItem { id: format!("perm:{}", p.id.0), task: p.task.clone(), workspace: "default".into(), title: "Run the tests".into(), cat: "cat_miso".into(), cat_name: "miso".into(), since_ms: 1, need: Need::Permission { permission: p }, subagent: None }
     }
 
     fn question(task: &str) -> NeedsItem {
-        NeedsItem { id: format!("question:{task}"), task: TaskId(task.into()), workspace: "default".into(), title: "Rename the button".into(), cat: "cat_mochi".into(), cat_name: "mochi".into(), since_ms: 2, need: Need::Question { run: RunId("run_2".into()), question: "Should I rename all four?".into(), kitten: None, via: Vec::new(), unanswered: false }, subagent: None }
+        NeedsItem { id: format!("question:{task}"), task: TaskId(task.into()), workspace: "default".into(), title: "Rename the button".into(), cat: "cat_mochi".into(), cat_name: "mochi".into(), since_ms: 2, need: Need::Question { run: RunId("run_2".into()), question: "Should I rename all four?".into(), kitten: None, via: Vec::new(), unanswered: false, options: vec![] }, subagent: None }
     }
 
     fn failure(task: &str) -> NeedsItem {

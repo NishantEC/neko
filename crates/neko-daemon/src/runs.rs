@@ -160,6 +160,11 @@ impl Runs {
         }
     }
 
+    /// How long ago the runtimes were last looked at, when they were.
+    pub fn detected_ago(&self) -> Option<Duration> {
+        lock(&self.found).as_ref().map(|(at, _)| at.elapsed())
+    }
+
     /// What was found of each runtime, read again when older than `fresh`.
     pub fn detections(&self, fresh: Duration) -> HashMap<String, Detection> {
         if let Some((at, d)) = lock(&self.found).as_ref()
@@ -245,6 +250,11 @@ pub fn push(shared: &Shared, task: &TaskId, outs: Vec<Out>, control: Option<&Arc
             Out::Answer { request, answer } => {
                 if let Some(c) = control {
                     let _ = c.answer(&request, answer);
+                }
+            }
+            Out::PersonAnswer { request, allow, answers, message } => {
+                if let Some(c) = control {
+                    let _ = c.answer_person(&request, allow, &answers, message.as_deref());
                 }
             }
             Out::Activity { thinking } => shared.stream(task, &ServerMessage::Event { revision: 0, change: Change::Activity { task: task.clone(), thinking } }),
@@ -802,8 +812,9 @@ pub fn stop(shared: &Arc<Shared>, task: &TaskId) -> Reply {
     Reply::Ok
 }
 
-/// The person's answer to a request.
-pub fn answer(shared: &Shared, perm: &PermissionId, d: Decision) -> Reply {
+/// The person's answer to a request, with what they picked for Claude Code's `AskUserQuestion` (`answers`) or their note when they
+/// sent its plan back (`note`).
+pub fn answer_with(shared: &Shared, perm: &PermissionId, d: Decision, answers: &[neko_protocol::QuestionAnswer], note: Option<&str>) -> Reply {
     let Ok(Some(p)) = lock(&shared.core).store.get_permission(perm) else { return Reply::error(ErrorCode::NotFound, "There is no such request.") };
     let (book, control) = match lock(&shared.runs.active).get(&p.task) {
         Some(Active { book: Some(b), control, .. }) => (b.clone(), control.clone()),
@@ -812,7 +823,7 @@ pub fn answer(shared: &Shared, perm: &PermissionId, d: Decision) -> Reply {
     let mut b = lock(&book);
     let mut core = lock(&shared.core);
     let now = core.now();
-    match b.answer(&mut core, perm, d, now) {
+    match b.answer_with(&mut core, perm, d, answers, note, now) {
         Ok(outs) => {
             push(shared, &p.task, outs, control.as_ref());
             Reply::Ok

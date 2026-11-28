@@ -180,7 +180,7 @@ fn the_requests_that_run_a_task_round_trip() {
     pinned(ClientMessage { id: 6, request: Request::FollowUp { task: t(), words: "And the tests".into(), answering: None, mode: None } }, r#"{"id":6,"type":"follow_up","task":"task_1","words":"And the tests"}"#);
     pinned(ClientMessage { id: 7, request: Request::StopTask { task: t() } }, r#"{"id":7,"type":"stop_task","task":"task_1"}"#);
     pinned(
-        ClientMessage { id: 8, request: Request::AnswerPermission { permission: PermissionId("perm_1".into()), decision: Decision::AlwaysAllow } },
+        ClientMessage { id: 8, request: Request::AnswerPermission { permission: PermissionId("perm_1".into()), decision: Decision::AlwaysAllow, answers: vec![], note: None } },
         r#"{"id":8,"type":"answer_permission","permission":"perm_1","decision":"always_allow"}"#,
     );
     pinned(ClientMessage { id: 9, request: Request::WatchTask { task: Some(t()) } }, r#"{"id":9,"type":"watch_task","task":"task_1"}"#);
@@ -260,7 +260,7 @@ fn runs_parts_and_permissions_round_trip() {
         always: String::new(),
         state: PermissionState::Pending,
         asked_ms: 3,
-        answered_ms: None,
+        answered_ms: None, person: None,
     };
     pinned(
         perm.clone(),
@@ -307,7 +307,7 @@ fn perm() -> Permission {
         always: String::new(),
         state: PermissionState::Pending,
         asked_ms: 3,
-        answered_ms: None,
+        answered_ms: None, person: None,
     }
 }
 
@@ -323,7 +323,7 @@ fn needs_you_round_trips() {
     let p = r#"{"id":"perm_1","task":"task_1","run":"run_1","tool":"Bash","title":"Run a command","why":"Commands can change anything on this Mac.","detail":"cargo test","destructive":false,"state":"pending","asked_ms":3}"#;
     pinned(item("perm:perm_1", Need::Permission { permission: perm() }), &format!(r#"{}{{"kind":"permission","permission":{p}}}}}"#, head("perm:perm_1")));
     pinned(
-        item("question:run_1", Need::Question { run: RunId("run_1".into()), question: "Which branch should it go on?".into(), kitten: None, via: vec![], unanswered: false }),
+        item("question:run_1", Need::Question { run: RunId("run_1".into()), question: "Which branch should it go on?".into(), kitten: None, via: vec![], unanswered: false, options: vec![] }),
         &format!(r#"{}{{"kind":"question","run":"run_1","question":"Which branch should it go on?"}}}}"#, head("question:run_1")),
     );
     let failure = Need::Failure { failure: FailureKind::NotSignedIn, text: "Claude Code is not signed in.".into(), next: Some("Run `claude auth login` in Terminal.".into()), command: Some("claude auth login".into()) };
@@ -336,7 +336,7 @@ fn needs_you_round_trips() {
     }
     pinned(ServerMessage::Reply { id: 1, reply: Reply::Needs { items: Vec::new() } }, r#"{"kind":"reply","id":1,"reply":{"type":"needs","items":[]}}"#);
     pinned(
-        ServerMessage::Event { revision: 12, change: Change::NeedsChanged { items: vec![item("question:run_1", Need::Question { run: RunId("run_1".into()), question: "Shall I?".into(), kitten: None, via: vec![], unanswered: false })] } },
+        ServerMessage::Event { revision: 12, change: Change::NeedsChanged { items: vec![item("question:run_1", Need::Question { run: RunId("run_1".into()), question: "Shall I?".into(), kitten: None, via: vec![], unanswered: false, options: vec![] })] } },
         &format!(r#"{{"kind":"event","revision":12,"change":{{"type":"needs_changed","items":[{}{{"kind":"question","run":"run_1","question":"Shall I?"}}}}]}}}}"#, head("question:run_1")),
     );
 }
@@ -498,10 +498,10 @@ fn subagents_have_their_own_shapes_and_the_old_ones_do_not_change() {
     assert_eq!((back.subagent.as_ref().unwrap().depth(), back.subagent_name().as_deref(), back.is_thread()), (2, Some("Kitten 1.2"), false));
     assert_eq!(SubagentOf::new(TaskId("p".into()), "1", TaskId("p".into())).depth(), 1);
     // Questions go up (20): a run's question, a kitten's, a question's wake, the note that the agent answered, a passed-up item.
-    pinned(RunAsk { to: AskTo::Parent, text: "Which database?".into(), chain: vec![], unanswered: false }, r#"{"to":"parent","text":"Which database?"}"#);
-    pinned(RunAsk { to: AskTo::Person, text: "Which database?".into(), chain: vec!["1.2".into(), "1".into()], unanswered: true }, r#"{"to":"person","text":"Which database?","chain":["1.2","1"],"unanswered":true}"#);
+    pinned(RunAsk { to: AskTo::Parent, text: "Which database?".into(), chain: vec![], unanswered: false, options: vec![] }, r#"{"to":"parent","text":"Which database?"}"#);
+    pinned(RunAsk { to: AskTo::Person, text: "Which database?".into(), chain: vec!["1.2".into(), "1".into()], unanswered: true, options: vec![] }, r#"{"to":"person","text":"Which database?","chain":["1.2","1"],"unanswered":true}"#);
     let mut asked = run();
-    asked.ask = Some(RunAsk { to: AskTo::Person, text: "Shall I?".into(), chain: vec!["1".into()], unanswered: false });
+    asked.ask = Some(RunAsk { to: AskTo::Person, text: "Shall I?".into(), chain: vec!["1".into()], unanswered: false, options: vec![] });
     assert!(serde_json::to_string(&asked).unwrap().ends_with(r#""ask":{"to":"person","text":"Shall I?","chain":["1"]}}"#));
     let mut of = SubagentOf::new(TaskId("p".into()), "1", TaskId("p".into()));
     of.question = Some(KittenQuestion { text: "Which database?".into(), chain: vec![], with: QuestionWith::Person });
@@ -513,7 +513,7 @@ fn subagents_have_their_own_shapes_and_the_old_ones_do_not_change() {
     );
     pinned(PartBody::ToSubagent { number: "1".into(), text: "Use SQLite.".into(), answer: true }, r#"{"kind":"to_subagent","number":"1","text":"Use SQLite.","answer":true}"#);
     pinned(
-        Need::Question { run: RunId("run_1".into()), question: "Which database?".into(), kitten: Some("1.2".into()), via: vec!["1".into()], unanswered: false },
+        Need::Question { run: RunId("run_1".into()), question: "Which database?".into(), kitten: Some("1.2".into()), via: vec!["1".into()], unanswered: false, options: vec![] },
         r#"{"kind":"question","run":"run_1","question":"Which database?","kitten":"1.2","via":["1"]}"#,
     );
     pinned(TaskStatus::Waiting, "\"waiting\"");

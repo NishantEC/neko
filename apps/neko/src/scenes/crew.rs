@@ -72,7 +72,7 @@ fn crew(s: &mut App, done: usize) -> (TaskId, Vec<TaskId>) {
         always: "npm commands".into(),
         state: PermissionState::Pending,
         asked_ms: s.now_ms - 6 * 60_000,
-        answered_ms: None,
+        answered_ms: None, person: None,
     };
     s.needs = vec![NeedsItem {
         id: "perm:perm_search".into(),

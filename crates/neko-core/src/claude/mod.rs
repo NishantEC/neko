@@ -538,6 +538,27 @@ impl Control for Session {
         self.write(&json!({"type": "control_response", "response": {"subtype": "success", "request_id": id, "response": response}}))
     }
 
+    fn answer_person(&self, id: &str, allow: bool, answers: &[neko_protocol::QuestionAnswer], message: Option<&str>) -> Result<(), ControlError> {
+        let Some((input, tool_use)) = self.asks.lock().unwrap_or_else(std::sync::PoisonError::into_inner).remove(id) else {
+            return Err(ControlError("Claude Code is no longer waiting for that answer.".into()));
+        };
+        let mut response = if allow {
+            // AskUserQuestion: its own input with `answers` filled in, question by question (what the Agent SDK's canUseTool returns).
+            let mut updated = input;
+            if !answers.is_empty() {
+                let map: serde_json::Map<String, Value> = answers.iter().map(|a| (a.question.clone(), Value::String(a.answer.clone()))).collect();
+                updated["answers"] = Value::Object(map);
+            }
+            json!({"behavior": "allow", "updatedInput": updated})
+        } else {
+            json!({"behavior": "deny", "message": message.unwrap_or("The person said no to this step in Neko. Do not try it another way; say what you would have done instead.")})
+        };
+        if let Some(t) = tool_use {
+            response["toolUseID"] = Value::String(t);
+        }
+        self.write(&json!({"type": "control_response", "response": {"subtype": "success", "request_id": id, "response": response}}))
+    }
+
     /// The interrupt first (the turn ends and Claude Code keeps the conversation), unless one was sent already or the run's input is
     /// closed; a CLI still running the stop grace later is ended through the run guard: SIGTERM to its group and what it started, then
     /// SIGKILL (docs/knowledge/run-guard.md).

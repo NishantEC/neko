@@ -24,6 +24,8 @@ pub mod search;
 pub mod title;
 pub mod undo;
 pub mod waits;
+pub mod status;
+pub mod words;
 
 pub use briefing::{Briefing, BriefingCounts, BriefingSettings};
 pub use cats::{Cat, CattainFile};
@@ -86,6 +88,13 @@ pub use waits::{EventKind, Wait, WaitKind};
 /// 30 (S15a; batch 6, in parallel, takes 31): a thread has its own model, effort and access (`Task.choices`, set with `set_choices`; none: Settings' mode and the CLI's
 /// own model and effort); `escalation_denied` refuses an access wider than the thread or cat that started a kitten or a clowder
 /// thread; `start_subagent` may name an `access`.
+/// 31 (roast fix batch 6): Needs you, one truth (docs/knowledge/needs-you.md): a question put with `ask_person` carries its `options`; Claude Code's own
+/// `AskUserQuestion` and `ExitPlanMode` are requests with a card of their own (`Permission.person`), answered with
+/// `answer_permission`'s `answers` or `note`; a failure the person can retry (a crash, a stall, the time limit) is in Needs you
+/// (`FailureKind::Crashed`, `Stalled`, `TimedOut`); kitten drafts waiting for Start are one item (`Need::Drafts`); an account problem is
+/// one item for Neko (`Need::Account`), and a send while Claude Code is not installed or not signed in is held (`ErrorCode::Account`);
+/// a thread's latest line streams as a light change (`TaskLine`) that does not touch Needs you; one `status::describe` says a thread's
+/// state in the same words everywhere.
 pub const PROTOCOL_VERSION: u32 = 30;
 
 /// The WebSocket path, versioned with the contract.
@@ -440,6 +449,9 @@ pub enum AskTo {
 pub struct RunAsk {
     pub to: AskTo,
     pub text: String,
+    /// The answers the agent offered (version 28), at most [`MAX_OPTIONS`]: the person picks one with a button, or writes their own.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub options: Vec<String>,
     /// The kittens it came up from, the one that first asked first ("1.2", "1"); empty when it is the asker's own question.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub chain: Vec<String>,
@@ -755,6 +767,69 @@ pub enum FailureKind {
     UsageLimit,
     /// The folder the task works in is gone.
     FolderMissing,
+    /// The CLI stopped unexpectedly, or said the run failed (version 28): the person can retry.
+    Crashed,
+    /// It said nothing for too long, so Neko stopped it (version 28).
+    Stalled,
+    /// It worked for the longest one run may work, so Neko stopped it (version 28).
+    TimedOut,
+}
+
+impl FailureKind {
+    /// A problem of the account or the Mac, not of one thread: Needs you shows it once, for Neko ([`Need::Account`]).
+    pub fn is_account(&self) -> bool {
+        matches!(self, FailureKind::NotInstalled | FailureKind::NotSignedIn | FailureKind::UsageLimit)
+    }
+
+    /// The run stopped unexpectedly: Needs you offers Retry.
+    pub fn is_unexpected(&self) -> bool {
+        matches!(self, FailureKind::Crashed | FailureKind::Stalled | FailureKind::TimedOut)
+    }
+}
+
+/// The most answers an `ask_person` question offers.
+pub const MAX_OPTIONS: usize = 4;
+/// The longest answer it offers, in characters.
+pub const MAX_OPTION_CHARS: usize = 80;
+
+/// What Claude Code's own person-facing tools put to the person (version 28): a request with a card of its own.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "kind", rename_all = "snake_case")]
+pub enum PersonAsk {
+    /// `ExitPlanMode`: the plan, to approve (the run goes on to do it) or to send back with a note ("Keep planning").
+    Plan { plan: String },
+    /// `AskUserQuestion`: one or more questions, each with its answers to pick from.
+    Questions { questions: Vec<AskQuestion> },
+}
+
+/// One question of an `AskUserQuestion` call.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct AskQuestion {
+    pub question: String,
+    /// A word or two over it ("Branch").
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub header: String,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub options: Vec<AskOption>,
+    /// More than one answer may be picked.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub multi: bool,
+}
+
+/// One answer to pick.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct AskOption {
+    pub label: String,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub description: String,
+}
+
+/// The person's answer to one question of an `AskUserQuestion` request: the question as asked and what they picked or wrote (several
+/// picks of a multi-select joined with ", ").
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct QuestionAnswer {
+    pub question: String,
+    pub answer: String,
 }
 
 /// What a "Needs you" item waits for.
@@ -775,6 +850,9 @@ pub enum Need {
         via: Vec<String>,
         #[serde(default, skip_serializing_if = "std::ops::Not::not")]
         unanswered: bool,
+        /// The answers the agent offered (version 28): a button each, beside a box for the person's own words.
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        options: Vec<String>,
     },
     /// The run failed for a reason the person can act on: the notice's words, what to do next, and the one line to copy (a
     /// sign-in or install command) when there is one.
@@ -789,6 +867,21 @@ pub enum Need {
     /// A plugin waits for the person to approve exactly what it will run (or, when it changed, to approve it again). It belongs to no
     /// task: the item's `task`, `workspace`, `cat` and `cat_name` are empty and its `title` is the plugin's name.
     Plugin { ask: PluginAsk },
+    /// Kittens the agent wrote down as drafts, or that wait for the person's Start before a thread's first kitten runs (version 28):
+    /// one item per thread, `count` of them, Start runs them all.
+    Drafts { count: u32 },
+    /// Claude Code is not installed, not signed in, or at its usage limit (version 28): one item for Neko, with no task. Sends are held
+    /// while it is not installed or not signed in. `resets` says when a usage limit resets, in words ("at 15:00"), when it is known.
+    Account {
+        failure: FailureKind,
+        text: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        next: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        command: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        resets: Option<String>,
+    },
     /// A Cattain wrote its RULES.md or CREW.md (version 27): the change waits as a proposal until the person applies or discards it.
     /// The item's `task` is the Cattain's own thread, `title` its name.
     Proposal { proposal: cats::Proposal },
@@ -873,6 +966,10 @@ pub struct Permission {
     pub detail: String,
     /// Deletes or overwrites: no default answer, no "always".
     pub destructive: bool,
+    /// Claude Code's own `ExitPlanMode` or `AskUserQuestion` (version 28): the plan or the questions, drawn as a card of their own and
+    /// answered with `answer_permission`'s `note` (Keep planning) or `answers`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub person: Option<PersonAsk>,
     /// What "Always allow" would let go ahead for the rest of the thread, in words ("cargo and git commands", version 27). Empty:
     /// it is never offered (a destructive step, a protected path, a command line Neko cannot see all of).
     #[serde(default, skip_serializing_if = "String::is_empty")]
@@ -1306,8 +1403,16 @@ pub enum Request {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         limit: Option<u32>,
     },
-    /// Answer a permission request. A request already answered is refused.
-    AnswerPermission { permission: PermissionId, decision: Decision },
+    /// Answer a permission request. A request already answered is refused. For `AskUserQuestion` (version 28) `answers` are what the
+    /// person picked, with `allow_once`; for `ExitPlanMode`, `deny` with a `note` is "Keep planning" and the note is what the agent reads.
+    AnswerPermission {
+        permission: PermissionId,
+        decision: Decision,
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        answers: Vec<QuestionAnswer>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        note: Option<String>,
+    },
     /// Send this task's text as it streams (or none). Other changes reach every subscriber.
     WatchTask {
         #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -1434,6 +1539,9 @@ pub enum ErrorCode {
     /// A kitten or a clowder thread asked for more access than the thread or cat that started it has (version 31); the words say who
     /// has what.
     EscalationDenied,
+    /// Claude Code is not installed or not signed in (version 31): the send was held and nothing ran. Needs you has the account's
+    /// item with what to do; the words say which.
+    Account,
 }
 
 /// The daemon's answer to one request.
@@ -1514,6 +1622,9 @@ pub enum Reply {
 pub enum Change {
     TaskCreated { task: Task },
     TaskUpdated { task: Task },
+    /// The newest line of a task's agent words changed while it works (version 28): only `latest_line`, so a row's second line follows
+    /// the words without the whole task, and Needs you is not looked at again.
+    TaskLine { task: TaskId, line: String },
     /// The task was removed (`remove_task`).
     TaskRemoved { task: TaskId },
     WorkspaceAdded { workspace: Workspace },

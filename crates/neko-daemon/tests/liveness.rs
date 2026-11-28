@@ -76,7 +76,7 @@ fn waiting_for_the_person_is_not_work_so_a_long_wait_still_ends_done() {
     // Twice the wall limit, and four times the silence limit, waiting for the person.
     std::thread::sleep(Duration::from_secs(4));
     assert_eq!(transcript(&mut c, &task.id).task.status, TaskStatus::NeedsYou, "the run still waits for the person");
-    assert_eq!(c.request(Request::AnswerPermission { permission: asked, decision: Decision::AllowOnce }).unwrap(), Reply::Ok);
+    assert_eq!(c.request(Request::AnswerPermission { permission: asked, decision: Decision::AllowOnce, answers: vec![], note: None }).unwrap(), Reply::Ok);
     let t = wait_status(&mut c, &task.id, &[TaskStatus::Done, TaskStatus::Failed], T);
     assert_eq!(t.task.status, TaskStatus::Done, "{:?}", notices(&t));
     assert_eq!(t.runs[0].status, RunStatus::Done);

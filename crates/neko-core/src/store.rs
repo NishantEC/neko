@@ -426,8 +426,11 @@ const MIGRATIONS: &[Migration] = &[
     ALTER TABLE tasks ADD COLUMN access TEXT;"),
     // 24: the owner's words (docs/knowledge/cats.md, "Glossary"): the threads a cat runs are its clowder, so CREW.md is CLOWDER.md. Its
     // current words, previous version, history and proposal keep their rows under the new name, and a transcript's "rules changed" line
-    // names it. The file on disk is renamed the next time Neko looks at the cat's folder (`Core::sync_cattain`).
-    Migration::Sql("UPDATE cattain_files SET name = 'CLOWDER.md' WHERE name = 'CREW.md';
+    // names it. The file on disk is renamed the next time Neko looks at the cat's folder (`Core::sync_cattain`). And Needs you, one truth
+    // (docs/knowledge/needs-you.md): a request of Claude Code's own `AskUserQuestion` or `ExitPlanMode` keeps what it puts to the person
+    // (`person`, JSON) for its card; no request that exists has one.
+    Migration::Sql("ALTER TABLE permissions ADD COLUMN person TEXT;
+    UPDATE cattain_files SET name = 'CLOWDER.md' WHERE name = 'CREW.md';
     UPDATE cattain_file_history SET name = 'CLOWDER.md' WHERE name = 'CREW.md';
     UPDATE cattain_proposals SET name = 'CLOWDER.md' WHERE name = 'CREW.md';
     UPDATE parts SET body = replace(body, '\"file\":\"CREW.md\"', '\"file\":\"CLOWDER.md\"') WHERE kind = 'rules_changed';"),
@@ -674,11 +677,15 @@ impl Store {
         if t.status == TaskStatus::Failed
             && let Some(n) = self.newest_error_notice(&t.id)?
         {
-            actionable = crate::needs::failure_of(&n).is_some();
+            // An account problem is Neko's one item in Needs you, not each thread's (docs/knowledge/needs-you.md).
+            actionable = crate::needs::failure_of(&n).is_some_and(|k| !k.is_account());
             t.failure_line = crate::thread::failure_line(n.body.text());
         }
         t.thread_status = crate::thread::thread_status(t.status, t.last_read_ms, t.activity_ms);
         let subagent_asks = t.subagent.is_none() && self.conn.query_row("SELECT 1 FROM permissions p JOIN tasks s ON s.id = p.task_id WHERE s.root_id = ?1 AND p.state = 'pending' LIMIT 1", [&t.id.0], |_| Ok(())).optional()?.is_some();
+        // Kittens written down as drafts wait for the person's Start (version 28): the thread needs them.
+        let drafts_wait = t.subagent.is_none() && self.drafts_waiting(&t.id)? > 0;
+        let subagent_asks = subagent_asks || drafts_wait;
         t.needs_you = !t.archived && crate::thread::needs_you(t.status, actionable, subagent_asks);
         // The timers and watches it waits on (docs/knowledge/waits.md); a kitten sets none.
         if t.subagent.is_none() {
@@ -692,6 +699,11 @@ impl Store {
             }
         }
         Ok(t)
+    }
+
+    /// How many kittens of a thread, at any depth, are drafts that wait for the person's Start (not discarded).
+    pub fn drafts_waiting(&self, thread: &TaskId) -> Result<u32, StoreError> {
+        Ok(self.conn.query_row("SELECT COUNT(*) FROM tasks WHERE root_id = ?1 AND sub_draft = 1", [&thread.0], |r| r.get::<_, i64>(0))? as u32)
     }
 
     /// The sequence number of the last event (0 for none).

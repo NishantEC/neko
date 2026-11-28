@@ -213,7 +213,7 @@ fn run_plugin_task(c: &mut Client, server: &str, cat: Option<&str>, decision: De
         assert!(Instant::now() < end, "the task never finished");
         match c.next_event(Duration::from_millis(200)).unwrap() {
             Some(ServerMessage::Event { change: Change::PermissionChanged { permission }, .. }) if permission.task == task.id && permission.state == PermissionState::Pending => {
-                assert_eq!(c.request(Request::AnswerPermission { permission: permission.id.clone(), decision }).unwrap(), Reply::Ok);
+                assert_eq!(c.request(Request::AnswerPermission { permission: permission.id.clone(), decision, answers: vec![], note: None }).unwrap(), Reply::Ok);
                 asked = Some(permission);
             }
             Some(ServerMessage::Event { change: Change::TaskUpdated { task: t }, .. }) if t.id == task.id && t.status == TaskStatus::Done => return (task, asked),
@@ -443,7 +443,7 @@ fn in_ask_before_risky_steps_the_plugins_tool_asks_the_same_way() {
     let Need::Permission { permission } = item.need else { panic!() };
     assert_eq!(permission.id, ask.id);
     // Deny: the step is denied, not run.
-    assert_eq!(c.request(Request::AnswerPermission { permission: ask.id.clone(), decision: Decision::Deny }).unwrap(), Reply::Ok);
+    assert_eq!(c.request(Request::AnswerPermission { permission: ask.id.clone(), decision: Decision::Deny, answers: vec![], note: None }).unwrap(), Reply::Ok);
     events_until(&mut c, "done", task_is(&task.id, TaskStatus::Done));
     let t = transcript(&mut c, &task.id);
     assert!(t.parts.iter().any(|p| matches!(&p.body, PartBody::Tool { state: ToolState::Denied, .. })), "{:#?}", t.parts);

@@ -124,7 +124,7 @@ fn asking_before_risky_steps_asks_a_command_the_persons_own_rules_allow_and_neve
     let inputs = hook_inputs(&log);
     assert_eq!(inputs.len(), 1);
     assert_eq!((inputs[0]["hook_event_name"].as_str(), inputs[0]["tool_name"].as_str(), inputs[0]["tool_input"]["command"].as_str()), (Some("PreToolUse"), Some("Bash"), Some("cargo test")));
-    assert_eq!(c.request(Request::AnswerPermission { permission: p.id.clone(), decision: Decision::AllowOnce }).unwrap(), Reply::Ok);
+    assert_eq!(c.request(Request::AnswerPermission { permission: p.id.clone(), decision: Decision::AllowOnce, answers: vec![], note: None }).unwrap(), Reply::Ok);
     events_until(&mut c, "done", task_is(&task.id, TaskStatus::Done));
     let t = transcript(&mut c, &task.id);
     assert!(agent_words(&t).contains("The tests pass."), "{}", agent_words(&t));
@@ -152,7 +152,7 @@ fn a_denied_step_does_not_run_and_the_agent_hears_why() {
     set_mode(&mut c, PermissionMode::Ask);
     let task = create(&mut c, "[fake:hook-shell]");
     let p = pending(&events_until(&mut c, "a request", task_is(&task.id, TaskStatus::NeedsYou)));
-    assert_eq!(c.request(Request::AnswerPermission { permission: p.id, decision: Decision::Deny }).unwrap(), Reply::Ok);
+    assert_eq!(c.request(Request::AnswerPermission { permission: p.id, decision: Decision::Deny, answers: vec![], note: None }).unwrap(), Reply::Ok);
     events_until(&mut c, "done", task_is(&task.id, TaskStatus::Done));
     let t = transcript(&mut c, &task.id);
     assert!(agent_words(&t).contains("I did not run the tests. Claude Code said: The person said no to this step in Neko."), "{}", agent_words(&t));
@@ -169,7 +169,7 @@ fn always_allow_is_scoped_to_the_task_and_the_kind_of_step() {
     let task = create(&mut c, "[fake:hook-twice]");
     let p = pending(&events_until(&mut c, "the first command", task_is(&task.id, TaskStatus::NeedsYou)));
     assert_eq!(p.detail, "cargo test");
-    assert_eq!(c.request(Request::AnswerPermission { permission: p.id, decision: Decision::AlwaysAllow }).unwrap(), Reply::Ok);
+    assert_eq!(c.request(Request::AnswerPermission { permission: p.id, decision: Decision::AlwaysAllow, answers: vec![], note: None }).unwrap(), Reply::Ok);
     events_until(&mut c, "done", task_is(&task.id, TaskStatus::Done));
     let t = transcript(&mut c, &task.id);
     assert_eq!(t.permissions.len(), 1, "`cargo build` goes ahead after always allowing `cargo`");
@@ -177,7 +177,7 @@ fn always_allow_is_scoped_to_the_task_and_the_kind_of_step() {
     // Another task asks again.
     let other = create(&mut c, "[fake:hook-shell]");
     let p = pending(&events_until(&mut c, "asked in another task", task_is(&other.id, TaskStatus::NeedsYou)));
-    c.request(Request::AnswerPermission { permission: p.id, decision: Decision::AllowOnce }).unwrap();
+    c.request(Request::AnswerPermission { permission: p.id, decision: Decision::AllowOnce, answers: vec![], note: None }).unwrap();
     events_until(&mut c, "done", task_is(&other.id, TaskStatus::Done));
 }
 
@@ -190,7 +190,7 @@ fn a_destructive_command_has_no_always_through_the_hook() {
     let p = pending(&events_until(&mut c, "a destructive request", task_is(&task.id, TaskStatus::NeedsYou)));
     assert!(p.destructive);
     assert_eq!((p.title.as_str(), p.detail.as_str()), ("Run a command that deletes or overwrites", "git reset --hard HEAD~1"));
-    assert_eq!(c.request(Request::AnswerPermission { permission: p.id, decision: Decision::AlwaysAllow }).unwrap(), Reply::Ok);
+    assert_eq!(c.request(Request::AnswerPermission { permission: p.id, decision: Decision::AlwaysAllow, answers: vec![], note: None }).unwrap(), Reply::Ok);
     events_until(&mut c, "done", task_is(&task.id, TaskStatus::Done));
     let t = transcript(&mut c, &task.id);
     assert_eq!(t.permissions[0].state, PermissionState::Allowed, "always counts once");
@@ -208,7 +208,7 @@ fn an_unanswered_step_expires_and_is_denied() {
     assert!(changes.iter().any(|ch| matches!(ch, Change::PermissionChanged { permission } if permission.id == p.id && permission.state == PermissionState::Expired)));
     let t = transcript(&mut c, &task.id);
     assert!(agent_words(&t).contains("No one answered in Neko in time"), "{}", agent_words(&t));
-    let late = c.request(Request::AnswerPermission { permission: p.id, decision: Decision::AllowOnce }).unwrap();
+    let late = c.request(Request::AnswerPermission { permission: p.id, decision: Decision::AllowOnce, answers: vec![], note: None }).unwrap();
     assert!(matches!(late, Reply::Error { code: ErrorCode::AlreadyAnswered, .. }), "{late:?}");
 }
 
@@ -222,7 +222,7 @@ fn the_run_ending_while_a_step_waits_expires_it() {
     c.request(Request::StopTask { task: task.id.clone() }).unwrap();
     let changes = events_until(&mut c, "stopped", task_is(&task.id, TaskStatus::Stopped));
     assert!(changes.iter().any(|ch| matches!(ch, Change::PermissionChanged { permission } if permission.id == p.id && permission.state == PermissionState::Expired)));
-    let late = c.request(Request::AnswerPermission { permission: p.id, decision: Decision::AllowOnce }).unwrap();
+    let late = c.request(Request::AnswerPermission { permission: p.id, decision: Decision::AllowOnce, answers: vec![], note: None }).unwrap();
     assert!(matches!(late, Reply::Error { code: ErrorCode::AlreadyAnswered, .. }), "{late:?}");
     // The task takes a follow-up at once: nothing of the old run is left waiting.
     assert!(matches!(c.request(Request::FollowUp { task: task.id.clone(), words: "[fake:hook-read]".into(), answering: None, mode: None }).unwrap(), Reply::Sent { .. }));
@@ -264,7 +264,7 @@ fn the_helper_refuses_a_wrong_secret() {
     let (_, out) = helper(d.port(), &d.token());
     assert!(out.contains("\"deny\""), "{out}");
     assert_eq!(transcript(&mut c, &task.id).permissions.len(), 1, "a wrong secret asks nobody");
-    c.request(Request::AnswerPermission { permission: p.id, decision: Decision::Deny }).unwrap();
+    c.request(Request::AnswerPermission { permission: p.id, decision: Decision::Deny, answers: vec![], note: None }).unwrap();
     events_until(&mut c, "done", task_is(&task.id, TaskStatus::Done));
 }
 

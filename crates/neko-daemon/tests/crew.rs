@@ -216,7 +216,7 @@ fn a_crew_threads_request_tells_its_cattain_once_and_only_the_person_answers_it(
     assert!(heard[0].contains("<request>") && heard[0].contains("You cannot approve it"), "{}", heard[0]);
     // Nothing of miso's answered it: the person does.
     assert_eq!(task(&mut c, &t.id).status, TaskStatus::NeedsYou);
-    assert_eq!(c.request(Request::AnswerPermission { permission: permission.id.clone(), decision: Decision::AllowOnce }).unwrap(), Reply::Ok);
+    assert_eq!(c.request(Request::AnswerPermission { permission: permission.id.clone(), decision: Decision::AllowOnce, answers: vec![], note: None }).unwrap(), Reply::Ok);
     until("the crew thread to finish", || task(&mut c, &t.id).status == TaskStatus::Done);
     until("miso to hear it ended", || crew_wakes(&transcript(&mut c, &own.id)).iter().any(|(id, s, _)| id == &t.id && s == "done"));
     assert_eq!(crew_wakes(&transcript(&mut c, &own.id)).iter().filter(|(_, s, _)| s == "needs_you").count(), 1, "the request told miso once");

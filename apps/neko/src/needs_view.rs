@@ -46,6 +46,7 @@ pub fn what(item: &NeedsItem) -> String {
         Need::Plugin { ask } => crate::plugins::ask_sentence(ask),
         Need::Proposal { proposal } => format!("Change its {}", proposal.file),
         Need::MergeConflict { kitten, files, .. } => format!("{}. Nothing was merged.", crate::land_view::conflict_words(kitten, files.len())),
+        Need::Drafts { .. } | Need::Account { .. } => neko_protocol::status::need_leader(item),
     }
 }
 
@@ -68,6 +69,8 @@ pub fn default_of(item: &NeedsItem) -> Default {
         // A cat's rules change only when the person has read the change: Return opens the cat, never approves.
         Need::Proposal { .. } => Default::Open,
         Need::MergeConflict { .. } => Default::Open,
+        // Return opens the thread whose kittens wait, or (the account) shows its card; Start and Open Terminal are their own buttons.
+        Need::Drafts { .. } | Need::Account { .. } => Default::Open,
     }
 }
 
@@ -176,6 +179,7 @@ pub(crate) fn item_row(s: &App, t: &Theme, item: &NeedsItem, workspace: &str, po
         Need::Plugin { ask } => if ask.changed { "A plugin changed" } else { "A plugin asks" }.to_owned(),
         Need::Proposal { .. } => format!("{} asks", item.cat_name),
         Need::MergeConflict { kitten, .. } => format!("{} conflicts", crate::subagents::name(kitten)),
+        Need::Drafts { .. } | Need::Account { .. } => neko_protocol::status::need_leader(item),
     };
     let lead = if let Need::Plugin { .. } = &item.need {
         el().key(format!("{key}-mark")).size(LEAD, LEAD).center().child(crate::ui::base::glyph(&crate::ui::icons::PLUG, t.control.icon, crate::plugins_view::tile_ink(t))).a11y_hidden()
@@ -281,6 +285,7 @@ pub(crate) fn item_row(s: &App, t: &Theme, item: &NeedsItem, workspace: &str, po
             controls = controls.child(named(Control::new(format!("{key}-decline"), "Decline").name(format!("Decline {}", ask.name)).variant(ButtonVariant::Secondary).size(Size::Sm), t, false, move |s: &mut App| s.decline_need(&b)));
             let _ = c;
         }
+        Need::Drafts { .. } | Need::Account { .. } => {}
     }
     // The reply box takes the room a question's row has; elsewhere Open task sits at the row's end.
     if !matches!(item.need, Need::Question { .. }) {

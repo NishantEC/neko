@@ -28,6 +28,8 @@ pub enum Out {
     Delta { part: PartId, text: String },
     /// Answer the runtime's request now.
     Answer { request: String, answer: Answer },
+    /// Answer the runtime's person-facing request (`AskUserQuestion`, `ExitPlanMode`) with what the person picked or wrote.
+    PersonAnswer { request: String, allow: bool, answers: Vec<neko_protocol::QuestionAnswer>, message: Option<String> },
     /// Answer a waiting hook helper ("Ask before risky steps"): its request id (`hook:…`), the answer and why, in words for the
     /// agent.
     HookAnswer { request: String, answer: Answer, why: String },
@@ -459,7 +461,12 @@ impl RunBook {
             self.hook_calls.insert(request.clone(), t.clone());
         }
         let mut out = self.flush(core, now, true)?;
+        let person = match &action {
+            Action::Person { ask, .. } => ask.clone(),
+            _ => None,
+        };
         let perm = Permission {
+            person,
             id: PermissionId(core.new_id("perm")),
             task: self.task.clone(),
             run: self.run.id.clone(),
@@ -483,6 +490,13 @@ impl RunBook {
 
     /// The person's answer. Refused when it was answered already or has expired.
     pub fn answer(&mut self, core: &mut Core, perm: &PermissionId, d: Decision, now: i64) -> Result<Vec<Out>, AnswerError> {
+        self.answer_with(core, perm, d, &[], None, now)
+    }
+
+    /// The person's answer, with what they picked for an `AskUserQuestion` (`answers`, allowed) or their note for an `ExitPlanMode`
+    /// they sent back (`note`, denied: "Keep planning"). Through the hook, which can only allow or deny, the answers travel in the
+    /// reason the agent reads.
+    pub fn answer_with(&mut self, core: &mut Core, perm: &PermissionId, d: Decision, answers: &[neko_protocol::QuestionAnswer], note: Option<&str>, now: i64) -> Result<Vec<Out>, AnswerError> {
         let Some(p) = core.store.get_permission(perm)? else { return Err(AnswerError::NotFound) };
         let state = match d {
             Decision::AllowOnce => PermissionState::Allowed,
@@ -504,7 +518,16 @@ impl RunBook {
                     self.denied.insert(t);
                 }
             }
-            out.push(answer_out(request, answer, if answer == Answer::Allow { "The person allowed this step in Neko." } else { DENIED }));
+            let note = note.map(str::trim).filter(|n| !n.is_empty());
+            if p.person.is_some() && (!answers.is_empty() || note.is_some()) {
+                if request.starts_with(HOOK) {
+                    out.push(Out::HookAnswer { request, answer: Answer::Deny, why: person_words(answers, note) });
+                } else {
+                    out.push(Out::PersonAnswer { request, allow: answer == Answer::Allow, answers: answers.to_vec(), message: note.map(|n| keep_planning(n)) });
+                }
+            } else {
+                out.push(answer_out(request, answer, if answer == Answer::Allow { "The person allowed this step in Neko." } else { DENIED }));
+            }
         }
         if self.asked.is_empty() {
             out.extend(self.task_status(core, TaskStatus::Working, now)?);
@@ -543,8 +566,9 @@ impl RunBook {
         }
         self.hook_calls.clear();
         let (status, task_status) = match &outcome {
-            // A question put with Neko's tools, or last words that end with one.
-            Outcome::Done if self.run.ask.is_some() || ends_with_question(&core.store.parts_of(&self.task)?, &self.run.id) => (RunStatus::Done, TaskStatus::Asked),
+            // A question put with Neko's tools (`ask_person`, the source of questions), or, narrowly, last words that are one question
+            // alone in a run that changed nothing.
+            Outcome::Done if self.run.ask.is_some() || asks_by_its_words(&core.store.parts_of(&self.task)?, &self.run.id, changes.as_ref()) => (RunStatus::Done, TaskStatus::Asked),
             Outcome::Done => (RunStatus::Done, TaskStatus::Done),
             Outcome::Stopped => (RunStatus::Stopped, TaskStatus::Stopped),
             Outcome::Interrupted => (RunStatus::Interrupted, TaskStatus::Interrupted),
@@ -575,6 +599,38 @@ impl RunBook {
     }
 }
 
+/// The tools that change files: a run that called one made edits, so a closing "Want me to also…?" is an offer, not a question that
+/// stops the thread.
+const EDITS: &[&str] = &["Edit", "MultiEdit", "Write", "NotebookEdit"];
+
+/// The narrow fallback for a question the agent did not put with `ask_person` (docs/knowledge/needs-you.md): the run's last words
+/// end with a question ([`ends_with_question`]), their last paragraph is that one question and nothing else, and the run changed no
+/// file (no edit call, no changed file in `changes`).
+pub fn asks_by_its_words(parts: &[Part], run: &RunId, changes: Option<&Changes>) -> bool {
+    if !ends_with_question(parts, run) || changes.is_some_and(|c| c.files > 0) {
+        return false;
+    }
+    if parts.iter().any(|p| p.run.as_ref() == Some(run) && matches!(&p.body, PartBody::Tool { name, .. } if EDITS.contains(&name.as_str()))) {
+        return false;
+    }
+    let Some(PartBody::Agent { text, .. }) = parts.iter().rev().find(|p| p.run.as_ref() == Some(run) && matches!(&p.body, PartBody::Agent { text, .. } if !text.trim().is_empty())).map(|p| &p.body) else {
+        return false;
+    };
+    let para = text.split("\n\n").map(str::trim).filter(|p| !p.is_empty()).last().unwrap_or("");
+    one_question(para)
+}
+
+/// Whether a paragraph is a single sentence, a question: no sentence ends before its last character.
+fn one_question(para: &str) -> bool {
+    let plain = para.trim_end().trim_end_matches(['*', '_', '"', '\'', ')', ']', '`', '\u{201D}', '\u{2019}']);
+    if !plain.ends_with('?') {
+        return false;
+    }
+    let chars: Vec<char> = plain.chars().collect();
+    let body = &chars[..chars.len() - 1];
+    !body.windows(2).any(|w| matches!(w[0], '.' | '?' | '!') && w[1].is_whitespace()) && !body.contains(&'\n')
+}
+
 /// Whether a finished run ended with a question for the person: its last part is the agent's words and they end in a question mark
 /// (closing quotes, brackets and emphasis aside). Its requests have all been settled by then.
 pub fn ends_with_question(parts: &[Part], run: &RunId) -> bool {
@@ -585,16 +641,35 @@ pub fn ends_with_question(parts: &[Part], run: &RunId) -> bool {
     }
 }
 
-/// Which failures the person can act on (docs/knowledge/needs-you.md): they are listed in "Needs you". Every other failure is a
-/// notice in the task only.
+/// Which failures the person can act on (docs/knowledge/needs-you.md): they are listed in "Needs you", a crash, a stall and the time
+/// limit too (version 28: "Stopped unexpectedly", with Retry). A missing permission check and a step Neko could not check are notices
+/// in the task only: their way out is in Settings or in looking at what ran.
 pub fn failure_kind(f: &Failure) -> Option<FailureKind> {
     match f {
         Failure::NotInstalled => Some(FailureKind::NotInstalled),
         Failure::NotSignedIn => Some(FailureKind::NotSignedIn),
         Failure::UsageLimit { .. } => Some(FailureKind::UsageLimit),
         Failure::FolderGone => Some(FailureKind::FolderMissing),
-        Failure::Crashed { .. } | Failure::Reported(_) | Failure::TimedOut | Failure::Stalled | Failure::HookMissing | Failure::Unchecked { .. } => None,
+        Failure::Crashed { .. } | Failure::Reported(_) => Some(FailureKind::Crashed),
+        Failure::TimedOut => Some(FailureKind::TimedOut),
+        Failure::Stalled => Some(FailureKind::Stalled),
+        Failure::HookMissing | Failure::Unchecked { .. } => None,
     }
+}
+
+/// What the agent reads when the person answered its `AskUserQuestion` or sent its plan back, through the hook (which cannot fill
+/// answers in).
+fn person_words(answers: &[neko_protocol::QuestionAnswer], note: Option<&str>) -> String {
+    if let Some(n) = note {
+        return keep_planning(n);
+    }
+    let lines: Vec<String> = answers.iter().map(|a| format!("- {}: {}", a.question, a.answer)).collect();
+    format!("The person answered in Neko:\n{}\nGo on with these answers; do not ask them again.", lines.join("\n"))
+}
+
+/// What the agent reads when the person keeps it planning: their note, quoted.
+fn keep_planning(note: &str) -> String {
+    format!("The person wants you to keep planning, and said: \"{note}\". Change the plan, then show it again.")
 }
 
 /// A notice for a failure: what happened, and what to do next. Calm words, never a stack or JSON.
@@ -694,6 +769,19 @@ mod tests {
 
     fn words(seq: u64, run: &str, text: &str) -> Part {
         part(seq, run, PartBody::Agent { text: text.into(), done: true })
+    }
+
+    #[test]
+    fn only_one_question_alone_in_a_run_that_changed_nothing_asks_by_its_words() {
+        let run = RunId("r".into());
+        let edit = Part { id: PartId("t".into()), task: TaskId("t".into()), run: Some(run.clone()), seq: 1, at_ms: 0, ended_ms: Some(0), body: PartBody::Tool { call: "c".into(), name: "Edit".into(), summary: String::new(), input: String::new(), output: None, state: ToolState::Done, exit: None } };
+        let said = |t: &str| words(2, "r", t);
+        assert!(asks_by_its_words(&[said("I looked at both.\n\nWhich branch should I use?")], &run, None), "one question, alone, nothing changed");
+        assert!(!asks_by_its_words(&[edit.clone(), said("Done. Want me to also update the docs?")], &run, None), "an offer after edits");
+        assert!(!asks_by_its_words(&[said("Done.\n\nWant me to also update the docs?")], &run, Some(&Changes { files: 2, added: 3, removed: 1 })), "files changed");
+        assert!(!asks_by_its_words(&[said("Done. Want me to also update the docs?")], &run, None), "two sentences: an offer at the end of a report");
+        assert!(!asks_by_its_words(&[said("Shall I merge? I won't until you say so.")], &run, None), "it ends with a statement");
+        assert!(asks_by_its_words(&[said("Should I rename **all four**, or keep `Settings`?")], &run, None));
     }
 
     #[test]

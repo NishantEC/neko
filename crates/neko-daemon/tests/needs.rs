@@ -62,9 +62,9 @@ fn a_request_is_listed_pushed_and_answered_once() {
     assert_eq!((items[0].task.clone(), items[0].title.as_str(), items[0].workspace.as_str()), (task.id.clone(), "Run the tests [fake:permission]", GENERAL));
     assert_eq!(list(&mut c), items, "the list asked for is the list pushed");
     // Answered from the list: the same request the task's own control sends.
-    assert_eq!(c.request(Request::AnswerPermission { permission: permission.id.clone(), decision: Decision::AllowOnce }).unwrap(), Reply::Ok);
+    assert_eq!(c.request(Request::AnswerPermission { permission: permission.id.clone(), decision: Decision::AllowOnce, answers: vec![], note: None }).unwrap(), Reply::Ok);
     needs_until(&mut c, "the request to leave the list", <[NeedsItem]>::is_empty);
-    assert_eq!(code(c.request(Request::AnswerPermission { permission: permission.id.clone(), decision: Decision::Deny }).unwrap()), Some(ErrorCode::AlreadyAnswered), "a second answer is refused");
+    assert_eq!(code(c.request(Request::AnswerPermission { permission: permission.id.clone(), decision: Decision::Deny, answers: vec![], note: None }).unwrap()), Some(ErrorCode::AlreadyAnswered), "a second answer is refused");
 }
 
 #[test]
@@ -97,14 +97,18 @@ fn a_failure_to_act_on_is_listed_and_survives_a_restart() {
     let signin = create(&mut c, "Hi [fake:signin]");
     let crash = create(&mut c, "Hi [fake:crash]");
     let asked = create(&mut c, "Hi [fake:question]");
-    let items = needs_until(&mut c, "a failure and a question", |i| i.len() == 2);
-    assert!(items.iter().all(|i| i.task != crash.id), "a crash is a notice in the task, not something to act on: {items:?}");
-    let failure = items.iter().find(|i| i.task == signin.id).expect("the sign-in failure");
-    assert_eq!(failure.need, Need::Failure {
+    let items = needs_until(&mut c, "the account, the crash and a question", |i| i.len() == 3);
+    let crashed = items.iter().find(|i| i.task == crash.id).expect("the crash, to retry");
+    assert!(matches!(crashed.need, Need::Failure { failure: FailureKind::Crashed, .. }), "{items:?}");
+    // The sign-in failure is the account's: one item for Neko, with no thread.
+    assert!(items.iter().all(|i| i.task != signin.id), "{items:?}");
+    let failure = items.iter().find(|i| i.id == "account:signed_out").expect("the account");
+    assert_eq!(failure.need, Need::Account {
         failure: FailureKind::NotSignedIn,
         text: "Claude Code is not signed in.".into(),
         next: Some("Run `claude auth login` in Terminal, then send a follow-up.".into()),
         command: Some("claude auth login".into()),
+        resets: None,
     });
     assert!(items.iter().any(|i| i.task == asked.id));
     drop(c);
