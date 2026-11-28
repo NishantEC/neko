@@ -182,7 +182,7 @@ pub fn wake_note(s: &App, t: &Theme, p: &Part) -> Option<El> {
     let open = s.is_open(&fold_key);
     let k = fold_key.clone();
     let head = if matches!(event, EventKind::Command) { "What the check said" } else { "Its note" };
-    let fold = FoldLine::<App>::new(fold_key.clone(), head, open).lead(crate::ui::agent::hollow_dot(t, t.control.icon)).on_toggle(move |s: &mut App| s.flip(&k));
+    let fold = FoldLine::<App>::new(fold_key.clone(), head, open).lead(crate::status_mark::no_lead(t)).on_toggle(move |s: &mut App| s.flip(&k));
     let body = if open { vec![col().key(format!("{fold_key}-body")).w_full().pl(t.space.at(1.5)).child(Response::new(format!("{fold_key}-words"), body_words).selectable(true).muted(true).column(COLUMN).build(t))] } else { Vec::new() };
     out = out.child(fold.build(t, body));
     Some(out)

@@ -244,7 +244,7 @@ pub fn placeholder(s: &App, task: &Task, asking: bool) -> String {
     if asking {
         "Answer the request above".to_owned()
     } else if s.rests_on_crew(task) {
-        s.cattain_of(&task.id).map_or_else(|| "Message the Cattain".to_owned(), |c| named(&c.name))
+        s.cattain_of(&task.id).map_or_else(|| "Message the cat".to_owned(), |c| named(&c.name))
     } else if task.status == TaskStatus::Waiting {
         "Message Claude".to_owned()
     } else if s.open_is_running() {
@@ -266,8 +266,8 @@ pub fn help(s: &App, task: &Task, asking: bool) -> String {
     if asking {
         "Answer the request above the box. Escape denies it.".to_owned()
     } else if s.rests_on_crew(task) {
-        let name = s.cattain_of(&task.id).map_or_else(|| "The Cattain".to_owned(), |c| c.name.clone());
-        format!("{name} is waiting on its crew. A message wakes it now.")
+        let name = s.cattain_of(&task.id).map_or_else(|| "The cat".to_owned(), |c| c.name.clone());
+        format!("{name} is waiting on its clowder. A message wakes it now.")
     } else if task.status == TaskStatus::Waiting && s.live_subagents(&task.id).is_empty() && !task.waits.is_empty() {
         // Resting on its timers and watches: what it waits for, and that a message wakes it sooner.
         let rest = crate::waits::rest_words(task, s.now_ms, &*s.zone()).unwrap_or_else(|| "Waiting".to_owned());

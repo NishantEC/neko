@@ -133,10 +133,10 @@ working task's title in the second ink, `needs you: Run a command` in amber, `wo
 tasks at work nests them under it as the ordinary task rows, stepped in 12 points (narrower, so the pebble and the hit area step in
 too); they sit a row gap apart like every row. Napping cats are not listed and with none at work the section is absent: no header, no
 empty line, and Threads rises to a group gap under the nav. The word is the owner's: Cattains. A Cattain's nested threads are the ordinary thread rows (status mark, no portrait), stepped in
-so their mark starts where the Cattain's name does (`sidebar::nest_indent`). **A crew thread is in exactly one row:** while it is
-nested under its Cattain it leaves its project's group and Pinned (`App::nested_crew`) and names its project on line 2, so one
-thread is one row and the open one is the one selected row (tested). The open Cattain and one made this session stay in the
-Cattains even while they nap; their line is their purpose.
+so their mark starts where the cat's name does (`sidebar::nest_indent`). **A thread of a cat's clowder is in exactly one row:**
+while it is nested under its cat it leaves its project's group and Pinned (`App::nested_crew`) and names its project on line 2, so
+one thread is one row and the open one is the one selected row (tested). The open cat and one made this session stay in the
+section even while they nap; their line is their purpose.
 
 ## Rounds
 
@@ -348,12 +348,12 @@ does not move when the search changes. Renders: the `settings-*` scenes (`settin
 ## One mark per state (roast batch 7)
 
 Every thread's and kitten's state is drawn by `status_mark::glyph`, the same everywhere (the sidebar, the pane, a kitten's card, the
-Briefing, Search, a Cattain's crew, a step):
+Briefing, Search, a cat's clowder, a step):
 
 | State | Mark |
 | --- | --- |
 | Working | a small turning ring in the identity teal (still under Reduce Motion) |
-| Waiting (on kittens, its crew, the agents above it) | a pause glyph in the second ink (`icons::PAUSE`) |
+| Waiting (on kittens, its clowder, the agents above it) | a pause glyph in the second ink (`icons::PAUSE`) |
 | Queued (not started) | a dashed ring in the second ink (`icons::QUEUED`) |
 | Needs you, a request, a question for the person | an amber filled dot |
 | Failed | a red dot |
