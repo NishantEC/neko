@@ -1,4 +1,4 @@
-# Permissions, asked in the task (S1, 2026-11-26; the gate hardened 2026-11-28, protocol 26, store 21)
+# Permissions, asked in the task (S1, 2026-11-26; the gate hardened 2026-11-28, protocol 27, store 21)
 
 Every step Claude Code would ask about comes to Neko as a `can_use_tool` request (`--permission-prompt-tool stdio`), and under
 "Ask before risky steps" every tool call reaches Neko's hook first. Neko's policy (`crates/neko-core/src/policy.rs`) decides, or asks
@@ -179,7 +179,7 @@ answered it becomes one quiet line. The task's sidebar row shows a warning mark 
 The tests and the QA rig point a **debug** daemon at a fake CLI, a helper of their own or shorter waits: `NEKO_CLAUDE_BIN`,
 `NEKO_HOOK_HELPER`, `NEKO_MCP_HELPER`, `NEKO_HOOK_EXPIRE_MS`, `NEKO_MAX_RUNS`, `NEKO_RUN_LIMIT_MS`, `NEKO_RUN_STALL_MS`,
 `NEKO_WAKE_BATCH_MS`, `NEKO_CREW_BATCH_MS`, `NEKO_CREW_WAKES_PER_HOUR`, `NEKO_INTERRUPT_GRACE_MS`, `NEKO_PLUGIN_CHECK_MS`,
-`NEKO_UNDO_*`, `NEKO_RUN_END_GRACE_MS`, `NEKO_HEAT*`, and the app's `NEKO_DAEMON_BIN`. All are read through `neko_core::dev`, which
+`NEKO_UNDO_*`, `NEKO_RUN_END_GRACE_MS`, `NEKO_STOP_GRACE_MS`, `NEKO_HEAT*`, and the app's `NEKO_DAEMON_BIN`. All are read through `neko_core::dev`, which
 in a release build reads none of them, so `launchctl setenv NEKO_HOOK_HELPER /bin/true` run by any agent command cannot swap the hook
 of the Neko the person uses. A release build's helpers are always `current_exe()`. `cargo test --release -p neko-core --lib dev::`
 proves it. (`NEKO_DATA_DIR` stays: it picks the data folder, not a check.)

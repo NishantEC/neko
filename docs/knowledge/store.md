@@ -41,7 +41,7 @@
   `task_created` carries the subagent's number; `wake_created`, `wake_delivered`, `wake_discarded`. See `subagents.md`.
 - Version 12 (steer, queue, interrupt; protocol 16) adds `queued (id, task_id, words, kind, at_ms)`: the messages waiting above a thread's composer, `kind` `queued`, `steered` or `interrupting` (`composer.md`), in the order of the table's rowid. A thread's rows go with it (`remove_task`); a stop settles them (steered rows are dropped, an interrupt that never went through becomes `queued`). Events: `queued`, `queued_changed`, `queued_left` (with the reason: read, sent, sent now, discarded, run ended, daemon stopped). `Settings.queue_first` is a `settings` row (`queue_first`, `yes`/`no`).
 - Version 11 (new thread) adds `tasks.in_folder` and `tasks.from_branch` (work in the project's own folder with no worktree; the local branch a worktree starts from). `cat_id` was already nullable: no data changes and old tasks keep their cat, but nothing assigns one to a new task any more (`cats.md`, `threads.md`).
-- Version 21 (the permission gate; protocol 26) adds `cats.away` (the mode for runs Neko starts by itself, none: the default) and
+- Version 21 (the permission gate; protocol 27) adds `cats.away` (the mode for runs Neko starts by itself, none: the default) and
   `cats.may_start_in` (a JSON list of workspace ids, `[]`), the table `cattain_proposals (cat_id, name, content, asked_ms)` (a
   cat's proposed RULES.md or CREW.md, one per file) and `cattain_file_history (seq, cat_id, name, content, by, at_ms)` (every
   version of those files that was in use). Events: `cat_away`, `cat_projects`, `cattain_proposal`, `cattain_proposal_applied`,

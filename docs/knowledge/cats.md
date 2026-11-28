@@ -1,10 +1,10 @@
 # Cats and Cattains (2026-11-28)
 
 A cat is a named agent with a face. Every cat is a **Cattain**: it has a thread of its own that the person talks to, its own folder
-of four files, an optional project, a model and an access mode, and a **crew** of threads that read its CREW.md. Protocol 26,
+of four files, an optional project, a model and an access mode, and a **crew** of threads that read its CREW.md. Protocol 27,
 store 21 (cats came in protocol 8, store 6; threads lost their cat in protocol 14, store 11; Cattains came in protocol 21, store 17;
 making one by asking in protocol 22, store 18; running its crew in protocol 23, store 19; the Briefing reading its digest in protocol
-24, no store change; the permission gate, Away, "May start work in" and proposals in protocol 26, store 21).
+24, no store change; the permission gate, Away, "May start work in" and proposals in protocol 27, store 21).
 
 ## The model
 
@@ -58,7 +58,7 @@ making one by asking in protocol 22, store 18; running its crew in protocol 23, 
   (`Core::sync_cattain`) when the store opens, when a file is asked for, before each run (what it is handed) and after each run of the
   cat's own thread: NOTES.md or DIGEST.md changed on disk becomes the current one and what was there its previous version (event
   `cattain_file_changed`, pushed to every screen); a file that went missing is written back from the store.
-- **RULES.md and CREW.md the cat writes are proposals** (protocol 26, store 21). When either changed on disk, what is there is kept
+- **RULES.md and CREW.md the cat writes are proposals** (protocol 27, store 21). When either changed on disk, what is there is kept
   as the file's proposal (`cattain_proposals`, one per file, the newest; event `cattain_proposal`) and the file is written back as the
   person last approved it, so no run is ever handed words nobody read. The file carries `proposed`, and Needs you has an item
   (`proposal:<cat>:<file>`, under the cat's own thread, "miso asks", with the change line by line): **Apply** makes it the file
