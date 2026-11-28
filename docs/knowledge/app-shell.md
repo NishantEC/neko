@@ -98,6 +98,7 @@ No key that comes by reflex loses work or answers for the person (`keyboard.rs`,
 - **Thread menu** (`menu.rs`): Stop ⌘., Pin ⇧⌘P, Settle ⇧⌘S, Archive ⌃⌘A, Mark as Unread ⇧⌘U, Previous Thread ⌘[, Next Thread ⌘].
   `menu.rs`'s test fails on any chord taken twice among the menu bar, the system's items and the chords the window reads by itself
   (`WINDOW_KEYS`), and proves it does by binding ⇧⌘G a second time.
+- Settings ▸ Shortcuts (`settings_view/shortcuts.rs`) lists all of these; it changes with them.
 
 ## Accessibility
 
