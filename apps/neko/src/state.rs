@@ -1692,7 +1692,7 @@ impl App {
             return;
         }
         let Some(reply) = self.plugin_reply(&asked, reply) else { return };
-        if self.new_thread_reply(&reply) || self.take_found(id, &reply) {
+        if self.new_thread_reply(id, &reply) || self.take_found(id, &reply) {
             return;
         }
         // A thread started with ⌘Return: it is in the sidebar; the screen stays.

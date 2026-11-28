@@ -122,8 +122,10 @@ fn a_folder_sent_to_at_once_a_repositorys_chips_in_the_folder_and_command_return
     });
 
     // A repository offers where the thread works and the branch it starts from.
+    // ⌘N asks again; the list shown until the answer may be one asked for while the raced thread ran (its worktree's branch, since
+    // tidied away), so this waits on the answer to this request, not on any list.
     press(&mut rt, Key::Command('n'), Mods { cmd: true, ..Mods::default() });
-    until(&mut rt, "the repository's branches", |rt| rt.state.branch_list().is_some());
+    until(&mut rt, "the repository's branches", |rt| rt.state.branch_list().is_some() && !rt.state.branches_waiting());
     until(&mut rt, "its chips", |rt| has_key(rt, "place-picker") && has_key(rt, "branch-picker"));
     assert_eq!(label_of(&rt, "place-picker").as_deref(), Some("Where it works: New worktree"));
     assert_eq!(label_of(&rt, "branch-picker").as_deref(), Some("Starts from the branch main"));

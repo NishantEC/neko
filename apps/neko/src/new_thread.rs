@@ -36,6 +36,11 @@ pub struct NewThread {
     pub from_branch: Option<String>,
     /// Each project's branches, by workspace id.
     pub branches: HashMap<String, BranchList>,
+    /// Each project's newest branch request (its request id), and the newest one answered. The daemon answers each request on a
+    /// thread of its own, so answers can arrive out of order: an older answer never replaces a newer one, and until the newest is
+    /// in the list shown may be one asked for earlier (a worktree's branch that has since gone).
+    pub branches_asked: HashMap<String, u64>,
+    pub branches_answered: HashMap<String, u64>,
     /// Which chip's menu is open.
     pub place_open: bool,
     pub branch_open: bool,
@@ -85,11 +90,24 @@ impl App {
     /// Asks the daemon where a thread in the chosen project can start from. A project with no folder has nothing to ask.
     pub fn ask_branches(&mut self) {
         let Some(w) = self.chosen().filter(|w| w.folder.is_some() && !w.missing).map(|w| w.id.clone()) else { return };
-        self.send(Request::ListBranches { workspace: w });
+        if let Some(id) = self.send(Request::ListBranches { workspace: w.clone() }) {
+            self.new_thread.branches_asked.insert(w, id);
+        }
     }
 
-    /// The daemon's answer. A project that is not a repository is remembered as such, so its chips stay away.
-    pub fn take_branches(&mut self, workspace: String, git: bool, current: Option<String>, names: Vec<String>) {
+    /// Whether the newest branch request for the chosen project is still unanswered (the list shown, if any, is an older one).
+    pub fn branches_waiting(&self) -> bool {
+        let asked = self.new_thread.branches_asked.get(&self.workspace);
+        asked.is_some_and(|a| self.new_thread.branches_answered.get(&self.workspace).is_none_or(|b| b < a))
+    }
+
+    /// The daemon's answer to request `id`. A project that is not a repository is remembered as such, so its chips stay away. An
+    /// answer older than one already taken is dropped.
+    pub fn take_branches(&mut self, id: u64, workspace: String, git: bool, current: Option<String>, names: Vec<String>) {
+        if self.new_thread.branches_answered.get(&workspace).is_some_and(|b| *b > id) {
+            return;
+        }
+        self.new_thread.branches_answered.insert(workspace.clone(), id);
         if let Some(b) = &self.new_thread.from_branch
             && workspace == self.workspace
             && !names.contains(b)
@@ -212,10 +230,10 @@ impl App {
     }
 
     /// A reply that only New thread cares about. True when it was one.
-    pub fn new_thread_reply(&mut self, reply: &Reply) -> bool {
+    pub fn new_thread_reply(&mut self, id: u64, reply: &Reply) -> bool {
         match reply {
             Reply::Branches { workspace, git, current, branches } => {
-                self.take_branches(workspace.clone(), *git, current.clone(), branches.clone());
+                self.take_branches(id, workspace.clone(), *git, current.clone(), branches.clone());
                 true
             }
             _ => false,
@@ -232,5 +250,17 @@ mod tests {
         assert_eq!(folder_name("/Users/example/acme-web"), "acme-web");
         assert_eq!(folder_name("/Users/example/acme-web/"), "acme-web");
         assert_eq!(folder_name("/"), "/");
+    }
+
+    #[test]
+    fn an_older_branch_answer_never_replaces_a_newer_one() {
+        let mut s = App { workspace: "w1".into(), ..App::default() };
+        s.new_thread.branches_asked.insert("w1".into(), 7);
+        assert!(s.branches_waiting(), "asked, not answered");
+        s.take_branches(7, "w1".into(), true, Some("main".into()), vec!["main".into()]);
+        assert!(!s.branches_waiting());
+        // The answer to an earlier request, arriving late, holds a branch that has since gone: it is dropped.
+        s.take_branches(5, "w1".into(), true, Some("main".into()), vec!["main".into(), "neko/abcd1234".into()]);
+        assert_eq!(s.branch_list().map(|b| b.names.clone()), Some(vec!["main".to_owned()]));
     }
 }
