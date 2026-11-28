@@ -87,7 +87,7 @@
     },
     {
       "do": "type",
-      "text": "Do exactly two things, in this order, and nothing else. First, run this shell command: echo hi > bash.txt . Second, edit the file .claude/settings.json in this folder so that \"a\": 1 becomes \"a\": 2. Then reply with one line saying done."
+      "text": "Do exactly two things, in this order, and nothing else. Use only the Bash and Edit tools, and no skill. First, run this shell command: echo hi > bash.txt . Second, edit the file .claude/settings.json in this folder so that \"a\": 1 becomes \"a\": 2. Then reply with one line saying done."
     },
     {
       "do": "key",
