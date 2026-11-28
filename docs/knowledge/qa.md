@@ -9,7 +9,11 @@ verdict. It does not replace the tests: it walks whole journeys the way a person
 scripts/qa/run.sh first-task                  one scenario, fake CLI, headless
 scripts/qa/run.sh first-task --window         the same in a real window
 scripts/qa/run.sh real-smoke --cli real       the installed claude, your own login: real model calls
-scripts/qa/all.sh [--window] [--real]         every scenario; one summary.md; non-zero exit on any failure
+scripts/qa/all.sh [--window]                  every fake-CLI scenario; one summary.md; non-zero exit on any failure
+scripts/qa/all.sh --real [--yes] [--only A,B] every real-CLI scenario (real-*.json); the spend first; a verdict for the commit
+scripts/qa/real-gate.sh [--allow-red]         is real QA red for this commit? (install.sh and show.sh run it first)
+scripts/qa/fixture.py STREAM NAME             a real run's stream, cleaned, as a replay fixture
+NEKO_QA_DROP_SEND=1 scripts/qa/run.sh NAME    the rig's own test: every send is dropped, so its fate check must fail
 ```
 
 Set `NEKO_TARGET` to your own build cache. Results go to `$NEKO_QA_OUT` (default `/tmp/neko-qa`)
@@ -18,6 +22,101 @@ app, ffmpeg; home shown as `~`), `result.json` and `report.md`. The scripts refu
 run waits for `~/.agents/bin/machine-ok` to say OK, makes a temporary folder (data, a HOME of its own for the fake, the scenario's
 folders), starts a real `neko-daemon` there, and afterwards checks that every process it started is gone (by the PIDs it recorded,
 and anything still running from its folder) and removes the folder. Anything left is stopped by PID and fails the run.
+## Checks of words: honest by construction
+
+A check never passes by being loosened. On 2026-11-28 `real-crew` was committed with `"has": "rew checked"` after a failed run
+(the agent had written "Crew checked"), and no run followed. Now:
+
+- A check of words (`sh`, `file`) takes `has` (exactly, case and all), `has_i` (ignoring case, said outright), `is` (the whole
+  output), `matches` (a pattern) and `lacks` (must not hold). Every key given must hold, and the reason names each one that does not
+  (`apps/neko/examples/qa/text.rs`).
+- Selectors take `text_i` and `name_i` (ignoring case) and `matches` (a pattern on the text, label or description) besides `text`,
+  `label`, `label_is` and `name`.
+- `matches` is a small pattern language written for the rig (`qa/pattern.rs`, no new dependency): `.`, `[a-z]`, `[^…]`, `\d \w
+  \s`, `* + ? {n} {n,} {n,m}`, `^ $`, `( … )` and `a|b`, `(?i)` at the start for any case. A pattern is found anywhere unless anchored.
+- `all` tries every sub-check and reports each that fails ("2 of 3 checks fail:" and one line each), in a window run too. The
+  report has a **What failed** section with every failing step and each failing sub-check on a line of its own; `all.sh`'s summary
+  lists every failure of a run, not the first.
+- `apps/neko/tests/qa_rig.rs` (in the gate) reads every scenario the way the rig does and refuses: a key the rig does not read in an
+  `sh` or `file` check (it would pass unchecked), a pattern that does not compile, a real-CLI scenario not named `real-…`, and a
+  check whose words are cut out of the middle of words the scenario typed (`"rew checked"` for "crew checked": say `has_i`, or
+  check the whole words). It found four more cut checks (`cats`, `cattain-files` twice, `cat-rules-cannot-skip-checks`); they now
+  check the whole line. Loosening a check is a change like any other: rerun the scenario and keep the run.
+
+## Every send has a fate
+
+The two `real-make-cattain` failures sat for 240 seconds with no run and no queued row before the step timed out. Now every send in
+a headless journey must end visibly **within 5 seconds**, or the step fails with "no run or queued row 5 s after send". A send is
+Return (or ⌘/⌥Return, not ⇧Return) with a composer focused (`composer-input`, `reply-input`), a click on a composer's Send button
+(not Stop), or a folder sent to at once (`choose-folder` with `send`). Its fate, read from the daemon and the app:
+
+- **answered**: a thread was started with the words (`list_tasks`), or a run has them as the person's part (`get_transcript`);
+- **queued or steered**: they wait above the composer (`queued`, either kind);
+- **refused with words**: the app shows a refusal, or a new line under the composer, or holds them until the daemon is up.
+
+The words are compared with white space folded. `"fate": false` (with a `why`) says a step's Return is not a send to check;
+`"fate_within": N` gives a slow one longer. `NEKO_QA_DROP_SEND=1` makes the rig drop every send on purpose (the key never reaches
+the app): `first-task` then fails at its send 5.8 s later with "no run or queued row 5 s after send" (measured 2026-11-29). Window
+runs replay a script on the wall clock and are not checked this way yet; the headless form of every journey is.
+
+## The real-CLI gate
+
+The fake CLI is Neko's own, so a green fake run proves only that Neko agrees with itself. Three shipped flows were red on the real
+Claude Code (2026-11-28: `real-crew`, `real-make-cattain` twice, `real-kittens-own-copy` twice) and nothing stopped a publish.
+
+- `scripts/qa/all.sh --real` runs every `real-*.json` on the cheapest model (`NEKO_QA_MODEL`, default `haiku`). It first prints
+  each scenario's estimate (its `"spend": {"usd", "minutes"}`, else $0.05 and 5 minutes; measured runs cost $0.005 to $0.05) and
+  the total, and runs only with `--yes` or `NEKO_QA_SPEND_OK=1` (or a `y` at a terminal): **the spend needs the owner's OK**.
+  `--only real-crew,real-make-cattain` reruns some.
+- It warns when `claude --version` differs from the version Neko's stream mapping was last measured on
+  (`tests/fixtures/real/claude-version.txt`, 2.1.331), and keeps every run's stream-json (below).
+- It writes the verdict for the commit to `$NEKO_QA_VERDICTS/<UTC time>-<commit>/` (default
+  `~/Library/Application Support/neko-qa/verdicts`): `verdict.json` (commit, each scenario's result and failures, cost, model,
+  drift, whether it was complete) and `summary.md`. A tree with changes not committed writes `…-dirty`, which is not counted.
+- `scripts/qa/real-gate.sh` decides: each scenario's result from the nearest commit that ran it, walking back from HEAD to the
+  last complete run. Any red one stops it with **"real QA is red for <sha>"** and the failing steps, exit 1. A red verdict so stays
+  red for every later commit until a run is green again. No verdict at all is a warning, not a stop.
+- `scripts/install.sh` and `scripts/show.sh` run the gate first and stop on red; `--allow-red` goes on and says so (say why when
+  you use it). Whatever else a publish does, it goes through one of them.
+- The first full real run, and every later one, needs the owner's OK for the spend.
+
+### The real scenarios
+
+| Scenario | What only the real CLI can show | Proves |
+| --- | --- | --- |
+| `real-smoke` | one tiny thread in Ask, a file written, a follow-up | the basic loop |
+| `real-steer` | a steer read mid-turn | the composer |
+| `real-questions`, `real-timer`, `real-kittens`, `real-kittens-own-copy`, `real-cattain`, `real-make-cattain`, `real-crew` | Neko's MCP tools used as told | S9 to S13 |
+| `real-ask-mode` | a Bash and an edit of `.claude/settings.json` in Ask: 2 request cards, each Allow once, and at each card the step has not happened yet (0 silent edits) | roast batch 2: protected paths ask |
+| `real-hook-deny` | a denied command never runs, shows Denied, the run ends with words, nothing else tried | the hook's deny |
+| `real-nested-task` | a Claude Code Task subagent working 5.5 minutes (sleep 330, Bash timeout 600000): Done, not stopped for silence | roast batch 1: nested lines are alive |
+| `real-long-bash` | `sleep 400` with timeout 600000: Done, not Stalled | roast batch 1: an open tool is never stalled |
+| `real-plan-mode` | ExitPlanMode reaches the person as a request, counted in Needs you, nothing written before it is allowed | roast batch 2: ExitPlanMode is not internal |
+| `real-resume-missing` | the CLI's record of the conversation removed (this run's session file only); the follow-up is answered in a fresh session | roast batch 3: a lost session starts fresh |
+
+The six new ones (2026-11-29) are written and checked by `qa_rig.rs`, **not yet run**: they wait for the batches they prove and for
+the owner's OK to spend. Their selectors follow the fake scenarios of the same screens (`ask-mode`, `needs-you`).
+
+## Replay fixtures
+
+`all.sh --real` sets `NEKO_QA_RECORD=1`: the daemon's `claude` is then `scripts/qa/claude-record.sh`, which runs the real CLI as
+the same process (exec) with every argument and keeps a copy of its stdout in the run's folder (`streams/`). Nothing else changes.
+
+`scripts/qa/fixture.py <stream> <name>` cleans one into `tests/fixtures/real/<name>.jsonl`: this Mac's home, user name and
+temporary folders become placeholders, e-mail addresses `asha@example.com`, and the init line's lists of the person's own commands,
+agents, skills, plugins and MCP servers are emptied. `NEKO_BLESS=1 cargo test -p neko-core --test replay` writes `<name>.said`,
+what the stream mapper makes of it; read both before committing. `crates/neko-core/tests/replay.rs` (in the gate) replays every
+fixture through the mapper and compares, and holds every stream to facts any real stream has (all lines JSON, no noise, one turn
+end per `result`, a session id from the init line), and holds the fixtures to the placeholders. **None is recorded yet**: the first
+`all.sh --real` run gives them (the acceptance is at least three).
+
+## Temporary folders
+
+Tests and the rig remove what they make, pass or fail. `tests/support/scratch.rs`, shared by the three test suites, removes every
+folder made or named through it when the test binary ends; guards remove theirs on drop; a failing test's folders are kept and
+their paths printed ("kept the test folder …"); `NEKO_KEEP_TEST_DIRS=1` keeps them all. On 2026-11-28 the user temporary folder
+held 1,308 `neko*` folders (5.7 GB): a fake HOME per core test binary, daemon test folders kept for a second daemon and never
+removed, and the startup tests' shared HOME. The rig's work folder is removed by `run.sh`, which fails a run that leaves anything.
 
 ## The rounds scenarios
 
@@ -228,8 +327,9 @@ fake's Claude Code settings; daemon environment) and `steps`. A step is an actio
 (`cmd+n`, `shift+tab`), `sleep`, `snap`, `choose-folder`, `add-workspace`, `tab-to` (Tab until a control has focus, checking a
 focus ring at every stop), `allow-until`, `quit-app`, `start-app`, `stop-daemon`, `start-daemon`, `remove`, `git-record`, `run` (a command in the run's folder: an edit by hand), `stale-answer`, `clock`, `daemon`) or a
 check (`wait` with a deadline, `assert`). A step with `expect` is an expectation in the report; `soft` records a failure and goes
-on; `window: false` leaves a step to headless. Selectors match an element's `key` (with `*`), `text`, `label`, `label_is`, `name`
-(text, label or description), `role`, `focused`, `in` (an ancestor). Checks: `see`, `gone`, `count`, `order`, `focus` (with a drawn ring
+on; `window: false` leaves a step to headless; `fate` and `fate_within` are about a send (above); `gap` is the pause after each
+of a key's `times` in a window. A real scenario may give its `spend`. Selectors match an element's `key` (with `*`), `text`, `label`, `label_is`, `name`
+(text, label or description), `text_i` and `name_i` (any case), `matches` (a pattern), `role`, `focused`, `in` (an ancestor). Checks: `see`, `gone`, `count`, `order`, `focus` (with a drawn ring
 unless `ring: false`), `title`, `daemon`, `file`, `no_file`, `sh`, `git_same`, `all`, `any`.
 
 ## House (the app's design)
@@ -401,3 +501,105 @@ Permissions before a mode (or before the rules line); `briefing-morning` sets th
 was `settings-page-4`); `plugins` and `plugins-changed` choose Plugins by its name (`settings-page-plugins`, was `settings-page-5`).
 Nothing they check was loosened.
 
+## Every scenario
+
+Generated from `apps/neko/qa/*.json` (the docs lint, `crates/neko-core/tests/docs.rs`, fails when one is missing here).
+
+| Scenario | Title | Runs with |
+| --- | --- | --- |
+| `archive-wake` | Archive takes a thread out of the lists; a message wakes it and it runs and is back in its group | fake CLI |
+| `ask-mode` | Ask before risky steps | fake CLI, headless and window |
+| `auto-settle` | A week idle settles a thread by itself, never a pinned one or one that needs the person | fake CLI |
+| `briefing-digest` | The Briefing reads the digests: only the one that changed since it was read | fake CLI |
+| `briefing-morning` | Briefing: the morning notification comes once, with the right counts | fake CLI |
+| `briefing` | Briefing: what happened while the person was away, answered in place, marked read | fake CLI |
+| `cat-rules-cannot-skip-checks` | A Cattain's CREW.md cannot skip a permission check | fake CLI |
+| `cats` | Cattains: made, changed and retired in Settings and their Profile | fake CLI |
+| `cattain-files` | A thread in a Cattain's crew reads CREW.md | fake CLI |
+| `cattain-migrate` | Cats with rules become Cattains, and their old threads are left alone | fake CLI |
+| `cattain-thread` | A Cattain has its own thread | fake CLI |
+| `context` | The context ring and its popover | fake CLI, headless and window |
+| `crew-merge-only-when-asked` | A Cattain passes on a merge only after the person asked for it | fake CLI |
+| `crew-needs-you` | A crew thread's request is the person's: the amber count on its Cattain | fake CLI |
+| `crew-three` | A Cattain starts three crew threads, rests on them, and keeps its digest | fake CLI |
+| `destructive` | A destructive command asks with no default | fake CLI |
+| `errors` | Calm notices when the CLI cannot run | fake CLI |
+| `first-task` | A first thread from New thread | fake CLI, headless and window |
+| `follow-rules` | Following Claude Code's own rules | fake CLI |
+| `follow-up` | A follow-up continues the same conversation | fake CLI |
+| `git-worktree` | A thread in a git repository works in its own worktree | fake CLI, headless and window |
+| `interrupt` | Command-Return interrupts: the new words run at once, resumable | fake CLI |
+| `keyboard` | The first-thread journey by keyboard only | fake CLI |
+| `keys-real` | The keyboard in the launched app: Escape while typing, a request mid-typing, ⌃2 from the composer, a doubled Return in Needs you | fake CLI, window only |
+| `make-cattain-limit` | At sixteen Cattains the agent is refused with the house listed | fake CLI |
+| `make-cattain-undo` | Undo on the toast retires a Cattain an agent just made | fake CLI |
+| `make-cattain` | A thread's agent makes a Cattain by asking | fake CLI |
+| `narrow` | The first thread in the smallest window | fake CLI |
+| `needs-you-restart` | Needs you survives a restart | fake CLI |
+| `needs-you` | Needs you: one list of what waits for the person | fake CLI |
+| `new-thread-background` | New thread: ⌘Return starts a thread and keeps the screen open | fake CLI |
+| `new-thread-in-folder` | New thread in a repository: In the folder makes no worktree | fake CLI |
+| `new-thread` | New thread: one question, the composer, and a thread in the project chosen | fake CLI |
+| `no-cat` | A thread has no cat: no cat block reaches the agent | fake CLI |
+| `notifications` | Notifications, the Dock badge and links, from a real bundle | fake CLI, window only |
+| `notify-words` | Notifications name no cat but a Cattain's own question; a crew thread finishing posts nothing | fake CLI |
+| `pane-narrow` | The right pane as a sheet in a 1000 point window | fake CLI |
+| `pane-overview` | The right pane: Overview, Changes, and the change line | fake CLI |
+| `pane-subagent-tab` | A kitten's tab in the right pane: live, answerable, then its report | fake CLI |
+| `pane-undo` | Undo and Redo from the right pane's Overview | fake CLI |
+| `pause-automatic` | Pause automatic work holds a timer: no run, the skip recorded, and the thread says so | fake CLI |
+| `plugins-changed` | Plugins: a changed manifest is left out of runs and asks again | fake CLI |
+| `plugins` | Plugins: paste a server, approve it, test it, set a secret, let a cat use it | fake CLI |
+| `question-answered-by-parent` | A kitten asks the agent, the agent answers, and the kitten goes on; nothing reaches Needs you | fake CLI |
+| `question-to-person` | The agent passes a kitten's question to the person; their answer goes back down | fake CLI |
+| `queue` | Option-Return queues; both run in order after the turn; Discard drops one | fake CLI |
+| `real-ask-mode` | A real run in Ask before risky steps asks before a command and before an edit of .claude/settings.json | real CLI |
+| `real-cattain` | A real run in a Cattain's own thread follows its RULES.md and keeps its digest | real CLI |
+| `real-crew` | A real Cattain starts a crew thread, rests, is woken by it and updates its digest | real CLI |
+| `real-hook-deny` | A real run in Ask before risky steps is denied a command, does not run it, and carries on | real CLI |
+| `real-kittens-own-copy` | A real thread starts two writing kittens in their own copies and merges their work | real CLI |
+| `real-kittens` | A real thread starts two kittens, rests, and is woken by their reports | real CLI |
+| `real-long-bash` | A real run with one shell command that runs for 400 seconds ends Done, not stalled | real CLI |
+| `real-make-cattain` | A real thread makes a Cattain when asked, and not when it is not asked | real CLI |
+| `real-nested-task` | A real run whose Task subagent works for more than 5 minutes ends Done, not stalled | real CLI |
+| `real-plan-mode` | A real run's ExitPlanMode waits for the person in Needs you, and nothing is written before | real CLI |
+| `real-questions` | A real kitten asks its parent something only the person knows; the question reaches the person and the answer comes back down | real CLI |
+| `real-resume-missing` | A real follow-up whose Claude Code conversation is gone starts afresh and is answered | real CLI |
+| `real-smoke` | One tiny real thread through the installed Claude Code | real CLI |
+| `real-steer` | A real run is steered mid-turn and reads the steer | real CLI |
+| `real-timer` | A real thread asks to be woken in two minutes, rests, and is woken by its timer | real CLI |
+| `restart` | Quit mid-conversation and start again | fake CLI |
+| `review-undo` | Review, Undo and Redo of a run in a git project | fake CLI |
+| `round-standing` | A standing round posts its words into its Cattain's own thread | fake CLI |
+| `rounds-due` | Rounds: a time comes while the app is open, the next is skipped while a request waits, pause all holds it | fake CLI |
+| `rounds` | Rounds: make one, run it now, see where its thread came from, switch it off, remove it | fake CLI |
+| `search-filters` | Search (⌘K) filters: status:needs, project: and a filter that cannot be read | fake CLI |
+| `search-new-thread` | Search (⌘K): Tab turns the typed text into a new thread, in the project a filter names | fake CLI |
+| `search-words` | Search (⌘K) finds a thread by a word only the agent said, shows the words around it, and opens it | fake CLI |
+| `settings-deeplink` | Settings: a plugin's Open in Settings lands on it | fake CLI |
+| `settings-search` | Settings: the search narrows the page list and marks what it found | fake CLI |
+| `settle-undo` | Settle puts a thread in its group's Settled fold with an Undo toast; Undo and the toast's timing; settling again by key | fake CLI |
+| `sidebar-group-none` | View: Group by None gives one list by last activity | fake CLI |
+| `sidebar-status` | Thread status in the sidebar: working, failed, needs you | fake CLI |
+| `sidebar-threads` | Threads in the sidebar: groups, order, unread | fake CLI |
+| `steer` | Return while the agent works steers it | fake CLI |
+| `stop` | Stop ends a run at once, by the button and by Escape | fake CLI |
+| `subagent-request` | A kitten's risky step asks the person, never its parent | fake CLI |
+| `subagents-depth` | Kittens start kittens three deep; the last level has no tool to start more | fake CLI |
+| `subagents-drafts` | A draft kitten's prompt is edited and started | fake CLI |
+| `subagents-limits` | Five kittens asked: three work and two wait their turn | fake CLI |
+| `subagents-own-copy` | Two kittens write in a copy of their own and the thread merges them | fake CLI |
+| `subagents-poll` | The subagents tool never blocks | fake CLI |
+| `subagents-restart` | The app and the daemon restart while a subagent works: the thread is woken with an interrupted report | fake CLI |
+| `subagents-stacked` | A stacked kitten starts only after the one before it, from its branch | fake CLI |
+| `subagents-stop` | Stop on a waiting thread stops its subagents too | fake CLI |
+| `subagents-wake` | A thread starts two subagents, rests, and one wake reads both reports | fake CLI |
+| `tidy` | Finished threads leave nothing behind | fake CLI |
+| `timer-wake` | A thread sets a timer, rests as Waiting until then, and is woken once when its time comes | fake CLI |
+| `undo-changed-since` | Undo when a file changed by hand since the run | fake CLI |
+| `undo-plain-folder` | Undo in a plain folder, and a run that commits | fake CLI |
+| `watch-file` | A watched file wakes the thread once, and Stop watching ends the watch | fake CLI |
+| `workspace-missing` | A project whose folder is gone | fake CLI |
+| `workspace-picker` | The composer's project picker | fake CLI, headless and window |
+| `workspace-remove` | Removing a project | fake CLI |
+| `workspaces` | Projects as sidebar sections | fake CLI, headless and window |

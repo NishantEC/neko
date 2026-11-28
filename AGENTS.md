@@ -72,7 +72,8 @@ behaviour may inspire, never their code, text or art). Dependencies are MIT, Apa
 - [Plugins](docs/knowledge/plugins.md) — MCP servers as plugins: the manifest, pasting what people have, approval by digest, secrets in the Keychain, what a run is handed, the check, what is not here yet.
 - [0002: Plugins start with MCP](docs/decisions/0002-plugins-start-with-mcp.md) — why MCP first, why the person approves digests, why no plugin is bundled.
 - [Search](docs/knowledge/search.md) — ⌘K: threads by title and by what was said (FTS5), kittens, Cattains, projects, actions; filters, keys, the speed, the limits.
-- [The QA rig](docs/knowledge/qa.md) — `scripts/qa/run.sh`: scripted journeys of the real app on a real daemon, recorded, with a verdict.
+- [The QA rig](docs/knowledge/qa.md) — `scripts/qa/run.sh`: scripted journeys of the real app on a real daemon, recorded, with a verdict; honest checks, every send's fate, the real-CLI gate (`all.sh --real`, `real-gate.sh`), replay fixtures, temporary folders.
+- [The keyboard checklist](docs/knowledge/keyboard-checklist.md) — what every keyboard slice checks in a real window, and `keys-real`.
 
 ## Showing a change
 
