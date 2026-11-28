@@ -208,12 +208,12 @@
     {
       "do": "assert",
       "that": {
-        "gone": {
+        "see": {
           "key": "cat-cat_*",
           "label": "nori"
         }
       },
-      "expect": "nori is napping: not in the sidebar's Cattains"
+      "expect": "nori was made this session and its thread is open: it stays in the sidebar while it naps"
     },
     {
       "do": "key",

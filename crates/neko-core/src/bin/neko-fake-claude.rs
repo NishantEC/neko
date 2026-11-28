@@ -6,6 +6,7 @@
 //! | Script | What it does |
 //! | --- | --- |
 //! | `plain` | A short answer, streamed, with usage and a cost. |
+//! | `full` | The plain answer with the context over half full (about 62% of 200k), so the composer shows it. |
 //! | `long:SECS` | Streams words for SECS seconds (default 300), twenty pieces a second. |
 //! | `thinking` | Thinks, then answers. |
 //! | `tools` | Reads a file (no question), edits one (asks; allowed, it really changes `README.md` and adds `NOTES.md`), lists a folder, then answers. |
@@ -286,6 +287,8 @@ struct Fake {
     /// What `--mcp-config` said about each, and the ones started so far.
     mcp_specs: std::collections::HashMap<String, Value>,
     servers: std::collections::HashMap<String, McpServer>,
+    /// Tokens read from the cache that each message reports (`full` raises it so the context is over half full).
+    cache_read: u64,
 }
 
 impl Fake {
@@ -310,7 +313,7 @@ impl Fake {
             std::thread::sleep(gap);
         }
         out(json!({"type":"stream_event","event":{"type":"content_block_stop","index":0},"parent_tool_use_id":null,"session_id":self.session}));
-        out(json!({"type":"assistant","message":{"id":id,"model":model(),"role":"assistant","content":[{"type":"text","text":text}],"usage":{"input_tokens":8,"cache_read_input_tokens":15_200,"cache_creation_input_tokens":1_100,"output_tokens":120}},"parent_tool_use_id":null,"session_id":self.session}));
+        out(json!({"type":"assistant","message":{"id":id,"model":model(),"role":"assistant","content":[{"type":"text","text":text}],"usage":{"input_tokens":8,"cache_read_input_tokens":self.cache_read,"cache_creation_input_tokens":1_100,"output_tokens":120}},"parent_tool_use_id":null,"session_id":self.session}));
         out(json!({"type":"stream_event","event":{"type":"message_stop"},"parent_tool_use_id":null,"session_id":self.session}));
     }
 
@@ -968,6 +971,12 @@ impl Fake {
                     std::thread::sleep(Duration::from_secs(60));
                 }
             }
+            "full" => {
+                self.cache_read = 122_900;
+                let text = "Hello from the fake **Claude Code**. Nothing was changed.";
+                self.say(text, 5, Duration::from_millis(15));
+                self.result(text, false);
+            }
             _ => {
                 let text = if self.resumed {
                     format!("I remember our conversation {}. You said: {}", self.session, words.trim())
@@ -1075,7 +1084,7 @@ fn main() {
     });
     let cwd = std::env::current_dir().map(|d| d.to_string_lossy().into_owned()).unwrap_or_default();
     let session = resume.clone().unwrap_or_else(|| format!("fake-{}-{}", std::process::id(), now_s()));
-    let mut fake = Fake { hooks: hooks_from(settings.as_deref()), allowed: allowed_by_settings(), session: session.clone(), resumed: resume.is_some(), cwd: cwd.clone(), input: rx, queued: Vec::new(), steered: Vec::new(), replay: args.iter().any(|a| a == "--replay-user-messages"), n: 0, mcp, mcp_specs, servers: Default::default() };
+    let mut fake = Fake { hooks: hooks_from(settings.as_deref()), allowed: allowed_by_settings(), session: session.clone(), resumed: resume.is_some(), cwd: cwd.clone(), input: rx, queued: Vec::new(), steered: Vec::new(), replay: args.iter().any(|a| a == "--replay-user-messages"), n: 0, mcp, mcp_specs, servers: Default::default(), cache_read: 15_200 };
     let mut started = false;
     loop {
         let v = if fake.queued.is_empty() {

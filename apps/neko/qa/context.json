@@ -15,7 +15,7 @@
     },
     {
       "do": "type",
-      "text": "Say hello [fake:plain]"
+      "text": "Say hello [fake:full]"
     },
     {
       "do": "key",
@@ -37,7 +37,7 @@
           "key": "ctx-trigger"
         }
       },
-      "expect": "The context ring is in the composer"
+      "expect": "Over half full, the context is in the composer, in words"
     },
     {
       "do": "assert",
