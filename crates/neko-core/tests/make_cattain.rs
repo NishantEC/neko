@@ -131,7 +131,7 @@ fn undo_retires_one_that_has_no_work_and_keeps_one_that_has() {
     let place = Place { workdir: d.0.join("w").to_string_lossy().into_owned(), ..Place::default() };
     let (mut b, _) = RunBook::begin(&mut c, &own.id, who(), place, PermissionMode::Follow, None, Some("Hello"), None).unwrap();
     let now = c.now();
-    b.finish(&mut c, Outcome::Done, None, now).unwrap();
+    b.finish(&mut c, Outcome::Done, None, now, false).unwrap();
     assert!(matches!(c.undo_make_cattain(&kuro.id), Err(CatError::Refused(w)) if w.contains("has work already")));
     // A thread in its crew: kept.
     let sesame = made(c.make_cattain(&asking.id, &ask("Docs")));

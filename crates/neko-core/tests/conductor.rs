@@ -52,7 +52,7 @@ fn a_hooks_request_is_answered_to_the_hook_and_claude_codes_own_ask_for_the_same
 fn a_hook_still_waiting_when_the_run_ends_hears_no() {
     let (mut core, mut b, _g) = book(PermissionMode::Ask);
     b.on(&mut core, ask(&format!("{HOOK}t1"), "rm -rf build", "t1"), 1).unwrap();
-    let outs = b.finish(&mut core, Outcome::Stopped, None, 2).unwrap();
+    let outs = b.finish(&mut core, Outcome::Stopped, None, 2, false).unwrap();
     assert!(outs.iter().any(|o| matches!(o, Out::HookAnswer { answer: Answer::Deny, why, .. } if why == RUN_ENDED)), "{outs:?}");
     assert_eq!(core.store.permissions_of(&b.run.task).unwrap()[0].state, PermissionState::Expired);
 }

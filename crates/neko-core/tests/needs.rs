@@ -46,7 +46,7 @@ fn say(core: &mut Core, b: &mut RunBook, words: &str) {
 
 fn finish(core: &mut Core, b: &mut RunBook, o: Outcome) {
     let now = core.now();
-    b.finish(core, o, None, now).unwrap();
+    b.finish(core, o, None, now, false).unwrap();
 }
 
 fn ask(core: &mut Core, b: &mut RunBook, id: &str) {

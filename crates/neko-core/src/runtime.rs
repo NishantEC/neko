@@ -233,6 +233,10 @@ pub enum AgentEvent {
     StepBegan,
     /// That model call is over.
     StepEnded,
+    /// The CLI consumed one of the user messages written to it (the first, or a steer): it is in the conversation now, read in this
+    /// turn or the next. `text` is the message as the CLI echoed it. The daemon settles a steer, or the reports a message carried, on
+    /// this alone (docs/knowledge/runtimes.md, "When a run ends").
+    Consumed { text: String },
     /// The CLI said something, whatever it was (any line on its stdout, a subagent's own lines inside a `Task` call too): it is alive.
     /// Never stored or shown; the daemon's silence limit counts from the last one (docs/knowledge/run-guard.md). `quiet_ms`: while a
     /// tool call that may rightly run in silence is open (a shell command, for its own timeout and a minute more), how long silence

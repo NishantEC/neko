@@ -49,7 +49,7 @@ fn say(core: &mut Core, b: &mut RunBook, words: &str) -> Vec<Out> {
 
 fn finish(core: &mut Core, b: &mut RunBook, o: Outcome) {
     let now = core.now();
-    b.finish(core, o, None, now).unwrap();
+    b.finish(core, o, None, now, false).unwrap();
 }
 
 fn task(core: &Core, id: &TaskId) -> neko_protocol::Task {

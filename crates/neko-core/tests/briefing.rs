@@ -64,7 +64,7 @@ fn say(core: &mut Core, b: &mut RunBook, words: &str) {
 
 fn finish(core: &mut Core, b: &mut RunBook, o: Outcome, changes: Option<Changes>) {
     let now = core.now();
-    b.finish(core, o, changes, now).unwrap();
+    b.finish(core, o, changes, now, false).unwrap();
 }
 
 /// Puts a run's start and end where the test wants them.

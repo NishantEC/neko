@@ -120,7 +120,7 @@ fn what_a_subagent_reports_is_its_last_words_in_its_newest_run() {
         book.on(&mut core, AgentEvent::TextDone, now).unwrap();
     }
     let now = core.now();
-    book.finish(&mut core, Outcome::Done, None, now).unwrap();
+    book.finish(&mut core, Outcome::Done, None, now, false).unwrap();
     assert_eq!(core.store.final_words(&a.id).unwrap(), "Then I fixed two links.");
 }
 
@@ -258,7 +258,7 @@ fn one_run(core: &mut Core, d: &Temp, task: &TaskId, words: &str, ask: Option<ne
         book.set_ask(core, a, now).unwrap();
     }
     let now = core.now();
-    book.finish(core, Outcome::Done, None, now).unwrap();
+    book.finish(core, Outcome::Done, None, now, false).unwrap();
     book.run.id.clone()
 }
 

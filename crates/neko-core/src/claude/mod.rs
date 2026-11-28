@@ -457,8 +457,9 @@ impl Session {
             Said::Unsupported { request, subtype } => {
                 let _ = self.write(&json!({"type": "control_response", "response": {"subtype": "error", "request_id": request, "error": format!("Neko does not handle {subtype}")}}));
             }
-            Said::Consumed => {
+            Said::Consumed { text } => {
                 self.consumed.fetch_add(1, Ordering::SeqCst);
+                let _ = tx.send(AgentEvent::Consumed { text });
             }
             Said::TurnEnded { .. } => {
                 if self.run_is_over() {

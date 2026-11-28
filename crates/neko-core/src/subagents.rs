@@ -765,14 +765,16 @@ Then end your turn: their answer is your next message. To pass up a subagent's q
             "name": "make_cattain",
             "description": "Makes a Cattain: a named, standing agent of the person's (like miso), with a thread of its own, its own files and a project. Only when the person asks for one, \
 or when they hand over long-running work in several parts that clearly needs a standing owner; never for one task. Returns at once with its name. If an active Cattain already has \
-this purpose it is returned instead. Neko keeps at most 16 at work. A new one has no work until the person writes to it. Tell the person its name and what it is for.",
+this purpose it is returned instead. Call it once: asked again in the same turn it gives the same answer and makes nothing. Neko keeps at most 16 at work. A new one has no work \
+until the person writes to it, or presses Start on your brief. Tell the person its name and what it is for.",
             "inputSchema": {
                 "type": "object",
                 "properties": {
                     "purpose": {"type": "string", "description": "What it looks after, in a few words (\"iOS work\"). At most 200 characters."},
                     "name": {"type": "string", "description": "Only when the person gave one. Otherwise Neko picks a cat's name."},
                     "project": {"type": "string", "description": "The project it works in, by its name in Neko or its folder. Default: this thread's project."},
-                    "rules": {"type": "string", "description": "Its standing rules (its RULES.md), when the person said how it should work. Default: one line about its purpose."}
+                    "rules": {"type": "string", "description": "Its standing rules (its RULES.md), when the person said how it should work. Default: one line about its purpose."},
+                    "brief": {"type": "string", "description": "What to hand it to start on: the work so far and what you want it to do first. It opens its own thread, from this one; nothing runs until the person presses Start. At most 16 KB."}
                 },
                 "required": ["purpose"],
                 "additionalProperties": false

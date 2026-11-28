@@ -1,6 +1,7 @@
 //! The messages waiting above a thread's composer (docs/knowledge/composer.md): words the person sent while the agent was working.
-//! Three kinds: queued (the daemon holds them and the next run starts with them), steered (written into the running agent, not read
-//! yet) and interrupting (the turn is being stopped; a new one starts with them). The rows are the store's, so a restart keeps what
+//! Four kinds: queued (the daemon holds them and the next run starts with them), steered (written into the running agent, not read
+//! yet), interrupting (the turn is being stopped; a new one starts with them) and unread (steered into a run that ended before the
+//! agent read them, held for the person). The rows are the store's, so a restart keeps what
 //! was queued; the daemon decides when each is sent (`crates/neko-daemon/src/queue.rs`).
 
 use neko_protocol::{Queued, QueuedId, QueuedKind, TaskId};
@@ -18,6 +19,7 @@ fn kind_name(k: QueuedKind) -> &'static str {
         QueuedKind::Queued => "queued",
         QueuedKind::Steered => "steered",
         QueuedKind::Interrupting => "interrupting",
+        QueuedKind::Unread => "unread",
     }
 }
 
@@ -25,6 +27,7 @@ fn kind_of(s: &str) -> QueuedKind {
     match s {
         "steered" => QueuedKind::Steered,
         "interrupting" => QueuedKind::Interrupting,
+        "unread" => QueuedKind::Unread,
         _ => QueuedKind::Queued,
     }
 }

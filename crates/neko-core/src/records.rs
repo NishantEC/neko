@@ -123,6 +123,7 @@ fn kind_of(b: &PartBody) -> &'static str {
         PartBody::CattainMade { .. } => "cattain_made",
         PartBody::CrewWake { .. } => "crew_wake",
         PartBody::EventWake { .. } => "event_wake",
+        PartBody::Brief { .. } => "brief",
     }
 }
 
@@ -190,6 +191,16 @@ impl Store {
         tx.commit()?;
         let task = self.get_task(id)?.ok_or(StoreError::Sqlite(rusqlite::Error::QueryReturnedNoRows))?;
         Ok((task, seq))
+    }
+
+    /// A task's status, written only while `run` is the task's newest run: what one run's end decides never overwrites a run that
+    /// started after it (docs/knowledge/runtimes.md, "When a run ends"). None: a newer run is there, and nothing was written.
+    pub fn set_task_status_for_run(&mut self, id: &TaskId, run: &RunId, status: TaskStatus, now_ms: i64) -> Result<Option<(Task, u64)>, StoreError> {
+        let newest: Option<String> = self.conn.query_row("SELECT id FROM runs WHERE task_id = ?1 ORDER BY started_ms DESC, id DESC LIMIT 1", [&id.0], |r| r.get(0)).optional()?;
+        if newest.as_deref() != Some(run.0.as_str()) {
+            return Ok(None);
+        }
+        self.set_task_status(id, status, now_ms).map(Some)
     }
 
     /// Where the task works, if a run has prepared it.

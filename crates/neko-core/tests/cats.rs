@@ -299,7 +299,7 @@ fn run(c: &mut Core, d: &Gone, t: &TaskId, words: &str) {
     let (handed, _) = c.handed(&task).unwrap();
     let (mut b, _) = RunBook::begin(c, t, who(), place, PermissionMode::Follow, None, Some(words), handed.as_ref()).unwrap();
     let now = c.now();
-    b.finish(c, Outcome::Done, None, now).unwrap();
+    b.finish(c, Outcome::Done, None, now, false).unwrap();
 }
 
 fn changed_lines(c: &Core, t: &TaskId) -> Vec<String> {

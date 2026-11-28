@@ -42,8 +42,8 @@ pub enum Said {
     /// A control request Neko does not serve: answer it with an error so the CLI does not wait.
     Unsupported { request: String, subtype: String },
     /// The CLI consumed one of the `user` messages Neko wrote to its stdin (`--replay-user-messages` echoes it): it is read, in this
-    /// turn or the next. Never drawn: Neko stored the person's words when they were sent.
-    Consumed,
+    /// turn or the next, with its text. Never drawn here: the daemon draws a steer where it was consumed.
+    Consumed { text: String },
     /// The turn ended.
     TurnEnded { ok: bool },
 }
@@ -308,7 +308,12 @@ impl Mapper {
         }
         // The echo of a message from stdin (`--replay-user-messages`): counted, never a part. Ordinary tool results carry no flag.
         if v["isReplay"].as_bool() == Some(true) {
-            out.push(Said::Consumed);
+            let text = match &v["message"]["content"] {
+                Value::String(t) => t.clone(),
+                Value::Array(parts) => parts.iter().filter_map(|p| s(&p["text"])).collect::<Vec<_>>().join("\n"),
+                _ => String::new(),
+            };
+            out.push(Said::Consumed { text });
             return;
         }
         for block in v["message"]["content"].as_array().into_iter().flatten() {
@@ -631,7 +636,7 @@ mod tests {
             r#"{"type":"user","isReplay":true,"message":{"role":"user","content":"a plain string message"},"parent_tool_use_id":null}"#,
         ]);
         assert_eq!(events(&said), vec![AgentEvent::ToolFinished { id: "t1".into(), ok: true, output: "ok".into(), exit: None }]);
-        assert_eq!(said.iter().filter(|s| matches!(s, Said::Consumed)).count(), 2);
+        assert_eq!(said.iter().filter(|s| matches!(s, Said::Consumed { .. })).count(), 2);
         assert_eq!(said.len(), 3, "nothing else comes of a replay: {said:?}");
         // A flag that is false, or a subagent's own line, is not the person's message.
         let said = feed(&mut m, &[

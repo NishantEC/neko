@@ -14,11 +14,12 @@
 //! | `destructive` | Asks to run `rm -rf build`. |
 //! | `outside` | Asks to read `/etc/hosts`. |
 //! | `slow` | A word every 200 ms for ten minutes (to be stopped). |
-//! | `work:SECS[:step=MS][:deaf][:separate]` | SECS seconds (default 6) of steps, each its own message, MS apart (default 250). A user message that arrives meanwhile is **folded into the running turn**, as the real CLI does: it is read at the next step ("Reading your message: …") and the one `result` at the end covers both. With `separate` it is not: the turn ends with its own `result`, and the waiting message gets a turn and a `result` of its own, as a CLI that does not fold would. A `control_request` `interrupt` ends the turn at once with the CLI's interrupted result; `deaf` does not hear it. |
+//! | `work:SECS[:step=MS][:deaf][:separate]` | SECS seconds (default 6) of steps, each its own message, MS apart (default 250). A user message that arrives meanwhile is **folded into the running turn**, as the real CLI does: it is read at the next step ("Reading your message: …") and the one `result` at the end covers both. With `separate` it is not: the turn ends with its own `result`, and the waiting message gets a turn and a `result` of its own, as a CLI that does not fold would. A `control_request` `interrupt` ends the turn at once with the CLI's interrupted result; `deaf` does not hear it. With `once` it folds only the first message sent meanwhile; any later one is never read (no echo), and it exits after its `result` without waiting for stdin to close, as a CLI that ended with a message unread. |
 //! | `spawn:PIDFILE` | Starts a grandchild in its own process group (`sleep 600`), writes its pid to PIDFILE, answers, ends. |
 //! | `spawn-stay:PIDFILE` | The same, then keeps streaming until stopped. |
 //! | `crash` | Says something on stderr and exits with code 3. |
-//! | `limit` | The account's usage limit is reached. |
+//! | `limit` (or `usage-limit`) | The account's usage limit is reached: its start and its echo, then a limit `result`, with no model call. |
+//! | `no-session` | With `--resume ID`, exits 1 before its start saying "No conversation found with session ID: ID" on stderr, as Claude Code does for a conversation it no longer has. Without `--resume` it answers as `plain`. |
 //! | `signin` | Not signed in. |
 //! | `question` | Answers with a question for the person (the task is then theirs to answer). |
 //! | `stall` | Starts, then says nothing. |
@@ -36,6 +37,9 @@
 //! | `hook-no-verdict` | Says a hook gave no usable answer for `cargo test`, then runs it anyway, as Claude Code does (it fails open). |
 //!
 //! A minute in the scripts measured in minutes is `NEKO_FAKE_MINUTE_MS` (default 60000), so tests play six minutes in a few seconds.
+//!
+//! `NEKO_FAKE_ON_WAKE` names a script a wake message (`<neko-wake`) plays instead of being read (`usage-limit`: the wake run fails
+//! before any model call).
 //!
 //! `NEKO_FAKE_RECORD` names a file it appends what it was given to, one JSON line each: `{"argv": [...], "cwd": ...}` when it starts (the folder it was started in), then
 //! `{"mcp_config": {"path": ..., "content": ...}}` for each file named by `--mcp-config` (read now, so a test sees exactly what the run
@@ -557,7 +561,13 @@ impl Fake {
     }
 
     fn play(&mut self, words: &str) {
-        let (script, arg) = if words.trim_start().starts_with("<neko-wake") { ("woken".to_owned(), String::new()) } else { pick(words) };
+        // A wake is answered by `woken`, unless `NEKO_FAKE_ON_WAKE` names another script for it (`usage-limit`: a wake run that fails).
+        let on_wake = std::env::var("NEKO_FAKE_ON_WAKE").ok().filter(|s| !s.is_empty());
+        let (script, arg) = match on_wake {
+            _ if !words.trim_start().starts_with("<neko-wake") => pick(words),
+            Some(s) => pick(&format!("[fake:{s}]")),
+            None => ("woken".to_owned(), String::new()),
+        };
         let cwd = self.cwd.clone();
         match script.as_str() {
             "long" => {
@@ -589,16 +599,19 @@ impl Fake {
                 // `work:SECS:step=MS` makes the quiet between steps MS long (250 by default): time to see what waits.
                 let mut parts = arg.split(':');
                 let secs = parts.next().and_then(|n| n.parse::<u64>().ok()).unwrap_or(6);
-                let (mut deaf, mut separate, mut step_ms) = (false, false, 250u64);
+                let (mut deaf, mut separate, mut once, mut step_ms) = (false, false, false, 250u64);
                 for p in parts {
                     match p.strip_prefix("step=") {
                         Some(ms) => step_ms = ms.parse().unwrap_or(250),
                         None => {
                             deaf = deaf || p == "deaf";
                             separate = separate || p == "separate";
+                            once = once || p == "once";
                         }
                     }
                 }
+                // `once`: how many messages sent meanwhile it has read (it reads one at most).
+                let mut read = 0usize;
                 let until = Instant::now() + Duration::from_secs(secs);
                 let mut i = 0u32;
                 while Instant::now() < until {
@@ -606,7 +619,11 @@ impl Fake {
                     if self.listen(!separate, deaf) {
                         return self.interrupted();
                     }
-                    let taken = std::mem::take(&mut self.steered);
+                    let mut taken = std::mem::take(&mut self.steered);
+                    if once {
+                        taken.truncate(1usize.saturating_sub(read));
+                        read += taken.len();
+                    }
                     for w in &taken {
                         self.consumed(w);
                     }
@@ -620,13 +637,21 @@ impl Fake {
                     }
                 }
                 // What came in during the last quarter second is read now (folded) or waits for its own turn (separate).
-                let taken = std::mem::take(&mut self.steered);
+                let mut taken = std::mem::take(&mut self.steered);
+                if once {
+                    taken.truncate(1usize.saturating_sub(read));
+                }
                 for w in &taken {
                     self.consumed(w);
                 }
                 let text = if taken.is_empty() { "The work is finished.".to_owned() } else { format!("Reading your message: {} The work is finished.", taken.join(" | ")) };
                 self.say(&text, 1, Duration::from_millis(0));
                 self.result(&text, false);
+                if once {
+                    // A message sent meanwhile is left unread: the CLI ends all the same.
+                    keep(&json!({"left_unread": self.input.try_iter().filter(|v| v["type"] == "user").count()}));
+                    std::process::exit(0);
+                }
             }
             "thinking" => {
                 self.think("The person wants a short answer. I will check the folder first and keep it brief.");
@@ -899,7 +924,7 @@ impl Fake {
                 eprintln!("fatal: the fake fell over");
                 std::process::exit(3);
             }
-            "limit" => {
+            "limit" | "usage-limit" => {
                 let resets = now_s() + 3600;
                 out(json!({"type":"rate_limit_event","rate_limit_info":{"status":"rejected","resetsAt":resets,"rateLimitType":"five_hour"},"session_id":self.session}));
                 self.result(&format!("Claude AI usage limit reached|{resets}"), true);
@@ -1100,6 +1125,18 @@ fn main() {
                 out(json!({"type":"control_response","response":{"subtype":"success","request_id":v["request_id"],"response":{}}}));
             }
             Some("user") => {
+                let words: String = match &v["message"]["content"] {
+                    Value::String(s) => s.clone(),
+                    Value::Array(a) => a.iter().filter_map(|p| p["text"].as_str()).collect(),
+                    _ => String::new(),
+                };
+                // A conversation it does not have: Claude Code says so and exits before its start.
+                if !started
+                    && let Some(id) = resume.as_deref().filter(|_| pick(&words).0 == "no-session")
+                {
+                    eprintln!("No conversation found with session ID: {id}");
+                    std::process::exit(1);
+                }
                 if !started {
                     started = true;
                     // The news a real run sends first; none of it is for a person. The person's own hook fails under a short PATH.
@@ -1113,11 +1150,6 @@ fn main() {
                     out(json!({"type":"system","subtype":"status","status":"requesting","session_id":session}));
                     out(json!({"type":"rate_limit_event","rate_limit_info":{"status":"allowed","rateLimitType":"five_hour"},"session_id":session}));
                 }
-                let words: String = match &v["message"]["content"] {
-                    Value::String(s) => s.clone(),
-                    Value::Array(a) => a.iter().filter_map(|p| p["text"].as_str()).collect(),
-                    _ => String::new(),
-                };
                 // This message is consumed now: the CLI starts a turn on it.
                 fake.consumed(&words);
                 fake.play(&words);

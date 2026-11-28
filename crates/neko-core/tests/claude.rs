@@ -98,7 +98,7 @@ fn a_stalled_cli_can_be_stopped() {
         news.push(e);
     }
     // (And that it is alive, which every line says.)
-    assert!(news.iter().all(|e| matches!(e, AgentEvent::RateLimit { status, .. } if status == "allowed") || matches!(e, AgentEvent::Alive { quiet_ms: None })), "then nothing but that: {news:?}");
+    assert!(news.iter().all(|e| matches!(e, AgentEvent::RateLimit { status, .. } if status == "allowed") || matches!(e, AgentEvent::Alive { quiet_ms: None }) || matches!(e, AgentEvent::Consumed { text } if text == "[fake:stall]")), "then nothing but that (and the echo of its words): {news:?}");
     // It hears no interrupt: the stop waits the interrupt's grace, then the run guard ends it with SIGTERM (which it does not
     // survive), so it ends a little after the grace.
     let asked = Instant::now();

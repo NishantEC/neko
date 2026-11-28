@@ -99,6 +99,9 @@ pub struct RunBook {
     read_too: Vec<std::path::PathBuf>,
     /// The task's `latest_line` as screens were last told, so a row's second line follows the words without a push per word.
     last_line: String,
+    /// What a tool that must answer the same twice in one run said the first time, by its key (`make_cattain`, docs/knowledge/cats.md):
+    /// the words and whether they were an error.
+    pub said_once: HashMap<String, (String, bool)>,
     /// Bytes of part bodies written so far (for the write-rate check).
     pub written: u64,
     pub writes: u32,
@@ -109,23 +112,26 @@ fn part_kind_open(b: &PartBody) -> bool {
 }
 
 impl RunBook {
-    /// Stores the new run and the task's new status. `words` (the person's) is stored first as their part, unless None. `handed` is
-    /// what the task's cat hands it (RULES.md or CREW.md): the run records the cat and the version of those words, and when they
-    /// differ from the ones the task's last run used, one quiet part says so first.
+    /// Stores the new run, `id` when one was chosen (when the run was asked for, so the asker hears it at once; None: a new one), and
+    /// the task's new status. `words`
+    /// (the person's) is stored first as their part, unless None. `handed` is what the task's cat hands it (RULES.md or CREW.md): the
+    /// run records the cat and the version of those words, and when they differ from the ones the task's last run used, one quiet
+    /// part says so first. The run's session stays empty until the CLI's own start says which it is ([`AgentEvent::Started`]): a run
+    /// that resumes a conversation the CLI no longer has must never pass that conversation on (docs/knowledge/runtimes.md).
     #[allow(clippy::too_many_arguments)]
-    pub fn begin(core: &mut Core, task: &TaskId, who: Who, place: Place, mode: PermissionMode, resume: Option<String>, words: Option<&str>, handed: Option<&crate::cattains::Handed>) -> Result<(RunBook, Vec<Out>), StoreError> {
+    pub fn begin(core: &mut Core, task: &TaskId, who: Who, place: Place, mode: PermissionMode, id: Option<RunId>, words: Option<&str>, handed: Option<&crate::cattains::Handed>) -> Result<(RunBook, Vec<Out>), StoreError> {
         let now = core.now();
         let before = core.store.runs_of(task)?.into_iter().rev().find_map(|r| r.rules_hash);
         let changed = handed.filter(|h| before.as_ref().is_some_and(|b| *b != h.hash()));
         let run = Run {
-            id: RunId(core.new_id("run")),
+            id: id.unwrap_or_else(|| RunId(core.new_id("run"))),
             task: task.clone(),
             runtime: who.id.clone(),
             model: None,
             status: RunStatus::Running,
             started_ms: now,
             ended_ms: None,
-            session: resume,
+            session: None,
             workdir: place.workdir.clone(),
             branch: place.branch.clone(),
             reason: None,
@@ -140,7 +146,7 @@ impl RunBook {
         let last_line = core.store.get_task(task)?.map(|t| t.latest_line).unwrap_or_default();
         let rev = core.store.insert_run(&run, now)?;
         out.push(Out::Change(rev, Change::RunChanged { run: run.clone() }));
-        let mut book = RunBook { run, task: task.clone(), who, place, mode, open: None, last_flush: now, tools: HashMap::new(), asked: HashMap::new(), hook_calls: HashMap::new(), denied: Default::default(), thinking: false, approved: Default::default(), plugins: Vec::new(), read_too: Vec::new(), last_line, written: 0, writes: 0 };
+        let mut book = RunBook { run, task: task.clone(), who, place, mode, open: None, last_flush: now, tools: HashMap::new(), asked: HashMap::new(), hook_calls: HashMap::new(), denied: Default::default(), thinking: false, approved: Default::default(), plugins: Vec::new(), read_too: Vec::new(), last_line, said_once: HashMap::new(), written: 0, writes: 0 };
         if let Some(h) = changed {
             let p = book.new_part(core, PartBody::RulesChanged { cat: h.cat.id.clone(), name: h.cat.name.clone(), file: Some(h.file().to_owned()) }, now, true)?;
             out.extend(p);
@@ -326,7 +332,7 @@ impl RunBook {
     pub fn on(&mut self, core: &mut Core, ev: AgentEvent, now: i64) -> Result<Vec<Out>, StoreError> {
         let mut out = Vec::new();
         // Anything else that arrives ends the thinking screens show.
-        let thinks = matches!(ev, AgentEvent::ThinkingStarted | AgentEvent::ThinkingDelta(_) | AgentEvent::Usage(_) | AgentEvent::Unchecked { .. } | AgentEvent::Started { .. } | AgentEvent::StepBegan | AgentEvent::StepEnded | AgentEvent::Alive { .. });
+        let thinks = matches!(ev, AgentEvent::ThinkingStarted | AgentEvent::ThinkingDelta(_) | AgentEvent::Usage(_) | AgentEvent::Unchecked { .. } | AgentEvent::Started { .. } | AgentEvent::StepBegan | AgentEvent::StepEnded | AgentEvent::Alive { .. } | AgentEvent::Consumed { .. });
         if self.thinking && !thinks {
             self.thinking = false;
             out.push(Out::Activity { thinking: false });
@@ -339,7 +345,7 @@ impl RunBook {
                 }
             }
             // That it is alive is the daemon's (the silence limit); the transcript has nothing to say of it.
-            AgentEvent::Unchecked { .. } | AgentEvent::StepBegan | AgentEvent::StepEnded | AgentEvent::Alive { .. } => {}
+            AgentEvent::Unchecked { .. } | AgentEvent::StepBegan | AgentEvent::StepEnded | AgentEvent::Alive { .. } | AgentEvent::Consumed { .. } => {}
             AgentEvent::Started { session, model } => {
                 if session.is_some() {
                     self.run.session = session;
@@ -407,7 +413,7 @@ impl RunBook {
                 let rev = self.write_run(core, now)?;
                 out.push(Out::Change(rev, Change::RunChanged { run: self.run.clone() }));
             }
-            AgentEvent::Finished(o) => out.extend(self.finish(core, o, None, now)?),
+            AgentEvent::Finished(o) => out.extend(self.finish(core, o, None, now, false)?),
         }
         Ok(out)
     }
@@ -499,8 +505,10 @@ impl RunBook {
     }
 
     /// The end: open parts close, running tools fail, waiting requests expire, the run and the task take their final state, and a
-    /// failure leaves a notice that says what to do next.
-    pub fn finish(&mut self, core: &mut Core, outcome: Outcome, changes: Option<Changes>, now: i64) -> Result<Vec<Out>, StoreError> {
+    /// failure leaves a notice that says what to do next. `rests`: the thread still waits on something (a kitten, an unread report,
+    /// its crew, a timer or a watch), so a run that ended well leaves it Waiting, not Done: one final status, decided here, never
+    /// Done and then Waiting (docs/knowledge/subagents.md). A question put with Neko's tools is the person's turn whatever waits.
+    pub fn finish(&mut self, core: &mut Core, outcome: Outcome, changes: Option<Changes>, now: i64, rests: bool) -> Result<Vec<Out>, StoreError> {
         let mut out = self.flush(core, now, true)?;
         if self.thinking {
             self.thinking = false;
@@ -533,6 +541,10 @@ impl RunBook {
             Outcome::Stopped => (RunStatus::Stopped, TaskStatus::Stopped),
             Outcome::Interrupted => (RunStatus::Interrupted, TaskStatus::Interrupted),
             Outcome::Failed(_) => (RunStatus::Failed, TaskStatus::Failed),
+        };
+        let task_status = match task_status {
+            TaskStatus::Done | TaskStatus::Asked if rests && self.run.ask.is_none() => TaskStatus::Waiting,
+            s => s,
         };
         if let Outcome::Failed(f) = &outcome {
             let (text, next) = notice(&self.who, f);
