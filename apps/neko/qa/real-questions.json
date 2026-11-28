@@ -56,7 +56,7 @@
       "do": "allow-until",
       "until": {
         "see": {
-          "text": "Kitten 1 asks (via Claude)"
+          "text": "Kitten 1 has a question"
         }
       },
       "within": 300,
@@ -76,11 +76,11 @@
       "do": "wait",
       "until": {
         "see": {
-          "text": "Kitten 1 asks (via Claude)"
+          "text": "Kitten 1 has a question"
         }
       },
       "within": 10,
-      "expect": "Needs you leads with Kitten 1 asks (via the agent)"
+      "expect": "Needs you leads with Kitten 1 has a question"
     },
     {
       "do": "key",

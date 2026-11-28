@@ -261,12 +261,13 @@ fn the_approval_card_shows_exactly_what_will_run_and_has_no_default_answer() {
     let item = rt.state.needs.iter().find(|i| matches!(i.need, Need::Plugin { .. })).unwrap().clone();
     let key = need_key(&item.id);
     let row = all.iter().map(|(_, n)| n).find(|n| str_of(n, "key") == key).expect("the card");
-    assert_eq!(str_of(row, "name"), "A plugin asks: acme-docs: Approve plugin: acme-docs. It will run npx -y @acme/docs-server with ACME_TOKEN");
+    assert_eq!(str_of(row, "name"), "Plugin wants approval: acme-docs: Approve plugin: acme-docs. It will run npx -y @acme/docs-server with ACME_TOKEN");
     assert!(str_of(row, "description").starts_with("Plugins, waiting 4 min"), "{row}");
     // The command line is whole, in its own block; no cat, no task.
     assert_eq!(el(&rt, &format!("{key}-runs")).text.as_deref().unwrap_or(""), "npx -y @acme/docs-server");
     assert!(has_key(&rt, &format!("{key}-approve")) && has_key(&rt, &format!("{key}-decline")) && has_key(&rt, &format!("{key}-open")));
     assert_eq!(el(&rt, &format!("{key}-open")).label.as_deref().unwrap_or(""), "Open in Settings");
+    assert_eq!((el(&rt, &format!("{key}-approve")).label.as_deref().unwrap_or(""), el(&rt, &format!("{key}-decline")).label.as_deref().unwrap_or("")), ("Allow", "Deny"), "the card says Allow and Deny");
     assert!(!has_key(&rt, &format!("{key}-allow")) && !has_key(&rt, &format!("{key}-always")));
     // Return on Approve does not approve (Space does, as on a destructive request); ⌘↩ approves nothing either.
     tx_focus(&mut rt, &key);
@@ -313,7 +314,7 @@ fn a_changed_manifest_shows_what_differs_and_a_web_server_shows_its_address() {
     let item = rt.state.needs[0].clone();
     let key = need_key(&item.id);
     let all = names(&rt);
-    assert!(all.contains("A plugin changed: acme-handbook: acme-handbook changed since you approved it: Runs: node server.js to node server.js --verbose; Now also passes ACME_REGION"), "{all}");
+    assert!(all.contains("Plugin changed: wants approval again: acme-handbook: acme-handbook changed since you approved it: Runs: node server.js to node server.js --verbose; Now also passes ACME_REGION"), "{all}");
     assert!(all.contains("Runs: node server.js to node server.js --verbose") && all.contains("Now also passes ACME_REGION"), "each change is a line");
     assert!(el(&rt, &format!("{key}-runs")).text.unwrap_or_default().starts_with("node /Users/example/plugins/acme-handbook/server.js"));
     let rt = runtime((1200.0, 800.0), false, scene("needs-you-plugin-web"));

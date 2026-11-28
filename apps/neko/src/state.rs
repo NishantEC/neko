@@ -255,6 +255,8 @@ pub struct App {
     pub needs_hidden: HashSet<String>,
     /// The words in each question's reply box, by item.
     pub needs_replies: HashMap<String, TextEdit>,
+    /// What is picked and typed on the cards that ask a question (`ask_card.rs`), by item id.
+    pub ask_ui: HashMap<String, crate::ask_card::AskUi>,
     /// One quiet line over the list ("That was already answered.").
     pub needs_notice: Option<String>,
     /// The element to focus at the next frame (the next item after one is answered).
@@ -553,6 +555,7 @@ impl Default for App {
             needs_back: None,
             needs_hidden: HashSet::new(),
             needs_replies: HashMap::new(),
+            ask_ui: HashMap::new(),
             needs_notice: None,
             focus_next: None,
             focus_quiet: false,

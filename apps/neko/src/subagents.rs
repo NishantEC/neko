@@ -63,6 +63,15 @@ pub fn question_says(kitten: Option<&str>, via: &[String]) -> String {
     format!("{} asks (via {})", name(k), names_sentence(&through))
 }
 
+/// The short line under a question card's leader that says whose it is: "Kitten 1 asked, through Claude" (None for the agent's own
+/// question).
+pub fn question_under(kitten: Option<&str>, via: &[String]) -> Option<String> {
+    let k = kitten?;
+    let mut through: Vec<String> = via.iter().map(|n| name(n)).collect();
+    through.push("Claude".to_owned());
+    Some(format!("{} asked, through {}", name(k), names_sentence(&through)))
+}
+
 /// Who a kitten's question is put to: its parent ("Claude" for a thread, "Kitten 1" for a kitten).
 pub fn asked_whom(parent: Option<&Task>) -> String {
     parent.and_then(Task::subagent_name).unwrap_or_else(|| "Claude".to_owned())
@@ -341,6 +350,9 @@ mod tests {
         assert_eq!(question_says(None, &[]), "Claude has a question");
         assert_eq!(question_says(Some("1"), &[]), "Kitten 1 asks (via Claude)");
         assert_eq!(question_says(Some("1.2"), &["1".into()]), "Kitten 1.2 asks (via Kitten 1 and Claude)");
+        assert_eq!(question_under(None, &[]), None);
+        assert_eq!(question_under(Some("1"), &[]).as_deref(), Some("Kitten 1 asked, through Claude"));
+        assert_eq!(question_under(Some("1.2"), &["1".into()]).as_deref(), Some("Kitten 1.2 asked, through Kitten 1 and Claude"));
         assert_eq!(names_sentence(&["Kitten 1".into(), "Kitten 2".into()]), "Kitten 1 and Kitten 2");
         assert_eq!(names_sentence(&["Kitten 1".into(), "Kitten 2".into(), "Kitten 3".into()]), "Kitten 1, Kitten 2 and Kitten 3");
         assert!(order_of("1.10") > order_of("1.2"));

@@ -249,6 +249,12 @@ pub const SCENES: &[Scene] = &[
     ("task-revert-confirm", |s| { task_revert_confirm(s); finish(s) }),
     ("needs-subagent", |s| { subagents::needs(s); finish(s) }),
     ("question-card", |s| { subagents::question_card(s); finish(s) }),
+    ("needs-you-question-options", |s| { asks::needs_you_question_options(s); finish(s) }),
+    ("task-plan-card", |s| { asks::task_plan_card(s); finish(s) }),
+    ("task-askq-card", |s| { asks::task_askq_card(s); finish(s) }),
+    ("needs-you-stopped", |s| { asks::needs_you_stopped(s); finish(s) }),
+    ("needs-you-drafts", |s| { asks::needs_you_drafts(s); finish(s) }),
+    ("needs-you-account", |s| { asks::needs_you_account(s); finish(s) }),
     ("question-answered", |s| { subagents::question_answered(s, false); finish(s) }),
     ("question-answered-open", |s| { subagents::question_answered(s, true); finish(s) }),
     ("question-to-person", |s| { subagents::question_to_person(s); finish(s) }),
@@ -272,6 +278,7 @@ pub const SCENES: &[Scene] = &[
     ("search-first-moment", |s| { search::first_moment(s); finish(s) }),
 ];
 
+mod asks;
 mod briefing;
 mod cattains;
 mod composer;

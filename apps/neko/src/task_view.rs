@@ -403,7 +403,7 @@ fn part_el(s: &App, t: &Theme, book: &Book, r: &Run, w: &Who, p: &Part, streamin
     match &p.body {
         PartBody::Thinking { .. } => turn::thought(s, t, &key, p),
         PartBody::Tool { .. } => turn::step(s, t, &key, p, &r.workdir),
-        PartBody::Permission { permission } => book.permissions.get(permission).map(|perm| turn::request(t, perm, &w.subject(), s.typing_in_composer())),
+        PartBody::Permission { permission } => book.permissions.get(permission).map(|perm| turn::request(s, t, perm, &w.subject(), s.typing_in_composer())),
         PartBody::Agent { text: words, .. } if words.trim().is_empty() => None,
         PartBody::Agent { text: words, .. } => Some(answer(t, &key, words, streaming, last, muted)),
         PartBody::Notice { .. } => notice(t, p),

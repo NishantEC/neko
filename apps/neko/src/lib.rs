@@ -4,6 +4,7 @@
 
 pub mod about;
 pub mod announce;
+pub mod ask_card;
 pub mod briefing;
 pub mod briefing_view;
 pub mod cattain;

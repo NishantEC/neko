@@ -10,7 +10,7 @@
 
 use std::rc::Rc;
 
-use neko_protocol::{Decision, FailureKind, Need, NeedsItem};
+use neko_protocol::{Decision, FailureKind, Need, NeedsItem, PersonAsk};
 use rune::{El, Key, KeyEvent, Tx, col, el, row, text};
 use rune_ui_style::{ButtonVariant, Size, weight};
 
@@ -20,7 +20,6 @@ use crate::ui::base::{Shape, States, Theme, paint, paint_state};
 use crate::controls::Control;
 use crate::ui::button::Button;
 use crate::ui::icons;
-use crate::ui::input::Input;
 use crate::view::COLUMN;
 
 /// How long an item has waited, in a few words ("just now", "12 min", "3 h", "2 days").
@@ -40,7 +39,11 @@ pub fn waited(since_ms: i64, now_ms: i64) -> String {
 /// What an item asks, in a line or two.
 pub fn what(item: &NeedsItem) -> String {
     match &item.need {
-        Need::Permission { permission } => permission.title.clone(),
+        Need::Permission { permission } => match &permission.person {
+            Some(PersonAsk::Questions { questions }) => questions.first().map_or_else(|| permission.title.clone(), |q| q.question.clone()),
+            Some(PersonAsk::Plan { .. }) => "A plan to approve".to_owned(),
+            None => permission.title.clone(),
+        },
         Need::Question { question, .. } => question.clone(),
         Need::Failure { text, .. } => text.clone(),
         Need::Plugin { ask } => crate::plugins::ask_sentence(ask),
@@ -83,7 +86,7 @@ fn allows(item: &NeedsItem) -> bool {
 }
 
 /// A button that Return presses too while it has focus (Space always does), as the task's answers are.
-fn answer(t: &Theme, key: String, words: &str, v: ButtonVariant, return_presses_it: bool, f: impl Fn(&mut App) + 'static) -> El {
+pub(crate) fn answer(t: &Theme, key: String, words: &str, v: ButtonVariant, return_presses_it: bool, f: impl Fn(&mut App) + 'static) -> El {
     let f = Rc::new(f);
     let g = f.clone();
     let b = Button::<App>::new(key, words).variant(v).size(Size::Sm).on_press(move |s: &mut App| g(s)).build(t);
@@ -143,6 +146,10 @@ fn row_keys(s: &mut App, ev: &KeyEvent, tx: &mut Tx, item: &str, before: Option<
             match default {
                 Default::Reply => {
                     s.need_reply_mut(item).focused = true;
+                    // A question with answers to pick: Return is "Other…", the box for the person's own words.
+                    if s.needs.iter().any(|i| i.id == item && matches!(&i.need, Need::Question { options, .. } if !options.is_empty())) {
+                        s.ask_open_other(item, 0);
+                    }
                 }
                 Default::Open => s.open_need(item),
                 Default::Settings => s.open_need_in_settings(item),
@@ -166,20 +173,11 @@ pub(crate) fn item_row(s: &App, t: &Theme, item: &NeedsItem, workspace: &str, po
     let since = waited(item.since_ms, s.now_ms);
     let asked = what(item);
     // Led by a small mark, not a face: amber for what needs the person, red for what could not go on (a plug for a plugin). What it
-    // says is "Claude asks", or "Kitten 1 asks" when a kitten did, and how long ago.
-    let failed = matches!(item.need, Need::Failure { .. });
+    // says is a verb phrase ("Wants to run cargo test", "Has a question", "Stopped unexpectedly"), and how long ago.
+    let failed = matches!(item.need, Need::Failure { .. } | Need::Account { .. });
     let says = match &item.need {
-        Need::Permission { .. } => match &item.subagent {
-            Some(n) => format!("{} asks", crate::subagents::name(n)),
-            None => "Claude asks".to_owned(),
-        },
-        // A kitten's question Claude passed up says whose it is and whom it came through.
-        Need::Question { kitten, via, .. } => crate::subagents::question_says(kitten.as_deref(), via),
-        Need::Failure { .. } => "Claude could not go on".to_owned(),
-        Need::Plugin { ask } => if ask.changed { "A plugin changed" } else { "A plugin asks" }.to_owned(),
         Need::Proposal { .. } => format!("{} asks", item.cat_name),
-        Need::MergeConflict { kitten, .. } => format!("{} conflicts", crate::subagents::name(kitten)),
-        Need::Drafts { .. } | Need::Account { .. } => neko_protocol::status::need_leader(item),
+        _ => neko_protocol::status::need_leader(item),
     };
     let lead = if let Need::Plugin { .. } = &item.need {
         el().key(format!("{key}-mark")).size(LEAD, LEAD).center().child(crate::ui::base::glyph(&crate::ui::icons::PLUG, t.control.icon, crate::plugins_view::tile_ink(t))).a11y_hidden()
@@ -200,9 +198,12 @@ pub(crate) fn item_row(s: &App, t: &Theme, item: &NeedsItem, workspace: &str, po
         Some(_) => text(format!("in {}", item.title)).key(format!("{key}-title")).font(t.ty.base).color(t.ink_muted()).truncate().min_w(0.0),
         None => text(item.title.clone()).key(format!("{key}-title")).font(weight(t.ty.md, t.ty.semibold)).color(t.ink()).truncate().min_w(0.0),
     };
+    let person = matches!(&item.need, Need::Permission { permission } if permission.person.is_some());
+    // What a card draws for itself (its question, its plan, its own block) is not said twice above its answers: a request's title is
+    // its leader ("Wants to run cargo test"), and its detail is drawn below.
+    let own = matches!(item.need, Need::Plugin { .. } | Need::Proposal { .. } | Need::Drafts { .. } | Need::Account { .. }) || person || matches!(&item.need, Need::Permission { .. }) || matches!(&item.need, Need::Question { options, .. } if !options.is_empty());
     let body = col().w_full().gap(t.space.at(2.5));
-    // A plugin's card shows what will run in its own block, not as a sentence.
-    let mut body = if matches!(item.need, Need::Plugin { .. } | Need::Proposal { .. }) { body } else { body.child(text(asked.clone()).key(format!("{key}-what")).font(t.ty.base).color(t.ink_muted()).wrap().min_w(0.0).a11y_hidden()) };
+    let mut body = if own { body } else { body.child(text(asked.clone()).key(format!("{key}-what")).font(t.ty.base).color(t.ink_muted()).wrap().min_w(0.0).a11y_hidden()) };
     let id = item.id.clone();
     let open = {
         let id = id.clone();
@@ -214,44 +215,59 @@ pub(crate) fn item_row(s: &App, t: &Theme, item: &NeedsItem, workspace: &str, po
         }
     };
     let mut controls = row().key(format!("{key}-answers")).w_full().gap(t.space.at(2.0)).center_y().flex_wrap();
+    // A card that draws its own answers puts "Open thread" at their end; the rest build their controls row here.
+    let mut open = Some(open);
+    let mut own_controls = false;
     match &item.need {
-        Need::Permission { permission } => {
-            body = body.child(
-                text(permission.detail.clone())
-                    .key(format!("{key}-detail"))
-                    .help(permission.detail.clone())
-                    .font(mono(t, t.ty.sm))
-                    .color(t.ink())
-                    .truncate_middle()
-                    .min_w(0.0)
-                    .max_w(COLUMN - LEAD - 3.0 * t.space.at(4.0)),
-            );
-            let destructive = permission.destructive;
-            let (a, b, c) = (id.clone(), id.clone(), id.clone());
-            // Named by what they act on ("Allow cargo test once"); Allow once shows its key, ⌘↩, while the row has the keyboard. A request that
-            // cannot be undone: Allow and Deny at one weight (both secondary, neither the default), the red in Allow's words, and no key allows it.
-            let [allow_name, always_name, deny_name] = crate::keyboard::answer_names(permission);
-            let mut allow = Control::<App>::new(format!("{key}-allow"), "Allow once").name(allow_name).size(Size::Sm);
-            allow = if destructive { allow.variant(ButtonVariant::Secondary).recipe(crate::view::red_words(t)) } else { allow.variant(ButtonVariant::Default).keys(crate::keyboard::ALLOW_KEYS) };
-            controls = controls.child(named(allow, t, !destructive, move |s: &mut App| s.answer_need(&a, Decision::AllowOnce)));
-            // "Always" only where a rule can cover the step; the card says what it covers.
-            if !destructive && !permission.always.is_empty() {
-                controls = controls.child(named(Control::new(format!("{key}-always"), "Always allow").name(always_name).variant(ButtonVariant::Secondary).size(Size::Sm), t, true, move |s: &mut App| s.answer_need(&b, Decision::AlwaysAllow)));
-                body = body.child(text(format!("Always allow covers {} in {}, nothing wider.", permission.always, item.title)).key(format!("{key}-scope")).font(t.ty.sm).color(t.ink_faint()).wrap().min_w(0.0));
+        Need::Permission { permission } => match &permission.person {
+            Some(PersonAsk::Questions { questions }) => {
+                body = body.child(crate::ask_card::askq_answers(s, t, &item.id, permission, questions, open.take()));
+                own_controls = true;
             }
-            controls = controls.child(named(Control::new(format!("{key}-deny"), "Deny").name(deny_name).variant(if destructive { ButtonVariant::Secondary } else { ButtonVariant::Ghost }).size(Size::Sm), t, !destructive, move |s: &mut App| s.answer_need(&c, Decision::Deny)));
-        }
-        Need::Question { unanswered, .. } => {
+            Some(PersonAsk::Plan { plan }) => {
+                body = body.child(crate::ask_card::plan_answers(s, t, &item.id, permission, plan, open.take()));
+                own_controls = true;
+            }
+            None => {
+                body = body.child(
+                    text(permission.detail.clone())
+                        .key(format!("{key}-detail"))
+                        .help(permission.detail.clone())
+                        .font(mono(t, t.ty.sm))
+                        .color(t.ink())
+                        .truncate_middle()
+                        .min_w(0.0)
+                        .max_w(COLUMN - LEAD - 3.0 * t.space.at(4.0)),
+                );
+                let destructive = permission.destructive;
+                let (a, b, c) = (id.clone(), id.clone(), id.clone());
+                // Named by what they act on ("Allow cargo test once"); Allow once shows its key, ⌘↩, while the row has the keyboard. A request that
+                // cannot be undone: Allow and Deny at one weight (both secondary, neither the default), the red in Allow's words, and no key allows it.
+                let [allow_name, always_name, deny_name] = crate::keyboard::answer_names(permission);
+                let mut allow = Control::<App>::new(format!("{key}-allow"), "Allow once").name(allow_name).size(Size::Sm);
+                allow = if destructive { allow.variant(ButtonVariant::Secondary).recipe(crate::view::red_words(t)) } else { allow.variant(ButtonVariant::Default).keys(crate::keyboard::ALLOW_KEYS) };
+                controls = controls.child(named(allow, t, !destructive, move |s: &mut App| s.answer_need(&a, Decision::AllowOnce)));
+                // "Always" only where a rule can cover the step; the card says what it covers.
+                if !destructive && !permission.always.is_empty() {
+                    controls = controls.child(named(Control::new(format!("{key}-always"), "Always allow").name(always_name).variant(ButtonVariant::Secondary).size(Size::Sm), t, true, move |s: &mut App| s.answer_need(&b, Decision::AlwaysAllow)));
+                    body = body.child(text(format!("Always allow covers {} in {}, nothing wider.", permission.always, item.title)).key(format!("{key}-scope")).font(t.ty.sm).color(t.ink_faint()).wrap().min_w(0.0));
+                }
+                controls = controls.child(named(Control::new(format!("{key}-deny"), "Deny").name(deny_name).variant(if destructive { ButtonVariant::Secondary } else { ButtonVariant::Ghost }).size(Size::Sm), t, !destructive, move |s: &mut App| s.answer_need(&c, Decision::Deny)));
+            }
+        },
+        Need::Question { run, unanswered, kitten, via, options, .. } => {
+            // A kitten's question the agent passed up says whose it is and whom it came through, in a second short line.
+            if let Some(line) = crate::subagents::question_under(kitten.as_deref(), via) {
+                body = body.child(text(line).key(format!("{key}-from")).font(t.ty.sm).color(t.ink_faint()).wrap().min_w(0.0).a11y_hidden());
+            }
             if *unanswered {
                 body = body.child(text("Claude did not answer it, so Neko passed it to you.").key(format!("{key}-unanswered")).font(t.ty.sm).color(t.ink_faint()).wrap().min_w(0.0).a11y_hidden());
             }
-            let reply = s.needs_replies.get(&item.id).cloned().unwrap_or_default();
-            let (a, b, c) = (id.clone(), id.clone(), id.clone());
-            let empty = reply.text.trim().is_empty();
-            let field = Input::new(format!("{key}-reply"), &reply, move |s: &mut App| s.need_reply_mut(&a)).name(format!("Answer to {}", item.title)).placeholder("Answer the question").on_submit(move |s: &mut App| s.reply_need(&b)).build(t);
-            controls = controls.child(row().grow(1.0).min_w(200.0).child(field)).child(
-                Button::<App>::new(format!("{key}-send"), "Send").size(Size::Sm).disabled(empty).on_press(move |s: &mut App| s.reply_need(&c)).build(t),
-            );
+            if !options.is_empty() {
+                body = body.child(text(asked.clone()).key(format!("{key}-what")).font(t.ty.base).color(t.ink()).wrap().min_w(0.0).selectable(true).a11y_hidden());
+            }
+            body = body.child(crate::ask_card::question_answers(s, t, &item.id, &item.task, run, &item.title, options, open.take()));
+            own_controls = true;
         }
         Need::Failure { failure, next, command, .. } => {
             if let Some(n) = next {
@@ -260,6 +276,35 @@ pub(crate) fn item_row(s: &App, t: &Theme, item: &NeedsItem, workspace: &str, po
             if let Some(c) = command.as_ref().filter(|_| matches!(failure, FailureKind::NotSignedIn | FailureKind::NotInstalled)) {
                 body = body.child(copy_line(t, &format!("{key}-command"), c));
             }
+            // A run that stopped unexpectedly can be tried again: the same words the person would type.
+            if failure.is_unexpected() {
+                let a = id.clone();
+                controls = controls.child(answer(t, format!("{key}-retry"), "Retry", ButtonVariant::Default, true, move |s: &mut App| s.retry_need(&a)));
+            }
+        }
+        Need::Account { next, command, resets, text: said, .. } => {
+            body = body.child(text(said.clone()).key(format!("{key}-what")).font(t.ty.base).color(t.ink_muted()).wrap().min_w(0.0).a11y_hidden());
+            if let Some(r) = resets {
+                body = body.child(text(format!("Resets {r}")).key(format!("{key}-resets")).font(t.ty.sm).color(t.ink_faint()).wrap().min_w(0.0));
+            } else if let Some(n) = next {
+                body = body.child(text(n.replace('`', "")).key(format!("{key}-next")).font(t.ty.sm).color(t.ink_faint()).wrap().min_w(0.0).a11y_hidden());
+            }
+            if let Some(c) = command {
+                body = body.child(copy_line(t, &format!("{key}-command"), c));
+                controls = controls.child(Button::<App>::new(format!("{key}-terminal"), "Open Terminal").variant(ButtonVariant::Secondary).size(Size::Sm).build(t).on_press_tx(|_: &mut App, tx: &mut Tx| {
+                    let _ = tx.open_url_then(TERMINAL, |_: &mut App, _, _| {});
+                }));
+            }
+            // It is Neko's, not a thread's: nothing to open.
+            open = None;
+        }
+        Need::Drafts { .. } => {
+            let titles: Vec<String> = s.draft_subagents(&item.task).iter().take(3).map(|k| format!("{} · {}", k.subagent_name().unwrap_or_default(), k.title)).collect();
+            for (i, line) in titles.into_iter().enumerate() {
+                body = body.child(text(line).key(format!("{key}-draft-{i}")).font(t.ty.base).color(t.ink_muted()).truncate().min_w(0.0).a11y_hidden());
+            }
+            let a = id.clone();
+            controls = controls.child(answer(t, format!("{key}-start"), "Start", ButtonVariant::Default, false, move |s: &mut App| s.start_drafts_need(&a)));
         }
         Need::Proposal { proposal } => {
             body = body.child(text(format!("{} wrote a new {}. It takes effect only when you apply it.", item.cat_name, proposal.file)).key(format!("{key}-what")).font(t.ty.base).color(t.ink_muted()).wrap().min_w(0.0));
@@ -280,24 +325,20 @@ pub(crate) fn item_row(s: &App, t: &Theme, item: &NeedsItem, workspace: &str, po
         Need::Plugin { ask } => {
             body = body.child(crate::plugins_view::ask_details(s, t, &key, ask, true));
             let (a, b, c) = (id.clone(), id.clone(), id.clone());
-            // Approving decides what runs on this Mac: Return answers nothing, as on a destructive request.
-            controls = controls.child(named(Control::new(format!("{key}-approve"), "Approve").name(format!("Approve {}", ask.name)).size(Size::Sm), t, false, move |s: &mut App| s.approve_need(&a)));
-            controls = controls.child(named(Control::new(format!("{key}-decline"), "Decline").name(format!("Decline {}", ask.name)).variant(ButtonVariant::Secondary).size(Size::Sm), t, false, move |s: &mut App| s.decline_need(&b)));
+            // Allowing decides what runs on this Mac: Return answers nothing, as on a destructive request.
+            controls = controls.child(named(Control::new(format!("{key}-approve"), "Allow").name(format!("Allow {}", ask.name)).size(Size::Sm), t, false, move |s: &mut App| s.approve_need(&a)));
+            controls = controls.child(named(Control::new(format!("{key}-decline"), "Deny").name(format!("Deny {}", ask.name)).variant(ButtonVariant::Secondary).size(Size::Sm), t, false, move |s: &mut App| s.decline_need(&b)));
             let _ = c;
         }
-        Need::Drafts { .. } | Need::Account { .. } => {}
     }
-    // The reply box takes the room a question's row has; elsewhere Open task sits at the row's end.
-    if !matches!(item.need, Need::Question { .. }) {
+    if !own_controls {
         controls = controls.child(el().grow(1.0));
+        if let Some(o) = open.take() {
+            controls = controls.child(o);
+        }
+        body = body.child(controls);
     }
-    controls = controls.child(open);
-    body = body.child(controls);
-    // A request is named by who asks to do what, and where: "The agent asks to run cargo test in Fix login".
-    let label = match &item.need {
-        Need::Permission { permission } => format!("{} to {} in {}", says, crate::keyboard::asks_to(permission), item.title),
-        _ => format!("{says}: {}: {asked}", item.title),
-    };
+    let label = format!("{says}: {}: {asked}", item.title);
     let description = format!("{workspace}, waiting {since}");
     let default = default_of(item);
     let allow = allows(item);
@@ -313,11 +354,15 @@ pub(crate) fn item_row(s: &App, t: &Theme, item: &NeedsItem, workspace: &str, po
         .padding(t.space.at(4.0))
         .radius(t.radius.xl + 4.0)
         .round_as(t);
-    let main = col().grow(1.0).min_w(0.0).gap(t.space.at(1.5)).child(who).child(head).child(body);
+    // An account problem is Neko's own: the leader says it, and no thread's title sits under it.
+    let main = if matches!(item.need, Need::Account { .. }) { col().grow(1.0).min_w(0.0).gap(t.space.at(1.5)).child(who).child(body) } else { col().grow(1.0).min_w(0.0).gap(t.space.at(1.5)).child(who).child(head).child(body) };
     paint_state(crate::turn::settling(crate::view::raised(t, r)), &t.mat.row, States::default())
         .child(row().w_full().gap(t.space.at(2.0)).items_start().child(lead).child(main))
         .on_key(move |s: &mut App, ev: &KeyEvent, tx: &mut Tx| row_keys(s, ev, tx, &mine, before.as_deref(), after.as_deref(), default, allow))
 }
+
+/// Where Terminal lives: the card's "Open Terminal" opens it like any other app.
+const TERMINAL: &str = "file:///System/Applications/Utilities/Terminal.app";
 
 /// A proposal's change, as rune-ui's Diff draws a file: the lines kept, removed and added, open.
 pub fn proposal_diff(t: &Theme, key: &str, p: &neko_protocol::cats::Proposal) -> El {
@@ -361,7 +406,8 @@ pub fn needs_view(s: &App, t: &Theme) -> El {
         }
     }
     for (ws, list) in groups {
-        let name = group_name(s, &ws);
+        // What belongs to no workspace is Neko's own: plugins, and the account (Claude Code not installed, signed out, at its limit).
+        let name = if ws.is_empty() && list.iter().any(|(_, i)| matches!(i.need, Need::Account { .. })) { "Neko".to_owned() } else { group_name(s, &ws) };
         let mut rows = col().key(format!("needs-list-{ws}")).role("list").label(format!("Waiting in {name}")).w_full().gap(t.space.at(3.0));
         let m = list.len();
         for (j, (i, item)) in list.into_iter().enumerate() {

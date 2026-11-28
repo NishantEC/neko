@@ -192,16 +192,22 @@ pub fn live_line(t: &Theme, r: &Run, name: &str, thinking: bool, steps: usize) -
 /// buttons say so; a destructive request has no key that allows it). The card takes the keyboard when it appears unless words are
 /// being typed (`typing`: then its edge turns amber and the keyboard stays). On the card, Return presses nothing and Escape denies;
 /// on an answer, Return or Space gives it (not on a destructive one). Answered, it is one quiet line in the third ink.
-pub fn request(t: &Theme, p: &Permission, name: &str, typing: bool) -> El {
+pub fn request(s: &App, t: &Theme, p: &Permission, name: &str, typing: bool) -> El {
     let key = format!("perm-{}", p.id.0);
     if p.state != PermissionState::Pending {
         // rune-ui's `Confirmation::answered_marks(Marks::Neutral)` draws the same line with the mark at the icon's full size; a step's
         // tick here is two points smaller, so the answered line's words line up with the steps' (upstream ask: a mark size).
         let small = t.control.icon - 2.0;
+        // Claude Code's own questions and plan are answered, approved or sent back, not "allowed".
+        let (allowed, denied) = match &p.person {
+            Some(neko_protocol::PersonAsk::Questions { .. }) => ("Answered", "Not answered"),
+            Some(neko_protocol::PersonAsk::Plan { .. }) => ("Plan approved", "Kept planning"),
+            None => ("Allowed once", "Denied"),
+        };
         let (mark, word) = match p.state {
-            PermissionState::Allowed => (mark_with(t, Status::Done, small, Marks::Neutral), "Allowed once"),
+            PermissionState::Allowed => (mark_with(t, Status::Done, small, Marks::Neutral), allowed),
             PermissionState::AlwaysAllowed => (mark_with(t, Status::Done, small, Marks::Neutral), "Always allowed"),
-            PermissionState::Denied => (mark_with(t, Status::Denied, t.control.icon, Marks::Neutral), "Denied"),
+            PermissionState::Denied => (mark_with(t, Status::Denied, t.control.icon, Marks::Neutral), denied),
             _ => (glyph(&icons::CLOCK, small, t.ink_faint()), "Expired"),
         };
         return row()
@@ -216,6 +222,10 @@ pub fn request(t: &Theme, p: &Permission, name: &str, typing: bool) -> El {
             .child(mark)
             .child(text(word).font(weight(t.ty.base, t.ty.medium)).color(t.ink_muted()).a11y_hidden())
             .child(text(p.title.clone()).font(t.ty.base).color(t.ink_faint()).truncate().min_w(0.0).a11y_hidden());
+    }
+    // Claude Code's own questions and plan have a card of their own, in the words of Needs you.
+    if let Some(ask) = &p.person {
+        return person_card(s, t, p, ask, name);
     }
     let destructive = p.destructive;
     let id = p.id.clone();
@@ -311,6 +321,19 @@ pub fn request(t: &Theme, p: &Permission, name: &str, typing: bool) -> El {
         Key::Enter if !k.mods.cmd => true,
         _ => false,
     })
+}
+
+/// Claude Code's own question or plan, in the thread where it waits: the same card as in Needs you (`ask_card.rs`). A kitten's is led
+/// by its name ("Kitten 1 has a question"), the agent's own by the verb ("Has a question").
+fn person_card(s: &App, t: &Theme, p: &Permission, ask: &neko_protocol::PersonAsk, name: &str) -> El {
+    let item = crate::ask_card::perm_item(&p.id);
+    let key = format!("perm-{}", p.id.0);
+    let lead = |rest: &str| if name == "Claude" { crate::ask_card::first_upper(rest) } else { format!("{name} {rest}") };
+    let (leader, body, label) = match ask {
+        neko_protocol::PersonAsk::Plan { plan } => (lead("has a plan for you to approve"), crate::ask_card::plan_answers(s, t, &item, p, plan, None), "A plan to approve".to_owned()),
+        neko_protocol::PersonAsk::Questions { questions } => (lead("has a question"), crate::ask_card::askq_answers(s, t, &item, p, questions, None), questions.first().map_or_else(|| p.title.clone(), |q| q.question.clone())),
+    };
+    crate::ask_card::inline_card(t, &key, &leader, None, format!("{leader}: {label}"), body)
 }
 
 pub fn lower_first(s: &str) -> String {

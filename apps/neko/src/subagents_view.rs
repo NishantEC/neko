@@ -219,6 +219,10 @@ pub fn wake_note(s: &App, t: &Theme, p: &Part) -> Option<El> {
     let said = wake_line(number, status);
     let mut note = col().w_full().gap(0.0).child(centred_note(t, &crate::task_view::kk(format!("wake-{}", p.seq)), &said));
     let asked = question.as_deref().filter(|_| status == "asked");
+    // The thread that now waits with the person has the question on its own card: it is not said twice.
+    if asked.is_some() && s.books.get(&p.task).is_some_and(|b| b.runs.last().is_some_and(|r| r.ask.as_ref().is_some_and(|a| a.to == neko_protocol::AskTo::Person))) && s.tasks.iter().any(|t| t.id == p.task && t.status == TaskStatus::Asked) {
+        return Some(note);
+    }
     if summary.trim().is_empty() && files.is_empty() && branch.is_none() && asked.is_none() {
         return Some(note);
     }
@@ -300,14 +304,25 @@ pub fn question_block(s: &App, t: &Theme, task: &Task, last: Option<&neko_protoc
             (format!("{} asks {whom}", name(&of.number)), q.text.clone(), Some(under))
         }
         None => {
-            let a = last?.ask.as_ref().filter(|a| a.to == neko_protocol::AskTo::Person)?;
+            let run = last?;
+            let a = run.ask.as_ref().filter(|a| a.to == neko_protocol::AskTo::Person)?;
             let (kitten, via) = match a.chain.split_first() {
                 Some((k, rest)) => (Some(k.as_str()), rest.to_vec()),
                 None => (None, Vec::new()),
             };
-            let head = if kitten.is_some() { crate::subagents::question_says(kitten, &via) } else { "Claude asks".to_owned() };
-            let under = a.unanswered.then(|| "Claude did not answer it, so Neko passed it to you.".to_owned());
-            (head, a.text.clone(), under)
+            // The question the person has: one card, as in Needs you (`ask_card.rs`), where it waits. The leader is a verb phrase.
+            let leader = match kitten {
+                Some(k) => format!("{} has a question", name(k)),
+                None => "Has a question".to_owned(),
+            };
+            let under = [crate::subagents::question_under(kitten, &via), a.unanswered.then(|| "Claude did not answer it, so Neko passed it to you.".to_owned())].into_iter().flatten().collect::<Vec<_>>().join(". ");
+            let item = crate::ask_card::question_item(&run.id);
+            let words = text(a.text.clone()).key(crate::task_view::kk("question-words".into())).font(t.ty.md).color(t.ink()).wrap().min_w(0.0).selectable(true);
+            let answers = crate::ask_card::question_answers(s, t, &item, &task.id, &run.id, &task.title, &a.options, None);
+            let body = col().w_full().gap(t.space.at(3.0)).child(words).child(answers);
+            let label = format!("{leader}: {}", a.text);
+            let under = (!under.is_empty()).then_some(under);
+            return Some(crate::ask_card::inline_card(t, &crate::task_view::kk("question-block".into()), &leader, under.as_deref(), label, body));
         }
     };
     let label = match &under {

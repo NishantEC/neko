@@ -1,7 +1,7 @@
 {
   "name": "question-to-person",
   "title": "The agent passes a kitten's question to the person; their answer goes back down",
-  "about": "Kitten 1 asks; the woken thread cannot answer and calls ask_person naming the kitten. The thread needs the person, ends on \"Kitten 1 asks (via the agent)\", the card says \"Asks you (via the agent): \u2026\", and Needs you leads the item with the same words. The person answers in Needs you; the thread runs with their words, passes them to Kitten 1 with message_subagent (\"The agent answered Kitten 1\"), and the kitten resumes with them.",
+  "about": "Kitten 1 asks; the woken thread cannot answer and calls ask_person naming the kitten. The thread needs the person, ends on a card led by \"Kitten 1 has a question\" (\"Kitten 1 asked, through Claude\" under it), and Needs you leads the item with the same words. The person answers in Needs you; the thread runs with their words, passes them to Kitten 1 with message_subagent (\"The agent answered Kitten 1\"), and the kitten resumes with them.",
   "cli": [
     "fake"
   ],
@@ -49,13 +49,13 @@
           },
           {
             "see": {
-              "text": "Kitten 1 asks (via Claude)"
+              "text": "Kitten 1 has a question"
             }
           }
         ]
       },
       "within": 10,
-      "expect": "The conversation ends on \"Kitten 1 asks (via the agent)\""
+      "expect": "The conversation ends on \"Kitten 1 has a question\""
     },
     {
       "do": "assert",
@@ -90,10 +90,10 @@
       "do": "assert",
       "that": {
         "see": {
-          "text": "Kitten 1 asks (via Claude)"
+          "text": "Kitten 1 has a question"
         }
       },
-      "expect": "Led by \"Kitten 1 asks (via the agent)\""
+      "expect": "Led by \"Kitten 1 has a question\""
     },
     {
       "do": "snap",
