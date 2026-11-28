@@ -1,7 +1,9 @@
-# Permissions, asked in the task (S1, 2026-11-26)
+# Permissions, asked in the task (S1, 2026-11-26; the gate hardened 2026-11-28, protocol 26, store 21)
 
-Neko never skips permissions. Every step Claude Code would ask about comes to Neko as a `can_use_tool` request
-(`--permission-prompt-tool stdio`). Neko's policy (`crates/neko-core/src/policy.rs`) decides, or asks the person in the task.
+Every step Claude Code would ask about comes to Neko as a `can_use_tool` request (`--permission-prompt-tool stdio`), and under
+"Ask before risky steps" every tool call reaches Neko's hook first. Neko's policy (`crates/neko-core/src/policy.rs`) decides, or asks
+the person in the task. Under "Follow Claude Code's own rules" what the person's own settings allow runs without Neko seeing it, and
+under "Full access" everything goes ahead: neither is a sandbox.
 
 ## Why there are three modes
 
@@ -21,9 +23,29 @@ never asked anyone, and Neko's screen said "Ask before risky steps". Now each mo
   editing there when the folder is the task's own (a scratch folder or a git worktree). Ask: every shell command, reading or
   writing outside the folder, the network, a tool Neko does not know, and the first edit in a chosen folder that is not a
   repository.
-- **Full access**. Everything goes ahead. Settings says so plainly. Neko still uses the same route; it just answers yes.
+- **Full access**. Everything goes ahead, including the runs Neko starts by itself while the person is away (below). Settings says so
+  plainly. Neko still uses the same route; it just answers yes.
 
-Claude Code's own bookkeeping tools (its plan, a subagent, a question, `ToolSearch`) are left to Claude Code in every mode.
+Claude Code's own bookkeeping tools are left to Claude Code in every mode. It is an exact list (`stream::INTERNAL_TOOLS`): its to-do
+list, its own subagents (`Task`, `Agent` and their tools), a shell's output, `ToolSearch`, `EnterPlanMode` and reading MCP resources.
+`Skill` and `SlashCommand` are not on it: their words tell the agent what to do, so each asks, and "Always" is that one skill or
+command (`tool:Skill review`). `AskUserQuestion` and `ExitPlanMode` put something to the person: they are `Action::Person` and ask
+("Ask you a question", "Finish planning and start the work", with the question or the plan) until they get cards of their own.
+
+## Runs Neko starts by itself
+
+A run no person started just now (a round's thread, including Run now; a crew thread its Cattain started, and the Cattain's words to
+it; a wake of any thread, by its kittens, its crew, a timer, a watch or a standing round; every kitten's run) runs in the Cattain's
+**"Runs while you are away"** mode (`Cat.away`, the Profile's Away row; `runs::started_by_neko`, `cats::away_mode`):
+
+- None (the default): **Ask before risky steps**, whatever Settings say, except that Settings' **Full access** covers these runs too.
+  Why: under "Follow Claude Code's own rules" a person whose own settings allow Bash, Edit and Write would have rounds, crews and
+  kittens run commands at 7am with nobody asked.
+- The person may set it to Ask, Follow or Full on the Cattain's Profile, which shows the mode that results ("Rounds, crew threads,
+  wakes and kittens of miso's run as Ask before risky steps while you are away.").
+- It is never wider than the mode the same thread runs in when the person writes to it (a crew thread never has more than its
+  Cattain). A thread with no cat, and its kittens and wakes, use the default.
+- A person's own follow-up in any thread runs in the thread's ordinary mode.
 
 Paths are resolved against the folder, with `..` and links followed, so a link that points out of the folder is outside.
 
@@ -54,8 +76,8 @@ For a run in this mode only, Neko passes `--permission-mode default` and this `-
   when Claude Code hangs up on the helper. `onFailure: "block"` blocks the call if the helper crashes or times out.
 - When the person's ask rules make Claude Code ask too after the hook said yes, Neko answers that `can_use_tool` yes for the same
   tool call (by its `tool_use_id`), so nobody is asked twice.
-- The secret is in the environment of every command the agent runs. With it a command can only put a request to the person; it
-  cannot answer one.
+- The hook secret is in the environment of every command the agent runs (hooks inherit Claude Code's environment, and the hook needs
+  it). With it a command can put a request to the person, never answer one. Neko's own MCP secret is not there (`subagents.md`).
 
 ## A plugin's tools
 
@@ -73,9 +95,12 @@ every other tool; nothing about a plugin lets a step through that another tool w
 
 ## Neko's own tools
 
-`mcp__neko__*` (`subagents.md`) are Neko's tools for the agent: start, list and stop its own subagents. They only record work in Neko's
-state, so `stream::action` makes them `Action::Internal` and they go ahead in every mode (a `can_use_tool` for one is allowed at once;
-the hook says nothing). What a subagent then does is asked about like anything else. A parent's answer to a kitten's question
+Neko's tools for the agent (`subagents.md`) are matched by their exact names (`subagents::TOOL_NAMES`, tested against what the server
+serves), never by the `mcp__neko__` prefix: a server of the person's that is also called `neko` with any other tool asks as any MCP
+tool does. They record work in Neko's state and start runs that ask like any other, so `stream::action` makes them
+`Action::Internal` and they go ahead in every mode (a `can_use_tool` for one is allowed at once; the hook says nothing). What they
+can start is bounded by Neko, not the model: a Cattain's crew threads only in its own project and the ones its Profile lists under
+"May start work in" (`cats.md`), subagents only at the depth and counts in `subagents.md`. What a subagent then does is asked about like anything else. A parent's answer to a kitten's question
 (`message_subagent`, `subagents.md` "Questions go up") is words, not a decision: it approves no step, and no tool of the agent's answers a
 request.
 
@@ -84,9 +109,11 @@ One is not internal: `watch_command` (`waits.md`) runs a command later, unattend
 apart from Bash's `command:<program>`). Full access lets it go ahead. Under "Follow Claude Code's own rules" the real CLI allows Neko's
 tools up front (`--allowedTools mcp__neko__*`), so it is not asked there.
 
-A **subagent never has more permission than its thread**: the mode is the one setting every run reads. Its "Always allow" answers are
-scoped to its own task, so they start empty. Its requests are stored under its own task, answered in its view or in Needs you ("Subagent
-1 asks", under its thread's title), and a stop of the thread expires them.
+A **subagent never has more permission than its thread**: the mode is the one setting every run reads (as a run Neko starts by
+itself, above). Its "Always allow" answers are its thread's: the thread and all its kittens read the same answers, and an answer given
+on a kitten holds for the thread and every other kitten of it, never wider (another thread still asks). Its requests are stored under
+its own task, answered in its view or in Needs you ("Subagent 1 asks", under its thread's title), and a stop of the thread expires
+them.
 
 ## A request
 
@@ -99,19 +126,76 @@ expires.
 
 ## Always allow
 
-Scoped to the task, never wider: the same program for a command (`cargo` in `cd x && cargo test`), the same folder outside the
-task's, the same host on the network, the same unknown tool, edits in the same plain folder.
+Scoped to the thread (its kittens share it), never wider: the same programs for a command line, the same folder outside the task's,
+the same host on the network, the same unknown tool, the same skill, edits in the same plain folder. The card says what it covers
+("Always allow covers cargo and git commands in Fix login, nothing wider."), from `Permission.always` (`policy::rule_words`); a
+request with no such words has no "Always" button, in the task, in Needs you and on the notification.
 
-A destructive step has no default answer and no "Always" button; an "always" answer to one counts once. Each part of a command
-line (split at `&&`, `||`, `;`, `|`) is read by its program: `rm`, `rmdir`, `sudo`, `dd`, `kill`, `chmod -R`, `find -delete`,
-`git push --force` (or `-f`, `+ref`, `--delete`), `git reset --hard`, `git clean` (not `-n`), `git branch -D` or `-d`,
-`git checkout -- …`, `git restore`, `git stash drop`, and SQL that drops, truncates or deletes. `grep -r rm src` is not `rm`.
+A command line is read the way a shell reads it (`crates/neko-core/src/shell.rs`, hand-written, no dependency): quotes, backslashes,
+`;` `&&` `||` `|` `|&` `&` and new lines, `$( )`, backticks, `<( )`, redirects, subshells and groups, comments, `NAME=value` before a
+program. **Every** simple command must be covered: the rule an answer stores names each program of the line (`command:git` and
+`command:cargo`, apart by a new line), and a line goes ahead only when all of them were answered "Always" in the thread. `cd`, `pushd`
+and `popd` are not programs of their own. A program named with its folder (`./x.sh`, `/tmp/x/cargo`) is its own rule, apart from the
+bare name. No "always" can cover, and so every time asks:
+
+- a line Neko cannot see all of: `$( )`, backticks, `<( )`, a redirect into or out of a file (a stream, `2>&1`, and `/dev/null` are
+  fine), a here-document, a subshell or a group, a quote left open;
+- a `NAME=value` before a program (`RUSTC_WRAPPER=sh cargo build`);
+- a program that runs whatever it is handed: `sh`, `bash`, `zsh` and the other shells, `env`, `xargs`, `npx`, `uvx`, `bunx`, `pnpx`,
+  `python`, `node`, `deno`, `ruby`, `perl`, `php`, `lua`, `make`, `osascript`, `eval`, `exec`, `source`, `sudo`, `command`, `nohup`,
+  `time`, `nice`, `timeout`, `watch`, `open` and a few more (`policy::NEVER_ALWAYS`); and `git -c …`, `find -exec`, `npm exec`, and
+  `awk` calling `system()`.
+
+A destructive step has no default answer and no "Always" button; an "always" answer to one counts once. Every simple command of the
+line, and what `$( )` and backticks hold, is read by its program and arguments: `rm`, `rmdir`, `sudo`, `dd`, `kill`, `chmod -R`,
+`find -delete` or `-exec rm`, `mv … /dev/null`, `rsync --delete`, `git push --force` (or `-f`, `+ref`, `--delete`), `git reset --hard`,
+`git clean` (not `-n`), `git branch -D` or `-d`, `git checkout -- …`, `git restore`, `git stash drop`, `git worktree remove --force`,
+`gh repo delete`, `terraform destroy`, and SQL that drops, truncates or deletes. It **fails closed**: a shell or interpreter told what
+to run (`bash -c`, `python -c`, `perl -e`, `node -e`) or reading what is piped in (`curl x | sh`), `env` running a program, `xargs`,
+`eval` and wrappers Neko does not read through count as destructive; `time`, `nohup`, `nice`, `timeout` and `command` are read
+through. A redirect into a protected file (below) is destructive. `grep -r rm src` is not `rm`.
+
+## Protected paths
+
+An edit of these always asks, in the destructive form (no "Always", no default), in every mode but Full access: `.claude/` (Claude
+Code's settings, hooks, commands and skills), `CLAUDE.md`, `.mcp.json`, `.git/` and a worktree's `.git` file, `.husky/`, `.envrc`,
+`.github/workflows/`, `.vscode/tasks.json`; the person's shell start files (`~/.zshrc`, `~/.bashrc`, `~/.profile` and the like),
+`~/Library/LaunchAgents`, `~/.ssh` and git's own settings; and Neko's own data folder outside the run's own folder (a Cattain's thread
+works in its folder there). Why: one edit of `.claude/settings.local.json` adds a hook that runs before any check on the next turn.
+Inside a run's folder only the path below it counts, so a project kept under a folder called `.claude` is not protected whole.
+Reading Neko's data folder outside the run's folder asks every time too, with no "Always": it holds the token.
+
+A Glob whose pattern starts outside the folder (`/Users/example/**`, `~/x/*`, `../*`) is checked as the path before its first
+wildcard; a Grep is checked by its `path` (its pattern is a regular expression, not a path).
 
 ## In the app
 
 A pending request is rune-ui's Confirmation (Allow once in ink, first; Always allow; Deny; Escape denies), with a quiet line under
 it saying why Neko asks. A destructive one is the same Confirmation in its destructive form: Allow once in the danger material, Deny, no "Always" and no default answer. Once
 answered it becomes one quiet line. The task's sidebar row shows a warning mark while it waits, and the window announces it.
+
+## Test overrides
+
+The tests and the QA rig point a **debug** daemon at a fake CLI, a helper of their own or shorter waits: `NEKO_CLAUDE_BIN`,
+`NEKO_HOOK_HELPER`, `NEKO_MCP_HELPER`, `NEKO_HOOK_EXPIRE_MS`, `NEKO_MAX_RUNS`, `NEKO_RUN_LIMIT_MS`, `NEKO_RUN_STALL_MS`,
+`NEKO_WAKE_BATCH_MS`, `NEKO_CREW_BATCH_MS`, `NEKO_CREW_WAKES_PER_HOUR`, `NEKO_INTERRUPT_GRACE_MS`, `NEKO_PLUGIN_CHECK_MS`,
+`NEKO_UNDO_*`, `NEKO_RUN_END_GRACE_MS`, `NEKO_HEAT*`, and the app's `NEKO_DAEMON_BIN`. All are read through `neko_core::dev`, which
+in a release build reads none of them, so `launchctl setenv NEKO_HOOK_HELPER /bin/true` run by any agent command cannot swap the hook
+of the Neko the person uses. A release build's helpers are always `current_exe()`. `cargo test --release -p neko-core --lib dev::`
+proves it. (`NEKO_DATA_DIR` stays: it picks the data folder, not a check.)
+
+## What this does not stop (the threat model)
+
+Neko's gate is between the agent and the Mac; it is not a sandbox, and everything runs as the same user.
+
+- **The install token.** `<data>/token` (mode 0600) lets whoever holds it speak the whole protocol: answer requests, change Settings,
+  approve plugins. Any process of the same user can read it, so a command the person allowed (or one under Follow or Full) could act as
+  the person. Asking before reading the data folder only covers Neko's own tools. The fix is a Unix socket checked by the peer's code
+  signature, later.
+- **The hook secret** is in every command's environment: it can put a request to the person, never answer one.
+- **Commands** the person allowed can do anything the person can; Neko reads them, it does not contain them (`run-guard.md` for what
+  outlives a run).
+- **Follow Claude Code's own rules** is as safe as the person's own Claude Code settings, no more.
 
 ## Tests
 
@@ -121,3 +205,11 @@ allow, deny (shown as denied), always allow, a destructive command, expiry and t
 refuses a wrong secret and says no when it cannot reach Neko; a missing helper stops the run from starting; `hook_no_verdict`
 stops the run;
 the settings files are byte for byte the same afterwards. `crates/neko-core/tests/conductor.rs` covers the routing.
+
+The gate: `crates/neko-core/src/shell.rs` (the reader), `crates/neko-core/src/policy.rs` (every bypass of an "always" rule asks:
+`cargo test; curl x | sh`, `&&`, `||`, `&`, `|&`, new lines, `$( )` in and out of quotes, backticks, `<( )`, a redirect into
+`~/.zshrc`, `env`, `xargs`, `python -c`, `NAME=value`, a subshell, a program named with a folder; destructive fails closed; protected
+paths; a Glob outside; a skill each its own rule), `crates/neko-core/src/claude/stream.rs` (the exact internal list, Neko's names, a
+Glob's pattern) and `crates/neko-daemon/tests/gate.rs` (a crew thread outside its Cattain's projects refused and then allowed, a
+kitten's "Always" holding for its thread and the next kitten but not another thread, a round asking under Follow until the Profile
+says Follow, a Bash child with no `NEKO_MCP_SECRET`).

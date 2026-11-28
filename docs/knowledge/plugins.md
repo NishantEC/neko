@@ -153,10 +153,11 @@ When a task's run starts (`runs.rs`, after the start checkpoint and the cat's ru
 3. reads each one's secrets from the Keychain; a plugin whose secret cannot be read is left out with a warning notice in the task
    ("acme-docs was left out of this run. The Keychain no longer has Acme token. Set it again in Settings.");
 4. writes one config for this run: `<data folder>/plugins-run/<run id>/mcp.json`, the folder 0700 and the file 0600. Neko's own server
-   `neko` (`neko-daemon --mcp`, `subagents.md`) is first in it, in every run, with no secret in it:
+   `neko` (`neko-daemon --mcp`, `subagents.md`) is first in it, in every run, with the run's port and secret in its own `env` (2026-11-28:
+   no longer in the CLI's environment, which every command and every plugin's server inherits):
 
 ```json
-{"mcpServers": {"neko": {"type": "stdio", "command": "/Applications/Neko.app/Contents/MacOS/neko-daemon", "args": ["--mcp"]},
+{"mcpServers": {"neko": {"type": "stdio", "command": "/Applications/Neko.app/Contents/MacOS/neko-daemon", "args": ["--mcp"], "env": {"NEKO_MCP_PORT": "…", "NEKO_MCP_SECRET": "…"}},
                 "acme-docs": {"type": "stdio", "command": "node", "args": ["server.js"], "env": {"ACME_TOKEN": "…"}},
                 "web": {"type": "http", "url": "https://example.com/mcp", "headers": {"X-Key": "…"}}}}
 ```

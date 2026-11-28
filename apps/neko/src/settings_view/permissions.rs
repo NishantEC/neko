@@ -35,13 +35,13 @@ pub fn page(s: &App, t: &Theme, f: &Found) -> El {
     let modes = [
         (
             "Follow Claude Code's own rules",
-            Some("Neko adds nothing. What your Claude Code settings allow runs without asking, as in Terminal. Anything Claude Code would ask about is asked in the thread."),
+            Some("Neko adds nothing. What your Claude Code settings allow runs without asking, as in Terminal. Anything Claude Code would ask about is asked in the thread. Runs Neko starts while you are away still ask before risky steps."),
         ),
         (
             "Ask before risky steps",
             Some("Neko asks before every command, any change outside the thread's folder and the internet, whatever your Claude Code settings allow. Reading, and editing in the thread's own folder, go ahead."),
         ),
-        ("Full access", Some("Everything goes ahead without asking.")),
+        ("Full access", Some("Everything goes ahead without asking, including runs Neko starts while you are away.")),
     ];
     let chosen = match mode {
         PermissionMode::Follow => 0,
