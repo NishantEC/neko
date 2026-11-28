@@ -132,14 +132,23 @@
       }
     },
     {
-      "do": "wait",
+      "do": "allow-until",
       "until": {
-        "see": {
-          "key": "perm-*-allow"
-        }
+        "all": [
+          {
+            "see": {
+              "key": "perm-*-allow"
+            }
+          },
+          {
+            "see": {
+              "text": "Change how agents and tools run here"
+            }
+          }
+        ]
       },
       "within": 180,
-      "expect": "The second step reaches the person as a request too"
+      "expect": "The edit of .claude/settings.json reaches the person as a request (any other step the model asks for first, such as reading the file, is allowed once)"
     },
     {
       "do": "assert",
@@ -164,7 +173,7 @@
       }
     },
     {
-      "do": "wait",
+      "do": "allow-until",
       "until": {
         "all": [
           {
@@ -220,17 +229,29 @@
             }
           },
           {
+            "see": {
+              "key": "perm-*",
+              "name_i": "Run a command: Allowed once"
+            }
+          },
+          {
             "count": {
               "of": {
                 "key": "perm-*",
-                "name_i": "allowed once"
+                "name_i": "Change how agents and tools run here"
               },
-              "is": 2
+              "is": 1
+            }
+          },
+          {
+            "see": {
+              "key": "perm-*",
+              "name_i": "Change how agents and tools run here: Allowed once"
             }
           }
         ]
       },
-      "expect": "Both steps ran, each after exactly one request: 2 request cards, 0 silent edits"
+      "expect": "Both steps ran after their requests: the command allowed once, one request for the settings edit, allowed once, and no silent edit"
     },
     {
       "do": "snap",
