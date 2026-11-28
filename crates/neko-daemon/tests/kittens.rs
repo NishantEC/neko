@@ -569,7 +569,7 @@ fn a_stacked_kitten_starts_after_the_one_it_follows_from_its_branch() {
     assert_eq!(second.subagent.as_ref().unwrap().after.as_deref(), Some("1"));
     assert!(!second.subagent.as_ref().unwrap().draft, "stacked, not a draft");
     // The agent was told it waits, and for whom.
-    assert!(r.mcp_calls()[1]["text"].as_str().unwrap().contains("starts when Subagent 1 is done"), "{:?}", r.mcp_calls());
+    assert!(r.mcp_calls()[1]["text"].as_str().unwrap().contains("starts when Kitten 1 is done"), "{:?}", r.mcp_calls());
     done(&mut c, &t.id);
     let (a, b) = (kt(&mut c, &t.id, "1"), kt(&mut c, &t.id, "2"));
     assert!(b.runs[0].started_ms >= a.runs[0].ended_ms.unwrap(), "the second began only when the first had ended");
@@ -607,7 +607,7 @@ fn a_kitten_cannot_follow_one_that_does_not_exist() {
     let t = create(&mut c, &script(&[start("Second", "Later [fake:plain]", json!({"after": "7"}))]), None);
     until("the thread to end", || task(&mut c, &t.id).status == TaskStatus::Done);
     assert!(kittens(&mut c, &t.id).is_empty());
-    assert!(r.mcp_calls()[0]["text"].as_str().unwrap().contains("no subagent 7 to start after"));
+    assert!(r.mcp_calls()[0]["text"].as_str().unwrap().contains("no Kitten 7 to start after"));
 }
 
 // ---- Drafts ---------------------------------------------------------------------------------------------------------------------
@@ -658,7 +658,7 @@ fn the_agent_starts_its_drafts_with_a_tool_and_the_reports_wake_it() {
     let t = create(&mut c, &script(&[start("One", "One [fake:long:1]", json!({"draft": true})), start("Two", "Two [fake:long:1]", json!({"draft": true})), "mcp neko start_drafts {}".into()]), None);
     done(&mut c, &t.id);
     let calls = r.mcp_calls();
-    assert!(calls[2]["text"].as_str().unwrap().contains("Started Subagent 1, Subagent 2"), "{calls:?}");
+    assert!(calls[2]["text"].as_str().unwrap().contains("Started Kitten 1, Kitten 2"), "{calls:?}");
     let tt = transcript(&mut c, &t.id);
     assert_eq!(wakes(&tt).len(), 2);
     assert!(kittens(&mut c, &t.id).iter().all(|k| k.status == TaskStatus::Done));

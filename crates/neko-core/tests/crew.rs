@@ -96,14 +96,14 @@ fn a_retired_cattain_starts_none_and_no_more_than_eight_are_unfinished() {
         c.create_crew_thread("cat_miso", &ask(&format!("T{i}"), "Do it.")).unwrap();
     }
     let e = c.create_crew_thread("cat_miso", &ask("One more", "Do it.")).unwrap_err();
-    assert!(e.starts_with("8 threads of your crew have not finished") && e.contains("Neko wakes you"), "{e}");
+    assert!(e.starts_with("8 threads of your clowder have not finished") && e.contains("Neko wakes you"), "{e}");
     // One ends: there is room for one more.
     let first = c.store.crew_of("cat_miso").unwrap().pop().unwrap();
     let now = c.now();
     c.store.set_task_status(&first.id, TaskStatus::Done, now).unwrap();
     c.create_crew_thread("cat_miso", &ask("One more", "Do it.")).unwrap();
     c.retire_cat("cat_tofu").unwrap();
-    assert!(c.create_crew_thread("cat_tofu", &ask("X", "Y")).unwrap_err().starts_with("tofu is retired and takes no new crew"));
+    assert!(c.create_crew_thread("cat_tofu", &ask("X", "Y")).unwrap_err().starts_with("tofu is retired and takes no new threads"));
 }
 
 fn crew_wake(c: &mut Core, thread: &TaskId, crew: &TaskId, run: Option<&str>) -> WakeRow {

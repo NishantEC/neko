@@ -53,7 +53,7 @@ pub fn state_words(t: &Task) -> &'static str {
         TaskStatus::New => "queued: it starts when there is room",
         TaskStatus::Working => "working",
         TaskStatus::NeedsYou => "working, and waiting on the person to allow a step",
-        TaskStatus::Waiting => "waiting on its own subagents",
+        TaskStatus::Waiting => "waiting on its own kittens",
         TaskStatus::Done => "done",
         TaskStatus::Failed => "failed",
         TaskStatus::Stopped => "stopped",
@@ -142,21 +142,21 @@ impl Core {
     pub fn create_crew_thread(&mut self, cat: &str, ask: &CrewAsk<'_>) -> Result<(Task, u64), String> {
         let c = self.cat(cat).map_err(|e| e.to_string())?;
         if !c.is_active() {
-            return Err(format!("{} is retired and takes no new crew. Tell the person; they can bring it back in Settings ▸ Cattains.", c.name));
+            return Err(format!("{} is retired and takes no new threads. Tell the person; they can bring it back in Settings ▸ Cats.", c.name));
         }
         let title: String = ask.title.split_whitespace().collect::<Vec<_>>().join(" ").chars().take(TITLE_CHARS).collect();
         if title.is_empty() {
-            return Err("A crew thread needs a title (a few words).".into());
+            return Err("A thread in your clowder needs a title (a few words).".into());
         }
         if ask.brief.trim().is_empty() {
-            return Err("A crew thread needs a brief: it sees nothing of your thread, only what you write.".into());
+            return Err("A thread in your clowder needs a brief: it sees nothing of your thread, only what you write.".into());
         }
         let live = self.store.crew_of(&c.id).map_err(|e| e.to_string())?.iter().filter(|t| tells_its_cattain(t) && is_live(t)).count();
         if live >= LIVE_LIMIT {
-            return Err(format!("{live} threads of your crew have not finished, the most Neko runs for one Cattain. Wait for them (Neko wakes you as each turn ends) before you start more."));
+            return Err(format!("{live} threads of your clowder have not finished, the most Neko runs for one cat. Wait for them (Neko wakes you as each turn ends) before you start more."));
         }
         let workspace = match ask.project.map(str::trim).filter(|p| !p.is_empty()) {
-            Some(p) => Some(self.project_named(p).map_err(|e| e.to_string().replace("make the Cattain with none", "use your own project"))?),
+            Some(p) => Some(self.project_named(p).map_err(|e| e.to_string().replace("make the cat with none", "use your own project"))?),
             None => c.workspace.clone().filter(|w| self.store.get_workspace(w).ok().flatten().is_some_and(|w| w.is_active())),
         };
         // Its own project, and the ones the person listed on its Profile ("May start work in"): never another (permissions.md).
@@ -183,13 +183,14 @@ impl Core {
 
 // ---- What the agent is told ---------------------------------------------------------------------------------------------------
 
-/// What `start_crew_thread` answers: who it is and the cue to end the turn. `started`: it works now (else it is queued).
+/// What `start_crew_thread` answers: which thread, by its title (never its id: the agent repeats what it reads, and the person never
+/// sees ids), and the cue to end the turn. `started`: it works now (else it is queued).
 pub fn started_text(task: &Task, project: Option<&str>, started: bool) -> String {
     let place = project.map(|p| format!(" in the project {p}")).unwrap_or_default();
     let state = if started { "It is working now." } else { "It is queued behind other work and starts when there is room." };
     format!(
-        "\"{}\" is started in your crew{place} (thread {}). {state} It reads your CREW.md on every run. Neko wakes you when its turn ends or when it needs the person. Do not poll or wait. If you have nothing else to do, update DIGEST.md and NOTES.md and end your turn now.",
-        task.title, task.id.0
+        "\"{}\" is started in your clowder{place}. {state} It reads your clowder's standing words on every run. Neko wakes you when its turn ends or when it needs the person. Do not poll or wait. Name it to the person by its title. If you have nothing else to do, bring your digest and notes up to date and end your turn now.",
+        task.title
     )
 }
 
@@ -198,8 +199,8 @@ pub fn tools() -> Vec<Value> {
     vec![
         json!({
             "name": "start_crew_thread",
-            "description": "Starts a thread in your crew: a whole thread of the person's, with its own agent (and, in a project, a worktree of its own), that reads your CREW.md on every run. \
-It sees only the brief, so write it in full. Returns at once with its id. Neko wakes you when its turn ends or when it needs the person: do not poll, and end your turn when you have nothing else to do. \
+            "description": "Starts a thread in your clowder: a whole thread of the person's, with its own agent (and, in a project, a worktree of its own), that reads your CLOWDER.md on every \
+run. It sees only the brief, so write it in full. Returns at once; call it by its title from then on. Neko wakes you when its turn ends or when it needs the person: do not poll, and end your turn when you have nothing else to do. \
 One thread for each separate piece of work. You cannot approve its steps: it asks the person.",
             "inputSchema": {
                 "type": "object",
@@ -215,21 +216,21 @@ One thread for each separate piece of work. You cannot approve its steps: it ask
         }),
         json!({
             "name": "crew",
-            "description": "Lists the threads of your crew: id, title, state, project and last line. Read-only and instant. Do not call it to wait: Neko wakes you as each turn ends. With id, returns that thread's last words in full.",
+            "description": "Lists the threads of your clowder: title, state, project and last line. Read-only and instant. Do not call it to wait: Neko wakes you as each turn ends. With id (a thread's title as listed), returns that thread's last words in full.",
             "inputSchema": {
                 "type": "object",
-                "properties": { "id": {"type": "string", "description": "A crew thread's id, to read its last words in full."} },
+                "properties": { "id": {"type": "string", "description": "A thread's title as the list gives it, to read its last words in full."} },
                 "additionalProperties": false
             }
         }),
         json!({
             "name": "message_crew",
-            "description": "Writes to a thread of your crew: more to do, a correction, or the person's decision passed on (quote it). Returns at once. A thread at rest starts again with your words; \
+            "description": "Writes to a thread of your clowder: more to do, a correction, or the person's decision passed on (quote it). Returns at once. A thread at rest starts again with your words; \
 one that works reads them at its next step (steer), after its turn (queue) or at once, its turn cut short (interrupt). Your words approve no step, and you cannot answer a question it asked the person.",
             "inputSchema": {
                 "type": "object",
                 "properties": {
-                    "id": {"type": "string", "description": "The crew thread's id (or its exact title)."},
+                    "id": {"type": "string", "description": "The thread's title as the list gives it."},
                     "text": {"type": "string", "description": "What you tell it, in full."},
                     "mode": {"type": "string", "enum": ["steer", "queue", "interrupt"], "description": "For a thread that is working: when it reads your words. Default steer."}
                 },
@@ -245,9 +246,10 @@ one that works reads them at its next step (steer), after its turn (queue) or at
 pub use neko_protocol::cats::{from_cattain, read_from_cattain};
 
 /// What the end of a crew wake tells the Cattain to do.
-pub const WAKE_CUE: &str = "Read what changed, then rewrite DIGEST.md (Needs you, New, In progress) and NOTES.md. Write to a crew thread with mcp__neko__message_crew only when it needs \
-more from you. You cannot approve a crew thread's steps or answer what it asked the person; those stay under Needs you. Never tell a crew thread to merge, push, publish, delete \
-or pay unless the person asked for it in your thread. Tag the person with mcp__neko__ask_person only for a decision that is theirs. Then end your turn.";
+pub const WAKE_CUE: &str = "Read what changed, then rewrite DIGEST.md (Needs you, New, In progress) and NOTES.md. Write to a thread of your clowder with mcp__neko__message_crew only when \
+it needs more from you. You cannot approve its steps or answer what it asked the person; those stay under Needs you. Never tell a thread of your clowder to merge, push, publish, delete \
+or pay unless the person asked for it in your thread. Tag the person with mcp__neko__ask_person only for a decision that is theirs. In what the person reads, name threads by their \
+title, never by id or file name. Then end your turn.";
 
 #[cfg(test)]
 mod tests {
@@ -265,9 +267,19 @@ mod tests {
     #[test]
     fn a_message_from_the_cattain_reads_back_exactly() {
         let m = from_cattain("miso", "The person said: \"merge them\".\n");
-        assert_eq!(m, "<neko-from cattain=\"miso\">\nThe person said: \"merge them\".\n</neko-from>");
+        assert_eq!(m, "<neko-from cat=\"miso\">\nThe person said: \"merge them\".\n</neko-from>");
         assert_eq!(read_from_cattain(&m), Some(("miso", "The person said: \"merge them\".")));
         assert_eq!(read_from_cattain("merge them"), None);
+    }
+
+    #[test]
+    fn the_start_reply_names_the_thread_by_title_and_never_its_id_or_files() {
+        let t = Task::blank(neko_protocol::TaskId("task_01KAB0000000000000ABCDWXYZ".into()), "default", "Fix it", "Fix login", 0, Some("cat_miso"));
+        for started in [true, false] {
+            let r = started_text(&t, Some("acme-api"), started);
+            assert!(r.starts_with("\"Fix login\" is started in your clowder in the project acme-api."), "{r}");
+            assert!(!r.contains("task_") && !r.contains(".md") && !r.contains("crew"), "{r}");
+        }
     }
 
     #[test]
@@ -277,6 +289,6 @@ mod tests {
         assert_eq!(names, ["start_crew_thread", "crew", "message_crew"]);
         assert!(t[0]["description"].as_str().unwrap().contains("do not poll") && t[1]["description"].as_str().unwrap().contains("Do not call it to wait"));
         assert_eq!(t[0]["inputSchema"]["required"], json!(["title", "brief"]));
-        assert!(WAKE_CUE.contains("Never tell a crew thread to merge") && WAKE_CUE.contains("DIGEST.md"));
+        assert!(WAKE_CUE.contains("Never tell a thread of your clowder to merge") && WAKE_CUE.contains("DIGEST.md"));
     }
 }

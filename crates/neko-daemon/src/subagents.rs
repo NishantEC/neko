@@ -196,7 +196,7 @@ fn turn_of(shared: &Arc<Shared>, sub: &Task) -> Turn {
     let Some(after) = &of.after else { return Turn::Go };
     let pred = lock(&shared.core).store.children_of(&of.parent).unwrap_or_default().into_iter().find(|c| c.subagent.as_ref().is_some_and(|s| &s.number == after));
     match pred {
-        None => Turn::Cancel(format!("Subagent {after}, which it follows, is gone, so Subagent {} was not started.", of.number)),
+        None => Turn::Cancel(format!("Kitten {after}, which it follows, is gone, so Kitten {} was not started.", of.number)),
         // One that asked waits for its answer, and may still finish.
         Some(p) if p.subagent.as_ref().is_some_and(|s| s.draft) || p.is_live_subagent() || p.status == TaskStatus::Asked => Turn::Wait,
         Some(p) if p.status == TaskStatus::Done => Turn::Go,
@@ -207,7 +207,7 @@ fn turn_of(shared: &Arc<Shared>, sub: &Task) -> Turn {
                 TaskStatus::Stopped => "was stopped",
                 _ => "was interrupted",
             };
-            Turn::Cancel(format!("Subagent {after}, which it follows, {how}, so Subagent {} was not started. Start it again yourself once you have dealt with Subagent {after}.", of.number))
+            Turn::Cancel(format!("Kitten {after}, which it follows, {how}, so Kitten {} was not started. Start it again yourself once you have dealt with Kitten {after}.", of.number))
         }
     }
 }
@@ -777,7 +777,7 @@ fn start(shared: &Arc<Shared>, run: &McpRun, args: &Value) -> Value {
         return answer("Neko is stopping.", true);
     }
     if lock(&shared.runs.active).get(&run.task).is_some_and(|a| a.cancelled.load(Ordering::SeqCst)) {
-        return answer("The person stopped this thread, so no subagent was started.", true);
+        return answer("The person stopped this thread, so no kitten was started.", true);
     }
     if placement == SubPlace::OwnCopy {
         // A copy is a git worktree: the folder this agent works in must be in a repository that has a commit.
@@ -850,7 +850,7 @@ fn start_drafts_tool(shared: &Arc<Shared>, run: &McpRun) -> Value {
     }
     pass(shared);
     answer(
-        format!("Started Subagent {}. Neko wakes you with each report. Do not poll or wait. If you have nothing else to do, end your turn now.", numbers.join(", Subagent ")),
+        format!("Started Kitten {}. Neko wakes you with each report. Do not poll or wait. If you have nothing else to do, end your turn now.", numbers.join(", Kitten ")),
         false,
     )
 }
@@ -961,7 +961,7 @@ pub fn folder_task(shared: &Shared, task: &TaskId) -> TaskId {
 /// Makes an own copy for a kitten about to run: a worktree on its own branch from the folder it follows, uncommitted changes included
 /// (what a stacked kitten follows is the copy of the one before it, when that one has one still).
 pub fn copy_place(shared: &Shared, task: &Task) -> Result<neko_core::records::Place, PlaceError> {
-    let Some(of) = &task.subagent else { return Err(PlaceError::Other("Only a subagent has a copy.".into())) };
+    let Some(of) = &task.subagent else { return Err(PlaceError::Other("Only a kitten has a copy.".into())) };
     let branch = of.branch.clone().unwrap_or_else(|| rules::branch_name(&of.root, &of.number));
     let data = &shared.runs.data_dir;
     // What it copies: the copy of the kitten it follows (when that is one and still there), else the folder its parent works in.
@@ -983,7 +983,7 @@ pub fn copy_place(shared: &Shared, task: &Task) -> Result<neko_core::records::Pl
         (None, Some(parent)) => {
             // The parent's folder, made again first when it was tidied away while nothing worked in it.
             let owner = folder_task(shared, &parent);
-            let p = lock(&shared.core).store.place(&parent).ok().flatten().ok_or_else(|| PlaceError::Other("The agent that started this subagent has no folder to copy.".into()))?;
+            let p = lock(&shared.core).store.place(&parent).ok().flatten().ok_or_else(|| PlaceError::Other("The agent that started this kitten has no folder to copy.".into()))?;
             let stored = lock(&shared.core).store.place(&owner).ok().flatten().unwrap_or_else(|| p.clone());
             workplace::reopen(data, &owner, &stored)?;
             stored
@@ -991,8 +991,8 @@ pub fn copy_place(shared: &Shared, task: &Task) -> Result<neko_core::records::Pl
         (None, None) => return Err(PlaceError::Other("There is nothing to copy.".into())),
     };
     let from = std::path::PathBuf::from(&place.workdir);
-    let Some(root) = workplace::copy_source(&from) else { return Err(PlaceError::Other("The folder this subagent copies is not a git repository with a commit.".into())) };
-    let base = workplace::copy_base(data, &root, &shared.runs.undo_limits).map_err(|why| PlaceError::Other(format!("Neko could not copy the project for this subagent: {why}.")))?;
+    let Some(root) = workplace::copy_source(&from) else { return Err(PlaceError::Other("The folder this kitten copies is not a git repository with a commit.".into())) };
+    let base = workplace::copy_base(data, &root, &shared.runs.undo_limits).map_err(|why| PlaceError::Other(format!("Neko could not copy the project for this kitten: {why}.")))?;
     workplace::prepare_copy(data, &task.id, &branch, &from, &base, place.repo.as_deref())
 }
 
@@ -1010,7 +1010,7 @@ fn state_words(t: &Task) -> &'static str {
         TaskStatus::New if t.subagent.as_ref().is_some_and(|s| s.draft) => "a draft: waiting for the person to start it",
         TaskStatus::New => "queued",
         TaskStatus::Working | TaskStatus::NeedsYou => "working",
-        TaskStatus::Waiting => "waiting on its own subagents",
+        TaskStatus::Waiting => "waiting on its own kittens",
         TaskStatus::Done => "done",
         TaskStatus::Failed => "failed",
         TaskStatus::Stopped if t.subagent.as_ref().is_some_and(|s| s.discarded) => "discarded by the person before it ran",
@@ -1030,15 +1030,15 @@ fn place_words(t: &Task) -> String {
 
 fn list(shared: &Arc<Shared>, run: &McpRun, args: &Value) -> Value {
     if let Some(id) = args["id"].as_str() {
-        let Some(c) = child(shared, run, id) else { return answer(format!("You have no subagent {id}."), true) };
+        let Some(c) = child(shared, run, id) else { return answer(format!("You have no Kitten {id}."), true) };
         let words = lock(&shared.core).store.final_words(&c.id).unwrap_or_default();
         let number = c.subagent.as_ref().map(|s| s.number.clone()).unwrap_or_default();
         let body = if words.is_empty() { "It has not said anything yet.".to_owned() } else { words };
-        return answer(format!("Subagent {number} (\"{}\"), {}, {}:\n\n{body}", c.title, state_words(&c), place_words(&c)), false);
+        return answer(format!("Kitten {number} (\"{}\"), {}, {}:\n\n{body}", c.title, state_words(&c), place_words(&c)), false);
     }
     let kids = lock(&shared.core).store.children_of(&run.task).unwrap_or_default();
     if kids.is_empty() {
-        return answer("You have started no subagents.", false);
+        return answer("You have started no kittens.", false);
     }
     let lines: Vec<String> = kids
         .iter()
@@ -1047,8 +1047,8 @@ fn list(shared: &Arc<Shared>, run: &McpRun, args: &Value) -> Value {
             let last = lock(&shared.core).store.final_words(&c.id).unwrap_or_default();
             let last = last.lines().rev().find(|l| !l.trim().is_empty()).map(|l| l.chars().take(100).collect::<String>()).unwrap_or_default();
             let place = place_words(c);
-            let after = c.subagent.as_ref().and_then(|s| s.after.as_ref()).map(|a| format!(" · after Subagent {a}")).unwrap_or_default();
-            if last.is_empty() { format!("Subagent {number} · {} · {} · {place}{after}", c.title, state_words(c)) } else { format!("Subagent {number} · {} · {} · {place}{after} · {last}", c.title, state_words(c)) }
+            let after = c.subagent.as_ref().and_then(|s| s.after.as_ref()).map(|a| format!(" · after Kitten {a}")).unwrap_or_default();
+            if last.is_empty() { format!("Kitten {number} · {} · {} · {place}{after}", c.title, state_words(c)) } else { format!("Kitten {number} · {} · {} · {place}{after} · {last}", c.title, state_words(c)) }
         })
         .collect();
     answer(format!("{}\n\nDo not call this to wait: Neko wakes you with each report.", lines.join("\n")), false)
@@ -1056,17 +1056,17 @@ fn list(shared: &Arc<Shared>, run: &McpRun, args: &Value) -> Value {
 
 fn stop_one(shared: &Arc<Shared>, run: &McpRun, args: &Value) -> Value {
     let Some(id) = args["id"].as_str() else { return answer("stop_subagent needs the subagent's number.", true) };
-    let Some(c) = child(shared, run, id) else { return answer(format!("You have no subagent {id}."), true) };
+    let Some(c) = child(shared, run, id) else { return answer(format!("You have no Kitten {id}."), true) };
     if c.status == TaskStatus::Asked {
         // It waits on your answer: stopping it takes its question back. Its report was the question, so nothing more wakes you.
         stop_tree(shared, &c.id);
-        return answer(format!("Subagent {id} is stopped, and its question with it. Nothing more comes from it."), false);
+        return answer(format!("Kitten {id} is stopped, and its question with it. Nothing more comes from it."), false);
     }
     if !rules::is_live(c.status) || c.subagent.as_ref().is_some_and(|s| s.discarded) {
-        return answer(format!("Subagent {id} has already ended."), false);
+        return answer(format!("Kitten {id} has already ended."), false);
     }
     stop_tree(shared, &c.id);
-    answer(format!("Subagent {id} is stopped. You are woken with its report."), false)
+    answer(format!("Kitten {id} is stopped. You are woken with its report."), false)
 }
 
 // ---- Questions go up ----------------------------------------------------------------------------------------------------------------
@@ -1093,22 +1093,22 @@ fn message(shared: &Arc<Shared>, run: &McpRun, args: &Value) -> Value {
     if lock(&shared.runs.active).get(&run.task).is_some_and(|a| a.cancelled.load(Ordering::SeqCst)) {
         return answer("The person stopped this thread, so nothing was sent.", true);
     }
-    let Some(c) = child(shared, run, id) else { return answer(format!("You have no subagent {id}."), true) };
-    let Some(of) = c.subagent.clone() else { return answer(format!("You have no subagent {id}."), true) };
+    let Some(c) = child(shared, run, id) else { return answer(format!("You have no Kitten {id}."), true) };
+    let Some(of) = c.subagent.clone() else { return answer(format!("You have no Kitten {id}."), true) };
     let n = of.number.clone();
     if of.discarded {
-        return answer(format!("Subagent {n} was discarded by the person before it ran."), true);
+        return answer(format!("Kitten {n} was discarded by the person before it ran."), true);
     }
     if of.draft {
-        return answer(format!("Subagent {n} is a draft: nothing runs it yet. Start it with start_drafts first."), true);
+        return answer(format!("Kitten {n} is a draft: nothing runs it yet. Start it with start_drafts first."), true);
     }
     if c.status == TaskStatus::New {
-        return answer(format!("Subagent {n} has not started yet: it reads its prompt first. Write to it once it works."), true);
+        return answer(format!("Kitten {n} has not started yet: it reads its prompt first. Write to it once it works."), true);
     }
     let answering = c.status == TaskStatus::Asked;
     let running = lock(&shared.runs.active).contains_key(&c.id);
     if let Reply::Error { message, .. } = crate::queue::send(shared, c, text.to_owned(), mode) {
-        return answer(format!("Neko could not write to Subagent {n}: {message}"), true);
+        return answer(format!("Neko could not write to Kitten {n}: {message}"), true);
     }
     {
         let mut b = lock(&run.book);
@@ -1121,11 +1121,11 @@ fn message(shared: &Arc<Shared>, run: &McpRun, args: &Value) -> Value {
     poke(shared);
     let end = " Neko wakes you with its report when it ends. Do not poll or wait. If you have nothing else to do, end your turn now.";
     let said = match (answering, running, mode) {
-        (true, _, _) => format!("Subagent {n} has your answer and is working again.{end}"),
-        (false, false, _) => format!("Subagent {n} is working again with your message.{end}"),
-        (false, true, SendMode::Steer) => format!("Subagent {n} reads your message at its next step.{end}"),
-        (false, true, SendMode::Queue) => format!("Subagent {n} gets your message when its turn ends.{end}"),
-        (false, true, SendMode::Interrupt) => format!("Subagent {n}'s turn is cut short, and it starts again with your message.{end}"),
+        (true, _, _) => format!("Kitten {n} has your answer and is working again.{end}"),
+        (false, false, _) => format!("Kitten {n} is working again with your message.{end}"),
+        (false, true, SendMode::Steer) => format!("Kitten {n} reads your message at its next step.{end}"),
+        (false, true, SendMode::Queue) => format!("Kitten {n} gets your message when its turn ends.{end}"),
+        (false, true, SendMode::Interrupt) => format!("Kitten {n}'s turn is cut short, and it starts again with your message.{end}"),
     };
     answer(said, false)
 }
@@ -1141,8 +1141,8 @@ fn ask(shared: &Arc<Shared>, run: &McpRun, args: &Value, to: AskTo) -> Value {
     }
     let Some(me) = lock(&shared.core).store.get_task(&run.task).ok().flatten() else { return answer("This thread is gone.", true) };
     match (to, me.subagent.is_some()) {
-        (AskTo::Person, true) => return answer("You are a subagent: put your question to the agent that started you with ask_parent.", true),
-        (AskTo::Parent, false) => return answer("You are not a subagent, so there is no agent above you to ask: ask the person with ask_person.", true),
+        (AskTo::Person, true) => return answer("You are a kitten: put your question to the agent that started you with ask_parent.", true),
+        (AskTo::Parent, false) => return answer("You are not a kitten, so there is no agent above you to ask: ask the person with ask_person.", true),
         _ => {}
     }
     if lock(&shared.runs.active).get(&run.task).is_some_and(|a| a.cancelled.load(Ordering::SeqCst)) {
@@ -1151,9 +1151,9 @@ fn ask(shared: &Arc<Shared>, run: &McpRun, args: &Value, to: AskTo) -> Value {
     let mut chain = Vec::new();
     let mut passing = None;
     if let Some(n) = args["subagent"].as_str().map(str::trim).filter(|n| !n.is_empty()) {
-        let Some(c) = child(shared, run, n) else { return answer(format!("You have no subagent {n}."), true) };
+        let Some(c) = child(shared, run, n) else { return answer(format!("You have no Kitten {n}."), true) };
         let Some(q) = c.subagent.as_ref().and_then(|s| s.question.clone()) else {
-            return answer(format!("Subagent {n} has not asked anything, so there is nothing to pass up. Leave out subagent to ask a question of your own."), true);
+            return answer(format!("Kitten {n} has not asked anything, so there is nothing to pass up. Leave out subagent to ask a question of your own."), true);
         };
         let number = c.subagent.as_ref().map(|s| s.number.clone()).unwrap_or_default();
         chain = q.chain;

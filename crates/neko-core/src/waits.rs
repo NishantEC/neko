@@ -326,7 +326,7 @@ impl Core {
     fn may_wait(&self, task: &TaskId) -> Result<Task, Refusal> {
         let t = self.store.get_task(task).map_err(|e| e.to_string())?.ok_or("This thread is gone.")?;
         if t.subagent.is_some() {
-            return Err("A subagent cannot set timers or watches: end your turn with your report, and the agent that started you decides when to look again.".into());
+            return Err("A kitten cannot set timers or watches: end your turn with your report, and the agent that started you decides when to look again.".into());
         }
         if t.archived {
             return Err("This thread is archived, so nothing wakes it.".into());
@@ -468,7 +468,7 @@ A watch lasts at most 7 days. Stop a timer or watch you no longer need with mcp_
 /// What `wake_me` answers.
 pub fn timer_text(w: &Wait, when: &str) -> String {
     format!(
-        "Timer {} is set: Neko wakes you at {when}. The thread rests as \"Waiting until {when}\". Do not poll or wait. Tell the person in one line what you will do then, and end your turn now.",
+        "Timer {} is set: Neko wakes you at {when}. The thread rests as \"Napping until {when}\". Do not poll or wait. Tell the person in one line what you will do then, and end your turn now.",
         w.id
     )
 }

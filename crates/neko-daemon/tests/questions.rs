@@ -178,7 +178,7 @@ fn a_kittens_question_wakes_its_parent_which_answers_and_the_kitten_goes_on() {
     assert_eq!(persons(&kt).iter().filter(|p| *p == "Use SQLite: it is what the tests run on.").count(), 1, "{:?}", persons(&kt));
     let lines: Vec<String> = std::fs::read_to_string(&r.record).unwrap_or_default().lines().filter(|l| l.contains("Use SQLite: it is what the tests run on.")).map(|l| l.chars().take(400).collect()).collect();
     assert_eq!(r.messages().iter().filter(|m| *m == "Use SQLite: it is what the tests run on.").count(), 1, "the kitten read the answer once: {lines:#?}");
-    assert!(r.messages().iter().any(|m| m.contains("kind=\"subagent\" id=\"1\" status=\"done\"") && m.contains("You said: Use SQLite")), "its second report wakes the thread");
+    assert!(r.messages().iter().any(|m| m.contains("kind=\"kitten\" id=\"1\" status=\"done\"") && m.contains("You said: Use SQLite")), "its second report wakes the thread");
     assert!(questions(&mut c).is_empty());
 }
 
@@ -275,9 +275,9 @@ fn stop_takes_a_waiting_question_back_and_the_tools_refuse_what_they_cannot_do()
     );
     until("the unanswered question in Needs you", || questions(&mut c).len() == 1);
     let errors: Vec<String> = r.mcp_calls().into_iter().filter(|m| m["error"] == true).map(|m| m["text"].as_str().unwrap_or("").to_owned()).collect();
-    assert!(errors.iter().any(|e| e.contains("You have no subagent 7")), "{errors:?}");
+    assert!(errors.iter().any(|e| e.contains("You have no Kitten 7")), "{errors:?}");
     assert!(errors.iter().any(|e| e.contains("No such tool available: ask_parent")), "a thread is not offered ask_parent: {errors:?}");
-    assert!(errors.iter().any(|e| e.contains("Subagent 1 has not asked anything")), "the kitten had not asked yet: {errors:?}");
+    assert!(errors.iter().any(|e| e.contains("Kitten 1 has not asked anything")), "the kitten had not asked yet: {errors:?}");
     // Stop on the thread: the kitten waiting on its answer is stopped, and its question goes with it.
     assert_eq!(c.request(Request::StopTask { task: t.id.clone() }).unwrap(), Reply::Ok);
     until("the kitten to be stopped", || kitten(&mut c, &t.id, "1").status == TaskStatus::Stopped);

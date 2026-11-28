@@ -158,13 +158,14 @@ fn a_cattain_starts_three_crew_threads_rests_on_them_and_is_woken_once_with_thei
         assert_eq!((t.cat.as_deref(), t.crew_of(), t.cattain, t.listed()), (Some("cat_miso"), Some("cat_miso"), false, true), "an ordinary thread in miso's crew");
         assert!(t.words.starts_with("Fix the"), "its words are miso's brief");
     }
-    // The agent was offered the crew tools, and each start answered at once with the thread's id and the cue to end its turn.
+    // The agent was offered the crew tools, and each start answered at once with the thread's title (never its id) and the cue to end
+    // its turn.
     assert!(r.offered("own").iter().any(|n| n == "start_crew_thread") && r.offered("own").iter().any(|n| n == "message_crew"), "{:?}", r.offered("own"));
     let started = r.mcp_calls("start_crew_thread");
     assert_eq!(started.len(), 3);
     for (s, t) in started.iter().zip(&crew) {
         let said = s["text"].as_str().unwrap();
-        assert!(s["error"] == false && said.contains(&t.id.0) && said.contains("Do not poll") && s["ms"].as_u64().unwrap() < 2000, "{said}");
+        assert!(s["error"] == false && said.contains(&format!("\"{}\"", t.title)) && !said.contains("task_") && said.contains("Do not poll") && s["ms"].as_u64().unwrap() < 2000, "{said}");
     }
     // miso's turn ends while its crew works: it rests, Waiting on them, with no process.
     until("miso to wait on its crew", || task(&mut c, &own.id).status == TaskStatus::Waiting);
@@ -175,20 +176,21 @@ fn a_cattain_starts_three_crew_threads_rests_on_them_and_is_woken_once_with_thei
     until("miso to be done", || task(&mut c, &own.id).status == TaskStatus::Done);
     let wakes: Vec<String> = r.said().into_iter().filter(|m| m.starts_with("<neko-wake")).collect();
     assert!((1..=2).contains(&wakes.len()), "{} wake runs", wakes.len());
-    assert_eq!(wakes.iter().map(|w| w.matches("<neko-wake kind=\"crew\"").count()).sum::<usize>(), 3, "one element per crew thread");
+    assert_eq!(wakes.iter().map(|w| w.matches("<neko-wake kind=\"clowder\"").count()).sum::<usize>(), 3, "one element per crew thread");
     let all = wakes.join("\n");
     for t in &crew {
-        assert!(all.contains(&format!("thread=\"{}\" status=\"done\" title=\"{}\"", t.id.0, t.title)), "{all}");
+        assert!(all.contains(&format!("<neko-wake kind=\"clowder\" status=\"done\" title=\"{}\"", t.title)), "{all}");
     }
+    assert!(!all.contains("task_"), "the cat reads its threads' titles, never their ids: {all}");
     assert!(wakes.iter().all(|w| w.ends_with(neko_core::crew::WAKE_CUE)), "each ends on what to do");
     let d = digest(&mut c);
     assert!(d.starts_with("## Needs you") && d.contains("## New\n\n- Fix test") && d.contains("Fix test three: done."), "{d}");
     // A wake of miso's, resumed: the same conversation, the same block.
     let starts = r.starts();
-    let own_runs: Vec<&Vec<String>> = starts.iter().filter(|a| a.iter().any(|x| x.contains("<neko-cattain>"))).collect();
+    let own_runs: Vec<&Vec<String>> = starts.iter().filter(|a| a.iter().any(|x| x.contains("<neko-cat>"))).collect();
     assert!(own_runs.len() >= 2 && own_runs[1..].iter().all(|a| a.iter().any(|x| x == "--resume")), "the wake resumes miso's conversation");
     // A crew thread is told whose crew it is in and that miso hears it; it is not offered the crew tools.
-    let crew_run = starts.iter().find(|a| a.iter().any(|x| x.contains("<neko-crew>"))).unwrap();
+    let crew_run = starts.iter().find(|a| a.iter().any(|x| x.contains("<neko-clowder>"))).unwrap();
     assert!(crew_run.iter().any(|x| x.contains("miso hears when each of your turns ends")));
 }
 
@@ -242,8 +244,8 @@ fn miso_writes_to_its_crew_inside_neko_from_and_cannot_answer_a_question_put_to_
     assert_eq!(calls[0]["error"], false, "{}", calls[0]["text"]);
     assert!(calls[1]["error"] == true && calls[1]["text"].as_str().unwrap().contains("only they answer it"), "{}", calls[1]["text"]);
     let listed = r.mcp_calls("crew")[0]["text"].as_str().unwrap().to_owned();
-    assert!(listed.contains(&format!("{} · Tidy docs · done", crew[0].id.0)) && listed.contains("Pick a branch · asked the person"), "{listed}");
-    until("the first to read miso's words", || r.said().iter().any(|m| m.starts_with("<neko-from cattain=\"miso\">\nAlso fix the typos")));
+    assert!(listed.contains("Tidy docs · done") && listed.contains("Pick a branch · asked the person") && !listed.contains("task_"), "{listed}");
+    until("the first to read miso's words", || r.said().iter().any(|m| m.starts_with("<neko-from cat=\"miso\">\nAlso fix the typos")));
     until("it ends again", || task(&mut c, &crew[0].id).status == TaskStatus::Done && transcript(&mut c, &crew[0].id).runs.len() == 2);
     // Its transcript keeps miso's words as they were sent; the question stays the person's.
     assert!(transcript(&mut c, &crew[0].id).parts.iter().any(|p| matches!(&p.body, PartBody::Person { text } if neko_core::crew::read_from_cattain(text) == Some(("miso", "Also fix the typos [fake:plain]")))));
@@ -260,7 +262,7 @@ fn a_crew_thread_never_has_more_access_than_its_cattain() {
     write(&mut c, &own.id, &[start_crew("Read", "Read the README [fake:plain]")]);
     until("the crew thread to end", || crew_of_miso(&mut c).first().is_some_and(|t| t.status == TaskStatus::Done));
     let starts = r.starts();
-    let crew_run = starts.iter().find(|a| a.iter().any(|x| x.contains("<neko-crew>"))).unwrap();
+    let crew_run = starts.iter().find(|a| a.iter().any(|x| x.contains("<neko-clowder>"))).unwrap();
     assert!(crew_run.iter().any(|x| x == "--settings"), "miso asks before risky steps, so its crew does too, though Settings say Full access");
     assert!(!crew_run.iter().any(|x| x == "--dangerously-skip-permissions"));
 }

@@ -182,10 +182,11 @@ fn the_migration_from_store_nine_adds_subagents_and_changes_nothing_else() {
 fn the_texts_the_agent_reads_do_not_change_between_runs_and_name_the_way_out() {
     assert_eq!(subagents::SERVER, "neko");
     let p = subagents::PARAGRAPH;
-    for must in ["mcp__neko__start_subagent", "end your turn", "Do not poll or wait", "<neko-wake>", "cannot approve a subagent's steps", "Most work needs none"] {
+    for must in ["mcp__neko__start_subagent", "end your turn", "Do not poll or wait", "<neko-wake>", "cannot approve a kitten's steps", "Most work needs none", "mcp__neko__ask_person, giving 2 to 4 short options", "never write \"subagent\"", "Never show the person ids"] {
         assert!(p.contains(must), "{must}");
     }
-    assert!(subagents::instructions(None, Some(("1.2", "Fix login", None)), false).contains("You are Subagent 1.2 of \"Fix login\""));
+    assert!(!p.contains("either word") && !p.contains("Subagent 1"), "the person's word is kitten, and the agent is told so");
+    assert!(subagents::instructions(None, Some(("1.2", "Fix login", None)), false).contains("You are Kitten 1.2 of \"Fix login\""));
 }
 
 #[test]
@@ -211,7 +212,7 @@ fn a_kitten_is_stored_with_its_place_its_order_and_whether_it_is_a_draft() {
     assert_eq!(core.store.drafts_of(&thread.id).unwrap().len(), 1);
     // Following one that is not there is refused with words.
     let why = core.create_subagent(&thread.id, "Nope", "Never.", NewSubagent { after: Some("9".into()), ..Default::default() }).unwrap_err();
-    assert!(why.contains("no subagent 9"), "{why}");
+    assert!(why.contains("no Kitten 9"), "{why}");
 }
 
 #[test]

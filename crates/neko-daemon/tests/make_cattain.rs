@@ -142,11 +142,11 @@ fn a_threads_agent_makes_a_cattain_every_screen_hears_it_the_thread_has_the_note
     assert!(offered.iter().any(|n| n == "make_cattain") && offered.iter().any(|n| n == "list_cattains"), "{offered:?}");
     let listed = r.mcp_calls("list_cattains");
     assert_eq!(listed.len(), 1);
-    assert!(listed[0]["text"].as_str().unwrap().starts_with("3 of at most 16 Cattains are at work:\n- miso: at rest"), "{}", listed[0]["text"]);
+    assert!(listed[0]["text"].as_str().unwrap().starts_with("3 of at most 16 cats are at work:\n- miso: at rest"), "{}", listed[0]["text"]);
     let made = r.mcp_calls("make_cattain");
     assert_eq!((made.len(), made[0]["error"].as_bool()), (1, Some(false)), "{made:?}");
     let said = made[0]["text"].as_str().unwrap();
-    assert!(said.starts_with("Made a Cattain: yuzu (iOS work). Address it as yuzu.") && said.contains("Tell the person you made yuzu"), "{said}");
+    assert!(said.starts_with("Made a cat: yuzu (iOS work). Address it as yuzu.") && said.contains("Tell the person you made yuzu"), "{said}");
     assert!(made[0]["ms"].as_u64().unwrap() < 2000, "it answers at once");
     // The cat, with the thread that made it, the first free face and RULES.md on disk.
     let yuzu = cats(&mut c).into_iter().find(|x| x.name == "yuzu").expect("yuzu is in the house");
@@ -164,7 +164,7 @@ fn a_threads_agent_makes_a_cattain_every_screen_hears_it_the_thread_has_the_note
     let again = create(&mut c, &script(&[make(json!({"purpose": "ios work"}))]));
     done(&mut c, &again.id);
     let said = r.mcp_calls("make_cattain")[1]["text"].as_str().unwrap().to_owned();
-    assert!(said.starts_with("yuzu already looks after this (iOS work), so no Cattain was made."), "{said}");
+    assert!(said.starts_with("yuzu already looks after this (iOS work), so no cat was made."), "{said}");
     assert!(notes(&transcript(&mut c, &again.id)).is_empty(), "no note when nothing was made");
     assert_eq!(cats(&mut c).len(), 4);
     // Undo: retired, and every screen hears it. A cat made by hand cannot be undone.
@@ -194,7 +194,7 @@ fn a_kitten_is_not_offered_the_tool_and_is_refused_if_it_calls_it() {
     assert_eq!(cats(&mut c).len(), 3, "nothing made");
     // A kitten is never told about Cattains.
     let told = r.appended();
-    assert!(told.iter().any(|a| a.contains("You are Subagent 1") && !a.contains("make_cattain")));
+    assert!(told.iter().any(|a| a.contains("You are Kitten 1") && !a.contains("make_cattain")));
 }
 
 #[test]
@@ -226,7 +226,7 @@ fn at_sixteen_the_agent_is_refused_with_the_house_listed_and_nothing_is_made() {
     let m = r.mcp_calls("make_cattain").remove(0);
     let said = m["text"].as_str().unwrap();
     assert_eq!(m["error"], true);
-    assert!(said.starts_with("Neko keeps at most 16 Cattains at work, and 16 are:\n- miso\n- mochi\n- tofu\n- cat 0 (Work 0)\n") && said.contains("No Cattain was made"), "{said}");
+    assert!(said.starts_with("Neko keeps at most 16 cats at work, and 16 are:\n- miso\n- mochi\n- tofu\n- cat 0 (Work 0)\n") && said.contains("No cat was made"), "{said}");
     assert_eq!(cats(&mut c).len(), 16);
     assert!(notes(&transcript(&mut c, &t.id)).is_empty());
 }

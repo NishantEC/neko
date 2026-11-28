@@ -302,7 +302,7 @@ fn the_tool_that_lists_subagents_answers_at_once_however_often_it_is_called() {
     let slowest = polls.iter().filter_map(|m| m["ms"].as_u64()).max().unwrap();
     assert!(slowest < 1000, "the tool never blocks: slowest {slowest} ms");
     assert!(polls.iter().all(|m| m["error"] == false && m["text"].as_str().unwrap().contains("Do not call this to wait")), "{:?}", polls[0]);
-    assert!(polls[0]["text"].as_str().unwrap().contains("Subagent 1 · Count · working"), "{}", polls[0]["text"]);
+    assert!(polls[0]["text"].as_str().unwrap().contains("Kitten 1 · Count · working"), "{}", polls[0]["text"]);
     assert_eq!(c.request(Request::StopTask { task: t.id.clone() }).unwrap(), Reply::Ok);
     until("no process left", || processes_of(&r.d).is_empty());
 }
@@ -319,7 +319,7 @@ fn three_subagents_of_a_thread_run_at_once_and_the_rest_queue() {
         s.len() == 5 && s.iter().filter(|x| x.status == TaskStatus::Working).count() == 3 && s.iter().filter(|x| x.status == TaskStatus::New).count() == 2
     });
     let calls = r.mcp_calls();
-    assert!(calls[3].get("text").unwrap().as_str().unwrap().contains("Subagent 4") && calls[3]["text"].as_str().unwrap().contains("queued"), "the agent is told: {}", calls[3]["text"]);
+    assert!(calls[3].get("text").unwrap().as_str().unwrap().contains("Kitten 4") && calls[3]["text"].as_str().unwrap().contains("queued"), "the agent is told: {}", calls[3]["text"]);
     assert!(calls[0]["text"].as_str().unwrap().contains("end your turn now"), "{}", calls[0]["text"]);
     assert_eq!(c.request(Request::StopTask { task: t.id.clone() }).unwrap(), Reply::Ok);
     until("all stopped, queued ones too", || subagents(&mut c, &t.id).iter().all(|s| s.status == TaskStatus::Stopped));

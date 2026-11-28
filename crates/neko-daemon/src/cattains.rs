@@ -126,7 +126,7 @@ pub const MAX_BRIEF: usize = 16 * 1024;
 /// person presses Start.
 pub fn make_tool(shared: &Shared, run: &crate::runs::McpRun, args: &serde_json::Value) -> serde_json::Value {
     let text = |k: &str| args[k].as_str();
-    let Some(purpose) = text("purpose") else { return answer("make_cattain needs a purpose: a few words on what the Cattain looks after.", true) };
+    let Some(purpose) = text("purpose") else { return answer("make_cattain needs a purpose: a few words on what the cat looks after.", true) };
     let key = match text("name").map(str::trim).filter(|n| !n.is_empty()) {
         Some(n) => format!("make_cattain name {}", n.to_lowercase()),
         None => format!("make_cattain purpose {}", purpose.trim().trim_end_matches(['.', '!', '?']).split_whitespace().collect::<Vec<_>>().join(" ").to_lowercase()),
@@ -138,7 +138,7 @@ pub fn make_tool(shared: &Shared, run: &crate::runs::McpRun, args: &serde_json::
     if let (Some(words), Some(error)) = (said["text"].as_str(), said["error"].as_bool()) {
         let mut b = lock(&run.book);
         b.said_once.insert(key, (words.to_owned(), error));
-        // The same Cattain asked for by its name answers the same too.
+        // The same cat asked for by its name answers the same too.
         if !error
             && let Some(name) = made_name(words)
         {
@@ -148,9 +148,9 @@ pub fn make_tool(shared: &Shared, run: &crate::runs::McpRun, args: &serde_json::
     said
 }
 
-/// The name a `make_cattain` answer gave ("Made a Cattain: yuzu (…", "yuzu already looks after this …").
+/// The name a `make_cattain` answer gave ("Made a cat: yuzu (…", "yuzu already looks after this …").
 fn made_name(words: &str) -> Option<&str> {
-    words.strip_prefix("Made a Cattain: ").and_then(|r| r.split(" (").next()).or_else(|| words.split(" already looks after this").next().filter(|n| n.len() < words.len()))
+    words.strip_prefix("Made a cat: ").and_then(|r| r.split(" (").next()).or_else(|| words.split(" already looks after this").next().filter(|n| n.len() < words.len()))
 }
 
 fn make_once(shared: &Shared, run: &crate::runs::McpRun, args: &serde_json::Value, purpose: &str) -> serde_json::Value {
@@ -163,10 +163,10 @@ fn make_once(shared: &Shared, run: &crate::runs::McpRun, args: &serde_json::Valu
     let made = {
         let core = &mut *lock(&shared.core);
         if core.store.get_task(&run.task).ok().flatten().is_some_and(|t| t.subagent.is_some()) {
-            return answer("Only a thread's own agent can make a Cattain, not a subagent. Say in your report that one is needed.", true);
+            return answer("Only a thread's own agent can make a cat, not a kitten. Say in your report that one is needed.", true);
         }
         if !may_make(core, &run.task) {
-            return answer("The person makes Cattains by hand only (Settings ▸ Cattains). Tell them which one would help and why.", true);
+            return answer("The person makes cats by hand only (Settings ▸ Cats). Tell them which one would help and why.", true);
         }
         core.make_cattain(&run.task, &ask)
     };
@@ -175,7 +175,7 @@ fn make_once(shared: &Shared, run: &crate::runs::McpRun, args: &serde_json::Valu
             let briefed = brief.is_some_and(|b| seed_brief(shared, run, &cat.id, b));
             answer(
                 format!(
-                    "{} already looks after this ({}), so no Cattain was made.{} Tell the person to write to {} in its own thread in Neko.",
+                    "{} already looks after this ({}), so no cat was made.{} Tell the person to write to {} in its own thread in Neko.",
                     cat.name,
                     cat.purpose.clone().unwrap_or_default(),
                     if briefed { " Your brief is in its own thread; it starts when the person presses Start." } else { "" },
@@ -199,7 +199,7 @@ fn make_once(shared: &Shared, run: &crate::runs::McpRun, args: &serde_json::Valu
             let briefed = brief.is_some_and(|b| seed_brief(shared, run, &cat.id, b));
             answer(
                 format!(
-                    "Made a Cattain: {} ({}){project}. Address it as {}. The person sees it in Neko (Settings ▸ Cattains, Search) and talks to it in its own thread; {} Tell the person you made {} and what it is for.",
+                    "Made a cat: {} ({}){project}. Address it as {}. The person sees it in Neko (Settings ▸ Cats, Search) and talks to it in its own thread; {} Tell the person you made {} and what it is for.",
                     cat.name,
                     cat.purpose.clone().unwrap_or_default(),
                     cat.name,
@@ -267,11 +267,11 @@ pub fn start_brief(shared: &std::sync::Arc<Shared>, task: &neko_protocol::TaskId
 pub fn list_tool(shared: &Shared, run: &crate::runs::McpRun) -> serde_json::Value {
     let core = lock(&shared.core);
     if core.store.get_task(&run.task).ok().flatten().is_some_and(|t| t.subagent.is_some()) {
-        return answer("Only a thread's own agent looks after Cattains, not a subagent.", true);
+        return answer("Only a thread's own agent looks after cats, not a kitten.", true);
     }
     match core.cattains_text() {
         Ok(t) => answer(t, false),
-        Err(e) => answer(format!("Neko could not list the Cattains: {e}"), true),
+        Err(e) => answer(format!("Neko could not list the cats: {e}"), true),
     }
 }
 

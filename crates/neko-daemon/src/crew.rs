@@ -40,7 +40,7 @@ pub fn may_run_crew(core: &neko_core::Core, task: &TaskId) -> bool {
 fn own(shared: &Shared, run: &McpRun) -> Result<Cat, Value> {
     match cattain_of(&lock(&shared.core), &run.task) {
         Some(c) => Ok(c),
-        None => Err(answer("Only a Cattain's own thread has a crew. Do the work yourself, or with subagents.", true)),
+        None => Err(answer("Only a cat's own thread has a clowder. Do the work yourself, or with kittens.", true)),
     }
 }
 
@@ -76,7 +76,7 @@ pub fn start_tool(shared: &Arc<Shared>, run: &McpRun, args: &Value) -> Value {
         return answer("Neko is stopping.", true);
     }
     if stopped(shared, run) {
-        return answer("The person stopped this thread, so no crew thread was started.", true);
+        return answer("The person stopped this thread, so no thread was started.", true);
     }
     let made = {
         let mut core = lock(&shared.core);
@@ -96,14 +96,39 @@ pub fn start_tool(shared: &Arc<Shared>, run: &McpRun, args: &Value) -> Value {
     answer(rules::started_text(&task, project_of(shared, &task).as_deref(), started), false)
 }
 
-/// A crew thread of this Cattain by the id the agent names: the whole id, its last part, or (newest first) its exact title.
+/// What the agent calls each thread of the clowder (newest first, as `crew` lists them): its title, and where two share a title, the
+/// title with its place among them, oldest first ("Fix login (2)"). Never its id: the agent repeats what it reads to the person.
+pub fn labels(all: &[Task]) -> Vec<String> {
+    all.iter()
+        .enumerate()
+        .map(|(i, t)| {
+            let same = all.iter().filter(|o| o.title.eq_ignore_ascii_case(&t.title)).count();
+            if same < 2 {
+                return t.title.clone();
+            }
+            // Newest first, so the ones after this in the list are older.
+            let older = all[i + 1..].iter().filter(|o| o.title.eq_ignore_ascii_case(&t.title)).count();
+            format!("{} ({})", t.title, older + 1)
+        })
+        .collect()
+}
+
+/// A thread of this cat's clowder by what the agent names: its label as `crew` lists it, its exact title (newest first), or its id (the
+/// whole id or its last part, as a thread started before store 22 was told).
 fn member(shared: &Shared, cat: &Cat, id: &str) -> Option<Task> {
     let want = id.trim().trim_matches('"').to_lowercase();
     if want.is_empty() {
         return None;
     }
     let all = lock(&shared.core).store.crew_of(&cat.id).unwrap_or_default();
-    all.iter().find(|t| t.id.0.to_lowercase() == want || (want.len() >= 6 && t.id.0.to_lowercase().ends_with(&want))).or_else(|| all.iter().find(|t| t.title.to_lowercase() == want)).cloned()
+    let labels = labels(&all);
+    all.iter()
+        .zip(&labels)
+        .find(|(_, l)| l.to_lowercase() == want)
+        .map(|(t, _)| t)
+        .or_else(|| all.iter().find(|t| t.title.to_lowercase() == want))
+        .or_else(|| all.iter().find(|t| t.id.0.to_lowercase() == want || (want.len() >= 6 && t.id.0.to_lowercase().ends_with(&want))))
+        .cloned()
 }
 
 /// `crew {id?}`: the Cattain's crew, a line each (newest first), or one thread's last words in full. Read-only.
@@ -113,21 +138,23 @@ pub fn list_tool(shared: &Arc<Shared>, run: &McpRun, args: &Value) -> Value {
         Err(v) => return v,
     };
     if let Some(id) = args["id"].as_str() {
-        let Some(t) = member(shared, &cat, id) else { return answer(format!("Your crew has no thread {id}."), true) };
+        let Some(t) = member(shared, &cat, id) else { return answer(format!("Your clowder has no thread called {id}."), true) };
         let words = lock(&shared.core).store.final_words(&t.id).unwrap_or_default();
         let body = if words.is_empty() { "It has not said anything yet.".to_owned() } else { words };
-        return answer(format!("\"{}\" ({}), {}:\n\n{body}", t.title, t.id.0, rules::state_words(&t)), false);
+        return answer(format!("\"{}\", {}:\n\n{body}", t.title, rules::state_words(&t)), false);
     }
     let all = lock(&shared.core).store.crew_of(&cat.id).unwrap_or_default();
     if all.is_empty() {
-        return answer("Your crew has no threads yet. Start one with start_crew_thread.", false);
+        return answer("Your clowder has no threads yet. Start one with start_crew_thread.", false);
     }
     let shown = all.len().min(30);
+    let labels = labels(&all);
     let mut lines: Vec<String> = all
         .iter()
+        .zip(&labels)
         .take(shown)
-        .map(|t| {
-            let mut l = format!("{} · {} · {}", t.id.0, t.title, rules::state_words(t));
+        .map(|(t, label)| {
+            let mut l = format!("{label} · {}", rules::state_words(t));
             if let Some(p) = project_of(shared, t) {
                 l.push_str(&format!(" · project {p}"));
             }
@@ -150,7 +177,7 @@ pub fn list_tool(shared: &Arc<Shared>, run: &McpRun, args: &Value) -> Value {
     if all.len() > shown {
         lines.push(format!("and {} older", all.len() - shown));
     }
-    answer(format!("{}\n\nDo not call this to wait: Neko wakes you as each crew thread's turn ends.", lines.join("\n")), false)
+    answer(format!("{}\n\nDo not call this to wait: Neko wakes you as each thread's turn ends. Name them to the person by their titles.", lines.join("\n")), false)
 }
 
 /// `message_crew {id, text, mode?}`: the Cattain writes to a thread of its crew. Its words reach the thread inside `<neko-from>` (so
@@ -161,7 +188,7 @@ pub fn message_tool(shared: &Arc<Shared>, run: &McpRun, args: &Value) -> Value {
         Ok(c) => c,
         Err(v) => return v,
     };
-    let (Some(id), Some(text)) = (args["id"].as_str(), args["text"].as_str()) else { return answer("message_crew needs the crew thread's id and the text.", true) };
+    let (Some(id), Some(text)) = (args["id"].as_str(), args["text"].as_str()) else { return answer("message_crew needs the thread's title and the text.", true) };
     let text = text.trim();
     if text.is_empty() {
         return answer("message_crew needs words to send.", true);
@@ -178,7 +205,7 @@ pub fn message_tool(shared: &Arc<Shared>, run: &McpRun, args: &Value) -> Value {
     if stopped(shared, run) {
         return answer("The person stopped this thread, so nothing was sent.", true);
     }
-    let Some(t) = member(shared, &cat, id) else { return answer(format!("Your crew has no thread {id}. Call crew to see their ids."), true) };
+    let Some(t) = member(shared, &cat, id) else { return answer(format!("Your clowder has no thread called {id}. Call crew to see their titles."), true) };
     let title = t.title.clone();
     if t.archived {
         return answer(format!("The person archived \"{title}\", so it takes no messages until they bring it back."), true);

@@ -536,14 +536,15 @@ impl Fake {
         (reports, stay)
     }
 
-    /// A Cattain woken by its crew keeps its digest: it asks Neko for its crew (`mcp__neko__crew`, the real hop) and rewrites DIGEST.md
-    /// in its folder under the three headings, each crew thread where its state puts it, and NOTES.md with how many it has.
+    /// A cat woken by its clowder keeps its digest: it asks Neko for its clowder (`mcp__neko__crew`, the real hop: a line per thread,
+    /// "title · state · …") and rewrites DIGEST.md in its folder under the three headings, each thread where its state puts it, and
+    /// NOTES.md with how many it has.
     fn keep_digest(&mut self) {
         let listed = self.mcp_call("neko", "crew", json!({})).unwrap_or_default();
         let (mut needs, mut new, mut going) = (Vec::new(), Vec::new(), Vec::new());
         for line in listed.lines() {
             let f: Vec<&str> = line.split(" · ").collect();
-            let (Some(title), Some(state)) = (f.get(1), f.get(2)) else { continue };
+            let (Some(title), Some(state)) = (f.first(), f.get(1)) else { continue };
             if state.starts_with("asked") || state.contains("waiting on the person") {
                 needs.push(format!("- {title}: it waits for you."));
             } else if state.starts_with("working") || state.starts_with("queued") || state.starts_with("waiting") {
@@ -557,7 +558,7 @@ impl Fake {
         let path = format!("{}/DIGEST.md", self.cwd);
         let _ = std::fs::write(&path, &digest);
         self.tool("Write", json!({"file_path": path}), false, "Wrote the file.");
-        let _ = std::fs::write(format!("{}/NOTES.md", self.cwd), format!("# Plan\n\n- {} threads in my crew.\n", needs.len() + new.len() + going.len()));
+        let _ = std::fs::write(format!("{}/NOTES.md", self.cwd), format!("# Plan\n\n- {} threads in my clowder.\n", needs.len() + new.len() + going.len()));
         keep(&json!({"digest": digest}));
     }
 
@@ -826,10 +827,10 @@ impl Fake {
                 for chunk in words.split("<neko-wake").skip(1) {
                     let attr = |k: &str| chunk.split(&format!("{k}=\"")).nth(1).and_then(|r| r.split('"').next()).unwrap_or("?").to_owned();
                     let first = chunk.split("<summary>").nth(1).and_then(|s| s.lines().next()).unwrap_or("").trim().to_owned();
-                    if chunk.starts_with(" kind=\"crew\"") {
+                    if chunk.starts_with(" kind=\"clowder\"") {
                         // A crew thread's news, for a Cattain: what it read, and the Cattain keeps its digest after the loop.
                         let detail = chunk.split("<request>").nth(1).or_else(|| chunk.split("<question>").nth(1)).and_then(|r| r.split('<').next()).map(str::to_owned).unwrap_or(first.clone());
-                        seen.push(format!("Crew {} {}: {}", attr("title"), attr("status"), detail));
+                        seen.push(format!("Clowder {} {}: {}", attr("title"), attr("status"), detail));
                         crew += 1;
                         continue;
                     }
@@ -857,7 +858,7 @@ impl Fake {
                         // A kitten's question: `NEKO_FAKE_ON_QUESTION` says what this agent does with it, by the kitten's number.
                         let id = attr("id");
                         let q = chunk.split("<question>").nth(1).and_then(|r| r.split("</question>").next()).unwrap_or("").replace("&lt;", "<").replace("&amp;", "&");
-                        seen.push(format!("Subagent {id} asked: {q}"));
+                        seen.push(format!("Kitten {id} asked: {q}"));
                         let rule = std::env::var("NEKO_FAKE_ON_QUESTION").unwrap_or_default();
                         let mine = rule.split('|').find_map(|r| r.split_once('=').filter(|(k, _)| k.trim() == id).map(|(_, v)| v.trim().to_owned()));
                         match mine.as_deref() {
@@ -874,7 +875,7 @@ impl Fake {
                         }
                         continue;
                     }
-                    seen.push(format!("Subagent {} {}: {}", attr("id"), attr("status"), first));
+                    seen.push(format!("Kitten {} {}: {}", attr("id"), attr("status"), first));
                     // `NEKO_FAKE_WAKE_SH`: what a thread that merges does with each branch a report names (`{branch}` is replaced).
                     if let (Ok(template), Some(branch)) = (std::env::var("NEKO_FAKE_WAKE_SH"), chunk.split("<branch>").nth(1).and_then(|r| r.split("</branch>").next())) {
                         let cmd = template.replace("{branch}", branch);
@@ -964,7 +965,7 @@ impl Fake {
                     std::thread::sleep(minute / 10);
                 }
                 out(json!({"type":"user","message":{"role":"user","content":[{"type":"tool_result","tool_use_id":task,"content":"The logs show nothing wrong."}]},"parent_tool_use_id":null,"session_id":self.session}));
-                self.say("The subagent looked through the logs and found nothing wrong.", 3, Duration::from_millis(10));
+                self.say("My helper looked through the logs and found nothing wrong.", 3, Duration::from_millis(10));
                 self.result("Done.", false);
             }
             "silent-bash" => {
