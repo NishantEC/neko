@@ -11,7 +11,7 @@ This is the app's one design: there is no look switch.
 | `themes/neko.json` | The colours (warm neutrals; the deep teal is the theme's `identity` ramp and role, `blue` is the kit's blue), the type steps (`type.<step>`), the scrim (`number.scrim`), radius 9.6, continuous corners, Figtree. |
 | `view.rs` | `theme()` (the theme file as it is), `raised` and `well` surfaces, `state_ink`. |
 | `faces.rs` | The drawn face per face id, its ground, the wash and the `NEKO_CAT_ART` override, given to rune-ui's `Portrait` (the tile, the working ring, the state dots). |
-| `sidebar.rs`, `new_thread_view.rs`, `turn.rs`, `cattain_view.rs`, `review_view.rs` | The inset panel, New thread, a turn's pieces and the receipt, a Cattain's thread and pane. |
+| `sidebar.rs`, `new_thread_view.rs`, `turn.rs`, `cattain_view.rs`, `review_view.rs` | The sidebar (A flush, B inset), New thread, a turn's pieces and the receipt, a Cattain's thread and pane. |
 
 ## Type scale (Figtree)
 
@@ -19,11 +19,10 @@ This is the app's one design: there is no look switch.
 | --- | --- | --- | --- | --- |
 | xxl | 40 / 46 | 700 | −1.2 | (unused since the cat page went) |
 | xl | 24 / 30 | 600 | −0.4 | Page titles, New thread's headline |
-| lg | 18 / 24 | 600 | −0.2 | The task's title in the band, a cat's name on its tile, the Briefing's headline (400) |
-| md | 15 / 23 | 400 | 0 | The agent's answers and the person's words |
-| base | 15 / 21 | 400 | 0 | Chrome, row titles |
-| sm | 13 / 18 | 400 | 0 | Second lines, states, receipts |
-| xs | 12 / 16 | 400 | 0 | Row meta, the run counter |
+| lg | 17 / 22 | 600 | −0.2 | The section heading step: the task's title in the band, a cat's name on its tile, the Briefing's headline (400) |
+| base (= md) | 15 / 22 | 400 | 0 | The agent's answers, the person's words, chrome. `md` is merged into `base` (same values): one 15 point step |
+| sm | 13 / 18 | 400 | 0 | Sidebar row titles (semibold while unread), states, receipts |
+| xs | 12 / 16 | 400 | 0 | A row's second line and its age (tabular) |
 
 Nothing that matters is under 12 points. The steps are in the theme file (`type.<step>.{size, line-height, weight, tracking}`, rune-ui 0.10).
 
@@ -38,16 +37,22 @@ branch", no branch name); what undo has to say about it is one quiet line under 
 who answers is in the band and in its placeholder. Opening a page (Briefing, Needs you) puts the keyboard on its first item
 without drawing the focus ring; the ring shows once a key moves focus, as in Mac apps.
 
-**One ground in dark.** The window has one dark ground (`neutral.975`): the theme's `page.bg` and `surface.bg` are the same colour in
-dark, so the content area is not a lighter slab beside the sidebar; the sidebar's panel is what floats on the ground (it reads as an
-overlay, lifted a fixed step: `sidebar::panel_bg`, the ground mixed 8.8% toward white, taken from the ground, never from the page).
-In light the page stays a lighter paper on the warmer ground, which is how Mac apps read in light; a lighter page there also holds
-the content in a clear area beside the panel, so light is unchanged.
+**Surfaces: A and B (roast batch 7, owner's pick pending).** Two ways to build the window, both rendered side by side in light and
+dark (the batch's A, B and side-by-side renders, made with `NEKO_SURFACES` and `--snap`):
 
-Raised surfaces (a cat's tile, the open sidebar row, a receipt, a request, a Needs you card) are the floating surface in
-light; in dark they sit a small step above the panel (`view::raised_fill`, the ground mixed 10.5% toward white) and are lit from
-above (an inner top edge and a faint gradient), not lifted by a lighter fill. Wells and the composer are the theme's translucent
-`input.bg` over the ground.
+- **A (the default):** the sidebar is flush with the window's edges, full height, ended by one hairline; in dark the sidebar, the
+  content and the right pane are **one ground** (`page.bg`, `neutral.975`; tested: ΔE under 1 in `tests/sidebar_rhythm.rs`); no
+  grain and no gradient fills (the theme's `raised-top` equals `raised-bottom`, `ink-top` equals `ink-bottom`, grain 0); controls
+  keep their lit top edge and lose their contact shadow, which becomes a hairline rim (`view::flatten`); only what floats casts a
+  shadow (menus, the palette, sheets, toasts). The open sidebar row is the selected wash, as in Mac sidebars. Raised surfaces (a
+  receipt, a request, a Needs you card) are their fill and one hairline (`view::raised`): the floating surface in light, the ground
+  in dark. In light the sidebar is a step warmer than the paper beside it. The theme's dark `surface.bg` is a step off the ground
+  (`neutral.950`) for code blocks and slabs only.
+- **B (today's card):** the sidebar is an inset card on the window's ground, lifted 8.8% toward white in dark, lit from above, with
+  its shadows; raised surfaces a step above it with a faint gradient. Reached with `NEKO_SURFACES=card` in a development build
+  (`view::surfaces`; the old theme values are patched back in `view::card_theme_json`).
+
+The owner picks one; the other goes. Until then A ships.
 
 ## New thread
 
@@ -96,14 +101,16 @@ project: the project's name in the sm medium step in the second ink, a chevron, 
 or focus its New thread and its menu; the group's header is a label, so it takes no wash. The header "Threads" and a project's name
 differ in weight only, because a second weight of colour would add chrome: the owner asked for less.
 
-A thread's row is 52 points, two lines, in the sidebar's own row material (hover, focus ring only for the keys, the open thread a
-raised pebble). It leads with the **status mark** (`status_mark.rs`): 12 points in a 16 point slot, an amber dot for Needs you, a red
+A thread's row is 52 points, two lines, in the sidebar's own row material (hover, focus ring only for the keys, the open thread the
+selected wash in A, a raised pebble in B). It leads with the **status mark** (`status_mark.rs`): 12 points in a 16 point slot, an amber dot for Needs you, a red
 dot for Failed, a small turning ring in the identity teal for Working, nothing for Idle. No cat's portrait leads a row any more: a
-face means a Cattain. Line 1 is the title (base; semibold while unread, regular once read) and at the right the age in the xs step in
-the faintest ink that reads, or "Working" in teal; under the pointer a quiet menu (three dots, no wash at rest) takes its place. Line
-2 is the xs step: `Needs you: …` amber, `Failed: …` red, else the agent's last line in the second ink. In the ungrouped list the
-project's name sits at the right of line 2 in the faint ink, cut at 88 points. The mark, the amber and the red are each taken toward
-their strong ink until they read against the panel (tested in both looks). Nothing in a row is a portrait, a card or a badge.
+face means a Cattain. Line 1 is the title in the sm step (13/18; semibold while unread) with the row's whole width at rest: a 32
+character title fits at 256 points (tested). Line 2 is the xs step (12/16): `Needs you: …` amber, `Failed: …` red, else the agent's
+last line in the second ink, and at its right, always, the age in tabular xs in a 28 point slot. No "Working" word: the ring says
+it. Under the pointer the thread's menu (three dots) lies over the title's right end on the row's own ground; it takes no width at
+rest. Where the row is not under its project (the one list, Pinned, a Cattain's crew) the project's name sits before the age in the
+faint ink. The mark, the amber and the red are each taken toward their strong ink until they read against the panel (tested in both
+looks). Nothing in a row is a portrait, a card or a badge.
 
 ### Pinned, Settled and toasts (S8)
 
@@ -125,7 +132,11 @@ needs the person), the cat's name (base, medium; semibold while its page is open
 working task's title in the second ink, `needs you: Run a command` in amber, `working on 2` in the identity teal. A cat with several
 tasks at work nests them under it as the ordinary task rows, stepped in 12 points (narrower, so the pebble and the hit area step in
 too); they sit a row gap apart like every row. Napping cats are not listed and with none at work the section is absent: no header, no
-empty line, and Threads rises to a group gap under the nav. The word is the owner's: Cattains. A Cattain's nested threads are the ordinary thread rows (status mark, no portrait), stepped in 12 points.
+empty line, and Threads rises to a group gap under the nav. The word is the owner's: Cattains. A Cattain's nested threads are the ordinary thread rows (status mark, no portrait), stepped in
+so their mark starts where the Cattain's name does (`sidebar::nest_indent`). **A crew thread is in exactly one row:** while it is
+nested under its Cattain it leaves its project's group and Pinned (`App::nested_crew`) and names its project on line 2, so one
+thread is one row and the open one is the one selected row (tested). The open Cattain and one made this session stay in the
+Cattains even while they nap; their line is their purpose.
 
 ## Rounds
 
@@ -180,7 +191,7 @@ Quiet, because the person is mid-thought. The messages that wait are **one block
 per message (the control height plus four points), a hairline between lines, no border of its own: the kind in medium weight and ink
 muted ("Steered", "Queued", "Interrupting"), the first line of the words in `sm` and ink faint, "waiting to be read" at the right of a
 steered one, and for a queued one the ghost buttons Send now and Edit and a × (Discard). More than two queued fold behind "3 queued"
-and a chevron. The **activity bar** is one line of the same height with no fill: the still ring, "2 kittens working · 1 command
+and a chevron. The **activity bar** is one line of the same height with no fill: the working ring, "2 kittens working · 1 command
 running" in `sm` ink muted, a chevron; open, a line each (name in ink, the title faint, how long at the right, a × that stops it), under
 the bar and above the box. The **send mode** is a chip in the toolbar ("Steer" and the up-down mark), and a faint hint line under the
 box ("Return steers · ⌥Return queues · ⌘Return interrupts") shows only while words are typed and the agent works. Nothing else changes: at
@@ -232,7 +243,7 @@ band is focused at rest; the app lets Tab visit the window's own controls (`tab_
 
 ## Motion
 
-The working ring turns (2.4 s a turn); the run counter's dot breathes; a receipt, a request and a Needs you card settle in (8 points
+The working ring turns (2.4 s a turn); nothing else loops (the band's step pill and its breathing dot are gone); a receipt, a request and a Needs you card settle in (8 points
 up and in); a tile's colours spring as its cat's state changes. Under Reduce Motion the ring and dot stand still and entrances fade.
 
 ## Upstream asks (rune-ui)
@@ -334,3 +345,45 @@ does not move when the search changes. Renders: the `settings-*` scenes (`settin
 `-full-access`, `-signed-out`, `-workspaces`, `-cats`, `-kittens`, `-briefing`, `-notifications*`, `-shortcuts`, `-storage`, `-undo`,
 `-search-undo`, `-search-notify`, `-search-miso`, `-search-none`) and `plugins*`, light and dark at 1200 by 800 and 760 by 560.
 
+## One mark per state (roast batch 7)
+
+Every thread's and kitten's state is drawn by `status_mark::glyph`, the same everywhere (the sidebar, the pane, a kitten's card, the
+Briefing, Search, a Cattain's crew, a step):
+
+| State | Mark |
+| --- | --- |
+| Working | a small turning ring in the identity teal (still under Reduce Motion) |
+| Waiting (on kittens, its crew, the agents above it) | a pause glyph in the second ink (`icons::PAUSE`) |
+| Queued (not started) | a dashed ring in the second ink (`icons::QUEUED`) |
+| Needs you, a request, a question for the person | an amber filled dot |
+| Failed | a red dot |
+| Done | a tick in the second ink |
+| Idle, stopped, interrupted | nothing (the words say it) |
+
+A kitten whose question is with the agents above it waits on them, not on the person: the pause glyph, never amber. A line that folds
+(a run's steps, a report, a brief) has no dot before it: its own chevron says it opens. No triangle marks a state; the band has no
+step pill. The composer shows the context only over half full, in words ("62% context", rune-ui Context's words face), which opens
+the breakdown and the cost. Tested in `tests/status_marks.rs`.
+
+## The composer at rest (roast batch 7)
+
+Placeholders are a few words, at most 24 characters: "Message Claude", "Steer Claude" (or "Queue for Claude"), "Message mochi",
+"Answer the question", "Answer the request above". What the keys do is the box's tooltip. While the agent works the hints' row
+under the box is kept, empty until words are typed, so the box never moves on the first key. A text field never draws a focus ring
+(the caret says where typing goes); every other control rings only after Tab or an arrow key since the last pointer press. Tested in
+`tests/composer.rs`.
+
+## Buttons and requests that cannot be undone
+
+Three tiers: primary (the ink, one per surface), secondary (raised, a hairline rim in A) and ghost. On a request that cannot be
+undone, Allow once and Deny are both secondary, one weight, neither the default (Return answers nothing), with the red only in
+Allow's words (`view::red_words`). Tested in `tests/keys.rs`.
+
+## Reading measure and Review
+
+Prose (the agent's answers, a report's summary) is set at `view::MEASURE`, 528 points: at most about 75 characters of 15 point
+Figtree a line (tested in `tests/measure.rs`). Code, cards, steps and the composer keep the 680 point column (`view::COLUMN`).
+Review (the pane's Changes tab) widens the pane to its maximum while it shows; Expand (⌥⌘↩, and the button by the source switch)
+gives it the conversation's area so a 120 character diff line shows whole; lines that run past the edge fade (rune-ui Diff 0.11);
+each file's actions are one "…" menu. The streaming caret sits at the end of the last line (rune-ui Response 0.10). The final
+answer's Copy shows under the pointer or with focus. Toasts centre on the content column.

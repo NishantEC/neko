@@ -601,7 +601,7 @@
         },
         "surface": {
           "bg": {
-            "$value": "{neutral.975}"
+            "$value": "{neutral.950}"
           },
           "fg": {
             "$value": "{neutral.100}"

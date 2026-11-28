@@ -178,3 +178,22 @@ round it with keywords); its rows are not focusable, so only the highlighted one
 Nothing new installed. The page list is `SidebarItem`s with `.list_row(..)` in Neko's own listbox (`Sidebar::list` would bring the
 whole sidebar column and its slab), the field is `Input::search` with an `on_key_preview` for Escape added on the built element, and the
 Kbd caps on Shortcuts are `kbd`. `segmented_control` stays: a plugin's choices, the Changes tab's source switch and the round panel use it.
+
+## Roast batch 7 (rune-ui branch `roast-r1-b7`, not yet tagged)
+
+Brought in with `rune-ui update <item> --registry <rune-ui checkout on roast-r1-b7>/registry` (the lock records the new versions;
+the copies are not hand-edited):
+
+- `response` 0.10.0: the streaming caret sits at the end of the last text line (trailing whitespace trimmed first; an open code fence
+  is left alone).
+- `context` 0.11.0: `Face::Words`, the share in words ("62% context") with the warning and danger inks at 80% and 95%. Neko shows
+  the context only over half full.
+- `diff` 0.11.0: lines that run past the right edge fade out (`clip_fade`, static per edge at this Rune rev).
+
+On the same branch, not consumable until rune-ui tags a release (the crates are a tagged git dependency): `rune-ui-style` gains an
+optional theme number `control-shadow` (0 to 1, default 1) that scales the controls' contact shadows and, at 0, gives raised controls
+and chips a hairline rim instead. Until then Neko does the same in its own theme code (`view::flatten`).
+
+Upstream asks: tag the branch (then both git dependencies move to the tag and `view::flatten` gives way to `control-shadow: 0` in
+`themes/neko.json`); a FoldLine whose chevron leads (Neko passes an empty lead, `status_mark::no_lead`, so no dot shows); a
+scroll-driven left fade for Diff's lines.

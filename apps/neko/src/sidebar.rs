@@ -59,7 +59,7 @@ pub fn panel_bg(t: &Theme) -> Color {
     if !t.dark {
         rune_ui_style::mix(t.c.page.bg, t.c.surface.bg, 0.35)
     } else if crate::view::flush() {
-        t.c.surface.bg
+        t.c.page.bg
     } else {
         rune_ui_style::mix(t.c.surface.bg, Color::WHITE, 0.088)
     }
@@ -263,9 +263,11 @@ pub fn thread_row(s: &App, t: &Theme, task: &Task, i: usize, n: usize, open: boo
         Line::Failed(_) => t.c.danger.fg,
         Line::Quiet(_) => t.ink_muted(),
     };
-    second = second.child(text(line.spoken()).font(t.ty.xs).color(ink).truncate().min_w(0.0).grow(1.0).a11y_hidden());
+    // The line keeps the room to say something; a nested row's narrower width cuts the project's name first.
+    let project_w = if indent > 0.0 { 52.0 } else { 72.0 };
+    second = second.child(text(line.spoken()).font(t.ty.xs).color(ink).truncate().min_w(if project.is_some() { 64.0 } else { 0.0 }).grow(1.0).shrink().a11y_hidden());
     if let Some(p) = project.filter(|p| !p.is_empty()) {
-        second = second.child(text(p.to_owned()).font(t.ty.xs).color(t.ink_faint()).truncate().max_w(72.0).a11y_hidden());
+        second = second.child(text(p.to_owned()).font(t.ty.xs).color(t.ink_faint()).truncate().min_w(0.0).shrink().max_w(project_w).a11y_hidden());
     }
     second = second.child(row().key(format!("{key}-age")).w(AGE_SLOT).justify_end().child(text(age).font(tabular(t.ty.xs)).color(t.ink_faint()).a11y_hidden()));
     let words = col().grow(1.0).min_w(0.0).gap(LINE_GAP).child(title).child(second);

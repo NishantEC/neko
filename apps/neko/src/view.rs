@@ -97,8 +97,13 @@ fn card_theme_json() -> &'static str {
             ("dark", "component", "ink-top", serde_json::json!("{neutral.0}")),
             ("light", "number", "grain", serde_json::json!(0.06)),
             ("dark", "number", "grain", serde_json::json!(0.1)),
+            ("dark", "role", "surface", serde_json::json!({ "bg": { "$value": "{neutral.975}" }, "fg": { "$value": "{neutral.100}" } })),
         ] {
-            v["modes"][mode][part][key]["$value"] = value;
+            if value.is_object() {
+                v["modes"][mode][part][key] = value;
+            } else {
+                v["modes"][mode][part][key]["$value"] = value;
+            }
         }
         v.to_string()
     })
@@ -150,7 +155,7 @@ pub fn raised_fill(t: &Theme) -> Color {
     if !t.dark {
         t.c.floating.bg
     } else if flush() {
-        t.c.surface.bg
+        t.c.page.bg
     } else {
         rune_ui_style::mix(t.c.surface.bg, Color::WHITE, 0.105)
     }
@@ -223,7 +228,10 @@ pub fn view(s: &App, cx: &mut Cx<App>) -> El {
     let shown = s.sidebar_shown();
     let mut layer = Vec::new();
     // A warm window ground, the sidebar an inset panel on it, the content on paper.
-    let mut root = row().key(ROOT).w_full().h_full().fill(t.c.surface.bg).color(t.ink());
+    // A: in dark the window's one ground is the page's colour (the theme's `surface` is a step off it, for code blocks and slabs);
+    // in light the window's ground under the sidebar. B: the warm window ground the inset card floats on.
+    let ground = if flush() && t.dark { t.c.page.bg } else { t.c.surface.bg };
+    let mut root = row().key(ROOT).w_full().h_full().fill(ground).color(t.ink());
     if shown {
         // Above the content beside it (while it comes in it paints over it, never under it), but under a dialog's scrim: `raise` put
         // it above the whole window, so an open dialog left the sidebar undimmed.
