@@ -57,7 +57,7 @@ behaviour may inspire, never their code, text or art). Dependencies are MIT, Apa
 - [Design: House](docs/knowledge/design.md) — the one design: type scale, colour and contrast, the cats' faces, `NEKO_CAT_ART` (dev builds only), motion.
 - [Runtimes](docs/knowledge/runtimes.md) — the agent contract, how Claude Code is found and run, the fake CLI, what is not sure yet.
 - [Permissions](docs/knowledge/permissions.md) — what goes ahead, what asks, request states, "always" scoped to the task.
-- [The run guard](docs/knowledge/run-guard.md) — nothing a run starts outlives it; the limits; the known gap.
+- [The run guard](docs/knowledge/run-guard.md) — nothing a run starts outlives it; Stop polite first; four hours of work and what counts as silence; the Mac kept awake; continuing after a restart; the known gap.
 - [The transcript](docs/knowledge/transcript.md) — runs, parts, usage, write rate, interrupted runs, cost as reported.
 - [Needs you](docs/knowledge/needs-you.md) — what waits for the person, the list (⌘2), notifications and their limits, the badge, `neko://`.
 - [Undo](docs/knowledge/undo.md) — checkpoints at each run's start and end, the exact git commands, Review, Undo and Redo, limits, housekeeping.

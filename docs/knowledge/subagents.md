@@ -23,7 +23,8 @@ kitten where it speaks of what the person sees.
   own threads count; only what Neko starts by itself waits). Past those, subagents start in the order they were made as room appears.
   When the Mac is warm, new ones wait too: see "Limits and heat".
   While the account's limit is reached (a `rate_limit_event` whose status is not `allowed` or `allowed_warning`), nothing is started or
-  woken by Neko until it resets (`resetsAt`, else five minutes).
+  woken by Neko until it resets (`resetsAt`, else five minutes). The end is a wall-clock time, so a Mac that sleeps past it finds the
+  pause over when it wakes (`run-guard.md`, "Sleep").
 - **Safety is unchanged.** A subagent has the thread's permission mode (read from Settings for every run, so the same). Its "Always
   allow" answers start empty: they belong to a task. Its requests go to Needs you, labelled "Kitten 1 asks" under its thread's title (the thread's row turns amber too: its `needs_you` flag is on while one of its
   subagents has a request waiting, and screens are told when that changes).
