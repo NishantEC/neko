@@ -222,6 +222,7 @@
           {
             "count": {
               "of": {
+                "key": "perm-*",
                 "name_i": "allowed once"
               },
               "is": 2
