@@ -2,7 +2,7 @@
 
 Anything a plugin sends, posts, messages or pays for is not done by a model's say-so. Neko holds the step as a **draft card** and the
 person's own press on **Send**, in Neko's own window, lets it run. This is ADR 0003's Outbox rule, built. (Protocol 33 and store 25 are
-Lane D's browser slice; whichever slice merges second renumbers. Store 25 is an empty migration here to keep the place.)
+Lane D's browser slice, which this one follows.)
 
 ## What is held
 
