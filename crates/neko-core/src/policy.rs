@@ -40,6 +40,9 @@ pub struct Context<'a> {
     pub home: Option<&'a Path>,
     /// Neko's own data folder: outside the run's own folder it is protected (it holds the key that controls Neko).
     pub data: Option<&'a Path>,
+    /// A kitten that works in its thread's own folder (placement shared): it cannot edit (`--disallowedTools`), and every shell command
+    /// it runs asks, however "Always allow" was answered (docs/knowledge/subagents.md).
+    pub shared_kitten: bool,
 }
 
 /// The policy's answer.
@@ -380,7 +383,7 @@ pub fn decide(action: &Action, cx: &Context<'_>) -> Verdict {
     // Following Claude Code's own rules, nothing goes ahead by Neko's say: what arrives is what Claude Code asks about.
     let shortcut = cx.mode == PermissionMode::Ask;
     let ask = |title: String, why: &str, detail: String, destructive: bool, rule: String| {
-        if !destructive && covered(&rule, cx.always) {
+        if !destructive && !(cx.shared_kitten && matches!(action, Action::Command { .. })) && covered(&rule, cx.always) {
             return Verdict::Allow;
         }
         Verdict::Ask(Ask { title, why: why.to_owned(), detail, destructive, rule: if destructive { String::new() } else { rule } })
@@ -488,7 +491,7 @@ mod tests {
     use super::*;
 
     fn cx<'a>(always: &'a [String], plain: bool) -> Context<'a> {
-        Context { workdir: Path::new("/tmp/neko-policy-w"), mode: PermissionMode::Ask, plain, always, plugins: &[], read_too: &[], home: None, data: None }
+        Context { workdir: Path::new("/tmp/neko-policy-w"), mode: PermissionMode::Ask, plain, always, plugins: &[], read_too: &[], home: None, data: None, shared_kitten: false }
     }
 
     fn asked(v: Verdict) -> Ask {
@@ -496,6 +499,15 @@ mod tests {
             Verdict::Ask(a) => a,
             Verdict::Allow => panic!("expected to ask"),
         }
+    }
+
+    #[test]
+    fn a_shared_kittens_commands_ask_whatever_always_allow_says() {
+        let cmd = Action::Command { command: "cargo test".into() };
+        let rules = command_rules("cargo test", "command").unwrap();
+        assert_eq!(decide(&cmd, &cx(&rules, false)), Verdict::Allow, "the thread's own command is covered");
+        let kitten = Context { shared_kitten: true, ..cx(&rules, false) };
+        assert!(matches!(decide(&cmd, &kitten), Verdict::Ask(_)), "a kitten in the thread's folder asks every time");
     }
 
     #[test]
@@ -555,7 +567,7 @@ mod tests {
 
     #[test]
     fn following_claude_codes_rules_asks_whatever_reaches_neko() {
-        let c = Context { workdir: Path::new("/tmp/neko-policy-w"), mode: PermissionMode::Follow, plain: false, always: &[], plugins: &[], read_too: &[], home: None, data: None };
+        let c = Context { workdir: Path::new("/tmp/neko-policy-w"), mode: PermissionMode::Follow, plain: false, always: &[], plugins: &[], read_too: &[], home: None, data: None, shared_kitten: false };
         let a = asked(decide(&Action::Edit { path: "/tmp/neko-policy-w/a.rs".into() }, &c));
         assert_eq!(a.title, "Edit a file", "Claude Code asked, so the person is asked: Neko lets nothing through by itself");
         assert!(matches!(decide(&Action::Read { path: "/tmp/neko-policy-w/a.rs".into() }, &c), Verdict::Ask(_)));
@@ -600,7 +612,7 @@ mod tests {
 
     #[test]
     fn full_access_allows_everything() {
-        let c = Context { workdir: Path::new("/w"), mode: PermissionMode::Full, plain: true, always: &[], plugins: &[], read_too: &[], home: None, data: None };
+        let c = Context { workdir: Path::new("/w"), mode: PermissionMode::Full, plain: true, always: &[], plugins: &[], read_too: &[], home: None, data: None, shared_kitten: false };
         assert_eq!(decide(&Action::Command { command: "rm -rf /".into() }, &c), Verdict::Allow);
     }
 

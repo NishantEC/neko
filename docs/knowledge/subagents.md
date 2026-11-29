@@ -28,7 +28,7 @@ kitten where it speaks of what the person sees.
 - **Safety is unchanged.** A kitten's run is one Neko starts by itself, so it runs in the "Runs while you are away" mode
   (`permissions.md`: Ask before risky steps unless Settings say Full access or the thread's cat's Profile says otherwise), never
   wider than its thread's. Its "Always allow" answers are its thread's: the thread and every kitten of it read the same ones, and an
-  answer given on a kitten holds for all of them. Its requests go to Needs you, labelled "Kitten 1 asks" under its thread's title (the thread's row turns amber too: its `needs_you` flag is on while one of its
+  answer given on a kitten holds for all of them (except that a kitten in the thread's own folder asks before every shell command: "Where a kitten works"). Its requests go to Needs you, labelled "Kitten 1 asks" under its thread's title (the thread's row turns amber too: its `needs_you` flag is on while one of its
   subagents has a request waiting, and screens are told when that changes).
   Its run is guarded like any (`run-guard.md`). Stop on a thread stops everything under it.
 - **A draft** (`SubagentOf.draft`) is status `new` that nothing starts and nothing waits on: a thread with only drafts is not Waiting.
@@ -95,7 +95,9 @@ once).
 
 ## Where a kitten works
 
-A kitten **shares** its parent's folder (the default; for reading, or for work on different files) or has **a copy of its own** (`placement: own_copy`: for anything that writes).
+A kitten **shares** its parent's folder (`placement: shared`: to look) or has **a copy of its own** (`placement: own_copy`: for anything that writes). With no placement the default is `own_copy` in a git project (a repository with a commit) and `shared` anywhere else. (Roast fix batch 8; protocol 30.)
+
+- **A shared kitten is read-only.** Its run starts with `--disallowedTools Edit,Write,MultiEdit,NotebookEdit` (`subagents::SHARED_READ_ONLY`), so its edits can never land beside the thread's own, outside Review and Undo; its own few lines say so. Every shell command it runs asks the person (`policy::Context::shared_kitten`): "Always allow" answers do not cover it, because a command can write anything. Under Full access nothing asks, as for every run. Undo of the thread's runs is refused while a kitten that has not ended shares the folder ("Kitten 2 is still working in this folder. Undo waits until it ends.").
 
 - **The copy is a git worktree** on `neko/<the thread's short id>-<number>` (dots as dashes: Kitten 1.2 of thread `…4f2a` is `neko/4f2a-1-2`; the name is on its card from the start). It is made when the kitten first runs, in Neko's own worktrees folder, from the
   parent's folder **as it is now, uncommitted and new files included** (`workplace::copy_base`): when nothing there is uncommitted the base is the folder's HEAD, otherwise a snapshot commit made the way a checkpoint is (a temporary index; `undo.md`), so the person's repository, index and

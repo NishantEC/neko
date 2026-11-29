@@ -261,7 +261,7 @@ fn a_kitten_in_the_shared_folder_has_checkpoints_of_that_folder_and_no_branch_of
     let r = rig("shared", &[]);
     let mut c = r.client();
     let ws = add(&mut c, &repo.0);
-    let t = create(&mut c, &script(&[start("Add s", "[fake:steps]\nwrite s.txt shared", json!({}))]), Some(&ws));
+    let t = create(&mut c, &script(&[start("Add s", "[fake:steps]\nwrite s.txt shared", json!({"placement": "shared"}))]), Some(&ws));
     done(&mut c, &t.id);
 
     let k = kitten(&mut c, &t.id, "1");
@@ -274,6 +274,74 @@ fn a_kitten_in_the_shared_folder_has_checkpoints_of_that_folder_and_no_branch_of
     assert_eq!(undo.changes.map(|c| c.files), Some(1));
     let w = wakes(&tt);
     assert_eq!(w[0].2, None, "no branch of its own to merge");
+}
+
+/// What each run of the fake CLI was started with that names tools it may not use.
+fn disallowed(r: &Rig) -> Vec<String> {
+    r.recorded().iter().filter_map(|v| v["argv"].as_array()).filter_map(|a| a.iter().position(|x| x == "--disallowedTools").and_then(|i| a.get(i + 1)).and_then(Value::as_str).map(str::to_owned)).collect()
+}
+
+fn set_mode(c: &mut Client, mode: PermissionMode) {
+    let s = Settings { runtime: "claude".into(), permission_mode: mode, own_mcp: false, queue_first: false, ask_first_subagent: false, cattains_by_hand: false, mac_may_sleep: false, resume_after_restart: false };
+    assert_eq!(c.request(Request::SetSettings { settings: s.clone() }).unwrap(), Reply::Settings { settings: s });
+}
+
+#[test]
+fn with_no_placement_a_kitten_in_a_git_project_gets_a_copy_of_its_own_and_may_edit() {
+    let repo = Repo::new("default-copy");
+    let r = rig("default-copy", &[]);
+    let mut c = r.client();
+    let ws = add(&mut c, &repo.0);
+    let t = create(&mut c, &script(&[start("Write d", "[fake:steps]\nwrite d.txt d", json!({}))]), Some(&ws));
+    done(&mut c, &t.id);
+    let of = kitten(&mut c, &t.id, "1").subagent.unwrap();
+    assert_eq!(of.placement, SubPlace::OwnCopy);
+    assert!(of.branch.is_some());
+    assert!(disallowed(&r).is_empty(), "a kitten with a copy of its own is given its edit tools: {:?}", disallowed(&r));
+}
+
+#[test]
+fn with_no_placement_outside_git_a_kitten_is_shared_and_has_no_edit_tools() {
+    let r = rig("default-shared", &[]);
+    let mut c = r.client();
+    let t = create(&mut c, &script(&[start("Look", "[fake:plain]", json!({}))]), None);
+    done(&mut c, &t.id);
+    assert_eq!(kitten(&mut c, &t.id, "1").subagent.unwrap().placement, SubPlace::Shared);
+    assert_eq!(disallowed(&r), ["Edit,Write,MultiEdit,NotebookEdit"]);
+}
+
+#[test]
+fn a_shared_kittens_bash_asks_even_in_ask_mode_and_its_edit_tools_are_off() {
+    let repo = Repo::new("shared-ask");
+    let r = rig("shared-ask", &[]);
+    let mut c = r.client();
+    set_mode(&mut c, PermissionMode::Ask);
+    let ws = add(&mut c, &repo.0);
+    let t = create(&mut c, &script(&[start("Run", "Run them [fake:permission]", json!({"placement": "shared"}))]), Some(&ws));
+    until("a request from the kitten", || matches!(c.request(Request::ListNeeds).unwrap(), Reply::Needs { items } if items.iter().any(|i| i.subagent.as_deref() == Some("1") && matches!(&i.need, Need::Permission { permission } if permission.tool == "Bash"))));
+    assert_eq!(disallowed(&r), ["Edit,Write,MultiEdit,NotebookEdit"], "only the kitten's run has the flag");
+    assert_eq!(c.request(Request::StopTask { task: t.id.clone() }).unwrap(), Reply::Ok);
+}
+
+#[test]
+fn undo_waits_while_a_kitten_still_works_in_the_threads_folder() {
+    let repo = Repo::new("undo-shared");
+    let r = rig("undo-shared", &[]);
+    let mut c = r.client();
+    let ws = add(&mut c, &repo.0);
+    let t = create(&mut c, &script(&["write a.txt thread".into(), start("Look", "[fake:steps]\nstay 20", json!({"placement": "shared"}))]), Some(&ws));
+    until("the thread's run to end with its change", || {
+        let tr = transcript(&mut c, &t.id);
+        tr.runs.first().is_some_and(|r| r.status == RunStatus::Done && r.undo.as_ref().is_some_and(|u| u.state == UndoState::Applied))
+    });
+    until("the kitten to work", || kitten_is(&mut c, &t.id, "1", TaskStatus::Working));
+    let run = transcript(&mut c, &t.id).runs[0].id.clone();
+    match c.request(Request::UndoRun { task: t.id.clone(), run: run.clone(), anyway: false }).unwrap() {
+        Reply::Error { code: ErrorCode::Refused, message } => assert!(message.starts_with("Kitten 1 is still working in this folder"), "{message}"),
+        other => panic!("{other:?}"),
+    }
+    assert!(PathBuf::from(&transcript(&mut c, &t.id).runs[0].workdir).join("a.txt").exists(), "nothing was written");
+    assert_eq!(c.request(Request::StopTask { task: t.id.clone() }).unwrap(), Reply::Ok);
 }
 
 #[test]

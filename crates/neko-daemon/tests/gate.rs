@@ -154,7 +154,7 @@ fn a_cattains_crew_stays_in_its_own_project_until_the_person_adds_another() {
 }
 
 #[test]
-fn kittens_share_their_threads_always_answers_and_another_thread_still_asks() {
+fn the_threads_always_answers_cover_the_thread_but_a_shared_kittens_commands_always_ask() {
     let r = rig("gate-kitten-rules");
     let mut c = r.client();
     set_mode(&mut c, PermissionMode::Ask);
@@ -172,12 +172,13 @@ fn kittens_share_their_threads_always_answers_and_another_thread_still_asks() {
     follow_up(&mut c, &t.id, "Run them yourself [fake:hook-shell]");
     until("the thread's run to end", || transcript(&mut c, &t.id).runs.len() >= 3 && task(&mut c, &t.id).status == TaskStatus::Done);
     assert!(transcript(&mut c, &t.id).permissions.is_empty(), "the thread was not asked");
-    // Kitten 2, started later, is not asked either.
+    // Kitten 2, started later, works in the thread's own folder (placement shared): its commands ask every time, whatever was said.
     follow_up(&mut c, &t.id, &start("Two"));
     until("kitten 2", || tasks(&mut c).iter().filter(|k| k.subagent.as_ref().is_some_and(|s| s.root == t.id)).count() == 2);
     let two = tasks(&mut c).into_iter().find(|k| k.subagent.as_ref().is_some_and(|s| s.root == t.id) && k.id != one.id).unwrap();
-    until("kitten 2 to finish", || task(&mut c, &two.id).status == TaskStatus::Done);
-    assert!(transcript(&mut c, &two.id).permissions.is_empty(), "kitten 2 was not asked");
+    until("kitten 2 to ask", || !pending(&mut c, &two.id).is_empty());
+    assert_eq!(pending(&mut c, &two.id)[0].tool, "Bash");
+    assert_eq!(c.request(Request::StopTask { task: t.id.clone() }).unwrap(), Reply::Ok);
     // Another thread still asks.
     let other = create(&mut c, "Run the tests [fake:hook-shell]");
     until("the other thread to ask", || !pending(&mut c, &other.id).is_empty());

@@ -270,6 +270,10 @@ impl Runtime for ClaudeRuntime {
             args.push("--add-dir".into());
             args.push(dir.to_string_lossy().into_owned());
         }
+        if !spec.disallowed.is_empty() {
+            args.push("--disallowedTools".into());
+            args.push(spec.disallowed.join(","));
+        }
         args.extend(model_arguments(spec.model.clone().or_else(|| std::env::var(MODEL_ENV).ok()).as_deref()));
         let guarded = guard::spawn(&self.guard, &path, &args, &spec.workdir, &env, |c| {
             c.stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::piped());

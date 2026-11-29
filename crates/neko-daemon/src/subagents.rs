@@ -732,7 +732,10 @@ pub fn handle(shared: &Arc<Shared>, run: &McpRun, body: &Value) -> Value {
 
 fn start(shared: &Arc<Shared>, run: &McpRun, args: &Value) -> Value {
     let (Some(title), Some(prompt)) = (args["title"].as_str(), args["prompt"].as_str()) else { return answer("start_subagent needs a title and a prompt, both text.", true) };
+    // In a git project a kitten that says nothing about placement gets a copy of its own (it may write); a shared one can only look.
+    let in_git = || lock(&shared.core).store.place(&run.task).ok().flatten().map(|p| std::path::PathBuf::from(p.workdir)).as_deref().and_then(workplace::copy_source).is_some();
     let placement = match args["placement"].as_str() {
+        None if in_git() => SubPlace::OwnCopy,
         None | Some("shared") => SubPlace::Shared,
         Some("own_copy") => SubPlace::OwnCopy,
         Some(other) => return answer(format!("Placement {other} is not one of shared and own_copy."), true),
@@ -749,7 +752,7 @@ fn start(shared: &Arc<Shared>, run: &McpRun, args: &Value) -> Value {
         // A copy is a git worktree: the folder this agent works in must be in a repository that has a commit.
         let here = lock(&shared.core).store.place(&run.task).ok().flatten().map(|p| std::path::PathBuf::from(p.workdir));
         if here.as_deref().and_then(workplace::copy_source).is_none() {
-            return answer("Placement own_copy needs the project to be a git repository with a commit, and this folder is not one. Use shared (it works in your folder), or do this part yourself.", true);
+            return answer("Placement own_copy needs the project to be a git repository with a commit, and this folder is not one. Use shared (it works in your folder but can only look: it cannot edit files), or do this part yourself.", true);
         }
     }
     let (settings, first) = {

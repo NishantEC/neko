@@ -428,6 +428,7 @@ impl RunBook {
         let always = core.store.always_rules(&self.task)?;
         let home = std::env::var_os("HOME").map(std::path::PathBuf::from);
         let data = core.data_dir().to_path_buf();
+        let shared_kitten = core.store.get_task(&self.task)?.is_some_and(|t| t.subagent.is_some_and(|s| s.placement == neko_protocol::SubPlace::Shared));
         let cx = policy::Context {
             workdir: std::path::Path::new(&self.place.workdir),
             mode: self.mode,
@@ -437,6 +438,7 @@ impl RunBook {
             read_too: &self.read_too,
             home: home.as_deref(),
             data: Some(&data),
+            shared_kitten,
         };
         let ask = match policy::decide(&action, &cx) {
             Verdict::Allow => {

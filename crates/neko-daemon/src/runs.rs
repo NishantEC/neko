@@ -563,7 +563,8 @@ fn run(shared: &Arc<Shared>, task: &Task, words: Option<String>, wake: Option<Ve
             }
         }
     }
-    let spec = StartSpec { words: said, workdir: PathBuf::from(&place.workdir), resume, mode, hook, instructions, mcp_config: plugin_files.config.clone(), own_mcp: settings.own_mcp, model, add_dirs: read_too };
+    let disallowed: Vec<String> = if task.subagent.as_ref().is_some_and(|s| s.placement == neko_protocol::SubPlace::Shared) { neko_core::subagents::SHARED_READ_ONLY.iter().map(|s| (*s).to_owned()).collect() } else { Vec::new() };
+    let spec = StartSpec { words: said, workdir: PathBuf::from(&place.workdir), resume, mode, hook, instructions, mcp_config: plugin_files.config.clone(), own_mcp: settings.own_mcp, model, add_dirs: read_too, disallowed };
     let mut started = match runtime.start(spec.clone()) {
         Ok(s) => s,
         Err(f) => return finish(Outcome::Failed(f)),

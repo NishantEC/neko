@@ -480,6 +480,10 @@ impl Core {
 
 // ---- What the agent is told ---------------------------------------------------------------------------------------------------
 
+/// The tools a kitten in its thread's own folder is not given: it can look and run commands (which ask), never edit, because its
+/// edits would land beside the thread's own, outside Review and Undo.
+pub const SHARED_READ_ONLY: [&str; 4] = ["Edit", "Write", "MultiEdit", "NotebookEdit"];
+
 /// The paragraph added to every run's system text, after the cat's rules. The same bytes every time, so a resumed run's cached
 /// prompt is not spoiled.
 pub const PARAGRAPH: &str = "Neko can run parts of your work as subagents: separate agents, each with its own context. Most work needs none, so do it yourself. \
@@ -508,7 +512,7 @@ near-twin. A new Cattain has no work until the person writes to it in its own th
 pub fn subagent_block(number: &str, thread_title: &str, branch: Option<&str>) -> String {
     let place = match branch {
         Some(b) => format!(" You work in a copy of the project of your own, on the branch {b}. Commit your work there (add everything, then commit) before you finish: the agent that started you merges the branch, and only committed work is on it."),
-        None => " You work in the same folder as the agent that started you.".to_owned(),
+        None => " You work in the same folder as the agent that started you, to look: you cannot edit files there (your edit tools are off), and each command you run asks the person. Report what should change instead of changing it.".to_owned(),
     };
     format!(
         "You are Subagent {number} of \"{thread_title}\". The agent that started you gave you this work and nothing else. Your final message is your report: what you did, the files you changed, and \
@@ -698,7 +702,7 @@ With after, it starts when that subagent is done, from its branch. With draft tr
                 "properties": {
                     "title": {"type": "string", "description": "A few words naming the work."},
                     "prompt": {"type": "string", "description": "Everything the subagent needs, in full."},
-                    "placement": {"type": "string", "enum": ["shared", "own_copy"], "description": "Where it works: shared (your folder, to read) or own_copy (a worktree of its own, to write). Default shared."},
+                    "placement": {"type": "string", "enum": ["shared", "own_copy"], "description": "Where it works: shared (your folder, to read) or own_copy (a worktree of its own, to write). Default own_copy in a git project, else shared. A shared kitten cannot edit files, and each command it runs asks the person."},
                     "after": {"type": "string", "description": "The number of a subagent you started: this one waits for it and starts from its branch."},
                     "draft": {"type": "boolean", "description": "Only write it down: the person starts it, or you call start_drafts."}
                 },
@@ -930,7 +934,7 @@ mod tests {
         assert_eq!(instructions(Some("Rules."), Some(("1.2", "Fix login", None)), true), instructions(Some("Rules."), Some(("1.2", "Fix login", None)), true));
         assert!(instructions(None, None, false).starts_with("Neko can run parts of your work"));
         assert!(instructions(Some("Rules."), None, false).starts_with("Rules.\n\nNeko can run"));
-        assert!(instructions(None, Some(("1", "Fix login", None)), false).ends_with("the same folder as the agent that started you."));
+        assert!(instructions(None, Some(("1", "Fix login", None)), false).contains("the same folder as the agent that started you, to look"));
         let own = instructions(None, Some(("1", "Fix login", Some("neko/4f2a-1"))), false);
         assert!(own.contains("on the branch neko/4f2a-1") && own.contains("Commit your work there"));
     }

@@ -91,6 +91,8 @@ pub struct StartSpec {
     pub model: Option<String>,
     /// Folders the agent may also read (a Cattain's project), handed on as `--add-dir`.
     pub add_dirs: Vec<PathBuf>,
+    /// Tools the CLI is not given at all (`--disallowedTools`): a kitten in its thread's own folder cannot edit.
+    pub disallowed: Vec<String>,
 }
 
 /// What a run's own MCP server needs to reach the daemon (docs/knowledge/subagents.md): written into Neko's own entry of the run's

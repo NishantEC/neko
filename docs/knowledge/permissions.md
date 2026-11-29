@@ -111,7 +111,7 @@ tools up front (`--allowedTools mcp__neko__*`), so it is not asked there.
 
 A **subagent never has more permission than its thread**: the mode is the one setting every run reads (as a run Neko starts by
 itself, above). Its "Always allow" answers are its thread's: the thread and all its kittens read the same answers, and an answer given
-on a kitten holds for the thread and every other kitten of it, never wider (another thread still asks). Its requests are stored under
+on a kitten holds for the thread and every other kitten of it, never wider (another thread still asks). A kitten that works in its thread's own folder (placement shared) is read-only and asks before every shell command whatever was answered (`subagents.md`). Its requests are stored under
 its own task, answered in its view or in Needs you ("Subagent 1 asks", under its thread's title), and a stop of the thread expires
 them.
 

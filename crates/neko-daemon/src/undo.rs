@@ -351,9 +351,19 @@ pub fn undo_run(shared: &Arc<Shared>, task: &TaskId, run: &RunId, anyway: bool, 
             return Reply::error(ErrorCode::Busy, "Neko is already undoing a run of this thread.");
         }
     }
-    let reply = undo_inner(shared, task, run, anyway, redo);
+    let reply = match sharing_kitten(shared, task) {
+        Some(number) => refused(format!("Kitten {number} is still working in this folder. Undo waits until it ends.")),
+        None => undo_inner(shared, task, run, anyway, redo),
+    };
     lock(&shared.runs.undoing).remove(task);
     reply
+}
+
+/// The number of a kitten that has not ended and works in this task's own folder (placement shared), if any: undo would write
+/// files it may be reading or running commands against.
+fn sharing_kitten(shared: &Shared, task: &TaskId) -> Option<String> {
+    let live: Vec<neko_protocol::Task> = lock(&shared.core).store.subagents_of(task).unwrap_or_default().into_iter().filter(neko_protocol::Task::is_live_subagent).collect();
+    live.into_iter().find(|k| k.subagent.as_ref().is_some_and(|s| s.placement == neko_protocol::SubPlace::Shared) && &crate::subagents::folder_task(shared, &k.id) == task).and_then(|k| k.subagent.map(|s| s.number))
 }
 
 fn undo_inner(shared: &Shared, task: &TaskId, run: &RunId, anyway: bool, redo: bool) -> Reply {
