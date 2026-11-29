@@ -82,6 +82,7 @@ fn settings(s: &mut App, i: BrowserInfo) {
     s.browser.info = Some(i);
     s.settings_open = true;
     s.settings_page = crate::plugins::SETTINGS_PAGE;
+    s.plugin_ui.view = crate::plugins::View::Detail(crate::plugins::Which::Browser);
     s.tasks_loaded = true;
 }
 

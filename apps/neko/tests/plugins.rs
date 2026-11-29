@@ -63,45 +63,65 @@ fn type_text(rt: &mut Runtime<App>, words: &str) {
 
 #[test]
 fn settings_has_a_plugins_page_and_its_empty_state_says_none_come_with_neko() {
-    let rt = runtime((1200.0, 800.0), false, scene("plugins-empty"));
-    for key in ["plugins-empty", "plugins-add-json", "plugins-add-folder"] {
+    let mut rt = runtime((1200.0, 800.0), false, scene("plugins-empty"));
+    for key in ["plugins-empty", "plugins-add", "plugin-row-browser", "plugin-row-telegram"] {
+        assert!(has_key(&rt, key), "{key}");
+    }
+    // The three ways in sit in the Add… menu in the page's heading.
+    click(&mut rt, "plugins-add");
+    for key in ["plugins-add-catalog", "plugins-add-folder", "plugins-add-json"] {
         assert!(has_key(&rt, key), "{key}");
     }
     let all = names(&rt);
     assert!(all.contains("No other plugins yet") && all.contains("Apart from the Browser"), "{all}");
     // The same two buttons, by the same names, once there are plugins.
-    let rt = runtime((760.0, 560.0), false, scene("plugins"));
-    assert!(has_key(&rt, "plugins-add-json") && has_key(&rt, "plugins-add-folder") && !has_key(&rt, "plugins-empty"));
-    let nodes = nodes(&rt.accessibility_json());
-    let btn = |name: &str| nodes.iter().any(|(_, n)| str_of(n, "role") == "button" && str_of(n, "name") == name);
-    assert!(btn("Add MCP server…") && btn("Add plugin folder…"), "the agreed labels");
+    let mut rt = runtime((760.0, 560.0), false, scene("plugins"));
+    assert!(has_key(&rt, "plugins-add") && !has_key(&rt, "plugins-empty"));
+    click(&mut rt, "plugins-add");
+    for _ in 0..4 {
+        rt.frame(0.3);
+    }
+    let all = names(&rt);
+    assert!(all.contains("From the catalog") && all.contains("From a folder…") && all.contains("MCP server…"), "the agreed labels: {all}");
 }
 
 #[test]
 fn each_state_says_itself_in_words_and_offers_what_fits() {
-    let rt = runtime((1200.0, 800.0), false, scene("plugins"));
+    let mut rt = runtime((1200.0, 800.0), false, scene("plugins"));
     let all = names(&rt);
-    for words in ["On", "Off", "Waiting for your approval"] {
-        assert!(all.lines().any(|l| l == words), "{words}: {all}");
+    for words in ["acme-docs: On · 3 cats", "notes-sync: Off", "example-tracker: Waiting for your approval"] {
+        assert!(all.lines().any(|l| l.contains(words)), "{words}: {all}");
     }
-    // The one that waits shows Approve and Decline and no switch; an approved one has a switch and no Approve.
+    // The one that waits has no switch in its row; an approved one has one.
     let waiting = "plugin_00000000000000000000000003";
-    assert!(has_key(&rt, &format!("plugin-{waiting}-approve")) && has_key(&rt, &format!("plugin-{waiting}-decline")));
     assert!(!has_key(&rt, &format!("plugin-{waiting}-switch")), "nothing to switch before it is approved");
-    assert!(has_key(&rt, &format!("plugin-{ID}-switch")) && !has_key(&rt, &format!("plugin-{ID}-approve")));
+    assert!(has_key(&rt, &format!("plugin-{ID}-switch")));
+    // Its row opens it: Approve and Decline, and no switch; an approved one has no Approve.
+    click(&mut rt, &format!("plugin-row-{waiting}"));
+    assert!(has_key(&rt, &format!("plugin-{waiting}-approve")) && has_key(&rt, &format!("plugin-{waiting}-decline")));
+    assert!(!has_key(&rt, &format!("plugin-{waiting}-switch")));
     // A web server cannot be tested yet, and says why; an unapproved one says to approve it first.
-    let tall = runtime((1200.0, 2400.0), false, scene("plugins"));
-    assert!(names(&tall).contains("Approve it to test it."), "an unapproved plugin says why it cannot be tested");
+    assert!(names(&rt).contains("Approve it to test it."), "an unapproved plugin says why it cannot be tested");
+    click_in_panel(&mut rt, "plugins-back");
+    for _ in 0..4 {
+        rt.frame(0.3);
+    }
+    click(&mut rt, &format!("plugin-row-{ID}"));
+    assert!(has_key(&rt, &format!("plugin-{ID}-switch")) && !has_key(&rt, &format!("plugin-{ID}-approve")));
     let rt = runtime((1200.0, 800.0), false, scene("plugins-web"));
     assert!(names(&rt).contains("Neko cannot test web servers yet. Claude Code connects to it when a thread runs."));
     assert!(disabled(&rt, &format!("plugin-{ID}-test")), "Test is off for a web server");
     // Changed and declined cards say what differs, and a missing setting is named.
-    let rt = runtime((1200.0, 800.0), false, scene("plugins-changed"));
+    let mut rt = runtime((1200.0, 800.0), false, scene("plugins-changed"));
     let all = names(&rt);
-    assert!(all.contains("Changed since you approved it") && all.contains("Declined") && all.contains("Now also passes ACME_REGION"), "{all}");
-    let rt = runtime((1200.0, 800.0), false, scene("plugins-needs-setup"));
+    assert!(all.contains("Changed since you approved it") && all.contains("Declined"), "the list says each state: {all}");
+    click(&mut rt, &format!("plugin-row-{ID}"));
+    assert!(names(&rt).contains("Now also passes ACME_REGION"), "the detail says what differs");
+    let mut rt = runtime((1200.0, 800.0), false, scene("plugins-needs-setup"));
     let all = names(&rt);
-    assert!(all.contains("Needs setting up") && all.contains("Can't be read") && all.contains("Still to set: API key"), "{all}");
+    assert!(all.contains("Needs setting up") && all.contains("Can't be read"), "{all}");
+    click(&mut rt, &format!("plugin-row-{ID}"));
+    assert!(names(&rt).contains("Still to set: API key"), "{}", names(&rt));
 }
 
 #[test]
@@ -134,8 +154,7 @@ fn tab_goes_through_a_plugins_card_in_reading_order() {
     assert_eq!(
         ours,
         [
-            "plugins-add-json",
-            "plugins-add-folder",
+            "plugins-back",
             &format!("plugin-{ID}-switch"),
             &format!("plugin-{ID}-acme_token-change"),
             &format!("plugin-{ID}-acme_token-remove"),
@@ -145,7 +164,7 @@ fn tab_goes_through_a_plugins_card_in_reading_order() {
         ],
         "the page's buttons, then the card from its switch to its Remove: {seen:?}"
     );
-    assert!(at("plugins-add-json") < at(&format!("plugin-{ID}-switch")));
+    assert!(at("plugins-back") < at(&format!("plugin-{ID}-switch")));
 }
 
 #[test]
@@ -193,10 +212,10 @@ fn which_cats_never_sends_an_empty_choice() {
 
 #[test]
 fn removing_asks_first_and_says_the_secrets_go_too() {
-    let mut rt = runtime((1200.0, 800.0), false, scene("plugins"));
+    let mut rt = runtime((1200.0, 800.0), false, scene("plugins-check-ok"));
     click(&mut rt, &format!("plugin-{ID}-remove"));
     assert_eq!(rt.state.confirm, Some(neko_app::state::Confirm::RemovePlugin(ID.to_owned())));
-    assert!(names(&rt).contains("Remove acme-docs?") && names(&rt).contains("secrets go, the secrets from the Keychain too"), "{}", names(&rt));
+    assert!(names(&rt).contains("Remove acme-docs?") && names(&rt).contains("from the Keychain") && names(&rt).contains("This cannot be undone."), "{}", names(&rt));
     click_in_panel(&mut rt, "remove-plugin-cancel");
     assert!(rt.state.confirm.is_none());
 }
@@ -519,7 +538,8 @@ fn paste_approve_test_set_a_secret_choose_cats_switch_off_and_remove_against_a_r
     rt.update(|s, _| s.open_plugins(None));
     settle(&mut rt);
     assert!(has_key(&rt, "plugins-empty"));
-    click(&mut rt, "plugins-add-json");
+    click(&mut rt, "plugins-add");
+    click_in_panel(&mut rt, "plugins-add-json");
     assert!(rt.state.plugin_ui.add.is_some(), "the sheet is open");
     click(&mut rt, "plugin-json-input");
     let paste = serde_json::json!({"mcpServers": {"fake-docs": {"command": fake_mcp.to_string_lossy(), "args": ["--name", "fake-docs"], "env": {"ACME_TOKEN": SECRET}}}}).to_string();
@@ -603,7 +623,8 @@ fn paste_approve_test_set_a_secret_choose_cats_switch_off_and_remove_against_a_r
     assert_eq!(rt.state.plugins[0].state(), PluginState::Off);
 
     // Remove asks first, then goes, and its secrets with it.
-    click(&mut rt, &format!("plugin-{id}-remove"));
+    click(&mut rt, &format!("plugin-row-{id}"));
+    click_in_panel(&mut rt, &format!("plugin-{id}-remove"));
     assert!(rt.state.confirm.is_some() && rt.state.plugins.len() == 1, "asked first");
     click_in_panel(&mut rt, "remove-plugin-action");
     until(&mut rt, "the plugin to be removed", |rt| rt.state.plugins.is_empty());

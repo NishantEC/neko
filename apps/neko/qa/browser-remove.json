@@ -28,6 +28,8 @@
     { "do": "key", "key": "cmd+," },
     { "do": "wait", "until": { "see": { "key": "settings-page-plugins" } }, "expect": "Settings opens" },
     { "do": "click", "on": { "key": "settings-page-plugins" } },
+    { "do": "wait", "until": { "see": { "key": "plugin-row-browser" } }, "within": 20, "expect": "Settings > Plugins lists the Browser" },
+    { "do": "click", "on": { "key": "plugin-row-browser" } },
     { "do": "wait", "until": { "see": { "key": "browser-remove" } }, "within": 20, "expect": "The Browser card offers Remove" },
     { "do": "click", "on": { "key": "browser-remove" } },
     { "do": "wait", "until": { "see": { "key": "browser-remove-words", "text": "profile of 1 cat" } }, "within": 10, "expect": "The card names what goes: the profile of 1 cat, with every sign-in" },

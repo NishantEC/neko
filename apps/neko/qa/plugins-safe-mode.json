@@ -1,0 +1,143 @@
+{
+  "name": "plugins-safe-mode",
+  "title": "Safe mode: Start Without Plugins turns every plugin off for the session, and leaving brings them back as they were",
+  "about": "The Browser is on. Start Without Plugins (the app menu's action) puts every plugin off for this session: the banner says so, the Browser reads Off with its switch disabled, and nothing stored changes. Start with plugins leaves safe mode and the Browser is on again.",
+  "cli": [
+    "fake"
+  ],
+  "size": [
+    1300,
+    860
+  ],
+  "setup": {
+    "daemon_env": {
+      "NEKO_BROWSER_FAKE": "1"
+    }
+  },
+  "steps": [
+    {
+      "do": "key",
+      "key": "cmd+,"
+    },
+    {
+      "do": "wait",
+      "until": {
+        "see": {
+          "key": "settings-page-plugins"
+        }
+      },
+      "within": 10,
+      "expect": "Settings opens"
+    },
+    {
+      "do": "click",
+      "on": {
+        "key": "settings-page-plugins"
+      }
+    },
+    {
+      "do": "wait",
+      "until": {
+        "see": {
+          "key": "plugin-row-browser"
+        }
+      },
+      "within": 20,
+      "expect": "The list"
+    },
+    {
+      "do": "click",
+      "on": {
+        "key": "browser-switch"
+      }
+    },
+    {
+      "do": "wait",
+      "until": {
+        "see": {
+          "key": "plugin-row-browser",
+          "matches": "^Browser: On"
+        }
+      },
+      "within": 15,
+      "expect": "The Browser is on"
+    },
+    {
+      "do": "menu",
+      "item": "neko-safe-mode"
+    },
+    {
+      "do": "wait",
+      "until": {
+        "see": {
+          "key": "plugins-safe-banner"
+        }
+      },
+      "within": 15,
+      "expect": "Safe mode: the banner says so"
+    },
+    {
+      "do": "wait",
+      "until": {
+        "see": {
+          "key": "plugin-row-browser",
+          "label_is": "Browser: Off · safe mode"
+        }
+      },
+      "within": 15,
+      "expect": "The Browser reads Off"
+    },
+    {
+      "do": "click",
+      "on": {
+        "key": "browser-switch"
+      }
+    },
+    {
+      "do": "sleep",
+      "secs": 1
+    },
+    {
+      "do": "assert",
+      "that": {
+        "see": {
+          "key": "plugin-row-browser",
+          "label_is": "Browser: Off · safe mode"
+        }
+      },
+      "expect": "and pressing its switch does nothing: it cannot be turned on"
+    },
+    {
+      "do": "snap",
+      "name": "safe",
+      "expect": "Safe mode on the Plugins page"
+    },
+    {
+      "do": "click",
+      "on": {
+        "key": "plugins-safe-leave"
+      }
+    },
+    {
+      "do": "wait",
+      "until": {
+        "gone": {
+          "key": "plugins-safe-banner"
+        }
+      },
+      "within": 15,
+      "expect": "Start with plugins leaves it"
+    },
+    {
+      "do": "wait",
+      "until": {
+        "see": {
+          "key": "plugin-row-browser",
+          "matches": "^Browser: On"
+        }
+      },
+      "within": 15,
+      "expect": "The Browser is on again, as it was left"
+    }
+  ]
+}

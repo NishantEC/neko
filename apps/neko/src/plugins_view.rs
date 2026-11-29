@@ -10,7 +10,7 @@ use neko_protocol::plugins::{AccessMode, FieldKind, Plugin, PluginAsk, PluginSta
 use rune::{El, el, col, row, text};
 use rune_ui_style::{ButtonVariant, Size, tabular, weight};
 
-use crate::plugins::{self, Reading, ask_of, check_words, found_words, kind_line, list_words, passes_words, shown_value, state_tone, state_words};
+use crate::plugins::{self, Reading, View, Which, ask_of, check_words, found_words, kind_line, list_words, passes_words, shown_value, state_tone, state_words};
 use crate::state::App;
 use crate::ui::agent::mono;
 use crate::ui::badge::Badge;
@@ -156,54 +156,208 @@ fn card_section(t: &Theme, key: &str, i: usize, s: &neko_protocol::plugins::Card
 
 // ---- Settings ▸ Plugins ----------------------------------------------------------------------------------------------------------
 
-/// The two ways to add one. In Settings they sit under the page's words; in the empty state they are the page's action.
-fn add_buttons(t: &Theme, f: &crate::settings_view::Found) -> El {
-    let json = Button::<App>::new("plugins-add-json", "Add MCP server…").variant(ButtonVariant::Secondary).size(Size::Sm).on_press(|s: &mut App| s.start_add_json()).build(t);
-    let folder = Button::<App>::new("plugins-add-folder", "Add plugin folder…")
-        .variant(ButtonVariant::Secondary)
-        .size(Size::Sm)
-        .build(t)
-        .on_press_tx(|s: &mut App, tx: &mut rune::Tx| crate::pick_folder(s, crate::state::Pick::PluginFolder, tx));
-    f.lit_hug(t, "plugins-add", row().key("plugins-add").gap(t.space.at(2.0)).center_y().flex_wrap().child(json).child(folder))
-}
-
 /// While safe mode lasts: what it is, and the way out.
 fn safe_banner(t: &Theme) -> El {
     paint(col().key("plugins-safe-banner").role("status").label("Safe mode is on").w_full().padding(t.space.at(3.0)).gap(t.space.at(2.0)).radius(t.radius.lg).round_as(t), &t.mat.well.base)
         .child(text("Safe mode is on").font(weight(t.ty.base, t.ty.semibold)).color(t.ink()))
-        .child(text("Every plugin is off for this session, the Browser and Telegram too. Nothing was deleted and no switch was changed.").font(t.ty.sm).color(t.ink_muted()).wrap().min_w(0.0))
+        .child(text("Every plugin is off for this session, the Browser, Telegram and Email too. Nothing was deleted and no switch was changed.").font(t.ty.sm).color(t.ink_muted()).wrap().min_w(0.0))
         .child(row().child(Button::<App>::new("plugins-safe-leave", "Start with plugins").variant(ButtonVariant::Secondary).size(Size::Sm).on_press(|s: &mut App| s.toggle_safe_mode()).build(t)))
 }
 
-/// Settings ▸ Plugins (the page's name is Settings' own heading): the switch for the person's own servers, then the plugins.
-pub fn page(s: &App, t: &Theme, f: &crate::settings_view::Found, layer: &mut Vec<El>) -> El {
-    let mut part = col().key("settings-plugins").w_full().gap(t.space.at(3.0));
-    if s.plugin_ui.safe {
-        part = part.child(safe_banner(t));
+/// A plugin's icon on its quiet tile.
+fn icon_tile(t: &Theme, key: &str, name: &str, icon: &'static rune::Icon, size: f32) -> El {
+    Portrait::new(key.to_owned(), name.to_owned(), size).face(row().size(size, size).center().child(glyph(icon, size * 0.46, t.ink_muted()))).ground(tile_ground(t)).state(Activity::None).decorative(true).build(t)
+}
+
+/// The page's name, for the page's own heading.
+fn heading(t: &Theme, words: &str) -> El {
+    text(words.to_owned()).key("settings-page-title").role("heading").level(2).font(weight(t.ty.xl, t.ty.semibold)).color(t.ink()).truncate().min_w(0.0).shrink()
+}
+
+/// The way back from a sub-page: a chevron and where it goes, as System Settings has it.
+fn back(t: &Theme, to: &str) -> El {
+    crate::controls::Control::<App>::new("plugins-back", to).name(format!("Back to {to}")).icon(&ui::icons::CHEVRON_LEFT).variant(ButtonVariant::Ghost).size(Size::Sm).on_press(|s: &mut App| s.plugins_back()).build(t)
+}
+
+/// What the Add menu opens.
+fn add_menu(s: &App, t: &Theme, f: &crate::settings_view::Found, layer: &mut Vec<El>) -> El {
+    use crate::ui::dropdown_menu::{DropdownMenu, DropdownMenuItem};
+    let key = "plugins-add-menu";
+    let open = s.menu_open.as_deref() == Some(key);
+    let trigger = {
+        let face = crate::controls::Control::<App>::new("plugins-add", "Add…").name("Add a plugin").icon(&ui::icons::PLUS).variant(ButtonVariant::Secondary).size(Size::Sm).on_press(move |s: &mut App| s.menu_open = if s.menu_open.as_deref() == Some(key) { None } else { Some(key.to_owned()) }).build(t);
+        face.expanded(open)
+    };
+    let menu = DropdownMenu::new(key)
+        .trigger(trigger)
+        .open(open)
+        .min_width(220.0)
+        .on_close(|s: &mut App| s.menu_open = None)
+        .item(DropdownMenuItem::new("From the catalog").key("plugins-add-catalog").icon(&ui::icons::PLUG).on_select(|s: &mut App| s.open_catalog()))
+        .item(DropdownMenuItem::new("From a folder…").key("plugins-add-folder").icon(&ui::icons::FOLDER).on_select(|s: &mut App| s.effects.push(crate::state::Effect::PickFolder(crate::state::Pick::PluginFolder))))
+        .item(DropdownMenuItem::new("MCP server…").key("plugins-add-json").icon(&ui::icons::TERMINAL).on_select(|s: &mut App| s.start_add_json()));
+    f.lit_hug(t, "plugins-add", crate::view::menu_named(menu, t, layer, "Add a plugin", open))
+}
+
+/// The page's heading row: its name (with the Add menu), or the way back and the name of the sub-page.
+pub fn title(s: &App, t: &Theme, f: &crate::settings_view::Found, layer: &mut Vec<El>) -> El {
+    let head = row().w_full().gap(t.space.at(2.0)).center_y();
+    match &s.plugin_ui.view {
+        View::List => head.child(heading(t, "Plugins").grow(1.0)).child(add_menu(s, t, f, layer)),
+        View::Catalog => head.child(back(t, "Plugins")).child(heading(t, "Catalog")),
+        View::Detail(w) => {
+            let name = match w {
+                Which::Browser => "Browser".to_owned(),
+                Which::Telegram => "Telegram".to_owned(),
+                Which::Email => "Email".to_owned(),
+                Which::Plugin(id) => s.plugin(id).map_or_else(String::new, |p| p.name.clone()),
+            };
+            head.child(back(t, if s.plugin_ui.from_catalog { "Catalog" } else { "Plugins" })).child(heading(t, &name))
+        }
     }
-    part = part.child(f.lit(t, "own-mcp", own_mcp_switch(s, t)));
-    // The browser ships inside Neko and is always listed, last, off until switched on (`browser_view.rs`).
-    let browser = f.lit(t, "browser", crate::browser_view::plugin_card(s, t));
-    // Telegram ships inside Neko too, under the Browser, off until switched on (`telegram_view.rs`).
-    let telegram = f.lit(t, "telegram", crate::telegram_view::plugin_card(s, t));
-    // Email too, under Telegram (`email_view.rs`).
-    let email = f.lit(t, "email", crate::email_view::plugin_card(s, t));
-    if s.plugins.is_empty() {
-        let empty = Empty::new("plugins-empty", &ui::icons::PLUG, "No other plugins yet")
-            .description("A plugin gives your cats more tools, like searching your docs or filing a ticket. Apart from the Browser and Telegram, none comes with Neko: you add each one, and it runs only after you approve exactly what it will run.")
-            .action(add_buttons(t, f))
-            .build(t);
-        return part.child(browser).child(telegram).child(email).child(empty);
+}
+
+/// One row of a list: icon, name and a line under it, an optional switch, and a chevron. The whole row opens the detail.
+#[allow(clippy::too_many_arguments)]
+fn list_row(t: &Theme, key: &str, name: &str, status: &str, attention: bool, icon: &'static rune::Icon, switch: Option<El>, pos: (usize, usize), open: impl Fn(&mut App) + 'static) -> El {
+    use crate::ui::base::{States, paint_state};
+    let ink = if attention { t.c.warning.fg } else { t.ink_faint() };
+    let who = col()
+        .grow(1.0)
+        .min_w(0.0)
+        .gap(t.space.at(0.5))
+        .child(text(name.to_owned()).font(weight(t.ty.base, t.ty.medium)).color(t.ink()).truncate().min_w(0.0).a11y_hidden())
+        .child(text(status.to_owned()).key(format!("{key}-status")).font(t.ty.sm).color(ink).truncate().min_w(0.0).a11y_hidden());
+    // The switch is its own control beside the face, never inside it: a button holds no other control.
+    let mut face = row().key(key.to_owned()).role("button").label(format!("{name}: {status}")).focusable(true).grow(1.0).min_w(0.0).h_full().gap(t.space.at(3.0)).center_y().radius(t.radius.md).round_as(t);
+    face = paint_state(face, &t.mat.row, States::default()).child(icon_tile(t, &format!("{key}-tile"), name, icon, 32.0)).child(who).on_press(open);
+    let mut line = row().w_full().h(t.space.at(14.0)).px(t.space.at(3.0)).gap(t.space.at(3.0)).center_y().child(face);
+    if let Some(sw) = switch {
+        line = line.child(sw);
     }
-    part = part
-        .child(text("Plugins give your cats more tools. Each one runs only after you approve exactly what it will run.").font(t.ty.base).color(t.ink_muted()).wrap().min_w(0.0))
-        .child(add_buttons(t, f));
-    let n = s.plugins.len();
-    let mut list = col().key("plugins-list").role("list").label("Plugins").w_full().gap(t.space.at(3.0));
-    for (i, p) in s.plugins.iter().enumerate() {
-        list = list.child(f.lit(t, &format!("plugin-{}", p.id), card(s, t, p, i + 1, n, layer)));
+    line = line.child(glyph(&ui::icons::CHEVRON_RIGHT, 14.0, t.ink_faint()));
+    row().role("listitem").position_in_set(pos.0, pos.1).w_full().child(line)
+}
+
+/// A group of rows on one quiet surface, a hairline between them.
+fn group(t: &Theme, key: &str, label: &str, rows: Vec<El>) -> El {
+    let mut g = col().key(key.to_owned()).role("list").label(label.to_owned()).w_full().padding(t.space.at(1.0)).radius(t.radius.xl).round_as(t);
+    g = paint(g, &t.mat.slab.base);
+    let n = rows.len();
+    for (i, r) in rows.into_iter().enumerate() {
+        g = g.child(r);
+        if i + 1 < n {
+            g = g.child(row().w_full().pl(t.space.at(3.0) + 32.0 + t.space.at(3.0)).pr(t.space.at(3.0)).child(el().grow(1.0).h(1.0).fill(t.c.line)));
+        }
     }
-    part.child(list).child(browser).child(telegram).child(email).child(
+    g
+}
+
+/// "On · 2 cats": the state and who it reaches.
+fn on_words(s: &App, on: bool, who: Option<&neko_protocol::plugins::Access>) -> String {
+    if !on {
+        return if s.plugin_ui.safe { "Off · safe mode".to_owned() } else { "Off".to_owned() };
+    }
+    let cats = s.active_cats();
+    let n = match who {
+        Some(a) => cats.iter().filter(|c| a.allows(&c.id)).count(),
+        None => cats.len(),
+    };
+    match n {
+        0 => "On".to_owned(),
+        n => format!("On · {}", neko_protocol::words::plural(n, "cat", "cats")),
+    }
+}
+
+/// A plugin's one line: its state, and how many cats it reaches while it is on.
+pub fn status_words(s: &App, p: &Plugin) -> (String, bool) {
+    let state = p.state();
+    match state {
+        PluginState::On => (on_words(s, true, Some(&p.access)), false),
+        PluginState::Off => (on_words(s, false, None), false),
+        PluginState::Waiting | PluginState::Changed | PluginState::NeedsSetup | PluginState::Problem => (state_words(state).to_owned(), true),
+        PluginState::Declined => (state_words(state).to_owned(), false),
+    }
+}
+
+/// The Browser's one line.
+pub fn browser_words(s: &App) -> (String, bool) {
+    match s.browser.info.as_ref() {
+        Some(i) if i.on => (on_words(s, true, None), false),
+        Some(i) if i.chrome.is_none() && !s.plugin_ui.safe => ("Off · no Chrome found".to_owned(), false),
+        _ => (on_words(s, false, None), false),
+    }
+}
+
+/// Email's one line.
+pub fn email_words(s: &App) -> (String, bool) {
+    let Some(i) = s.email.info.as_ref().filter(|i| i.on) else { return (on_words(s, false, None), false) };
+    if i.address.is_empty() || !i.password_set || i.cats.is_empty() || i.check.as_ref().is_some_and(|c| !c.ok) {
+        return (crate::email_view::state_words(s).to_owned(), true);
+    }
+    (format!("On · {}", neko_protocol::words::plural(i.cats.len(), "cat", "cats")), false)
+}
+
+/// Telegram's one line.
+pub fn telegram_words(s: &App) -> (String, bool) {
+    use neko_protocol::ChannelState;
+    let Some(i) = s.telegram.info.as_ref().filter(|i| i.on) else { return (on_words(s, false, None), false) };
+    match i.state {
+        ChannelState::Off => ("Off".to_owned(), false),
+        ChannelState::NeedsToken => ("Needs a bot token".to_owned(), true),
+        ChannelState::Pairing => ("Waiting for the code".to_owned(), true),
+        ChannelState::Paired => (format!("On · paired with {}", i.owner.clone().unwrap_or_else(|| "your chat".to_owned())), false),
+    }
+}
+
+/// The switch of a row: the same key as in the detail, so what a scenario or a person presses is one thing.
+fn row_switch(t: &Theme, key: &str, label: String, on: bool, disabled: bool, press: impl Fn(&mut App) + 'static) -> El {
+    Switch::<App>::new(key.to_owned(), label, on).disabled(disabled).on_toggle(press).build(t)
+}
+
+fn list(s: &App, t: &Theme, f: &crate::settings_view::Found) -> El {
+    let mut part = col().key("plugins-list-page").w_full().gap(t.space.at(6.0));
+    let added: Vec<&Plugin> = s.plugins.iter().collect();
+    if !added.is_empty() {
+        let n = added.len();
+        let mut rows = Vec::new();
+        for (i, p) in added.iter().enumerate() {
+            let (status, attention) = status_words(s, p);
+            let (id, key) = (p.id.clone(), format!("plugin-row-{}", p.id));
+            let sw = plugins::approved(p).then(|| {
+                let (on, busy) = (p.enabled, s.plugin_ui.busy.contains(&p.id));
+                let id = p.id.clone();
+                row_switch(t, &format!("plugin-{}-switch", p.id), format!("{} is {}", p.name, if on { "on" } else { "off" }), on, busy || s.plugin_ui.safe, move |s: &mut App| s.set_plugin_on(&id, !on))
+            });
+            rows.push(f.lit(t, &format!("plugin-{}", p.id), list_row(t, &key, &p.name, &status, attention, &ui::icons::PLUG, sw, (i + 1, n), move |s: &mut App| s.open_plugin_detail(Which::Plugin(id.clone())))));
+        }
+        part = part.child(col().key("plugins-added").w_full().gap(t.space.at(2.0)).child(h3(t, "Added by you")).child(group(t, "plugins-added-list", "Plugins you added", rows)));
+    }
+    // What comes with Neko: always listed, off until switched on.
+    let (b_status, b_attention) = browser_words(s);
+    let (t_status, t_attention) = telegram_words(s);
+    let b_info = s.browser.info.clone();
+    let b_on = b_info.as_ref().is_some_and(|i| i.on);
+    let t_on = s.telegram.info.as_ref().is_some_and(|i| i.on);
+    let b_sw = row_switch(t, "browser-switch", format!("Browser is {}", if b_on { "on" } else { "off" }), b_on, s.browser.card_busy || b_info.is_none() || s.plugin_ui.safe, move |s: &mut App| s.set_browser_on(!b_on));
+    let t_sw = row_switch(t, "telegram-switch", format!("Telegram is {}", if t_on { "on" } else { "off" }), t_on, s.telegram.busy || s.telegram.info.is_none() || s.plugin_ui.safe, move |s: &mut App| s.set_telegram_on(!t_on));
+    let e_on = s.email.info.as_ref().is_some_and(|i| i.on);
+    let (e_status, e_attention) = email_words(s);
+    let e_sw = row_switch(t, "email-switch", format!("Email is {}", if e_on { "on" } else { "off" }), e_on, s.email.busy || s.email.info.is_none() || s.plugin_ui.safe, move |s: &mut App| s.set_email_on(!e_on));
+    let bundled = vec![
+        f.lit(t, "browser", list_row(t, "plugin-row-browser", "Browser", &b_status, b_attention, &ui::icons::GLOBE, Some(b_sw), (1, 3), |s: &mut App| s.open_plugin_detail(Which::Browser))),
+        f.lit(t, "telegram", list_row(t, "plugin-row-telegram", "Telegram", &t_status, t_attention, &crate::icons::PLANE, Some(t_sw), (2, 3), |s: &mut App| s.open_plugin_detail(Which::Telegram))),
+        f.lit(t, "email", list_row(t, "plugin-row-email", "Email", &e_status, e_attention, &crate::email_view::ENVELOPE, Some(e_sw), (3, 3), |s: &mut App| s.open_plugin_detail(Which::Email))),
+    ];
+    part = part.child(col().key("plugins-bundled").w_full().gap(t.space.at(2.0)).child(h3(t, "Comes with Neko")).child(group(t, "plugins-bundled-list", "Plugins that come with Neko", bundled)));
+    if added.is_empty() {
+        part = part.child(
+            Empty::new("plugins-empty", &ui::icons::PLUG, "No other plugins yet")
+                .description("A plugin gives your cats more tools, like searching your docs or filing a ticket. Apart from the Browser, Telegram and Email, none comes with Neko: you add each one with Add…, and it runs only after you approve exactly what it will run.")
+                .build(t),
+        );
+    }
+    part.child(f.lit(t, "own-mcp", own_mcp_switch(s, t))).child(
         text("A plugin is a program that runs on this Mac with your rights, started by Claude Code for a thread. Neko keeps what you type into a secret field in the Keychain, never in its own files.")
             .key("plugins-note")
             .font(t.ty.sm)
@@ -211,6 +365,47 @@ pub fn page(s: &App, t: &Theme, f: &crate::settings_view::Found, layer: &mut Vec
             .wrap()
             .min_w(0.0),
     )
+}
+
+/// The catalog: what ships inside Neko, a line each. Built into the app: nothing is fetched, so it reads the same with no network.
+fn catalog(s: &App, t: &Theme, f: &crate::settings_view::Found) -> El {
+    let n = plugins::CATALOG.len();
+    let mut rows = Vec::new();
+    for (i, e) in plugins::CATALOG.iter().enumerate() {
+        let (which, icon, status) = match e.id {
+            "browser" => (Which::Browser, &ui::icons::GLOBE, browser_words(s).0),
+            "telegram" => (Which::Telegram, &crate::icons::PLANE, telegram_words(s).0),
+            _ => (Which::Email, &crate::email_view::ENVELOPE, email_words(s).0),
+        };
+        let key = format!("catalog-row-{}", e.id);
+        let line = format!("{} {status}.", e.line);
+        rows.push(f.lit(t, e.id, list_row(t, &key, e.name, &line, false, icon, None, (i + 1, n), move |s: &mut App| s.open_catalog_entry(which.clone()))));
+    }
+    col()
+        .key("plugins-catalog-page")
+        .w_full()
+        .gap(t.space.at(4.0))
+        .child(text("Plugins that come with Neko. Each is part of the app, so nothing is fetched from the internet, and each stays off until you turn it on.").key("plugins-catalog-about").font(t.ty.base).color(t.ink_muted()).wrap().min_w(0.0))
+        .child(group(t, "plugins-catalog-list", "Plugins in the catalog", rows))
+}
+
+/// Settings ▸ Plugins (the heading is [`title`]): a compact list, the catalog, or one plugin's detail.
+pub fn page(s: &App, t: &Theme, f: &crate::settings_view::Found, layer: &mut Vec<El>) -> El {
+    let mut part = col().key("settings-plugins").w_full().gap(t.space.at(4.0));
+    if s.plugin_ui.safe {
+        part = part.child(safe_banner(t));
+    }
+    match &s.plugin_ui.view {
+        View::List => part.child(list(s, t, f)),
+        View::Catalog => part.child(catalog(s, t, f)),
+        View::Detail(Which::Browser) => part.child(f.lit(t, "browser", crate::browser_view::plugin_card(s, t))),
+        View::Detail(Which::Email) => part.child(f.lit(t, "email", crate::email_view::plugin_card(s, t))),
+        View::Detail(Which::Telegram) => part.child(f.lit(t, "telegram", crate::telegram_view::plugin_card(s, t))),
+        View::Detail(Which::Plugin(id)) => match s.plugin(id).zip(s.plugins.iter().position(|p| &p.id == id)) {
+            Some((p, i)) => part.child(f.lit(t, &format!("plugin-{}", p.id), card(s, t, p, i + 1, s.plugins.len(), layer))),
+            None => part.child(text("This plugin is not here any more.").key("plugin-gone").role("status").font(t.ty.base).color(t.ink_muted())),
+        },
+    }
 }
 
 /// The switch at the top of the page: whether a run also gets the MCP servers in the person's own Claude Code settings. Off by default.

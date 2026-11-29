@@ -199,10 +199,11 @@ const OPTIONS: &[(Page, &str, &str, &str)] = &[
     (Page::Notifications, "notify-badge", "Show the count on the Dock icon", "badge dock"),
     (Page::Notifications, "settings-notify-test", "Send a test notification", "test"),
     (Page::Plugins, "own-mcp", "My own Claude Code MCP servers", "mcp own servers"),
-    (Page::Plugins, "browser", "Browser", "browser chrome web sites sign in sign-ins take over profile"),
-    (Page::Plugins, "telegram", "Telegram", "telegram chat bot botfather token pair phone message channel"),
-    (Page::Plugins, "email", "Email", "email mail gmail imap smtp app password inbox send draft cats"),
-    (Page::Plugins, "plugins-add", "Add MCP server…", "add paste json folder"),
+    (Page::Plugins, "browser", "Browser", "browser chrome web sites sign in sign-ins take over profile catalog bundled comes with neko"),
+    (Page::Plugins, "telegram", "Telegram", "telegram chat bot botfather token pair phone message channel catalog bundled comes with neko"),
+    (Page::Plugins, "email", "Email", "email mail gmail imap smtp app password inbox send draft cats catalog bundled comes with neko"),
+    (Page::Plugins, "plugins-add", "Add…", "add plugin catalog folder mcp server paste json"),
+    (Page::Plugins, "plugins-safe", "Safe mode", "start without extensions off session option launch"),
     (Page::Storage, "settings-undo", "Undo history", "undo checkpoints clear storage disk"),
     (Page::Storage, "settings-worktrees", "Worktrees", "worktree tidy kept branch copies"),
     (Page::Storage, "settings-archived", "Archived threads", "archive sleeping restore"),
@@ -224,8 +225,9 @@ pub fn entries(s: &App) -> Vec<Entry> {
         add(Page::Cattains, format!("settings-cat-{}", c.id), &c.name, c.purpose.as_deref().unwrap_or(""));
     }
     for p in &s.plugins {
-        add(Page::Plugins, format!("plugin-{}", p.id), &p.name, "plugin");
+        add(Page::Plugins, format!("plugin-{}", p.id), &p.name, &format!("plugin {}", p.description.as_deref().unwrap_or("")));
     }
+
     for (i, sc) in shortcuts::rows(s).iter().enumerate() {
         add(Page::Shortcuts, format!("shortcut-{i}"), &sc.what, &format!("{} {}", sc.keys.join(" "), sc.keywords));
     }
@@ -312,6 +314,11 @@ impl Found {
         self.hits.iter().find(|h| h.score == top).map(|h| h.page)
     }
 
+    /// The keys of the options the search marked.
+    pub fn lit_keys(&self) -> impl Iterator<Item = &str> {
+        self.lit.iter().map(String::as_str)
+    }
+
     pub fn is_lit(&self, key: &str) -> bool {
         self.lit.contains(key)
     }
@@ -350,8 +357,14 @@ impl App {
 
     /// Return in the search field: the page that fits best.
     pub fn settings_submit(&mut self) {
-        if let Some(p) = find(self).best() {
+        let found = find(self);
+        if let Some(p) = found.best() {
             self.set_settings_page(p);
+            // One plugin found there: its detail opens, as a row would.
+            if p == Page::Plugins {
+                let keys: Vec<String> = found.lit_keys().filter(|k| k.starts_with("plugin-") || *k == "browser" || *k == "telegram" || *k == "email").map(str::to_owned).collect();
+                self.open_found_plugin(&keys);
+            }
         }
     }
 
@@ -455,7 +468,10 @@ fn page(s: &App, t: &Theme, found: &Found, layer: &mut Vec<El>) -> El {
         Page::Shortcuts => shortcuts::page(s, t, found),
         Page::Storage => storage::page(s, t, found),
     };
-    let title = text(p.title()).key("settings-page-title").role("heading").level(2).font(weight(t.ty.xl, t.ty.semibold)).color(t.ink());
+    let title = match p {
+        Page::Plugins => crate::plugins_view::title(s, t, found, layer),
+        _ => text(p.title()).key("settings-page-title").role("heading").level(2).font(weight(t.ty.xl, t.ty.semibold)).color(t.ink()),
+    };
     // A page that another replaces is gone in that frame (`view::page_swap`), so two pages are never drawn one over the other.
     let column = crate::view::page_swap(col().key(format!("settings-{}-page", p.slug())).w_full().max_w(PAGE).gap(t.space.at(6.0)).child(title).child(body));
     col().key("settings-scroll").grow(1.0).min_w(0.0).h_full().px(t.space.at(6.0)).pt(t.space.at(1.0)).pb(t.space.at(10.0)).scroll(rune::ScrollSpec { stick_bottom: false }).child(column)

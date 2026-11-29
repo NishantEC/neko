@@ -16,6 +16,8 @@ scripts/qa/fixture.py STREAM NAME             a real run's stream, cleaned, as a
 NEKO_QA_DROP_SEND=1 scripts/qa/run.sh NAME    the rig's own test: every send is dropped, so its fate check must fail
 ```
 
+Plugins page scenarios: `plugins-list` (the compact list, the Add… menu, the Catalog with no network, a row's own switch, search opening a card), `plugins-remove-leaves-nothing` (Remove names what goes; the secrets file, the kept copies and the removal mark hold nothing after), `plugins-safe-mode` (the app menu's Start Without Plugins through the rig's `menu` step: banner, rows Off, switch inert, leaving) and `plugins-go-back`. The `menu` step runs a menu item's action by its id (`neko_app::menu::action`), since the headless window has no native menu.
+
 The words check, `apps/neko/tests/words.rs`, is a test and not a scenario: it fails when any scene's visible or accessible text says Cattain, captain, crew, subagent, or a raw `task_…` id.
 
 Set `NEKO_TARGET` to your own build cache. Results go to `$NEKO_QA_OUT` (default `/tmp/neko-qa`)

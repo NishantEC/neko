@@ -23,6 +23,7 @@
     { "do": "key", "key": "cmd+," },
     { "do": "wait", "until": { "see": { "key": "settings-page-plugins" } }, "expect": "Settings opens" },
     { "do": "click", "on": { "key": "settings-page-plugins" } },
+    { "do": "click", "on": { "key": "plugin-row-telegram" } },
     { "do": "wait", "until": { "see": { "key": "telegram-dropped", "text": "2 messages from other chats were ignored" } }, "within": 25, "expect": "The card says two messages from other chats were ignored" },
     { "do": "snap", "name": "dropped", "expect": "The paired card with the count of ignored messages" },
     {

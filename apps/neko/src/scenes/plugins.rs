@@ -7,7 +7,7 @@ use neko_protocol::{Need, NeedsItem, PermissionState, RunStatus, TaskStatus, Too
 use rune::TextEdit;
 
 use super::{Script, ago, open_with, permission_item, run, sample_tasks, start, with_workspaces};
-use crate::plugins::{AddSheet, SETTINGS_PAGE, ask_of};
+use crate::plugins::{AddSheet, SETTINGS_PAGE, View, Which, ask_of};
 use crate::state::App;
 
 fn field(key: &str, kind: FieldKind, label: &str, help: Option<&str>) -> SettingField {
@@ -134,6 +134,12 @@ fn with_plugins(s: &mut App, list: Vec<Plugin>) {
     page(s);
 }
 
+/// The page shows plugin number `i`'s whole card, as a row opens it.
+fn detail(s: &mut App, i: usize) {
+    let id = s.plugins[i].id.clone();
+    s.plugin_ui.view = View::Detail(Which::Plugin(id));
+}
+
 // ---- Settings ▸ Plugins -----------------------------------------------------------------------------------------------------------
 
 pub fn plugins_empty(s: &mut App) {
@@ -142,6 +148,7 @@ pub fn plugins_empty(s: &mut App) {
 
 pub fn plugins_waiting(s: &mut App) {
     with_plugins(s, vec![acme_docs(1, Approval::Waiting, false, true)]);
+    detail(s, 0);
 }
 
 /// On, off and waiting together.
@@ -152,22 +159,26 @@ pub fn plugins(s: &mut App) {
 
 pub fn plugins_changed(s: &mut App) {
     with_plugins(s, vec![changed(handbook(1, Approval::Approved, true, true)), notes_sync(2, Approval::Declined, false)]);
+    
 }
 
 pub fn plugins_needs_setup(s: &mut App) {
     let mut broken = notes_sync(2, Approval::Approved, true);
     broken.problem = Some("Its folder is not there any more: /Users/example/plugins/notes-sync.".into());
     with_plugins(s, vec![handbook(1, Approval::Approved, true, false), broken]);
+    
 }
 
 pub fn plugins_check_ok(s: &mut App) {
     let a = checked(acme_docs(1, Approval::Approved, true, true), s, true);
     with_plugins(s, vec![a]);
+    detail(s, 0);
 }
 
 pub fn plugins_check_failed(s: &mut App) {
     let a = checked(acme_docs(1, Approval::Approved, true, true), s, false);
     with_plugins(s, vec![a]);
+    detail(s, 0);
 }
 
 pub fn plugins_testing(s: &mut App) {
@@ -178,16 +189,19 @@ pub fn plugins_testing(s: &mut App) {
 
 pub fn plugins_web(s: &mut App) {
     with_plugins(s, vec![tracker(1, Approval::Approved, true)]);
+    detail(s, 0);
 }
 
 /// A plugin with a setting of every kind; its API key not set yet.
 pub fn plugins_fields_unset(s: &mut App) {
     with_plugins(s, vec![handbook(1, Approval::Approved, true, false)]);
+    detail(s, 0);
 }
 
 pub fn plugins_fields_set(s: &mut App) {
     let p = checked(handbook(1, Approval::Approved, true, true), s, true);
     with_plugins(s, vec![p]);
+    detail(s, 0);
 }
 
 /// The person is changing a secret: a masked field with something typed in it, and Set.
@@ -204,6 +218,7 @@ pub fn plugins_access_only(s: &mut App) {
     let mut a = checked(acme_docs(1, Approval::Approved, true, true), s, true);
     a.access = Access { mode: AccessMode::Only, cats: vec!["cat_mochi".into()] };
     with_plugins(s, vec![a]);
+    detail(s, 0);
 }
 
 /// "Only some cats" chosen, no cat yet: nothing was sent.
@@ -417,4 +432,43 @@ pub fn cat_page_plugins_none_for_cat(s: &mut App) {
     only.access = Access { mode: AccessMode::Only, cats: vec!["cat_mochi".into()] };
     s.plugins = vec![only];
     super::cattains::show_profile(s, "cat_miso");
+}
+
+// ---- The compact list, the catalog and the page's other states ----------------------------------------------------------------------
+
+/// Settings ▸ Plugins with the Add… menu open.
+pub fn plugins_add_menu(s: &mut App) {
+    plugins(s);
+    s.menu_open = Some("plugins-add-menu".into());
+}
+
+/// The catalog: what comes with Neko, a line each.
+pub fn plugins_catalog(s: &mut App) {
+    plugins(s);
+    s.plugin_ui.view = View::Catalog;
+}
+
+/// A plugin that came from a folder whose files changed and were approved again: the earlier version is kept.
+pub fn plugins_go_back(s: &mut App) {
+    let mut p = notes_sync(1, Approval::Approved, true);
+    p.previous = Some("1.0".into());
+    with_plugins(s, vec![p]);
+    detail(s, 0);
+}
+
+/// Safe mode: every plugin reads as off, the switches are disabled and the banner says why.
+pub fn plugins_safe_mode(s: &mut App) {
+    let mut a = checked(acme_docs(1, Approval::Approved, false, true), s, true);
+    a.enabled = false;
+    with_plugins(s, vec![a, notes_sync(2, Approval::Approved, false)]);
+    s.plugin_ui.safe = true;
+}
+
+/// Remove asked on a plugin that has a secret set: the question names what goes.
+pub fn plugins_remove_words(s: &mut App) {
+    let a = checked(handbook(1, Approval::Approved, true, true), s, true);
+    with_plugins(s, vec![a]);
+    detail(s, 0);
+    let id = s.plugins[0].id.clone();
+    s.ask_remove_plugin(&id);
 }

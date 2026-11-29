@@ -15,7 +15,9 @@
     { "do": "key", "key": "cmd+," },
     { "do": "wait", "until": { "see": { "key": "settings-page-plugins" } }, "expect": "Settings opens" },
     { "do": "click", "on": { "key": "settings-page-plugins" } },
-    { "do": "wait", "until": { "see": { "key": "browser-card" } }, "within": 20, "expect": "Settings > Plugins lists the Browser, which comes with Neko" },
+    { "do": "wait", "until": { "see": { "key": "plugin-row-browser" } }, "within": 20, "expect": "Settings > Plugins lists the Browser, which comes with Neko" },
+    { "do": "click", "on": { "key": "plugin-row-browser" } },
+    { "do": "wait", "until": { "see": { "key": "browser-card" } }, "within": 20, "expect": "The Browser row opens its card" },
     { "do": "wait", "until": { "see": { "key": "browser-card", "label": "Browser: Off" } }, "within": 10, "expect": "The card says Off" },
     { "do": "snap", "name": "off", "expect": "The Browser card, Off, with what it will and will not do and Remove" },
     {

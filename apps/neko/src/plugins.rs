@@ -93,7 +93,46 @@ pub struct Ui {
     pub only: HashSet<String>,
     /// Safe mode is on: every plugin is off for this session (docs/knowledge/plugins.md).
     pub safe: bool,
+    /// What the Plugins page shows: the list, the catalog, or one plugin.
+    pub view: View,
+    /// The detail in view was opened from the catalog, so its back control says so.
+    pub from_catalog: bool,
 }
+
+/// What Settings ▸ Plugins shows.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub enum View {
+    /// One row per plugin.
+    #[default]
+    List,
+    /// What comes with Neko, a line each.
+    Catalog,
+    /// One plugin's whole card.
+    Detail(Which),
+}
+
+/// A plugin that has a detail: the two that come with Neko, or one the person added (by id).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Which {
+    Browser,
+    Telegram,
+    Email,
+    Plugin(String),
+}
+
+/// One entry of the catalog: built into the app, so it needs no network.
+pub struct CatalogEntry {
+    pub id: &'static str,
+    pub name: &'static str,
+    pub line: &'static str,
+}
+
+/// What comes with Neko, in the order the catalog lists it.
+pub const CATALOG: [CatalogEntry; 3] = [
+    CatalogEntry { id: "browser", name: "Browser", line: "A browser of its own for each cat, with its own sign-ins." },
+    CatalogEntry { id: "telegram", name: "Telegram", line: "Answer what needs you from Telegram on your phone." },
+    CatalogEntry { id: "email", name: "Email", line: "Let chosen cats read your mail and draft replies; sending waits for your Send." },
+];
 
 /// What a change to one plugin was.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -313,10 +352,59 @@ impl App {
         self.plugins.iter().find(|p| p.id == id)
     }
 
-    /// Settings ▸ Plugins, at a plugin when one is named: the keyboard goes to the plugin's first control.
+    /// A row opened: the plugin's whole card, with a way back.
+    pub fn open_plugin_detail(&mut self, which: Which) {
+        self.plugin_ui.from_catalog = false;
+        self.plugin_ui.view = View::Detail(which);
+        self.menu_open = None;
+    }
+
+    /// Add… ▸ From the catalog.
+    pub fn open_catalog(&mut self) {
+        self.plugin_ui.view = View::Catalog;
+        self.menu_open = None;
+    }
+
+    /// A catalog row opened: the same detail, whose back control returns to the catalog.
+    pub fn open_catalog_entry(&mut self, which: Which) {
+        self.plugin_ui.view = View::Detail(which);
+        self.plugin_ui.from_catalog = true;
+    }
+
+    /// The back control of a sub-page.
+    pub fn plugins_back(&mut self) {
+        self.plugin_ui.view = if matches!(self.plugin_ui.view, View::Detail(_)) && self.plugin_ui.from_catalog { View::Catalog } else { View::List };
+        self.plugin_ui.from_catalog = false;
+        self.menu_open = None;
+    }
+
+    /// Return in Settings' search field found one plugin on this page: its detail opens.
+    pub fn open_found_plugin(&mut self, keys: &[String]) {
+        let mut hits: Vec<Which> = keys
+            .iter()
+            .filter_map(|k| match k.as_str() {
+                "browser" => Some(Which::Browser),
+                "telegram" => Some(Which::Telegram),
+                "email" => Some(Which::Email),
+                k => k.strip_prefix("plugin-").map(|id| Which::Plugin(id.to_owned())),
+            })
+            .filter(|w| !matches!(w, Which::Plugin(id) if self.plugin(id).is_none()))
+            .collect();
+        hits.dedup();
+        if let [one] = hits.as_slice() {
+            self.open_plugin_detail(one.clone());
+        }
+    }
+
+    /// Settings ▸ Plugins, at a plugin when one is named: its detail opens and the keyboard goes to its first control.
     pub fn open_plugins(&mut self, at: Option<&str>) {
         self.open_settings();
         self.set_settings_page(SETTINGS_PAGE);
+        if let Some(id) = at.filter(|id| self.plugin(id).is_some()) {
+            self.open_plugin_detail(Which::Plugin(id.to_owned()));
+        } else {
+            self.plugin_ui.view = View::List;
+        }
         if let Some(p) = at.and_then(|id| self.plugin(id)) {
             let key = match p.state() {
                 PluginState::Waiting | PluginState::Changed | PluginState::Declined => format!("plugin-{}-approve", p.id),
@@ -352,6 +440,7 @@ impl App {
         self.plugin_ui.safe = on;
         self.browser_ask_info();
         self.telegram_ask_info();
+        self.email_ask_info();
         self.say(if on { "Safe mode: every plugin is off until you start with plugins again.".to_owned() } else { "Plugins are back, as you left them.".to_owned() }, false);
     }
 
@@ -593,6 +682,10 @@ impl App {
 
     pub fn drop_plugin(&mut self, id: &str) {
         self.plugins.retain(|p| p.id != id);
+        if self.plugin_ui.view == View::Detail(Which::Plugin(id.to_owned())) {
+            self.plugin_ui.view = View::List;
+            self.plugin_ui.from_catalog = false;
+        }
         self.plugin_ui.busy.remove(id);
         self.plugin_ui.testing.remove(id);
         self.plugin_ui.notes.remove(id);
@@ -625,6 +718,13 @@ impl App {
                     self.upsert_plugin(p);
                 }
                 self.plugin_ui.add = None;
+                if let [one] = names.as_slice() {
+                    // One plugin added: its card opens, with Approve.
+                    if let Some(p) = self.plugins.iter().find(|p| &p.name == one) {
+                        let id = p.id.clone();
+                        self.open_plugin_detail(Which::Plugin(id));
+                    }
+                }
                 self.say(format!("Added {}. It waits for your approval.", list_words(&names)), false);
                 self.focus_next = first.map(|id| format!("plugin-{id}-approve"));
                 None
@@ -639,6 +739,7 @@ impl App {
             (Some(Asked::PluginFolder), Reply::Plugin { plugin }) => {
                 self.say(format!("Added {}. It waits for your approval.", plugin.name), false);
                 self.focus_next = Some(format!("plugin-{}-approve", plugin.id));
+                self.open_plugin_detail(Which::Plugin(plugin.id.clone()));
                 self.upsert_plugin(plugin);
                 None
             }

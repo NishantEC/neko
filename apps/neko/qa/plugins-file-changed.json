@@ -21,7 +21,7 @@
     {"do": "key", "key": "cmd+,"},
     {"do": "wait", "until": {"see": {"key": "settings-page-plugins"}}, "expect": "Settings opens"},
     {"do": "click", "on": {"key": "settings-page-plugins"}},
-    {"do": "wait", "until": {"see": {"key": "plugins-add-folder"}}, "expect": "Settings > Plugins offers Add plugin folder"},
+    {"do": "wait", "until": {"see": {"key": "plugins-add"}}, "expect": "Settings > Plugins offers Add plugin folder"},
     {"do": "add-plugin-folder", "path": "$files/notes-plugin"},
     {"do": "wait", "until": {"see": {"text": "Waiting for your approval"}}, "within": 15, "expect": "The plugin is added and waits"},
     {"do": "key", "key": "cmd+2"},

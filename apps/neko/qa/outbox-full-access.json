@@ -80,7 +80,7 @@
       "do": "wait",
       "until": {
         "see": {
-          "key": "plugins-add-folder"
+          "key": "plugins-add"
         }
       },
       "expect": "Settings > Plugins offers Add plugin folder"

@@ -1,0 +1,254 @@
+{
+  "name": "plugins-list",
+  "title": "Plugins: a compact list, one row per plugin, a Catalog built into the app, and a search that opens one plugin",
+  "about": "Settings > Plugins is a list: the Browser and Telegram (they come with Neko) each a row with an icon, a line of state and a switch. Add… offers From the catalog, From a folder and MCP server. The Catalog lists what ships inside Neko with a line each. It is built into the app: the daemon is given a dead proxy and no network, and the Catalog still reads the same. A row opens its card and Back returns. Searching for Telegram and pressing Return opens its card.",
+  "cli": [
+    "fake"
+  ],
+  "size": [
+    1300,
+    860
+  ],
+  "setup": {
+    "daemon_env": {
+      "https_proxy": "http://127.0.0.1:9",
+      "http_proxy": "http://127.0.0.1:9",
+      "ALL_PROXY": "http://127.0.0.1:9",
+      "NEKO_BROWSER_FAKE": "1"
+    }
+  },
+  "steps": [
+    {
+      "do": "key",
+      "key": "cmd+,"
+    },
+    {
+      "do": "wait",
+      "until": {
+        "see": {
+          "key": "settings-page-plugins"
+        }
+      },
+      "within": 10,
+      "expect": "Settings opens"
+    },
+    {
+      "do": "click",
+      "on": {
+        "key": "settings-page-plugins"
+      }
+    },
+    {
+      "do": "wait",
+      "until": {
+        "see": {
+          "key": "plugin-row-browser"
+        }
+      },
+      "within": 20,
+      "expect": "The Browser is a row"
+    },
+    {
+      "do": "assert",
+      "that": {
+        "all": [
+          {
+            "see": {
+              "key": "plugin-row-telegram"
+            }
+          },
+          {
+            "see": {
+              "key": "browser-switch"
+            }
+          },
+          {
+            "see": {
+              "key": "telegram-switch"
+            }
+          },
+          {
+            "see": {
+              "key": "plugin-row-browser",
+              "label": "Browser: Off"
+            }
+          }
+        ]
+      },
+      "expect": "Both rows are there, each with its switch, the Browser Off"
+    },
+    {
+      "do": "snap",
+      "name": "list",
+      "expect": "The compact list: Browser and Telegram under Comes with Neko"
+    },
+    {
+      "do": "click",
+      "on": {
+        "key": "plugins-add"
+      }
+    },
+    {
+      "do": "wait",
+      "until": {
+        "see": {
+          "key": "plugins-add-catalog"
+        }
+      },
+      "within": 15,
+      "expect": "The Add… menu offers From the catalog"
+    },
+    {
+      "do": "assert",
+      "that": {
+        "all": [
+          {
+            "see": {
+              "key": "plugins-add-folder"
+            }
+          },
+          {
+            "see": {
+              "key": "plugins-add-json"
+            }
+          }
+        ]
+      },
+      "expect": "and From a folder and MCP server"
+    },
+    {
+      "do": "snap",
+      "name": "add-menu",
+      "expect": "The Add… menu"
+    },
+    {
+      "do": "click",
+      "on": {
+        "key": "plugins-add-catalog"
+      }
+    },
+    {
+      "do": "wait",
+      "until": {
+        "see": {
+          "key": "catalog-row-browser"
+        }
+      },
+      "within": 15,
+      "expect": "The Catalog lists the Browser"
+    },
+    {
+      "do": "assert",
+      "that": {
+        "all": [
+          {
+            "see": {
+              "key": "catalog-row-telegram"
+            }
+          },
+          {
+            "see": {
+              "key": "plugins-catalog-about",
+              "text": "nothing is fetched from the internet"
+            }
+          }
+        ]
+      },
+      "expect": "and Telegram, and says nothing is fetched"
+    },
+    {
+      "do": "snap",
+      "name": "catalog",
+      "expect": "The Catalog, a line each"
+    },
+    {
+      "do": "click",
+      "on": {
+        "key": "catalog-row-telegram"
+      }
+    },
+    {
+      "do": "wait",
+      "until": {
+        "see": {
+          "key": "telegram-card"
+        }
+      },
+      "within": 15,
+      "expect": "A catalog row opens its card"
+    },
+    {
+      "do": "click",
+      "on": {
+        "key": "plugins-back"
+      }
+    },
+    {
+      "do": "wait",
+      "until": {
+        "see": {
+          "key": "catalog-row-telegram"
+        }
+      },
+      "within": 15,
+      "expect": "Back returns to the Catalog"
+    },
+    {
+      "do": "click",
+      "on": {
+        "key": "plugins-back"
+      }
+    },
+    {
+      "do": "wait",
+      "until": {
+        "see": {
+          "key": "plugin-row-browser"
+        }
+      },
+      "within": 15,
+      "expect": "and Back again to the list"
+    },
+    {
+      "do": "click",
+      "on": {
+        "key": "browser-switch"
+      }
+    },
+    {
+      "do": "wait",
+      "until": {
+        "see": {
+          "key": "plugin-row-browser",
+          "label_is": "Browser: On · 3 cats"
+        }
+      },
+      "within": 15,
+      "expect": "The row's own switch turns it on, the line says so"
+    },
+    {
+      "do": "click",
+      "on": {
+        "key": "settings-search"
+      }
+    },
+    {
+      "do": "type",
+      "text": "telegram"
+    },
+    {
+      "do": "key",
+      "key": "return"
+    },
+    {
+      "do": "wait",
+      "until": {
+        "see": {
+          "key": "telegram-card"
+        }
+      },
+      "within": 15,
+      "expect": "Return on a search that found one plugin opens its card"
+    }
+  ]
+}

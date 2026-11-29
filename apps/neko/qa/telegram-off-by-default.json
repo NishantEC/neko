@@ -17,7 +17,9 @@
     { "do": "key", "key": "cmd+," },
     { "do": "wait", "until": { "see": { "key": "settings-page-plugins" } }, "expect": "Settings opens" },
     { "do": "click", "on": { "key": "settings-page-plugins" } },
-    { "do": "wait", "until": { "see": { "key": "telegram-card", "label": "Telegram: Off" } }, "within": 20, "expect": "Settings > Plugins lists Telegram, which comes with Neko, Off" },
+    { "do": "wait", "until": { "see": { "key": "plugin-row-telegram", "label": "Telegram: Off" } }, "within": 20, "expect": "Settings > Plugins lists Telegram, which comes with Neko, Off" },
+    { "do": "click", "on": { "key": "plugin-row-telegram" } },
+    { "do": "wait", "until": { "see": { "key": "telegram-card", "label": "Telegram: Off" } }, "within": 20, "expect": "The Telegram row opens its card" },
     { "do": "snap", "name": "off", "expect": "The Telegram card, Off, with what it will and will not do" },
     {
       "do": "assert",

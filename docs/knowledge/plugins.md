@@ -313,14 +313,32 @@ is since the manifest became what it is now. Approve and Decline are `approve_pl
 
 ## In the app
 
-Settings ▸ Plugins (⌘, then Plugins in the page list): the plugins with their state in words, Add MCP server… (a sheet that reads the paste live with
-`parse_mcp_json` and shows names only, never a value) and Add plugin folder…, and per plugin its switch, its declared settings as fields (a
-secret is a masked field and then "Set" with Change and Remove, never shown again), which cats may use it, Test with its result, and Remove
-(asks first). "Needs you" shows a plugin as a plug (no cat) in a group of its own, with the exact command, what it is handed and Approve and
-Decline, no default key and no button on its notification. A cat's Profile lists the plugins it may use, and a plugin's tool step reads
-"acme-docs · search". Details and keys: `app-shell.md`, `design.md`.
+Settings ▸ Plugins (⌘, then Plugins in the page list) is one compact page (`plugins_view.rs`), the way System Settings lays one out:
 
-## Off, Remove, Go back, safe mode (protocol 36)
+- **The list.** One row per plugin on a quiet surface, hairlines between: an icon, the name, one line of state (`Off`, `On · 2 cats`,
+  `Waiting for your approval`, `Needs a bot token`, `Waiting for the code`, `On · paired with Asha`, `Off · safe mode`) and, for a
+  plugin that can be switched, its switch. Two groups: "Added by you" (the pasted and folder plugins, oldest first) and "Comes
+  with Neko" (the Browser and Telegram, always listed, off until switched on). The switches keep their keys (`browser-switch`,
+  `telegram-switch`, `plugin-<id>-switch`) and are their own controls beside the row, never inside it. The row itself
+  (`plugin-row-<id>`, `plugin-row-browser`, `plugin-row-telegram`) opens the plugin.
+- **The detail.** The plugin's whole card, in place, under a heading row with a back control (`plugins-back`: "‹ Plugins", or "‹ Catalog"
+  when it was opened from the catalog). The cards are what they were: a pasted server's settings as fields (a secret is a masked field,
+  then "Set" with Change and Remove, never shown again), which cats may use it, Test with its result, Remove (asks first, in
+  words that name exactly what goes), Go back when an earlier version is kept; the Browser's and Telegram's own cards with their own
+  Remove. Adding one opens its card with Approve under the keyboard.
+- **Add…** in the page heading is a menu: From the catalog, From a folder… (the Mac's folder panel), MCP server… (the sheet that reads
+  the paste live with `parse_mcp_json`, names only, never a value). "Needs you" shows a plugin as a plug (no cat) in a group of its
+  own, with the exact command, what it is handed and Approve and Decline, no default key and no button on its notification.
+- **The Catalog** (`plugins::CATALOG`) lists what ships inside Neko with a line each and its state, and a row opens the detail. It is
+  a constant in the app: nothing is fetched, there is no network client in the app to ask, and the scenario `plugins-list` runs it with
+  the daemon's proxies pointing nowhere.
+- **Search** (Settings' field): a plugin's name and what it says about itself, the Browser and Telegram by their words, "catalog" and
+  "Safe mode" find the page and mark the row; Return when exactly one plugin is found opens its detail.
+- **Safe mode** shows a banner at the top ("Safe mode is on", with "Start with plugins"), every row reads Off, and no switch works.
+- A cat's Profile lists the plugins it may use (each opens that plugin's detail), and a plugin's tool step reads "acme-docs · search".
+  Details and keys: `app-shell.md`, `design.md`.
+
+## Off, Remove, Go back, safe mode (protocol 37)
 
 - **Off** stops a plugin and takes its tools out of runs (`Plugin::runs_for`, the Browser's and Telegram's switches). It keeps
   everything else: settings, secrets, profiles, the pairing. A run already going keeps the tools it was handed; the next one has none.

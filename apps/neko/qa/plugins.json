@@ -36,10 +36,25 @@
       "do": "wait",
       "until": {
         "see": {
+          "key": "plugins-add"
+        }
+      },
+      "expect": "Settings ▸ Plugins lists its plugins and offers Add…"
+    },
+    {
+      "do": "click",
+      "on": {
+        "key": "plugins-add"
+      }
+    },
+    {
+      "do": "wait",
+      "until": {
+        "see": {
           "key": "plugins-add-json"
         }
       },
-      "expect": "Settings ▸ Plugins says what plugins are and offers Add MCP server…"
+      "expect": "The Add… menu offers From the catalog, From a folder and MCP server"
     },
     {
       "do": "click",
@@ -189,10 +204,10 @@
       "do": "wait",
       "until": {
         "see": {
-          "key": "plugins-add-json"
+          "key": "plugins-add"
         }
       },
-      "expect": "Settings ▸ Plugins says what plugins are and offers Add MCP server…"
+      "expect": "Settings ▸ Plugins lists its plugins and offers Add…"
     },
     {
       "do": "click",

@@ -20,6 +20,7 @@
     { "do": "click", "on": { "key": "settings-page-plugins" } },
     { "do": "wait", "until": { "see": { "key": "telegram-switch" } }, "within": 20, "expect": "The Telegram card is there" },
     { "do": "click", "on": { "key": "telegram-switch" } },
+    { "do": "click", "on": { "key": "plugin-row-telegram" } },
     { "do": "wait", "until": { "see": { "key": "telegram-token-input" } }, "within": 10, "expect": "The token field shows" },
     { "do": "click", "on": { "key": "telegram-token-input" } },
     { "do": "type", "text": "123456:ABC-placeholder-token" },

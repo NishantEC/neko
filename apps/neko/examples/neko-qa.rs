@@ -659,6 +659,12 @@ impl Headless<'_> {
                 }
             }
             "sleep" => self.sleep(v["secs"].as_f64().unwrap_or(1.0)),
+            "menu" => {
+                // A menu item of the app's menu bar, as choosing it would run it (the headless window has no native menu).
+                let id = v["item"].as_str().unwrap_or("").to_owned();
+                self.rt()?.update(move |s, tx| neko_app::menu::action(&id)(s, tx));
+                self.pump();
+            }
             "wait" => {
                 self.wait(&v["until"], within)?;
             }

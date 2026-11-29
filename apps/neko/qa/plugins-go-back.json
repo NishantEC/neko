@@ -1,0 +1,207 @@
+{
+  "name": "plugins-go-back",
+  "title": "Go back to the version you approved before puts the earlier files back",
+  "about": "A format 2 folder plugin is approved; its listed file changes and the new version is approved too. The card offers Go back to the version you approved before; pressing it puts the earlier file back in the folder and the plugin stays approved with nothing new to answer.",
+  "cli": [
+    "fake"
+  ],
+  "setup": {
+    "daemon_env": {
+      "NEKO_FAKE_RECORD": "$work/fake-record.jsonl",
+      "NEKO_SECRETS_FILE": "$work/secrets-test.json"
+    },
+    "files": {
+      "notes-plugin": {
+        "files": {
+          "neko-plugin.json": "{\"neko_plugin\": 2, \"name\": \"folder-notes\", \"version\": \"1.0\", \"tier\": \"mcp\", \"contributes\": {\"mcp\": {\"command\": \"$fake_mcp\", \"args\": [\"--name\", \"fake-notes\"]}}, \"grants\": {\"exec\": [\"neko-fake-mcp\"], \"effects\": {\"read\": \"on\"}}, \"files\": [\"server.js\"]}",
+          "server.js": "console.log('miso');\n"
+        }
+      }
+    }
+  },
+  "steps": [
+    {
+      "do": "key",
+      "key": "cmd+,"
+    },
+    {
+      "do": "wait",
+      "until": {
+        "see": {
+          "key": "settings-page-plugins"
+        }
+      },
+      "expect": "Settings opens"
+    },
+    {
+      "do": "click",
+      "on": {
+        "key": "settings-page-plugins"
+      }
+    },
+    {
+      "do": "wait",
+      "until": {
+        "see": {
+          "key": "plugins-add"
+        }
+      },
+      "expect": "Settings > Plugins offers Add plugin folder"
+    },
+    {
+      "do": "add-plugin-folder",
+      "path": "$files/notes-plugin"
+    },
+    {
+      "do": "wait",
+      "until": {
+        "see": {
+          "text": "Waiting for your approval"
+        }
+      },
+      "within": 15,
+      "expect": "The plugin is added and waits"
+    },
+    {
+      "do": "key",
+      "key": "cmd+2"
+    },
+    {
+      "do": "wait",
+      "until": {
+        "see": {
+          "key": "need-plugin:*-approve"
+        }
+      },
+      "within": 15,
+      "expect": "It waits in Needs you"
+    },
+    {
+      "do": "click",
+      "on": {
+        "key": "need-plugin:*-approve"
+      }
+    },
+    {
+      "do": "wait",
+      "until": {
+        "gone": {
+          "key": "need-plugin:*-approve"
+        }
+      },
+      "expect": "Approved"
+    },
+    {
+      "do": "run",
+      "cmd": "echo \"console.log('two');\" > '$files/notes-plugin/server.js'"
+    },
+    {
+      "do": "key",
+      "key": "cmd+2"
+    },
+    {
+      "do": "wait",
+      "until": {
+        "see": {
+          "key": "need-plugin:*-approve"
+        }
+      },
+      "within": 20,
+      "expect": "The changed file asks again"
+    },
+    {
+      "do": "click",
+      "on": {
+        "key": "need-plugin:*-approve"
+      }
+    },
+    {
+      "do": "wait",
+      "until": {
+        "gone": {
+          "key": "need-plugin:*-approve"
+        }
+      },
+      "expect": "The new version is approved"
+    },
+    {
+      "do": "key",
+      "key": "cmd+,"
+    },
+    {
+      "do": "click",
+      "on": {
+        "key": "settings-page-plugins"
+      }
+    },
+    {
+      "do": "wait",
+      "until": {
+        "see": {
+          "key": "plugin-row-*",
+          "label": "folder-notes"
+        }
+      },
+      "within": 15,
+      "expect": "The plugin's row"
+    },
+    {
+      "do": "click",
+      "on": {
+        "key": "plugin-row-*",
+        "label": "folder-notes"
+      }
+    },
+    {
+      "do": "wait",
+      "until": {
+        "see": {
+          "key": "plugin-*-go-back"
+        }
+      },
+      "within": 15,
+      "expect": "The card offers Go back to the version you approved before"
+    },
+    {
+      "do": "snap",
+      "name": "go-back",
+      "expect": "The card with Go back"
+    },
+    {
+      "do": "click",
+      "on": {
+        "key": "plugin-*-go-back"
+      }
+    },
+    {
+      "do": "wait",
+      "until": {
+        "sh": {
+          "run": "cat '$files/notes-plugin/server.js'",
+          "has": "console.log('miso');"
+        }
+      },
+      "within": 15,
+      "expect": "The file in the folder is as it was approved before"
+    },
+    {
+      "do": "wait",
+      "until": {
+        "all": [
+          {
+            "see": {
+              "key": "plugin-*-switch"
+            }
+          },
+          {
+            "gone": {
+              "key": "plugin-*-approve"
+            }
+          }
+        ]
+      },
+      "within": 15,
+      "expect": "and the plugin is approved, with no new question"
+    }
+  ]
+}

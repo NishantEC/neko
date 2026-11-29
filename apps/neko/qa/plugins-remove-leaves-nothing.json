@@ -1,0 +1,206 @@
+{
+  "name": "plugins-remove-leaves-nothing",
+  "title": "Remove says exactly what goes, and then nothing is left",
+  "about": "A server is pasted with a secret and approved. Remove asks, naming its Keychain secret and what stays; confirming removes the plugin. The secrets file (standing in for the Keychain) no longer holds the secret or the plugin's id, and no mark of a half-finished removal is left in the data folder.",
+  "cli": [
+    "fake"
+  ],
+  "size": [
+    1300,
+    1100
+  ],
+  "setup": {
+    "daemon_env": {
+      "NEKO_SECRETS_FILE": "$work/secrets-test.json"
+    }
+  },
+  "steps": [
+    {
+      "do": "key",
+      "key": "cmd+,"
+    },
+    {
+      "do": "wait",
+      "until": {
+        "see": {
+          "key": "settings-page-plugins"
+        }
+      },
+      "within": 10,
+      "expect": "Settings opens"
+    },
+    {
+      "do": "click",
+      "on": {
+        "key": "settings-page-plugins"
+      }
+    },
+    {
+      "do": "wait",
+      "until": {
+        "see": {
+          "key": "plugins-add"
+        }
+      },
+      "within": 15,
+      "expect": "Plugins lists its rows with Add…"
+    },
+    {
+      "do": "click",
+      "on": {
+        "key": "plugins-add"
+      }
+    },
+    {
+      "do": "click",
+      "on": {
+        "key": "plugins-add-json"
+      }
+    },
+    {
+      "do": "wait",
+      "until": {
+        "see": {
+          "key": "plugin-json-input"
+        }
+      },
+      "within": 15,
+      "expect": "The sheet opens"
+    },
+    {
+      "do": "sleep",
+      "secs": 1
+    },
+    {
+      "do": "click",
+      "on": {
+        "key": "plugin-json-input"
+      }
+    },
+    {
+      "do": "type",
+      "text": "{\"mcpServers\": {\"acme-docs\": {\"command\": \"$fake_mcp\", \"args\": [\"--name\", \"fake-acme\"], \"env\": {\"ACME_TOKEN\": \"qa-remove-secret-1\"}}}}"
+    },
+    {
+      "do": "sleep",
+      "secs": 0.5
+    },
+    {
+      "do": "click",
+      "on": {
+        "key": "plugin-add-submit"
+      }
+    },
+    {
+      "do": "wait",
+      "until": {
+        "see": {
+          "key": "plugin-*-approve"
+        }
+      },
+      "within": 15,
+      "expect": "The new plugin's card opens with Approve"
+    },
+    {
+      "do": "click",
+      "on": {
+        "key": "plugin-*-approve"
+      }
+    },
+    {
+      "do": "wait",
+      "until": {
+        "see": {
+          "key": "plugin-*-switch"
+        }
+      },
+      "within": 15,
+      "expect": "Approved: the card has its switch"
+    },
+    {
+      "do": "assert",
+      "that": {
+        "file": {
+          "path": "$work/secrets-test.json",
+          "has": "qa-remove-secret-1"
+        }
+      },
+      "expect": "The secret is in the Keychain stand-in"
+    },
+    {
+      "do": "click",
+      "on": {
+        "name": "Remove…", "role": "button"
+      }
+    },
+    {
+      "do": "wait",
+      "until": {
+        "see": {
+          "key": "remove-plugin-action"
+        }
+      },
+      "within": 15,
+      "expect": "Remove asks"
+    },
+    {
+      "do": "assert",
+      "that": {
+        "see": {
+          "text": "from the Keychain"
+        }
+      },
+      "expect": "and names what goes: the secret, from the Keychain"
+    },
+    {
+      "do": "assert",
+      "that": {
+        "see": {
+          "text": "Nothing else on this Mac is touched."
+        }
+      },
+      "expect": "and what stays"
+    },
+    {
+      "do": "snap",
+      "name": "remove-words",
+      "expect": "The question that names what goes"
+    },
+    {
+      "do": "click",
+      "on": {
+        "key": "remove-plugin-action"
+      }
+    },
+    {
+      "do": "wait",
+      "until": {
+        "see": {
+          "key": "plugins-empty"
+        }
+      },
+      "within": 20,
+      "expect": "The plugin is gone"
+    },
+    {
+      "do": "assert",
+      "that": {
+        "file": {
+          "path": "$work/secrets-test.json",
+          "lacks": "qa-remove-secret-1"
+        }
+      },
+      "expect": "Its secret left the Keychain"
+    },
+    {
+      "do": "assert",
+      "that": {
+        "sh": {
+          "run": "find '$data/removing' '$data/plugin-approved' -type f 2>/dev/null | wc -l | tr -d ' '",
+          "is": "0"
+        }
+      },
+      "expect": "No mark and no kept copy is left"
+    }
+  ]
+}

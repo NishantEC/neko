@@ -339,9 +339,9 @@ fn settings_plugins_has_the_switch_for_the_persons_own_mcp_servers_off_by_defaul
     assert_eq!(str_of(&sw, "name"), "Also give runs my own Claude Code MCP servers");
     assert!(!sw.get("states").and_then(|s| s.as_array()).is_some_and(|s| s.iter().any(|x| x == "checked")), "off by default: {sw}");
     assert!(names(&rt).contains("Off: a run gets only Neko's own tool and the plugins you approved, which keeps runs quick. On: runs also load the MCP servers in your Claude Code settings."));
-    // It is the first thing on the page, above the plugins.
+    // It sits below the list of plugins.
     let (a, b) = (el(&rt, "own-mcp"), el(&rt, "plugins-empty"));
-    assert!(a.rect[1] < b.rect[1]);
+    assert!(a.rect[1] > b.rect[1]);
 }
 
 #[test]

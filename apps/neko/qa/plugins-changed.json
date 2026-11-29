@@ -42,10 +42,10 @@
       "do": "wait",
       "until": {
         "see": {
-          "key": "plugins-add-json"
+          "key": "plugins-add"
         }
       },
-      "expect": "Settings ▸ Plugins says what plugins are and offers Add MCP server…"
+      "expect": "Settings ▸ Plugins lists its plugins and offers Add…"
     },
     {
       "do": "add-plugin-folder",
