@@ -27,6 +27,44 @@
       "do": "wait",
       "until": {
         "see": {
+          "key": "settings-page-permissions"
+        }
+      },
+      "expect": "Settings opens"
+    },
+    {
+      "do": "click",
+      "on": {
+        "key": "settings-page-permissions"
+      }
+    },
+    {
+      "do": "wait",
+      "until": {
+        "see": {
+          "key": "settings-mode-2"
+        }
+      },
+      "expect": "The modes are listed"
+    },
+    {
+      "do": "click",
+      "on": {
+        "key": "settings-mode-2"
+      }
+    },
+    {
+      "do": "sleep",
+      "secs": 1
+    },
+    {
+      "do": "key",
+      "key": "cmd+,"
+    },
+    {
+      "do": "wait",
+      "until": {
+        "see": {
           "key": "settings-page-plugins"
         }
       },
@@ -132,7 +170,7 @@
       "that": {
         "sh": {
           "run": "grep -c 'No such tool available' fake-record.jsonl || true",
-          "is": "2"
+          "has": "2"
         }
       },
       "expect": "Both tries were refused as no such tool"

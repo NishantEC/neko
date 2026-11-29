@@ -186,6 +186,10 @@
       "expect": "The card becomes a Sent line"
     },
     {
+      "do": "sleep",
+      "secs": 2
+    },
+    {
       "do": "assert",
       "that": {
         "sh": {

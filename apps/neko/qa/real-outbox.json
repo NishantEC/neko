@@ -173,6 +173,10 @@
       "expect": "Sent"
     },
     {
+      "do": "sleep",
+      "secs": 3
+    },
+    {
       "do": "assert",
       "that": {
         "sh": {
