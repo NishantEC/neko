@@ -5,6 +5,7 @@
   "cli": [
     "fake"
   ],
+  "size": [1300, 1500],
   "setup": {
     "daemon_env": {
       "NEKO_FAKE_RECORD": "$work/fake-record.jsonl",
