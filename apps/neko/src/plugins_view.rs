@@ -489,15 +489,14 @@ fn go_back_row(t: &Theme, p: &Plugin, before: &str, busy: bool) -> El {
     let key = format!("plugin-{}", p.id);
     let id = p.id.clone();
     let which = if before == "0" { "the one before".to_owned() } else { format!("version {before}") };
-    row()
+    col()
         .key(format!("{key}-go-back-row"))
         .role("group")
         .label(format!("An earlier version of {} is kept", p.name))
         .w_full()
-        .gap(t.space.at(3.0))
-        .center_y()
-        .child(text(format!("Neko kept the files of {which}, which you approved before this one. Going back puts them in the folder; this version stays kept, so you can go forward again.")).key(format!("{key}-go-back-about")).font(t.ty.sm).color(t.ink_muted()).wrap().min_w(0.0).grow(1.0))
-        .child(Button::<App>::new(format!("{key}-go-back"), "Go back to the version you approved before").variant(ButtonVariant::Secondary).size(Size::Sm).disabled(busy).on_press(move |s: &mut App| s.go_back_plugin(&id)).build(t))
+        .gap(t.space.at(2.0))
+        .child(text(format!("Neko kept the files of {which}, which you approved before this one. Going back puts them in the folder; this version stays kept, so you can go forward again.")).key(format!("{key}-go-back-about")).font(t.ty.sm).color(t.ink_muted()).wrap().min_w(0.0))
+        .child(row().child(Button::<App>::new(format!("{key}-go-back"), "Go back to the version you approved before").variant(ButtonVariant::Secondary).size(Size::Sm).disabled(busy).on_press(move |s: &mut App| s.go_back_plugin(&id)).build(t)))
 }
 
 fn note_line(t: &Theme, key: &str, icon: &'static rune::Icon, ink: rune::Color, words: &str) -> El {

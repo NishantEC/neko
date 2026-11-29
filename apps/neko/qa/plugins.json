@@ -204,10 +204,10 @@
       "do": "wait",
       "until": {
         "see": {
-          "key": "plugins-add"
+          "key": "plugin-*-test"
         }
       },
-      "expect": "Settings ▸ Plugins lists its plugins and offers Add…"
+      "expect": "The plugin's card is on its page"
     },
     {
       "do": "click",
