@@ -65,7 +65,7 @@ fn checkpoint_of(r: &rusqlite::Row<'_>) -> rusqlite::Result<Checkpoint> {
     })
 }
 
-/// Reads a run's undo from its columns (`undo_state`, `undo_why`, `undo_files`, `undo_added`, `undo_removed`, `undo_committed`,
+/// Reads a run's undo from its columns (`undo_state`, `undo_why`, `undo_files`, `undo_added`, `undo_removed`, `undo_committed`, `undo_commits`,
 /// from `first` on).
 pub(crate) fn undo_of(r: &rusqlite::Row<'_>, first: usize) -> rusqlite::Result<Option<RunUndo>> {
     let Some(state) = r.get::<_, Option<String>>(first)? else { return Ok(None) };
@@ -73,7 +73,7 @@ pub(crate) fn undo_of(r: &rusqlite::Row<'_>, first: usize) -> rusqlite::Result<O
         (Some(files), Some(added), Some(removed)) => Some(Changes { files, added, removed }),
         _ => None,
     };
-    Ok(Some(RunUndo { state: status_of::<UndoState>(&state)?, why: r.get(first + 1)?, changes, committed: r.get::<_, Option<i64>>(first + 5)?.unwrap_or(0) != 0 }))
+    Ok(Some(RunUndo { state: status_of::<UndoState>(&state)?, why: r.get(first + 1)?, changes, committed: r.get::<_, Option<i64>>(first + 5)?.unwrap_or(0) != 0, commits: r.get::<_, Option<i64>>(first + 6)?.unwrap_or(0).max(0) as u32 }))
 }
 
 impl Store {
@@ -145,8 +145,8 @@ impl Store {
         let tx = self.conn.transaction()?;
         let (files, added, removed) = u.changes.map_or((None, None, None), |c| (Some(c.files), Some(c.added), Some(c.removed)));
         tx.execute(
-            "UPDATE runs SET undo_state = ?2, undo_why = ?3, undo_files = ?4, undo_added = ?5, undo_removed = ?6, undo_committed = ?7 WHERE id = ?1",
-            params![run.0, status_name(u.state), u.why, files, added, removed, u.committed as i64],
+            "UPDATE runs SET undo_state = ?2, undo_why = ?3, undo_files = ?4, undo_added = ?5, undo_removed = ?6, undo_committed = ?7, undo_commits = ?8 WHERE id = ?1",
+            params![run.0, status_name(u.state), u.why, files, added, removed, u.committed as i64, u.commits as i64],
         )?;
         let seq = crate::records::log_event(&tx, now_ms, &run.0, "run_undo", serde_json::json!({ "state": status_name(u.state) }))?;
         tx.commit()?;

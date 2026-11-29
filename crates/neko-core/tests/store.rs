@@ -74,16 +74,16 @@ fn migrations_run_once_from_version_one_and_a_newer_store_is_left_alone() {
     let (path, _g) = temp();
     let s = Store::open(&path).unwrap();
     assert_eq!(s.version().unwrap(), SCHEMA_VERSION);
-    assert_eq!(SCHEMA_VERSION, 21);
+    assert_eq!(SCHEMA_VERSION, 22);
     let mode: String = s.connection().query_row("PRAGMA journal_mode", [], |r| r.get(0)).unwrap();
     assert_eq!(mode, "wal");
     drop(s);
     let s = Store::open(&path).unwrap();
-    assert_eq!(s.version().unwrap(), 21, "opening again changes nothing");
+    assert_eq!(s.version().unwrap(), 22, "opening again changes nothing");
     s.connection().pragma_update(None, "user_version", 99).unwrap();
     drop(s);
     match Store::open(&path) {
-        Err(StoreError::Newer { found: 99, known: 21 }) => {}
+        Err(StoreError::Newer { found: 99, known: 22 }) => {}
         Err(e) => panic!("wrong error: {e}"),
         Ok(_) => panic!("a store from a newer Neko must not be opened"),
     }
@@ -127,7 +127,7 @@ fn version_5_adds_checkpoints_and_a_run_s_undo() {
     };
     s.insert_checkpoint(&cp, 3).unwrap();
     assert_eq!(s.checkpoints_of(&cp.task).unwrap(), vec![cp.clone()]);
-    let u = neko_protocol::RunUndo { state: neko_protocol::UndoState::Undone, why: None, changes: Some(neko_protocol::Changes { files: 1, added: 2, removed: 0 }), committed: false };
+    let u = neko_protocol::RunUndo { state: neko_protocol::UndoState::Undone, why: None, changes: Some(neko_protocol::Changes { files: 1, added: 2, removed: 0 }), committed: false, commits: 0 };
     let (r, _) = s.set_run_undo(&run.id, &u, 4).unwrap();
     assert_eq!(r.undo, Some(u));
     s.remove_checkpoints(&["cp_1".into()], 5).unwrap();

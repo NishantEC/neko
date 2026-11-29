@@ -154,7 +154,7 @@ fn stop_ends_a_hung_git_commit_politely_then_by_force_and_its_stale_lock_goes() 
     assert!(notices(&t).iter().any(|n| n.contains("removed a stale git lock")), "{:?}", notices(&t));
     // Undo works in the folder again.
     let run = t.runs[0].id.clone();
-    assert_eq!(c.request(Request::UndoRun { task: task.id.clone(), run, anyway: false }).unwrap(), Reply::Ok);
+    assert_eq!(c.request(Request::UndoRun { task: task.id.clone(), run, anyway: false, confirmed: false }).unwrap(), Reply::Ok);
 }
 
 #[test]

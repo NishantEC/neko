@@ -230,11 +230,13 @@ fn footer(s: &App, t: &Theme, root: &TaskId, r: Option<&Review>) -> El {
     if let Some((run, offer)) = offer {
         if let Some((action, enabled)) = offer.action {
             let root = root.clone();
-            let (words, icon, redo, key) = match action {
-                Action::Undo => ("Undo", &icons::RESTORE, false, "changes-undo"),
-                Action::Redo => ("Redo", &icons::RETRY, true, "changes-redo"),
+            let (words, icon, key) = match action {
+                Action::Undo => ("Undo", &icons::RESTORE, "changes-undo"),
+                Action::Redo => ("Redo", &icons::RETRY, "changes-redo"),
+                Action::Revert => ("Revert commits", &icons::RESTORE, "changes-revert"),
             };
-            bar = bar.child(Button::<App>::new(key, words).variant(ButtonVariant::Secondary).size(Size::Sm).icon(icon).disabled(!enabled).on_press(move |s: &mut App| s.undo_run(&root, &run, redo)).build(t));
+            let offer = offer.clone();
+            bar = bar.child(Button::<App>::new(key, words).variant(ButtonVariant::Secondary).size(Size::Sm).icon(icon).disabled(!enabled).on_press(move |s: &mut App| s.press_undo(&root, &run, action, &offer)).build(t));
         }
     }
     bar = bar.child(el().grow(1.0));

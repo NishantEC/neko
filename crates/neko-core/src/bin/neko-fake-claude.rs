@@ -25,6 +25,7 @@
 //! | `stall` | Starts, then says nothing. |
 //! | `nested-task-6min` | Calls `Task`; for six minutes only the subagent's own lines come (`parent_tool_use_id` set: a read every tenth of a minute), then the call's result and an answer. |
 //! | `silent-bash` | Runs a shell command with `timeout` 600000 that prints nothing for six minutes (no line at all on stdout), then its result and an answer. |
+//! | `commit` (`commit:N`) | Commits CHANGELOG.md in its folder, N commits in all (`CHANGELOG-1.md` ... for the later ones), as a run that committed its work. |
 //! | `git-stuck` | Writes `NOTES.md`, then takes the folder's git index lock (`git rev-parse --git-path index.lock`) as a hung `git commit` would, ignores SIGTERM and interrupts, and never ends: only SIGKILL stops it, and the lock is left behind. |
 //! | `hook-shell` | Runs `cargo test` (asking, unless the person's settings allow `Bash`), then says whether it ran and why not. |
 //! | `hook-twice` | Runs `cargo test`, then `cargo build`. |
@@ -697,11 +698,16 @@ impl Fake {
                 self.result("Done.", false);
             }
             "commit" => {
-                let _ = std::fs::write(format!("{cwd}/CHANGELOG.md"), "# Changes\n\n- Retry failed pages\n");
+                // `commit` makes one commit that adds CHANGELOG.md; `commit:N` makes N (CHANGELOG.md, then CHANGELOG-1.md ...).
+                let n: usize = arg.parse().unwrap_or(1).max(1);
                 let git = |args: &[&str]| std::process::Command::new("git").arg("-C").arg(&cwd).args(["-c", "user.name=Asha", "-c", "user.email=asha@example.com", "-c", "commit.gpgsign=false"]).args(args).status();
-                let _ = git(&["add", "CHANGELOG.md"]);
-                let _ = git(&["commit", "--quiet", "-m", "Add a changelog"]);
-                self.tool("Bash", json!({"command":"git commit -m 'Add a changelog'"}), false, "1 file changed");
+                for i in 0..n {
+                    let file = if i == 0 { "CHANGELOG.md".to_owned() } else { format!("CHANGELOG-{i}.md") };
+                    let _ = std::fs::write(format!("{cwd}/{file}"), format!("# Changes\n\n- Retry failed pages ({i})\n"));
+                    let _ = git(&["add", &file]);
+                    let _ = git(&["commit", "--quiet", "-m", if i == 0 { "Add a changelog" } else { "Add more changes" }]);
+                }
+                self.tool("Bash", json!({"command":"git commit -m 'Add a changelog'"}), false, &format!("{n} commit(s)"));
                 self.say("I committed a changelog.", 2, Duration::from_millis(10));
                 self.result("Done.", false);
             }

@@ -38,7 +38,7 @@ fn log(tx: &Transaction<'_>, now_ms: i64, subject: &str, kind: &str, data: serde
 
 const RUN_COLUMNS: &str = "r.id, r.task_id, r.runtime, r.model, r.status, r.started_ms, r.ended_ms, r.session, r.workdir, r.branch, r.reason, r.files, r.added, r.removed, \
     u.input_tokens, u.output_tokens, u.cached_tokens, u.cost_usd, u.model, u.pricing, u.reported_by, u.context_tokens, u.context_window, \
-    r.undo_state, r.undo_why, r.undo_files, r.undo_added, r.undo_removed, r.undo_committed, r.cat_id, r.rules_hash, r.ask";
+    r.undo_state, r.undo_why, r.undo_files, r.undo_added, r.undo_removed, r.undo_committed, r.undo_commits, r.cat_id, r.rules_hash, r.ask";
 
 fn run_of(row: &rusqlite::Row<'_>) -> rusqlite::Result<Run> {
     let changes = match (row.get::<_, Option<u32>>(11)?, row.get::<_, Option<u32>>(12)?, row.get::<_, Option<u32>>(13)?) {
@@ -74,9 +74,9 @@ fn run_of(row: &rusqlite::Row<'_>) -> rusqlite::Result<Run> {
         usage,
         changes,
         undo: crate::history::undo_of(row, 23)?,
-        cat: row.get(29)?,
-        rules_hash: row.get(30)?,
-        ask: row.get::<_, Option<String>>(31)?.and_then(|a| serde_json::from_str(&a).ok()),
+        cat: row.get(30)?,
+        rules_hash: row.get(31)?,
+        ask: row.get::<_, Option<String>>(32)?.and_then(|a| serde_json::from_str(&a).ok()),
     })
 }
 

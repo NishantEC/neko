@@ -336,7 +336,7 @@ fn undo_waits_while_a_kitten_still_works_in_the_threads_folder() {
     });
     until("the kitten to work", || kitten_is(&mut c, &t.id, "1", TaskStatus::Working));
     let run = transcript(&mut c, &t.id).runs[0].id.clone();
-    match c.request(Request::UndoRun { task: t.id.clone(), run: run.clone(), anyway: false }).unwrap() {
+    match c.request(Request::UndoRun { task: t.id.clone(), run: run.clone(), anyway: false, confirmed: false }).unwrap() {
         Reply::Error { code: ErrorCode::Refused, message } => assert!(message.starts_with("Kitten 1 is still working in this folder"), "{message}"),
         other => panic!("{other:?}"),
     }
@@ -420,7 +420,7 @@ fn a_thread_that_merges_a_kittens_branch_has_the_merge_in_its_own_change_and_und
     let branch = format!("neko/{}-1", short(&t));
     let before = git(&repo.0, &["rev-parse", &branch]);
     let kitten_dir = PathBuf::from(&kt(&mut c, &t.id, "1").runs[0].workdir);
-    let undone = c.request(Request::UndoRun { task: t.id.clone(), run: woken.id.clone(), anyway: false }).unwrap();
+    let undone = c.request(Request::UndoRun { task: t.id.clone(), run: woken.id.clone(), anyway: false, confirmed: false }).unwrap();
     assert_eq!(undone, Reply::Ok, "{undone:?}");
     assert!(!thread_dir.join("m.txt").exists());
     assert_eq!(git(&repo.0, &["rev-parse", &branch]), before, "the kitten's branch did not move");

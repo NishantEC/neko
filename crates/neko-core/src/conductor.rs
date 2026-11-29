@@ -133,7 +133,7 @@ impl RunBook {
             ended_ms: None,
             session: None,
             workdir: place.workdir.clone(),
-            branch: place.branch.clone(),
+            branch: place.branch.clone().or_else(|| place.plain.then(|| crate::workplace::folder_branch(std::path::Path::new(&place.workdir))).flatten()),
             reason: None,
             usage: None,
             changes: None,

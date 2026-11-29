@@ -102,7 +102,7 @@ fn a_finished_task_and_a_round_line_are_pinned() {
         changes: Some(Changes { files: 2, added: 10, removed: 1 }),
         branch: Some("neko/abc".into()),
         run: RunId("run_1".into()),
-        offer: Offer { review: true, action: Some((Action::Undo, true)), line: None, undone: false },
+        offer: Offer { review: true, action: Some((Action::Undo, true)), line: None, undone: false, commits: 0, branch: None },
     };
     pinned(
         task,

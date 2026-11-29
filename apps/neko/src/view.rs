@@ -580,6 +580,28 @@ fn dialogs(s: &App, t: &Theme, layer: &mut Vec<El>) {
                 .return_focus("reply-input")
                 .build(t, layer);
         }
+        Some(Confirm::UndoCommits { commits, branch, revert, .. }) => {
+            let (title, words, go) = if *revert {
+                (
+                    neko_protocol::undo::revert_question(*commits, branch.as_deref()),
+                    format!("Neko adds new commits that take them back. {} keeps its history; nothing is rewritten.", branch.as_deref().unwrap_or("The branch")),
+                    "Revert",
+                )
+            } else {
+                (
+                    neko_protocol::undo::undo_question(*commits),
+                    format!("{} goes back to where it was before the run, and the files with it. Redo brings the commits back. No other branch is touched.", branch.as_deref().unwrap_or("The thread's branch")),
+                    "Undo",
+                )
+            };
+            AlertDialog::new("undo-commits", title)
+                .description(words)
+                .destructive()
+                .cancel("Cancel", |s: &mut App| s.confirm = None)
+                .action(go, |s: &mut App| s.confirmed())
+                .open(true)
+                .build(t, layer);
+        }
         Some(Confirm::ClearUndo) => {
             AlertDialog::new("clear-undo", "Clear the undo history?")
                 .description("Every checkpoint goes: no run can be reviewed, undone or redone after this. Your files and commits are not touched.")

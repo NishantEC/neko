@@ -241,8 +241,8 @@ fn undone_since_is_noticed_and_those_files_are_not_counted() {
     let ch = Changes { files: 2, added: 10, removed: 1 };
     let (_, kept) = seed(&mut core, &d, Seed { changes: Some(ch), ..Seed::done("Kept", "Done.", t0 + HOUR) });
     let (undone_task, undone) = seed(&mut core, &d, Seed { changes: Some(Changes { files: 4, added: 20, removed: 2 }), ..Seed::done("Undone", "Done.", t0 + 2 * HOUR) });
-    let applied = |s: UndoState| RunUndo { state: s, why: None, changes: Some(Changes { files: 4, added: 20, removed: 2 }), committed: false };
-    let applied_kept = RunUndo { state: UndoState::Applied, why: None, changes: Some(ch), committed: false };
+    let applied = |s: UndoState| RunUndo { state: s, why: None, changes: Some(Changes { files: 4, added: 20, removed: 2 }), committed: false, commits: 0 };
+    let applied_kept = RunUndo { state: UndoState::Applied, why: None, changes: Some(ch), committed: false, commits: 0 };
     core.store.set_run_undo(&kept, &applied_kept, t0).unwrap();
     core.store.set_run_undo(&undone, &applied(UndoState::Applied), t0).unwrap();
     let b = window(&core, t0, t0 + 24 * HOUR);

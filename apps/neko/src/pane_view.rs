@@ -245,11 +245,12 @@ fn changes(s: &App, t: &Theme, root: &TaskId, o: Option<&Overview>) -> Option<El
         && let Some((action, enabled)) = offer.action
     {
         let root = root.clone();
-        let (words, icon, redo, key) = match action {
-            Action::Undo => ("Undo last run", &icons::RESTORE, false, "overview-undo"),
-            Action::Redo => ("Redo", &icons::RETRY, true, "overview-redo"),
+        let (words, icon, key) = match action {
+            Action::Undo => ("Undo last run", &icons::RESTORE, "overview-undo"),
+            Action::Redo => ("Redo", &icons::RETRY, "overview-redo"),
+            Action::Revert => ("Revert commits", &icons::RESTORE, "overview-revert"),
         };
-        actions = actions.child(Button::<App>::new(key, words).variant(ButtonVariant::Secondary).size(Size::Sm).icon(icon).disabled(!enabled).on_press(move |s: &mut App| s.undo_run(&root, &run, redo)).build(t));
+        actions = actions.child(Button::<App>::new(key, words).variant(ButtonVariant::Secondary).size(Size::Sm).icon(icon).disabled(!enabled).on_press(move |s: &mut App| s.press_undo(&root, &run, action, &offer)).build(t));
     }
     body.push(actions);
     Some(col().key("pane-changes").role("group").label("Changes").w_full().gap(t.space.at(2.5)).child(heading(t, "pane-changes-heading", "Changes", None)).children(body))

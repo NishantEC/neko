@@ -1,7 +1,7 @@
 # Undo: checkpoints, review, undo and redo (2026-11-26; the right pane 2026-11-27)
 
 A run's change line has Review and Undo (or Redo), and the right pane's Overview and Changes tab have Undo and Redo too. Review shows what that run changed as a diff in the Changes tab. Undo puts the files back as they were
-before the run; Redo puts its changes back. Nothing is ever merged, pushed, committed on a branch or lost. Protocol 7, store 5.
+before the run; Redo puts its changes back. Nothing is ever merged, pushed or lost; a run that committed is undone by moving the thread's own `neko/*` branch back (after a question), see "A run that committed". Protocol 7, store 5 (committed runs: protocol 30, store 22 on this branch).
 
 ## How other tools do it, and where Neko differs
 
@@ -115,9 +115,31 @@ staged), so `git status` there shows the difference.
 | No commits yet | "this folder is a git repository with no commits yet" |
 | A detached HEAD | works: the checkpoint's parent is the commit HEAD names |
 | A submodule | works: its commit is recorded; its files are never written |
-| The run committed | "This run committed its work; revert the commit instead." Review still works |
+| The run committed | on the thread's own `neko/*` branch: a question first (below); on any other branch: only "Revert commits" (below). Review still works |
+| A kitten still shares the thread's folder | "Kitten 2 is still working in this folder. Undo waits until it ends." |
 | New commits on the branch since the run | refused: "The task's branch has new commits since this run, so Neko did not touch it." |
 | Files changed since the run | nothing is written; the app names them and offers "Undo anyway" |
+
+## A run that committed
+
+A run that made commits is no longer refused (protocol 30; before it said "revert the commit instead"). `RunUndo.commits` counts them
+(`git rev-list --count <start HEAD>..<end HEAD>`, store column `undo_commits`; a run recorded before has 0, and the question says
+"commits"). What is offered depends on the branch the run committed on (`Run.branch`, `neko_protocol::undo::own_branch`):
+
+- **The thread's own `neko/*` branch** (every thread in a worktree): Undo asks "Undo this run's 2 commits?" ("The thread's branch goes
+  back to where it was before the run, and the files with it. Redo brings the commits back."). The daemon refuses without
+  `confirmed`. Then, in the thread's own worktree only (`in_worktrees`), and only when HEAD is still the run's end commit and the
+  worktree is still on that branch: the working files are restored exactly as for any run, then `git reset --quiet --mixed <start
+  HEAD>` moves the branch and the index (never `--hard`; if the move fails the files are put back). Redo restores the files, then
+  `git reset --quiet --mixed <end HEAD>`; the commits stay in the repository's objects because the run's checkpoints are children of
+  them. Afterwards `git status` in the worktree is clean. A new commit on the branch since the run refuses it, as before.
+- **Any other branch** (a thread that works in the person's own folder, `in_folder`: its commits are read from the folder's real
+  HEAD, its branch is `Run.branch`, e.g. `main`): Undo is refused ("Neko moves only its own neko/ branches back") and the card offers
+  **Revert commits**: "Revert this run's 2 commits on main?" Confirmed, Neko runs `git revert --no-edit <start>..<end>` in that
+  folder (new commits, nothing rewritten, signed by the person's git identity, else "Neko"), only when HEAD is still the run's end
+  commit, nothing is uncommitted and no merge, rebase or revert is under way; a conflict runs `git revert --abort` and changes
+  nothing. The run then reads "Reverted: new commits undid this run's commits." (`UndoState::Reverted`) and has no more actions.
+  This is the one place Neko writes commits on a branch that is not its own, and only after that question.
 
 ## Which run, and in what order
 

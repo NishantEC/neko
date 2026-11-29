@@ -265,6 +265,47 @@ pub fn head(f: &Folder, until: Instant) -> Result<Option<String>, Refusal> {
     out(f, None, until, &["rev-parse", "--verify", "--quiet", "HEAD^{commit}"])
 }
 
+/// How many commits `to` has that `from` lacks (`git rev-list --count from..to`).
+pub fn commits_between(f: &Folder, from: &str, to: &str) -> Option<u32> {
+    let until = Instant::now() + Duration::from_secs(30);
+    out(f, None, until, &["rev-list", "--count", &format!("{from}..{to}")]).ok().flatten()?.parse().ok()
+}
+
+/// The branch the folder is on (None: a detached HEAD).
+pub fn branch_now(f: &Folder, until: Instant) -> Result<Option<String>, Refusal> {
+    out(f, None, until, &["symbolic-ref", "--quiet", "--short", "HEAD"])
+}
+
+/// Whether nothing is uncommitted in the folder (`git status --porcelain` says nothing).
+pub fn is_clean(f: &Folder, until: Instant) -> Result<bool, Refusal> {
+    Ok(out(f, None, until, &["status", "--porcelain", "--untracked-files=all", "--ignore-submodules=all"])?.is_some_and(|s| s.is_empty()))
+}
+
+/// Moves the folder's branch (and its index) to `commit` and leaves the working files as they are: `git reset --mixed`. Only for a
+/// repository's own worktree; the caller has checked the branch is the thread's own `neko/*` one. Never `--hard`: the files are
+/// written by [`restore`], which refuses when one changed.
+pub fn move_branch(f: &Folder, commit: &str, until: Instant) -> Result<(), Refusal> {
+    if f.kind == Kind::Shadow {
+        return Err(Refusal::Failed("a shadow repository has no branch to move".into()));
+    }
+    must(f, None, until, &["reset", "--quiet", "--mixed", commit], "move the branch").map(|_| ())
+}
+
+/// New commits that revert `from..to` (`git revert --no-edit`), newest first as git does. A conflict stops it, `git revert --abort`
+/// puts the folder back as it was, and the answer is the failure. The person's own name and email sign them; when git has none, Neko's.
+pub fn revert_range(f: &Folder, from: &str, to: &str, until: Instant) -> Result<(), Refusal> {
+    let mut c = git(f, None);
+    if out(f, None, until, &["config", "user.email"])?.is_none() {
+        c.env("GIT_AUTHOR_NAME", "Neko").env("GIT_AUTHOR_EMAIL", "neko@localhost").env("GIT_COMMITTER_NAME", "Neko").env("GIT_COMMITTER_EMAIL", "neko@localhost");
+    }
+    c.env("GIT_EDITOR", "true").arg("-c").arg("commit.gpgsign=false");
+    if out_bytes(c, until, &["revert", "--no-edit", &format!("{from}..{to}")])?.is_some() {
+        return Ok(());
+    }
+    let _ = out(f, None, until, &["revert", "--abort"]);
+    Err(Refusal::Failed("git could not revert the commits (they conflict with what came after, or the folder has changes)".into()))
+}
+
 fn git_path(f: &Folder, until: Instant, name: &str) -> Result<PathBuf, Refusal> {
     let p = must(f, None, until, &["rev-parse", "--git-path", name], "find the repository's own folder")?;
     let p = PathBuf::from(p);

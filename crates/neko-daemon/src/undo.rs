@@ -38,7 +38,7 @@ fn set(shared: &Shared, core: &mut Core, run: &RunId, u: RunUndo) {
 }
 
 fn unavailable(why: &Refusal) -> RunUndo {
-    RunUndo { state: UndoState::Unavailable, why: Some(why.to_string()), changes: None, committed: false }
+    RunUndo { state: UndoState::Unavailable, why: Some(why.to_string()), changes: None, committed: false, commits: 0 }
 }
 
 /// Takes a snapshot and keeps it as the run's checkpoint of `kind`: its ref, then its row.
@@ -46,6 +46,14 @@ fn save(shared: &Shared, f: &Folder, task: &TaskId, run: &RunId, kind: &str, ref
     let tmp = checkpoint::tmp_dir(&shared.runs.data_dir);
     let snap = checkpoint::take(f, &tmp, &format!("Neko checkpoint: {kind} of {}", run.0), &shared.runs.undo_limits)?;
     checkpoint::keep(f, &refname, &snap.commit)?;
+    // A folder the person chose that is itself a git repository is checkpointed in a shadow repository, which has no commits of its
+    // own: the folder's real HEAD is what says whether a run committed.
+    let head = if f.kind == Kind::Shadow && !f.work.starts_with(&shared.runs.data_dir) {
+        let real = Folder { kind: Kind::Repo, work: f.work.clone(), shadow: None };
+        checkpoint::head(&real, std::time::Instant::now() + std::time::Duration::from_secs(10)).ok().flatten()
+    } else {
+        snap.head
+    };
     let mut core = lock(&shared.core);
     let now = core.now();
     let c = Checkpoint {
@@ -59,7 +67,7 @@ fn save(shared: &Shared, f: &Folder, task: &TaskId, run: &RunId, kind: &str, ref
         refname,
         commit: snap.commit,
         tree: snap.tree,
-        head: snap.head,
+        head,
         files: snap.files,
         bytes: snap.bytes,
         took_ms: snap.took.as_millis() as u64,
@@ -100,7 +108,7 @@ pub fn at_start(shared: &Shared, task: &TaskId, folder_of_task: &TaskId, run: &R
     // A subagent in the shared folder takes its checkpoints of its parent's folder (`folder_of_task` is the task that made it).
     let done = checkpoint::folder_for(&shared.runs.data_dir, folder_of_task, place).and_then(|f| save(shared, &f, task, run, history::START, refname(task, run, history::START)));
     let u = match done {
-        Ok(_) => RunUndo { state: UndoState::Taking, why: None, changes: None, committed: false },
+        Ok(_) => RunUndo { state: UndoState::Taking, why: None, changes: None, committed: false, commits: 0 },
         Err(e) => unavailable(&e),
     };
     let mut core = lock(&shared.core);
@@ -115,13 +123,25 @@ pub fn at_end(shared: &Shared, task: &TaskId, run: &RunId) {
     let f = folder_of(&start);
     let u = match save(shared, &f, task, run, history::END, refname(task, run, history::END)) {
         Ok(end) => match checkpoint::changes(&f, &start.tree, &end.tree) {
-            Ok(c) => RunUndo { state: UndoState::Applied, why: None, changes: Some(c), committed: start.head != end.head },
+            Ok(c) => {
+                let committed = start.head != end.head;
+                let commits = match (committed, &start.head, &end.head) {
+                    (true, Some(a), Some(b)) => checkpoint::commits_between(&real_folder(&f), a, b).unwrap_or(0),
+                    _ => 0,
+                };
+                RunUndo { state: UndoState::Applied, why: None, changes: Some(c), committed, commits }
+            }
             Err(e) => unavailable(&e),
         },
         Err(e) => unavailable(&e),
     };
     let mut core = lock(&shared.core);
     set(shared, &mut core, run, u);
+}
+
+/// The folder as git itself sees it (a shadow repository's work tree is the person's own repository: its commits are read there).
+fn real_folder(f: &Folder) -> Folder {
+    if f.kind == Kind::Shadow { Folder { kind: Kind::Repo, work: f.work.clone(), shadow: None } } else { f.clone() }
 }
 
 fn folder_of(c: &Checkpoint) -> Folder {
@@ -340,8 +360,18 @@ pub fn overview(shared: &Shared, task: &TaskId) -> Reply {
     Reply::Overview { overview: Overview { task: task.clone(), folder, branch, changes, uncommitted } }
 }
 
-/// Undo (or redo, `redo`) a run: only the one [`undo::offers`] offers. Never while the task works, one at a time per task.
-pub fn undo_run(shared: &Arc<Shared>, task: &TaskId, run: &RunId, anyway: bool, redo: bool) -> Reply {
+/// Undo (or redo, `redo`) a run: only the one [`undo::offers`] offers. Never while the task works, one at a time per task. A run
+/// that committed on the thread's own `neko/*` branch moves that branch back (or forward) too, and only with `confirmed`.
+pub fn undo_run(shared: &Arc<Shared>, task: &TaskId, run: &RunId, anyway: bool, redo: bool, confirmed: bool) -> Reply {
+    guarded(shared, task, || undo_inner(shared, task, run, anyway, redo, confirmed))
+}
+
+/// Revert the commits of a run that committed on a branch that is not Neko's own: new commits, after `confirmed`.
+pub fn revert_run(shared: &Arc<Shared>, task: &TaskId, run: &RunId, confirmed: bool) -> Reply {
+    guarded(shared, task, || revert_inner(shared, task, run, confirmed))
+}
+
+fn guarded(shared: &Arc<Shared>, task: &TaskId, go: impl FnOnce() -> Reply) -> Reply {
     {
         let active = lock(&shared.runs.active);
         if active.contains_key(task) {
@@ -353,7 +383,7 @@ pub fn undo_run(shared: &Arc<Shared>, task: &TaskId, run: &RunId, anyway: bool, 
     }
     let reply = match sharing_kitten(shared, task) {
         Some(number) => refused(format!("Kitten {number} is still working in this folder. Undo waits until it ends.")),
-        None => undo_inner(shared, task, run, anyway, redo),
+        None => go(),
     };
     lock(&shared.runs.undoing).remove(task);
     reply
@@ -366,7 +396,7 @@ fn sharing_kitten(shared: &Shared, task: &TaskId) -> Option<String> {
     live.into_iter().find(|k| k.subagent.as_ref().is_some_and(|s| s.placement == neko_protocol::SubPlace::Shared) && &crate::subagents::folder_task(shared, &k.id) == task).and_then(|k| k.subagent.map(|s| s.number))
 }
 
-fn undo_inner(shared: &Shared, task: &TaskId, run: &RunId, anyway: bool, redo: bool) -> Reply {
+fn undo_inner(shared: &Shared, task: &TaskId, run: &RunId, anyway: bool, redo: bool, confirmed: bool) -> Reply {
     let verb = if redo { "redo" } else { "undo" };
     let (runs, start, end, saved) = {
         let core = lock(&shared.core);
@@ -380,11 +410,27 @@ fn undo_inner(shared: &Shared, task: &TaskId, run: &RunId, anyway: bool, redo: b
     let Some(i) = runs.iter().position(|r| &r.id == run) else { return Reply::error(ErrorCode::NotFound, "There is no such run.") };
     let offer = &undo::offers(&runs)[i];
     let want = if redo { Action::Redo } else { Action::Undo };
+    if offer.action.is_some_and(|(a, _)| a == Action::Revert) && !redo {
+        return refused("Neko moves only its own neko/ branches back. Revert the commits instead.");
+    }
     if offer.action != Some((want, true)) {
         return refused(offer.line.clone().unwrap_or_else(|| format!("Neko cannot {verb} this run now.")));
     }
     let (Some(start), Some(end)) = (start, end) else { return refused("The checkpoints of this run are gone.") };
     let f = folder_of(&end);
+    // A run that committed: only on the thread's own branch, in the worktree Neko made for it, and only after the question.
+    let committed = runs[i].undo.as_ref().filter(|u| u.committed).map(|u| u.commits);
+    if let Some(n) = committed {
+        if !undo::own_branch(runs[i].branch.as_deref()) {
+            return refused("Neko moves only its own neko/ branches back. Revert the commits instead.");
+        }
+        if !redo && !confirmed {
+            return refused(format!("{} Neko moves the thread's branch back only after you say yes.", undo::undo_question(n)));
+        }
+        if !in_worktrees(&shared.runs.data_dir, &f.work) {
+            return refused("This run's folder is not one of Neko's own worktrees, so Neko did not move its branch. Revert the commits instead.");
+        }
+    }
     let tmp = checkpoint::tmp_dir(&shared.runs.data_dir);
     let limits = shared.runs.undo_limits;
     let until = std::time::Instant::now() + std::time::Duration::from_secs(30);
@@ -400,8 +446,13 @@ fn undo_inner(shared: &Shared, task: &TaskId, run: &RunId, anyway: bool, redo: b
     }
     if f.kind == Kind::Repo {
         let head = checkpoint::head(&f, until).ok().flatten();
-        if head != end.head {
+        // Undone, a committed run leaves the branch at the run's start; redone, at its end.
+        let expected = if redo { &start.head } else { &end.head };
+        if &head != expected {
             return refused("The thread's branch has new commits since this run, so Neko did not touch it. Revert the commits instead.");
+        }
+        if committed.is_some() && checkpoint::branch_now(&f, until).ok().flatten() != runs[i].branch {
+            return refused("The thread's folder is no longer on the branch this run committed to, so Neko did not touch it.");
         }
     }
     let applied = saved.as_ref().map_or(end.tree.clone(), |s| s.tree.clone());
@@ -431,11 +482,85 @@ fn undo_inner(shared: &Shared, task: &TaskId, run: &RunId, anyway: bool, redo: b
     if let Err(e) = checkpoint::restore(&f, &tmp, &from, &target, &limits) {
         return not_now(e);
     }
+    if committed.is_some() {
+        let to = if redo { &end.head } else { &start.head };
+        let moved = match to {
+            Some(c) => checkpoint::move_branch(&f, c, until),
+            None => Err(Refusal::Failed("the run's commit is gone".into())),
+        };
+        if let Err(e) = moved {
+            // The files go back as they were: nothing is half done.
+            let _ = checkpoint::restore(&f, &tmp, &target, &from, &limits);
+            return not_now(e);
+        }
+    }
     let mut core = lock(&shared.core);
     if let Ok(Some(r)) = core.store.get_run(run)
         && let Some(mut u) = r.undo
     {
         u.state = if redo { UndoState::Applied } else { UndoState::Undone };
+        set(shared, &mut core, run, u);
+    }
+    Reply::Ok
+}
+
+/// Whether `work` is inside the folder where Neko keeps the worktrees it made (so a branch there is one of its own).
+fn in_worktrees(data: &std::path::Path, work: &std::path::Path) -> bool {
+    let root = data.join(neko_protocol::files::WORKTREES);
+    let (Ok(root), Ok(work)) = (root.canonicalize(), work.canonicalize()) else { return false };
+    work.starts_with(root)
+}
+
+fn revert_inner(shared: &Shared, task: &TaskId, run: &RunId, confirmed: bool) -> Reply {
+    let (runs, start, end) = {
+        let core = lock(&shared.core);
+        let runs = match core.store.runs_of(task) {
+            Ok(r) => r,
+            Err(e) => return Reply::error(ErrorCode::Internal, e.to_string()),
+        };
+        (runs, core.store.checkpoint_of_run(run, history::START).ok().flatten(), core.store.checkpoint_of_run(run, history::END).ok().flatten())
+    };
+    let Some(i) = runs.iter().position(|r| &r.id == run) else { return Reply::error(ErrorCode::NotFound, "There is no such run.") };
+    let offer = &undo::offers(&runs)[i];
+    if offer.action != Some((Action::Revert, true)) {
+        return refused(offer.line.clone().unwrap_or_else(|| "Neko cannot revert this run's commits now.".into()));
+    }
+    if !confirmed {
+        return refused(format!("{} Neko adds the new commits only after you say yes.", undo::revert_question(offer.commits, offer.branch.as_deref())));
+    }
+    let (Some(start), Some(end)) = (start, end) else { return refused("The checkpoints of this run are gone.") };
+    let (Some(from), Some(to)) = (start.head.clone(), end.head.clone()) else { return refused("The commits of this run are gone.") };
+    let f = real_folder(&folder_of(&end));
+    let until = std::time::Instant::now() + std::time::Duration::from_secs(60);
+    let not_now = |e: Refusal| refused(format!("Neko did not revert this run's commits: {e}. Nothing was changed."));
+    if !f.work.is_dir() {
+        return not_now(Refusal::Gone);
+    }
+    match (checkpoint::midway(&f, until), checkpoint::index_locked(&f, until)) {
+        (Ok(Some(what)), _) => return not_now(Refusal::Midway(what)),
+        (_, Ok(true)) => return not_now(Refusal::IndexLocked),
+        (Err(e), _) | (_, Err(e)) => return not_now(e),
+        _ => {}
+    }
+    if checkpoint::head(&f, until).ok().flatten().as_deref() != Some(to.as_str()) {
+        return refused("The thread's branch has new commits since this run, so Neko did not touch it.");
+    }
+    if checkpoint::branch_now(&f, until).ok().flatten() != runs[i].branch {
+        return refused("The thread's folder is no longer on the branch this run committed to, so Neko did not touch it.");
+    }
+    match checkpoint::is_clean(&f, until) {
+        Ok(true) => {}
+        Ok(false) => return refused("The folder has changes that are not committed. Commit or discard them first, then revert. Nothing was changed."),
+        Err(e) => return not_now(e),
+    }
+    if let Err(e) = checkpoint::revert_range(&f, &from, &to, until) {
+        return not_now(e);
+    }
+    let mut core = lock(&shared.core);
+    if let Ok(Some(r)) = core.store.get_run(run)
+        && let Some(mut u) = r.undo
+    {
+        u.state = UndoState::Reverted;
         set(shared, &mut core, run, u);
     }
     Reply::Ok

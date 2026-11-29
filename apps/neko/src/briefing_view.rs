@@ -275,12 +275,14 @@ fn finished_row(s: &App, t: &Theme, item: &BriefingTask, pos: usize, n: usize, b
     }
     if let Some((action, enabled)) = item.offer.action {
         let (task, run) = (task.clone(), run.clone());
-        let (label, icon, redo) = match action {
-            Action::Undo => ("Undo", &icons::RESTORE, false),
-            Action::Redo => ("Redo", &icons::RETRY, true),
+        let (label, icon) = match action {
+            Action::Undo => ("Undo", &icons::RESTORE),
+            Action::Redo => ("Redo", &icons::RETRY),
+            Action::Revert => ("Revert commits", &icons::RESTORE),
         };
+        let offer = item.offer.clone();
         has_foot = true;
-        foot = foot.child(Button::new(format!("{key}-{}", label.to_lowercase()), label).variant(ButtonVariant::Secondary).size(Size::Sm).icon(icon).disabled(!enabled).on_press(move |s: &mut App| s.undo_run(&task, &run, redo)).build(t));
+        foot = foot.child(Button::new(format!("{key}-{}", label.split(' ').next().unwrap_or(label).to_lowercase()), label).variant(ButtonVariant::Secondary).size(Size::Sm).icon(icon).disabled(!enabled).on_press(move |s: &mut App| s.press_undo(&task, &run, action, &offer)).build(t));
     }
     if has_foot {
         body = body.child(foot);

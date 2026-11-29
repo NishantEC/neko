@@ -36,7 +36,7 @@ fn at_time(s: &App, days: i64, h: i64, m: i64) -> i64 {
 }
 
 fn offer(review: bool, action: Option<(Action, bool)>, undone: bool) -> Offer {
-    Offer { review, action, line: None, undone }
+    Offer { review, action, line: None, undone, commits: 0, branch: None }
 }
 
 /// What a finished task says in the briefing, and the task behind it.

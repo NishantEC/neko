@@ -816,8 +816,9 @@ fn answer(text: &str, conn: u64, said_hello: &mut bool, shared: &Arc<Shared>) ->
         Request::GetDiff { task, run, source } => crate::undo::diff(shared, &task, run, source),
         Request::GetDiffFile { task, run, path, full, source } => crate::undo::diff_file(shared, &task, run, source, &path, full),
         Request::GetOverview { task } => crate::undo::overview(shared, &task),
-        Request::UndoRun { task, run, anyway } => crate::undo::undo_run(shared, &task, &run, anyway, false),
-        Request::RedoRun { task, run, anyway } => crate::undo::undo_run(shared, &task, &run, anyway, true),
+        Request::UndoRun { task, run, anyway, confirmed } => crate::undo::undo_run(shared, &task, &run, anyway, false, confirmed),
+        Request::RedoRun { task, run, anyway } => crate::undo::undo_run(shared, &task, &run, anyway, true, true),
+        Request::RevertRun { task, run, confirmed } => crate::undo::revert_run(shared, &task, &run, confirmed),
         Request::UndoStorage => crate::undo::storage(shared),
         Request::ClearUndo => crate::undo::clear(shared),
         Request::DayUsage { from_ms } => match lock(&shared.core).store.day_usage(from_ms) {

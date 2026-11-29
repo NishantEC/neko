@@ -90,6 +90,15 @@ fn git_out(dir: &Path, args: &[&str]) -> Option<String> {
     out.status.success().then(|| String::from_utf8_lossy(&out.stdout).trim().to_owned())
 }
 
+/// The branch a folder that is a git repository with a commit is on (None: not one, or a detached HEAD). For a thread that works in
+/// the person's own folder: Undo says "Revert" there, never a reset, and names this branch.
+pub fn folder_branch(dir: &Path) -> Option<String> {
+    if !dir.is_dir() || git_out(dir, &["rev-parse", "--verify", "--quiet", "HEAD^{commit}"]).is_none() {
+        return None;
+    }
+    git_out(dir, &["symbolic-ref", "--quiet", "--short", "HEAD"]).filter(|b| !b.is_empty())
+}
+
 /// Makes (or finds again) the place a task works in.
 pub fn prepare(data_dir: &Path, task: &TaskId, folder: Option<&str>, how: &Placement) -> Result<Place, PlaceError> {
     let short = short_id(task);

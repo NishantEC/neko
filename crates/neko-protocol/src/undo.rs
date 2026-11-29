@@ -26,6 +26,8 @@ pub enum UndoState {
     Undone,
     /// Undone, and a newer run started from there: it can no longer be redone.
     Dropped,
+    /// Its commits were reverted by new commits on a branch that is not Neko's own (version 30): nothing more to undo.
+    Reverted,
     /// Its checkpoints were removed (cleared, pruned, or tidied away with its worktree).
     Removed,
 }
@@ -43,12 +45,19 @@ pub struct RunUndo {
     /// The run made commits on the task's branch: it is not undone (revert the commit instead), but its diff stays readable.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub committed: bool,
+    /// How many commits it made on the task's branch (version 30; 0 for a run recorded before, whose commits were not counted).
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub commits: u32,
+}
+
+fn is_zero(n: &u32) -> bool {
+    *n == 0
 }
 
 impl RunUndo {
     /// Both checkpoints exist.
     pub fn ready(&self) -> bool {
-        matches!(self.state, UndoState::Applied | UndoState::Undone | UndoState::Dropped)
+        matches!(self.state, UndoState::Applied | UndoState::Undone | UndoState::Dropped | UndoState::Reverted)
     }
 
     /// It changed something: a file, or a commit.
@@ -180,6 +189,8 @@ pub struct UndoStorage {
 pub enum Action {
     Undo,
     Redo,
+    /// A run that committed on a branch that is not Neko's own: new commits that revert its commits (version 30).
+    Revert,
 }
 
 /// What a run's card shows for undo.
@@ -197,9 +208,41 @@ pub struct Offer {
     /// The run's changes are not in the folder now: its steps are marked "undone".
     #[serde(default)]
     pub undone: bool,
+    /// The run committed on its branch: how many commits (0: unknown). Undo and Revert ask first ("Undo this run's 2 commits?").
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub commits: u32,
+    /// The branch those commits are on.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub branch: Option<String>,
 }
 
-pub const LINE_COMMITTED: &str = "This run committed its work; revert the commit instead.";
+/// Whether a branch is one Neko made for a thread (`neko/...`): Undo may move it back, never any other.
+pub fn own_branch(branch: Option<&str>) -> bool {
+    branch.is_some_and(|b| b.starts_with("neko/"))
+}
+
+fn count_words(commits: u32) -> String {
+    match commits {
+        0 => "commits".to_owned(),
+        1 => "1 commit".to_owned(),
+        n => format!("{n} commits"),
+    }
+}
+
+/// The question before Undo moves a thread's own branch back.
+pub fn undo_question(commits: u32) -> String {
+    format!("Undo this run's {}?", count_words(commits))
+}
+
+/// The question before Revert adds commits to a branch that is not Neko's own.
+pub fn revert_question(commits: u32, branch: Option<&str>) -> String {
+    match branch {
+        Some(b) => format!("Revert this run's {} on {b}?", count_words(commits)),
+        None => format!("Revert this run's {}?", count_words(commits)),
+    }
+}
+
+pub const LINE_REVERTED: &str = "Reverted: new commits undid this run's commits.";
 pub const LINE_NEWER_FIRST: &str = "Undo the newer run first: runs are undone newest first.";
 pub const LINE_NEWER_UNSAVED: &str = "A newer run has no checkpoint, so this one cannot be undone safely.";
 pub const LINE_WAIT: &str = "Undo waits until the run in progress ends.";
@@ -229,9 +272,6 @@ pub fn offers(runs: &[Run]) -> Vec<Offer> {
                 _ if !u.changed() => Offer::default(),
                 UndoState::Applied => {
                     let review = true;
-                    if u.committed {
-                        return Offer { review, line: Some(LINE_COMMITTED.to_owned()), ..Offer::default() };
-                    }
                     let newer = later.iter().any(|x| x.undo.as_ref().is_some_and(|v| v.state == UndoState::Applied && v.changed()));
                     let unsaved = later.iter().any(|x| x.status != RunStatus::Running && matches!(state(x), Some(UndoState::Unavailable | UndoState::Removed)));
                     let (enabled, line) = if newer {
@@ -243,14 +283,23 @@ pub fn offers(runs: &[Run]) -> Vec<Offer> {
                     } else {
                         (true, None)
                     };
-                    Offer { review, action: Some((Action::Undo, enabled)), line: line.map(str::to_owned), undone: false }
+                    // A run that committed: on the thread's own branch Undo moves the branch back (after a question); on any other
+                    // branch only new commits can take its commits back.
+                    let (action, commits, branch) = if u.committed {
+                        let a = if own_branch(r.branch.as_deref()) { Action::Undo } else { Action::Revert };
+                        (a, u.commits, r.branch.clone())
+                    } else {
+                        (Action::Undo, 0, None)
+                    };
+                    Offer { review, action: Some((action, enabled)), line: line.map(str::to_owned), undone: false, commits, branch }
                 }
+                UndoState::Reverted => Offer { review: true, action: None, line: Some(LINE_REVERTED.to_owned()), undone: true, ..Offer::default() },
                 UndoState::Undone => {
                     let earlier = runs[..i].iter().any(|x| state(x) == Some(UndoState::Undone));
                     let (enabled, line) = if earlier { (false, LINE_REDO_EARLIER) } else if working { (false, LINE_WAIT) } else { (true, LINE_UNDONE) };
-                    Offer { review: true, action: Some((Action::Redo, enabled)), line: Some(line.to_owned()), undone: true }
+                    Offer { review: true, action: Some((Action::Redo, enabled)), line: Some(line.to_owned()), undone: true, ..Offer::default() }
                 }
-                UndoState::Dropped => Offer { review: true, action: None, line: Some(LINE_DROPPED.to_owned()), undone: true },
+                UndoState::Dropped => Offer { review: true, action: None, line: Some(LINE_DROPPED.to_owned()), undone: true, ..Offer::default() },
             }
         })
         .collect()
@@ -292,7 +341,7 @@ mod tests {
     }
 
     fn u(state: UndoState, files: u32) -> Option<RunUndo> {
-        Some(RunUndo { state, why: None, changes: Some(Changes { files, added: files, removed: 0 }), committed: false })
+        Some(RunUndo { state, why: None, changes: Some(Changes { files, added: files, removed: 0 }), committed: false, commits: 0 })
     }
 
     #[test]
@@ -313,14 +362,33 @@ mod tests {
     }
 
     #[test]
+    fn a_run_that_committed_on_neko_s_own_branch_is_undone_by_moving_it_back_and_elsewhere_reverted() {
+        let committed = |branch: &str| {
+            let mut r = run(1, RunStatus::Done, Some(RunUndo { state: UndoState::Applied, why: None, changes: Some(Changes { files: 2, added: 4, removed: 0 }), committed: true, commits: 2 }));
+            r.branch = Some(branch.into());
+            r
+        };
+        let own = offers(&[committed("neko/4f2a")]).remove(0);
+        assert_eq!((own.action, own.commits, own.branch.as_deref()), (Some((Action::Undo, true)), 2, Some("neko/4f2a")));
+        assert_eq!(undo_question(own.commits), "Undo this run's 2 commits?");
+        let other = offers(&[committed("main")]).remove(0);
+        assert_eq!((other.action, other.commits, other.branch.as_deref()), (Some((Action::Revert, true)), 2, Some("main")));
+        assert_eq!(revert_question(other.commits, other.branch.as_deref()), "Revert this run's 2 commits on main?");
+        assert_eq!(undo_question(1), "Undo this run's 1 commit?");
+        let reverted = Some(RunUndo { state: UndoState::Reverted, why: None, changes: None, committed: true, commits: 2 });
+        let o = offers(&[run(1, RunStatus::Done, reverted)]).remove(0);
+        assert_eq!((o.action, o.line.as_deref(), o.undone), (None, Some(LINE_REVERTED), true));
+    }
+
+    #[test]
     fn the_special_cases_say_why_in_one_line() {
         let mut committed = u(UndoState::Applied, 1);
         committed.as_mut().unwrap().committed = true;
-        let missing = Some(RunUndo { state: UndoState::Unavailable, why: Some("the repository is in the middle of a merge".into()), changes: None, committed: false });
+        let missing = Some(RunUndo { state: UndoState::Unavailable, why: Some("the repository is in the middle of a merge".into()), changes: None, committed: false, commits: 0 });
         let runs = vec![run(1, RunStatus::Done, u(UndoState::Applied, 3)), run(2, RunStatus::Done, missing), run(3, RunStatus::Done, committed)];
         let o = offers(&runs);
-        assert_eq!(o[2].line.as_deref(), Some(LINE_COMMITTED));
-        assert_eq!(o[2].action, None);
+        assert_eq!(o[2].action, Some((Action::Revert, true)), "a branch that is not Neko's own: Revert, never a reset");
+        assert_eq!((o[2].commits, o[2].branch.as_deref()), (0, None));
         assert!(o[2].review, "the diff of a run that committed stays readable");
         assert_eq!(o[1].line.as_deref(), Some("Undo is not available for this run: the repository is in the middle of a merge."));
         assert_eq!(o[0].line.as_deref(), Some(LINE_NEWER_FIRST), "a newer run that committed still comes first");

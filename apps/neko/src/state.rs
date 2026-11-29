@@ -63,6 +63,9 @@ pub enum Confirm {
     RemoveTask(TaskId),
     /// Undo (or redo) over files that changed since: the files, named in the question.
     UndoAnyway { task: TaskId, run: RunId, redo: bool, files: Vec<String> },
+    /// Undo moves a thread's own branch back past the run's commits, or Revert adds commits that take them back (`revert`): the
+    /// question names the commits and the branch ("Undo this run's 2 commits?").
+    UndoCommits { task: TaskId, run: RunId, commits: u32, branch: Option<String>, revert: bool },
     ClearUndo,
     /// Retire a cat (its id).
     RetireCat(String),
@@ -355,6 +358,8 @@ pub enum Asked {
     Answer { item: String, task: TaskId, from_notification: bool },
     /// Undo or redo of a run: files changed since ask first; a refusal is said in a panel.
     Undo { task: TaskId, run: RunId, redo: bool },
+    /// Revert on a run that committed on a branch that is not Neko's own.
+    Revert,
     /// A review's file list, or one file's lines.
     Diff,
     /// A change to a cat: a refusal is said in a panel. `open`: the cat made opens its thread, on its Profile.
@@ -1154,7 +1159,13 @@ impl App {
                     self.asked.insert(id, Asked::RemoveTask(task));
                 }
             }
-            Some(Confirm::UndoAnyway { task, run, redo, .. }) => self.send_undo(task, run, redo, true),
+            Some(Confirm::UndoAnyway { task, run, redo, .. }) => self.send_undo(task, run, redo, true, true),
+            Some(Confirm::UndoCommits { task, run, revert: true, .. }) => {
+                if let Some(id) = self.send(Request::RevertRun { task: task.clone(), run: run.clone(), confirmed: true }) {
+                    self.asked.insert(id, Asked::Revert);
+                }
+            }
+            Some(Confirm::UndoCommits { task, run, .. }) => self.send_undo(task, run, false, false, true),
             Some(Confirm::RetireCat(id)) => {
                 // Its thread stays open and readable: a retired Cattain takes no new crew.
                 self.cat_request(Request::RetireCat { cat: id }, false);
@@ -1206,20 +1217,22 @@ impl App {
         }
     }
 
-    /// Undo (or Redo) on a run's card.
-    pub fn undo(&mut self, run: &RunId, redo: bool) {
-        let Some(task) = self.open.clone() else { return };
-        self.send_undo(task, run.clone(), redo, false);
-    }
-
-    /// Undo (or Redo) of a run of any task: the Briefing's rows offer it without opening the task. Files changed since ask first, a
+    /// Undo, Redo or Revert on a run's card, the pane, the Changes footer or the Briefing's row, as `offer` (what the daemon offers
+    /// for that run) says. A run that committed asks first, naming its commits and its branch; files changed since ask first, a
     /// refusal is said in a panel, exactly as on the run's own card.
-    pub fn undo_run(&mut self, task: &TaskId, run: &RunId, redo: bool) {
-        self.send_undo(task.clone(), run.clone(), redo, false);
+    pub fn press_undo(&mut self, task: &TaskId, run: &RunId, action: neko_protocol::undo::Action, offer: &neko_protocol::undo::Offer) {
+        use neko_protocol::undo::Action;
+        let (task, run) = (task.clone(), run.clone());
+        match action {
+            Action::Redo => self.send_undo(task, run, true, false, false),
+            Action::Undo if offer.branch.is_none() => self.send_undo(task, run, false, false, false),
+            Action::Undo => self.confirm = Some(Confirm::UndoCommits { task, run, commits: offer.commits, branch: offer.branch.clone(), revert: false }),
+            Action::Revert => self.confirm = Some(Confirm::UndoCommits { task, run, commits: offer.commits, branch: offer.branch.clone(), revert: true }),
+        }
     }
 
-    fn send_undo(&mut self, task: TaskId, run: RunId, redo: bool, anyway: bool) {
-        let r = if redo { Request::RedoRun { task: task.clone(), run: run.clone(), anyway } } else { Request::UndoRun { task: task.clone(), run: run.clone(), anyway } };
+    fn send_undo(&mut self, task: TaskId, run: RunId, redo: bool, anyway: bool, confirmed: bool) {
+        let r = if redo { Request::RedoRun { task: task.clone(), run: run.clone(), anyway } } else { Request::UndoRun { task: task.clone(), run: run.clone(), anyway, confirmed } };
         if let Some(id) = self.send(r) {
             self.asked.insert(id, Asked::Undo { task, run, redo });
         }
@@ -1890,6 +1903,14 @@ impl App {
                 if let Some(Asked::Undo { redo, .. }) = asked {
                     self.say(if redo { "Redone: the run's changes are back." } else { "Undone: the files are as they were before the run." }, false);
                 }
+                return;
+            }
+            Reply::Ok if matches!(asked, Some(Asked::Revert)) => {
+                self.say("Reverted: new commits took the run's commits back.", false);
+                return;
+            }
+            Reply::Error { message, .. } if matches!(asked, Some(Asked::Revert)) => {
+                self.refusal = Some(Refusal { title: "Neko did not revert this run".into(), words: message, reveal: None });
                 return;
             }
             Reply::Error { message, .. } if matches!(asked, Some(Asked::Undo { .. })) => {

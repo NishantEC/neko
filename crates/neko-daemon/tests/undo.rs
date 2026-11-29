@@ -9,7 +9,6 @@ use std::process::Command;
 use std::time::{Duration, Instant};
 
 use neko_protocol::client::Client;
-use neko_protocol::undo::LINE_COMMITTED;
 
 use neko_protocol::*;
 use support::*;
@@ -127,7 +126,7 @@ impl Drop for Outside {
 }
 
 fn undo(c: &mut Client, task: &TaskId, run: &RunId, anyway: bool) -> Reply {
-    c.request(Request::UndoRun { task: task.clone(), run: run.clone(), anyway }).unwrap()
+    c.request(Request::UndoRun { task: task.clone(), run: run.clone(), anyway, confirmed: false }).unwrap()
 }
 
 fn redo(c: &mut Client, task: &TaskId, run: &RunId, anyway: bool) -> Reply {
@@ -243,22 +242,84 @@ fn files_changed_since_are_named_and_undo_anyway_keeps_them_first() {
     assert_eq!(files(&tree), held);
 }
 
+fn undo_confirmed(c: &mut Client, task: &TaskId, run: &RunId) -> Reply {
+    c.request(Request::UndoRun { task: task.clone(), run: run.clone(), anyway: false, confirmed: true }).unwrap()
+}
+
 #[test]
-fn a_run_that_committed_is_not_undone_and_its_diff_stays_readable() {
+fn a_run_that_committed_twice_on_the_threads_own_branch_is_undone_after_a_question_and_redone() {
     let outside = Outside(temp_dir("undo-commit-outside").canonicalize().unwrap());
     let r = repo(&outside.0);
     let d = Daemon::start("undo-commit");
     let mut c = watcher(&d);
     let w = add(&mut c, &r);
-    let task = run_task(&mut c, "Write a changelog [fake:commit]", Some(&w));
+    let before = person(&r);
+    let task = run_task(&mut c, "Write a changelog [fake:commit:2]", Some(&w));
     let run = last_run(&mut c, &task.id);
     let u = run.undo.clone().unwrap();
-    assert!(u.committed, "{u:?}");
-    let head = git(Path::new(&run.workdir), &["rev-parse", "HEAD"]);
-    assert_eq!(undo(&mut c, &task.id, &run.id, false), Reply::error(ErrorCode::Refused, LINE_COMMITTED));
-    assert_eq!(git(Path::new(&run.workdir), &["rev-parse", "HEAD"]), head, "no commit moved");
+    assert!((u.committed, u.commits) == (true, 2), "{u:?}");
+    let tree = PathBuf::from(&run.workdir);
+    let (start, end) = (git(&r, &["rev-parse", "main"]), git(&tree, &["rev-parse", "HEAD"]));
+    assert_ne!(start, end);
+    assert_eq!(git(&tree, &["rev-list", "--count", &format!("{start}..{end}")]), "2");
+    let offer = neko_protocol::undo::offers(&transcript(&mut c, &task.id).runs).pop().unwrap();
+    assert_eq!((offer.action, offer.commits), (Some((neko_protocol::undo::Action::Undo, true)), 2), "{offer:?}");
+    assert!(run.branch.as_deref().is_some_and(|b| b.starts_with("neko/")));
+    // Without the person's yes nothing moves, and the refusal asks the question.
+    let Reply::Error { code: ErrorCode::Refused, message } = undo(&mut c, &task.id, &run.id, false) else { panic!("expected a refusal") };
+    assert!(message.starts_with("Undo this run's 2 commits?"), "{message}");
+    assert_eq!(git(&tree, &["rev-parse", "HEAD"]), end, "no commit moved");
+    // Confirmed: the branch goes back to the run's start, the files too, and the person's own checkout is untouched.
+    assert_eq!(undo_confirmed(&mut c, &task.id, &run.id), Reply::Ok);
+    assert_eq!(git(&tree, &["rev-parse", "HEAD"]), start);
+    assert_eq!(git(&tree, &["status", "--porcelain"]), "", "branch, index and files agree");
+    assert!(!tree.join("CHANGELOG.md").exists() && !tree.join("CHANGELOG-1.md").exists());
+    assert_eq!(person(&r), before, "the person's checkout, branches and stash are as they were");
+    assert_eq!(git(&r, &["rev-parse", "main"]), start);
+    assert_eq!(last_run(&mut c, &task.id).undo.unwrap().state, UndoState::Undone);
+    // Redo puts both commits back.
+    assert_eq!(redo(&mut c, &task.id, &run.id, false), Reply::Ok);
+    assert_eq!(git(&tree, &["rev-parse", "HEAD"]), end);
+    assert!(tree.join("CHANGELOG.md").exists() && tree.join("CHANGELOG-1.md").exists());
+    assert_eq!(git(&tree, &["status", "--porcelain"]), "");
+    assert_eq!(person(&r), before);
+    // Its diff stays readable all along.
     let Reply::Diff { diff } = c.request(Request::GetDiff { task: task.id.clone(), run: Some(run.id.clone()), source: DiffSource::Run }).unwrap() else { panic!("no diff") };
-    assert_eq!(diff.files.iter().map(|f| f.path.as_str()).collect::<Vec<_>>(), vec!["CHANGELOG.md"]);
+    assert_eq!(diff.files.iter().map(|f| f.path.as_str()).collect::<Vec<_>>(), vec!["CHANGELOG-1.md", "CHANGELOG.md"]);
+}
+
+#[test]
+fn a_run_that_committed_on_another_branch_is_reverted_with_new_commits_never_reset() {
+    let outside = Outside(temp_dir("undo-revert-outside").canonicalize().unwrap());
+    let r = repo(&outside.0);
+    let d = Daemon::start("undo-revert");
+    let mut c = watcher(&d);
+    let w = add(&mut c, &r);
+    // The thread works in the person's own folder, on its own branch (main): not one of Neko's.
+    let task = match c.request(Request::CreateTask { crew: None, words: "Write a changelog [fake:commit]".into(), workspace: Some(w.id.clone()), in_folder: true, from_branch: None }).unwrap() {
+        Reply::Task { task } => task,
+        other => panic!("create: {other:?}"),
+    };
+    wait_status(&mut c, &task.id, &[TaskStatus::Done, TaskStatus::Failed]);
+    let run = last_run(&mut c, &task.id);
+    assert_eq!(run.branch.as_deref(), Some("main"), "{run:?}");
+    let (first, end) = (git(&r, &["rev-parse", "HEAD~1"]), git(&r, &["rev-parse", "HEAD"]));
+    let offer = neko_protocol::undo::offers(&transcript(&mut c, &task.id).runs).pop().unwrap();
+    assert_eq!((offer.action, offer.commits, offer.branch.as_deref()), (Some((neko_protocol::undo::Action::Revert, true)), 1, Some("main")));
+    // Undo is refused whatever is said: Neko never resets a branch that is not its own.
+    let Reply::Error { code: ErrorCode::Refused, message } = undo_confirmed(&mut c, &task.id, &run.id) else { panic!("expected a refusal") };
+    assert!(message.contains("Revert the commits instead"), "{message}");
+    assert_eq!(git(&r, &["rev-parse", "HEAD"]), end);
+    // Revert asks first, too.
+    let Reply::Error { code: ErrorCode::Refused, message } = c.request(Request::RevertRun { task: task.id.clone(), run: run.id.clone(), confirmed: false }).unwrap() else { panic!("expected a refusal") };
+    assert!(message.starts_with("Revert this run's 1 commit on main?"), "{message}");
+    assert_eq!(git(&r, &["rev-parse", "HEAD"]), end);
+    assert_eq!(c.request(Request::RevertRun { task: task.id.clone(), run: run.id.clone(), confirmed: true }).unwrap(), Reply::Ok);
+    assert_eq!(git(&r, &["rev-list", "--count", &format!("{end}..HEAD")]), "1", "one new commit on top, nothing rewritten");
+    assert_eq!(git(&r, &["rev-parse", "HEAD~1"]), end);
+    assert!(!r.join("CHANGELOG.md").exists());
+    assert_eq!(git(&r, &["diff", &first, "HEAD", "--stat"]), "", "the tree is the one before the run");
+    assert_eq!(last_run(&mut c, &task.id).undo.unwrap().state, UndoState::Reverted);
 }
 
 #[test]

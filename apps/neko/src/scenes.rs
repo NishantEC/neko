@@ -1413,7 +1413,7 @@ fn task_context_open(s: &mut App) {
 
 /// A finished run with its checkpoints: what it changed itself.
 fn with_undo(mut r: Run, state: UndoState, files: u32) -> Run {
-    r.undo = Some(RunUndo { state, why: None, changes: Some(Changes { files, added: 42, removed: 7 }), committed: false });
+    r.undo = Some(RunUndo { state, why: None, changes: Some(Changes { files, added: 42, removed: 7 }), committed: false, commits: 0 });
     r
 }
 
@@ -1444,7 +1444,7 @@ fn two_runs(s: &App, task: &Task, second: UndoState) -> (Vec<Run>, Vec<Script>) 
     sc2.tool("Edit", "docs/help.md", "{\n  \"file_path\": \"docs/help.md\"\n}", "The file was edited.", ToolState::Done, 1);
     sc2.say("The help page now says **Preferences** too.", true);
     let mut r2 = run("run_2", task, RunStatus::Done, start(s) + 20 * 60_000, 31);
-    r2.undo = Some(RunUndo { state: second, why: None, changes: Some(Changes { files: 1, added: 2, removed: 2 }), committed: false });
+    r2.undo = Some(RunUndo { state: second, why: None, changes: Some(Changes { files: 1, added: 2, removed: 2 }), committed: false, commits: 0 });
     (vec![first, r2], vec![sc, sc2])
 }
 
@@ -1469,7 +1469,7 @@ fn task_undo_unavailable(s: &mut App) {
     let task = &sample_tasks()[1];
     let sc = done_script(s, task);
     let mut r = run("run_1", task, RunStatus::Done, start(s), 134);
-    r.undo = Some(RunUndo { state: UndoState::Unavailable, why: Some("the folder has 12,480 new or changed files (310.2 MB), more than undo keeps (10,000 files or 100.0 MB)".into()), changes: None, committed: false });
+    r.undo = Some(RunUndo { state: UndoState::Unavailable, why: Some("the folder has 12,480 new or changed files (310.2 MB), more than undo keeps (10,000 files or 100.0 MB)".into()), changes: None, committed: false, commits: 0 });
     open_with(s, TaskStatus::Done, vec![r], vec![sc]);
 }
 

@@ -375,11 +375,13 @@ pub fn change_line(t: &Theme, r: &Run, o: &Offer, changed: Option<neko_protocol:
         }
         if let Some((action, enabled)) = o.action {
             let run = r.id.clone();
-            let (words, redo) = match action {
-                Action::Undo => ("Undo", false),
-                Action::Redo => ("Redo", true),
+            let words = match action {
+                Action::Undo => "Undo",
+                Action::Redo => "Redo",
+                Action::Revert => "Revert commits",
             };
-            line = line.child(dot()).child(Button::new(format!("{key}-{}", words.to_lowercase()), words).variant(ButtonVariant::Ghost).size(Size::Sm).disabled(!enabled).on_press(move |s: &mut App| s.undo(&run, redo)).build(t));
+            let (task, offer) = (r.task.clone(), o.clone());
+            line = line.child(dot()).child(Button::new(format!("{key}-{}", words.split(' ').next().unwrap_or(words).to_lowercase()), words).variant(ButtonVariant::Ghost).size(Size::Sm).disabled(!enabled).on_press(move |s: &mut App| s.press_undo(&task, &run, action, &offer)).build(t));
         }
     }
     let mut out = col().w_full().gap(0.0).child(line);

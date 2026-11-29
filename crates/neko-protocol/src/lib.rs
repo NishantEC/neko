@@ -76,7 +76,12 @@ pub use waits::{EventKind, Wait, WaitKind};
 /// `proposal` in Needs you, applied or discarded with `apply_cattain_proposal` and `discard_cattain_proposal`).
 /// 28: every send has a fate (`follow_up` replies `sent`: started, with the run's id, queued or steered); a steer the agent did not
 /// read before its run ended comes back as `unread`; a thread made by an agent may open on its brief (`brief` part, `start_brief`).
-pub const PROTOCOL_VERSION: u32 = 28;
+/// 30 (roast fix batch 8; 29 is batch 6's): a run that committed on the thread's own `neko/*` branch can be undone (`undo_run` with
+/// `confirmed`: the branch moves back to the run's start, `redo_run` moves it forward again) and on any other branch reverted
+/// (`revert_run`, new commits); `RunUndo.commits`, `Offer.commits` and `Offer.branch`, `Action::Revert`, `UndoState::Reverted`; a
+/// kitten's copy is merged by Neko (`merge_kittens`, the part `kitten_merge`, the need `merge_conflict`); a thread's branch lands in its
+/// base (`get_land`, `land` with `merge` or `squash`, reply `land`).
+pub const PROTOCOL_VERSION: u32 = 30;
 
 /// The WebSocket path, versioned with the contract.
 pub const WS_PATH: &str = "/v1/ws";
@@ -1262,6 +1267,9 @@ pub enum Request {
         run: RunId,
         #[serde(default, skip_serializing_if = "std::ops::Not::not")]
         anyway: bool,
+        /// The person answered "Undo this run's 2 commits?" (version 30): a run that committed is undone only with this.
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        confirmed: bool,
     },
     /// Put the undone run's changes back, with the same check.
     RedoRun {
@@ -1269,6 +1277,15 @@ pub enum Request {
         run: RunId,
         #[serde(default, skip_serializing_if = "std::ops::Not::not")]
         anyway: bool,
+    },
+    /// Version 30: new commits that revert the commits of a run that committed on a branch that is not Neko's own. Refused unless
+    /// `confirmed` ("Revert this run's 2 commits on main?" was answered yes) and the run is the one [`undo::offers`] offers Revert for.
+    /// The folder must have no uncommitted changes and the branch no newer commits.
+    RevertRun {
+        task: TaskId,
+        run: RunId,
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        confirmed: bool,
     },
     /// How much room undo takes (Settings ▸ Workspaces).
     UndoStorage,

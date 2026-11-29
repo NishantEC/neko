@@ -350,7 +350,9 @@ fn undo_round_trips() {
         ClientMessage { id: 3, request: Request::GetDiffFile { task: t(), run: Some(r()), path: "src/lib.rs".into(), full: true, source: DiffSource::Run } },
         r#"{"id":3,"type":"get_diff_file","task":"task_1","run":"run_1","path":"src/lib.rs","full":true}"#,
     );
-    pinned(ClientMessage { id: 4, request: Request::UndoRun { task: t(), run: r(), anyway: false } }, r#"{"id":4,"type":"undo_run","task":"task_1","run":"run_1"}"#);
+    pinned(ClientMessage { id: 4, request: Request::UndoRun { task: t(), run: r(), anyway: false, confirmed: false } }, r#"{"id":4,"type":"undo_run","task":"task_1","run":"run_1"}"#);
+    pinned(ClientMessage { id: 6, request: Request::UndoRun { task: t(), run: r(), anyway: false, confirmed: true } }, r#"{"id":6,"type":"undo_run","task":"task_1","run":"run_1","confirmed":true}"#);
+    pinned(ClientMessage { id: 7, request: Request::RevertRun { task: t(), run: r(), confirmed: true } }, r#"{"id":7,"type":"revert_run","task":"task_1","run":"run_1","confirmed":true}"#);
     pinned(ClientMessage { id: 5, request: Request::RedoRun { task: t(), run: r(), anyway: true } }, r#"{"id":5,"type":"redo_run","task":"task_1","run":"run_1","anyway":true}"#);
     pinned(ClientMessage { id: 6, request: Request::UndoStorage }, r#"{"id":6,"type":"undo_storage"}"#);
     pinned(ClientMessage { id: 7, request: Request::ClearUndo }, r#"{"id":7,"type":"clear_undo"}"#);
@@ -376,10 +378,10 @@ fn undo_round_trips() {
     pinned(Reply::ChangedSince { files: vec!["README.md".into()] }, r#"{"type":"changed_since","files":["README.md"]}"#);
     pinned(Reply::UndoStorage { storage: UndoStorage { bytes: 1200, checkpoints: 4, tasks: 2 } }, r#"{"type":"undo_storage","storage":{"bytes":1200,"checkpoints":4,"tasks":2}}"#);
     let mut with = run();
-    with.undo = Some(RunUndo { state: UndoState::Unavailable, why: Some("the repository is in the middle of a merge".into()), changes: None, committed: false });
+    with.undo = Some(RunUndo { state: UndoState::Unavailable, why: Some("the repository is in the middle of a merge".into()), changes: None, committed: false, commits: 0 });
     let json = serde_json::to_string(&with).unwrap();
     assert!(json.ends_with(r#""undo":{"state":"unavailable","why":"the repository is in the middle of a merge"}}"#), "{json}");
-    pinned(RunUndo { state: UndoState::Applied, why: None, changes: Some(Changes { files: 1, added: 2, removed: 3 }), committed: true }, r#"{"state":"applied","changes":{"files":1,"added":2,"removed":3},"committed":true}"#);
+    pinned(RunUndo { state: UndoState::Applied, why: None, changes: Some(Changes { files: 1, added: 2, removed: 3 }), committed: true, commits: 0 }, r#"{"state":"applied","changes":{"files":1,"added":2,"removed":3},"committed":true}"#);
     for (s, name) in [(UndoState::Taking, "taking"), (UndoState::Undone, "undone"), (UndoState::Dropped, "dropped"), (UndoState::Removed, "removed")] {
         assert_eq!(serde_json::to_string(&s).unwrap(), format!("\"{name}\""));
     }
@@ -463,7 +465,7 @@ fn cats_round_trip() {
     assert!(json.ends_with(r#""cat":"cat_miso","rules_hash":"cbf29ce484222325"}"#), "{json}");
     pinned(PartBody::RulesChanged { cat: c(), name: "miso".into(), file: None }, r#"{"kind":"rules_changed","cat":"cat_miso","name":"miso"}"#);
     pinned(PartBody::RulesChanged { cat: c(), name: "miso".into(), file: Some("CREW.md".into()) }, r#"{"kind":"rules_changed","cat":"cat_miso","name":"miso","file":"CREW.md"}"#);
-    assert_eq!(PROTOCOL_VERSION, 28);
+    assert_eq!(PROTOCOL_VERSION, 30);
     // A Cattain's own thread says so; any other thread writes nothing.
     let mut own = task();
     own.cattain = true;
@@ -627,7 +629,7 @@ fn a_cattain_made_by_asking_round_trips() {
     assert!(!old.cattains_by_hand, "agents may make Cattains unless the person said otherwise");
     let pool = neko_protocol::cats::NAME_POOL;
     assert!(pool.len() > neko_protocol::cats::MAX_ACTIVE && !pool.iter().any(|n| neko_protocol::cats::STARTERS.iter().any(|s| s.1 == *n)));
-    assert_eq!(PROTOCOL_VERSION, 28);
+    assert_eq!(PROTOCOL_VERSION, 30);
 }
 
 #[test]
@@ -647,7 +649,7 @@ fn a_crew_round_trips() {
         PartBody::CrewWake { thread: TaskId("task_2".into()), title: "Fix login".into(), status: "asked".into(), summary: "Which?".into(), files: vec![], question: Some("Which?".into()) },
         r#"{"kind":"crew_wake","thread":"task_2","title":"Fix login","status":"asked","summary":"Which?","question":"Which?"}"#,
     );
-    assert_eq!(PROTOCOL_VERSION, 28);
+    assert_eq!(PROTOCOL_VERSION, 30);
 }
 
 #[test]
@@ -672,7 +674,7 @@ fn timers_and_watches_round_trip() {
         r#"{"kind":"event_wake","event":"round","note":"Docs check","detail":"Check the links","from":"round_1"}"#,
     );
     pinned(PartBody::EventWake { event: EventKind::WatchEnded, note: String::new(), detail: String::new(), at_ms: None, from: String::new() }, r#"{"kind":"event_wake","event":"watch_ended"}"#);
-    assert_eq!(PROTOCOL_VERSION, 28);
+    assert_eq!(PROTOCOL_VERSION, 30);
 }
 
 #[test]
@@ -704,7 +706,7 @@ fn the_permission_gate_round_trips() {
     assert_eq!(away_mode(PermissionMode::Full, None, PermissionMode::Full), PermissionMode::Full, "Full access in Settings covers runs while the person is away");
     assert_eq!(away_mode(PermissionMode::Follow, Some(PermissionMode::Follow), PermissionMode::Follow), PermissionMode::Follow);
     assert_eq!(away_mode(PermissionMode::Follow, Some(PermissionMode::Full), PermissionMode::Follow), PermissionMode::Follow, "never wider than the thread's own");
-    assert_eq!(PROTOCOL_VERSION, 28);
+    assert_eq!(PROTOCOL_VERSION, 30);
 }
 
 #[test]
@@ -716,5 +718,5 @@ fn a_sends_fate_an_unread_steer_and_a_brief_round_trip() {
     pinned(QueuedKind::Unread, r#""unread""#);
     pinned(PartBody::Brief { from: TaskId("task_1".into()), thread: "Plan the release".into(), text: "Own the iOS release.".into() }, r#"{"kind":"brief","from":"task_1","thread":"Plan the release","text":"Own the iOS release."}"#);
     pinned(ClientMessage { id: 2, request: Request::StartBrief { task: TaskId("task_3".into()) } }, r#"{"id":2,"type":"start_brief","task":"task_3"}"#);
-    assert_eq!(PROTOCOL_VERSION, 28);
+    assert_eq!(PROTOCOL_VERSION, 30);
 }
