@@ -1,7 +1,7 @@
 {
   "name": "undo-plain-folder",
   "title": "Undo in a plain folder, and a run that commits",
-  "about": "In a plain (not git) project folder the same journey works and nothing is written into the folder but the restored files (the history lives in Neko's own folder). In a git project, a run that commits is refused for undo with its plain line.",
+  "about": "In a plain (not git) project folder the same journey works and nothing is written into the folder but the restored files (the history lives in Neko's own folder). In a git project, a run that commits on the thread's own branch offers Undo, which asks \"Undo this run's 1 commit?\" first.",
   "cli": [
     "fake"
   ],
@@ -224,15 +224,30 @@
       "do": "wait",
       "until": {
         "see": {
-          "name": "This run committed its work; revert the commit instead."
+          "key": "run-*-undo"
         }
       },
-      "expect": "A run that committed is refused for undo with its plain line"
+      "expect": "A run that committed on the thread's own branch offers Undo, which asks first (undo-committed checks the rest)"
+    },
+    {
+      "do": "click",
+      "on": {
+        "key": "run-*-undo"
+      }
+    },
+    {
+      "do": "wait",
+      "until": {
+        "see": {
+          "text": "Undo this run's 1 commit?"
+        }
+      },
+      "expect": "The question counts the commit"
     },
     {
       "do": "snap",
       "name": "committed",
-      "expect": "The refusal on the card"
+      "expect": "The question on the card's Undo"
     }
   ],
   "size": [
