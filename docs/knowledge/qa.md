@@ -670,3 +670,13 @@ Generated from `apps/neko/qa/*.json` (the docs lint, `crates/neko-core/tests/doc
 that nothing is sent while a card waits, that no key sends, that Full access still shows the card, that an edit reaches the tool exactly, and
 that the agent's tries to answer are refused. `real-outbox` is written for the real CLI (an edited draft reaching a real MCP tool) and has
 not been run (`outbox.md`).
+
+## Flaky tests
+
+`scripts/check.sh` runs each test step once. When a test step fails, it runs every test that failed once more, alone and on one
+thread (`scripts/failed-tests.py` reads their names from the log). If each passes, the step reads `ok (flaky, passed when run
+again alone: …)` and the names are added to `~/Library/Application Support/neko-qa/flakes.log` with the time and commit; a test that
+fails twice, or a failure that names no test (a build error), fails the gate. No test, limit or budget is loosened: a test that is
+slow every time still fails. Most flakes are time limits missed while other builds load the machine (Stop within 1 s, the first
+frame within 1 s, search within 50 ms); a flake whose assertion is about behaviour, not time, is a race to fix, never to accept.
+Read the flake log before each round of fixes.

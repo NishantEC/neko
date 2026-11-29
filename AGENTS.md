@@ -91,5 +91,5 @@ it so the person sees the latest build without doing anything. It never touches 
 ## The gate
 
 `scripts/check.sh` runs clippy's always-a-defect lints and every test in both workspaces (the app's end-to-end test starts a real
-daemon), then the privacy check. Every test runs the fake CLI as `claude` (`NEKO_CLAUDE_BIN`); none runs the real one. `--quick` compiles only; the pre-commit hook runs it. `scripts/snap.sh` renders every scene to
+daemon), then the privacy check; a test that fails is run once more alone and, if it passes, is shown and logged as flaky (`docs/knowledge/qa.md`, "Flaky tests"). Every test runs the fake CLI as `claude` (`NEKO_CLAUDE_BIN`); none runs the real one. `--quick` compiles only; the pre-commit hook runs it. `scripts/snap.sh` renders every scene to
 `/tmp/neko-s0/` (or the folder given): look at each picture before calling a change done.

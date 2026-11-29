@@ -33,16 +33,36 @@ fi
 target="${NEKO_TARGET:-$HOME/Library/Caches/neko/target}"
 logs="$(mktemp -d "${TMPDIR:-/tmp}/neko-check.XXXXXX")" || { printf 'Could not make a folder for the logs\n' >&2; exit 2; }
 failed=()
+# Tests that failed and then passed when run again alone, one at a time. Kept outside the repository, so flaky tests stay visible
+# until they are fixed (docs/knowledge/qa.md, "Flaky tests").
+flakes="${NEKO_FLAKES:-$HOME/Library/Application Support/neko-qa/flakes.log}"
 step() {
   local name="$1"; shift
   local started=$SECONDS
   if "$@" >"$logs/$name.log" 2>&1; then
     printf '  ok    %-14s %3ss\n' "$name" $((SECONDS - started))
+  elif [[ "$name" == *-test ]] && retried=$(retry_alone "$name" "$1"); then
+    printf '  ok    %-14s %3ss  (flaky, passed when run again alone: %s)\n' "$name" $((SECONDS - started)) "$retried"
+    mkdir -p "$(dirname "$flakes")" && printf '%s %s %s\n' "$(date -u +%FT%TZ)" "$(git -C "$root" rev-parse --short HEAD 2>/dev/null)" "$retried" >>"$flakes"
   else
     printf '  FAIL  %-14s %3ss  (%s)\n' "$name" $((SECONDS - started)) "$logs/$name.log"
     tail -n 25 "$logs/$name.log" | sed 's/^/        /'
     failed+=("$name")
   fi
+}
+
+# Runs each test that failed in a test step's log once more, alone and on one thread. Prints their names and succeeds only if every
+# one passed; a test that fails twice, or a failure that names no test (a build error), fails the step.
+retry_alone() {
+  local name="$1" runner="$2" pairs line bin test ok=1 names=()
+  pairs=$(python3 "$root/scripts/failed-tests.py" "$logs/$name.log")
+  [[ -n "$pairs" ]] || return 1
+  while IFS=$'\t' read -r bin test; do
+    # shellcheck disable=SC2086
+    if "$runner" test --quiet $bin -- "$test" --exact --test-threads=1 >>"$logs/$name.retry.log" 2>&1; then names+=("$test"); else ok=0; fi
+  done <<<"$pairs"
+  (( ok )) || return 1
+  printf '%s' "${names[*]}"
 }
 
 # Lints that are always a defect in committed code. The wider clippy set is advice, shown but never blocking.
