@@ -1,8 +1,7 @@
 # Email (Lane B2, 2026-11-30)
 
 Email is a bundled plugin, off until the person turns it on. It works with Gmail through an **app password** (no Google OAuth, so no
-verification by Google) and with any IMAP and SMTP host. Protocol 37, store 29 (main is 35 and 27; Lane A2 takes 36 and 28, so migration
-28 here is a placeholder that does nothing, as Telegram's was). Roadmap B7, assumption 4.
+verification by Google) and with any IMAP and SMTP host. Protocol 36, store 28 (main is 35 and 27; Lane A2 takes 37 and 29). Roadmap B7, assumption 4.
 
 ## What the person can do
 
@@ -41,6 +40,7 @@ While the plugin is on **and** the run's cat is ticked, Neko's own MCP server li
   The person may edit and presses **Send** or **Skip** (`outbox.md`). Send lets the tool run with the card's exact fields; the sent
   ledger records it (plugin `neko`, tool `email_send`, edited or as drafted); Skip sends nothing and tells the cat not to send it
   another way.
+- **Words.** The card's second line reads "with Email", its title "Send with Email" and the sent-ledger line "Email": Neko's own server and the tool id are plumbing and are never shown (`outbox::bundled_name`, `via`; the Browser's `browser_*` tools would read "Browser"). A plugin from a folder still shows "with acme-outbox · send_message".
 - **Second lock.** The daemon refuses `email_send` unless the run's book says the person pressed Send for that very tool call
   (`RunBook::was_sent_by_person(tool_use_id)`, set only by `answer_draft`). A run that holds its own tool secret and posts `email_send`
   to `/v1/mcp` itself, with no id or an invented one, is refused (tested). A held call that arrives through Claude Code's own ask is
@@ -83,7 +83,6 @@ a draft reply is words only; Remove; a run's own secret cannot send). Scenarios 
   fake is plain and so is every test. The paths are written and unit-checked only up to the socket.
 - The real Claude Code CLI's `updatedInput` for an MCP tool of Neko's own server (the same open question as `outbox.md`; `real-outbox`).
 - Folders other than the fake's INBOX; threads in Gmail's "All Mail"; attachments beyond the first megabyte; HTML mail is flattened to text.
-- The card in the thread says "with neko · email_send" (the Outbox names the server, not the plugin).
 
 ## Not here yet
 

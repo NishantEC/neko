@@ -385,7 +385,7 @@ pub fn decide(action: &Action, cx: &Context<'_>) -> Verdict {
     if let Action::Mcp { server, tool, input } = action
         && crate::outbox::holds(cx.outbox, server, tool)
     {
-        return Verdict::Ask(Ask { title: neko_protocol::outbox::title(server, tool), why: neko_protocol::outbox::why(server), detail: input.clone(), destructive: false, rule: String::new() });
+        return Verdict::Ask(Ask { title: neko_protocol::outbox::title(server, tool), why: neko_protocol::outbox::why(server, tool), detail: input.clone(), destructive: false, rule: String::new() });
     }
     if cx.mode == PermissionMode::Full || matches!(action, Action::Internal { .. }) {
         return Verdict::Allow;

@@ -554,7 +554,7 @@ impl RunBook {
             run: self.run.id.clone(),
             tool: format!("mcp__{plugin}__{tool}"),
             title: neko_protocol::outbox::title(&plugin, &tool),
-            why: neko_protocol::outbox::why(&plugin),
+            why: neko_protocol::outbox::why(&plugin, &tool),
             detail: neko_protocol::outbox::lead(&input, 200),
             destructive: false,
             person: None,

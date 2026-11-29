@@ -133,9 +133,9 @@ pub fn leader(who: &str) -> String {
     format!("{who} wants to send this")
 }
 
-/// The second line: "with acme-outbox · send_message".
+/// The second line: "with Email", or "with acme-outbox · send_message" for a plugin from a folder.
 pub fn under(d: &Draft) -> String {
-    format!("with {} \u{b7} {}", d.plugin, d.tool)
+    format!("with {}", neko_protocol::outbox::via(&d.plugin, &d.tool))
 }
 
 /// The card in the thread where the step waits.
@@ -226,7 +226,7 @@ fn sent_row(s: &App, t: &Theme, i: usize, e: &SentEntry) -> El {
         .gap(t.space.at(2.0))
         .center_y()
         .child(text(when(s, e.at_ms)).key(format!("{key}-when")).font(rune_ui_style::tabular(t.ty.sm)).color(t.ink_faint()).a11y_hidden())
-        .child(text(format!("{} \u{b7} {}", e.plugin, e.tool)).key(format!("{key}-via")).font(t.ty.sm).color(t.ink_muted()).truncate().min_w(0.0).shrink().a11y_hidden())
+        .child(text(neko_protocol::outbox::via(&e.plugin, &e.tool)).key(format!("{key}-via")).font(t.ty.sm).color(t.ink_muted()).truncate().min_w(0.0).shrink().a11y_hidden())
         .child(el().grow(1.0))
         .child(text(if e.edited { "Edited by you" } else { "As drafted" }).key(format!("{key}-edited")).font(t.ty.sm).color(t.ink_faint()).a11y_hidden());
     let mut c = col()
@@ -277,6 +277,9 @@ mod tests {
         assert_eq!(leader("Claude"), "Claude wants to send this");
         assert_eq!(leader(""), "Claude wants to send this");
         assert_eq!(under(&draft(0, None)), "with acme-outbox \u{b7} send_message");
+        let mut email = draft(0, None);
+        (email.plugin, email.tool) = ("neko".into(), "email_send".into());
+        assert_eq!(under(&email), "with Email", "Neko's own server and a tool id are never in the words");
     }
 
     #[test]

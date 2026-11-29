@@ -89,7 +89,7 @@ pub fn task_email_draft(s: &mut App) {
         run: RunId("run_1".into()),
         tool: "mcp__neko__email_send".into(),
         title: neko_protocol::outbox::title("neko", "email_send"),
-        why: neko_protocol::outbox::why("neko"),
+        why: neko_protocol::outbox::why("neko", "email_send"),
         detail: neko_protocol::outbox::lead(&d.input, 200),
         destructive: false,
         always: String::new(),

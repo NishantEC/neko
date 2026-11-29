@@ -489,9 +489,7 @@ const MIGRATIONS: &[Migration] = &[
     );
     CREATE INDEX channel_messages_message ON channel_messages(channel, message_id);
     CREATE INDEX channel_messages_need ON channel_messages(channel, need_id);"),
-    // 28 (Lane A2's, the Plugins page): a placeholder that does nothing, so the numbers agree until the lanes meet.
-    Migration::Sql("SELECT 1"),
-    // 29 (Lane B2, Email, docs/knowledge/email.md): what the Email plugin keeps. One row: the address and the two hosts, which cats may
+    // 28 (Lane B2, Email, docs/knowledge/email.md): what the Email plugin keeps. One row: the address and the two hosts, which cats may
     // use it (a JSON list of cat ids; none at first) and the last check. The app password is never here: it is in the Keychain.
     Migration::Sql("CREATE TABLE email_settings (
         id INTEGER PRIMARY KEY CHECK (id = 1),

@@ -26,7 +26,7 @@ fn permission(task: &Task, id: &str, at: i64, d: Draft) -> Permission {
         run: RunId("run_1".into()),
         tool: "mcp__acme-outbox__send_message".into(),
         title: neko_protocol::outbox::title("acme-outbox", "send_message"),
-        why: neko_protocol::outbox::why("acme-outbox"),
+        why: neko_protocol::outbox::why("acme-outbox", "send_message"),
         detail: neko_protocol::outbox::lead(&d.input, 200),
         destructive: false,
         always: String::new(),

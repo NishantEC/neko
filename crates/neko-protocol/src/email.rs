@@ -1,4 +1,4 @@
-//! The Email plugin on the wire (docs/knowledge/email.md, protocol 37): whether it is on, whose address it uses, the two hosts, whether
+//! The Email plugin on the wire (docs/knowledge/email.md, protocol 36): whether it is on, whose address it uses, the two hosts, whether
 //! a password is kept, which cats may use it and how the last check went. The password is never in a reply: it goes up once in
 //! `save_email` and into the Keychain.
 

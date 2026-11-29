@@ -155,14 +155,35 @@ fn cut(s: &str, max: usize) -> String {
     t
 }
 
-/// The notice a card is made with: "Send with acme-outbox: send_message".
+/// The name a person knows a bundled plugin by, when its tool is served through Neko's own server (`neko`): `email_send` is Email's,
+/// `browser_*` the Browser's. None for any other plugin, whose own name and tool are shown. Neko's own server and a tool id are plumbing
+/// and never appear in words for people.
+pub fn bundled_name(plugin: &str, tool: &str) -> Option<&'static str> {
+    if plugin != "neko" {
+        return None;
+    }
+    if tool.starts_with("email_") {
+        Some("Email")
+    } else if tool.starts_with("browser_") {
+        Some("Browser")
+    } else {
+        None
+    }
+}
+
+/// What a card says it sends with: "Email", or "acme-outbox \u{b7} send_message" for a plugin from a folder.
+pub fn via(plugin: &str, tool: &str) -> String {
+    bundled_name(plugin, tool).map_or_else(|| format!("{plugin} \u{b7} {tool}"), str::to_owned)
+}
+
+/// The notice a card is made with: "Send with Email", or "Send with acme-outbox: send_message".
 pub fn title(plugin: &str, tool: &str) -> String {
-    format!("Send with {plugin}: {tool}")
+    bundled_name(plugin, tool).map_or_else(|| format!("Send with {plugin}: {tool}"), |n| format!("Send with {n}"))
 }
 
 /// Why Neko holds the step, in the card's words.
-pub fn why(plugin: &str) -> String {
-    format!("{plugin} sends for you. Neko holds every send until you press Send, in every mode.")
+pub fn why(plugin: &str, tool: &str) -> String {
+    format!("{} sends for you. Neko holds every send until you press Send, in every mode.", bundled_name(plugin, tool).unwrap_or(plugin))
 }
 
 /// What the agent reads when the person pressed Skip.
@@ -174,6 +195,18 @@ pub const SENT: &str = "The person pressed Send in Neko, so this ran with the te
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn a_bundled_tool_is_named_by_its_plugin_and_never_by_neko_or_its_id() {
+        assert_eq!(via("neko", "email_send"), "Email");
+        assert_eq!(via("neko", "browser_click"), "Browser");
+        assert_eq!(title("neko", "email_send"), "Send with Email");
+        assert!(why("neko", "email_send").starts_with("Email sends for you."));
+        // A plugin from a folder keeps its own name and tool; so does another tool of the same name on another server.
+        assert_eq!(via("acme-outbox", "send_message"), "acme-outbox \u{b7} send_message");
+        assert_eq!(title("acme-outbox", "send_message"), "Send with acme-outbox: send_message");
+        assert_eq!(via("acme", "email_send"), "acme \u{b7} email_send");
+    }
+
     use super::*;
     use serde_json::json;
 
