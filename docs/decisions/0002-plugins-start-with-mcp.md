@@ -1,6 +1,6 @@
 # 0002: Plugins start with MCP, and the person approves digests
 
-Date: 2026-11-27. Status: accepted.
+Date: 2026-11-27. Status: accepted. Amended by 0003 (2026-11-29): bundled plugins exist (off), a manifest lists files the digest covers, and MCP is one tier of four.
 
 ## Decision
 
