@@ -174,6 +174,10 @@ menu is open (a hairline then), no focus ring until a key moves focus. ⌘⇧M, 
   CLI gets the message without the command, the transcript keeps what was typed, and the next message is back to the thread's
   access. `/plan` with nothing after it, and every other `/command`, reach the CLI as typed. Steered into a working agent, `/plan`
   is words like any other: the flag belongs to a run's start.
+- **Checking a chip took effect:** the Overview's Usage line names the model the CLI reported for the last run (transcript.md,
+  "The model line"), so choose Sonnet, send, and read it. Headless: the `composer-chips` scenario does this with the fake CLI, which
+  reports the `--model` it was given. Real: `real-model-chip` chooses Sonnet (real QA runs default to Haiku) and asserts the line
+  reads Sonnet; it has not been run, its spend (about $0.06) needs the owner's OK.
 - **Not here yet:** the chips on New thread (the first message goes with the defaults; `create_task` has no field for them), `+`
   attachments, and the `@` and `/` menus (S15b).
 

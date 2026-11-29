@@ -491,6 +491,11 @@ fn worked_words(r: &Run) -> String {
     }
 }
 
+/// The model the CLI reported for a run, for a line's accessible description only ("Model: claude-sonnet-5-5"); empty if it reported none.
+fn model_note(r: &Run) -> String {
+    r.usage.as_ref().and_then(|u| u.model.as_deref()).filter(|m| !m.is_empty()).map(|m| format!("Model: {m}")).unwrap_or_default()
+}
+
 /// One run, as one turn of the agent's (rune-ui's rhythm: its blocks [`BLOCK_GAP`] apart). While it works: its steps and words as
 /// they come, and the live line. Once it ends: one "Worked for" fold that opens to its steps on the page's own edge (`indent(false)`),
 /// the final answer, notices, and the card if it earns one. Words the person steered in while it worked stand where the agent read
@@ -574,7 +579,7 @@ fn run_block(s: &App, t: &Theme, book: &Book, r: &Run, parts: &[&Part], task: &T
         if let Some(w) = &resting {
             words = format!("{words} · {w}");
         }
-        out.push(row().key(key).role("status").label(words.clone()).w_full().h(t.control.md).pl(t.space.at(1.5)).gap(t.metrics.gap).center_y().child(lead).child(text(words).font(t.ty.base).color(t.ink_muted()).a11y_hidden()));
+        out.push(row().key(key).role("status").label(words.clone()).description(model_note(r)).w_full().h(t.control.md).pl(t.space.at(1.5)).gap(t.metrics.gap).center_y().child(lead).child(text(words).font(t.ty.base).color(t.ink_muted()).a11y_hidden()));
     } else {
         // The same count as the band's chip: tool calls (a thought is not a step).
         let n = turn::step_count(parts.iter().copied());
@@ -597,7 +602,7 @@ fn run_block(s: &App, t: &Theme, book: &Book, r: &Run, parts: &[&Part], task: &T
         }
         // Inside the fold every word is interim: quieter than the answer.
         let steps = if s.is_open(&key) { vec![col().key(format!("{key}-steps")).w_full().gap(t.space.at(BLOCK_GAP)).children(lay_out_folded(s, t, book, r, &w, &work))] } else { Vec::new() };
-        out.push(line.build(t, steps));
+        out.push(line.build(t, steps).description(model_note(r)));
     }
     // The subagents it started stay in sight, as one card, outside the fold.
     let started: Vec<&Part> = parts.iter().copied().filter(|p| matches!(p.body, PartBody::Subagent { .. })).collect();

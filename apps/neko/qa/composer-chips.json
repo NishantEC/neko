@@ -1,7 +1,7 @@
 {
   "name": "composer-chips",
   "title": "The composer's chips: a model and an access chosen for a thread reach its next run; a new thread starts from the defaults",
-  "about": "A thread runs once with no choice. Its Model chip is set to Sonnet with the pointer and its Access chip to Ask before risky steps with the keyboard (⌘⇧A). The next run's arguments, recorded by the fake CLI, hold --model sonnet and --permission-mode default (with the hook); the first did not. A new thread's chips read the defaults and its run passes neither.",
+  "about": "A thread runs once with no choice. Its Model chip is set to Sonnet with the pointer and its Access chip to Ask before risky steps with the keyboard (⌘⇧A). The next run's arguments, recorded by the fake CLI, hold --model sonnet and --permission-mode default (with the hook); the first did not. A new thread's chips read the defaults and its run passes neither. The Overview's Usage line then names the model the CLI reported (Sonnet 5.5): the chip's choice proved honoured.",
   "cli": [
     "fake"
   ],
@@ -191,6 +191,22 @@
         ]
       },
       "expect": "Only the second run has --model sonnet and the permission mode"
+    },
+    {
+      "do": "wait",
+      "until": {
+        "see": {
+          "key": "pane-usage-line",
+          "text": "Sonnet 5.5"
+        }
+      },
+      "within": 30,
+      "expect": "Overview's Usage names the model the fake CLI reported for the run, Sonnet 5.5, not the one asked for"
+    },
+    {
+      "do": "snap",
+      "name": "overview-model",
+      "expect": "Usage reads: Sonnet 5.5 · % of context · tokens"
     },
     {
       "do": "key",

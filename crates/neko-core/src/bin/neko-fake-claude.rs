@@ -58,7 +58,7 @@
 //!
 //! With `--resume ID` it continues conversation ID and says so. `--version` and `auth status --json` answer like the real CLI
 //! (`NEKO_FAKE_AUTH=out` makes it signed out). It also serves as the run guard in tests (`--neko-run-guard`). With `--model NAME`
-//! it reports NAME as its model (else `claude-fake-1`).
+//! it reports NAME as its model (opus, sonnet and haiku as `claude-opus-5-5`, `claude-sonnet-5-5`, `claude-haiku-5-5`; else `claude-fake-1`).
 //!
 //! Like Claude Code it reads the person's own rules from `$HOME/.claude/settings.json` (`permissions.allow`: a tool named there
 //! is never asked about), and it runs the `PreToolUse` hooks given with `--settings` before every tool call, as the hooks
@@ -81,10 +81,18 @@ fn out(v: Value) {
     let _ = o.flush();
 }
 
-/// The model it reports: `--model NAME` when given, else `claude-fake-1`.
+/// The model it reports: `--model NAME` when given (the aliases opus, sonnet and haiku as the full ids the real CLI reports), else
+/// `claude-fake-1`.
 fn model() -> String {
     let args: Vec<String> = std::env::args().collect();
-    args.iter().position(|a| a == "--model").and_then(|i| args.get(i + 1)).cloned().unwrap_or_else(|| "claude-fake-1".to_owned())
+    let given = args.iter().position(|a| a == "--model").and_then(|i| args.get(i + 1)).cloned();
+    match given.as_deref() {
+        Some("opus") => "claude-opus-5-5".to_owned(),
+        Some("sonnet") => "claude-sonnet-5-5".to_owned(),
+        Some("haiku") => "claude-haiku-5-5".to_owned(),
+        Some(other) => other.to_owned(),
+        None => "claude-fake-1".to_owned(),
+    }
 }
 
 /// A minute, for the scripts measured in minutes (`nested-task-6min`, `silent-bash`): `NEKO_FAKE_MINUTE_MS` shortens it for tests.

@@ -49,3 +49,13 @@ Only what the CLI reported, labelled with who reported it. Nothing about money i
 ring in a task's composer: rune-ui's popover shows how full the context is (the newest run's, against the reported window or an
 assumed 200K), the task's tokens in, out and cached, the cost when one was reported, and, for a subscription login only, "API-equivalent,
 as Claude Code reports it. Not charged on a subscription." The run card and the sidebar show no money.
+
+## The model line
+
+The right pane's Overview, under Usage, starts its one line with the model the CLI **reported** for the last finished run that
+reported usage ("Sonnet 5.5 · 24% of context · 48.2k of 200k tokens"). It is `Usage.model`, from the CLI's own stream, never what
+Neko asked for with `--model`: a chip that was not honoured shows the other name. `claude-sonnet-5-5`, `-haiku-5-5`, `-opus-5-5`
+and `-fable-5-2` read Sonnet 5.5, Haiku 5.5, Opus 5.5 and Fable 5.2 (a trailing date or `[1m]` is dropped); any other id is shown
+as given, and a run that reported no model shows no name. Each run's "Worked for" line also carries `Model: <id>` as its accessible
+description (not visible text), so a scenario can read it per run. The fake CLI reports the `--model` it was given (opus, sonnet
+and haiku as the ids above, else `claude-fake-1`). Code: `friendly_model` in `apps/neko/src/pane_view.rs`.

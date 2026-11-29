@@ -29,7 +29,7 @@ fn the_model_switch_passes_model_only_when_set() {
     // SAFETY: as above.
     unsafe { std::env::set_var(MODEL_ENV, "haiku") };
     let s = claude_on_fake().start(spec("Hi", &dir.0)).unwrap();
-    assert_eq!(model_of(&drain(&s, T, |_, _| None)).as_deref(), Some("haiku"), "set: passed through as --model");
+    assert_eq!(model_of(&drain(&s, T, |_, _| None)).as_deref(), Some("claude-haiku-5-5"), "set: passed through as --model (the fake reports the alias as its full id)");
     // SAFETY: as above.
     unsafe { std::env::remove_var(MODEL_ENV) };
 }

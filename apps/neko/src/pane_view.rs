@@ -313,11 +313,32 @@ fn tokens(n: u64) -> String {
     }
 }
 
+/// A model id as a short name: "claude-sonnet-5-5" is "Sonnet 5.5". An id that is not of that shape is shown as the CLI gave it.
+pub(crate) fn friendly_model(id: &str) -> String {
+    let base = id.split('[').next().unwrap_or(id);
+    let parts: Vec<&str> = base.split('-').collect();
+    if let ["claude", family, rest @ ..] = parts.as_slice() {
+        let known = matches!(*family, "opus" | "sonnet" | "haiku" | "fable");
+        // Version digits only (a trailing date such as 20261101 is not part of the name).
+        let digits: Vec<&str> = rest.iter().copied().take_while(|d| d.len() <= 2 && d.chars().all(|c| c.is_ascii_digit())).collect();
+        if known && !digits.is_empty() && digits.len() <= 2 {
+            let mut name = family.to_string();
+            name[..1].make_ascii_uppercase();
+            return format!("{name} {}", digits.join("."));
+        }
+    }
+    id.to_owned()
+}
+
 /// The context ring's numbers in one line (the cost stays in the ring's popover).
 fn usage(s: &App, t: &Theme, root: &TaskId) -> Option<El> {
     let u = crate::task_view::task_usage(s.books.get(root)?)?;
     let pct = if u.window == 0 { 0 } else { ((u.context as f64 / u.window as f64) * 100.0).round() as u64 };
-    let said = format!("{pct}% of context \u{b7} {} of {} tokens", tokens(u.context), tokens(u.window));
+    let mut said = format!("{pct}% of context \u{b7} {} of {} tokens", tokens(u.context), tokens(u.window));
+    // The model the CLI reported for the last finished run, never the one asked for.
+    if let Some(m) = s.books.get(root).and_then(|b| b.runs.iter().rev().find(|r| r.usage.is_some())).and_then(|r| r.usage.as_ref()).and_then(|u| u.model.as_deref()).filter(|m| !m.is_empty()) {
+        said = format!("{} \u{b7} {said}", friendly_model(m));
+    }
     // Only the context ring's popover says what a run cost (nothing else in the app shows money).
     let rows = vec![text(said.clone()).key("pane-usage-line").role("note").label(format!("Usage: {said}")).font(tabular(t.ty.sm)).color(t.ink_muted()).wrap().min_w(0.0)];
     Some(section(t, "pane-usage", "Usage", None, rows))
@@ -476,4 +497,21 @@ pub fn sheet(s: &App, t: &Theme, root: &TaskId, layer: &mut Vec<El>) {
     let tabs = tab_strip(s, t, root, layer);
     let page = crate::view::page_swap(body(s, t, root, layer));
     crate::ui::sheet::Sheet::<App>::new("pane", "Details").side(crate::ui::sheet::Side::Right).size(crate::pane::DEFAULT_WIDTH).child(row().w_full().child(tabs)).child(page).open(true).return_focus("pane-show").on_close(|s: &mut App| s.close_sheet()).build(t, layer);
+}
+
+#[cfg(test)]
+mod model_name_tests {
+    use super::friendly_model;
+
+    #[test]
+    fn known_ids_read_short_and_unknown_ones_as_given() {
+        assert_eq!(friendly_model("claude-sonnet-5-5"), "Sonnet 5.5");
+        assert_eq!(friendly_model("claude-haiku-5-5"), "Haiku 5.5");
+        assert_eq!(friendly_model("claude-opus-5-5"), "Opus 5.5");
+        assert_eq!(friendly_model("claude-fable-5-2"), "Fable 5.2");
+        assert_eq!(friendly_model("claude-sonnet-5-5[1m]"), "Sonnet 5.5");
+        assert_eq!(friendly_model("claude-sonnet-5-5-20261101"), "Sonnet 5.5");
+        assert_eq!(friendly_model("claude-fake-1"), "claude-fake-1");
+        assert_eq!(friendly_model("gpt-x"), "gpt-x");
+    }
 }

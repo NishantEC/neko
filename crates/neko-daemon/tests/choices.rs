@@ -123,7 +123,7 @@ fn a_threads_choices_reach_its_next_run_stick_to_it_and_a_new_thread_starts_from
     assert_eq!(flag(&second, "--effort"), Some("high"));
     assert_eq!(flag(&second, "--permission-mode"), Some("default"), "Ask before risky steps: Neko's own gate");
     assert!(second.iter().any(|x| x == "--settings"), "with its hook");
-    assert_eq!(transcript(&mut c, &a.id).runs[1].model.as_deref(), Some("sonnet"), "the run reports the model it was given");
+    assert_eq!(transcript(&mut c, &a.id).runs[1].model.as_deref(), Some("claude-sonnet-5-5"), "the run reports the model it was given, as the full id");
 
     // The choice is the thread's: after a restart of the screen it is still there, and another thread starts from Settings.
     assert_eq!(task(&mut c, &a.id).choices.model.as_deref(), Some("sonnet"));

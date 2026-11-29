@@ -1,12 +1,12 @@
 {
   "name": "real-model-chip",
   "title": "A model chosen on the chip is the model the real run reports",
-  "about": "Real model calls (the cheapest model). A thread runs once, then Haiku is chosen on its Model chip and a second message is sent. The second run reports haiku as its model, in the run's details. Not yet run: the spend needs the owner's OK.",
+  "about": "Real model calls (real QA runs default to Haiku via NEKO_QA_MODEL, so the chip's choice must differ: Sonnet). A new thread runs once on the default, Sonnet is chosen on its Model chip and a second one-word message is sent. The right pane's Overview, Usage, then names Sonnet: what the CLI reported for the last run, not what Neko asked for. Not yet run: the spend needs the owner's OK.",
   "cli": [
     "real"
   ],
   "spend": {
-    "usd": 0.02,
+    "usd": 0.06,
     "minutes": 3
   },
   "setup": {
@@ -55,7 +55,7 @@
     {
       "do": "click",
       "on": {
-        "key": "chip-model-haiku"
+        "key": "chip-model-sonnet"
       }
     },
     {
@@ -63,11 +63,11 @@
       "until": {
         "see": {
           "key": "chip-model",
-          "label": "Model: Haiku"
+          "label": "Model: Sonnet"
         }
       },
       "within": 30,
-      "expect": "The chip says Haiku"
+      "expect": "The chip says Sonnet"
     },
     {
       "do": "click",
@@ -97,13 +97,25 @@
       "expect": "The second run ends"
     },
     {
+      "do": "wait",
+      "until": {
+        "see": {
+          "key": "pane-usage-line",
+          "text_i": "Sonnet"
+        }
+      },
+      "within": 30,
+      "expect": "Overview's Usage reads Sonnet: the real run reported a Sonnet model"
+    },
+    {
       "do": "assert",
       "that": {
         "see": {
-          "matches": "haiku"
+          "key": "pane-usage-line",
+          "text_i": "Sonnet"
         }
       },
-      "expect": "The run reports haiku as its model"
+      "expect": "The run reports Sonnet, the model chosen on the chip, not Haiku, the rig's default"
     }
   ]
 }
