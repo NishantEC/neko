@@ -1,12 +1,16 @@
 {
   "name": "real-model-chip",
   "title": "A model chosen on the chip is the model the real run reports",
-  "about": "Real model calls (real QA runs default to Haiku via NEKO_QA_MODEL, so the chip's choice must differ: Sonnet). A new thread runs once on the default, Sonnet is chosen on its Model chip and a second one-word message is sent. The right pane's Overview, Usage, then names Sonnet: what the CLI reported for the last run, not what Neko asked for. Not yet run: the spend needs the owner's OK.",
+  "about": "Real model calls (real QA runs default to Haiku via NEKO_QA_MODEL, so the chip's choice must differ: Sonnet). A new thread runs once on the default, Sonnet is chosen on its Model chip and a second one-word message is sent. The right pane's Overview, Usage, then names Sonnet: what the CLI reported for the last run, not what Neko asked for. At 1280 by 800 so the right pane is open beside the conversation.",
   "cli": [
     "real"
   ],
+  "size": [
+    1280,
+    800
+  ],
   "spend": {
-    "usd": 0.06,
+    "usd": 0.11,
     "minutes": 3
   },
   "setup": {
