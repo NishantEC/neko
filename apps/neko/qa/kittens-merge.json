@@ -78,6 +78,25 @@
       "expect": "The merge card"
     },
     {
+      "do": "wait",
+      "until": {
+        "all": [
+          {
+            "see": {
+              "text": "Woken by Kitten 1 · done"
+            }
+          },
+          {
+            "gone": {
+              "text": "Reading the reports"
+            }
+          }
+        ]
+      },
+      "within": 30,
+      "expect": "The thread has read its kittens' reports and rests: Merge waits until a run ends"
+    },
+    {
       "do": "click",
       "on": {
         "key": "merge-card-*-merge"

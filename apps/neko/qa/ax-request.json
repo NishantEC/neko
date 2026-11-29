@@ -18,7 +18,7 @@
     {"do": "wait", "until": {"see": {"role": "button", "name": "Allow cargo test once"}}, "within": 10, "expect": "The first request appears"},
     {"do": "assert", "that": {"see": {"role": "button", "name": "Allow cargo test once"}}, "expect": "Its Allow once is in the tree, named by what it allows"},
     {"do": "assert", "that": {"see": {"role": "button", "name": "Deny cargo test"}}, "expect": "Its Deny is in the tree, named by what it denies"},
-    {"do": "assert", "that": {"see": {"name": "The agent asks to run cargo test"}}, "expect": "The card says who asks to run what"},
+    {"do": "assert", "that": {"see": {"name": "Claude asks to run cargo test"}}, "expect": "The card says who asks to run what"},
     {"do": "snap", "name": "request-card", "expect": "The card has the keyboard, with its ring; Allow once and Deny show their keys (⌘↩, ⌘⌫)"},
     {"do": "key", "key": "cmd+return"},
     {"do": "wait", "until": {"all": [{"see": {"label": "Allowed once"}}, {"see": {"role": "button", "name": "Deny cargo build --release"}}]}, "within": 10, "expect": "⌘↩ allowed it once; the second request appears"},
