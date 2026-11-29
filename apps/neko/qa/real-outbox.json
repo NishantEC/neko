@@ -137,7 +137,7 @@
       "do": "wait",
       "until": {
         "see": {
-          "key": "need-perm:*-edit-text"
+          "key": "need-perm:*-edit-message"
         }
       },
       "expect": "The fields are boxes"
@@ -145,7 +145,7 @@
     {
       "do": "click",
       "on": {
-        "key": "need-perm:*-edit-text"
+        "key": "need-perm:*-edit-message"
       }
     },
     {
