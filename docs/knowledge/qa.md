@@ -176,6 +176,8 @@ calls `mcp__acme-docs__search` (the request in Needs you names the plugin; Allow
 recorded config had the server with the secret in `env`, that Claude Code was given `--mcp-config`, that no file is left in
 `plugins-run/` after the run, and that no secret is anywhere in the data folder.
 
+`plugins-card` adds a format 2 plugin folder and reads its card in Needs you (what it can touch, do, spend and send, its files, what Neko cannot promise). `plugins-file-changed` edits only a listed file of an approved format 2 plugin: Needs you asks again naming the file, the next thread does not get the server, approving brings it back.
+
 `plugins-changed` adds a plugin folder and approves it, runs a task that gets the server, then edits the folder's `neko-plugin.json` by hand
 (`run` step): Needs you asks again showing the change, the next task does not get the server (its tool fails at once and nothing asks),
 approving the new manifest brings it back and the third task's server has the changed argument.

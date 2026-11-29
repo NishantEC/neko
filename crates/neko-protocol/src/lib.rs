@@ -95,7 +95,7 @@ pub use waits::{EventKind, Wait, WaitKind};
 /// one item for Neko (`Need::Account`), and a send while Claude Code is not installed or not signed in is held (`ErrorCode::Account`);
 /// a thread's latest line streams as a light change (`TaskLine`) that does not touch Needs you; one `status::describe` says a thread's
 /// state in the same words everywhere.
-pub const PROTOCOL_VERSION: u32 = 31;
+pub const PROTOCOL_VERSION: u32 = 32;
 
 /// The WebSocket path, versioned with the contract.
 pub const WS_PATH: &str = "/v1/ws";

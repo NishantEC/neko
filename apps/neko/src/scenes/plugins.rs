@@ -19,7 +19,7 @@ fn mcp(command: &str, args: &[&str], env: &[(&str, &str)]) -> Mcp {
 }
 
 fn manifest(name: &str, version: &str, description: Option<&str>, mcp: Mcp, settings: Vec<SettingField>) -> Manifest {
-    Manifest { neko_plugin: 1, name: name.into(), version: version.into(), description: description.map(str::to_owned), kind: PluginKind::Mcp, mcp, settings }
+    Manifest::mcp_v1(name, version, description, mcp, settings)
 }
 
 /// A plugin as the daemon would send it: approved when `approval` says so, set up as `set` says (`(key, Some(value))` for a field with a
@@ -302,6 +302,56 @@ pub fn needs_you_plugin_changed(s: &mut App) {
 pub fn needs_you_plugin_web(s: &mut App) {
     with_workspaces(s);
     let p = tracker(1, Approval::Waiting, false);
+    s.plugins = vec![p.clone()];
+    s.needs = vec![plugin_item(s, &p, 2)];
+    s.open_needs();
+}
+
+/// A format 2 plugin from a folder, as the daemon reads it: its files hashed (here from their own names, so the scene is fixed).
+fn v2_plugin(n: u32, json: &str, folder: Option<&str>, approval: Approval) -> Plugin {
+    let mut m = Manifest::parse_file(json).expect("the scene's manifest is good");
+    m.hash_files(&|p| Ok(format!("contents of {p}").into_bytes())).expect("hashed");
+    plugin(n, m, folder, approval, false, &[])
+}
+
+const MAIL: &str = r#"{"neko_plugin": 2, "name": "acme-mail", "version": "0.3.0", "description": "Read mail and draft replies.",
+  "limitations": "Cannot send. Drafts only. Reads the folders you choose.", "api": "^1", "tier": "mcp",
+  "contributes": {"mcp": {"command": "node", "args": ["${plugin.dir}/server.js"], "env": {"MAIL_PASS": "${settings.pass}"}},
+                  "settings": [{"key": "pass", "kind": "secret", "label": "App password", "required": true}]},
+  "grants": {"net": ["imap.example.com"], "exec": ["node"], "secrets": ["pass"], "needs_you": true, "effects": {"read": "on", "draft": "on", "send": "outbox"}},
+  "budget": {"usd_per_month": 0, "calls_per_day": 500}, "files": ["server.js", "views/drafts.json"]}"#;
+
+const POSTER: &str = r#"{"neko_plugin": 2, "name": "acme-poster", "version": "1.0.0", "description": "Posts Asha's notes to the Acme feed.", "tier": "mcp",
+  "contributes": {"mcp": {"url": "https://api.example.com/mcp", "headers": {"Authorization": "${settings.token}"}},
+                  "settings": [{"key": "token", "kind": "secret", "label": "Feed token", "required": true}]},
+  "grants": {"net": ["api.example.com"], "secrets": ["token"], "notify": true, "effects": {"read": "ask", "write": "ask", "spend": "ask", "send": "outbox"}},
+  "budget": {"usd_per_month": 30, "calls_per_day": 200}}"#;
+
+/// The words card for a plugin that says what it touches, and lists its files.
+pub fn needs_you_plugin_v2(s: &mut App) {
+    with_workspaces(s);
+    let p = v2_plugin(1, MAIL, Some("/Users/example/plugins/acme-mail"), Approval::Waiting);
+    s.plugins = vec![p.clone()];
+    s.needs = vec![plugin_item(s, &p, 3)];
+    s.open_needs();
+}
+
+/// The same plugin after a file it lists changed: asked again, with the file named.
+pub fn needs_you_plugin_v2_file_changed(s: &mut App) {
+    with_workspaces(s);
+    let mut p = v2_plugin(1, MAIL, Some("/Users/example/plugins/acme-mail"), Approval::Approved);
+    p.approval = Approval::Changed;
+    p.enabled = true;
+    p.changes = vec!["File changed: server.js".into()];
+    s.plugins = vec![p.clone()];
+    s.needs = vec![plugin_item(s, &p, 6)];
+    s.open_needs();
+}
+
+/// A web plugin that asks to spend money and to post for the person.
+pub fn needs_you_plugin_v2_spend(s: &mut App) {
+    with_workspaces(s);
+    let p = v2_plugin(1, POSTER, None, Approval::Waiting);
     s.plugins = vec![p.clone()];
     s.needs = vec![plugin_item(s, &p, 2)];
     s.open_needs();

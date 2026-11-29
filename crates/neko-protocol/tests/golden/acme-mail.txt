@@ -1,0 +1,34 @@
+acme-mail 0.3.0 (format 2)
+Runs: node /Users/example/plugins/acme-mail/server.js
+Read mail and draft replies.
+
+What it can touch
+  Internet: imap.example.com
+  Folders: none
+  Programs: node
+  Secrets: App password (kept in the Keychain)
+  Needs you: may add items
+
+What it can do
+  Reading: allowed
+  Changing things: not allowed
+  Drafting: allowed
+  Deleting: not allowed
+
+What it can spend
+  Spending money: not allowed
+  Asks for: no money, 500 calls a day
+
+What it can send
+  Sending: only as drafts you answer yourself
+
+Its files
+  server.js  3d85830e
+  views/drafts.json  553e746a
+  Neko looks at these again before every run. If one changes, the plugin stops until you approve it again.
+
+In its own words
+  Cannot send. Drafts only. Reads the folders you choose.
+
+What Neko cannot promise yet
+  An MCP server runs as you, started by Claude Code, and Neko cannot fence it yet. The lists above are what the plugin says it uses, not a limit Neko enforces yet; its tools ask like any other tool.

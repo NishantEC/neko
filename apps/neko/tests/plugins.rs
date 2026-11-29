@@ -284,7 +284,7 @@ fn the_approval_card_shows_exactly_what_will_run_and_has_no_default_answer() {
     assert_eq!(rt.state.visible_needs().len(), 3, "Return on the card answers nothing");
     assert_eq!(focus(&rt), Some(format!("plugin-{}-approve", item.id.trim_start_matches("plugin:"))));
     // Open in Settings does the same.
-    let mut rt = runtime((1200.0, 800.0), false, scene("needs-you-plugin"));
+    let mut rt = runtime((1200.0, 1500.0), false, scene("needs-you-plugin"));
     click(&mut rt, &format!("{key}-open"));
     assert!(rt.state.settings_open && rt.state.settings_page == neko_app::plugins::SETTINGS_PAGE && !rt.state.needs_open);
     assert_eq!(focus(&rt), Some(format!("plugin-{}-approve", item.id.trim_start_matches("plugin:"))));

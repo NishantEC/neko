@@ -1,0 +1,16 @@
+{
+  "neko_plugin": 1,
+  "name": "acme-docs",
+  "version": "1.2.0",
+  "description": "Search Acme's docs.",
+  "kind": "mcp",
+  "mcp": {
+    "command": "node",
+    "args": ["${plugin.dir}/server.js", "--space", "${settings.space}"],
+    "env": { "ACME_TOKEN": "${settings.token}" }
+  },
+  "settings": [
+    { "key": "token", "kind": "secret", "label": "Acme token", "required": true },
+    { "key": "space", "kind": "choice", "label": "Space", "choices": ["public", "team"], "default": "public" }
+  ]
+}

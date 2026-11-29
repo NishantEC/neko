@@ -69,8 +69,10 @@ behaviour may inspire, never their code, text or art). Dependencies are MIT, Apa
 - [Workspaces](docs/knowledge/workspaces.md) — folders the person added, General, removing, a missing folder, the tidy rule, Remove task, Landing (Merge or Squash into the base).
 - [Rounds](docs/knowledge/rounds.md) — work that starts by itself, a cat's or nobody's, standing rounds in a cat's thread: schedules and daylight saving, missed times, overlap, the brakes (Pause automatic work), the scheduler, the test clock.
 - [Timers and watches](docs/knowledge/waits.md) — `wake_me`, `watch_files`, `watch_command`: a thread rests as Waiting and is woken with `--resume`; the limits, FSEvents, checks, Stop watching, pausing.
-- [Plugins](docs/knowledge/plugins.md) — MCP servers as plugins: the manifest, pasting what people have, approval by digest, secrets in the Keychain, what a run is handed, the check, what is not here yet.
+- [Plugins](docs/knowledge/plugins.md) — every feature as a plugin: tiers, contribution points, manifest format 2 (grants, spend, files in the digest), the plain-words approval card, MCP servers, pasting what people have, secrets in the Keychain, what a run is handed, the check, what is not here yet.
 - [0002: Plugins start with MCP](docs/decisions/0002-plugins-start-with-mcp.md) — why MCP first, why the person approves digests, why no plugin is bundled.
+- [0003: Every feature is a plugin](docs/decisions/0003-everything-is-a-plugin.md) — amends 0002: four tiers, contribution points, bundled-but-off plugins, the Outbox rule, three ways to add one.
+- [The plugin manifest](docs/plugin-contract/manifest.md) — every field of format 2 for anyone building a plugin.
 - [Search](docs/knowledge/search.md) — ⌘K: threads by title and by what was said (FTS5), kittens, cats, projects, actions; filters, keys, the speed, the limits.
 - [The QA rig](docs/knowledge/qa.md) — `scripts/qa/run.sh`: scripted journeys of the real app on a real daemon, recorded, with a verdict; honest checks, every send's fate, the real-CLI gate (`all.sh --real`, `real-gate.sh`), replay fixtures, temporary folders.
 - [The keyboard checklist](docs/knowledge/keyboard-checklist.md) — what every keyboard slice checks in a real window, and `keys-real`.

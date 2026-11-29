@@ -300,6 +300,7 @@ pub fn ask_of(p: &Plugin) -> PluginAsk {
         changes: p.changes.clone(),
         description: p.description.clone(),
         folder: p.folder.clone(),
+        card: p.manifest.card(),
     }
 }
 
@@ -341,7 +342,29 @@ fn read_manifest(file: &Path) -> Result<Manifest, ReadError> {
     let f = std::fs::File::open(file).map_err(|e| if e.kind() == std::io::ErrorKind::NotFound { ReadError::Missing } else { ReadError::Bad(format!("{} cannot be read: {e}.", file.display())) })?;
     let mut text = String::new();
     f.take(plugins::MAX_MANIFEST_BYTES as u64 + 1).read_to_string(&mut text).map_err(|e| ReadError::Bad(format!("{MANIFEST_FILE} cannot be read: {e}.")))?;
-    Manifest::parse_file(&text).map_err(ReadError::Bad)
+    let mut m = Manifest::parse_file(&text).map_err(ReadError::Bad)?;
+    if !m.files.is_empty() {
+        let root = file.parent().unwrap_or(Path::new(".")).canonicalize().map_err(|e| ReadError::Bad(format!("The folder cannot be read: {e}.")))?;
+        m.hash_files(&|rel| read_listed(&root, rel)).map_err(ReadError::Bad)?;
+    }
+    Ok(m)
+}
+
+/// One listed file's bytes: it must be a plain file that really lies inside the plugin's folder (a link out of it is refused, so a
+/// listed path cannot make the digest cover, or a run read, something else).
+fn read_listed(root: &Path, rel: &str) -> Result<Vec<u8>, String> {
+    use std::io::Read;
+    let path = root.join(rel).canonicalize().map_err(|_| "it is not in the folder.".to_owned())?;
+    if !path.starts_with(root) {
+        return Err("it is outside the plugin's folder (a link leads out of it).".into());
+    }
+    let meta = std::fs::metadata(&path).map_err(|e| format!("it cannot be read: {e}."))?;
+    if !meta.is_file() {
+        return Err("it is not a file.".into());
+    }
+    let mut bytes = Vec::new();
+    std::fs::File::open(&path).and_then(|f| f.take(plugins::MAX_FILE_BYTES + 1).read_to_end(&mut bytes)).map_err(|e| format!("it cannot be read: {e}."))?;
+    Ok(bytes)
 }
 
 impl Core {
@@ -403,6 +426,9 @@ impl Core {
             return Err(PluginError::Refused("This plugin comes from a folder: edit the neko-plugin.json there.".into()));
         }
         manifest.validate().map_err(PluginError::Invalid)?;
+        if manifest.is_v2() {
+            return Err(PluginError::Refused("A format 2 plugin lists files in its folder: add it as a folder, not by pasting.".into()));
+        }
         if self.name_taken(&manifest.name, Some(id))? {
             return Err(PluginError::Refused(format!("There is already a plugin called {}.", manifest.name)));
         }

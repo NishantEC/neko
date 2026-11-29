@@ -1,0 +1,29 @@
+acme-poster 1.0.0 (format 2)
+Connects to: https://api.example.com/mcp
+Posts Asha's notes to the Acme feed.
+
+What it can touch
+  Internet: api.example.com
+  Folders: none
+  Secrets: Feed token (kept in the Keychain)
+  Mac notifications: may show them
+
+What it can do
+  Reading: asks you each time
+  Changing things: asks you each time
+  Drafting: not allowed
+  Deleting: not allowed
+
+What it can spend
+  Spending money: asks you each time
+  Asks for: up to $30 a month, 200 calls a day
+  You set the real limit when you approve; Neko holds the lower one. Prices are the plugin's own estimates, so the provider's dashboard is the truth.
+
+What it can send
+  Sending: only as drafts you answer yourself
+
+Its files
+  None listed. Neko sees a change to this manifest, not to the program it runs.
+
+What Neko cannot promise yet
+  An MCP server runs as you, started by Claude Code, and Neko cannot fence it yet. The lists above are what the plugin says it uses, not a limit Neko enforces yet; its tools ask like any other tool.

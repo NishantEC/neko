@@ -109,7 +109,44 @@ pub fn ask_details(s: &App, t: &Theme, key: &str, a: &PluginAsk, meta: bool) -> 
     if let Some(w) = passes_words(a.remote, &a.passes) {
         body = body.child(text(w).key(format!("{key}-passes")).font(t.ty.sm).color(t.ink_muted()).wrap().min_w(0.0));
     }
+    // The short blocks sit side by side and wrap, like a spec sheet, so a long card does not push Allow and Deny off the window; the
+    // long ones (files, its own words, the note) take the full width below.
+    use neko_protocol::plugins::card as words;
+    let wide = |title: &str| matches!(title, words::FILES | words::OWN_WORDS | words::NOTE);
+    let mut short = row().key(format!("{key}-card")).w_full().gap(t.space.at(4.0)).items_start().flex_wrap();
+    let mut any = false;
+    for (i, section) in a.card.iter().enumerate().filter(|(_, s)| !wide(&s.title)) {
+        short = short.child(card_section(t, key, i, section).w(250.0));
+        any = true;
+    }
+    if any {
+        body = body.child(short);
+    }
+    for (i, section) in a.card.iter().enumerate().filter(|(_, s)| wide(&s.title)) {
+        body = body.child(card_section(t, key, i, section));
+    }
     body
+}
+
+/// One block of the plain-words card (what the plugin can touch, do, spend and send, its files, what it says, what Neko cannot
+/// promise): a heading and its lines. A line of "Label: value" leads with its label; a sentence (the plugin's own words, a note) is
+/// quieter. File lines are in mono so a path reads as a path.
+fn card_section(t: &Theme, key: &str, i: usize, s: &neko_protocol::plugins::CardSection) -> El {
+    let files = s.title == neko_protocol::plugins::card::FILES;
+    let mut lines = col().key(format!("{key}-card-{i}")).role("group").label(s.title.clone()).w_full().gap(t.space.at(1.0));
+    for (j, l) in s.lines.iter().enumerate() {
+        let line = match l.split_once(": ") {
+            Some((label, value)) if !files && label.chars().count() <= 40 => row()
+                .gap(t.space.at(2.0))
+                .items_start()
+                .child(text(format!("{label}:")).font(t.ty.sm).color(t.ink_muted()).min_w(0.0))
+                .child(text(value.to_owned()).font(t.ty.sm).color(t.ink()).wrap().min_w(0.0).shrink()),
+            _ if files && !l.starts_with("Neko ") && !l.starts_with("None ") => row().child(text(l.clone()).font(mono(t, t.ty.sm)).color(t.ink()).wrap().min_w(0.0).shrink().selectable(true)),
+            _ => row().child(text(l.clone()).font(t.ty.sm).color(t.ink_muted()).wrap().min_w(0.0).shrink()),
+        };
+        lines = lines.child(line.key(format!("{key}-card-{i}-{j}")).w_full());
+    }
+    col().w_full().gap(t.space.at(1.5)).child(text(s.title.clone()).role("heading").level(3).font(weight(t.ty.sm, t.ty.semibold)).color(t.ink_muted())).child(lines)
 }
 
 // ---- Settings ▸ Plugins ----------------------------------------------------------------------------------------------------------

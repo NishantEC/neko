@@ -1,0 +1,39 @@
+{
+  "name": "plugins-card",
+  "title": "Plugins: the approval card says in plain words what a format 2 plugin can touch, spend and send, and lists its files",
+  "about": "A format 2 plugin folder (grants, a budget, two files) is added from Settings > Plugins. Its card in Needs you says what it can reach, do, spend and send, lists its files with their hashes, and says what Neko cannot promise. A format 1 plugin says it did not state what it touches. Approving it takes it off the list.",
+  "cli": ["fake"],
+  "setup": {
+    "daemon_env": {
+      "NEKO_FAKE_RECORD": "$work/fake-record.jsonl",
+      "NEKO_SECRETS_FILE": "$work/secrets-test.json"
+    },
+    "files": {
+      "mail-plugin": {
+        "files": {
+          "neko-plugin.json": "{\"neko_plugin\": 2, \"name\": \"acme-mail\", \"version\": \"0.3.0\", \"description\": \"Read mail and draft replies.\", \"limitations\": \"Cannot send. Drafts only.\", \"tier\": \"mcp\", \"contributes\": {\"mcp\": {\"command\": \"$fake_mcp\", \"args\": [\"--name\", \"fake-mail\"]}}, \"grants\": {\"net\": [\"imap.example.com\"], \"exec\": [\"neko-fake-mcp\"], \"effects\": {\"read\": \"on\", \"draft\": \"on\", \"send\": \"outbox\"}}, \"budget\": {\"calls_per_day\": 500}, \"files\": [\"server.js\", \"views/drafts.json\"]}",
+          "server.js": "console.log('miso');\n",
+          "views/drafts.json": "{\"cards\": []}\n"
+        }
+      }
+    }
+  },
+  "steps": [
+    {"do": "key", "key": "cmd+,"},
+    {"do": "wait", "until": {"see": {"key": "settings-page-plugins"}}, "expect": "Settings opens"},
+    {"do": "click", "on": {"key": "settings-page-plugins"}},
+    {"do": "wait", "until": {"see": {"key": "plugins-add-folder"}}, "expect": "Settings > Plugins offers Add plugin folder"},
+    {"do": "add-plugin-folder", "path": "$files/mail-plugin"},
+    {"do": "wait", "until": {"see": {"text": "Waiting for your approval"}}, "within": 15, "expect": "The format 2 plugin is added and waits"},
+    {"do": "key", "key": "cmd+2"},
+    {"do": "wait", "until": {"see": {"key": "need-plugin:*-approve"}}, "within": 15, "expect": "The plugin waits in Needs you"},
+    {"do": "assert", "that": {"see": {"text": "What it can touch"}}, "expect": "The card says what it can touch"},
+    {"do": "assert", "that": {"see": {"text": "imap.example.com"}}, "expect": "It names the host it reaches"},
+    {"do": "assert", "that": {"see": {"text": "What it can send"}}, "expect": "The card says what it can send"},
+    {"do": "assert", "that": {"see": {"text": "server.js"}}, "expect": "The card lists its files"},
+    {"do": "assert", "that": {"see": {"text": "What Neko cannot promise yet"}}, "expect": "The card says plainly what Neko cannot hold it to"},
+    {"do": "snap", "name": "words-card", "expect": "The card in plain words"},
+    {"do": "click", "on": {"key": "need-plugin:*-approve"}},
+    {"do": "wait", "until": {"gone": {"key": "need-plugin:*-approve"}}, "expect": "Approved: the plugin leaves Needs you"}
+  ]
+}

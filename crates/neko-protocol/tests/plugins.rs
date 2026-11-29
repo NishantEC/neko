@@ -38,7 +38,7 @@ fn a_manifest_file_is_read_and_its_fields_are_kept() {
 #[test]
 fn a_manifest_file_that_is_not_good_says_why() {
     let bad = |from: &str, to: &str| Manifest::parse_file(&FILE.replacen(from, to, 1)).unwrap_err();
-    assert!(bad("\"neko_plugin\": 1", "\"neko_plugin\": 2").contains("format 2"));
+    assert!(bad("\"neko_plugin\": 1", "\"neko_plugin\": 3").contains("format 3"));
     assert!(bad("acme-docs", "acme docs").contains("not a plugin name"));
     assert!(bad("acme-docs", "a__b").contains("not a plugin name"));
     assert!(bad("\"command\": \"node\"", "\"command\": \"node\", \"url\": \"https://example.com/mcp\"").contains("not both"));
@@ -228,10 +228,10 @@ fn the_shapes_on_the_wire_are_pinned() {
     assert_eq!(serde_json::to_string(&check).unwrap(), r#"{"at_ms":5,"ok":true,"server":"fake-docs","version":"1.2.3","tools":["search"]}"#);
     // A secret is only ever "set".
     assert_eq!(serde_json::to_string(&FieldValue { key: "token".into(), value: None, set: true }).unwrap(), r#"{"key":"token","set":true}"#);
-    let ask = PluginAsk { plugin: "plugin_1".into(), name: "acme-docs".into(), version: "1".into(), digest: "sha256:ab".into(), runs: "node server.js".into(), remote: false, passes: vec!["ACME_TOKEN".into()], changed: false, changes: Vec::new(), description: None, folder: None };
+    let ask = PluginAsk { plugin: "plugin_1".into(), name: "acme-docs".into(), version: "1".into(), digest: "sha256:ab".into(), runs: "node server.js".into(), remote: false, passes: vec!["ACME_TOKEN".into()], changed: false, changes: Vec::new(), description: None, folder: None, card: Vec::new() };
     let need = Need::Plugin { ask };
     assert_eq!(serde_json::to_string(&need).unwrap(), r#"{"kind":"plugin","ask":{"plugin":"plugin_1","name":"acme-docs","version":"1","digest":"sha256:ab","runs":"node server.js","remote":false,"passes":["ACME_TOKEN"]}}"#);
     assert_eq!(serde_json::from_str::<Need>(&serde_json::to_string(&need).unwrap()).unwrap(), need);
-    assert_eq!(PROTOCOL_VERSION, 31);
+    assert_eq!(PROTOCOL_VERSION, 32);
     assert_eq!(serde_json::to_string(&Reply::error(ErrorCode::InvalidPlugin, "no")).unwrap(), r#"{"type":"error","code":"invalid_plugin","message":"no"}"#);
 }

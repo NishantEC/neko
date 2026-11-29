@@ -1,8 +1,25 @@
 # Plugins (2026-11-27)
 
-What Neko is extended with. The first kind of plugin is an MCP server. This slice is the host and that one kind: no plugin comes with
-Neko, none is installed by it and none is written in the repository, not even as an example. Protocol 11, store 8 (the config a run gets now also holds Neko's own server and is strict about the person's own servers: below, `subagents.md`). Why MCP first,
-why digests and why nothing is bundled: `docs/decisions/0002-plugins-start-with-mcp.md`.
+What Neko is extended with. Every feature beyond the kernel is meant to be a plugin the person can add, turn off, remove, ask Neko to
+build or build themselves (`docs/decisions/0003-everything-is-a-plugin.md`, which amends 0002). What is built today: the host and one
+tier, an MCP server, in two manifest formats; no plugin comes with Neko and none is written in the repository as an example. Protocol
+11 and store 8 first (the config a run gets also holds Neko's own server and is strict about the person's own servers: `subagents.md`);
+manifest format 2, grants, spend, files and the plain-words card are protocol 32 (store unchanged). Why MCP first and why digests:
+`0002-plugins-start-with-mcp.md`; the tiers, contribution points, bundled-but-off plugins and the Outbox rule: 0003.
+
+## The shape of the whole (ADR 0003)
+
+- **Tiers.** `data` (manifest and data, no code), `mcp` (a server Claude Code starts; not sandboxed, runs as the person), `script`
+  (sandboxed Luau, not built), `bundled` (Rust inside Neko.app, **off until turned on**, digest compiled in, removable). Only `mcp`
+  is built. Provenance (`bundled`, `local`, `cat-made`, `catalog`) is stamped by Neko, never written in a manifest, and caps the tier.
+- **Contribution points** (closed list): tools, settings, views, channels, triggers, rounds (templates), runtimes, commands. Only the
+  MCP server (tools) and settings are built; a manifest that uses another is refused in words, never half loaded.
+- **Four locks**, kernel-owned: grant, scope, lease, budget. Not built yet; see "Grants" below for what is declared now.
+- **The Outbox rule.** Anything that sends, posts, pays or deletes for the person is a draft card answered only by the person's own
+  tap. A manifest's `effects.send` is `outbox` or `off`, never `on`.
+- **Three ways in**, one approval card: Catalog, Ask Neko, From a folder. Only the folder (and pasting an MCP server) exist.
+- **The kernel stays**: store, protocol, runner and run guard, permissions and the hook, the Outbox, checkpoints and Undo, Needs you,
+  secrets, the data model, the scheduler, the spend and heat gate, and this host.
 
 ## The model
 
@@ -70,6 +87,67 @@ A plugin folder holds `neko-plugin.json`. It is read strictly: a key Neko does n
   Claude Code to read.
 - The manifest file may be at most 64 KB.
 
+## Manifest format 2: grants, spend and files
+
+`"neko_plugin": 2` is the same plugin in a layout meant to be written by hand (every field: `docs/plugin-contract/manifest.md`).
+It is read strictly (an unknown key is an error, a misspelt grant too) and turned into the same `Manifest` format 1 is, so the host
+has one shape; only the file form differs.
+
+```json
+{
+  "neko_plugin": 2, "name": "acme-mail", "version": "0.3.0", "description": "Read mail and draft replies.",
+  "limitations": "Cannot send. Drafts only.", "api": "^1", "tier": "mcp",
+  "contributes": {
+    "mcp": { "command": "node", "args": ["${plugin.dir}/server.js"], "env": { "MAIL_PASS": "${settings.pass}" } },
+    "settings": [ { "key": "pass", "kind": "secret", "label": "App password", "required": true } ]
+  },
+  "grants": { "net": ["imap.example.com"], "exec": ["node"], "secrets": ["pass"],
+              "effects": { "read": "on", "draft": "on", "send": "outbox" } },
+  "budget": { "usd_per_month": 0, "calls_per_day": 500 },
+  "files": ["server.js"], "tests": "tests/"
+}
+```
+
+- `tier` is required and only `mcp` is built (others: "not available in this Neko yet"). `contributes` takes `mcp` and `settings`;
+  `commands`, `views`, `rounds`, `triggers`, `channels`, `runtimes` and `tools` are in the closed list and refused while empty of meaning.
+- **Grants** (`Grants` in `crates/neko-protocol/src/plugins.rs`): `net` (hosts, or `*`), `fs` (a full path, `~/…`, `${plugin.dir}/…`, or
+  `*`), `exec` (program file names), `secrets` (keys), the switches `notify`, `needs_you`, `thread_say`, `runs_start`, and `effects`
+  `read`, `write`, `draft`, `spend`, `delete` (each `on`, `ask` or `off`; unsaid is `off`) and `send` (`outbox` or `off`; no `on`).
+  The grants must agree with the manifest, so the card cannot say less than it does: a `command`'s program is in `exec`, a `url`'s host is
+  in `net`, `secrets` is exactly the declared secret settings, and every `${plugin.dir}/file` the command runs is in `files`.
+- **Budget** is a request: whole dollars a month (0 says it costs nothing; more needs `effects.spend` on or ask and the reverse) and
+  calls a day. The person sets the real cap (the grants slice); prices are the plugin's estimates.
+- **Files** are relative paths in the folder (no `..`, no links out), at most 200, 8 MB each, sorted by path. Only a plugin from a folder
+  may list files; format 2 cannot be pasted. A listed file that is missing is a `problem`, named.
+- **Format 1** files and every pasted plugin keep reading, with the grants derived for the card (any address, any folder, the program,
+  its secrets, effects asked) and are told apart by the words "it did not say". Their digests are unchanged (pinned test, computed
+  outside Rust).
+- **The digest** of format 2 is `sha256:` of `neko-plugin-manifest-v2`, the canonical manifest and, in it, each file's path and
+  SHA-256 in path order (then the folder, as before). The files are hashed whenever the folder is read (`read_manifest`): when added,
+  every few seconds while a screen watches, when a run starts and when a check starts. A file that changes makes the plugin `changed`,
+  left out of runs and asked about again with "File changed: server.js", "New file: …" or "File removed: …"; grants and budget changes
+  read as "Internet: a to a, b", "Reading: allowed to asks you each time", "No longer: Needs you: may add items". Putting the file back
+  makes it approved again.
+- A run reads the file after the hash was made, so a file swapped in that gap is not seen until the next look: the same window every
+  tool that checks then runs has. Neko looks again when the run starts, which keeps it to milliseconds.
+
+## The approval card, in plain words
+
+`Manifest::card()` (`crates/neko-protocol/src/plugins/card.rs`) is the one place the words are made, so the Needs you card, Settings,
+the tests and a later `neko plugin check` read the same. `PluginAsk.card` carries it as sections of lines:
+
+1. What it can touch: Internet, Folders, Programs, Secrets (by label, "kept in the Keychain"), Mac notifications, Needs you, Threads, Runs.
+2. What it can do: Reading, Changing things, Drafting, Deleting: "allowed", "asks you each time" or "not allowed".
+3. What it can spend: Spending money, and what it asks for ("up to $30 a month, 200 calls a day"), with "You set the real limit when you
+   approve; Neko holds the lower one."
+4. What it can send: "Sending: only as drafts you answer yourself" or "never".
+5. Its files: each path with the first eight characters of its hash, and "Neko looks at these again before every run."
+6. In its own words: the manifest's `limitations`.
+7. What Neko cannot promise yet: an MCP server runs as you and Neko cannot fence it, so these lists are what the plugin says, not a limit
+   Neko enforces yet. This line goes when the locks do.
+
+Golden text for three manifests is in `crates/neko-protocol/tests/golden/` (`NEKO_BLESS=1` rewrites them; read the diff).
+
 ## Adding a plugin
 
 Adding never runs anything. The plugin waits for approval (`waiting`), and a "Needs you" item asks for it.
@@ -114,8 +192,9 @@ runs by itself: a plugin's server runs only when Claude Code starts it for a run
 - **A folder's file is looked at again** (without any lock held, so a slow disk holds nothing up): every few seconds while a screen is
   subscribed and some plugin comes from a folder (`neko-plugin-files`; with nothing to watch it sleeps and sets no timer), when a run
   starts, and when a check starts. A file that is gone or does not parse is a `problem`, said once; the plugin is left out.
-- **What a digest does not cover.** It covers the manifest, not the files a command runs: `node ${plugin.dir}/server.js` stays approved
-  when `server.js` changes. A plugin is code the person chose to run, as an MCP server added to any tool is.
+- **What a format 1 digest does not cover.** It covers the manifest, not the files a command runs: `node ${plugin.dir}/server.js` stays
+  approved when `server.js` changes, and its card says so. A format 2 plugin lists those files and they are covered (above). A plugin is
+  code the person chose to run, as an MCP server added to any tool is.
 
 ## Settings and secrets
 
@@ -263,6 +342,11 @@ config did not give a server called SERVER there is no such tool and the call fa
 
 ## Tests
 
+- `crates/neko-protocol/tests/plugins_v2.rs`: format 1 digests pinned (computed with python's hashlib) and no format 2 key in their JSON;
+  format 2 read into the one shape; the digest covers files (order-free, a changed file differs, a missing one named); the change lines;
+  unknown and not-yet keys refused; the grants checked against what runs and is declared; golden card text for three manifests
+  (`tests/golden/`). `crates/neko-core/tests/plugins.rs` adds a folder whose listed file changes (changed, asks again naming it, put
+  back approved, gone a problem, a link out refused). QA: `plugins-card` and `plugins-file-changed`.
 - `crates/neko-protocol/tests/plugins.rs`: the manifest file and every way it can be wrong, the digest (stable, changing, pinned), the
   lines of what changed, a pasted block (several servers, secrets set apart, notes), one server alone, the bare map, every bad paste,
   what a screen shows follows from the plugin, the pinned JSON.
@@ -283,10 +367,15 @@ config did not give a server called SERVER there is no such tool and the call fa
 
 ## What is not here yet
 
-- **Other kinds:** sandboxed scripts, views, plugins written by cats, a gallery or registry. The manifest has `kind` and a plugin
-  folder format so they fit later.
+Next in the foundation (ADR 0003; the private plan orders them): Remove and Go back and a safe mode; the public contract and
+`neko plugin check`; holding grants and spend at the hook; the Outbox; one Plugins page with a Catalog; settings, ⌘K and views;
+scripts, observe mode and probation; triggers, channels, Ask Neko, engines.
+
+- **Other tiers and points:** scripts, views, channels, triggers, round templates, engines, plugins written by cats, bundled plugins and
+  a catalog. The manifest names them and refuses them with words.
+- **Grants are declared, not held.** Nothing stops an MCP server reaching a host or a folder it did not list, spending, or sending.
+  The card says so. The hook holding `effects` and the budget is the grants slice; the Outbox is its own.
 - Checking a server reached by a web address (Streamable HTTP, OAuth).
-- A code digest for the files a command runs.
 - Per-tool allow lists inside a plugin (a plugin's tools ask like any other tool; a cat may or may not have the plugin at all).
 - Updating a plugin from somewhere; there is no network in the host.
 

@@ -1,0 +1,18 @@
+{
+  "neko_plugin": 2,
+  "name": "acme-poster",
+  "version": "1.0.0",
+  "description": "Posts Asha's notes to the Acme feed.",
+  "tier": "mcp",
+  "contributes": {
+    "mcp": { "url": "https://api.example.com/mcp", "headers": { "Authorization": "${settings.token}" } },
+    "settings": [ { "key": "token", "kind": "secret", "label": "Feed token", "required": true } ]
+  },
+  "grants": {
+    "net": ["api.example.com"],
+    "secrets": ["token"],
+    "notify": true,
+    "effects": { "read": "ask", "write": "ask", "spend": "ask", "send": "outbox" }
+  },
+  "budget": { "usd_per_month": 30, "calls_per_day": 200 }
+}

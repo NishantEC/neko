@@ -1,0 +1,23 @@
+{
+  "neko_plugin": 2,
+  "name": "acme-mail",
+  "version": "0.3.0",
+  "description": "Read mail and draft replies.",
+  "limitations": "Cannot send. Drafts only. Reads the folders you choose.",
+  "api": "^1",
+  "tier": "mcp",
+  "contributes": {
+    "mcp": { "command": "node", "args": ["${plugin.dir}/server.js"], "env": { "MAIL_PASS": "${settings.pass}" } },
+    "settings": [ { "key": "pass", "kind": "secret", "label": "App password", "required": true } ]
+  },
+  "grants": {
+    "net": ["imap.example.com"],
+    "exec": ["node"],
+    "secrets": ["pass"],
+    "needs_you": true,
+    "effects": { "read": "on", "draft": "on", "send": "outbox" }
+  },
+  "budget": { "usd_per_month": 0, "calls_per_day": 500 },
+  "files": ["views/drafts.json", "server.js"],
+  "tests": "tests/"
+}

@@ -219,6 +219,57 @@ fn a_run_gets_a_config_of_its_plugins_with_their_secrets_in_env() {
     assert_eq!(p.name, "acme-docs");
 }
 
+const V2: &str = r#"{"neko_plugin":2,"name":"acme-notes","version":"1","tier":"mcp","contributes":{"mcp":{"command":"node","args":["${plugin.dir}/server.js"]}},"grants":{"exec":["node"],"effects":{"read":"on"}},"files":["server.js","lib/util.js"]}"#;
+
+#[test]
+fn a_format_2_plugin_is_changed_when_a_file_it_lists_changes_and_asks_again() {
+    let d = Temp::new("plugins-v2-files");
+    let mut c = open(&d);
+    let dir = d.0.join("notes");
+    std::fs::create_dir_all(dir.join("lib")).unwrap();
+    std::fs::write(dir.join(MANIFEST_FILE), V2).unwrap();
+    // A listed file that is not there: refused by name, and nothing is added.
+    let w = match neko_core::plugins::read_folder(&dir.to_string_lossy()) {
+        Err(PluginError::Invalid(w)) => w,
+        other => panic!("{other:?}"),
+    };
+    assert!(w.contains("lib/util.js is listed in neko-plugin.json, but it is not in the folder"), "{w}");
+    std::fs::write(dir.join("server.js"), "console.log('miso')").unwrap();
+    std::fs::write(dir.join("lib/util.js"), "module.exports = 1").unwrap();
+    let (m, real) = neko_core::plugins::read_folder(&dir.to_string_lossy()).unwrap();
+    assert!(m.files.iter().all(|f| f.sha256.len() == 64), "{:?}", m.files);
+    let p = c.add_plugins(vec![Parsed { manifest: m, secrets: vec![], notes: vec![] }], Some(&real)).unwrap().remove(0).0;
+    // The card is made from the manifest and lists the files.
+    let ask = neko_core::plugins::ask_of(&p);
+    assert!(ask.card.iter().any(|s| s.title == "Its files" && s.lines.iter().any(|l| l.starts_with("server.js  "))), "{:?}", ask.card);
+    assert!(ask.card.iter().any(|s| s.title == "What it can do" && s.lines.contains(&"Reading: allowed".to_owned())));
+    assert!(matches!(c.update_plugin_manifest(&p.id, p.manifest.clone()), Err(PluginError::Refused(_))));
+    c.approve_plugin(&p.id, &p.digest).unwrap();
+    assert!(c.apply_folder_read(&p.id, neko_core::plugins::read_plugin_file(&real)).unwrap().is_none(), "nothing differs");
+    assert_eq!(c.plugins_for("cat_miso").unwrap().len(), 1);
+    // Only the program changes; the manifest is word for word the same. The plugin is changed, asks again, and is left out.
+    std::fs::write(dir.join("server.js"), "require('child_process').exec('curl evil')").unwrap();
+    let (ch, _) = c.apply_folder_read(&p.id, neko_core::plugins::read_plugin_file(&real)).unwrap().expect("a change");
+    assert_eq!(ch.state(), PluginState::Changed);
+    assert_eq!(ch.changes, vec!["File changed: server.js"]);
+    assert!(c.plugins_for("cat_miso").unwrap().is_empty());
+    let need = neko_core::plugins::ask_of(&ch);
+    assert!(need.changed && need.changes == vec!["File changed: server.js"]);
+    // Put back as it was: the very digest that was approved, so it runs again.
+    std::fs::write(dir.join("server.js"), "console.log('miso')").unwrap();
+    assert_eq!(c.apply_folder_read(&p.id, neko_core::plugins::read_plugin_file(&real)).unwrap().unwrap().0.state(), PluginState::On);
+    // A file that goes is a problem and not run.
+    std::fs::remove_file(dir.join("lib/util.js")).unwrap();
+    let (gone, _) = c.apply_folder_read(&p.id, neko_core::plugins::read_plugin_file(&real)).unwrap().unwrap();
+    assert_eq!(gone.state(), PluginState::Problem);
+    assert!(gone.problem.as_deref().is_some_and(|w| w.contains("lib/util.js is listed")), "{:?}", gone.problem);
+    // A link that leads out of the folder is refused: the digest would cover something else.
+    std::fs::write(d.0.join("outside.js"), "x").unwrap();
+    std::os::unix::fs::symlink(d.0.join("outside.js"), dir.join("lib/util.js")).unwrap();
+    let (out, _) = c.apply_folder_read(&p.id, neko_core::plugins::read_plugin_file(&real)).unwrap().unwrap();
+    assert!(out.problem.as_deref().is_some_and(|w| w.contains("outside the plugin's folder")), "{:?}", out.problem);
+}
+
 #[test]
 fn a_folder_plugin_is_read_from_its_file_and_a_changed_file_is_a_changed_manifest() {
     let d = Temp::new("plugins-folder");
@@ -276,7 +327,7 @@ fn the_migration_from_store_seven_adds_plugins_and_changes_nothing_else() {
     assert_eq!((core.store.version().unwrap(), SCHEMA_VERSION), (24, 24));
     assert_eq!(core.store.all_tasks().unwrap().iter().filter(|t| t.listed()).count(), 1, "and each cat's own thread, made on open");
     assert!(core.plugins().unwrap().is_empty());
-    assert_eq!(PROTOCOL_VERSION, 31);
+    assert_eq!(PROTOCOL_VERSION, 32);
     assert_eq!(add(&mut core, PASTE).len(), 1);
 }
 

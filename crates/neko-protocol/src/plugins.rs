@@ -10,10 +10,26 @@ use std::collections::{BTreeMap, BTreeSet};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
+pub mod card;
+mod format2;
+
+pub use card::CardSection;
+
 /// The file a plugin folder holds.
 pub const MANIFEST_FILE: &str = "neko-plugin.json";
-/// The manifest format this build reads and writes (`neko_plugin` in the file).
-pub const MANIFEST_FORMAT: u32 = 1;
+/// The first manifest format: an MCP server and its settings, nothing about what it touches. Every plugin added by pasting is this
+/// format, and its digests never change.
+pub const FORMAT_1: u32 = 1;
+/// The second format (ADR 0003): the same, in `contributes`, plus the plugin's `grants`, its `budget` and the `files` the digest covers.
+pub const FORMAT_2: u32 = 2;
+/// The newest manifest format this build reads (`neko_plugin` in the file).
+pub const MANIFEST_FORMAT: u32 = FORMAT_2;
+/// The plugin API a format 2 manifest may ask for (`api` in the file). `^1` is the only one there is.
+pub const PLUGIN_API: &str = "^1";
+/// How many files a manifest may list.
+pub const MAX_FILES: usize = 200;
+/// The largest listed file, in bytes. A bigger one is refused rather than hashed.
+pub const MAX_FILE_BYTES: u64 = 8 * 1024 * 1024;
 /// The longest manifest file, in bytes.
 pub const MAX_MANIFEST_BYTES: usize = 64 * 1024;
 /// The longest plugin name, in characters.
@@ -94,6 +110,141 @@ pub struct Mcp {
     pub transport: Option<String>,
 }
 
+// ---- Grants, budget and files (format 2) ------------------------------------------------------------------------------------------
+
+/// Where a plugin's code can run (ADR 0003). Only `mcp` is built; the others are read and refused with words, so a manifest that
+/// asks for one is told it is early rather than being half-loaded.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Tier {
+    /// A manifest and its data, no code.
+    Data,
+    /// A stdio or web MCP server that Claude Code starts for a run. Not sandboxed: it runs as the person.
+    Mcp,
+    /// Sandboxed Luau in the daemon.
+    Script,
+    /// Rust shipped inside Neko.app, off until the person turns it on. Only Neko's own team ships one: a manifest from a folder is
+    /// never `bundled`.
+    Bundled,
+}
+
+impl Tier {
+    pub fn word(self) -> &'static str {
+        match self {
+            Tier::Data => "data",
+            Tier::Mcp => "mcp",
+            Tier::Script => "script",
+            Tier::Bundled => "bundled",
+        }
+    }
+}
+
+/// How one class of effect is held for a plugin: let through (`on`), asked about each time (`ask`), or not allowed (`off`). The
+/// default is `off`: a plugin gets only what it says and the person approved.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Mode {
+    On,
+    Ask,
+    #[default]
+    Off,
+}
+
+/// How a plugin may send, post or pay for the person. There is no `on`: anything that leaves the Mac for someone else goes through
+/// the Outbox, a draft card answered only by the person's own tap (ADR 0003). A plugin can only ask for the Outbox or for nothing.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum SendMode {
+    /// Each send is a draft card the person answers.
+    Outbox,
+    #[default]
+    Off,
+}
+
+/// The classes of effect a plugin's steps fall in. A class is a power, not a tool: `read` looks, `write` changes something of the
+/// person's, `draft` prepares something for the person to send, `spend` costs money, `delete` removes something.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Effects {
+    #[serde(default)]
+    pub read: Mode,
+    #[serde(default)]
+    pub write: Mode,
+    #[serde(default)]
+    pub draft: Mode,
+    #[serde(default)]
+    pub send: SendMode,
+    #[serde(default)]
+    pub spend: Mode,
+    #[serde(default)]
+    pub delete: Mode,
+}
+
+/// What a plugin says it may touch. The person approves these words with the digest. Declared, not enforced, for a plugin of the
+/// `mcp` tier (Neko cannot fence a process Claude Code starts, and the card says so); `net`, `fs` and `exec` are held by the host
+/// for the `script` tier, and `effects` and the budget are held at the hook when the grants slice lands. The Outbox reads
+/// `effects.send`.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Grants {
+    /// Hosts it may reach: `imap.example.com`, or `*` for any address (said loudly on the card). A plugin reached by a `url` must
+    /// list that address's host.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub net: Vec<String>,
+    /// Folders it may read or write: a full path, `~/…` or `${plugin.dir}/…`. No `..`.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub fs: Vec<String>,
+    /// Programs it may start, by file name (`node`). A plugin run by a `command` must list that command's program.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub exec: Vec<String>,
+    /// Keys of its own secret settings it reads: exactly its declared secret settings, none hidden and none invented.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub secrets: Vec<String>,
+    /// May raise a Mac notification.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub notify: bool,
+    /// May add items to Needs you.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub needs_you: bool,
+    /// May write a message into a thread, marked as from the plugin.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub thread_say: bool,
+    /// May start runs by itself.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub runs_start: bool,
+    #[serde(default, skip_serializing_if = "effects_default")]
+    pub effects: Effects,
+}
+
+fn effects_default(e: &Effects) -> bool {
+    *e == Effects::default()
+}
+
+/// What a plugin asks to be allowed to spend. A request: the person sets the real cap on the approval card and Neko holds the lower.
+/// The price of a call is declared by the plugin, so any figure is an estimate; the provider's own dashboard is the truth.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Budget {
+    /// Whole dollars a month it asks to spend; 0 says it costs nothing. At most 10,000.
+    #[serde(default)]
+    pub usd_per_month: u32,
+    /// Calls a day it asks for; none says it asks for no limit. At most 1,000,000.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub calls_per_day: Option<u32>,
+}
+
+/// A file a plugin ships: its path inside its folder and the SHA-256 of what is there. The digest covers both, so a changed file
+/// makes the plugin `changed`.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct FileRef {
+    /// Relative to the plugin's folder, `/` separated, no `..`.
+    pub path: String,
+    /// 64 hex digits, filled in by whoever read the folder ([`Manifest::hash_files`]); empty in a manifest not yet read from one.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub sha256: String,
+}
+
 /// A plugin's manifest: what it is, what it runs and what it lets the person set. The file `neko-plugin.json` and the record the
 /// daemon approves are this. Its field order is part of the digest and never changes; a new field is left out of the JSON while
 /// empty, so digests already approved stay the same.
@@ -113,6 +264,27 @@ pub struct Manifest {
     pub mcp: Mcp,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub settings: Vec<SettingField>,
+    // Format 2 only, in this order, and left out of the JSON while empty: format 1 digests are unchanged.
+    /// A format 2 plugin's tier ([`Tier`]); none in format 1.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub tier: Option<Tier>,
+    /// One line the plugin says about what it cannot do, shown on the card as its own words.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub limitations: Option<String>,
+    /// The plugin API it was written for ([`PLUGIN_API`]).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub api: Option<String>,
+    /// What it says it may touch. None in format 1; [`Manifest::grants`] gives the derived ones.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub grants: Option<Grants>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub budget: Option<Budget>,
+    /// The files it ships, sorted by path. The digest covers each one's content.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub files: Vec<FileRef>,
+    /// A folder of its own tests (relative), for `neko plugin check` when that lands.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub tests: Option<String>,
 }
 
 fn zero_version() -> String {
@@ -209,15 +381,58 @@ impl Manifest {
         if text.len() > MAX_MANIFEST_BYTES {
             return Err(format!("{MANIFEST_FILE} is longer than {} KB.", MAX_MANIFEST_BYTES / 1024));
         }
-        let m: Manifest = serde_json::from_str(text).map_err(|e| format!("{MANIFEST_FILE} cannot be read: {}.", friendly(&e)))?;
+        #[derive(Deserialize)]
+        struct Peek {
+            neko_plugin: Option<u64>,
+        }
+        let format = serde_json::from_str::<Peek>(text).ok().and_then(|p| p.neko_plugin);
+        if let Some(n) = format
+            && n != u64::from(FORMAT_1)
+            && n != u64::from(FORMAT_2)
+        {
+            return Err(format!("This manifest is format {n}; this Neko reads formats {FORMAT_1} and {FORMAT_2}."));
+        }
+        let m = if format == Some(u64::from(FORMAT_2)) {
+            format2::from_text(text)?
+        } else {
+            serde_json::from_str::<Manifest>(text).map_err(|e| format!("{MANIFEST_FILE} cannot be read: {}.", friendly(&e)))?
+        };
         m.validate()?;
         Ok(m)
     }
 
+    /// A format 1 manifest: an MCP server and its settings (what pasting makes).
+    pub fn mcp_v1(name: &str, version: &str, description: Option<&str>, mcp: Mcp, settings: Vec<SettingField>) -> Manifest {
+        Manifest {
+            neko_plugin: FORMAT_1,
+            name: name.to_owned(),
+            version: version.to_owned(),
+            description: description.map(str::to_owned),
+            kind: PluginKind::Mcp,
+            mcp,
+            settings,
+            tier: None,
+            limitations: None,
+            api: None,
+            grants: None,
+            budget: None,
+            files: Vec::new(),
+            tests: None,
+        }
+    }
+
+    /// Whether this is a format 2 manifest.
+    pub fn is_v2(&self) -> bool {
+        self.neko_plugin == FORMAT_2
+    }
+
     /// Whether the manifest is one Neko will keep, with the reason in words when it is not.
     pub fn validate(&self) -> Result<(), String> {
-        if self.neko_plugin != MANIFEST_FORMAT {
-            return Err(format!("This manifest is format {}; this Neko reads format {MANIFEST_FORMAT}.", self.neko_plugin));
+        if self.neko_plugin != FORMAT_1 && self.neko_plugin != FORMAT_2 {
+            return Err(format!("This manifest is format {}; this Neko reads formats {FORMAT_1} and {FORMAT_2}.", self.neko_plugin));
+        }
+        if !self.is_v2() {
+            format2::check_v1_has_none(self)?;
         }
         if !valid_name(&self.name) {
             return Err(format!("“{}” is not a plugin name. Use 1 to {MAX_NAME} letters, digits, - or _.", self.name));
@@ -307,6 +522,9 @@ impl Manifest {
                 return Err(format!("${{settings.{k}}} is used, but no setting “{k}” is declared."));
             }
         }
+        if self.is_v2() {
+            format2::check_v2(self)?;
+        }
         if serde_json::to_string(self).map_or(0, |s| s.len()) > MAX_MANIFEST_BYTES {
             return Err("The manifest is too long.".into());
         }
@@ -317,7 +535,9 @@ impl Manifest {
     /// no spaces) and, for a plugin from a folder, that folder's path. The same manifest always gives the same digest, whatever
     /// order or spacing it was written in.
     pub fn digest(&self, folder: Option<&str>) -> String {
-        let mut text = format!("neko-plugin-manifest-v{MANIFEST_FORMAT}\n{}", serde_json::to_string(self).unwrap_or_default());
+        // Format 1 keeps its label, so its digests never change. Format 2's JSON holds each listed file's path and SHA-256, so the
+        // digest covers what the plugin ships.
+        let mut text = format!("neko-plugin-manifest-v{}\n{}", self.neko_plugin, serde_json::to_string(self).unwrap_or_default());
         if let Some(f) = folder {
             text.push_str("\nfolder:");
             text.push_str(f);
@@ -383,6 +603,9 @@ impl Manifest {
             if !self.settings.iter().any(|n| n.key == f.key) {
                 out.push(format!("Setting removed: {}", f.label));
             }
+        }
+        if self.is_v2() || old.is_v2() {
+            format2::changes(old, self, &mut out);
         }
         if out.is_empty() {
             out.push("Something else in the manifest changed.".into());
@@ -516,7 +739,7 @@ fn server_from(name: &str, v: &Value) -> Result<Parsed, String> {
         }
     }
     // A server given with a url and a "type" of stdio (or none) is a mistake the checks below name.
-    let manifest = Manifest { neko_plugin: MANIFEST_FORMAT, name: name.to_owned(), version: zero_version(), description: None, kind: PluginKind::Mcp, mcp, settings };
+    let manifest = Manifest::mcp_v1(name, &zero_version(), None, mcp, settings);
     manifest.validate().map_err(|e| format!("“{name}”: {e}"))?;
     Ok(Parsed { manifest, secrets, notes })
 }
@@ -742,6 +965,9 @@ pub struct PluginAsk {
     /// Where it came from: its folder.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub folder: Option<String>,
+    /// What it can touch, do, spend and send, and its files, in plain words ([`Manifest::card`]).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub card: Vec<CardSection>,
 }
 
 /// `mcp__<server>__<tool>` as `(server, tool)`: how Claude Code names an MCP server's tool. None for any other name.

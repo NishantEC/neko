@@ -182,6 +182,7 @@ pub fn ask_of(p: &Plugin) -> PluginAsk {
         changes: p.changes.clone(),
         description: p.description.clone(),
         folder: p.folder.clone(),
+        card: p.manifest.card(),
     }
 }
 
@@ -690,6 +691,7 @@ mod tests {
             changes: vec![],
             description: None,
             folder: None,
+            card: vec![],
         };
         assert_eq!(ask_sentence(&ask), "Approve plugin: acme-docs. It will run node server.js with ACME_TOKEN");
         assert_eq!(note_words(&ask), "Approve the plugin acme-docs");

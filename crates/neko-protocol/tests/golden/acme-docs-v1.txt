@@ -1,0 +1,15 @@
+acme-docs 1.2.0 (format 1)
+Runs: node /Users/example/plugins/acme-docs/server.js --space ${settings.space}
+Search Acme's docs.
+
+What it can touch
+  Internet: any address on the internet (it did not say which)
+  Folders: any folder you can open (it did not say which)
+  Programs: node
+  Secrets: Acme token (kept in the Keychain)
+
+What it can do, spend and send
+  Not stated: each of its tools asks before it runs, as any tool does, unless you chose Full access
+
+What Neko cannot promise yet
+  This plugin is in the older format and did not say what it touches, so Neko shows the most it could mean. An MCP server runs as you and Neko cannot fence it yet. Neko sees a change to this manifest, not to the files its program runs.
