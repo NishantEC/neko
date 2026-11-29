@@ -1,0 +1,15 @@
+[package]
+name = "neko-plugin-telegram"
+description = "Neko's bundled Telegram channel: the Bot API over the system curl, and a fake Bot API server for tests and the QA rig."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "neko-fake-telegram"
+path = "src/bin/neko-fake-telegram.rs"
+
+[dependencies]
+serde_json.workspace = true
+libc.workspace = true

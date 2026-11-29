@@ -18,3 +18,4 @@ tungstenite.workspace = true
 httparse.workspace = true
 libc.workspace = true
 neko-plugin-browser.workspace = true
+neko-plugin-telegram.workspace = true

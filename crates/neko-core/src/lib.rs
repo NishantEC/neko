@@ -7,6 +7,7 @@ pub mod briefing;
 pub mod bundled;
 pub mod cats;
 pub mod cattains;
+pub mod channel;
 pub mod checkpoint;
 pub mod claude;
 pub mod clock;

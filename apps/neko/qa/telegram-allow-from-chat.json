@@ -1,0 +1,42 @@
+{
+  "name": "telegram-allow-from-chat",
+  "title": "A request reaches the paired chat with Allow once and Deny, and answering there is the same record as answering in the app",
+  "about": "Telegram is on and paired (the fake Bot API stands in for it). A thread asks to run cargo test: the chat gets a message with Allow once and Deny. Needs you in the app shows the same request. Pressing Allow once in the chat answers it: the request leaves Needs you in the app, and the chat's message ends with 'Allowed once. (from Telegram)' with its buttons gone.",
+  "cli": ["fake"],
+  "size": [1300, 860],
+  "window": false,
+  "setup": {
+    "daemon_env": {
+      "NEKO_TELEGRAM_FAKE": "1",
+      "NEKO_TELEGRAM_POLL_SECS": "1",
+      "NEKO_TELEGRAM_CODE": "K7QM-4TWE",
+      "NEKO_SECRETS_FILE": "$work/secrets-test.json",
+      "NEKO_FAKE_RECORD": "$work/fake-record.jsonl"
+    }
+  },
+  "steps": [
+    { "do": "daemon", "request": { "type": "set_channel_on", "channel": "telegram", "on": true }, "expect": "Telegram is on" },
+    { "do": "daemon", "request": { "type": "set_channel_token", "channel": "telegram", "token": "123456:ABC-placeholder-token" }, "expect": "The fake Telegram accepts the token" },
+    { "do": "run", "cmd": "curl -s -G \"$(cat data/telegram-fake.addr)/_fake/say\" --data-urlencode chat=1001 --data-urlencode name=Asha --data-urlencode text=K7QM-4TWE > /dev/null" },
+    { "do": "wait", "until": { "sh": { "run": "grep -c 'Paired\\.' data/telegram-fake.log || true", "is": "1" } }, "within": 20, "expect": "The chat is paired" },
+    { "do": "daemon", "request": { "type": "create_task", "words": "Run the tests [fake:permission]" }, "save_as": "t" },
+    { "do": "wait", "until": { "sh": { "run": "grep -c 'Wants to run' data/telegram-fake.log || true", "is": "1" } }, "within": 25, "expect": "The request reaches the chat, once" },
+    {
+      "do": "assert",
+      "that": { "sh": { "run": "grep 'Wants to run' data/telegram-fake.log | grep -c 'Allow once'", "is": "1" } },
+      "expect": "The message has an Allow once button"
+    },
+    { "do": "key", "key": "cmd+2" },
+    { "do": "wait", "until": { "see": { "text": "Wants to run" } }, "within": 20, "expect": "Needs you in the app lists the same request" },
+    { "do": "snap", "name": "waiting", "expect": "The request waiting in the app, and also in the chat" },
+    { "do": "run", "cmd": "curl -s -G \"$(cat data/telegram-fake.addr)/_fake/press\" --data-urlencode chat=1001 --data-urlencode message=last --data-urlencode data=a > /dev/null" },
+    { "do": "wait", "until": { "gone": { "text": "Wants to run" } }, "within": 25, "expect": "Pressed in the chat: the request leaves Needs you in the app" },
+    { "do": "snap", "name": "answered", "expect": "Needs you, caught up: the chat's Allow once was the answer" },
+    {
+      "do": "wait",
+      "until": { "sh": { "run": "grep -c 'Allowed once. (from Telegram)' data/telegram-fake.log || true", "is": "1" } },
+      "within": 20,
+      "expect": "The chat's message was edited to say it was allowed, from Telegram"
+    }
+  ]
+}

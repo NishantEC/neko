@@ -1,0 +1,37 @@
+{
+  "name": "telegram-off-by-default",
+  "title": "Telegram comes with Neko and is off until it is switched on",
+  "about": "Settings > Plugins lists Telegram as Off: nothing was started, no bot address exists and no token is kept. The switch turns it on and the card asks for the bot's token and says how to get one (@BotFather). Still nothing talks to Telegram until a token is given and a chat is paired.",
+  "cli": ["fake"],
+  "size": [1300, 1100],
+  "window": false,
+  "setup": {
+    "daemon_env": {
+      "NEKO_TELEGRAM_FAKE": "1",
+      "NEKO_TELEGRAM_POLL_SECS": "1",
+      "NEKO_SECRETS_FILE": "$work/secrets-test.json",
+      "NEKO_FAKE_RECORD": "$work/fake-record.jsonl"
+    }
+  },
+  "steps": [
+    { "do": "key", "key": "cmd+," },
+    { "do": "wait", "until": { "see": { "key": "settings-page-plugins" } }, "expect": "Settings opens" },
+    { "do": "click", "on": { "key": "settings-page-plugins" } },
+    { "do": "wait", "until": { "see": { "key": "telegram-card", "label": "Telegram: Off" } }, "within": 20, "expect": "Settings > Plugins lists Telegram, which comes with Neko, Off" },
+    { "do": "snap", "name": "off", "expect": "The Telegram card, Off, with what it will and will not do" },
+    {
+      "do": "assert",
+      "that": { "sh": { "run": "if [ -e data/telegram-fake.addr ] || [ -e secrets-test.json ]; then echo some; else echo none; fi", "is": "none" } },
+      "expect": "Off: nothing was started and no token is kept"
+    },
+    { "do": "click", "on": { "key": "telegram-switch" } },
+    { "do": "wait", "until": { "see": { "key": "telegram-card", "label": "Telegram: Needs a bot token" } }, "within": 10, "expect": "The switch turns it on and the card asks for a bot token" },
+    { "do": "assert", "that": { "see": { "key": "telegram-steps" } }, "expect": "The card says how to get a token" },
+    { "do": "snap", "name": "needs-token", "expect": "The card on, asking for the bot's token" },
+    {
+      "do": "assert",
+      "that": { "sh": { "run": "if [ -e data/telegram-fake.addr ] || [ -e secrets-test.json ]; then echo some; else echo none; fi", "is": "none" } },
+      "expect": "On is only a switch: no token yet, nothing talks to Telegram"
+    }
+  ]
+}

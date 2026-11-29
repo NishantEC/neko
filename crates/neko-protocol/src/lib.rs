@@ -17,6 +17,7 @@ pub mod pump;
 pub mod briefing;
 pub mod browser;
 pub mod cats;
+pub mod channel;
 pub mod land;
 pub mod outbox;
 pub mod plugins;
@@ -32,6 +33,7 @@ pub mod words;
 pub use briefing::{Briefing, BriefingCounts, BriefingSettings};
 pub use browser::{BrowserInfo, BrowserShot, BrowserState};
 pub use cats::{Cat, CattainFile};
+pub use channel::{ChannelInfo, ChannelState};
 pub use land::{Land, LandHow, MergeAction, MergeKitten, MergeState};
 pub use plugins::{Access, AccessMode, Approval, Check, FieldKind, FieldValue, Manifest, Plugin, PluginAsk, PluginKind, PluginState, SettingField};
 pub use rounds::{Round, RoundRun, RoundStatus, TaskRound};
@@ -104,7 +106,10 @@ pub use waits::{EventKind, Wait, WaitKind};
 /// 34 (the Outbox, docs/knowledge/outbox.md; after Lane D's browser, 33): a plugin's step that sends,
 /// posts or pays is a draft card (`Permission.draft`), answered only with `answer_draft` (`send`, with the text as edited, or skip) and
 /// never with `answer_permission`; `list_ledger` replies `ledger` with what Neko sent, written by Neko when the person pressed Send.
-pub const PROTOCOL_VERSION: u32 = 34;
+/// 35 (Lane C, channels; Lane B's Outbox takes 34): `get_channel`, `set_channel_on`, `set_channel_token`, `new_pairing_code`,
+/// `unpair_channel`, `remove_channel` (reply `channel`) and the push `channel_changed`: Telegram as a bundled plugin that is off until
+/// the person turns it on, gives a bot token and pairs one chat.
+pub const PROTOCOL_VERSION: u32 = 35;
 
 /// The WebSocket path, versioned with the contract.
 pub const WS_PATH: &str = "/v1/ws";
@@ -1408,6 +1413,19 @@ pub enum Request {
     /// Stop one timer or watch a thread waits on (version 24): Stop watching. A thread that waited on nothing else is at rest. Replies
     /// `ok`; one that already fired or ended is `not_found`.
     StopWaiting { task: TaskId, wait: String },
+    /// A chat channel (version 35): is it on, has it a bot, whom is it paired with. Replies `channel`.
+    GetChannel { channel: String },
+    /// Turn a channel on or off (version 35). Off stops polling and sending and keeps the token and the pairing. Replies `channel`.
+    SetChannelOn { channel: String, on: bool },
+    /// The bot's token (version 35), sent once: the daemon checks it with the channel's service and keeps it in the Keychain. Never
+    /// stored in the store, never in a reply or a log. Replies `channel`, or an error in words.
+    SetChannelToken { channel: String, token: String },
+    /// Make a new one-time pairing code (version 35), after the old one ran out or was used up. Replies `channel`.
+    NewPairingCode { channel: String },
+    /// Forget the paired chat (version 35). The token stays until Remove. Replies `channel`.
+    UnpairChannel { channel: String },
+    /// Remove a channel (version 35): off, unpaired, its token out of the Keychain, its messages and settings forgotten. Replies `channel`.
+    RemoveChannel { channel: String },
     /// The browser plugin: is it on, which Chrome, how many cat profiles (version 31). Replies `browser`.
     GetBrowser,
     /// Turn the browser plugin on or off (version 31). Off closes every browser it has open and keeps the profiles. Replies `browser`.
@@ -1651,6 +1669,8 @@ pub enum Reply {
     Rounds { rounds: Vec<Round>, paused: bool },
     Plugins { plugins: Vec<Plugin> },
     Plugin { plugin: Plugin },
+    /// A chat channel (version 35).
+    Channel { channel: ChannelInfo },
     /// The browser plugin (version 31).
     Browser { browser: BrowserInfo },
     /// A cat's browser as the Browser tab shows it (version 31).
@@ -1697,6 +1717,8 @@ pub enum Change {
     /// What waits for the person changed: the whole list as it is now (it is derived, never stored; `revision` is the change that
     /// caused it).
     NeedsChanged { items: Vec<NeedsItem> },
+    /// A chat channel changed (version 35): paired, unpaired, a code made, a problem. The whole channel.
+    ChannelChanged { channel: ChannelInfo },
     CatAdded { cat: Cat },
     /// Renamed, a new face, purpose, project, model or access, retired or brought back: the whole cat as it is now.
     CatUpdated { cat: Cat },

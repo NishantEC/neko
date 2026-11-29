@@ -92,17 +92,17 @@ fn deadline<T: Send + 'static>(shared: &Shared, limit: Duration, f: impl FnOnce(
     }
 }
 
-fn keychain_get(shared: &Shared, account: String) -> Result<Option<String>, String> {
+pub(crate) fn keychain_get(shared: &Shared, account: String) -> Result<Option<String>, String> {
     let s = shared.plugins.secrets.clone();
     deadline(shared, KEYCHAIN_LIMIT, move || s.get(&account))
 }
 
-fn keychain_set(shared: &Shared, account: String, value: String) -> Result<(), String> {
+pub(crate) fn keychain_set(shared: &Shared, account: String, value: String) -> Result<(), String> {
     let s = shared.plugins.secrets.clone();
     deadline(shared, KEYCHAIN_LIMIT, move || s.set(&account, &value))
 }
 
-fn keychain_delete(shared: &Shared, account: String) -> Result<(), String> {
+pub(crate) fn keychain_delete(shared: &Shared, account: String) -> Result<(), String> {
     let s = shared.plugins.secrets.clone();
     deadline(shared, KEYCHAIN_LIMIT, move || s.delete(&account))
 }

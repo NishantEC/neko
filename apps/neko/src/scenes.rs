@@ -159,6 +159,12 @@ pub const SCENES: &[Scene] = &[
     ("settings-browser-on", |s| { browser::settings_on(s); finish(s) }),
     ("settings-browser-no-chrome", |s| { browser::settings_no_chrome(s); finish(s) }),
     ("settings-browser-remove", |s| { browser::settings_remove(s); finish(s) }),
+    ("settings-telegram-off", |s| { telegram::settings_off(s); finish(s) }),
+    ("settings-telegram-needs-token", |s| { telegram::settings_needs_token(s); finish(s) }),
+    ("settings-telegram-pairing", |s| { telegram::settings_pairing(s); finish(s) }),
+    ("settings-telegram-paired", |s| { telegram::settings_paired(s); finish(s) }),
+    ("settings-telegram-problem", |s| { telegram::settings_problem(s); finish(s) }),
+    ("settings-telegram-remove", |s| { telegram::settings_remove(s); finish(s) }),
     ("waits-timer", |s| { waits::timer_waiting(s); finish(s) }),
     ("waits-timer-overview", |s| { waits::timer_overview(s); finish(s) }),
     ("waits-watch", |s| { waits::watch_waiting(s); finish(s) }),
@@ -309,6 +315,7 @@ mod plugins;
 mod search;
 mod status;
 mod subagents;
+mod telegram;
 mod waits;
 
 /// What the daemon works out about each task, worked out here for placeholder data (the app never derives it for a real one):

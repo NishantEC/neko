@@ -79,6 +79,13 @@ pub static PAW: Icon = Icon {
     body: r#"<path d="M8 8.25c-2 0-3.75 1.9-3.75 3.4 0 .95.75 1.6 1.7 1.6.75 0 1.3-.4 2.05-.4s1.3.4 2.05.4c.95 0 1.7-.65 1.7-1.6 0-1.5-1.75-3.4-3.75-3.4Z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><circle cx="3.4" cy="6.9" r="1.2" fill="currentColor"/><circle cx="6.1" cy="4.1" r="1.2" fill="currentColor"/><circle cx="9.9" cy="4.1" r="1.2" fill="currentColor"/><circle cx="12.6" cy="6.9" r="1.2" fill="currentColor"/>"#,
 };
 
+/// A paper plane: Telegram, and what is sent to a chat.
+pub static PLANE: Icon = Icon {
+    name: "neko-plane",
+    view: 16.0,
+    body: r#"<path d="M13.5 2.5 2.5 6.9l4.1 1.8 1.8 4.8Z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><path d="M6.6 8.7 13.5 2.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>"#,
+};
+
 /// A drive: Settings ▸ Storage.
 pub static DRIVE: Icon = Icon {
     name: "neko-drive",

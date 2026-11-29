@@ -7,6 +7,7 @@
 mod account;
 mod briefing;
 mod browser;
+mod channels;
 mod cattains;
 mod choices;
 mod crew;

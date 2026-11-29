@@ -375,7 +375,7 @@ Next in the foundation (ADR 0003; the private plan orders them): Remove and Go b
 `neko plugin check`; holding grants and spend at the hook; the Outbox; one Plugins page with a Catalog; settings, ⌘K and views;
 scripts, observe mode and probation; triggers, channels, Ask Neko, engines.
 
-- **Other tiers and points:** scripts, views, channels, triggers, round templates, engines, plugins written by cats, bundled plugins other than the Browser and
+- **Other tiers and points:** scripts, views, channels, triggers, round templates, engines, plugins written by cats, bundled plugins other than the Browser and Telegram (`channels.md`, the first channel, under the Browser's card, switch kept in `bundled_plugins` under the name `telegram`) and
   a catalog. The manifest names them and refuses them with words.
 - **Grants are declared, not held.** Nothing stops an MCP server reaching a host or a folder it did not list, spending, or sending.
   The card says so. The hook holding `effects` and the budget is the grants slice; the Outbox is its own.

@@ -1,0 +1,48 @@
+{
+  "name": "telegram-pair",
+  "title": "A bot token goes to the Keychain only, and one code sent from one chat pairs it",
+  "about": "With the fake Bot API standing in for Telegram: Telegram is switched on, a token is typed into the masked field and Connect is pressed. The card shows the bot and a one-time code; the token is in the secrets file (the Keychain's stand-in) and in no file of the data folder. The code sent from a chat makes that chat the owner: the card says Paired with Asha, and the chat is told.",
+  "cli": ["fake"],
+  "size": [1300, 1100],
+  "window": false,
+  "setup": {
+    "daemon_env": {
+      "NEKO_TELEGRAM_FAKE": "1",
+      "NEKO_TELEGRAM_POLL_SECS": "1",
+      "NEKO_TELEGRAM_CODE": "K7QM-4TWE",
+      "NEKO_SECRETS_FILE": "$work/secrets-test.json",
+      "NEKO_FAKE_RECORD": "$work/fake-record.jsonl"
+    }
+  },
+  "steps": [
+    { "do": "key", "key": "cmd+," },
+    { "do": "wait", "until": { "see": { "key": "settings-page-plugins" } }, "expect": "Settings opens" },
+    { "do": "click", "on": { "key": "settings-page-plugins" } },
+    { "do": "wait", "until": { "see": { "key": "telegram-switch" } }, "within": 20, "expect": "The Telegram card is there" },
+    { "do": "click", "on": { "key": "telegram-switch" } },
+    { "do": "wait", "until": { "see": { "key": "telegram-token-input" } }, "within": 10, "expect": "The token field shows" },
+    { "do": "click", "on": { "key": "telegram-token-input" } },
+    { "do": "type", "text": "123456:ABC-placeholder-token" },
+    { "do": "click", "on": { "key": "telegram-connect" } },
+    { "do": "wait", "until": { "see": { "key": "telegram-code", "text": "K7QM-4TWE" } }, "within": 20, "expect": "The token was accepted: the card shows the one-time code" },
+    { "do": "snap", "name": "code", "expect": "The card with the bot's address and the code to send it" },
+    {
+      "do": "assert",
+      "that": { "sh": { "run": "grep -c 'telegram/bot_token' secrets-test.json || true", "is": "1" } },
+      "expect": "The token is in the secrets file, under the plugin account"
+    },
+    {
+      "do": "assert",
+      "that": { "sh": { "run": "grep -rl '123456:ABC-placeholder-token' data | wc -l | tr -d ' '", "is": "0" } },
+      "expect": "The token is in no file of the data folder"
+    },
+    { "do": "run", "cmd": "curl -s -G \"$(cat data/telegram-fake.addr)/_fake/say\" --data-urlencode chat=1001 --data-urlencode name=Asha --data-urlencode text=K7QM-4TWE > /dev/null" },
+    { "do": "wait", "until": { "see": { "key": "telegram-paired", "label": "Paired with Asha through @neko_test_bot" } }, "within": 20, "expect": "The code from the chat pairs it: the card says Paired with Asha" },
+    { "do": "snap", "name": "paired", "expect": "The card, Paired with Asha, with Unpair and Remove" },
+    {
+      "do": "assert",
+      "that": { "sh": { "run": "grep -c 'Paired\\.' data/telegram-fake.log || true", "is": "1" } },
+      "expect": "The chat was told it is paired, once"
+    }
+  ]
+}

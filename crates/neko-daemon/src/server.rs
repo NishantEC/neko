@@ -64,6 +64,8 @@ pub struct Shared {
     pub subagents: crate::subagents::Hub,
     /// Keeping the Mac awake while runs work (docs/knowledge/run-guard.md, "Sleep").
     pub power: crate::power::Hub,
+    /// Chat channels (Telegram): the pairing, the poll and the sending (docs/knowledge/channels.md).
+    pub channels: crate::channels::Hub,
 }
 
 /// Keeps "Needs you" (docs/knowledge/needs-you.md) pushed: a change to a task's state, a request or a task's removal marks it, and
@@ -244,6 +246,11 @@ impl Shared {
         }
     }
 
+    /// The "Needs you" list screens were last told (a chat channel sends from it: docs/knowledge/channels.md).
+    pub fn needs_snapshot(&self) -> Vec<NeedsItem> {
+        lock(&self.needs.last).clone()
+    }
+
     /// "Needs you" is looked at again (a change that is not a broadcast one made it different).
     pub fn needs_changed(&self) {
         *lock(&self.needs.dirty) = true;
@@ -307,6 +314,7 @@ fn watch_needs(shared: Arc<Shared>) {
             if *last != items {
                 *last = items.clone();
                 drop(last);
+                shared.channels.poke();
                 shared.broadcast(&ServerMessage::Event { revision, change: Change::NeedsChanged { items: items.clone() } });
             } else {
                 drop(last);
@@ -371,7 +379,7 @@ pub fn run(dir: &Path, port: u16) -> Result<(), StartError> {
     let runs = Runs::new(runtimes, dir.to_path_buf());
     let first = neko_core::needs::derive(&core.store).unwrap_or_default();
     let needs = NeedsWatch { account: Mutex::new((Vec::new(), None)), dirty: Mutex::new(false), wake: Condvar::new(), last: Mutex::new(first), asking: Mutex::new(Default::default()) };
-    let shared = Arc::new(Shared { core: CoreMutex::new(core), conns: Mutex::new(HashMap::new()), token, port, stopping: AtomicBool::new(false), runs, needs, rounds: crate::rounds::Hub::new(), briefing_last: Mutex::new(None), plugins: crate::plugins::Hub::new(), subagents: crate::subagents::Hub::new(), power: crate::power::Hub::new() });
+    let shared = Arc::new(Shared { core: CoreMutex::new(core), conns: Mutex::new(HashMap::new()), token, port, stopping: AtomicBool::new(false), runs, needs, rounds: crate::rounds::Hub::new(), briefing_last: Mutex::new(None), plugins: crate::plugins::Hub::new(), subagents: crate::subagents::Hub::new(), power: crate::power::Hub::new(), channels: crate::channels::Hub::new() });
     let for_needs = shared.clone();
     std::thread::Builder::new().name("neko-needs".into()).spawn(move || watch_needs(for_needs))?;
     crate::folders::spawn(shared.clone())?;
@@ -379,6 +387,7 @@ pub fn run(dir: &Path, port: u16) -> Result<(), StartError> {
     crate::plugins::spawn(shared.clone())?;
     crate::subagents::spawn(shared.clone())?;
     crate::power::spawn(shared.clone())?;
+    crate::channels::spawn(shared.clone())?;
     // Find the agent CLIs once now, off the main thread, so the first task and Settings do not wait for it.
     let warm = shared.clone();
     let _ = std::thread::Builder::new().name("neko-detect".into()).spawn(move || {
@@ -447,6 +456,7 @@ fn stop(shared: &Shared) {
     crate::waits::stopping();
     crate::plugins::stopping();
     crate::browser::stopping(shared);
+    crate::channels::stopping(shared);
     crate::subagents::stopping(shared);
     crate::power::stopping(shared);
     *lock(&shared.needs.dirty) = true;
@@ -539,6 +549,14 @@ fn session(stream: TcpStream, id: u64, shared: &Arc<Shared>) {
             && crate::browser::is_slow(&request)
         {
             crate::browser::spawn(shared, id, reply_id, request);
+            return Flow::Continue;
+        }
+        // A channel's requests wait on the Keychain and on Telegram: answered on a thread of their own.
+        if said_hello
+            && let Ok(ClientMessage { id: reply_id, request }) = serde_json::from_str::<ClientMessage>(&text)
+            && crate::channels::is_slow(&request)
+        {
+            crate::channels::spawn_request(shared, id, reply_id, request);
             return Flow::Continue;
         }
         // A plugin request that may wait on the Keychain, a folder or a server is answered on a thread of its own, so this connection (and
@@ -684,6 +702,14 @@ fn shelve(shared: &Arc<Shared>, task: &neko_protocol::TaskId, shelf: Shelf, on: 
         }
         Err(e) => Reply::error(ErrorCode::Internal, e.to_string()),
     }
+}
+
+/// Runs one request as a screen that has said hello would. A chat's answer (an Allow, a pick, a reply) is the same request the app
+/// sends, so it is the same record (docs/knowledge/channels.md).
+pub fn call(shared: &Arc<Shared>, request: Request) -> Reply {
+    let text = serde_json::to_string(&ClientMessage { id: 1, request }).unwrap_or_default();
+    let mut said_hello = true;
+    answer(&text, 0, &mut said_hello, shared).1
 }
 
 /// The reply to one message, the id it answers, and whether the connection goes on.
@@ -917,6 +943,7 @@ fn answer(text: &str, conn: u64, said_hello: &mut bool, shared: &Arc<Shared>) ->
         Request::ArchiveTask { task, archived } => shelve(shared, &task, Shelf::Archive, archived),
         Request::SetChoices { task, model, effort, access } => crate::choices::set(shared, &task, model, effort, access),
         Request::StopWaiting { task, wait } => crate::waits::stop_request(shared, &task, &wait),
+        r @ (Request::GetChannel { .. } | Request::SetChannelOn { .. } | Request::SetChannelToken { .. } | Request::NewPairingCode { .. } | Request::UnpairChannel { .. } | Request::RemoveChannel { .. }) => crate::channels::handle(shared, r),
         Request::GetBrowser => crate::browser::get(shared),
         Request::SetBrowserOn { on } => crate::browser::set_on(shared, on),
         Request::RemoveBrowser => crate::browser::remove(shared),

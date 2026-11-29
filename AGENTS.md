@@ -74,6 +74,7 @@ behaviour may inspire, never their code, text or art). Dependencies are MIT, Apa
 - [0002: Plugins start with MCP](docs/decisions/0002-plugins-start-with-mcp.md) — why MCP first, why the person approves digests, why no plugin is bundled.
 - [0003: Every feature is a plugin](docs/decisions/0003-everything-is-a-plugin.md) — amends 0002: four tiers, contribution points, bundled-but-off plugins, the Outbox rule, three ways to add one.
 - [The plugin manifest](docs/plugin-contract/manifest.md) — every field of format 2 for anyone building a plugin.
+- [Channels: Telegram](docs/knowledge/channels.md) — a bundled plugin, off until the person gives a bot token and pairs one chat: Needs you as messages with buttons, the morning Briefing, replies into a thread, the owner rule, the token, the fake Bot API.
 - [Search](docs/knowledge/search.md) — ⌘K: threads by title and by what was said (FTS5), kittens, cats, projects, actions; filters, keys, the speed, the limits.
 - [The browser](docs/knowledge/browser.md) — a bundled plugin, off until switched on: a Chrome profile for each cat over CDP, `browser_*` tools, the Browser tab, Take over and I'm done, sites ask, no passwords typed by the model, Remove deletes the profiles, the fake CDP for tests.
 - [The QA rig](docs/knowledge/qa.md) — `scripts/qa/run.sh`: scripted journeys of the real app on a real daemon, recorded, with a verdict; honest checks, every send's fate, the real-CLI gate (`all.sh --real`, `real-gate.sh`), replay fixtures, temporary folders.

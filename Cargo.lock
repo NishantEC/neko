@@ -241,6 +241,7 @@ dependencies = [
  "libc",
  "neko-core",
  "neko-plugin-browser",
+ "neko-plugin-telegram",
  "neko-protocol",
  "serde_json",
  "tungstenite",
@@ -253,6 +254,14 @@ dependencies = [
  "libc",
  "serde_json",
  "tungstenite",
+]
+
+[[package]]
+name = "neko-plugin-telegram"
+version = "0.1.0"
+dependencies = [
+ "libc",
+ "serde_json",
 ]
 
 [[package]]

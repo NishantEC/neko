@@ -48,6 +48,8 @@ pub mod status_mark;
 pub mod subagents;
 pub mod subagents_view;
 pub mod task_view;
+pub mod telegram;
+pub mod telegram_view;
 pub mod threads;
 pub mod turn;
 /// rune-ui's components, copied in by the `rune-ui` CLI (`rune-ui.lock`); never edited here (docs/knowledge/rune-ui-in-neko.md).

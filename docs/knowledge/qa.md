@@ -194,6 +194,16 @@ is offered again and the profile's sign-in file is still there. `browser-remove`
 profile of 1 cat", and Remove and delete leaves no `data/browser` and the plugin Off. `real-browser` (real CLI and real Chrome, written,
 not run, waits for the owner's OK) opens example.com for real and checks the tab and a profile folder.
 
+## The Telegram scenarios
+
+They start the daemon (a debug build) with `NEKO_TELEGRAM_FAKE=1`, a fixed pairing code and the secrets file in the run's folder, so a fake Bot
+API in the daemon stands in for Telegram (`channels.md`); a `run` step reaches it with curl (`data/telegram-fake.addr`) and every call
+the bot made is in `data/telegram-fake.log`. `telegram-off-by-default`: the card is Off, nothing started and no token kept; the switch asks
+for a token. `telegram-pair`: a typed token, the code, the token in the secrets file and in no file of the data folder, the code from a
+chat pairs it. `telegram-allow-from-chat`: a request reaches the chat with Allow once and Deny, and the press there clears it in the app's
+Needs you and edits the chat's message. `telegram-stranger-dropped`: another chat is counted and never answered. `real-telegram` (cli
+`manual`) is the owner's written check with a phone and a real bot; no script runs it.
+
 ## The kitten scenarios
 
 All four start the daemon with `NEKO_FAKE_RECORD` and use the fake CLI's `[fake:delegate]` script: the steps after the tag, one line apart by ` ; `, are played through Neko's real MCP server (`start_subagent`, `poll N`), and each kitten's own words pick its script (`[fake:long:4]` streams four seconds, `[fake:slow]` runs until stopped).
@@ -627,6 +637,10 @@ Generated from `apps/neko/qa/*.json` (the docs lint, `crates/neko-core/tests/doc
 | `subagents-stacked` | A stacked kitten starts only after the one before it, from its branch | fake CLI |
 | `subagents-stop` | Stop on a waiting thread stops its subagents too | fake CLI |
 | `subagents-wake` | A thread starts two subagents, rests, and one wake reads both reports | fake CLI |
+| `telegram-allow-from-chat` | A request answered with a button in the paired chat is the same record as in the app | fake CLI |
+| `telegram-off-by-default` | Telegram is off until switched on, and asks for a token | fake CLI |
+| `telegram-pair` | A token goes to the Keychain only; one code pairs one chat | fake CLI |
+| `telegram-stranger-dropped` | Any other chat is dropped, counted and never answered | fake CLI |
 | `tidy` | Finished threads leave nothing behind | fake CLI |
 | `timer-wake` | A thread sets a timer, rests as Waiting until then, and is woken once when its time comes | fake CLI |
 | `undo-changed-since` | Undo when a file changed by hand since the run | fake CLI |

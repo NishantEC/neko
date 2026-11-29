@@ -313,6 +313,8 @@ pub struct App {
     pub plugin_ui: crate::plugins::Ui,
     /// The browser plugin: whether it is on, each thread's cat's browser and its latest picture (`browser.rs`).
     pub browser: crate::browser::State,
+    /// Telegram: whether it is on, the token being typed, the code, whom it is paired with (`telegram.rs`).
+    pub telegram: crate::telegram::State,
     /// The rounds whose history shows on their card, and each one's lines (newest first) as the daemon last said.
     pub round_history_open: HashSet<String>,
     pub round_history: HashMap<String, Vec<neko_protocol::RoundRun>>,
@@ -590,6 +592,7 @@ impl Default for App {
             plugins: Vec::new(),
             plugin_ui: crate::plugins::Ui::default(),
             browser: crate::browser::State::default(),
+            telegram: crate::telegram::State::default(),
             round_history_open: HashSet::new(),
             round_history: HashMap::new(),
             briefing: None,
@@ -1625,6 +1628,7 @@ impl App {
                 self.send(Request::ListRounds);
                 self.send(Request::ListPlugins);
                 self.browser_ask_info();
+                self.telegram_ask_info();
                 self.send(Request::GetBriefing { from_ms: None, to_ms: None });
                 self.send(Request::GetBriefingSettings);
                 // A new connection watches nothing yet.
@@ -1641,6 +1645,7 @@ impl App {
             Incoming::Lost(why) => {
                 self.plugins_lost();
                 self.browser_link_lost();
+                self.telegram_link_lost();
                 self.daemon = Daemon::Lost(why);
                 self.waiting_since.get_or_insert_with(std::time::Instant::now);
                 // An answer that will never come: the words go back in the box.
@@ -1781,6 +1786,7 @@ impl App {
             Change::BriefingChanged { briefing } => self.set_briefing(briefing),
             Change::BriefingSettingsChanged { settings } => self.set_briefing_settings(settings),
             Change::BriefingDue { counts } => self.briefing_due(&counts),
+            Change::ChannelChanged { channel } => self.telegram_changed(channel),
             Change::QueueChanged { task, queued } => self.books.entry(task).or_default().queued = queued,
         }
     }
@@ -1813,7 +1819,7 @@ impl App {
         if matches!(asked, Some(Asked::FollowUp(..))) {
             self.send_answered(id, &reply);
         }
-        if self.browser_reply(id, &reply) {
+        if self.browser_reply(id, &reply) || self.telegram_reply(id, &reply) {
             return;
         }
         if self.cattain_reply(&asked, &reply) {

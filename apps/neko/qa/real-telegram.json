@@ -1,0 +1,10 @@
+{
+  "name": "real-telegram",
+  "title": "A real bot and a real Telegram chat: pair, answer a request from the phone, reply to a question, see the morning Briefing",
+  "about": "A manual check for the owner. Written, not run, and not part of any scripted run (its cli is manual): it needs a phone and a bot made with @BotFather. 1. In Settings > Plugins switch Telegram on, paste the bot's token, and send the code shown to the bot from the owner's own Telegram: the card says Paired. 2. In a real thread under Ask before risky steps, have the agent run a harmless command: the phone gets a message with Allow once and Deny; Allow once answers it and the app's card leaves Needs you. 3. Answer a second request in the app: the phone's message ends 'No longer waiting.'. 4. Have the agent ask a question: reply to its message on the phone and the answer reaches the thread. 5. Send the code or any words from a second Telegram account: nothing comes back, and the card counts it as ignored. 6. A request that deletes says 'Open Neko to answer this.' and has no button. 7. Remove: Keychain Access shows no item named telegram/bot_token under dev.neko.plugins. Only the real Telegram can show that the token is accepted, that long polling works on the owner's network, and that the messages and buttons read well on a phone.",
+  "cli": ["manual"],
+  "size": [1300, 860],
+  "window": false,
+  "setup": {},
+  "steps": []
+}

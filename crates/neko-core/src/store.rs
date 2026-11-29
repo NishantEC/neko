@@ -462,6 +462,33 @@ const MIGRATIONS: &[Migration] = &[
     CREATE INDEX sent_at ON sent (at_ms);
     CREATE TRIGGER sent_no_update BEFORE UPDATE ON sent BEGIN SELECT RAISE(ABORT, 'the sent ledger is never changed'); END;
     CREATE TRIGGER sent_no_delete BEFORE DELETE ON sent BEGIN SELECT RAISE(ABORT, 'the sent ledger is never changed'); END;"),
+    // 27 (Lane C, channels, docs/knowledge/channels.md): what a chat channel keeps. `channels`: its bot's address, the one chat that is
+    // paired (its id and the first name Telegram gave), how far its updates were read and when the last morning briefing went out. The
+    // bot's token is never here: it is in the Keychain. `channel_messages`: each message sent to the chat about one Needs you item, so a
+    // button press or a reply finds its item, and an answer in the app can close the message. `text` is kept only while open.
+    Migration::Sql("CREATE TABLE channels (
+        name TEXT PRIMARY KEY,
+        bot TEXT,
+        owner_id INTEGER,
+        owner_label TEXT,
+        paired_ms INTEGER,
+        update_offset INTEGER NOT NULL DEFAULT 0,
+        morning_ms INTEGER NOT NULL DEFAULT 0
+    );
+    CREATE TABLE channel_messages (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        channel TEXT NOT NULL,
+        message_id INTEGER NOT NULL,
+        need_id TEXT NOT NULL,
+        task TEXT NOT NULL,
+        run TEXT NOT NULL DEFAULT '',
+        kind TEXT NOT NULL,
+        text TEXT NOT NULL DEFAULT '',
+        sent_ms INTEGER NOT NULL,
+        closed INTEGER NOT NULL DEFAULT 0
+    );
+    CREATE INDEX channel_messages_message ON channel_messages(channel, message_id);
+    CREATE INDEX channel_messages_need ON channel_messages(channel, need_id);"),
 ];
 
 /// Migration 9's step: each task's `latest_line` from its newest agent words.

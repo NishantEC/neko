@@ -1,0 +1,35 @@
+{
+  "name": "telegram-stranger-dropped",
+  "title": "Only the paired chat counts: any other sender is dropped, counted and never answered",
+  "about": "Telegram is on and paired with Asha (chat 1001). Another chat (2002) sends a message and then the pairing code. Neko answers it nothing, Asha stays the owner, and Settings > Plugins says how many messages from other chats were ignored.",
+  "cli": ["fake"],
+  "size": [1300, 1100],
+  "window": false,
+  "setup": {
+    "daemon_env": {
+      "NEKO_TELEGRAM_FAKE": "1",
+      "NEKO_TELEGRAM_POLL_SECS": "1",
+      "NEKO_TELEGRAM_CODE": "K7QM-4TWE",
+      "NEKO_SECRETS_FILE": "$work/secrets-test.json",
+      "NEKO_FAKE_RECORD": "$work/fake-record.jsonl"
+    }
+  },
+  "steps": [
+    { "do": "daemon", "request": { "type": "set_channel_on", "channel": "telegram", "on": true }, "expect": "Telegram is on" },
+    { "do": "daemon", "request": { "type": "set_channel_token", "channel": "telegram", "token": "123456:ABC-placeholder-token" }, "expect": "The fake Telegram accepts the token" },
+    { "do": "run", "cmd": "curl -s -G \"$(cat data/telegram-fake.addr)/_fake/say\" --data-urlencode chat=1001 --data-urlencode name=Asha --data-urlencode text=K7QM-4TWE > /dev/null" },
+    { "do": "wait", "until": { "sh": { "run": "grep -c 'Paired\\.' data/telegram-fake.log || true", "is": "1" } }, "within": 20, "expect": "Asha's chat is paired" },
+    { "do": "run", "cmd": "curl -s -G \"$(cat data/telegram-fake.addr)/_fake/say\" --data-urlencode chat=2002 --data-urlencode name=Lee --data-urlencode text=hello > /dev/null; curl -s -G \"$(cat data/telegram-fake.addr)/_fake/say\" --data-urlencode chat=2002 --data-urlencode name=Lee --data-urlencode text=K7QM-4TWE > /dev/null" },
+    { "do": "key", "key": "cmd+," },
+    { "do": "wait", "until": { "see": { "key": "settings-page-plugins" } }, "expect": "Settings opens" },
+    { "do": "click", "on": { "key": "settings-page-plugins" } },
+    { "do": "wait", "until": { "see": { "key": "telegram-dropped", "text": "2 messages from other chats were ignored" } }, "within": 25, "expect": "The card says two messages from other chats were ignored" },
+    { "do": "snap", "name": "dropped", "expect": "The paired card with the count of ignored messages" },
+    {
+      "do": "assert",
+      "that": { "sh": { "run": "grep -c '\"method\":\"sendMessage\"' data/telegram-fake.log || true", "is": "1" } },
+      "expect": "Neko sent the stranger nothing: its only message ever was the pairing welcome to Asha"
+    },
+    { "do": "assert", "that": { "see": { "key": "telegram-paired", "label": "Paired with Asha through @neko_test_bot" } }, "expect": "The stranger's code did not take the pairing: Asha is still the owner" }
+  ]
+}

@@ -172,12 +172,14 @@ pub fn page(s: &App, t: &Theme, f: &crate::settings_view::Found, layer: &mut Vec
     let mut part = col().key("settings-plugins").w_full().gap(t.space.at(3.0)).child(f.lit(t, "own-mcp", own_mcp_switch(s, t)));
     // The browser ships inside Neko and is always listed, last, off until switched on (`browser_view.rs`).
     let browser = f.lit(t, "browser", crate::browser_view::plugin_card(s, t));
+    // Telegram ships inside Neko too, under the Browser, off until switched on (`telegram_view.rs`).
+    let telegram = f.lit(t, "telegram", crate::telegram_view::plugin_card(s, t));
     if s.plugins.is_empty() {
         let empty = Empty::new("plugins-empty", &ui::icons::PLUG, "No other plugins yet")
-            .description("A plugin gives your cats more tools, like searching your docs or filing a ticket. Apart from the Browser, none comes with Neko: you add each one, and it runs only after you approve exactly what it will run.")
+            .description("A plugin gives your cats more tools, like searching your docs or filing a ticket. Apart from the Browser and Telegram, none comes with Neko: you add each one, and it runs only after you approve exactly what it will run.")
             .action(add_buttons(t, f))
             .build(t);
-        return part.child(browser).child(empty);
+        return part.child(browser).child(telegram).child(empty);
     }
     part = part
         .child(text("Plugins give your cats more tools. Each one runs only after you approve exactly what it will run.").font(t.ty.base).color(t.ink_muted()).wrap().min_w(0.0))
@@ -187,7 +189,7 @@ pub fn page(s: &App, t: &Theme, f: &crate::settings_view::Found, layer: &mut Vec
     for (i, p) in s.plugins.iter().enumerate() {
         list = list.child(f.lit(t, &format!("plugin-{}", p.id), card(s, t, p, i + 1, n, layer)));
     }
-    part.child(list).child(browser).child(
+    part.child(list).child(browser).child(telegram).child(
         text("A plugin is a program that runs on this Mac with your rights, started by Claude Code for a thread. Neko keeps what you type into a secret field in the Keychain, never in its own files.")
             .key("plugins-note")
             .font(t.ty.sm)
