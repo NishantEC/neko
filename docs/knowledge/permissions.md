@@ -32,7 +32,7 @@ list, its own subagents (`Task`, `Agent` and their tools), a shell's output, `To
 command (`tool:Skill review`). `AskUserQuestion` and `ExitPlanMode` put something to the person: they are `Action::Person` and ask
 ("Ask you a question", "Finish planning and start the work", with the question or the plan) until they get cards of their own.
 
-## Per thread (S15a, protocol 31)
+## Per thread (S15a, protocol 30)
 
 Settings' mode is **the default for new threads**. A thread's Access chip (`composer.md`, "The chips") changes that thread alone: a
 thread's choice, else (a cat's own thread) the cat's Profile, else Settings'. A kitten has at most its thread's access, and a thread

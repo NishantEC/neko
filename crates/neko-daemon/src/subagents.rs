@@ -745,7 +745,7 @@ fn start(shared: &Arc<Shared>, run: &McpRun, args: &Value) -> Value {
         Some(other) => return answer(format!("Placement {other} is not one of shared and own_copy."), true),
     };
     let after = args["after"].as_str().filter(|a| !a.trim().is_empty()).map(str::to_owned);
-    // An access of its own: never wider than the thread that starts it (`escalation_denied`, protocol 31).
+    // An access of its own: never wider than the thread that starts it (`escalation_denied`, protocol 30).
     let access = match args["access"].as_str() {
         None => None,
         Some("ask") => Some(PermissionMode::Ask),

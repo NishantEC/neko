@@ -416,12 +416,10 @@ const MIGRATIONS: &[Migration] = &[
         at_ms INTEGER NOT NULL
     );
     CREATE INDEX cattain_file_history_by_file ON cattain_file_history(cat_id, name, seq);"),
-    // 22 on this branch (roast fix batch 8; batch 6's migration is 23): how many commits a run made on its branch
+    // 22 (roast fix batch 8): how many commits a run made on its branch
     // (`undo_commits`; NULL for a run recorded before, whose commits were not counted).
     Migration::Sql("ALTER TABLE runs ADD COLUMN undo_commits INTEGER;"),
-    // 23: reserved for batch 6 (the words batch), which runs in parallel and may renumber; it changes nothing here.
-    Migration::Sql("SELECT 1;"),
-    // 24 (S15a, protocol 31): a thread's own model, effort and access, set from the composer's chips. NULL: the CLI's own model and
+    // 23 (S15a, protocol 30; batch 6, in parallel, takes 24): a thread's own model, effort and access, set from the composer's chips. NULL: the CLI's own model and
     // effort, and Settings' mode. Every thread that exists has made no choice.
     Migration::Sql("ALTER TABLE tasks ADD COLUMN model TEXT;
     ALTER TABLE tasks ADD COLUMN effort TEXT;

@@ -204,7 +204,7 @@ impl Store {
         self.set_task_status(id, status, now_ms).map(Some)
     }
 
-    /// A thread's own model, effort and access (protocol 31), all three at once. An empty model is none. Logged as `task_choices`.
+    /// A thread's own model, effort and access (protocol 30), all three at once. An empty model is none. Logged as `task_choices`.
     pub fn set_choices(&mut self, id: &TaskId, c: &neko_protocol::Choices, now_ms: i64) -> Result<(Task, u64), StoreError> {
         let tx = self.conn.transaction()?;
         let model = c.model.as_deref().map(str::trim).filter(|m| !m.is_empty());

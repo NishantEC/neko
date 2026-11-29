@@ -199,7 +199,7 @@ pub fn model_arguments(model: Option<&str>) -> Vec<String> {
     }
 }
 
-/// `--effort LEVEL` when the thread chose one (protocol 31), else nothing.
+/// `--effort LEVEL` when the thread chose one (protocol 30), else nothing.
 pub fn effort_arguments(effort: Option<&str>) -> Vec<String> {
     match effort.map(str::trim).filter(|e| !e.is_empty()) {
         Some(e) => vec!["--effort".to_owned(), e.to_owned()],

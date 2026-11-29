@@ -1,4 +1,4 @@
-//! A thread's own model, effort and access (docs/knowledge/composer.md, "The chips"; protocol 31).
+//! A thread's own model, effort and access (docs/knowledge/composer.md, "The chips"; protocol 30).
 //!
 //! The person chooses them with the composer's chips; a choice sticks to its thread and reaches its next run. A thread with no choice
 //! has Settings' mode and the CLI's own model and effort. What may never happen is a widening: a kitten, or a thread in a cat's
@@ -99,7 +99,7 @@ pub fn set(shared: &Arc<Shared>, task: &TaskId, model: Option<String>, effort: O
     }
 }
 
-/// `/plan <message>` (protocol 31): the message with `/plan ` taken off, and that this one run is a plan. Anything else, and `/plan`
+/// `/plan <message>` (protocol 30): the message with `/plan ` taken off, and that this one run is a plan. Anything else, and `/plan`
 /// with nothing after it, is the words as typed (the CLI has its own `/plan`); so does every other `/command`.
 pub fn split_plan(words: &str) -> (String, bool) {
     let trimmed = words.trim_start();

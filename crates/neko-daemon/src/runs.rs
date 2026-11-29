@@ -426,7 +426,7 @@ fn run(shared: &Arc<Shared>, task: &Task, words: Option<String>, wake: Option<Ve
     let asked_before = lock(&shared.core).store.newest_ask(&task.id).ok().flatten().map(|a| a.chain).unwrap_or_default();
     let own = handed.as_ref().filter(|h| h.own);
     // Everything else a Cattain hands (its crew, and kittens working for it or its crew) never has more access than the Cattain.
-    // The thread's own choices (the composer's chips, protocol 31) are read now, so a choice made while the last run ended counts.
+    // The thread's own choices (the composer's chips, protocol 30) are read now, so a choice made while the last run ended counts.
     let fresh = lock(&shared.core).store.get_task(&task.id).ok().flatten().unwrap_or_else(|| task.clone());
     let person_mode = crate::choices::thread_mode(shared, &fresh, settings.permission_mode);
     // What the thread has, for the runs Neko starts by itself in it: Settings' Full access counts, and so does the thread's own.

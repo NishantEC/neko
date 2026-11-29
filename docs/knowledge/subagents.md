@@ -95,7 +95,7 @@ once).
 
 ## Where a kitten works
 
-`start_subagent` may name an `access` (`ask`, `follow`, `full`): never more than the thread has, else the answer begins `escalation_denied:`, the thread gets a quiet warning in plain words and no kitten is made (`composer.md`, "The chips"). (Protocol 31.)
+`start_subagent` may name an `access` (`ask`, `follow`, `full`): never more than the thread has, else the answer begins `escalation_denied:`, the thread gets a quiet warning in plain words and no kitten is made (`composer.md`, "The chips"). (Protocol 30.)
 
 A kitten **shares** its parent's folder (`placement: shared`: to look) or has **a copy of its own** (`placement: own_copy`: for anything that writes). With no placement the default is `own_copy` in a git project (a repository with a commit) and `shared` anywhere else. (Roast fix batch 8; protocol 29.)
 

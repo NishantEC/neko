@@ -1,4 +1,4 @@
-//! A thread's own model, effort and access (docs/knowledge/composer.md, "The chips"; protocol 31), in the real daemon with the fake CLI as
+//! A thread's own model, effort and access (docs/knowledge/composer.md, "The chips"; protocol 30), in the real daemon with the fake CLI as
 //! `claude`: a choice reaches the thread's next run as `--model`, `--effort` and the permission route and sticks to the thread; a new
 //! thread starts from Settings; `/plan <message>` runs one message in plan mode; and a kitten or a clowder thread never gets more access
 //! than the thread or cat that started it (`escalation_denied`). Every wait has a deadline.
@@ -211,7 +211,12 @@ fn a_kitten_or_a_clowder_thread_never_has_more_access_than_who_started_it() {
 
     // A thread in a cat's clowder never has more than its cat, Settings' mode when the cat names none.
     let Reply::Cat { .. } = c.request(Request::SetCatAccess { cat: "cat_miso".into(), access: Some(PermissionMode::Ask) }).unwrap() else { panic!("set_cat_access") };
+    let before = r.starts().len();
     let Reply::Task { task: crew } = c.request(Request::CreateTask { crew: Some("cat_miso".into()), words: "Crew work [fake:plain]".into(), workspace: None, in_folder: false, from_branch: None }).unwrap() else { panic!("crew thread") };
+    // What the chip says is what the run gets: Settings follow Claude Code's rules, the cat has Ask, so the crew thread's run asks.
+    until("the crew thread's run to start", || r.starts().len() > before);
+    let run_args = r.starts().remove(before);
+    assert!(flag(&run_args, "--permission-mode") == Some("default") && run_args.iter().any(|x| x == "--settings"), "the clowder thread runs as its cat does: {run_args:?}");
     assert!(matches!(set(&mut c, &crew.id, None, None, Some(PermissionMode::Full)), Reply::Error { code: ErrorCode::EscalationDenied, .. }));
     assert!(matches!(set(&mut c, &crew.id, Some("haiku"), Some(Effort::Low), Some(PermissionMode::Ask)), Reply::Task { .. }));
     // The person's own thread has no limit.

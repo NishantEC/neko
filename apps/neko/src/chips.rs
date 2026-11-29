@@ -1,4 +1,4 @@
-//! The composer's three chips (docs/knowledge/composer.md, "The chips"; protocol 31): Model, Effort and Access for the thread in view.
+//! The composer's three chips (docs/knowledge/composer.md, "The chips"; protocol 30): Model, Effort and Access for the thread in view.
 //!
 //! Each is quiet text with a small chevron, flat, no outline until it is open; each opens a small menu. ⌘⇧M, ⌘⇧E and ⌘⇧A open them.
 //! A choice sticks to its thread and reaches its next run; a thread with no choice has Settings' access and the CLI's own model and
@@ -185,7 +185,7 @@ pub fn chips(s: &App, t: &Theme, layer: &mut Vec<El>) -> Option<El> {
     let help = "The model for this thread's next message (⌘⇧M)".to_owned();
     let face_m = face(t, "chip-model", "Model", &model_shown, model_chosen, help, open == Some(Chip::Model));
     let current = task.choices.model.clone();
-    let mut rows = vec![row_of("chip-model-default", "Default", current.is_none(), std::rc::Rc::new(|s: &mut App| s.choose(|c| c.model = None))).description("The one Claude Code is set to")];
+    let mut rows = vec![row_of("chip-model-default", "Default", current.is_none(), std::rc::Rc::new(|s: &mut App| s.choose(|c| c.model = None))).description("Claude Code's choice")];
     for (id, words) in MODELS {
         let pick = (*id).to_owned();
         rows.push(row_of(&format!("chip-model-{id}"), words, current.as_deref() == Some(*id), std::rc::Rc::new(move |s: &mut App| s.choose(|c| c.model = Some(pick.clone())))));
@@ -198,7 +198,7 @@ pub fn chips(s: &App, t: &Theme, layer: &mut Vec<El>) -> Option<El> {
         let help = "How hard the agent thinks on this thread's next message (⌘⇧E)".to_owned();
         let face_e = face(t, "chip-effort", "Effort", shown, task.choices.effort.is_some(), help, open == Some(Chip::Effort));
         let current = task.choices.effort;
-        let mut rows = vec![row_of("chip-effort-default", "Default", current.is_none(), std::rc::Rc::new(|s: &mut App| s.choose(|c| c.effort = None))).description("What Claude Code chooses")];
+        let mut rows = vec![row_of("chip-effort-default", "Default", current.is_none(), std::rc::Rc::new(|s: &mut App| s.choose(|c| c.effort = None))).description("Claude Code's choice")];
         for e in [Effort::Low, Effort::Medium, Effort::High] {
             rows.push(row_of(&format!("chip-effort-{}", e.flag()), effort_words(e), current == Some(e), std::rc::Rc::new(move |s: &mut App| s.choose(|c| c.effort = Some(e)))));
         }
@@ -211,7 +211,13 @@ pub fn chips(s: &App, t: &Theme, layer: &mut Vec<El>) -> Option<El> {
     let limit = s.access_limit(task);
     let help = format!("What the agent may do without asking, on this thread ({}) (⌘⇧A)", access_words(mode));
     let face_a = face(t, "chip-access", "Access", access_short(mode), chosen, help, open == Some(Chip::Access));
-    let mut rows = vec![row_of("chip-access-as-settings", "As in Settings", !chosen, std::rc::Rc::new(|s: &mut App| s.choose(|c| c.access = None))).description(access_words(settings))];
+    // "As in Settings" says what then applies: Settings' mode, or, when the thread's cat has less, the cat's (the chip, the tick and
+    // the run's real mode agree).
+    let applies = match &limit {
+        Some((cap, who)) if cap.rank() < settings.rank() => format!("{} ({who}\u{2019}s limit)", access_words(*cap)),
+        _ => access_words(settings).to_owned(),
+    };
+    let mut rows = vec![row_of("chip-access-as-settings", "As in Settings", !chosen, std::rc::Rc::new(|s: &mut App| s.choose(|c| c.access = None))).description(applies)];
     for m in [PermissionMode::Ask, PermissionMode::Follow, PermissionMode::Full] {
         let wider = limit.as_ref().filter(|(cap, _)| m.rank() > cap.rank());
         let mut r = row_of(&format!("chip-access-{}", access_key(m)), access_words(m), chosen && task.choices.access == Some(m), std::rc::Rc::new(move |s: &mut App| s.choose(|c| c.access = Some(m))));
@@ -220,7 +226,7 @@ pub fn chips(s: &App, t: &Theme, layer: &mut Vec<El>) -> Option<El> {
         }
         rows.push(r);
     }
-    group = group.child(menu(t, layer, "chip-access-menu", "Access", face_a, open == Some(Chip::Access), 340.0, rows));
+    group = group.child(menu(t, layer, "chip-access-menu", "Access", face_a, open == Some(Chip::Access), 380.0, rows));
     Some(group)
 }
 

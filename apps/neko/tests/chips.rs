@@ -67,3 +67,22 @@ fn a_thread_in_a_cats_clowder_cannot_be_given_more_access_than_its_cat() {
     assert!(faint.iter().any(|l| l.contains("Full access")) && faint.iter().any(|l| l.contains("Follow Claude Code")), "{rows:?}");
     assert!(rows.iter().any(|r| !r.1 && r.0.contains("Ask before risky steps")), "{rows:?}");
 }
+
+fn texts(rt: &Runtime<App>) -> Vec<String> {
+    rt.elements().into_iter().filter_map(|e| e.text).collect()
+}
+
+#[test]
+fn the_access_chip_the_ticked_row_and_what_as_in_settings_says_agree_capped_and_uncapped() {
+    // Uncapped: Settings' mode applies to a thread that chose none.
+    let mut rt = runtime((1200.0, 800.0), false, scene("composer-idle"));
+    assert_eq!(label_of(&rt, "chip-access"), "Access: Claude Code's rules");
+    click(&mut rt, "chip-access");
+    settle(&mut rt);
+    assert!(texts(&rt).iter().any(|t| t == "Follow Claude Code's own rules"), "As in Settings says what applies: {:?}", texts(&rt));
+    // Capped: the cat has less than Settings, so the chip, the row and the run all say the cat's mode, and name the limit.
+    let rt = runtime((1200.0, 800.0), false, scene("chips-access-capped"));
+    assert_eq!(label_of(&rt, "chip-access"), "Access: Ask before risky steps");
+    let said = texts(&rt);
+    assert!(said.iter().any(|t| t.starts_with("Ask before risky steps (") && t.ends_with("limit)")), "As in Settings says the cat's limit: {said:?}");
+}

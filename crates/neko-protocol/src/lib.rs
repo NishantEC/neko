@@ -78,16 +78,15 @@ pub use waits::{EventKind, Wait, WaitKind};
 /// `proposal` in Needs you, applied or discarded with `apply_cattain_proposal` and `discard_cattain_proposal`).
 /// 28: every send has a fate (`follow_up` replies `sent`: started, with the run's id, queued or steered); a steer the agent did not
 /// read before its run ended comes back as `unread`; a thread made by an agent may open on its brief (`brief` part, `start_brief`).
-/// 29 (roast fix batch 8; batch 6 takes 30): a run that committed on the thread's own `neko/*` branch can be undone (`undo_run` with
+/// 29 (roast fix batch 8; S15a takes 30, batch 6 takes 31): a run that committed on the thread's own `neko/*` branch can be undone (`undo_run` with
 /// `confirmed`: the branch moves back to the run's start, `redo_run` moves it forward again) and on any other branch reverted
 /// (`revert_run`, new commits); `RunUndo.commits`, `Offer.commits` and `Offer.branch`, `Action::Revert`, `UndoState::Reverted`; a
 /// kitten's copy is merged by Neko (`merge_kittens`, the part `kitten_merge`, the need `merge_conflict`); a thread's branch lands in its
 /// base (`get_land`, `land` with `merge` or `squash`, reply `land`).
-/// 30 (batch 6, in parallel): reserved for the words batch.
-/// 31 (S15a): a thread has its own model, effort and access (`Task.choices`, set with `set_choices`; none: Settings' mode and the CLI's
+/// 30 (S15a; batch 6, in parallel, takes 31): a thread has its own model, effort and access (`Task.choices`, set with `set_choices`; none: Settings' mode and the CLI's
 /// own model and effort); `escalation_denied` refuses an access wider than the thread or cat that started a kitten or a clowder
 /// thread; `start_subagent` may name an `access`.
-pub const PROTOCOL_VERSION: u32 = 31;
+pub const PROTOCOL_VERSION: u32 = 30;
 
 /// The WebSocket path, versioned with the contract.
 pub const WS_PATH: &str = "/v1/ws";

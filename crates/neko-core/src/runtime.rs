@@ -24,7 +24,7 @@ pub struct Detection {
     /// None when the CLI cannot say without spending anything.
     pub signed_in: Option<bool>,
     pub login: Option<Login>,
-    /// Its `--help` lists `--effort` (protocol 31): a thread's Effort chip is shown only then.
+    /// Its `--help` lists `--effort` (protocol 30): a thread's Effort chip is shown only then.
     pub effort: bool,
 }
 
@@ -95,7 +95,7 @@ pub struct StartSpec {
     pub add_dirs: Vec<PathBuf>,
     /// Tools the CLI is not given at all (`--disallowedTools`): a kitten in its thread's own folder cannot edit.
     pub disallowed: Vec<String>,
-    /// How hard the agent thinks (`--effort`), when the thread chose. None: the CLI's own (protocol 31).
+    /// How hard the agent thinks (`--effort`), when the thread chose. None: the CLI's own (protocol 30).
     pub effort: Option<String>,
     /// This one message runs in plan mode (`/plan`): `--permission-mode plan` in place of the thread's mode, for this run only.
     pub plan: bool,

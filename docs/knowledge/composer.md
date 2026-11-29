@@ -1,6 +1,6 @@
 # The composer while the agent works (2026-11-27)
 
-Words typed while a run goes can reach the agent three ways, and what has not yet gone waits above the composer. Protocol 16, store 12; the chips under the box, protocol 31;
+Words typed while a run goes can reach the agent three ways, and what has not yet gone waits above the composer. Protocol 16, store 12; the chips under the box, protocol 30;
 every send's fate and unread steers, protocol 28.
 The app's side is `apps/neko/src/composer.rs`; the daemon's is `crates/neko-daemon/src/queue.rs` and `crates/neko-core/src/queue.rs`.
 The scenarios are `steer`, `queue` and `interrupt` (`qa.md`).
@@ -150,7 +150,7 @@ kitten's task: a kitten at rest (it asked, or it ended) starts again with the wo
 works has them steered in, queued for its next turn or sent as an interrupt, exactly as the person's words reach a thread. The
 person still cannot write to a kitten (`follow_up` on one is refused): what they want changed goes to the thread.
 
-## The chips: model, effort and access (S15a, protocol 31, store 24)
+## The chips: model, effort and access (S15a, protocol 30, store 23)
 
 Under the box, left of Send, three quiet chips for the thread: **Model** ("Default model", Opus, Sonnet, Haiku), **Effort** ("Default
 effort", Low, Medium, High) and **Access** (the three modes of `permissions.md`, in their words: "Ask before risky steps", "Follow
