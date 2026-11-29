@@ -201,7 +201,7 @@ API in the daemon stands in for Telegram (`channels.md`); a `run` step reaches i
 the bot made is in `data/telegram-fake.log`. `telegram-off-by-default`: the card is Off, nothing started and no token kept; the switch asks
 for a token. `telegram-pair`: a typed token, the code, the token in the secrets file and in no file of the data folder, the code from a
 chat pairs it. `telegram-allow-from-chat`: a request reaches the chat with Allow once and Deny, and the press there clears it in the app's
-Needs you and edits the chat's message. `telegram-stranger-dropped`: another chat is counted and never answered. `real-telegram` (cli
+Needs you and edits the chat's message. `telegram-stranger-dropped`: another chat is counted and never answered. `telegram-outbox-draft`: with a sending plugin approved, a draft card reaches the chat only as "Open Neko to answer this", with no button and none of its words or address; a press and a reply do nothing, nothing is sent and the draft still waits in the app. `real-telegram` (cli
 `manual`) is the owner's written check with a phone and a real bot; no script runs it.
 
 ## The kitten scenarios
@@ -639,6 +639,7 @@ Generated from `apps/neko/qa/*.json` (the docs lint, `crates/neko-core/tests/doc
 | `subagents-wake` | A thread starts two subagents, rests, and one wake reads both reports | fake CLI |
 | `telegram-allow-from-chat` | A request answered with a button in the paired chat is the same record as in the app | fake CLI |
 | `telegram-off-by-default` | Telegram is off until switched on, and asks for a token | fake CLI |
+| `telegram-outbox-draft` | An Outbox draft reaches the chat only as Open Neko to answer this, never answerable there | fake CLI |
 | `telegram-pair` | A token goes to the Keychain only; one code pairs one chat | fake CLI |
 | `telegram-stranger-dropped` | Any other chat is dropped, counted and never answered | fake CLI |
 | `tidy` | Finished threads leave nothing behind | fake CLI |

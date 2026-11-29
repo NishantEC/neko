@@ -1,0 +1,51 @@
+{
+  "name": "telegram-outbox-draft",
+  "title": "An Outbox draft reaches the chat only as 'Open Neko to answer this': no button, and what it would send stays in the window",
+  "about": "Telegram is on and paired (the fake Bot API stands in for it) and a plugin whose tool sends is approved. A thread's agent calls send_message: the draft card waits in the app. The chat gets a message that says Open Neko to answer this, with no button and without the words or the address the draft holds. A made-up button press and a reply to that message do nothing: nothing is sent, and the draft still waits in the app.",
+  "cli": ["fake"],
+  "size": [1300, 860],
+  "window": false,
+  "setup": {
+    "daemon_env": {
+      "NEKO_TELEGRAM_FAKE": "1",
+      "NEKO_TELEGRAM_POLL_SECS": "1",
+      "NEKO_TELEGRAM_CODE": "K7QM-4TWE",
+      "NEKO_FAKE_RECORD": "$work/fake-record.jsonl",
+      "NEKO_SECRETS_FILE": "$work/secrets-test.json"
+    },
+    "files": {
+      "outbox-plugin": {
+        "files": {
+          "neko-plugin.json": "{\"neko_plugin\": 2, \"name\": \"acme-outbox\", \"version\": \"0.1.0\", \"description\": \"Sends messages, for tests.\", \"limitations\": \"A test fixture.\", \"api\": \"^1\", \"tier\": \"mcp\", \"contributes\": {\"mcp\": {\"command\": \"$fake_mcp\", \"args\": [\"--name\", \"acme-outbox\", \"--tools\", \"send_message,search\", \"--record\", \"$work/sent.jsonl\"]}}, \"grants\": {\"exec\": [\"neko-fake-mcp\"], \"effects\": {\"read\": \"on\", \"draft\": \"on\", \"send\": \"outbox\"}, \"send_tools\": [\"send_message\"]}, \"budget\": {\"usd_per_month\": 0}}"
+        }
+      }
+    }
+  },
+  "steps": [
+    { "do": "daemon", "request": { "type": "set_channel_on", "channel": "telegram", "on": true }, "expect": "Telegram is on" },
+    { "do": "daemon", "request": { "type": "set_channel_token", "channel": "telegram", "token": "123456:ABC-placeholder-token" }, "expect": "The fake Telegram accepts the token" },
+    { "do": "run", "cmd": "curl -s -G \"$(cat data/telegram-fake.addr)/_fake/say\" --data-urlencode chat=1001 --data-urlencode name=Asha --data-urlencode text=K7QM-4TWE > /dev/null" },
+    { "do": "wait", "until": { "sh": { "run": "grep -c 'Paired\\.' data/telegram-fake.log || true", "is": "1" } }, "within": 20, "expect": "The chat is paired" },
+    { "do": "key", "key": "cmd+," },
+    { "do": "wait", "until": { "see": { "key": "settings-page-plugins" } }, "expect": "Settings opens" },
+    { "do": "click", "on": { "key": "settings-page-plugins" } },
+    { "do": "wait", "until": { "see": { "key": "plugins-add-folder" } }, "expect": "Settings > Plugins offers Add plugin folder" },
+    { "do": "add-plugin-folder", "path": "$files/outbox-plugin" },
+    { "do": "wait", "until": { "see": { "text": "Waiting for your approval" } }, "within": 15, "expect": "The sending plugin is added and waits" },
+    { "do": "key", "key": "cmd+2" },
+    { "do": "wait", "until": { "see": { "key": "need-plugin:*-approve" } }, "within": 15, "expect": "It waits in Needs you" },
+    { "do": "click", "on": { "key": "need-plugin:*-approve" } },
+    { "do": "wait", "until": { "gone": { "key": "need-plugin:*-approve" } }, "expect": "Approved" },
+    { "do": "daemon", "request": { "type": "create_task", "words": "Tell Asha [fake:mcp]\nmcp acme-outbox send_message {\"to\":\"asha@example.com\",\"text\":\"Hello Asha\"}" }, "save_as": "t" },
+    { "do": "wait", "until": { "see": { "key": "need-perm:*-send" } }, "within": 30, "expect": "The draft card waits in the app" },
+    { "do": "wait", "until": { "sh": { "run": "grep 'Open Neko to answer this' data/telegram-fake.log | grep -c 'wants to send\\|send_message\\|Tell Asha'", "is": "1" } }, "within": 25, "expect": "The chat is told, once, to open Neko to answer it" },
+    { "do": "assert", "that": { "sh": { "run": "grep 'Tell Asha' data/telegram-fake.log | grep -c 'callback_data'", "is": "0" } }, "expect": "That message has no button" },
+    { "do": "assert", "that": { "sh": { "run": "grep -c 'Hello Asha\\|asha@example.com' data/telegram-fake.log || true", "is": "0" } }, "expect": "What the draft would send never left the window" },
+    { "do": "run", "cmd": "curl -s -G \"$(cat data/telegram-fake.addr)/_fake/press\" --data-urlencode chat=1001 --data-urlencode message=last --data-urlencode data=a > /dev/null; curl -s -G \"$(cat data/telegram-fake.addr)/_fake/say\" --data-urlencode chat=1001 --data-urlencode name=Asha --data-urlencode text=yes --data-urlencode reply_to=$(grep 'Tell Asha' data/telegram-fake.log | head -1 | sed 's/.*\"message_id\":\\([0-9]*\\).*/\\1/') > /dev/null" },
+    { "do": "wait", "until": { "sh": { "run": "grep 'answerCallbackQuery' data/telegram-fake.log | grep -c 'Open Neko to answer this'", "is": "1" } }, "within": 20, "expect": "The press got a toast saying to open Neko" },
+    { "do": "wait", "until": { "sh": { "run": "grep -c '\"text\":\"Open Neko to answer this\\.\"' data/telegram-fake.log", "is": "2" } }, "within": 20, "expect": "The reply was refused in words (with the toast, two such lines) and not sent into the thread" },
+    { "do": "assert", "that": { "sh": { "run": "cat sent.jsonl 2>/dev/null | wc -l | tr -d ' '", "is": "0" } }, "expect": "Nothing was sent" },
+    { "do": "assert", "that": { "see": { "key": "need-perm:*-send" } }, "expect": "The draft still waits in the app" },
+    { "do": "snap", "name": "waiting", "expect": "The draft card, waiting in the window where only Send can send it" }
+  ]
+}

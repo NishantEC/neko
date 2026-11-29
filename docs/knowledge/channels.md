@@ -21,9 +21,9 @@ Turning the switch off stops everything but keeps the token and the pairing.
   the rest are one line, "N more things need you. Open Neko to see them."
 - A permission request that is not destructive: Allow once and Deny. A plan: Approve and Keep planning (a reply is the note). One
   question with up to eight options: a button each (a reply is the answer). A run's question: its options as buttons, or a reply.
-- **Never from a chat**: a destructive request ("This one deletes or overwrites. Open Neko to answer this."), a plugin's approval, a
-  cat's proposal, a failure, the account, kittens to start, several questions or a multi-select, and anything new (an Outbox draft
-  falls here by default). Such a message says "Open Neko to answer this." and has no button. A press that means nothing for its item,
+- **Never from a chat**: a destructive request ("This one deletes or overwrites. Open Neko to answer this."), an Outbox draft (the chat is told it waits, never what it would send), a plugin's approval, a
+  cat's proposal, a failure, the account, kittens to start, several questions or a multi-select, and anything new
+  falls here by default. Such a message says "Open Neko to answer this." and has no button. A press that means nothing for its item,
   even a made-up one, is refused. "Always allow" is never offered.
 - The morning **Briefing** as one message ("Good morning. 2 finished, 1 needs you." with up to five lines of each), once a day at the
   Briefing's morning time and only when there is news. It has its own cursor: the app's notification waits for a screen, this one is
@@ -73,11 +73,11 @@ Never the real Telegram. `neko_plugin_telegram::fake` is a Bot API on 127.0.0.1 
 4096 characters) and `/_fake/say`, `/_fake/press`, `/_fake/sent` for a rig step to reach with curl. Debug daemons only:
 `NEKO_TELEGRAM_FAKE` (start it in the daemon; its address is `<data>/telegram-fake.addr`, every call in `telegram-fake.log`),
 `NEKO_TELEGRAM_API`, `NEKO_TELEGRAM_POLL_SECS`, `NEKO_TELEGRAM_CODE`, `NEKO_TELEGRAM_MORNING_NOW`. Rig: `telegram-off-by-default`,
-`telegram-pair`, `telegram-allow-from-chat`, `telegram-stranger-dropped`. `real-telegram` (cli `manual`) is a written owner check,
+`telegram-pair`, `telegram-allow-from-chat`, `telegram-stranger-dropped`, `telegram-outbox-draft`. `real-telegram` (cli `manual`) is a written owner check,
 not run.
 
 ## Not here yet
 
-Outbox drafts and anything that sends, pays or deletes for the person; Always allow; photos and files; more than one chat; groups;
+Answering Outbox drafts (anything that sends, pays or deletes for the person) from the chat; Always allow; photos and files; more than one chat; groups;
 a second channel (the protocol's `channel` field is the name, so Slack or Discord reuse the requests); starting a new thread from the
 chat.

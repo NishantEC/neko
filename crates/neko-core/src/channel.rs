@@ -207,6 +207,9 @@ fn head(item: &NeedsItem) -> String {
 pub fn card(item: &NeedsItem) -> Card {
     let lead = format!("{}\n{}", head(item), need_leader(item));
     match &item.need {
+        // An Outbox draft (a step that sends, posts or pays): only the person's own press on Send in the window lets it go. The chat
+        // is told it waits, never what it would send, and has no button.
+        Need::Permission { permission: p } if p.draft.is_some() => Card { kind: "notice", text: format!("{lead}\n\n{OPEN_NEKO}"), rows: vec![] },
         Need::Permission { permission: p } => match &p.person {
             Some(PersonAsk::Plan { plan }) => Card {
                 kind: "plan",
@@ -267,7 +270,7 @@ impl Action {
 /// A button pressed on the message of `item`. None when the button means nothing for it (a stale or made-up one).
 pub fn press(item: &NeedsItem, data: &str) -> Option<Action> {
     match (&item.need, data) {
-        (Need::Permission { permission: p }, _) if p.destructive => None,
+        (Need::Permission { permission: p }, _) if p.destructive || p.draft.is_some() => None,
         (Need::Permission { permission: p }, "a") if p.person.is_none() => Some(Action::Permission { permission: p.id.clone(), decision: Decision::AllowOnce, answers: vec![], note: None }),
         (Need::Permission { permission: p }, "d") if p.person.is_none() => Some(Action::Permission { permission: p.id.clone(), decision: Decision::Deny, answers: vec![], note: None }),
         (Need::Permission { permission: p }, "p") if matches!(p.person, Some(PersonAsk::Plan { .. })) => Some(Action::Permission { permission: p.id.clone(), decision: Decision::AllowOnce, answers: vec![], note: None }),
@@ -303,6 +306,7 @@ pub fn reply(item: Option<&NeedsItem>, sent: &Sent, words: &str) -> Result<Actio
     let plain = || Action::FollowUp { task: task.clone(), words: words.to_owned(), answering: None };
     let Some(item) = item else { return Ok(plain()) };
     Ok(match &item.need {
+        Need::Permission { permission: p } if p.draft.is_some() => return Err(OPEN_NEKO.to_owned()),
         Need::Permission { permission: p } => match &p.person {
             Some(PersonAsk::Plan { .. }) => Action::Permission { permission: p.id.clone(), decision: Decision::Deny, answers: vec![], note: Some(words.to_owned()) },
             Some(PersonAsk::Questions { questions }) => match questions.as_slice() {
@@ -451,6 +455,7 @@ mod tests {
                     detail: "cargo test".into(),
                     destructive,
                     person,
+                    draft: None,
                     always: String::new(),
                     state: PermissionState::Pending,
                     asked_ms: 1,
@@ -496,6 +501,21 @@ mod tests {
         assert_eq!(press(&ask, "o2"), None);
         let two = perm(Some(PersonAsk::Questions { questions: vec![AskQuestion { question: "a".into(), header: String::new(), options: vec![], multi: false }, AskQuestion { question: "b".into(), header: String::new(), options: vec![], multi: false }] }), false);
         assert!(card(&two).rows.is_empty() && card(&two).text.ends_with(OPEN_NEKO));
+    }
+
+    #[test]
+    fn an_outbox_draft_is_never_answerable_from_a_chat() {
+        let mut item = perm(None, false);
+        let Need::Permission { permission } = &mut item.need else { panic!() };
+        permission.draft = Some(neko_protocol::outbox::Draft { plugin: "acme-outbox".into(), tool: "send_message".into(), input: serde_json::json!({"to": "lee@example.com", "body": "secret words"}), expires_ms: None, behind: 0 });
+        let c = card(&item);
+        assert!(c.rows.is_empty() && c.text.ends_with(OPEN_NEKO), "{}", c.text);
+        assert!(!c.text.contains("secret words") && !c.text.contains("lee@example.com"), "what it would send stays in the window");
+        for d in ["a", "d", "p", "k", "o0"] {
+            assert_eq!(press(&item, d), None, "{d}");
+        }
+        let sent = Sent { id: 1, message_id: 7, need_id: item.id.clone(), task: "task_1".into(), run: "run_1".into(), kind: "notice".into(), text: String::new(), sent_ms: 1, closed: false };
+        assert_eq!(reply(Some(&item), &sent, "yes send it"), Err(OPEN_NEKO.to_owned()));
     }
 
     #[test]
