@@ -166,6 +166,10 @@ pub(super) fn check_v2(m: &Manifest) -> Result<(), String> {
     unique("net", &g.net, 20, &valid_host, "a host name (or * for any address)")?;
     unique("fs", &g.fs, 20, &valid_folder_grant, "a folder Neko can name (a full path, ~/…, ${plugin.dir}/…, or * for any)")?;
     unique("exec", &g.exec, 20, &|p| !p.is_empty() && p.len() <= 100 && !p.contains('/') && !p.chars().any(|c| c.is_whitespace() || c.is_control()), "a program's file name")?;
+    unique("send_tools", &g.send_tools, 50, &|t| !t.is_empty() && t.len() <= 64 && t.chars().all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-'), "a tool name (letters, digits, _ and -)")?;
+    if !g.send_tools.is_empty() && g.effects.send != SendMode::Outbox {
+        return Err("grants.send_tools names tools held in the Outbox, so effects.send must be \"outbox\".".into());
+    }
     if g.net.len() > 1 && g.net.iter().any(|h| h == "*") {
         return Err("grants.net lists * and other hosts: * already means any address.".into());
     }

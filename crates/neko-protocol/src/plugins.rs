@@ -214,6 +214,11 @@ pub struct Grants {
     pub runs_start: bool,
     #[serde(default, skip_serializing_if = "effects_default")]
     pub effects: Effects,
+    /// The tools that send, post, message or pay, by name, when `effects.send` is `outbox`. Each of them becomes a draft card in the
+    /// Outbox (docs/knowledge/outbox.md). Left out, every tool of the plugin is held as a send: a plugin that does not say which of
+    /// its tools send is held for all of them, never for none.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub send_tools: Vec<String>,
 }
 
 fn effects_default(e: &Effects) -> bool {

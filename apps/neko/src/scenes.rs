@@ -270,6 +270,10 @@ pub const SCENES: &[Scene] = &[
     ("needs-you-stopped", |s| { asks::needs_you_stopped(s); finish(s) }),
     ("needs-you-drafts", |s| { asks::needs_you_drafts(s); finish(s) }),
     ("needs-you-account", |s| { asks::needs_you_account(s); finish(s) }),
+    ("task-outbox-draft", |s| { outbox::task_outbox_draft(s); finish(s) }),
+    ("task-outbox-edit", |s| { outbox::task_outbox_edit(s); finish(s) }),
+    ("needs-you-outbox", |s| { outbox::needs_you_outbox(s); finish(s) }),
+    ("needs-you-sent", |s| { outbox::needs_you_sent(s); finish(s) }),
     ("question-answered", |s| { subagents::question_answered(s, false); finish(s) }),
     ("question-answered-open", |s| { subagents::question_answered(s, true); finish(s) }),
     ("question-to-person", |s| { subagents::question_to_person(s); finish(s) }),
@@ -300,6 +304,7 @@ mod cattains;
 mod composer;
 mod crew;
 mod make_cattain;
+mod outbox;
 mod plugins;
 mod search;
 mod status;
@@ -581,7 +586,7 @@ fn permission_item(s: &App, task: &Task, title: &str, detail: &str, destructive:
         always: always_words(detail, destructive),
         state: PermissionState::Pending,
         asked_ms: ago(s, minutes),
-        answered_ms: None, person: None,
+        answered_ms: None, person: None, draft: None,
     };
     NeedsItem { id: format!("perm:{}", p.id.0), task: task.id.clone(), workspace: task.workspace.clone(), title: task.title.clone(), cat: task.cat.clone().unwrap_or_default(), cat_name: cat_name(s, &task.cat), since_ms: p.asked_ms, need: Need::Permission { permission: p }, subagent: None }
 }
@@ -1044,7 +1049,7 @@ impl Script {
         let id = PermissionId(format!("perm_{}_{}", self.run.0, self.seq + 1));
         self.perms.insert(
             id.clone(),
-            Permission { id: id.clone(), task: self.task.clone(), run: self.run.clone(), tool: "Bash".into(), title: title.into(), why: why.into(), detail: detail.into(), destructive, always: always_words(detail, destructive), state, asked_ms: self.at, answered_ms: None, person: None },
+            Permission { id: id.clone(), task: self.task.clone(), run: self.run.clone(), tool: "Bash".into(), title: title.into(), why: why.into(), detail: detail.into(), destructive, always: always_words(detail, destructive), state, asked_ms: self.at, answered_ms: None, person: None, draft: None },
         );
         self.part(PartBody::Permission { permission: id }, 6, true)
     }

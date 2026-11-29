@@ -143,6 +143,7 @@ fn permission_of(row: &rusqlite::Row<'_>) -> rusqlite::Result<Permission> {
         answered_ms: row.get(10)?,
         always: crate::policy::rule_words(&row.get::<_, Option<String>>(11)?.unwrap_or_default()),
         person: row.get::<_, Option<String>>(12)?.and_then(|j| serde_json::from_str(&j).ok()),
+        draft: row.get::<_, Option<String>>(13)?.and_then(|j| serde_json::from_str(&j).ok()),
     })
 }
 
@@ -354,8 +355,8 @@ impl Store {
     pub fn insert_permission(&mut self, p: &Permission, rule: &str, now_ms: i64) -> Result<u64, StoreError> {
         let tx = self.conn.transaction()?;
         tx.execute(
-            &format!("INSERT INTO permissions ({PERMISSION_COLUMNS}, rule, person) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13)"),
-            params![p.id.0, p.task.0, p.run.0, p.tool, p.title, p.why, p.detail, p.destructive as i64, status_name(p.state), p.asked_ms, p.answered_ms, rule, p.person.as_ref().and_then(|a| serde_json::to_string(a).ok())],
+            &format!("INSERT INTO permissions ({PERMISSION_COLUMNS}, rule, person, draft) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14)"),
+            params![p.id.0, p.task.0, p.run.0, p.tool, p.title, p.why, p.detail, p.destructive as i64, status_name(p.state), p.asked_ms, p.answered_ms, rule, p.person.as_ref().and_then(|a| serde_json::to_string(a).ok()), p.draft.as_ref().and_then(|d| serde_json::to_string(d).ok())],
         )?;
         let seq = log(&tx, now_ms, &p.id.0, "permission_asked", serde_json::json!({ "task": p.task.0, "tool": p.tool }))?;
         tx.commit()?;
@@ -374,27 +375,60 @@ impl Store {
         Ok(self.get_permission(id)?.map(|p| (p, seq)))
     }
 
+    /// Writes one row of the sent ledger (docs/knowledge/outbox.md). Returns the log's sequence number.
+    pub fn insert_sent(&mut self, e: &neko_protocol::outbox::SentEntry, permission: &PermissionId) -> Result<u64, StoreError> {
+        let tx = self.conn.transaction()?;
+        tx.execute(
+            "INSERT INTO sent (id, at_ms, task_id, title, cat_name, plugin, tool, what, input, edited, original, permission_id) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12)",
+            params![e.id, e.at_ms, e.task.0, e.title, e.cat_name, e.plugin, e.tool, e.what, e.input.to_string(), e.edited as i64, e.original.as_ref().map(ToString::to_string), permission.0],
+        )?;
+        let seq = log(&tx, e.at_ms, &e.id, "sent", serde_json::json!({ "task": e.task.0, "plugin": e.plugin, "tool": e.tool, "edited": e.edited }))?;
+        tx.commit()?;
+        Ok(seq)
+    }
+
+    /// The sent ledger, newest first.
+    pub fn ledger(&self, limit: usize) -> Result<Vec<neko_protocol::outbox::SentEntry>, StoreError> {
+        let mut st = self.conn.prepare_cached("SELECT id, at_ms, task_id, title, cat_name, plugin, tool, what, input, edited, original FROM sent ORDER BY at_ms DESC, id DESC LIMIT ?1")?;
+        let rows = st.query_map([limit as i64], |r| {
+            Ok(neko_protocol::outbox::SentEntry {
+                id: r.get(0)?,
+                at_ms: r.get(1)?,
+                task: TaskId(r.get(2)?),
+                title: r.get(3)?,
+                cat_name: r.get(4)?,
+                plugin: r.get(5)?,
+                tool: r.get(6)?,
+                what: r.get(7)?,
+                input: serde_json::from_str(&r.get::<_, String>(8)?).unwrap_or(serde_json::Value::Null),
+                edited: r.get::<_, i64>(9)? != 0,
+                original: r.get::<_, Option<String>>(10)?.and_then(|j| serde_json::from_str(&j).ok()),
+            })
+        })?;
+        Ok(rows.collect::<Result<_, _>>()?)
+    }
+
     pub fn get_permission(&self, id: &PermissionId) -> Result<Option<Permission>, StoreError> {
-        let mut st = self.conn.prepare_cached(&format!("SELECT {PERMISSION_COLUMNS}, rule, person FROM permissions WHERE id = ?1"))?;
+        let mut st = self.conn.prepare_cached(&format!("SELECT {PERMISSION_COLUMNS}, rule, person, draft FROM permissions WHERE id = ?1"))?;
         Ok(st.query_row([&id.0], permission_of).optional()?)
     }
 
     pub fn permissions_of(&self, task: &TaskId) -> Result<Vec<Permission>, StoreError> {
-        let mut st = self.conn.prepare_cached(&format!("SELECT {PERMISSION_COLUMNS}, rule, person FROM permissions WHERE task_id = ?1 ORDER BY asked_ms, id"))?;
+        let mut st = self.conn.prepare_cached(&format!("SELECT {PERMISSION_COLUMNS}, rule, person, draft FROM permissions WHERE task_id = ?1 ORDER BY asked_ms, id"))?;
         let rows = st.query_map([&task.0], permission_of)?;
         Ok(rows.collect::<Result<_, _>>()?)
     }
 
     /// The run's requests still waiting.
     pub fn pending_of_run(&self, run: &RunId) -> Result<Vec<Permission>, StoreError> {
-        let mut st = self.conn.prepare_cached(&format!("SELECT {PERMISSION_COLUMNS}, rule, person FROM permissions WHERE run_id = ?1 AND state = 'pending' ORDER BY asked_ms"))?;
+        let mut st = self.conn.prepare_cached(&format!("SELECT {PERMISSION_COLUMNS}, rule, person, draft FROM permissions WHERE run_id = ?1 AND state = 'pending' ORDER BY asked_ms"))?;
         let rows = st.query_map([&run.0], permission_of)?;
         Ok(rows.collect::<Result<_, _>>()?)
     }
 
     /// Every request still waiting, in any task, oldest first ("Needs you").
     pub fn pending_permissions(&self) -> Result<Vec<Permission>, StoreError> {
-        let mut st = self.conn.prepare_cached(&format!("SELECT {PERMISSION_COLUMNS}, rule, person FROM permissions WHERE state = 'pending' ORDER BY asked_ms, id"))?;
+        let mut st = self.conn.prepare_cached(&format!("SELECT {PERMISSION_COLUMNS}, rule, person, draft FROM permissions WHERE state = 'pending' ORDER BY asked_ms, id"))?;
         let rows = st.query_map([], permission_of)?;
         Ok(rows.collect::<Result<_, _>>()?)
     }

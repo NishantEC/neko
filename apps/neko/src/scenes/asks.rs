@@ -57,7 +57,7 @@ fn person_permission(task: &Task, run_id: &str, title: &str, ask: PersonAsk, too
         state: PermissionState::Pending,
         asked_ms: at,
         answered_ms: None,
-        person: Some(ask),
+        person: Some(ask), draft: None,
     }
 }
 

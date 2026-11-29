@@ -26,8 +26,18 @@ use crate::server::{Shared, lock};
 
 /// The hook's decision, as the helper prints it.
 pub fn decision(answer: Answer, why: &str) -> String {
+    decision_with(answer, why, None)
+}
+
+/// The same with `updatedInput`: the call runs with exactly this input, in place of the one the agent made (the Outbox's Send, with
+/// the draft as the person left it; docs/knowledge/outbox.md).
+pub fn decision_with(answer: Answer, why: &str, input: Option<&Value>) -> String {
     let d = if answer == Answer::Allow { "allow" } else { "deny" };
-    json!({"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": d, "permissionDecisionReason": why}}).to_string()
+    let mut out = json!({"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": d, "permissionDecisionReason": why}});
+    if let Some(i) = input.filter(|_| answer == Answer::Allow) {
+        out["hookSpecificOutput"]["updatedInput"] = i.clone();
+    }
+    out.to_string()
 }
 
 /// How long the daemon keeps a hook's request open: a day less a minute (Claude Code waits a day), or `NEKO_HOOK_EXPIRE_MS`.
@@ -72,20 +82,37 @@ fn ask(shared: &Arc<Shared>, stream: &TcpStream, run: &runs::HookRun, body: &[u8
     let tool = v["tool_name"].as_str().unwrap_or("tool").to_owned();
     let input = v["tool_input"].clone();
     let tool_use = v["tool_use_id"].as_str().map(str::to_owned);
-    let workdir = lock(&run.book).workdir().to_owned();
+    let (workdir, held, asking, auto) = {
+        let b = lock(&run.book);
+        let held = neko_core::outbox::split(&tool).filter(|(server, name)| neko_core::outbox::holds(b.outbox(), server, name)).map(|(server, name)| (server.to_owned(), name.to_owned()));
+        (b.workdir().to_owned(), held, b.asks_every_step(), b.auto())
+    };
     let action = neko_core::claude::stream::action(&tool, &input, &workdir);
-    // Claude Code's own bookkeeping is left to Claude Code: no decision.
-    if matches!(action, Action::Internal { .. }) {
+    // A step a plugin declares as sending is a draft card, in every mode (docs/knowledge/outbox.md). It is held before anything else is
+    // asked of the tool, and no earlier answer covers it.
+    // Claude Code's own bookkeeping is left to Claude Code: no decision. So is every other step when the run does not ask about each
+    // (only the Outbox's tools reach the hook then).
+    if held.is_none() && (matches!(action, Action::Internal { .. }) || !asking) {
         return Some(String::new());
     }
     let request = format!("{HOOK}{}", tool_use.clone().unwrap_or_else(|| format!("call-{}", runs::next_hook())));
     let (tx, rx) = mpsc::channel();
     lock(&shared.runs.hooks).insert(request.clone(), tx);
+    let draft = held.is_some();
+    let sized = serde_json::to_string(&input).map_or(0, |t| t.len());
+    if draft && sized > neko_protocol::outbox::MAX_INPUT_BYTES {
+        lock(&shared.runs.hooks).remove(&request);
+        return Some(decision(Answer::Deny, "This draft is too long to show whole, so it was not made. Nothing was sent. Shorten it."));
+    }
     {
         let mut b = lock(&run.book);
         let mut core = lock(&shared.core);
         let now = core.now();
-        match b.on(&mut core, AgentEvent::PermissionAsked { id: request.clone(), tool, action, tool_use }, now) {
+        let event = match held {
+            Some((plugin, name)) => AgentEvent::DraftAsked { id: request.clone(), plugin, tool: name, input: input.clone(), tool_use },
+            None => AgentEvent::PermissionAsked { id: request.clone(), tool, action, tool_use },
+        };
+        match b.on(&mut core, event, now) {
             Ok(outs) => runs::push(shared, &run.task, outs, run.control.as_ref()),
             Err(_) => {
                 lock(&shared.runs.hooks).remove(&request);
@@ -93,7 +120,8 @@ fn ask(shared: &Arc<Shared>, stream: &TcpStream, run: &runs::HookRun, body: &[u8
             }
         }
     }
-    let until = Instant::now() + expiry();
+    // A draft a run Neko started by itself made expires sooner, so nothing stale goes out later.
+    let until = Instant::now() + if draft && auto { expiry().min(Duration::from_millis(neko_core::dev::number("NEKO_OUTBOX_EXPIRE_MS", neko_core::outbox::AUTO_EXPIRE_MS))) } else { expiry() };
     let withdraw = |shared: &Arc<Shared>| {
         lock(&shared.runs.hooks).remove(&request);
         let mut b = lock(&run.book);
@@ -105,9 +133,9 @@ fn ask(shared: &Arc<Shared>, stream: &TcpStream, run: &runs::HookRun, body: &[u8
     };
     loop {
         match rx.recv_timeout(Duration::from_millis(100)) {
-            Ok((answer, why)) => {
+            Ok((answer, why, sent)) => {
                 lock(&shared.runs.hooks).remove(&request);
-                return Some(decision(answer, &why));
+                return Some(decision_with(answer, &why, sent.as_ref()));
             }
             Err(RecvTimeoutError::Disconnected) => return Some(decision(Answer::Deny, RUN_ENDED)),
             Err(RecvTimeoutError::Timeout) => {
@@ -118,7 +146,7 @@ fn ask(shared: &Arc<Shared>, stream: &TcpStream, run: &runs::HookRun, body: &[u8
                 }
                 if Instant::now() >= until {
                     withdraw(shared);
-                    return Some(decision(Answer::Deny, EXPIRED));
+                    return Some(decision(Answer::Deny, if draft { neko_protocol::outbox::EXPIRED } else { EXPIRED }));
                 }
                 if gone(stream) {
                     withdraw(shared);

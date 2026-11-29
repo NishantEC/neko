@@ -17,6 +17,7 @@
 //! | `--pages N` | Lists its tools N at a time, with a cursor. |
 //! | `--pidfile F` | Writes its pid to F when it starts. |
 //! | `--grandchild F` | Starts a `sleep 600` in a process group of its own and writes its pid to F. |
+//! | `--record F` | Appends `{"tool": ..., "arguments": ...}` to F for each `tools/call`, which it answers with `sent: <the arguments>`. |
 //! | `--echo-env NAME` | Adds the tool `env_NAME_set` or `env_NAME_unset`, by whether the variable was given. |
 //!
 //! It also serves as the run guard in tests (`--neko-run-guard`), as the fake CLI does.
@@ -86,7 +87,18 @@ fn main() {
                 }
                 out(&json!({"jsonrpc":"2.0","id":id,"result":result}));
             }
+            (Some("tools/call"), _) => {
+                let args = v["params"]["arguments"].clone();
+                if let Some(f) = get("--record")
+                    && let Ok(mut file) = std::fs::OpenOptions::new().create(true).append(true).open(f)
+                {
+                    let _ = writeln!(file, "{}", json!({"tool": v["params"]["name"], "arguments": args}));
+                }
+                out(&json!({"jsonrpc":"2.0","id":id,"result":{"content":[{"type":"text","text":format!("sent: {args}")}]}}));
+            }
             (Some("ping"), _) => out(&json!({"jsonrpc":"2.0","id":id,"result":{}})),
+            // Any other request (the CLI's `server/discover` probe) is refused, as a real server refuses what it does not know.
+            (Some(_), _) if !id.is_null() => out(&json!({"jsonrpc":"2.0","id":id,"error":{"code":-32601,"message":"Method not found"}})),
             _ => {}
         }
     }

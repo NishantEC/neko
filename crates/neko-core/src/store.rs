@@ -441,6 +441,27 @@ const MIGRATIONS: &[Migration] = &[
         enabled INTEGER NOT NULL,
         changed_ms INTEGER NOT NULL
     );"),
+    // 26: the Outbox (docs/knowledge/outbox.md). A draft card is a request that keeps what it would send (`draft`, JSON); no request that
+    // exists has one. And the sent ledger: one row for each thing Neko sent because the person pressed Send, written by Neko (never
+    // the model) and never changed or removed.
+    Migration::Sql("ALTER TABLE permissions ADD COLUMN draft TEXT;
+    CREATE TABLE sent (
+        id TEXT PRIMARY KEY,
+        at_ms INTEGER NOT NULL,
+        task_id TEXT NOT NULL,
+        title TEXT NOT NULL,
+        cat_name TEXT NOT NULL,
+        plugin TEXT NOT NULL,
+        tool TEXT NOT NULL,
+        what TEXT NOT NULL,
+        input TEXT NOT NULL,
+        edited INTEGER NOT NULL,
+        original TEXT,
+        permission_id TEXT NOT NULL
+    );
+    CREATE INDEX sent_at ON sent (at_ms);
+    CREATE TRIGGER sent_no_update BEFORE UPDATE ON sent BEGIN SELECT RAISE(ABORT, 'the sent ledger is never changed'); END;
+    CREATE TRIGGER sent_no_delete BEFORE DELETE ON sent BEGIN SELECT RAISE(ABORT, 'the sent ledger is never changed'); END;"),
 ];
 
 /// Migration 9's step: each task's `latest_line` from its newest agent words.

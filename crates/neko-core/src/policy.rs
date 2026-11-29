@@ -43,6 +43,9 @@ pub struct Context<'a> {
     /// A kitten that works in its thread's own folder (placement shared): it cannot edit (`--disallowedTools`), and every shell command
     /// it runs asks, however "Always allow" was answered (docs/knowledge/subagents.md).
     pub shared_kitten: bool,
+    /// The plugins whose sending steps the Outbox holds (docs/knowledge/outbox.md). A step they hold asks in every mode, Full access
+    /// included, and is never covered by an "Always allow".
+    pub outbox: &'a [crate::outbox::Rule],
 }
 
 /// The policy's answer.
@@ -378,6 +381,12 @@ fn host(target: &str) -> String {
 
 /// Decides one step.
 pub fn decide(action: &Action, cx: &Context<'_>) -> Verdict {
+    // The Outbox rule: a step a plugin declares as sending is the person's tap, whatever the mode and whatever was answered before.
+    if let Action::Mcp { server, tool, input } = action
+        && crate::outbox::holds(cx.outbox, server, tool)
+    {
+        return Verdict::Ask(Ask { title: neko_protocol::outbox::title(server, tool), why: neko_protocol::outbox::why(server), detail: input.clone(), destructive: false, rule: String::new() });
+    }
     if cx.mode == PermissionMode::Full || matches!(action, Action::Internal { .. }) {
         return Verdict::Allow;
     }
@@ -498,7 +507,7 @@ mod tests {
     use super::*;
 
     fn cx<'a>(always: &'a [String], plain: bool) -> Context<'a> {
-        Context { workdir: Path::new("/tmp/neko-policy-w"), mode: PermissionMode::Ask, plain, always, plugins: &[], read_too: &[], home: None, data: None, shared_kitten: false }
+        Context { workdir: Path::new("/tmp/neko-policy-w"), mode: PermissionMode::Ask, plain, always, plugins: &[], read_too: &[], home: None, data: None, shared_kitten: false, outbox: &[] }
     }
 
     fn asked(v: Verdict) -> Ask {
@@ -588,7 +597,7 @@ mod tests {
 
     #[test]
     fn following_claude_codes_rules_asks_whatever_reaches_neko() {
-        let c = Context { workdir: Path::new("/tmp/neko-policy-w"), mode: PermissionMode::Follow, plain: false, always: &[], plugins: &[], read_too: &[], home: None, data: None, shared_kitten: false };
+        let c = Context { workdir: Path::new("/tmp/neko-policy-w"), mode: PermissionMode::Follow, plain: false, always: &[], plugins: &[], read_too: &[], home: None, data: None, shared_kitten: false, outbox: &[] };
         let a = asked(decide(&Action::Edit { path: "/tmp/neko-policy-w/a.rs".into() }, &c));
         assert_eq!(a.title, "Edit a file", "Claude Code asked, so the person is asked: Neko lets nothing through by itself");
         assert!(matches!(decide(&Action::Read { path: "/tmp/neko-policy-w/a.rs".into() }, &c), Verdict::Ask(_)));
@@ -632,8 +641,27 @@ mod tests {
     }
 
     #[test]
+    fn a_step_the_outbox_holds_asks_in_every_mode_and_is_never_always() {
+        let held = [crate::outbox::Rule { server: "acme-outbox".into(), tools: vec!["send_message".into()] }];
+        let send = Action::Mcp { server: "acme-outbox".into(), tool: "send_message".into(), input: "{\"text\":\"hi\"}".into() };
+        let read = Action::Mcp { server: "acme-outbox".into(), tool: "search".into(), input: "{}".into() };
+        for mode in [PermissionMode::Ask, PermissionMode::Follow, PermissionMode::Full] {
+            // Even a rule that says "always" for this very tool (a hand-written row) does not cover it.
+            let always = vec!["tool:mcp__acme-outbox__send_message".to_owned()];
+            let c = Context { mode, outbox: &held, always: &always, ..cx(&[], false) };
+            let a = asked(decide(&send, &c));
+            assert!(a.rule.is_empty() && !a.destructive, "{mode:?}: no always");
+            assert!(a.title.contains("send_message"), "{}", a.title);
+        }
+        let full = Context { mode: PermissionMode::Full, outbox: &held, ..cx(&[], false) };
+        assert_eq!(decide(&read, &full), Verdict::Allow, "a tool it did not declare as sending is an ordinary tool");
+        let other = Action::Mcp { server: "other".into(), tool: "send_message".into(), input: "{}".into() };
+        assert_eq!(decide(&other, &full), Verdict::Allow, "the same tool name on another server is not held");
+    }
+
+    #[test]
     fn full_access_allows_everything() {
-        let c = Context { workdir: Path::new("/w"), mode: PermissionMode::Full, plain: true, always: &[], plugins: &[], read_too: &[], home: None, data: None, shared_kitten: false };
+        let c = Context { workdir: Path::new("/w"), mode: PermissionMode::Full, plain: true, always: &[], plugins: &[], read_too: &[], home: None, data: None, shared_kitten: false, outbox: &[] };
         assert_eq!(decide(&Action::Command { command: "rm -rf /".into() }, &c), Verdict::Allow);
     }
 

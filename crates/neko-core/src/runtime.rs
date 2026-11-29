@@ -99,6 +99,9 @@ pub struct StartSpec {
     pub effort: Option<String>,
     /// This one message runs in plan mode (`/plan`): `--permission-mode plan` in place of the thread's mode, for this run only.
     pub plan: bool,
+    /// The plugins whose sending steps the Outbox holds (docs/knowledge/outbox.md). When there are any, the run has its hook in every
+    /// mode, for those tools at least.
+    pub outbox: Vec<crate::outbox::Rule>,
 }
 
 /// What a run's own MCP server needs to reach the daemon (docs/knowledge/subagents.md): written into Neko's own entry of the run's
@@ -231,6 +234,9 @@ pub enum AgentEvent {
     ToolFinished { id: String, ok: bool, output: String, exit: Option<i32> },
     /// The agent asks to do something. Answer with [`Control::answer`] and the same id. `tool_use` is the call it is for.
     PermissionAsked { id: String, tool: String, action: Action, tool_use: Option<String> },
+    /// A step a plugin declares as sending, caught by the run's hook (docs/knowledge/outbox.md): held as a draft card. `id` is the hook's
+    /// request (`hook:…`), `plugin` and `tool` the server and tool, `input` exactly what the tool was called with.
+    DraftAsked { id: String, plugin: String, tool: String, input: serde_json::Value, tool_use: Option<String> },
     /// The CLI took back a request it asked (it no longer needs the answer).
     PermissionWithdrawn { id: String },
     /// A hook gave Claude Code no usable verdict, and it ran the call unchecked (it fails open).

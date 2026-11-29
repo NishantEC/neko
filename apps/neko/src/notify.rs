@@ -223,6 +223,9 @@ pub struct Notifier {
     heard: bool,
     /// The morning briefing's notification is in Notification Center.
     briefing_posted: bool,
+    /// The cats (or threads) whose drafts in Needs you have had their one notification: a batch of drafts is one banner, not one for
+    /// each (docs/knowledge/outbox.md). It ends when none of that cat's drafts waits any more.
+    draft_batches: HashSet<String>,
 }
 
 impl Default for Notifier {
@@ -252,7 +255,7 @@ pub const TEST_ID: &str = "neko.test";
 
 impl Notifier {
     pub fn new(poster: Box<dyn Poster>) -> Notifier {
-        Notifier { switches: Switches::default(), poster, posted: HashMap::new(), notified: HashSet::new(), heard: false, briefing_posted: false }
+        Notifier { switches: Switches::default(), poster, posted: HashMap::new(), notified: HashSet::new(), heard: false, briefing_posted: false, draft_batches: HashSet::new() }
     }
 
     /// The daemon's list, as it is now, every item worded as a plain thread's. See [`Notifier::needs_with`].
@@ -273,12 +276,20 @@ impl Notifier {
             }
             self.poster.withdraw(&gone.iter().map(note_id).collect::<Vec<_>>());
         }
+        // A batch of drafts ends when its cat has none waiting.
+        let waiting: HashSet<String> = items.iter().filter(|i| is_draft(i)).map(batch_of).collect();
+        self.draft_batches.retain(|b| waiting.contains(b));
         if !std::mem::replace(&mut self.heard, true) {
             self.notified.extend(items.iter().map(|i| i.id.clone()));
+            self.draft_batches.extend(waiting);
             return;
         }
         for item in items {
             if !self.notified.insert(item.id.clone()) {
+                continue;
+            }
+            // The next draft of a batch that was already told about is not told again.
+            if is_draft(item) && self.draft_batches.contains(&batch_of(item)) {
                 continue;
             }
             let plugin = matches!(item.need, Need::Plugin { .. });
@@ -287,6 +298,9 @@ impl Notifier {
             let worth = if plugin { !here.front } else { wanted(here, &item.task, true) };
             if !self.switches.needs || !worth {
                 continue;
+            }
+            if is_draft(item) {
+                self.draft_batches.insert(batch_of(item));
             }
             self.poster.post(&note_for(item, &whose(item)));
             self.posted.insert(key_of(item), Shown::Item(item.id.clone()));
@@ -419,6 +433,12 @@ pub fn wants_words(item: &NeedsItem) -> String {
 pub fn note_for(item: &NeedsItem, whose: &Whose) -> Note {
     let mut info = if item.task.0.is_empty() { vec![("item".to_owned(), item.id.clone())] } else { link_info(&item.task, Some(&item.id)) };
     let (body, buttons) = match &item.need {
+        // A draft is sent in Neko's own window, by the person's press on Send: the banner only opens it, and says how many wait.
+        Need::Permission { permission: p } if p.draft.is_some() => {
+            info.push(("permission".into(), p.id.0.clone()));
+            info.push(("draft".into(), "1".into()));
+            (short(&draft_words(item, p), BODY_CHARS), Vec::new())
+        }
         Need::Permission { permission: p } => {
             info.push(("permission".into(), p.id.0.clone()));
             // A subagent's request says which one asks: "Kitten 1 wants to edit a file".
@@ -484,6 +504,26 @@ pub fn first_line(words: &str) -> Option<String> {
     Some(plain.trim().to_owned()).filter(|l| !l.is_empty())
 }
 
+/// Whether an item is a draft card of the Outbox.
+pub fn is_draft(item: &NeedsItem) -> bool {
+    matches!(&item.need, Need::Permission { permission } if permission.draft.is_some())
+}
+
+/// The batch a draft belongs to: its cat, or (a thread with no cat) its thread.
+fn batch_of(item: &NeedsItem) -> String {
+    if item.cat.is_empty() { item.task.0.clone() } else { item.cat.clone() }
+}
+
+/// A draft's banner: "Needs you: miso has 3 drafts to send", or the words of the one draft.
+fn draft_words(item: &NeedsItem, p: &neko_protocol::Permission) -> String {
+    let behind = p.draft.as_ref().map_or(0, |d| d.behind);
+    let who = if item.cat_name.is_empty() { "Claude".to_owned() } else { item.cat_name.clone() };
+    if behind > 0 {
+        return format!("Needs you: {who} has {} drafts to send", behind + 1);
+    }
+    format!("Needs you: {}", wants_words(item))
+}
+
 /// What a click on a notification asks for.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum ClickDo {
@@ -519,7 +559,8 @@ pub fn read_click(action: Option<&str>, typed: Option<&str>, info: &[(String, St
         None => open,
         Some(a @ (ALLOW_ONCE | ALWAYS_ALLOW | DENY)) => {
             let Some(p) = get("permission").filter(|p| !p.is_empty()) else { return open };
-            if get("destructive") == Some("1") {
+            // Nothing a banner does ever sends a draft, or answers a destructive request.
+            if get("destructive") == Some("1") || get("draft") == Some("1") {
                 return open;
             }
             let decision = match a {
@@ -607,7 +648,7 @@ mod tests {
             always: if destructive { String::new() } else { "cargo commands".into() },
             state: PermissionState::Pending,
             asked_ms: 1,
-            answered_ms: None, person: None,
+            answered_ms: None, person: None, draft: None,
         };
         NeedsItem { id: format!("perm:{}", p.id.0), task: p.task.clone(), workspace: "default".into(), title: "Run the tests".into(), cat: "cat_miso".into(), cat_name: "miso".into(), since_ms: 1, need: Need::Permission { permission: p }, subagent: None }
     }
@@ -642,6 +683,39 @@ mod tests {
 
     fn posted(sent: &[Sent]) -> Vec<&Note> {
         sent.iter().filter_map(|s| if let Sent::Post(n) = s { Some(n) } else { None }).collect()
+    }
+
+    fn drafted(task: &str, id: &str, behind: u32) -> NeedsItem {
+        let mut item = perm(task, false);
+        if let Need::Permission { permission: p } = &mut item.need {
+            p.id = PermissionId(id.into());
+            p.always = String::new();
+            p.detail = "Hello Asha".into();
+            p.title = "Send with acme-outbox: send_message".into();
+            p.draft = Some(neko_protocol::outbox::Draft { plugin: "acme-outbox".into(), tool: "send_message".into(), input: serde_json::json!({"text": "Hello Asha"}), expires_ms: None, behind });
+        }
+        item.id = format!("perm:{id}");
+        item
+    }
+
+    #[test]
+    fn a_batch_of_drafts_is_one_notification_with_no_button_that_sends() {
+        let (mut n, r) = notifier();
+        n.needs(&[drafted(T1, "perm_d1", 2)], &away());
+        let sent = r.take();
+        let notes = posted(&sent);
+        assert_eq!(notes.len(), 1);
+        assert!(notes[0].buttons.is_empty(), "a banner never sends");
+        assert!(notes[0].body.contains("miso has 3 drafts to send"), "{}", notes[0].body);
+        // The first is answered and the next of the same cat shows: the same batch, no second banner.
+        n.needs(&[drafted(T2, "perm_d2", 1)], &away());
+        assert!(posted(&r.take()).is_empty());
+        // A click on it only opens the thread, even with an allow action that was never offered.
+        assert_eq!(read_click(Some(ALLOW_ONCE), None, &notes[0].info), ClickDo::Open(TaskId(T1.into())));
+        // When the cat has none left, a new draft is a new batch.
+        n.needs(&[], &away());
+        n.needs(&[drafted(T1, "perm_d3", 0)], &away());
+        assert_eq!(posted(&r.take()).len(), 1);
     }
 
     #[test]

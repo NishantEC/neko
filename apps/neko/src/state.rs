@@ -259,6 +259,9 @@ pub struct App {
     pub needs_replies: HashMap<String, TextEdit>,
     /// What is picked and typed on the cards that ask a question (`ask_card.rs`), by item id.
     pub ask_ui: HashMap<String, crate::ask_card::AskUi>,
+    /// What Neko sent for the person, as the daemon last said (the list at the end of Needs you), and whether it shows.
+    pub sent: Vec<neko_protocol::outbox::SentEntry>,
+    pub sent_open: bool,
     /// One quiet line over the list ("That was already answered.").
     pub needs_notice: Option<String>,
     /// The element to focus at the next frame (the next item after one is answered).
@@ -560,6 +563,8 @@ impl Default for App {
             needs_hidden: HashSet::new(),
             needs_replies: HashMap::new(),
             ask_ui: HashMap::new(),
+            sent: Vec::new(),
+            sent_open: false,
             needs_notice: None,
             focus_next: None,
             focus_quiet: false,
@@ -855,6 +860,10 @@ impl App {
     /// An answer to a request in the list: the same request the task's own control sends.
     pub fn answer_need(&mut self, item: &str, decision: Decision) {
         let Some((task, perm)) = self.needs.iter().find(|i| i.id == item).and_then(|i| if let Need::Permission { permission } = &i.need { Some((i.task.clone(), permission.id.clone())) } else { None }) else { return };
+        // A draft is answered by Send or Skip on its own card, never as an ordinary request.
+        if self.needs.iter().any(|i| i.id == item && matches!(&i.need, Need::Permission { permission } if permission.draft.is_some())) {
+            return;
+        }
         self.note_answer(&perm, decision);
         if let Some(id) = self.send(Request::AnswerPermission { permission: perm, decision, answers: vec![], note: None }) {
             self.asked.insert(id, Asked::Answer { item: item.to_owned(), task, from_notification: false });
@@ -1414,6 +1423,10 @@ impl App {
 
     /// An answer to a permission request.
     pub fn decide(&mut self, permission: &PermissionId, decision: Decision) {
+        // A draft is answered by Send or Skip on its own card: no key and no ordinary answer sends it.
+        if self.book().is_some_and(|b| b.permissions.get(permission).is_some_and(|p| p.draft.is_some())) {
+            return;
+        }
         self.note_answer(permission, decision);
         self.send(Request::AnswerPermission { permission: permission.clone(), decision, answers: vec![], note: None });
     }
@@ -1890,6 +1903,10 @@ impl App {
             }
             Reply::BriefingSettings { settings } => {
                 self.set_briefing_settings(settings);
+                return;
+            }
+            Reply::Ledger { entries } => {
+                self.sent = entries;
                 return;
             }
             Reply::Error { message, .. } if matches!(asked, Some(Asked::BriefingRead | Asked::BriefingSettings)) => {

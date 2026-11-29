@@ -412,6 +412,8 @@ pub struct RunFiles {
     pub names: Vec<String>,
     /// What was left out and why, in words for the task.
     pub left_out: Vec<String>,
+    /// The plugins in it whose sending steps the Outbox holds (docs/knowledge/outbox.md).
+    pub outbox: Vec<neko_core::outbox::Rule>,
 }
 
 impl Drop for RunFiles {
@@ -426,7 +428,7 @@ impl Drop for RunFiles {
 /// cat. Their servers, with their settings put in (secrets read from the Keychain now and written only here), go into one file made
 /// for this run alone: its folder 0700, the file 0600.
 pub fn for_run(shared: &Arc<Shared>, data_dir: &Path, cat: &str, run: &str, own_server: &Path, link: &neko_core::runtime::McpLink) -> RunFiles {
-    let mut files = RunFiles { dir: None, config: None, names: Vec::new(), left_out: Vec::new() };
+    let mut files = RunFiles { dir: None, config: None, names: Vec::new(), left_out: Vec::new(), outbox: Vec::new() };
     refresh_all(shared);
     let candidates = lock(&shared.core).plugins_for(cat).unwrap_or_default();
     // Neko's own server is in every run, first: `neko-daemon --mcp`. The run's port and secret are in its own entry's `env`, so Claude
@@ -444,6 +446,7 @@ pub fn for_run(shared: &Arc<Shared>, data_dir: &Path, cat: &str, run: &str, own_
         };
         let Ok(stored) = lock(&shared.core).store.plugin_values(&p.id) else { continue };
         servers.push((p.name.clone(), mcp::target(&p, &stored, &secrets)));
+        files.outbox.extend(neko_core::outbox::rule_of(&p));
     }
     let root = data_dir.join(RUN_FILES);
     let dir = root.join(run);

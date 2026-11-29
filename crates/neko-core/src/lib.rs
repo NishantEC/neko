@@ -17,6 +17,7 @@ pub mod find;
 pub mod guard;
 pub mod history;
 pub mod needs;
+pub mod outbox;
 pub mod mcp;
 pub mod plugins;
 pub mod policy;

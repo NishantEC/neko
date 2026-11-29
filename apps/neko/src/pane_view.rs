@@ -78,10 +78,13 @@ fn needs(s: &App, t: &Theme, root: &TaskId) -> Option<El> {
         line = line.child(el().size(8.0, 8.0).radius(4.0).fill(t.c.warning.fg).a11y_hidden());
         line = line.child(text(words).font(t.ty.sm).color(t.ink()).truncate().grow(1.0).min_w(0.0).a11y_hidden());
         // The age gives way to the answers under the pointer, as a thread's row gives way to its menu.
-        let slot_w = if matches!(item.need, Need::Permission { .. }) { 138.0 } else { 36.0 };
+        let slot_w = if matches!(&item.need, Need::Permission { permission } if permission.draft.is_none()) { 138.0 } else { 36.0 };
         let said = row().absolute(0.0, 0.0).size(slot_w, t.control.md).justify_end().center_y().child(text(since).font(tabular(t.ty.xs)).color(t.ink_faint()).a11y_hidden()).group_opacity(1.0, 0.0);
         let mut acts = row().absolute(0.0, 0.0).size(slot_w, t.control.md).justify_end().center_y().gap(t.space.at(1.0)).group_opacity(0.0, 1.0);
-        if let Need::Permission { permission } = &item.need {
+        // A draft is sent or skipped on its own card, never from a quick button.
+        if let Need::Permission { permission } = &item.need
+            && permission.draft.is_none()
+        {
             let (a, b) = (item.id.clone(), item.id.clone());
             let destructive = permission.destructive;
             let [allow_name, _, deny_name] = crate::keyboard::answer_names(permission);

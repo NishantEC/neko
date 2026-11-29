@@ -56,6 +56,7 @@ An unknown key anywhere is an error. The file is at most 64 KB.
 | `exec` | Program file names it starts, such as `node`. |
 | `secrets` | Keys of its secret settings, exactly those it declares. |
 | `notify`, `needs_you`, `thread_say`, `runs_start` | `true`: may show a Mac notification, add to Needs you, write into a thread, start runs itself. |
+| `send_tools` | Under `grants`: the tools that send, post, message or pay, by name (letters, digits, `_`, `-`; at most 50). Each is a draft card in the Outbox. Left out, every tool of the plugin is held. Only with `effects.send: outbox`. |
 | `effects` | `read`, `write`, `draft`, `spend`, `delete`: `on`, `ask` or `off`. `send`: `outbox` or `off`. There is no `on` for `send`. |
 
 The grants must agree with the rest of the manifest, so the card cannot say less than it does:

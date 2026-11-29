@@ -33,6 +33,9 @@ pub struct AskUi {
     pub keep: bool,
     /// The note for "Keep planning…".
     pub note: TextEdit,
+    /// A draft card (the Outbox, `draft_card.rs`): its fields are boxes the person edits, by field key.
+    pub draft_edit: bool,
+    pub draft_fields: HashMap<String, TextEdit>,
 }
 
 /// The words with a capital first letter.
@@ -80,7 +83,7 @@ pub fn needs_send(questions: &[AskQuestion], ui: &AskUi) -> bool {
 }
 
 impl App {
-    fn ask_ui_mut(&mut self, item: &str) -> &mut AskUi {
+    pub(crate) fn ask_ui_mut(&mut self, item: &str) -> &mut AskUi {
         self.ask_ui.entry(item.to_owned()).or_default()
     }
 
@@ -205,11 +208,12 @@ impl App {
     /// Escape in the open thread must not answer a plan or a question for the person: those are answered with words.
     pub fn pending_person_ask(&self) -> bool {
         let Some(id) = self.pending_request() else { return false };
-        self.book().is_some_and(|b| b.permissions.get(&id).is_some_and(|p| p.person.is_some()))
+        // A draft is the person's to send or skip with its own buttons: Escape and ⌘↩ never answer it either.
+        self.book().is_some_and(|b| b.permissions.get(&id).is_some_and(|p| p.person.is_some() || p.draft.is_some()))
     }
 }
 
-fn selected_button(t: &Theme, key: String, words: &str, on: bool, f: impl Fn(&mut App) + 'static) -> El {
+pub(crate) fn selected_button(t: &Theme, key: String, words: &str, on: bool, f: impl Fn(&mut App) + 'static) -> El {
     let f = Rc::new(f);
     let g = f.clone();
     let b = Button::<App>::new(key, words).variant(if on { ButtonVariant::Default } else { ButtonVariant::Secondary }).size(Size::Sm).selected(on).on_press(move |s: &mut App| g(s)).build(t);

@@ -42,6 +42,7 @@ pub fn what(item: &NeedsItem) -> String {
         Need::Permission { permission } => match &permission.person {
             Some(PersonAsk::Questions { questions }) => questions.first().map_or_else(|| permission.title.clone(), |q| q.question.clone()),
             Some(PersonAsk::Plan { .. }) => "A plan to approve".to_owned(),
+            None if permission.draft.is_some() => crate::draft_card::what(permission),
             None => permission.title.clone(),
         },
         Need::Question { question, .. } => question.clone(),
@@ -82,7 +83,8 @@ pub const SETTLE_MS: u128 = 400;
 
 /// The request ⌘↩ allows on an item's row: one that is not destructive.
 fn allows(item: &NeedsItem) -> bool {
-    matches!(&item.need, Need::Permission { permission } if !permission.destructive)
+    // A draft is never allowed by a key: Send is the person's own press.
+    matches!(&item.need, Need::Permission { permission } if !permission.destructive && permission.draft.is_none())
 }
 
 /// A button that Return presses too while it has focus (Space always does), as the task's answers are.
@@ -198,7 +200,7 @@ pub(crate) fn item_row(s: &App, t: &Theme, item: &NeedsItem, workspace: &str, po
         Some(_) => text(format!("in {}", item.title)).key(format!("{key}-title")).font(t.ty.base).color(t.ink_muted()).truncate().min_w(0.0),
         None => text(item.title.clone()).key(format!("{key}-title")).font(weight(t.ty.md, t.ty.semibold)).color(t.ink()).truncate().min_w(0.0),
     };
-    let person = matches!(&item.need, Need::Permission { permission } if permission.person.is_some());
+    let person = matches!(&item.need, Need::Permission { permission } if permission.person.is_some() || permission.draft.is_some());
     // What a card draws for itself (its question, its plan, its own block) is not said twice above its answers: a request's title is
     // its leader ("Wants to run cargo test"), and its detail is drawn below.
     let own = matches!(item.need, Need::Plugin { .. } | Need::Proposal { .. } | Need::Drafts { .. } | Need::Account { .. }) || person || matches!(&item.need, Need::Permission { .. }) || matches!(&item.need, Need::Question { options, .. } if !options.is_empty());
@@ -220,6 +222,12 @@ pub(crate) fn item_row(s: &App, t: &Theme, item: &NeedsItem, workspace: &str, po
     let mut own_controls = false;
     let mut plugin_details: Option<El> = None;
     match &item.need {
+        Need::Permission { permission } if permission.draft.is_some() => {
+            let Some(d) = &permission.draft else { unreachable!() };
+            let who = if item.subagent.is_some() { neko_protocol::status::need_leader(item).split(" wants").next().unwrap_or_default().to_owned() } else { item.cat_name.clone() };
+            body = body.child(crate::draft_card::answers(s, t, &item.id, permission, d, &who, open.take(), false));
+            own_controls = true;
+        }
         Need::Permission { permission } => match &permission.person {
             Some(PersonAsk::Questions { questions }) => {
                 body = body.child(crate::ask_card::askq_answers(s, t, &item.id, permission, questions, open.take()));
@@ -401,7 +409,7 @@ pub fn needs_view(s: &App, t: &Theme) -> El {
         let words = if waiting { "Loading…" } else { "Nothing needs you right now." };
         // It fades in once the last item has faded out, never over it (and over its "1 waiting").
         page = page.child(text(words).key("needs-empty").role("status").font(t.ty.base).color(t.ink_muted()).wrap().min_w(0.0).transition(rune::Transition::opacity()).enter_delay(EMPTY_AFTER));
-        return wrap(t, page);
+        return wrap(t, page.child(crate::draft_card::sent_section(s, t)));
     }
     // The daemon's order: groups by workspace, in the order of their oldest item.
     let keys: Vec<String> = items.iter().map(|i| need_key(&i.id)).collect();
@@ -425,7 +433,7 @@ pub fn needs_view(s: &App, t: &Theme) -> El {
         let head = text(name.clone()).key(format!("needs-group-{ws}")).role("heading").level(2).font(weight(t.ty.sm, t.ty.medium)).color(t.ink_muted()).truncate().min_w(0.0).px(t.metrics.inset);
         page = page.child(col().key(format!("needs-section-{ws}")).role("group").label(name).w_full().gap(t.space.at(2.0)).child(head).child(rows));
     }
-    wrap(t, page)
+    wrap(t, page.child(crate::draft_card::sent_section(s, t)))
 }
 
 /// The heading of a group: its workspace's name, or "Plugins" for the items that belong to no workspace.

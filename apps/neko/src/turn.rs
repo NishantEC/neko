@@ -208,6 +208,7 @@ pub fn request(s: &App, t: &Theme, p: &Permission, name: &str, typing: bool) -> 
         let small = t.control.icon - 2.0;
         // Claude Code's own questions and plan are answered, approved or sent back, not "allowed".
         let (allowed, denied) = match &p.person {
+            None if p.draft.is_some() => ("Sent", "Skipped"),
             Some(neko_protocol::PersonAsk::Questions { .. }) => ("Answered", "Not answered"),
             Some(neko_protocol::PersonAsk::Plan { .. }) => ("Plan approved", "Kept planning"),
             None => ("Allowed once", "Denied"),
@@ -216,6 +217,7 @@ pub fn request(s: &App, t: &Theme, p: &Permission, name: &str, typing: bool) -> 
             PermissionState::Allowed => (mark_with(t, Status::Done, small, Marks::Neutral), allowed),
             PermissionState::AlwaysAllowed => (mark_with(t, Status::Done, small, Marks::Neutral), "Always allowed"),
             PermissionState::Denied => (mark_with(t, Status::Denied, t.control.icon, Marks::Neutral), denied),
+            _ if p.draft.is_some() => (glyph(&icons::CLOCK, small, t.ink_faint()), "Expired, not sent"),
             _ => (glyph(&icons::CLOCK, small, t.ink_faint()), "Expired"),
         };
         return row()
@@ -230,6 +232,10 @@ pub fn request(s: &App, t: &Theme, p: &Permission, name: &str, typing: bool) -> 
             .child(mark)
             .child(text(word).font(weight(t.ty.base, t.ty.medium)).color(t.ink_muted()).a11y_hidden())
             .child(text(p.title.clone()).font(t.ty.base).color(t.ink_faint()).truncate().min_w(0.0).a11y_hidden());
+    }
+    // A step that sends, posts or pays: a draft card, with the exact fields and Send, Edit and Skip (docs/knowledge/outbox.md).
+    if let Some(d) = &p.draft {
+        return crate::draft_card::inline(s, t, p, d, name);
     }
     // Claude Code's own questions and plan have a card of their own, in the words of Needs you.
     if let Some(ask) = &p.person {

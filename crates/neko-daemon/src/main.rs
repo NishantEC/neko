@@ -19,6 +19,7 @@ mod hook;
 mod http;
 mod land;
 mod mcp_server;
+mod outbox;
 mod plugins;
 mod power;
 mod queue;

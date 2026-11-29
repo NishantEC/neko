@@ -18,6 +18,7 @@ pub mod briefing;
 pub mod browser;
 pub mod cats;
 pub mod land;
+pub mod outbox;
 pub mod plugins;
 pub mod rounds;
 pub mod schedule;
@@ -100,7 +101,10 @@ pub use waits::{EventKind, Wait, WaitKind};
 /// 33 (Lane D, the browser plugin; Lane A's plugin host takes 32): `get_browser`, `set_browser_on`, `remove_browser` (reply `browser`), and
 /// `browser_shot`, `browser_take_over`, `browser_hand_back` (reply `browser_shot`): a cat's own Chrome profile, its latest picture, and
 /// the person taking it over to sign in.
-pub const PROTOCOL_VERSION: u32 = 33;
+/// 34 (the Outbox, docs/knowledge/outbox.md; after Lane D's browser, 33): a plugin's step that sends,
+/// posts or pays is a draft card (`Permission.draft`), answered only with `answer_draft` (`send`, with the text as edited, or skip) and
+/// never with `answer_permission`; `list_ledger` replies `ledger` with what Neko sent, written by Neko when the person pressed Send.
+pub const PROTOCOL_VERSION: u32 = 34;
 
 /// The WebSocket path, versioned with the contract.
 pub const WS_PATH: &str = "/v1/ws";
@@ -979,6 +983,10 @@ pub struct Permission {
     /// it is never offered (a destructive step, a protected path, a command line Neko cannot see all of).
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub always: String,
+    /// A step that sends, posts or pays for the person (version 34): shown as a draft card with the exact fields, editable, and
+    /// answered only with `answer_draft`. Never "Always"; `always` is empty.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub draft: Option<outbox::Draft>,
     pub state: PermissionState,
     pub asked_ms: i64,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -1432,6 +1440,20 @@ pub enum Request {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         note: Option<String>,
     },
+    /// Answer a draft card (version 34): `send` true presses Send, false Skip. `input` is what the person wants sent, edited from the
+    /// draft's own `input` (None: as drafted). A draft is answered here and nowhere else: `answer_permission` refuses it. Replies `ok`;
+    /// a draft already answered is `already_answered`; one that waits behind another of the same cat is `refused`.
+    AnswerDraft {
+        permission: PermissionId,
+        send: bool,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        input: Option<serde_json::Value>,
+    },
+    /// What Neko sent for the person (version 34), newest first, at most `limit` (50 when none, never more than 500). Replies `ledger`.
+    ListLedger {
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        limit: Option<u32>,
+    },
     /// Send this task's text as it streams (or none). Other changes reach every subscriber.
     WatchTask {
         #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -1570,6 +1592,8 @@ pub enum Reply {
     Hello { daemon: String, protocol: u32, workspace: String },
     /// What became of a follow-up (version 27).
     Sent { fate: SendFate },
+    /// What Neko sent for the person, newest first (version 34).
+    Ledger { entries: Vec<outbox::SentEntry> },
     Tasks { tasks: Vec<Task> },
     Task { task: Task },
     /// Subscribed; `revision` is the last change the store holds.

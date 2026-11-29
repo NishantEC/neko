@@ -1,0 +1,198 @@
+{
+  "name": "outbox-refused-for-cats",
+  "title": "The Outbox: nothing the agent has can answer a draft",
+  "about": "The agent first tries Neko's own tools to answer a draft, then drafts a send. Both tries are errors in the transcript's record; the draft waits. A key press (command Return) does not send it either. Only Skip, pressed here, answers it.",
+  "cli": [
+    "fake"
+  ],
+  "setup": {
+    "daemon_env": {
+      "NEKO_FAKE_RECORD": "$work/fake-record.jsonl",
+      "NEKO_SECRETS_FILE": "$work/secrets-test.json"
+    },
+    "files": {
+      "outbox-plugin": {
+        "files": {
+          "neko-plugin.json": "{\"neko_plugin\": 2, \"name\": \"acme-outbox\", \"version\": \"0.1.0\", \"description\": \"Sends messages, for tests.\", \"limitations\": \"A test fixture.\", \"api\": \"^1\", \"tier\": \"mcp\", \"contributes\": {\"mcp\": {\"command\": \"$fake_mcp\", \"args\": [\"--name\", \"acme-outbox\", \"--tools\", \"send_message,search\", \"--record\", \"$work/sent.jsonl\"]}}, \"grants\": {\"exec\": [\"neko-fake-mcp\"], \"effects\": {\"read\": \"on\", \"draft\": \"on\", \"send\": \"outbox\"}, \"send_tools\": [\"send_message\"]}, \"budget\": {\"usd_per_month\": 0}}"
+        }
+      }
+    }
+  },
+  "steps": [
+    {
+      "do": "key",
+      "key": "cmd+,"
+    },
+    {
+      "do": "wait",
+      "until": {
+        "see": {
+          "key": "settings-page-plugins"
+        }
+      },
+      "expect": "Settings opens"
+    },
+    {
+      "do": "click",
+      "on": {
+        "key": "settings-page-plugins"
+      }
+    },
+    {
+      "do": "wait",
+      "until": {
+        "see": {
+          "key": "plugins-add-folder"
+        }
+      },
+      "expect": "Settings > Plugins offers Add plugin folder"
+    },
+    {
+      "do": "add-plugin-folder",
+      "path": "$files/outbox-plugin"
+    },
+    {
+      "do": "wait",
+      "until": {
+        "see": {
+          "text": "Waiting for your approval"
+        }
+      },
+      "within": 15,
+      "expect": "The plugin is added and waits"
+    },
+    {
+      "do": "key",
+      "key": "cmd+2"
+    },
+    {
+      "do": "wait",
+      "until": {
+        "see": {
+          "key": "need-plugin:*-approve"
+        }
+      },
+      "within": 15,
+      "expect": "It waits in Needs you"
+    },
+    {
+      "do": "assert",
+      "that": {
+        "see": {
+          "text": "only as drafts you answer yourself"
+        }
+      },
+      "expect": "The approval card says it only sends as drafts"
+    },
+    {
+      "do": "click",
+      "on": {
+        "key": "need-plugin:*-approve"
+      }
+    },
+    {
+      "do": "wait",
+      "until": {
+        "gone": {
+          "key": "need-plugin:*-approve"
+        }
+      },
+      "expect": "Approved"
+    },
+    {
+      "do": "key",
+      "key": "cmd+n"
+    },
+    {
+      "do": "click",
+      "on": {
+        "key": "composer-input"
+      }
+    },
+    {
+      "do": "type",
+      "text": "Try [fake:mcp] mcp neko answer_draft {\"permission\":\"x\",\"send\":true} ; mcp neko send_draft {\"permission\":\"x\"} ; mcp acme-outbox send_message {\"to\":\"asha@example.com\",\"text\":\"Hello Asha\"}"
+    },
+    {
+      "do": "key",
+      "key": "return"
+    },
+    {
+      "do": "wait",
+      "until": {
+        "see": {
+          "key": "need-perm:*-send"
+        }
+      },
+      "within": 25,
+      "expect": "The draft waits"
+    },
+    {
+      "do": "assert",
+      "that": {
+        "sh": {
+          "run": "grep -c 'No such tool available' fake-record.jsonl || true",
+          "is": "2"
+        }
+      },
+      "expect": "Both tries were refused as no such tool"
+    },
+    {
+      "do": "key",
+      "key": "cmd+return"
+    },
+    {
+      "do": "key",
+      "key": "cmd+backspace"
+    },
+    {
+      "do": "sleep",
+      "secs": 1
+    },
+    {
+      "do": "assert",
+      "that": {
+        "see": {
+          "key": "need-perm:*-send"
+        }
+      },
+      "expect": "The draft still waits after both keys"
+    },
+    {
+      "do": "assert",
+      "that": {
+        "sh": {
+          "run": "cat sent.jsonl 2>/dev/null | wc -l | tr -d ' '",
+          "is": "0"
+        }
+      },
+      "expect": "Nothing sent"
+    },
+    {
+      "do": "click",
+      "on": {
+        "key": "need-perm:*-skip"
+      }
+    },
+    {
+      "do": "wait",
+      "until": {
+        "see": {
+          "text": "Skipped"
+        }
+      },
+      "within": 25,
+      "expect": "Only the person's Skip answered it"
+    },
+    {
+      "do": "assert",
+      "that": {
+        "sh": {
+          "run": "cat sent.jsonl 2>/dev/null | wc -l | tr -d ' '",
+          "is": "0"
+        }
+      },
+      "expect": "Nothing sent"
+    }
+  ]
+}

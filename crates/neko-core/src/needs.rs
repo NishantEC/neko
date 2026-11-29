@@ -36,8 +36,22 @@ pub fn derive(store: &Store) -> Result<Vec<NeedsItem>, StoreError> {
     let mut items = Vec::new();
     // Account problems, one of each kind, since the first thread each stopped.
     let mut account: Vec<(FailureKind, i64, String, Option<String>)> = Vec::new();
-    for p in store.pending_permissions()? {
+    // Drafts of the Outbox: one at a time per cat. Only the oldest draft of each cat is an item, and it says how many wait behind it.
+    let mut queues: HashMap<String, Vec<String>> = HashMap::new();
+    let mut queue_of: HashMap<String, String> = HashMap::new();
+    for (queue, d) in crate::outbox::waiting(store)? {
+        queue_of.insert(d.id.0.clone(), queue.clone());
+        queues.entry(queue).or_default().push(d.id.0);
+    }
+    for mut p in store.pending_permissions()? {
         let Some(t) = tasks.get(&p.task) else { continue };
+        if let Some(d) = p.draft.as_mut() {
+            let Some(line) = queue_of.get(&p.id.0).and_then(|q| queues.get(q)) else { continue };
+            if line.first() != Some(&p.id.0) {
+                continue;
+            }
+            d.behind = (line.len() - 1) as u32;
+        }
         items.push(NeedsItem { id: format!("perm:{}", p.id.0), task: t.id.clone(), workspace: t.workspace.clone(), title: shown(t), cat: cat_id(t), cat_name: cat_name(t), since_ms: p.asked_ms, need: Need::Permission { permission: p }, subagent: who(t) });
     }
     // A subagent's question or failure is its thread's to read (its report wakes it): only its requests wait for the person.

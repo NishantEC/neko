@@ -636,3 +636,11 @@ Generated from `apps/neko/qa/*.json` (the docs lint, `crates/neko-core/tests/doc
 | `workspace-picker` | The composer's project picker | fake CLI, headless and window |
 | `workspace-remove` | Removing a project | fake CLI |
 | `workspaces` | Projects as sidebar sections | fake CLI, headless and window |
+
+## The Outbox's scenarios
+
+`outbox-draft-send`, `outbox-edit`, `outbox-full-access` and `outbox-refused-for-cats` run the fixture plugin `acme-outbox` (format 2,
+`send_tools: ["send_message"]`, the fake MCP server recording what it was called with in `$work/sent.jsonl`) with the fake CLI. They check
+that nothing is sent while a card waits, that no key sends, that Full access still shows the card, that an edit reaches the tool exactly, and
+that the agent's tries to answer are refused. `real-outbox` is written for the real CLI (an edited draft reaching a real MCP tool) and has
+not been run (`outbox.md`).

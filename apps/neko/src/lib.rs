@@ -16,6 +16,7 @@ pub mod chips;
 pub mod clock;
 pub mod composer;
 pub mod controls;
+pub mod draft_card;
 pub mod crew_view;
 pub mod deeplink;
 pub mod dock;
@@ -214,7 +215,10 @@ pub fn global_keys(s: &mut App, ev: &KeyEvent, tx: &mut Tx) -> bool {
         if tx.key_repeat() {
             return true;
         }
-        if ev.key == Key::Backspace {
+        if p.draft.is_some() {
+            // Sending is the person's press on Send, and skipping is theirs on Skip: no key does either.
+            s.say("A draft is sent or skipped with its own buttons. No key does it.", false);
+        } else if ev.key == Key::Backspace {
             s.decide(&p.id, neko_protocol::Decision::Deny);
         } else if p.destructive {
             s.say("This step cannot be undone, so no key allows it: press its Allow once button.", false);

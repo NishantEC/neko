@@ -371,7 +371,7 @@ pub fn placeholder(s: &App, task: &Task, asking: bool) -> String {
 pub fn help(s: &App, task: &Task, asking: bool) -> String {
     if asking {
         // What cannot be undone has no key that allows it: only its own button does.
-        if s.request_in_view().is_some_and(|p| p.destructive) { "Answer the request above the box. ⌘⌫ denies it.".to_owned() } else { "Answer the request above the box. ⌘↩ allows it once, ⌘⌫ denies it.".to_owned() }
+        if s.request_in_view().is_some_and(|p| p.draft.is_some()) { "Send or skip the draft above the box. No key does either.".to_owned() } else if s.request_in_view().is_some_and(|p| p.destructive) { "Answer the request above the box. ⌘⌫ denies it.".to_owned() } else { "Answer the request above the box. ⌘↩ allows it once, ⌘⌫ denies it.".to_owned() }
     } else if task.status == TaskStatus::Asked || s.thread_need(task).is_some_and(|n| matches!(n.need, neko_protocol::Need::Question { .. })) {
         // What waits for the person's answer comes first, even while the thread rests on its kittens or its clowder.
         format!("{} is waiting for your answer. Pick one above, or write your own here.", s.cattain_of(&task.id).map_or_else(|| "Claude".to_owned(), |c| c.name.clone()))

@@ -116,7 +116,8 @@ struct Hook {
 
 /// What the hooks decided for one call.
 enum Hooked {
-    Allow,
+    /// Allowed, with `updatedInput` when the hook gave one: the call runs with that in place of the agent's input.
+    Allow(Option<Value>),
     Deny(String),
     Nothing,
 }
@@ -196,7 +197,7 @@ fn run_hook(h: &Hook, input: &Value) -> Hooked {
                 let o = &v["hookSpecificOutput"];
                 let why = o["permissionDecisionReason"].as_str().unwrap_or("").to_owned();
                 match o["permissionDecision"].as_str() {
-                    Some("allow") => Hooked::Allow,
+                    Some("allow") => Hooked::Allow(o.get("updatedInput").filter(|i| !i.is_null()).cloned()),
                     Some("deny") => Hooked::Deny(why),
                     _ => Hooked::Nothing,
                 }
@@ -351,7 +352,7 @@ impl Fake {
 
     /// The same, and why it did not run. With `fails`, it ran and exited 1, as a shell check does.
     fn tool_why(&mut self, name: &str, input: Value, ask: bool, result: &str, fails: bool) -> (bool, String) {
-        let (tool_id, ran, why) = self.gate(name, input, ask);
+        let (tool_id, ran, why, _) = self.gate(name, input, ask);
         let (content, error) = match (ran, fails) {
             (false, _) if why.is_empty() => ("The person denied this.".to_owned(), true),
             (false, _) => (format!("PreToolUse:{name} hook error: {why}"), true),
@@ -364,7 +365,7 @@ impl Fake {
 
     /// Announces a tool call and settles whether it runs: the hooks, then the person's own rules, then Neko's answer. Returns the
     /// call's id, whether it runs and, when not, why.
-    fn gate(&mut self, name: &str, input: Value, ask: bool) -> (String, bool, String) {
+    fn gate(&mut self, name: &str, input: Value, ask: bool) -> (String, bool, String, Option<Value>) {
         let tool_id = self.id("toolu");
         let msg = self.message();
         out(json!({"type":"assistant","message":{"id":msg,"model":model(),"content":[{"type":"tool_use","id":tool_id,"name":name,"input":input}],"usage":{"input_tokens":6,"cache_read_input_tokens":14_000,"cache_creation_input_tokens":800,"output_tokens":40}},"parent_tool_use_id":null,"session_id":self.session}));
@@ -372,7 +373,9 @@ impl Fake {
         // Exactly the keys Claude Code 2.1.331 sends.
         let hook_input = json!({"cwd":self.cwd,"effort":"medium","hook_event_name":"PreToolUse","permission_mode":"default","prompt_id":"prompt-fake-1","session_id":self.session,"tool_input":input,"tool_name":name,"tool_use_id":tool_id,"transcript_path":"/tmp/fake-transcript.jsonl"});
         let mut decided = Hooked::Nothing;
-        for h in self.hooks.clone().iter().filter(|h| h.matcher.is_empty() || h.matcher == "*" || h.matcher.split('|').any(|m| m == name)) {
+        // A matcher is a regular expression in Claude Code; here `a|b` and a trailing `.*` are all that is read.
+        let matches = |m: &str| m == name || m.strip_suffix(".*").is_some_and(|p| name.starts_with(p));
+        for h in self.hooks.clone().iter().filter(|h| h.matcher.is_empty() || h.matcher == "*" || h.matcher.split('|').any(matches)) {
             if let Ok(log) = std::env::var("NEKO_FAKE_HOOK_LOG") {
                 if let Ok(mut f) = std::fs::OpenOptions::new().create(true).append(true).open(log) {
                     let _ = writeln!(f, "{hook_input}");
@@ -383,13 +386,17 @@ impl Fake {
                     decided = Hooked::Deny(why);
                     break;
                 }
-                Hooked::Allow => decided = Hooked::Allow,
+                Hooked::Allow(i) => decided = Hooked::Allow(i),
                 Hooked::Nothing => {}
             }
         }
+        let mut updated = None;
         let (ran, why) = match decided {
             Hooked::Deny(why) => (false, why),
-            Hooked::Allow => (true, String::new()),
+            Hooked::Allow(i) => {
+                updated = i;
+                (true, String::new())
+            }
             Hooked::Nothing if !ask || self.allowed.iter().any(|a| a == name) => (true, String::new()),
             Hooked::Nothing => {
                 let req = self.id("req");
@@ -397,14 +404,16 @@ impl Fake {
                 if self.wait_answer(&req) { (true, String::new()) } else { (false, "The person denied this.".to_owned()) }
             }
         };
-        (tool_id, ran, why)
+        (tool_id, ran, why, updated)
     }
 
     /// A call to an MCP server's tool, the way Claude Code makes it: announced, asked about, then really sent to the server over its
     /// stdio, and the server's own words are the result. Returns what the server said (None when the call did not run).
     fn mcp_call(&mut self, server: &str, tool: &str, args: Value) -> Option<String> {
         let name = format!("mcp__{server}__{tool}");
-        let (tool_id, ran, why) = self.gate(&name, args.clone(), true);
+        let (tool_id, ran, why, updated) = self.gate(&name, args.clone(), true);
+        // A hook may have changed the input (the Outbox's Send, with the draft as the person edited it): the server gets that.
+        let args = updated.unwrap_or(args);
         let (content, error, said) = if !ran {
             (if why.is_empty() { "The person denied this.".to_owned() } else { format!("PreToolUse:{name} hook error: {why}") }, true, None)
         } else if let Some(srv) = self.server(server) {

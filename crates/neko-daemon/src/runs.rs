@@ -136,7 +136,7 @@ pub struct Runs {
     pub data_dir: PathBuf,
     pub limits: Limits,
     /// Hook helpers waiting for an answer, by their request id.
-    pub hooks: Mutex<HashMap<String, Sender<(Answer, String)>>>,
+    pub hooks: Mutex<HashMap<String, Sender<(Answer, String, Option<serde_json::Value>)>>>,
     /// Run threads still alive (a run's last writes come after it is released): shutdown waits for them before the checkpoint.
     pub threads: Arc<AtomicU64>,
     /// Tasks whose run is being undone or redone: no run starts meanwhile.
@@ -255,7 +255,12 @@ pub fn push(shared: &Shared, task: &TaskId, outs: Vec<Out>, control: Option<&Arc
             Out::Activity { thinking } => shared.stream(task, &ServerMessage::Event { revision: 0, change: Change::Activity { task: task.clone(), thinking } }),
             Out::HookAnswer { request, answer, why } => {
                 if let Some(tx) = lock(&shared.runs.hooks).remove(&request) {
-                    let _ = tx.send((answer, why));
+                    let _ = tx.send((answer, why, None));
+                }
+            }
+            Out::HookSend { request, input, why } => {
+                if let Some(tx) = lock(&shared.runs.hooks).remove(&request) {
+                    let _ = tx.send((Answer::Allow, why, Some(input)));
                 }
             }
         }
@@ -523,7 +528,9 @@ fn run(shared: &Arc<Shared>, task: &Task, words: Option<String>, wake: Option<Ve
     // Asking before risky steps, the run's hook helper reaches the daemon with a secret of its own.
     // The helper is this binary (`NEKO_HOOK_HELPER` names another in a debug build, for tests); the runtime refuses to start without it.
     let helper = neko_core::dev::var_os("NEKO_HOOK_HELPER").map(PathBuf::from).or_else(|| std::env::current_exe().ok()).unwrap_or_default();
-    let hook = (mode == PermissionMode::Ask).then(|| crate::files::random_hex(32).ok()).flatten().map(|secret| HookLink { port: shared.port, secret, helper });
+    // Every mode has the link: the Outbox's tools reach the hook in all of them (docs/knowledge/outbox.md); the runtime uses it only when
+    // the mode asks about every step or the run has plugins that send.
+    let hook = crate::files::random_hex(32).ok().map(|secret| HookLink { port: shared.port, secret, helper });
     if mode == PermissionMode::Ask && hook.is_none() {
         return finish(Outcome::Failed(Failure::Crashed { code: None, words: "Neko could not make a secret for this run's hook.".into() }));
     }
@@ -574,6 +581,7 @@ fn run(shared: &Arc<Shared>, task: &Task, words: Option<String>, wake: Option<Ve
     {
         let mut b = lock(&book);
         b.set_plugins(plugin_files.names.clone());
+        b.set_outbox(plugin_files.outbox.clone(), started_by_neko(task, words.as_deref(), wake.is_some()));
         for words in &plugin_files.left_out {
             let mut core = lock(&shared.core);
             if let Ok(outs) = conductor::standalone_notice(&mut core, task, Tone::Warning, words.clone(), None, None) {
@@ -582,7 +590,7 @@ fn run(shared: &Arc<Shared>, task: &Task, words: Option<String>, wake: Option<Ve
         }
     }
     let disallowed: Vec<String> = if task.subagent.as_ref().is_some_and(|s| s.placement == neko_protocol::SubPlace::Shared) { neko_core::subagents::SHARED_READ_ONLY.iter().map(|s| (*s).to_owned()).collect() } else { Vec::new() };
-    let spec = StartSpec { words: said, workdir: PathBuf::from(&place.workdir), resume, mode, hook, instructions, mcp_config: plugin_files.config.clone(), own_mcp: settings.own_mcp, model, add_dirs: read_too, disallowed, effort, plan };
+    let spec = StartSpec { words: said, workdir: PathBuf::from(&place.workdir), resume, mode, hook, instructions, mcp_config: plugin_files.config.clone(), own_mcp: settings.own_mcp, model, add_dirs: read_too, disallowed, effort, plan, outbox: plugin_files.outbox.clone() };
     // From here the run owns its plugin config; `finish` drops it, and so does leaving this function by any other road.
     if let Ok(mut slot) = plugin_slot.lock() {
         *slot = Some(plugin_files);
@@ -820,6 +828,11 @@ pub fn stop(shared: &Arc<Shared>, task: &TaskId) -> Reply {
 /// sent its plan back (`note`).
 pub fn answer_with(shared: &Shared, perm: &PermissionId, d: Decision, answers: &[neko_protocol::QuestionAnswer], note: Option<&str>) -> Reply {
     let Ok(Some(p)) = lock(&shared.core).store.get_permission(perm) else { return Reply::error(ErrorCode::NotFound, "There is no such request.") };
+    // A draft card is the person's own to send or skip, with its own request (`answer_draft`): no ordinary answer, an "allow" from a
+    // notification or a key among them, sends it.
+    if p.draft.is_some() {
+        return Reply::error(ErrorCode::Refused, "A draft is answered with Send or Skip on its own card.");
+    }
     let (book, control) = match lock(&shared.runs.active).get(&p.task) {
         Some(Active { book: Some(b), control, .. }) => (b.clone(), control.clone()),
         _ => return Reply::error(ErrorCode::AlreadyAnswered, "This request has expired: its run has ended."),
@@ -834,6 +847,7 @@ pub fn answer_with(shared: &Shared, perm: &PermissionId, d: Decision, answers: &
         }
         Err(AnswerError::NotFound) => Reply::error(ErrorCode::NotFound, "There is no such request."),
         Err(AnswerError::Settled) => Reply::error(ErrorCode::AlreadyAnswered, "This request was already answered."),
+        Err(AnswerError::Behind | AnswerError::TooLong | AnswerError::IsDraft) => Reply::error(ErrorCode::Refused, "A draft is answered with Send or Skip on its own card."),
         Err(AnswerError::Store(e)) => Reply::error(ErrorCode::Internal, e.to_string()),
     }
 }
@@ -940,7 +954,7 @@ pub fn stop_all(shared: &Shared) {
     }
     // A hook helper waiting on an answer is told no now.
     for (_, tx) in lock(&shared.runs.hooks).drain() {
-        let _ = tx.send((Answer::Deny, "Neko is stopping.".into()));
+        let _ = tx.send((Answer::Deny, "Neko is stopping.".into(), None));
     }
 }
 

@@ -118,6 +118,7 @@ has one shape; only the file form differs.
   `read`, `write`, `draft`, `spend`, `delete` (each `on`, `ask` or `off`; unsaid is `off`) and `send` (`outbox` or `off`; no `on`).
   The grants must agree with the manifest, so the card cannot say less than it does: a `command`'s program is in `exec`, a `url`'s host is
   in `net`, `secrets` is exactly the declared secret settings, and every `${plugin.dir}/file` the command runs is in `files`.
+- `grants.send_tools` names the tools that send (each becomes an Outbox draft card, `outbox.md`); left out, every tool of the plugin is held.
 - **Budget** is a request: whole dollars a month (0 says it costs nothing; more needs `effects.spend` on or ask and the reverse) and
   calls a day. The person sets the real cap (the grants slice); prices are the plugin's estimates.
 - **Files** are relative paths in the folder (no `..`, no links out), at most 200, 8 MB each, sorted by path. Only a plugin from a folder

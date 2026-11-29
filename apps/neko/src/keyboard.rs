@@ -74,6 +74,9 @@ impl App {
         let p = self.book()?.permissions.get(id)?;
         let task = self.open_task()?;
         let who = task.subagent_name().unwrap_or_else(|| "The agent".to_owned());
+        if let Some(d) = &p.draft {
+            return Some(format!("{who} wants to send this in {}: {}. Send or Skip it with its buttons; no key sends it.", task.title, neko_protocol::outbox::lead(&d.input, 80)));
+        }
         let keys = if p.destructive { "It cannot be undone: press Allow once or Deny, or Command Delete denies." } else { "Command Return allows once, Command Delete denies." };
         Some(format!("{who} asks to {} in {}. {keys}", asks_to(p), task.title))
     }
@@ -135,7 +138,7 @@ mod tests {
     use neko_protocol::{PermissionId, PermissionState, RunId};
 
     fn perm(tool: &str, title: &str, detail: &str) -> Permission {
-        Permission { id: PermissionId("p".into()), task: TaskId("t".into()), run: RunId("r".into()), tool: tool.into(), title: title.into(), why: String::new(), detail: detail.into(), destructive: false, state: PermissionState::Pending, asked_ms: 0, answered_ms: None, always: String::new(), person: None }
+        Permission { id: PermissionId("p".into()), task: TaskId("t".into()), run: RunId("r".into()), tool: tool.into(), title: title.into(), why: String::new(), detail: detail.into(), destructive: false, state: PermissionState::Pending, asked_ms: 0, answered_ms: None, always: String::new(), person: None, draft: None }
     }
 
     #[test]

@@ -33,6 +33,9 @@ pub enum Out {
     /// Answer a waiting hook helper ("Ask before risky steps"): its request id (`hook:…`), the answer and why, in words for the
     /// agent.
     HookAnswer { request: String, answer: Answer, why: String },
+    /// The person pressed Send on a draft card: the waiting hook lets the tool run with exactly this input (the draft as the person
+    /// left it), and says why in words for the agent (docs/knowledge/outbox.md).
+    HookSend { request: String, input: serde_json::Value, why: String },
     /// Tell screens watching the task whether the agent is thinking (not stored).
     Activity { thinking: bool },
 }
@@ -62,6 +65,12 @@ pub struct Who {
 /// Why an answer was refused.
 #[derive(Debug)]
 pub enum AnswerError {
+    /// An older draft of the same cat waits: answer it first.
+    Behind,
+    /// A draft card is answered with `answer_draft` only, never as an ordinary request.
+    IsDraft,
+    /// What the person would send is longer than a draft may be.
+    TooLong,
     NotFound,
     /// Already answered, or expired.
     Settled,
@@ -97,6 +106,9 @@ pub struct RunBook {
     approved: std::collections::HashSet<String>,
     /// The plugins whose servers this run was given, by name.
     plugins: Vec<String>,
+    /// The plugins whose sending steps the Outbox holds, and whether Neko started this run by itself (its drafts then expire).
+    outbox: Vec<crate::outbox::Rule>,
+    auto: bool,
     /// Folders this run may also read without asking under "Ask before risky steps" (a Cattain's project, handed as `--add-dir`).
     read_too: Vec<std::path::PathBuf>,
     /// The task's `latest_line` as screens were last told, so a row's second line follows the words without a push per word.
@@ -148,7 +160,7 @@ impl RunBook {
         let last_line = core.store.get_task(task)?.map(|t| t.latest_line).unwrap_or_default();
         let rev = core.store.insert_run(&run, now)?;
         out.push(Out::Change(rev, Change::RunChanged { run: run.clone() }));
-        let mut book = RunBook { run, task: task.clone(), who, place, mode, open: None, last_flush: now, tools: HashMap::new(), asked: HashMap::new(), hook_calls: HashMap::new(), denied: Default::default(), thinking: false, approved: Default::default(), plugins: Vec::new(), read_too: Vec::new(), last_line, said_once: HashMap::new(), written: 0, writes: 0 };
+        let mut book = RunBook { run, task: task.clone(), who, place, mode, open: None, last_flush: now, tools: HashMap::new(), asked: HashMap::new(), hook_calls: HashMap::new(), denied: Default::default(), thinking: false, approved: Default::default(), plugins: Vec::new(), outbox: Vec::new(), auto: false, read_too: Vec::new(), last_line, said_once: HashMap::new(), written: 0, writes: 0 };
         if let Some(h) = changed {
             let p = book.new_part(core, PartBody::RulesChanged { cat: h.cat.id.clone(), name: h.cat.name.clone(), file: Some(h.file().to_owned()) }, now, true)?;
             out.extend(p);
@@ -194,6 +206,28 @@ impl RunBook {
     /// The plugins this run's agent was given: a request for one of their tools says it is a plugin.
     pub fn set_plugins(&mut self, names: Vec<String>) {
         self.plugins = names;
+    }
+
+    /// The plugins whose sending steps the Outbox holds in this run, and whether Neko started the run by itself, with no person
+    /// writing now (a round, a wake, a kitten): its drafts expire (docs/knowledge/outbox.md).
+    pub fn set_outbox(&mut self, rules: Vec<crate::outbox::Rule>, auto: bool) {
+        self.outbox = rules;
+        self.auto = auto;
+    }
+
+    /// The plugins whose sending steps this run holds.
+    pub fn outbox(&self) -> &[crate::outbox::Rule] {
+        &self.outbox
+    }
+
+    /// Whether Neko started this run by itself.
+    pub fn auto(&self) -> bool {
+        self.auto
+    }
+
+    /// Whether every step of this run reaches the hook (asking before risky steps); in the other modes only the Outbox's do.
+    pub fn asks_every_step(&self) -> bool {
+        self.mode == PermissionMode::Ask
     }
 
     /// The folders the run may also read ([`crate::cattains::Handed`]: a Cattain's project).
@@ -385,6 +419,7 @@ impl RunBook {
                 }
             }
             AgentEvent::PermissionAsked { id, tool, action, tool_use } => out.extend(self.asked(core, id, tool, action, tool_use, now)?),
+            AgentEvent::DraftAsked { id, plugin, tool, input, tool_use } => out.extend(self.drafted(core, id, plugin, tool, input, tool_use, now)?),
             AgentEvent::PermissionWithdrawn { id } => {
                 // A hook's step no one answered is denied; a step the CLI took back is not.
                 if let Some(t) = self.hook_calls.remove(&id)
@@ -434,6 +469,14 @@ impl RunBook {
         if !hook && tool_use.as_ref().is_some_and(|t| self.approved.contains(t)) {
             return Ok(vec![Out::Answer { request, answer: Answer::Allow }]);
         }
+        // The Outbox rule, again at the second door: a step a plugin declares as sending that the hook did not hold and the person did
+        // not send is never answered yes, in any mode.
+        if !hook
+            && let Action::Mcp { server, tool: name, .. } = &action
+            && crate::outbox::holds(&self.outbox, server, name)
+        {
+            return Ok(vec![Out::Answer { request, answer: Answer::Deny }]);
+        }
         let always = core.store.always_rules(&self.task)?;
         let home = std::env::var_os("HOME").map(std::path::PathBuf::from);
         let data = core.data_dir().to_path_buf();
@@ -448,6 +491,7 @@ impl RunBook {
             home: home.as_deref(),
             data: Some(&data),
             shared_kitten,
+            outbox: &self.outbox,
         };
         let ask = match policy::decide(&action, &cx) {
             Verdict::Allow => {
@@ -477,6 +521,7 @@ impl RunBook {
             detail: ask.detail,
             destructive: ask.destructive,
             always: policy::rule_words(&ask.rule),
+            draft: None,
             state: PermissionState::Pending,
             asked_ms: now,
             answered_ms: None,
@@ -486,6 +531,96 @@ impl RunBook {
         out.extend(self.new_part(core, PartBody::Permission { permission: perm.id.clone() }, now, true)?);
         self.asked.insert(perm.id.clone(), request);
         out.extend(self.task_status(core, TaskStatus::NeedsYou, now)?);
+        Ok(out)
+    }
+
+    /// A step a plugin declares as sending, caught by the hook: stored as a request with a draft card, shown in the thread and in Needs
+    /// you in every mode, waiting for the person's own tap. Nothing about the mode, an earlier answer or the policy lets it through.
+    #[allow(clippy::too_many_arguments)]
+    fn drafted(&mut self, core: &mut Core, request: String, plugin: String, tool: String, input: serde_json::Value, tool_use: Option<String>, now: i64) -> Result<Vec<Out>, StoreError> {
+        if let Some(t) = &tool_use {
+            self.hook_calls.insert(request.clone(), t.clone());
+        }
+        let mut out = self.flush(core, now, true)?;
+        let perm = Permission {
+            id: PermissionId(core.new_id("perm")),
+            task: self.task.clone(),
+            run: self.run.id.clone(),
+            tool: format!("mcp__{plugin}__{tool}"),
+            title: neko_protocol::outbox::title(&plugin, &tool),
+            why: neko_protocol::outbox::why(&plugin),
+            detail: neko_protocol::outbox::lead(&input, 200),
+            destructive: false,
+            person: None,
+            always: String::new(),
+            draft: Some(neko_protocol::outbox::Draft { plugin, tool, input, expires_ms: crate::outbox::expires_ms(now, self.auto), behind: 0 }),
+            state: PermissionState::Pending,
+            asked_ms: now,
+            answered_ms: None,
+        };
+        let rev = core.store.insert_permission(&perm, "", now)?;
+        out.push(Out::Change(rev, Change::PermissionChanged { permission: perm.clone() }));
+        out.extend(self.new_part(core, PartBody::Permission { permission: perm.id.clone() }, now, true)?);
+        self.asked.insert(perm.id.clone(), request);
+        out.extend(self.task_status(core, TaskStatus::NeedsYou, now)?);
+        Ok(out)
+    }
+
+    /// The person's answer to a draft card: Send (with the input as they left it, `input`; None is as drafted) or Skip. Neko writes the
+    /// sent ledger here, before the tool is let go. Refused when the card was answered or has expired, when it is not a draft, and
+    /// when an older draft of the same cat still waits (one at a time per cat).
+    pub fn answer_draft(&mut self, core: &mut Core, perm: &PermissionId, send: bool, input: Option<serde_json::Value>, now: i64) -> Result<Vec<Out>, AnswerError> {
+        let Some(p) = core.store.get_permission(perm)? else { return Err(AnswerError::NotFound) };
+        let Some(draft) = p.draft.clone() else { return Err(AnswerError::NotFound) };
+        if p.state != PermissionState::Pending {
+            return Err(AnswerError::Settled);
+        }
+        if !crate::outbox::is_head(&core.store, &p)? {
+            return Err(AnswerError::Behind);
+        }
+        let sending = input.unwrap_or_else(|| draft.input.clone());
+        if send && serde_json::to_string(&sending).map_or(true, |t| t.len() > neko_protocol::outbox::MAX_INPUT_BYTES) {
+            return Err(AnswerError::TooLong);
+        }
+        let state = if send { PermissionState::Allowed } else { PermissionState::Denied };
+        let Some((settled, rev)) = core.store.settle_permission(perm, state, now)? else { return Err(AnswerError::Settled) };
+        let mut out = vec![Out::Change(rev, Change::PermissionChanged { permission: settled })];
+        if send {
+            let task = core.store.get_task(&p.task)?;
+            let cat_name = task.as_ref().and_then(|t| t.cat.clone()).and_then(|c| core.store.list_cats().ok().and_then(|cats| cats.into_iter().find(|x| x.id == c).map(|x| x.name))).unwrap_or_default();
+            let edited = sending != draft.input;
+            let entry = neko_protocol::outbox::SentEntry {
+                id: core.new_id("sent"),
+                at_ms: now,
+                task: p.task.clone(),
+                title: task.map(|t| t.title).unwrap_or_default(),
+                cat_name,
+                plugin: draft.plugin.clone(),
+                tool: draft.tool.clone(),
+                what: neko_protocol::outbox::lead(&sending, 140),
+                input: sending.clone(),
+                edited,
+                original: edited.then(|| draft.input.clone()),
+            };
+            core.store.insert_sent(&entry, perm)?;
+        }
+        if let Some(request) = self.asked.remove(perm) {
+            if let Some(t) = self.hook_calls.remove(&request) {
+                if send {
+                    self.approved.insert(t);
+                } else {
+                    self.denied.insert(t);
+                }
+            }
+            out.push(if send {
+                Out::HookSend { request, input: sending, why: neko_protocol::outbox::SENT.to_owned() }
+            } else {
+                Out::HookAnswer { request, answer: Answer::Deny, why: neko_protocol::outbox::SKIPPED.to_owned() }
+            });
+        }
+        if self.asked.is_empty() {
+            out.extend(self.task_status(core, TaskStatus::Working, now)?);
+        }
         Ok(out)
     }
 
@@ -499,6 +634,9 @@ impl RunBook {
     /// reason the agent reads.
     pub fn answer_with(&mut self, core: &mut Core, perm: &PermissionId, d: Decision, answers: &[neko_protocol::QuestionAnswer], note: Option<&str>, now: i64) -> Result<Vec<Out>, AnswerError> {
         let Some(p) = core.store.get_permission(perm)? else { return Err(AnswerError::NotFound) };
+        if p.draft.is_some() {
+            return Err(AnswerError::IsDraft);
+        }
         let state = match d {
             Decision::AllowOnce => PermissionState::Allowed,
             // A destructive step, or one no rule can cover, is never allowed always: it counts once.

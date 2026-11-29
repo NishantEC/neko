@@ -119,7 +119,12 @@ impl Manifest {
                 spend.push(sentence("You set the real limit when you approve; Neko holds the lower one. Prices are the plugin's own estimates, so the provider's dashboard is the truth."));
             }
             out.push((SPEND, spend));
-            out.push((SEND, vec![say("Sending", if e.send == SendMode::Outbox { "only as drafts you answer yourself" } else { "never" })]));
+            let sending = match (e.send == SendMode::Outbox, g.send_tools.is_empty()) {
+                (false, _) => "never".to_owned(),
+                (true, true) => "only as drafts you answer yourself".to_owned(),
+                (true, false) => format!("only as drafts you answer yourself ({})", g.send_tools.join(", ")),
+            };
+            out.push((SEND, vec![say("Sending", sending)]));
         } else {
             // One short block: a format 1 plugin said none of it, and three headings of "not stated" would only push the buttons away.
             out.push((NOT_STATED, vec![say("Not stated", "each of its tools asks before it runs, as any tool does, unless you chose Full access")]));

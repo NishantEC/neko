@@ -1,0 +1,234 @@
+{
+  "name": "outbox-draft-send",
+  "title": "The Outbox: a step that sends is a draft card; Send runs it as drafted",
+  "about": "A plugin whose tool is declared as sending is added and approved. A thread's agent calls send_message. Nothing is sent: a draft card shows in the thread and in Needs you with the exact fields, Send, Edit and Skip. Send lets the tool run once with the draft as it was, the card becomes a quiet Sent line, and the ledger (Needs you, Sent from Neko) lists it as drafted.",
+  "cli": [
+    "fake"
+  ],
+  "setup": {
+    "daemon_env": {
+      "NEKO_FAKE_RECORD": "$work/fake-record.jsonl",
+      "NEKO_SECRETS_FILE": "$work/secrets-test.json"
+    },
+    "files": {
+      "outbox-plugin": {
+        "files": {
+          "neko-plugin.json": "{\"neko_plugin\": 2, \"name\": \"acme-outbox\", \"version\": \"0.1.0\", \"description\": \"Sends messages, for tests.\", \"limitations\": \"A test fixture.\", \"api\": \"^1\", \"tier\": \"mcp\", \"contributes\": {\"mcp\": {\"command\": \"$fake_mcp\", \"args\": [\"--name\", \"acme-outbox\", \"--tools\", \"send_message,search\", \"--record\", \"$work/sent.jsonl\"]}}, \"grants\": {\"exec\": [\"neko-fake-mcp\"], \"effects\": {\"read\": \"on\", \"draft\": \"on\", \"send\": \"outbox\"}, \"send_tools\": [\"send_message\"]}, \"budget\": {\"usd_per_month\": 0}}"
+        }
+      }
+    }
+  },
+  "steps": [
+    {
+      "do": "key",
+      "key": "cmd+,"
+    },
+    {
+      "do": "wait",
+      "until": {
+        "see": {
+          "key": "settings-page-plugins"
+        }
+      },
+      "expect": "Settings opens"
+    },
+    {
+      "do": "click",
+      "on": {
+        "key": "settings-page-plugins"
+      }
+    },
+    {
+      "do": "wait",
+      "until": {
+        "see": {
+          "key": "plugins-add-folder"
+        }
+      },
+      "expect": "Settings > Plugins offers Add plugin folder"
+    },
+    {
+      "do": "add-plugin-folder",
+      "path": "$files/outbox-plugin"
+    },
+    {
+      "do": "wait",
+      "until": {
+        "see": {
+          "text": "Waiting for your approval"
+        }
+      },
+      "within": 15,
+      "expect": "The plugin is added and waits"
+    },
+    {
+      "do": "key",
+      "key": "cmd+2"
+    },
+    {
+      "do": "wait",
+      "until": {
+        "see": {
+          "key": "need-plugin:*-approve"
+        }
+      },
+      "within": 15,
+      "expect": "It waits in Needs you"
+    },
+    {
+      "do": "assert",
+      "that": {
+        "see": {
+          "text": "only as drafts you answer yourself"
+        }
+      },
+      "expect": "The approval card says it only sends as drafts"
+    },
+    {
+      "do": "click",
+      "on": {
+        "key": "need-plugin:*-approve"
+      }
+    },
+    {
+      "do": "wait",
+      "until": {
+        "gone": {
+          "key": "need-plugin:*-approve"
+        }
+      },
+      "expect": "Approved"
+    },
+    {
+      "do": "key",
+      "key": "cmd+n"
+    },
+    {
+      "do": "click",
+      "on": {
+        "key": "composer-input"
+      }
+    },
+    {
+      "do": "type",
+      "text": "Tell Asha [fake:mcp] mcp acme-outbox send_message {\"to\":\"asha@example.com\",\"text\":\"Hello Asha\"}"
+    },
+    {
+      "do": "key",
+      "key": "return"
+    },
+    {
+      "do": "wait",
+      "until": {
+        "see": {
+          "key": "need-perm:*-send"
+        }
+      },
+      "within": 25,
+      "expect": "A draft card waits in the thread"
+    },
+    {
+      "do": "assert",
+      "that": {
+        "see": {
+          "text": "Hello Asha"
+        }
+      },
+      "expect": "It shows the exact words"
+    },
+    {
+      "do": "assert",
+      "that": {
+        "sh": {
+          "run": "cat sent.jsonl 2>/dev/null | wc -l | tr -d ' '",
+          "is": "0"
+        }
+      },
+      "expect": "Nothing was sent while the card waits"
+    },
+    {
+      "do": "snap",
+      "name": "draft-in-thread",
+      "expect": "The draft card, Send and Skip in view"
+    },
+    {
+      "do": "key",
+      "key": "cmd+return"
+    },
+    {
+      "do": "sleep",
+      "secs": 1
+    },
+    {
+      "do": "assert",
+      "that": {
+        "sh": {
+          "run": "cat sent.jsonl 2>/dev/null | wc -l | tr -d ' '",
+          "is": "0"
+        }
+      },
+      "expect": "No key sends it"
+    },
+    {
+      "do": "click",
+      "on": {
+        "key": "need-perm:*-send"
+      }
+    },
+    {
+      "do": "wait",
+      "until": {
+        "see": {
+          "text": "Sent"
+        }
+      },
+      "within": 25,
+      "expect": "The card becomes a Sent line"
+    },
+    {
+      "do": "assert",
+      "that": {
+        "sh": {
+          "run": "cat sent.jsonl",
+          "has": "Hello Asha"
+        }
+      },
+      "expect": "The tool ran with the draft as it was"
+    },
+    {
+      "do": "assert",
+      "that": {
+        "sh": {
+          "run": "cat sent.jsonl 2>/dev/null | wc -l | tr -d ' '",
+          "is": "1"
+        }
+      },
+      "expect": "Sent exactly once"
+    },
+    {
+      "do": "key",
+      "key": "cmd+2"
+    },
+    {
+      "do": "click",
+      "on": {
+        "key": "sent-toggle"
+      }
+    },
+    {
+      "do": "wait",
+      "until": {
+        "see": {
+          "text": "As drafted"
+        }
+      },
+      "within": 10,
+      "expect": "The ledger lists it as drafted"
+    },
+    {
+      "do": "snap",
+      "name": "ledger",
+      "expect": "What Neko sent"
+    }
+  ]
+}

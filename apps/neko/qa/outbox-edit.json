@@ -1,0 +1,221 @@
+{
+  "name": "outbox-edit",
+  "title": "The Outbox: an edited draft reaches the tool exactly as edited",
+  "about": "Edit opens each field as a box. The words are replaced and Send is pressed: the plugin's tool receives the edited words, not the drafted ones, and the ledger says Edited by you.",
+  "cli": [
+    "fake"
+  ],
+  "setup": {
+    "daemon_env": {
+      "NEKO_FAKE_RECORD": "$work/fake-record.jsonl",
+      "NEKO_SECRETS_FILE": "$work/secrets-test.json"
+    },
+    "files": {
+      "outbox-plugin": {
+        "files": {
+          "neko-plugin.json": "{\"neko_plugin\": 2, \"name\": \"acme-outbox\", \"version\": \"0.1.0\", \"description\": \"Sends messages, for tests.\", \"limitations\": \"A test fixture.\", \"api\": \"^1\", \"tier\": \"mcp\", \"contributes\": {\"mcp\": {\"command\": \"$fake_mcp\", \"args\": [\"--name\", \"acme-outbox\", \"--tools\", \"send_message,search\", \"--record\", \"$work/sent.jsonl\"]}}, \"grants\": {\"exec\": [\"neko-fake-mcp\"], \"effects\": {\"read\": \"on\", \"draft\": \"on\", \"send\": \"outbox\"}, \"send_tools\": [\"send_message\"]}, \"budget\": {\"usd_per_month\": 0}}"
+        }
+      }
+    }
+  },
+  "steps": [
+    {
+      "do": "key",
+      "key": "cmd+,"
+    },
+    {
+      "do": "wait",
+      "until": {
+        "see": {
+          "key": "settings-page-plugins"
+        }
+      },
+      "expect": "Settings opens"
+    },
+    {
+      "do": "click",
+      "on": {
+        "key": "settings-page-plugins"
+      }
+    },
+    {
+      "do": "wait",
+      "until": {
+        "see": {
+          "key": "plugins-add-folder"
+        }
+      },
+      "expect": "Settings > Plugins offers Add plugin folder"
+    },
+    {
+      "do": "add-plugin-folder",
+      "path": "$files/outbox-plugin"
+    },
+    {
+      "do": "wait",
+      "until": {
+        "see": {
+          "text": "Waiting for your approval"
+        }
+      },
+      "within": 15,
+      "expect": "The plugin is added and waits"
+    },
+    {
+      "do": "key",
+      "key": "cmd+2"
+    },
+    {
+      "do": "wait",
+      "until": {
+        "see": {
+          "key": "need-plugin:*-approve"
+        }
+      },
+      "within": 15,
+      "expect": "It waits in Needs you"
+    },
+    {
+      "do": "assert",
+      "that": {
+        "see": {
+          "text": "only as drafts you answer yourself"
+        }
+      },
+      "expect": "The approval card says it only sends as drafts"
+    },
+    {
+      "do": "click",
+      "on": {
+        "key": "need-plugin:*-approve"
+      }
+    },
+    {
+      "do": "wait",
+      "until": {
+        "gone": {
+          "key": "need-plugin:*-approve"
+        }
+      },
+      "expect": "Approved"
+    },
+    {
+      "do": "key",
+      "key": "cmd+n"
+    },
+    {
+      "do": "click",
+      "on": {
+        "key": "composer-input"
+      }
+    },
+    {
+      "do": "type",
+      "text": "Tell Asha [fake:mcp] mcp acme-outbox send_message {\"to\":\"asha@example.com\",\"text\":\"Hello Asha\"}"
+    },
+    {
+      "do": "key",
+      "key": "return"
+    },
+    {
+      "do": "wait",
+      "until": {
+        "see": {
+          "key": "need-perm:*-edit"
+        }
+      },
+      "within": 25,
+      "expect": "A draft card waits"
+    },
+    {
+      "do": "click",
+      "on": {
+        "key": "need-perm:*-edit"
+      }
+    },
+    {
+      "do": "wait",
+      "until": {
+        "see": {
+          "key": "need-perm:*-edit-text"
+        }
+      },
+      "expect": "The fields are boxes"
+    },
+    {
+      "do": "click",
+      "on": {
+        "key": "need-perm:*-edit-text"
+      }
+    },
+    {
+      "do": "key",
+      "key": "cmd+a"
+    },
+    {
+      "do": "type",
+      "text": "Hello Asha, see you at 3."
+    },
+    {
+      "do": "snap",
+      "name": "editing",
+      "expect": "The edited words, Send still in view"
+    },
+    {
+      "do": "click",
+      "on": {
+        "key": "need-perm:*-send"
+      }
+    },
+    {
+      "do": "wait",
+      "until": {
+        "see": {
+          "text": "Sent"
+        }
+      },
+      "within": 25,
+      "expect": "Sent"
+    },
+    {
+      "do": "assert",
+      "that": {
+        "sh": {
+          "run": "cat sent.jsonl",
+          "has": "see you at 3"
+        }
+      },
+      "expect": "The tool got the edited words"
+    },
+    {
+      "do": "assert",
+      "that": {
+        "sh": {
+          "run": "cat sent.jsonl",
+          "lacks": "\"text\":\"Hello Asha\""
+        }
+      },
+      "expect": "Not the drafted words"
+    },
+    {
+      "do": "key",
+      "key": "cmd+2"
+    },
+    {
+      "do": "click",
+      "on": {
+        "key": "sent-toggle"
+      }
+    },
+    {
+      "do": "wait",
+      "until": {
+        "see": {
+          "text": "Edited by you"
+        }
+      },
+      "within": 10,
+      "expect": "The ledger says it was edited"
+    }
+  ]
+}
