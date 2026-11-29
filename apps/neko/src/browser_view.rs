@@ -7,10 +7,9 @@
 
 use neko_protocol::{BrowserShot, BrowserState, TaskId};
 use rune::{El, col, el, row, text};
-use rune_ui_style::{ButtonVariant, Size, Tone, weight};
+use rune_ui_style::{ButtonVariant, Size, weight};
 
 use crate::state::App;
-use crate::ui::badge::Badge;
 use crate::ui::base::{Shape, Theme, glyph, paint};
 use crate::ui::icons;
 use crate::ui::portrait::{Activity, Portrait};
@@ -153,7 +152,7 @@ pub fn plugin_card(s: &App, t: &Theme) -> El {
         .child(text("Browser").key("browser-card-name").role("heading").level(3).font(weight(t.ty.md, t.ty.semibold)).color(t.ink()).truncate().min_w(0.0))
         .child(text("Comes with Neko").key("browser-card-kind").font(t.ty.sm).color(t.ink_faint()).truncate().min_w(0.0));
     let switch = Switch::<App>::new("browser-switch", format!("Browser is {}", if on { "on" } else { "off" }), on).disabled(busy || info.is_none()).on_toggle(move |s: &mut App| s.set_browser_on(!on)).build(t);
-    let head = row().w_full().gap(t.space.at(3.0)).center_y().child(tile).child(who).child(Badge::new("browser-state", words).tone(if on { Tone::Success } else { Tone::Neutral }).dot().build(t)).child(switch);
+    let head = row().w_full().gap(t.space.at(3.0)).center_y().child(tile).child(who).child(switch);
 
     let mut card = col().key("browser-card").role("group").label(format!("Browser: {words}")).w_full().padding(t.metrics.inset).gap(t.space.at(3.0)).radius(t.radius.xl).round_as(t);
     card = paint(card, &t.mat.slab.base).child(head);

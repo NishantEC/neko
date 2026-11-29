@@ -68,7 +68,7 @@ fn settings_has_a_plugins_page_and_its_empty_state_says_none_come_with_neko() {
         assert!(has_key(&rt, key), "{key}");
     }
     let all = names(&rt);
-    assert!(all.contains("No plugins yet") && all.contains("None come with Neko"), "{all}");
+    assert!(all.contains("No other plugins yet") && all.contains("Apart from the Browser"), "{all}");
     // The same two buttons, by the same names, once there are plugins.
     let rt = runtime((760.0, 560.0), false, scene("plugins"));
     assert!(has_key(&rt, "plugins-add-json") && has_key(&rt, "plugins-add-folder") && !has_key(&rt, "plugins-empty"));

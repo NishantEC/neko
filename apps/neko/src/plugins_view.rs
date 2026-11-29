@@ -173,8 +173,8 @@ pub fn page(s: &App, t: &Theme, f: &crate::settings_view::Found, layer: &mut Vec
     // The browser ships inside Neko and is always listed, last, off until switched on (`browser_view.rs`).
     let browser = f.lit(t, "browser", crate::browser_view::plugin_card(s, t));
     if s.plugins.is_empty() {
-        let empty = Empty::new("plugins-empty", &ui::icons::PLUG, "No plugins yet")
-            .description("A plugin gives your cats more tools, like searching your docs or filing a ticket. None come with Neko except the Browser: you add each one, and it runs only after you approve exactly what it will run.")
+        let empty = Empty::new("plugins-empty", &ui::icons::PLUG, "No other plugins yet")
+            .description("A plugin gives your cats more tools, like searching your docs or filing a ticket. Apart from the Browser, none comes with Neko: you add each one, and it runs only after you approve exactly what it will run.")
             .action(add_buttons(t, f))
             .build(t);
         return part.child(browser).child(empty);

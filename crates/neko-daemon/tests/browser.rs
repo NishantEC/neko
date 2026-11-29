@@ -192,7 +192,7 @@ fn a_new_site_asks_under_ask_before_risky_steps_and_nothing_opens_until_allowed(
     let p = asked.take().unwrap();
     assert_eq!((p.title.as_str(), p.detail.as_str()), ("Open example.org in the cat's browser", "https://example.org/"));
     assert_eq!(r.launches(), "", "nothing opens before the person allows it");
-    assert_eq!(c.request(Request::AnswerPermission { permission: p.id.clone(), decision: Decision::Deny }).unwrap(), Reply::Ok);
+    assert_eq!(c.request(Request::AnswerPermission { permission: p.id.clone(), decision: Decision::Deny, answers: vec![], note: None }).unwrap(), Reply::Ok);
     until("the run to end", || !task(&mut c, &t.id).status.is_active());
     assert_eq!(r.launches(), "", "denied: no browser was started");
     // Allowed once: it opens.
@@ -201,7 +201,7 @@ fn a_new_site_asks_under_ask_before_risky_steps_and_nothing_opens_until_allowed(
         asked = transcript(&mut c, &t2.id).permissions.iter().find(|p| p.state == PermissionState::Pending).cloned();
         asked.is_some()
     });
-    assert_eq!(c.request(Request::AnswerPermission { permission: asked.take().unwrap().id, decision: Decision::AllowOnce }).unwrap(), Reply::Ok);
+    assert_eq!(c.request(Request::AnswerPermission { permission: asked.take().unwrap().id, decision: Decision::AllowOnce, answers: vec![], note: None }).unwrap(), Reply::Ok);
     ended(&mut c, &t2.id);
     assert!(r.calls().last().unwrap().text.contains("Opened Example Org"), "{:?}", r.calls().last());
 }
