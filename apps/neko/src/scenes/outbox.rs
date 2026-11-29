@@ -82,7 +82,10 @@ pub fn needs_you_outbox(s: &mut App) {
     second_input["text"] = serde_json::json!("Lee, the nightly build passed. Nothing for you to do.");
     let mut by_round = permission(&b, "perm_b1", ago(s, 40), Draft { input: second_input, ..draft(0, Some(s.now_ms + 7 * 3_600_000)) });
     by_round.detail = neko_protocol::outbox::lead(&by_round.draft.as_ref().expect("a draft").input, 200);
-    s.needs = vec![item(s, &b, by_round, 40), item(s, &a, first, 6)];
+    let mut miso = item(s, &a, first, 6);
+    miso.cat = "cat_miso".into();
+    miso.cat_name = "miso".into();
+    s.needs = vec![item(s, &b, by_round, 40), miso];
     for t in &mut s.tasks {
         if t.id == a.id || t.id == b.id {
             t.status = TaskStatus::NeedsYou;

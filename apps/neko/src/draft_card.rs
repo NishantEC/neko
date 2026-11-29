@@ -129,7 +129,8 @@ pub fn answers(s: &App, t: &Theme, item: &str, p: &Permission, d: &Draft, who: &
 
 /// The lead of the card: "miso wants to send this", and what it sends with.
 pub fn leader(who: &str) -> String {
-    if who.is_empty() || who == "Claude" { "Wants to send this".to_owned() } else { format!("{who} wants to send this") }
+    let who = if who.is_empty() { "Claude" } else { who };
+    format!("{who} wants to send this")
 }
 
 /// The second line: "with acme-outbox · send_message".
@@ -273,7 +274,8 @@ mod tests {
     #[test]
     fn the_card_says_who_wants_to_send_what_with() {
         assert_eq!(leader("miso"), "miso wants to send this");
-        assert_eq!(leader("Claude"), "Wants to send this");
+        assert_eq!(leader("Claude"), "Claude wants to send this");
+        assert_eq!(leader(""), "Claude wants to send this");
         assert_eq!(under(&draft(0, None)), "with acme-outbox \u{b7} send_message");
     }
 

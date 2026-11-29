@@ -107,7 +107,11 @@ pub fn need_leader(item: &NeedsItem) -> String {
         Need::Permission { permission } => match &permission.person {
             Some(PersonAsk::Plan { .. }) => with("has", "a plan for you to approve".to_owned()),
             Some(PersonAsk::Questions { .. }) => with("has", "a question".to_owned()),
-            None if permission.draft.is_some() => with("wants to", "send this".to_owned()),
+            None if permission.draft.is_some() => match &kitten {
+                Some(k) => format!("{k} wants to send this"),
+                None if item.cat_name.is_empty() => "Claude wants to send this".to_owned(),
+                None => format!("{} wants to send this", item.cat_name),
+            },
             None => with("wants to", wants(&permission.title, &permission.detail)),
         },
         Need::Question { kitten: Some(k), .. } => format!("Kitten {k} has a question"),
