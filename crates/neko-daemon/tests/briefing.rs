@@ -76,6 +76,15 @@ fn utc_in(ms: i64) -> String {
     format!("{:02}:{:02}", t / 60, t % 60)
 }
 
+/// Moves the daemon's clock to the next noon (UTC) and returns that offset, so "three hours later, the same day" holds whatever hour
+/// the tests run at: from real now, three hours on crosses midnight after 21:00 UTC.
+fn at_noon(c: &mut Client) -> i64 {
+    let day = 24 * HOUR;
+    let base = (12 * HOUR - now_ms().rem_euclid(day)).rem_euclid(day);
+    clock(c, base);
+    base
+}
+
 /// Waits up to `limit` for a `BriefingDue` event, if one comes.
 fn due_within(c: &mut Client, limit: Duration) -> Option<BriefingCounts> {
     let end = Instant::now() + limit;
@@ -185,20 +194,21 @@ fn the_morning_settings_are_kept_validated_and_heard() {
 fn the_morning_posts_one_notification_with_the_counts_and_no_second_the_same_day() {
     let d = daemon("briefing-morning");
     let mut c = screen(&d);
+    let noon = at_noon(&mut c);
     finished_task(&mut c, "Check the docs [fake:plain]");
     let q = task(&mut c, "Rename the button [fake:question]");
     wait_for("the question", || Some(()).filter(|_| status_of(&mut c, &q.id) == TaskStatus::Asked));
-    // The morning is three hours from now by the scheduler's clock, which is moved to just after it.
-    let at = utc_in(3 * HOUR);
+    // The morning is three hours after noon by the scheduler's clock, which is moved to just after it.
+    let at = utc_in(noon + 3 * HOUR);
     assert!(matches!(c.request(Request::SetBriefingSettings { settings: BriefingSettings { morning_on: true, morning_at: at } }).unwrap(), Reply::BriefingSettings { .. }));
     assert_eq!(due_within(&mut c, Duration::from_millis(800)), None, "not before its time");
-    clock(&mut c, 3 * HOUR + 2 * MIN);
+    clock(&mut c, noon + 3 * HOUR + 2 * MIN);
     let counts = due_within(&mut c, Duration::from_secs(10)).expect("the morning's notification");
     assert_eq!((counts.finished, counts.needs_you, counts.news), (1, 1, true));
     assert_eq!(counts.headline(), "1 finished, 1 needs you");
     // Later the same morning, and later the same day: nothing more.
     for extra in [4 * MIN, HOUR, 5 * HOUR] {
-        clock(&mut c, 3 * HOUR + 2 * MIN + extra);
+        clock(&mut c, noon + 3 * HOUR + 2 * MIN + extra);
         assert_eq!(due_within(&mut c, Duration::from_millis(600)), None, "once a day");
     }
 }
@@ -207,9 +217,10 @@ fn the_morning_posts_one_notification_with_the_counts_and_no_second_the_same_day
 fn an_empty_window_posts_nothing() {
     let d = daemon("briefing-empty");
     let mut c = screen(&d);
-    let at = utc_in(3 * HOUR);
+    let noon = at_noon(&mut c);
+    let at = utc_in(noon + 3 * HOUR);
     assert!(matches!(c.request(Request::SetBriefingSettings { settings: BriefingSettings { morning_on: true, morning_at: at } }).unwrap(), Reply::BriefingSettings { .. }));
-    clock(&mut c, 3 * HOUR + 2 * MIN);
+    clock(&mut c, noon + 3 * HOUR + 2 * MIN);
     assert_eq!(due_within(&mut c, Duration::from_secs(2)), None, "nothing happened: nothing is posted");
 }
 
@@ -218,10 +229,11 @@ fn a_notification_that_comes_due_with_no_screen_waits_for_one_the_same_day() {
     let d = daemon("briefing-wait");
     // No screen is subscribed: this client only asks.
     let mut away = d.client();
+    let noon = at_noon(&mut away);
     finished_task(&mut away, "Check the docs [fake:plain]");
-    let at = utc_in(3 * HOUR);
+    let at = utc_in(noon + 3 * HOUR);
     assert!(matches!(away.request(Request::SetBriefingSettings { settings: BriefingSettings { morning_on: true, morning_at: at } }).unwrap(), Reply::BriefingSettings { .. }));
-    clock(&mut away, 3 * HOUR + 2 * MIN);
+    clock(&mut away, noon + 3 * HOUR + 2 * MIN);
     std::thread::sleep(Duration::from_millis(800));
     // A screen connects the same day: the notification that waited is posted, once.
     let mut back = d.client();
