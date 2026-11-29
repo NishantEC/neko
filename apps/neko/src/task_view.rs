@@ -409,7 +409,7 @@ fn part_el(s: &App, t: &Theme, book: &Book, r: &Run, w: &Who, p: &Part, streamin
         PartBody::Notice { .. } => notice(t, p),
         PartBody::ToSubagent { .. } => crate::subagents_view::to_kitten_note(s, t, p, &w.subject()),
         PartBody::CattainMade { .. } => crate::cattain_view::made_note(s, t, p),
-        PartBody::Person { .. } | PartBody::RulesChanged { .. } | PartBody::Subagent { .. } | PartBody::Wake { .. } | PartBody::CrewWake { .. } | PartBody::EventWake { .. } | PartBody::Brief { .. } => None,
+        PartBody::Person { .. } | PartBody::RulesChanged { .. } | PartBody::Subagent { .. } | PartBody::Wake { .. } | PartBody::CrewWake { .. } | PartBody::EventWake { .. } | PartBody::Brief { .. } | PartBody::KittenMerge { .. } => None,
     }
 }
 
@@ -748,7 +748,7 @@ fn items_of(s: &App, t: &Theme, task: &Task, book: &Book) -> Vec<El> {
                 None => turn::person(s, t, &format!("part-{}", p.seq), &format!("part-{}-words", p.seq), p.body.text()),
             }),
             Block::Loose(p) => items.extend(
-                notice(t, p).or_else(|| crate::cattain_view::brief(s, t, book, p)).or_else(|| rules_changed(t, p)).or_else(|| crate::subagents_view::wake_note(s, t, p)).or_else(|| crate::crew_view::wake_note(s, t, p)).or_else(|| crate::waits::wake_note(s, t, p)).or_else(|| crate::waits::round_message(s, t, p)).or_else(|| crate::subagents_view::card_stack(s, t, &[p])),
+                notice(t, p).or_else(|| crate::cattain_view::brief(s, t, book, p)).or_else(|| rules_changed(t, p)).or_else(|| crate::subagents_view::wake_note(s, t, p)).or_else(|| crate::crew_view::wake_note(s, t, p)).or_else(|| crate::waits::wake_note(s, t, p)).or_else(|| crate::waits::round_message(s, t, p)).or_else(|| crate::land_view::merge_card(s, t, p)).or_else(|| crate::subagents_view::card_stack(s, t, &[p])),
             ),
             Block::Run(r, parts) => items.extend(run_block(s, t, book, r, &parts, task)),
         }

@@ -418,6 +418,11 @@ impl App {
                 }
             }
             Tab::Changes => {
+                // The Land row is in the overview.
+                if (!self.pane.overview.contains_key(&root) || self.pane.stale.contains(&root)) && !self.pane.asked.contains(&root) && self.send(Request::GetOverview { task: root.clone() }).is_some() {
+                    self.pane.stale.remove(&root);
+                    self.pane.asked.insert(root.clone());
+                }
                 if self.review.as_ref().is_none_or(|r| r.task != root) {
                     self.load_default_changes();
                 } else if let Some(r) = self.review.as_ref().filter(|r| r.stale) {

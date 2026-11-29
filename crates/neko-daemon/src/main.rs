@@ -14,6 +14,7 @@ mod gitlock;
 mod heat;
 mod hook;
 mod http;
+mod land;
 mod mcp_server;
 mod plugins;
 mod power;

@@ -158,6 +158,9 @@ pub struct Overview {
     /// What is uncommitted in the folder now; `None` when the folder is not in a git repository or is gone.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub uncommitted: Option<Changes>,
+    /// The Land row (version 30): the thread's own branch against the one it began from, when it is ahead.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub land: Option<crate::Land>,
 }
 
 /// One file's lines: a unified diff's hunks, each line with its mark first (`@`, `+`, `-`, a space, or `\`).

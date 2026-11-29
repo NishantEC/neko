@@ -226,7 +226,7 @@ fn overview(th: &Task) -> neko_protocol::Overview {
     let files = vec![diff_file("docs/setup.md", neko_protocol::FileStatus::Modified, 1, 1), diff_file("docs/faq.md", neko_protocol::FileStatus::Modified, 1, 1), diff_file("src/auth.rs", neko_protocol::FileStatus::Modified, 12, 6)];
     let (added, removed) = (files.iter().map(|f| f.added).sum(), files.iter().map(|f| f.removed).sum());
     let changes = neko_protocol::DiffSummary { task: th.id.clone(), run: None, source: neko_protocol::DiffSource::Thread, root: FOLDER.into(), files, added, removed };
-    neko_protocol::Overview { task: th.id.clone(), folder: Some(FOLDER.into()), branch: Some("neko/4f2a".into()), changes: Some(changes), uncommitted: None }
+    neko_protocol::Overview { task: th.id.clone(), folder: Some(FOLDER.into()), branch: Some("neko/4f2a".into()), changes: Some(changes), uncommitted: None, land: None }
 }
 
 fn open_pane(s: &mut App, th: &Task, tab: crate::pane::Tab) {
@@ -645,4 +645,102 @@ pub fn question_kitten_answered(s: &mut App) {
     s.pane.kittens.insert(th.clone(), vec![a.id.clone()]);
     let task = s.tasks.iter().find(|t| t.id == th).cloned().expect("the thread");
     open_pane(s, &task, crate::pane::Tab::Kitten(a.id.clone()));
+}
+
+// ---- Landing (roast fix batch 8) ---------------------------------------------------------------------------------------------------
+
+use neko_protocol::land::{MergeKitten, MergeState};
+use neko_protocol::{Land, Need, NeedsItem};
+
+/// The thread woken by both reports, with the merge card Neko put after them.
+fn merge_staged(s: &mut App, state: MergeState) -> Task {
+    wake(s);
+    let th = s.open.clone().and_then(|id| s.tasks.iter().find(|t| t.id == id).cloned()).expect("the thread");
+    let kittens = vec![MergeKitten { number: "1".into(), branch: "neko/4f2a-1".into(), commits: 2 }, MergeKitten { number: "2".into(), branch: "neko/4f2a-2".into(), commits: 1 }];
+    let book = s.books.get_mut(&th.id).expect("its book");
+    let seq = book.parts.iter().map(|p| p.seq).max().unwrap_or(0) + 1;
+    let at = book.runs.last().and_then(|r| r.ended_ms).unwrap_or(0);
+    book.parts.push(neko_protocol::Part { id: neko_protocol::PartId("part_merge".into()), task: th.id.clone(), run: None, seq, body: PartBody::KittenMerge { kittens, state }, at_ms: at, ended_ms: Some(at) });
+    for r in &mut book.runs {
+        r.branch = Some("neko/4f2a".into());
+    }
+    th
+}
+
+pub fn merge_ready(s: &mut App) {
+    merge_staged(s, MergeState::Ready);
+}
+
+pub fn merge_conflict(s: &mut App) {
+    merge_staged(s, MergeState::Conflict { number: "2".into(), files: vec!["src/auth.rs".into(), "docs/setup.md".into()] });
+}
+
+pub fn merge_done(s: &mut App) {
+    merge_staged(s, MergeState::Merged { before: "1a2b3c4".into(), head: "5d6e7f8".into() });
+}
+
+pub fn merge_confirm(s: &mut App) {
+    let th = merge_staged(s, MergeState::Ready);
+    s.confirm = Some(crate::state::Confirm::MergeKittens { task: th.id, part: neko_protocol::PartId("part_merge".into()), branches: vec!["neko/4f2a-1".into(), "neko/4f2a-2".into()], into: "neko/4f2a".into() });
+}
+
+/// Needs you with the merge conflict among the others.
+pub fn merge_needs(s: &mut App) {
+    let th = merge_staged(s, MergeState::Conflict { number: "2".into(), files: vec!["src/auth.rs".into(), "docs/setup.md".into()] });
+    s.needs.push(NeedsItem {
+        id: "merge:part_merge".into(),
+        task: th.id.clone(),
+        workspace: th.workspace.clone(),
+        title: th.title.clone(),
+        cat: String::new(),
+        cat_name: String::new(),
+        since_ms: start(s) + 20 * 60_000,
+        need: Need::MergeConflict { part: neko_protocol::PartId("part_merge".into()), kitten: "2".into(), branch: "neko/4f2a-2".into(), files: vec!["src/auth.rs".into(), "docs/setup.md".into()] },
+        subagent: None,
+    });
+    s.open_needs();
+}
+
+fn land(ahead: u32, conflicts: Vec<String>, why: Option<&str>) -> Land {
+    Land { task: neko_protocol::TaskId(String::new()), branch: "neko/4f2a".into(), base: "main".into(), ahead, conflicts, why: why.map(str::to_owned) }
+}
+
+fn land_staged(s: &mut App, tab: crate::pane::Tab, l: Land) {
+    let th = thread(TaskStatus::Done);
+    stage(s, th.clone(), Vec::new());
+    let mut sc = Script::new(&th, "run_1", start(s));
+    sc.say("Fixed the order in the sign-in handler and the two dead links. Three commits are on the branch.", true);
+    let mut r = run("run_1", &th, RunStatus::Done, start(s), 90);
+    r.branch = Some("neko/4f2a".into());
+    r.changes = None;
+    open_thread(s, &th, vec![r], vec![sc]);
+    let mut o = overview(&th);
+    o.land = Some(Land { task: th.id.clone(), ..l });
+    if tab == crate::pane::Tab::Changes {
+        let mut r = crate::state::Review::new(th.id.clone(), neko_protocol::DiffSource::Thread, None, None);
+        r.summary = o.changes.clone();
+        s.review = Some(r);
+    }
+    s.pane.choice = Some(true);
+    s.pane.sheet = true;
+    s.pane.overview.insert(th.id.clone(), o);
+    s.pane.tab.insert(th.id.clone(), tab);
+}
+
+pub fn land_overview(s: &mut App) {
+    land_staged(s, crate::pane::Tab::Overview, land(3, Vec::new(), None));
+}
+
+pub fn land_changes(s: &mut App) {
+    land_staged(s, crate::pane::Tab::Changes, land(3, Vec::new(), None));
+}
+
+pub fn land_conflicts(s: &mut App) {
+    land_staged(s, crate::pane::Tab::Overview, land(3, vec!["src/auth.rs".into(), "docs/setup.md".into()], None));
+}
+
+pub fn land_confirm(s: &mut App) {
+    land_staged(s, crate::pane::Tab::Overview, land(3, Vec::new(), None));
+    let th = s.open.clone().expect("the thread");
+    s.confirm = Some(crate::state::Confirm::Land { task: th, how: neko_protocol::LandHow::Squash, branch: "neko/4f2a".into(), base: "main".into() });
 }

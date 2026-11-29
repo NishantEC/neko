@@ -1,0 +1,444 @@
+//! Landing (docs/knowledge/subagents.md, "Merging"; docs/knowledge/workspaces.md, "Landing"): Neko, not the model, merges what
+//! finished own-copy kittens committed into the thread's own branch, and lands the thread's branch in the one it began from.
+//!
+//! Every git command here is one of a few, never forced:
+//!
+//! - the thread's branch: `git merge --no-ff --no-edit -m <words> <kitten branch>` in the thread's own worktree; a conflict runs
+//!   `git merge --abort` (and, when an earlier branch of the same press had merged, `git reset --keep <the tip before>`), so the
+//!   branch is exactly as it was;
+//! - Land: `git merge-tree --write-tree --name-only <base> <branch>` first (nothing is written to any folder), then `git merge
+//!   --no-ff` or `git merge --squash` and `git commit` in the folder where the base branch is checked out, which must have no
+//!   uncommitted changes; when the base is checked out nowhere, `git commit-tree` and `git update-ref <ref> <new> <old>` with the
+//!   old value, so a branch that moved meanwhile is never overwritten.
+//!
+//! Neither deletes a branch, and no commit is amended, rebased or reset on a branch that is not the thread's own `neko/*` one.
+
+use std::path::PathBuf;
+use std::process::Output;
+use std::sync::Arc;
+use std::time::Duration;
+
+use neko_core::{Place, find, workplace};
+use neko_protocol::land::{self, MergeAction, MergeKitten, MergeState};
+use neko_protocol::{Change, ErrorCode, Land, LandHow, Part, PartBody, PartId, Reply, Task, TaskId};
+
+use crate::server::{Shared, lock};
+
+const LIMIT: Duration = Duration::from_secs(60);
+
+fn refused(words: impl Into<String>) -> Reply {
+    Reply::error(ErrorCode::Refused, words)
+}
+
+/// git in one folder.
+struct Git(PathBuf);
+
+impl Git {
+    fn run(&self, args: &[&str]) -> Option<Output> {
+        let mut c = neko_core::checkpoint::command(&self.0);
+        c.arg("-c").arg("commit.gpgsign=false").env("GIT_EDITOR", "true");
+        c.args(args);
+        find::run_for(c, LIMIT)
+    }
+
+    /// The command's output when it succeeded.
+    fn out(&self, args: &[&str]) -> Option<String> {
+        let o = self.run(args)?;
+        o.status.success().then(|| String::from_utf8_lossy(&o.stdout).trim().to_owned())
+    }
+
+    fn ok(&self, args: &[&str]) -> bool {
+        self.run(args).is_some_and(|o| o.status.success())
+    }
+
+    /// Like [`Git::run`], signing with Neko's own name when the person's git has none.
+    fn run_signed(&self, args: &[&str]) -> Option<Output> {
+        let mut c = neko_core::checkpoint::command(&self.0);
+        c.arg("-c").arg("commit.gpgsign=false").env("GIT_EDITOR", "true");
+        if self.out(&["config", "user.email"]).is_none_or(|e| e.is_empty()) {
+            c.env("GIT_AUTHOR_NAME", "Neko").env("GIT_AUTHOR_EMAIL", "neko@localhost").env("GIT_COMMITTER_NAME", "Neko").env("GIT_COMMITTER_EMAIL", "neko@localhost");
+        }
+        c.args(args);
+        find::run_for(c, LIMIT)
+    }
+
+    fn head(&self) -> Option<String> {
+        self.out(&["rev-parse", "--verify", "--quiet", "HEAD^{commit}"])
+    }
+
+    fn branch(&self) -> Option<String> {
+        self.out(&["symbolic-ref", "--quiet", "--short", "HEAD"])
+    }
+
+    /// Nothing tracked is modified (an untracked file that is in the way makes git itself refuse).
+    fn tracked_clean(&self) -> bool {
+        self.out(&["status", "--porcelain", "--untracked-files=no", "--ignore-submodules=all"]).is_some_and(|s| s.is_empty())
+    }
+
+    fn clean(&self) -> bool {
+        self.out(&["status", "--porcelain", "--untracked-files=all", "--ignore-submodules=all"]).is_some_and(|s| s.is_empty())
+    }
+
+    fn midway(&self) -> bool {
+        ["MERGE_HEAD", "CHERRY_PICK_HEAD", "REVERT_HEAD", "rebase-merge", "rebase-apply"].iter().any(|n| {
+            self.out(&["rev-parse", "--git-path", n]).is_some_and(|p| {
+                let p = PathBuf::from(p);
+                (if p.is_absolute() { p } else { self.0.join(p) }).exists()
+            })
+        })
+    }
+
+    fn count(&self, range: &str) -> u32 {
+        self.out(&["rev-list", "--count", range]).and_then(|n| n.parse().ok()).unwrap_or(0)
+    }
+}
+
+// ---- The merge card -------------------------------------------------------------------------------------------------------------
+
+/// Where a thread's own branch is and where its worktree is: only a thread that works in a branch of its own has either.
+struct Own {
+    repo: PathBuf,
+    tree: PathBuf,
+    branch: String,
+}
+
+fn own(shared: &Shared, task: &TaskId) -> Result<Own, String> {
+    let place = lock(&shared.core).store.place(task).ok().flatten();
+    let Some(Place { branch: Some(branch), repo: Some(repo), .. }) = place.clone() else {
+        return Err("This thread works in your own folder, not in a branch of its own, so Neko does not merge into it. Merge the branches yourself, or ask the thread to.".to_owned());
+    };
+    let tree = workplace::worktree_root(&shared.runs.data_dir, task);
+    if !tree.join(".git").exists()
+        && let Some(p) = &place
+    {
+        // Tidied away after its last run (nothing was in it): it comes back on its own branch.
+        workplace::reopen(&shared.runs.data_dir, task, p).map_err(|_| "The thread's folder is gone and Neko could not make it again.".to_owned())?;
+    }
+    Ok(Own { repo: PathBuf::from(repo), tree, branch })
+}
+
+fn parts(shared: &Shared, task: &TaskId) -> Vec<Part> {
+    lock(&shared.core).store.parts_of(task).unwrap_or_default()
+}
+
+/// Stores a changed card and tells every screen (and "Needs you", which lists a conflict).
+fn save(shared: &Shared, mut part: Part, kittens: Vec<MergeKitten>, state: MergeState) {
+    part.body = PartBody::KittenMerge { kittens, state };
+    let mut core = lock(&shared.core);
+    let now = core.now();
+    part.ended_ms = Some(now);
+    if let Ok(revision) = core.store.update_part(&part, now) {
+        shared.broadcast(&neko_protocol::ServerMessage::Event { revision, change: Change::PartChanged { part } });
+    }
+    drop(core);
+    shared.needs_changed();
+}
+
+/// A kitten with a copy of its own ended well: when its branch holds commits the thread's branch lacks, it goes on the thread's open
+/// merge card (a new card when there is none open).
+pub fn kitten_ended(shared: &Arc<Shared>, kitten: &Task) {
+    let Some(of) = &kitten.subagent else { return };
+    // Only a kitten of a thread has a card: a kitten's own kittens are merged by the kitten that started them.
+    let thread = &of.parent;
+    let (is_thread, branch_of_thread) = {
+        let core = lock(&shared.core);
+        let t = core.store.get_task(thread).ok().flatten();
+        (t.as_ref().is_some_and(|t| t.subagent.is_none()), core.store.place(thread).ok().flatten())
+    };
+    let (Some(branch), true) = (of.branch.clone(), is_thread) else { return };
+    let Some(place) = lock(&shared.core).store.place(&kitten.id).ok().flatten() else { return };
+    let Some(repo) = place.repo.clone().map(PathBuf::from) else { return };
+    let mine = branch_of_thread.and_then(|p| p.branch).unwrap_or_else(|| "HEAD".to_owned());
+    let commits = Git(repo).count(&format!("{mine}..{branch}"));
+    if commits == 0 {
+        return;
+    }
+    let item = MergeKitten { number: of.number.clone(), branch, commits };
+    let open = parts(shared, thread).into_iter().rev().find(|p| matches!(&p.body, PartBody::KittenMerge { state, .. } if !state.closed()));
+    match open {
+        Some(part) => {
+            let PartBody::KittenMerge { mut kittens, state } = part.body.clone() else { return };
+            match kittens.iter_mut().find(|k| k.number == item.number) {
+                Some(k) => *k = item,
+                None => {
+                    kittens.push(item);
+                    kittens.sort_by(|a, b| number_key(&a.number).cmp(&number_key(&b.number)));
+                }
+            }
+            // A new branch makes a conflict worth another try.
+            let state = if matches!(state, MergeState::Conflict { .. }) { MergeState::Ready } else { state };
+            save(shared, part, kittens, state);
+        }
+        None => {
+            let mut core = lock(&shared.core);
+            let now = core.now();
+            let Ok(seq) = core.store.next_part_seq(thread) else { return };
+            let part = Part { id: PartId(core.new_id("part")), task: thread.clone(), run: None, seq, at_ms: now, ended_ms: Some(now), body: PartBody::KittenMerge { kittens: vec![item], state: MergeState::Ready } };
+            if let Ok(revision) = core.store.insert_part(&part, now) {
+                shared.broadcast(&neko_protocol::ServerMessage::Event { revision, change: Change::PartChanged { part } });
+            }
+        }
+    }
+}
+
+/// "1.2" sorts after "1" and before "2".
+fn number_key(n: &str) -> Vec<u32> {
+    n.split('.').map(|x| x.parse().unwrap_or(0)).collect()
+}
+
+/// A press on the merge card.
+pub fn merge_kittens(shared: &Arc<Shared>, task: &TaskId, part: &PartId, action: MergeAction) -> Reply {
+    let Some(card) = parts(shared, task).into_iter().find(|p| &p.id == part) else { return Reply::error(ErrorCode::NotFound, "There is no such card.") };
+    let PartBody::KittenMerge { kittens, state } = card.body.clone() else { return refused("That is not a merge card.") };
+    match action {
+        MergeAction::Leave => {
+            if state.closed() {
+                return refused("This card is closed already.");
+            }
+            save(shared, card, kittens, MergeState::Left);
+            Reply::Ok
+        }
+        MergeAction::Merge => crate::undo::guarded(shared, task, "Merge", || merge(shared, task, card, kittens, state)),
+        MergeAction::Undo => crate::undo::guarded(shared, task, "Undo", || unmerge(shared, task, card, kittens, state)),
+    }
+}
+
+fn merge(shared: &Shared, task: &TaskId, card: Part, kittens: Vec<MergeKitten>, state: MergeState) -> Reply {
+    if state.closed() {
+        return refused("This card is closed already.");
+    }
+    let own = match own(shared, task) {
+        Ok(o) => o,
+        Err(why) => return refused(why),
+    };
+    let g = Git(own.tree.clone());
+    if g.midway() {
+        return refused("The thread's folder is in the middle of a merge, rebase, cherry-pick or revert. Finish or abort it first. Nothing was merged.");
+    }
+    if g.branch().as_deref() != Some(own.branch.as_str()) {
+        return refused(format!("The thread's folder is not on {} now, so Neko did not merge. Nothing was merged.", own.branch));
+    }
+    if !g.clean() {
+        return refused("The thread's folder has changes that are not committed, and a merge would mix them up. Commit them (or undo that run) first. Nothing was merged.");
+    }
+    let Some(before) = g.head() else { return refused("The thread's branch has no commit yet. Nothing was merged.") };
+    for k in &kittens {
+        if !workplace::branch_exists(&own.repo, &k.branch) {
+            return refused(format!("The branch {} is gone, so Neko did not merge. Nothing was merged.", k.branch));
+        }
+    }
+    let mut merged = 0;
+    for k in &kittens {
+        // Already in (the agent, or the person, merged it): nothing to do.
+        if g.ok(&["merge-base", "--is-ancestor", &k.branch, "HEAD"]) {
+            continue;
+        }
+        let words = format!("Merge Kitten {} ({}) into {}", k.number, k.branch, own.branch);
+        let done = g.run_signed(&["merge", "--no-ff", "--no-edit", "-m", &words, &k.branch]);
+        if done.as_ref().is_some_and(|o| o.status.success()) {
+            merged += 1;
+            continue;
+        }
+        let mut files: Vec<String> = g.out(&["diff", "--name-only", "--diff-filter=U"]).unwrap_or_default().lines().map(str::to_owned).filter(|l| !l.is_empty()).collect();
+        g.ok(&["merge", "--abort"]);
+        if merged > 0 {
+            // An earlier branch of this press went in: the thread's branch goes back to where it was (--keep refuses rather than lose a change).
+            g.ok(&["reset", "--keep", &before]);
+        }
+        if files.is_empty() {
+            files.push("(git did not say which files)".to_owned());
+        }
+        if g.head().as_deref() != Some(before.as_str()) || !g.clean() {
+            return Reply::error(ErrorCode::Internal, format!("Merging {} did not work and the folder is not as it was. Look at {} before anything else.", k.branch, own.tree.display()));
+        }
+        let n = files.len();
+        let listed = files.join(", ");
+        save(shared, card, kittens.clone(), MergeState::Conflict { number: k.number.clone(), files });
+        let noun = if n == 1 { "file" } else { "files" };
+        return refused(format!("Kitten {}'s branch conflicts with this thread in {n} {noun}: {listed}. Nothing was merged.", k.number));
+    }
+    let head = g.head().unwrap_or_else(|| before.clone());
+    save(shared, card, kittens, MergeState::Merged { before, head });
+    Reply::Ok
+}
+
+fn unmerge(shared: &Shared, task: &TaskId, card: Part, kittens: Vec<MergeKitten>, state: MergeState) -> Reply {
+    let MergeState::Merged { before, head } = state else { return refused("This card has not been merged.") };
+    let own = match own(shared, task) {
+        Ok(o) => o,
+        Err(why) => return refused(why),
+    };
+    let g = Git(own.tree.clone());
+    if g.midway() || g.branch().as_deref() != Some(own.branch.as_str()) {
+        return refused(format!("The thread's folder is not on {} in a calm state, so Neko did not touch it.", own.branch));
+    }
+    if g.head().as_deref() != Some(head.as_str()) {
+        return refused("The thread's branch has new commits since the merge, so Neko did not move it back. Nothing was changed.");
+    }
+    if !g.clean() {
+        return refused("The thread's folder has changes that are not committed. Commit or undo them first. Nothing was changed.");
+    }
+    // The thread's own neko/* branch, in its own worktree, clean: --keep still refuses anything that would lose a change.
+    if !g.ok(&["reset", "--keep", &before]) {
+        return refused("git could not move the branch back. Nothing was changed.");
+    }
+    save(shared, card, kittens, MergeState::Ready);
+    Reply::Ok
+}
+
+// ---- The Land row ---------------------------------------------------------------------------------------------------------------
+
+/// Where the base branch is checked out: the folder (the person's checkout, usually), if anywhere.
+fn checkout_of(repo: &Git, base: &str) -> Option<PathBuf> {
+    let list = repo.out(&["worktree", "list", "--porcelain"])?;
+    let want = format!("branch refs/heads/{base}");
+    let mut dir: Option<PathBuf> = None;
+    for line in list.lines() {
+        if let Some(d) = line.strip_prefix("worktree ") {
+            dir = Some(PathBuf::from(d));
+        } else if line == want {
+            return dir;
+        }
+    }
+    None
+}
+
+/// What landing would do: the thread's branch, the base, how far ahead, and the files that would conflict.
+struct Plan {
+    own: Own,
+    base: String,
+    ahead: u32,
+    conflicts: Vec<String>,
+    /// The merged tree when it is clean.
+    tree: Option<String>,
+}
+
+fn base_of(shared: &Shared, task: &TaskId, own: &Own) -> Option<String> {
+    let from = lock(&shared.core).store.get_task(task).ok().flatten().and_then(|t| t.from_branch);
+    let repo = Git(own.repo.clone());
+    from.filter(|b| workplace::branch_exists(&own.repo, b)).or_else(|| repo.branch()).filter(|b| *b != own.branch)
+}
+
+fn plan(shared: &Shared, task: &TaskId) -> Option<Plan> {
+    let own = own(shared, task).ok()?;
+    let base = base_of(shared, task, &own)?;
+    let repo = Git(own.repo.clone());
+    if !workplace::branch_exists(&own.repo, &own.branch) {
+        return None;
+    }
+    let range = format!("{base}..{}", own.branch);
+    let ahead = repo.count(&range);
+    if ahead == 0 {
+        return None;
+    }
+    // Nothing is written to any folder: git computes the merge in its object store.
+    let o = repo.run(&["merge-tree", "--write-tree", "--name-only", &base, &own.branch])?;
+    let text = String::from_utf8_lossy(&o.stdout).into_owned();
+    let mut lines = text.lines();
+    let tree = lines.next().map(str::trim).filter(|t| !t.is_empty()).map(str::to_owned);
+    if o.status.success() {
+        // A squash that landed it before leaves commits ahead but no change: nothing left to land.
+        let base_tree = repo.out(&["rev-parse", &format!("{base}^{{tree}}")]);
+        if tree.is_some() && tree == base_tree {
+            return None;
+        }
+        return Some(Plan { own, base, ahead, conflicts: Vec::new(), tree });
+    }
+    if o.status.code() != Some(1) {
+        return None;
+    }
+    let mut conflicts: Vec<String> = lines.take_while(|l| !l.is_empty()).map(str::to_owned).collect();
+    conflicts.sort();
+    conflicts.dedup();
+    Some(Plan { own, base, ahead, conflicts, tree: None })
+}
+
+/// The Land row of a thread (`get_land`).
+pub fn get(shared: &Arc<Shared>, task: &TaskId) -> Reply {
+    Reply::Land { land: get_row(shared, task) }
+}
+
+/// The same row, for the overview.
+pub fn get_row(shared: &Shared, task: &TaskId) -> Option<Land> {
+    let p = plan(shared, task)?;
+    let mut why = None;
+    if lock(&shared.runs.active).contains_key(task) {
+        why = Some("Neko is working on this thread.".to_owned());
+    } else if let Some(w) = checkout_of(&Git(p.own.repo.clone()), &p.base)
+        && !Git(w).tracked_clean()
+    {
+        why = Some(format!("{} has changes that are not committed in your checkout.", p.base));
+    }
+    Some(Land { task: task.clone(), branch: p.own.branch, base: p.base, ahead: p.ahead, conflicts: p.conflicts, why })
+}
+
+/// Land the thread's branch in its base: after the person's yes, with nothing in conflict, and the thread's branch is kept.
+pub fn land(shared: &Arc<Shared>, task: &TaskId, how: LandHow, confirmed: bool) -> Reply {
+    crate::undo::guarded(shared, task, "Landing", || land_inner(shared, task, how, confirmed))
+}
+
+fn land_inner(shared: &Shared, task: &TaskId, how: LandHow, confirmed: bool) -> Reply {
+    let Some(p) = plan(shared, task) else { return refused("There is nothing to land: this thread has no commits its base lacks.") };
+    if !confirmed {
+        return refused(format!("{} Neko lands it only after you say yes.", land::land_question(how, &p.own.branch, &p.base)));
+    }
+    if !p.conflicts.is_empty() {
+        let n = p.conflicts.len();
+        return refused(format!("Conflicts in {n} {}: {}. Nothing was changed.", if n == 1 { "file" } else { "files" }, p.conflicts.join(", ")));
+    }
+    let title = lock(&shared.core).store.get_task(task).ok().flatten().map(|t| t.title).unwrap_or_default();
+    let repo = Git(p.own.repo.clone());
+    let merge_words = format!("Merge {} into {}", p.own.branch, p.base);
+    let squash_words = format!("{}\n\nSquashed from {} ({} {}).", if title.trim().is_empty() { merge_words.clone() } else { title.trim().to_owned() }, p.own.branch, p.ahead, if p.ahead == 1 { "commit" } else { "commits" });
+    let failed = |what: &str| Reply::error(ErrorCode::Refused, format!("git could not {what}. Nothing was changed."));
+    match checkout_of(&repo, &p.base) {
+        Some(w) => {
+            let g = Git(w);
+            if g.midway() {
+                return refused(format!("{}'s checkout is in the middle of a merge, rebase, cherry-pick or revert. Nothing was changed.", p.base));
+            }
+            if !g.tracked_clean() {
+                return refused(format!("{} has changes that are not committed in your checkout, so Neko did not land into it. Nothing was changed.", p.base));
+            }
+            let before = g.head();
+            let ok = match how {
+                LandHow::Merge => g.run_signed(&["merge", "--no-ff", "--no-edit", "-m", &merge_words, &p.own.branch]).is_some_and(|o| o.status.success()),
+                LandHow::Squash => {
+                    g.run_signed(&["merge", "--squash", &p.own.branch]).is_some_and(|o| o.status.success()) && g.run_signed(&["commit", "--quiet", "-m", &squash_words]).is_some_and(|o| o.status.success())
+                }
+            };
+            if !ok {
+                // Our own half-done step only: nothing was there to lose (the checkout had no changes).
+                g.ok(&["merge", "--abort"]);
+                if g.head() != before {
+                    g.ok(&["reset", "--merge", before.as_deref().unwrap_or("HEAD")]);
+                } else {
+                    g.ok(&["reset", "--merge"]);
+                }
+                return failed("land it");
+            }
+            Reply::Ok
+        }
+        None => {
+            // The base is checked out nowhere: the commit is made in the object store and the branch moves only if it is where it was.
+            let Some(tree) = p.tree.clone() else { return failed("compute the merge") };
+            let Some(old) = repo.out(&["rev-parse", "--verify", &format!("refs/heads/{}", p.base)]) else { return failed("read the base branch") };
+            let (words, parents): (String, Vec<String>) = match how {
+                LandHow::Merge => (merge_words, vec![old.clone(), p.own.branch.clone()]),
+                LandHow::Squash => (squash_words, vec![old.clone()]),
+            };
+            let mut args = vec!["commit-tree".to_owned(), tree, "-m".to_owned(), words];
+            for parent in &parents {
+                args.push("-p".into());
+                args.push(parent.clone());
+            }
+            let refs: Vec<&str> = args.iter().map(String::as_str).collect();
+            let Some(o) = repo.run_signed(&refs).filter(|o| o.status.success()) else { return failed("make the commit") };
+            let new = String::from_utf8_lossy(&o.stdout).trim().to_owned();
+            if !repo.ok(&["update-ref", &format!("refs/heads/{}", p.base), &new, &old]) {
+                return failed("move the branch (it changed meanwhile)");
+            }
+            Reply::Ok
+        }
+    }
+}

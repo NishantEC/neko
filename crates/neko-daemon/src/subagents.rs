@@ -572,6 +572,10 @@ fn report(shared: &Arc<Shared>, task: &Task, said: Option<&str>) {
     };
     let files = if silenced || said.is_some() { Vec::new() } else { files_of(shared, task) };
     let (branch, note) = if said.is_some() { (None, String::new()) } else { copy_facts(shared, task) };
+    // A copy that committed puts its branch on the thread's merge card, which Neko merges when the person presses Merge.
+    if branch.is_some() && task.status == TaskStatus::Done {
+        crate::land::kitten_ended(shared, task);
+    }
     let mut core = lock(&shared.core);
     let now = core.now();
     let mut summary = said.map(str::to_owned).unwrap_or_else(|| core.store.final_words(&task.id).unwrap_or_default());

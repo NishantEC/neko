@@ -231,6 +231,18 @@ pub const SCENES: &[Scene] = &[
     ("subagents-waiting", |s| { subagents::waiting(s); finish(s) }),
     ("subagent-view", |s| { subagents::view(s); finish(s) }),
     ("subagent-asks", |s| { subagents::asks(s); finish(s) }),
+    ("merge-card", |s| { subagents::merge_ready(s); finish(s) }),
+    ("merge-card-conflict", |s| { subagents::merge_conflict(s); finish(s) }),
+    ("merge-card-merged", |s| { subagents::merge_done(s); finish(s) }),
+    ("merge-confirm", |s| { subagents::merge_confirm(s); finish(s) }),
+    ("needs-you-merge-conflict", |s| { subagents::merge_needs(s); finish(s) }),
+    ("land-overview", |s| { subagents::land_overview(s); finish(s) }),
+    ("land-changes", |s| { subagents::land_changes(s); finish(s) }),
+    ("land-conflicts", |s| { subagents::land_conflicts(s); finish(s) }),
+    ("land-confirm", |s| { subagents::land_confirm(s); finish(s) }),
+    ("task-undo-commits-confirm", |s| { task_undo_commits_confirm(s); finish(s) }),
+    ("task-revert", |s| { task_revert(s); finish(s) }),
+    ("task-revert-confirm", |s| { task_revert_confirm(s); finish(s) }),
     ("needs-subagent", |s| { subagents::needs(s); finish(s) }),
     ("question-card", |s| { subagents::question_card(s); finish(s) }),
     ("question-answered", |s| { subagents::question_answered(s, false); finish(s) }),
@@ -941,7 +953,7 @@ fn receipt_files(s: &mut App, _run: &str, n: usize) {
     files[0].removed += 7 - r.min(7);
     let task = s.open.clone().unwrap_or_else(|| s.tasks[1].id.clone());
     let changes = DiffSummary { task: task.clone(), run: None, source: neko_protocol::DiffSource::Thread, root: String::new(), files, added: 42, removed: 7 };
-    s.pane.overview.insert(task.clone(), neko_protocol::Overview { task, folder: Some("/Users/example/Library/Application Support/neko/worktrees/x7k2m9qa".into()), branch: Some("neko/x7k2m9qa".into()), changes: Some(changes), uncommitted: None });
+    s.pane.overview.insert(task.clone(), neko_protocol::Overview { task, folder: Some("/Users/example/Library/Application Support/neko/worktrees/x7k2m9qa".into()), branch: Some("neko/x7k2m9qa".into()), changes: Some(changes), uncommitted: None, land: None });
 }
 
 fn task_open(s: &mut App) {
@@ -1461,8 +1473,35 @@ fn task_undo_committed(s: &mut App) {
     let mut r = with_undo(run("run_1", task, RunStatus::Done, start(s), 134), UndoState::Applied, 4);
     if let Some(u) = &mut r.undo {
         u.committed = true;
+        u.commits = 2;
     }
     open_with(s, TaskStatus::Done, vec![r], vec![sc]);
+}
+
+/// A run that committed twice on the thread's own branch: Undo asks first.
+fn task_undo_commits_confirm(s: &mut App) {
+    task_undo_committed(s);
+    let task = s.open.clone().expect("the task");
+    let run = s.books.get(&task).and_then(|b| b.runs.last()).map(|r| r.id.clone()).expect("its run");
+    s.confirm = Some(crate::state::Confirm::UndoCommits { task, run, commits: 2, branch: Some("neko/x7k2m9qa".into()), revert: false });
+}
+
+/// A run in the person's own folder that committed: Undo is not offered, Revert commits is.
+fn task_revert(s: &mut App) {
+    task_undo_committed(s);
+    let task = s.open.clone().expect("the task");
+    if let Some(b) = s.books.get_mut(&task) {
+        for r in &mut b.runs {
+            r.branch = Some("main".into());
+        }
+    }
+}
+
+fn task_revert_confirm(s: &mut App) {
+    task_revert(s);
+    let task = s.open.clone().expect("the task");
+    let run = s.books.get(&task).and_then(|b| b.runs.last()).map(|r| r.id.clone()).expect("its run");
+    s.confirm = Some(crate::state::Confirm::UndoCommits { task, run, commits: 2, branch: Some("main".into()), revert: true });
 }
 
 fn task_undo_unavailable(s: &mut App) {

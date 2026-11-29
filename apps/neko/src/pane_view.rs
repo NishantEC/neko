@@ -253,6 +253,8 @@ fn changes(s: &App, t: &Theme, root: &TaskId, o: Option<&Overview>) -> Option<El
         actions = actions.child(Button::<App>::new(key, words).variant(ButtonVariant::Secondary).size(Size::Sm).icon(icon).disabled(!enabled).on_press(move |s: &mut App| s.press_undo(&root, &run, action, &offer)).build(t));
     }
     body.push(actions);
+    // The thread's own branch, when it is ahead of the one it began from.
+    body.extend(crate::land_view::land_row(s, t, root, "overview"));
     Some(col().key("pane-changes").role("group").label("Changes").w_full().gap(t.space.at(2.5)).child(heading(t, "pane-changes-heading", "Changes", None)).children(body))
 }
 

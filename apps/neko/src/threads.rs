@@ -89,6 +89,7 @@ pub fn need_words(item: &NeedsItem) -> String {
         Need::Failure { .. } => "could not go on".to_owned(),
         Need::Plugin { .. } => "a plugin".to_owned(),
         Need::Proposal { proposal } => format!("a change to its {}", proposal.file),
+        Need::MergeConflict { kitten, .. } => format!("a merge conflict with {}", crate::subagents::name(kitten)),
     }
 }
 

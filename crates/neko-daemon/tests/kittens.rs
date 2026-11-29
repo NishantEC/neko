@@ -427,6 +427,129 @@ fn a_thread_that_merges_a_kittens_branch_has_the_merge_in_its_own_change_and_und
     assert!(kitten_dir.join("m.txt").exists(), "nor did its copy");
 }
 
+// ---- Neko merges ------------------------------------------------------------------------------------------------------------------
+
+/// The thread's merge card, once its kittens are all on it.
+fn card(c: &mut Client, thread: &TaskId, kittens: usize) -> (PartId, Vec<MergeKitten>, MergeState) {
+    let mut found = None;
+    until("the merge card with every kitten on it", || {
+        found = transcript(c, thread).parts.iter().rev().find_map(|p| match &p.body {
+            PartBody::KittenMerge { kittens: k, state } if k.len() == kittens => Some((p.id.clone(), k.clone(), state.clone())),
+            _ => None,
+        });
+        found.is_some()
+    });
+    found.unwrap()
+}
+
+fn merge(c: &mut Client, thread: &TaskId, part: &PartId, action: MergeAction) -> Reply {
+    c.request(Request::MergeKittens { task: thread.clone(), part: part.clone(), action }).unwrap()
+}
+
+fn tree_of(c: &mut Client, thread: &TaskId) -> PathBuf {
+    PathBuf::from(&transcript(c, thread).runs[0].workdir)
+}
+
+fn two_kittens(a: &str, b: &str) -> Vec<String> {
+    vec![
+        start("Write a", &format!("[fake:steps]\nwrite {a} one\nsh {COMMIT}"), json!({"placement": "own_copy"})),
+        start("Write b", &format!("[fake:steps]\nwrite {b} two\nsh {COMMIT}"), json!({"placement": "own_copy"})),
+    ]
+}
+
+#[test]
+fn neko_merges_two_finished_kittens_into_the_threads_branch_and_undo_merge_moves_it_back() {
+    let repo = Repo::new("neko-merge");
+    let r = rig("neko-merge", &[]);
+    let mut c = r.client();
+    let ws = add(&mut c, &repo.0);
+    let t = create(&mut c, &script(&two_kittens("a.txt", "b.txt")), Some(&ws));
+    done(&mut c, &t.id);
+    // The model is not told to merge, and does not: one card says what Neko will do.
+    let (part, kittens, state) = card(&mut c, &t.id, 2);
+    assert_eq!(state, MergeState::Ready);
+    assert_eq!(neko_protocol::land::card_title(&kittens), "Kitten 1 and 2 committed on 2 branches");
+    assert_eq!(kittens.iter().map(|k| (k.number.as_str(), k.commits)).collect::<Vec<_>>(), vec![("1", 1), ("2", 1)]);
+    // The thread's folder was tidied away (it had changed nothing): Neko makes it again to merge in it.
+    let tree = tree_of(&mut c, &t.id);
+    let before = git(&repo.0, &["rev-parse", "main"]);
+    assert_eq!(merge(&mut c, &t.id, &part, MergeAction::Merge), Reply::Ok);
+    // Both commits are on the thread's branch, with merge commits, a clean tree, and no force anywhere.
+    assert!(tree.join("a.txt").exists() && tree.join("b.txt").exists());
+    assert_eq!(git(&tree, &["status", "--porcelain"]), "");
+    assert_eq!(git(&tree, &["rev-list", "--count", "--merges", &format!("{before}..HEAD")]), "2");
+    for k in &kittens {
+        assert!(git_ok(&tree, &["merge-base", "--is-ancestor", &k.branch, "HEAD"]), "{} is in", k.branch);
+    }
+    let (_, _, state) = card(&mut c, &t.id, 2);
+    let MergeState::Merged { before: was, head } = state else { panic!("merged: {state:?}") };
+    assert_eq!((was, head), (before.clone(), git(&tree, &["rev-parse", "HEAD"])));
+    assert_eq!(git(&repo.0, &["rev-parse", "--abbrev-ref", "HEAD"]), "main", "the person's checkout is untouched");
+    assert!(!repo.0.join("a.txt").exists());
+    // Undo merge puts the thread's branch back.
+    assert_eq!(merge(&mut c, &t.id, &part, MergeAction::Undo), Reply::Ok);
+    assert_eq!(git(&tree, &["rev-parse", "HEAD"]), before);
+    assert!(!tree.join("a.txt").exists() && !tree.join("b.txt").exists());
+    assert_eq!(card(&mut c, &t.id, 2).2, MergeState::Ready);
+}
+
+#[test]
+fn conflicting_kittens_become_one_needs_you_item_and_the_threads_branch_is_unchanged() {
+    let repo = Repo::new("neko-conflict");
+    let r = rig("neko-conflict", &[]);
+    let mut c = r.client();
+    let ws = add(&mut c, &repo.0);
+    // Both kittens write the same file differently: the first merges cleanly, the second conflicts, and the first is taken back.
+    let one = start("Write one", &format!("[fake:steps]\nwrite same.txt one\nsh {COMMIT}"), json!({"placement": "own_copy"}));
+    let two = start("Write two", &format!("[fake:steps]\nwrite same.txt two\nsh {COMMIT}"), json!({"placement": "own_copy"}));
+    let t = create(&mut c, &script(&[one, two]), Some(&ws));
+    done(&mut c, &t.id);
+    let (part, kittens, _) = card(&mut c, &t.id, 2);
+    let tree = tree_of(&mut c, &t.id);
+    let before = git(&repo.0, &["rev-parse", "main"]);
+    let reply = merge(&mut c, &t.id, &part, MergeAction::Merge);
+    let Reply::Error { code: ErrorCode::Refused, message } = reply else { panic!("expected a refusal: {reply:?}") };
+    assert!(message.starts_with("Kitten 2's branch conflicts with this thread in 1 file: same.txt. Nothing was merged."), "{message}");
+    assert_eq!(git(&tree, &["rev-parse", "HEAD"]), before, "the thread's branch is exactly as it was, Kitten 1's merge included");
+    assert_eq!(git(&tree, &["status", "--porcelain"]), "");
+    assert!(!tree.join("same.txt").exists());
+    let (_, _, state) = card(&mut c, &t.id, 2);
+    assert_eq!(state, MergeState::Conflict { number: "2".into(), files: vec!["same.txt".into()] });
+    // One item in Needs you, listing the files.
+    let id = neko_protocol::land::need_id(&part);
+    until("the item in Needs you", || matches!(c.request(Request::ListNeeds).unwrap(), Reply::Needs { items } if items.iter().any(|i| i.id == id)));
+    let Reply::Needs { items } = c.request(Request::ListNeeds).unwrap() else { panic!("needs") };
+    let mine: Vec<&NeedsItem> = items.iter().filter(|i| i.id == id).collect();
+    assert_eq!(mine.len(), 1, "{items:?}");
+    let Need::MergeConflict { kitten, branch, files, .. } = &mine[0].need else { panic!("a merge conflict") };
+    assert_eq!((kitten.as_str(), branch.as_str(), files.clone()), ("2", kittens[1].branch.as_str(), vec!["same.txt".to_owned()]));
+    // Leaving them closes the card and the item goes.
+    assert_eq!(merge(&mut c, &t.id, &part, MergeAction::Leave), Reply::Ok);
+    until("the item to go", || matches!(c.request(Request::ListNeeds).unwrap(), Reply::Needs { items } if items.iter().all(|i| i.id != id)));
+}
+
+#[test]
+fn a_merge_waits_for_a_clean_folder() {
+    let repo = Repo::new("neko-merge-dirty");
+    let r = rig("neko-merge-dirty", &[]);
+    let mut c = r.client();
+    let ws = add(&mut c, &repo.0);
+    // The thread wrote a file of its own and did not commit it before its kittens finished.
+    let mut steps = vec!["write mine.txt mine".to_owned()];
+    steps.extend(two_kittens("a.txt", "b.txt"));
+    let t = create(&mut c, &script(&steps), Some(&ws));
+    done(&mut c, &t.id);
+    let (part, _, _) = card(&mut c, &t.id, 2);
+    let tree = tree_of(&mut c, &t.id);
+    assert!(tree.join("mine.txt").exists());
+    let before = git(&tree, &["rev-parse", "HEAD"]);
+    let reply = merge(&mut c, &t.id, &part, MergeAction::Merge);
+    let Reply::Error { code: ErrorCode::Refused, message } = reply else { panic!("{reply:?}") };
+    assert!(message.contains("not committed") && message.ends_with("Nothing was merged."), "{message}");
+    assert_eq!(git(&tree, &["rev-parse", "HEAD"]), before);
+    assert_eq!(card(&mut c, &t.id, 2).2, MergeState::Ready, "the card stays");
+}
+
 // ---- Stacking -------------------------------------------------------------------------------------------------------------------
 
 #[test]

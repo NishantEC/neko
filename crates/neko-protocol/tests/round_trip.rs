@@ -371,7 +371,7 @@ fn undo_round_trips() {
     pinned(ClientMessage { id: 23, request: Request::GetOverview { task: t() } }, r#"{"id":23,"type":"get_overview","task":"task_1"}"#);
     let changes = Changes { files: 1, added: 3, removed: 1 };
     pinned(
-        Reply::Overview { overview: Overview { task: t(), folder: Some("/Users/example/acme-api".into()), branch: Some("neko/4f2a".into()), changes: None, uncommitted: Some(changes) } },
+        Reply::Overview { overview: Overview { task: t(), folder: Some("/Users/example/acme-api".into()), branch: Some("neko/4f2a".into()), changes: None, uncommitted: Some(changes), land: None } },
         r#"{"type":"overview","overview":{"task":"task_1","folder":"/Users/example/acme-api","branch":"neko/4f2a","uncommitted":{"files":1,"added":3,"removed":1}}}"#,
     );
     pinned(Reply::DiffFile { file: DiffPatch { path: "a.rs".into(), lines: vec!["@@ -1 +1 @@".into(), "-a".into(), "+b".into()], total: 3, cut: false } }, r#"{"type":"diff_file","file":{"path":"a.rs","lines":["@@ -1 +1 @@","-a","+b"],"total":3}}"#);

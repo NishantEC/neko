@@ -66,6 +66,10 @@ pub enum Confirm {
     /// Undo moves a thread's own branch back past the run's commits, or Revert adds commits that take them back (`revert`): the
     /// question names the commits and the branch ("Undo this run's 2 commits?").
     UndoCommits { task: TaskId, run: RunId, commits: u32, branch: Option<String>, revert: bool },
+    /// Merge the kittens' branches into the thread's (the merge card's button): the question names every branch.
+    MergeKittens { task: TaskId, part: neko_protocol::PartId, branches: Vec<String>, into: String },
+    /// Land the thread's branch in its base (the Land row): the question names both branches.
+    Land { task: TaskId, how: neko_protocol::LandHow, branch: String, base: String },
     ClearUndo,
     /// Retire a cat (its id).
     RetireCat(String),
@@ -360,6 +364,8 @@ pub enum Asked {
     Undo { task: TaskId, run: RunId, redo: bool },
     /// Revert on a run that committed on a branch that is not Neko's own.
     Revert,
+    /// A press on a thread's merge card, or the Land row (the thread, to look at its overview again): a refusal is said in a panel.
+    Landing { task: TaskId, merge: bool },
     /// A review's file list, or one file's lines.
     Diff,
     /// A change to a cat: a refusal is said in a panel. `open`: the cat made opens its thread, on its Profile.
@@ -1166,6 +1172,12 @@ impl App {
                 }
             }
             Some(Confirm::UndoCommits { task, run, .. }) => self.send_undo(task, run, false, false, true),
+            Some(Confirm::MergeKittens { task, part, .. }) => self.send_merge(task, part, neko_protocol::MergeAction::Merge),
+            Some(Confirm::Land { task, how, .. }) => {
+                if let Some(id) = self.send(Request::Land { task: task.clone(), how, confirmed: true }) {
+                    self.asked.insert(id, Asked::Landing { task, merge: false });
+                }
+            }
             Some(Confirm::RetireCat(id)) => {
                 // Its thread stays open and readable: a retired Cattain takes no new crew.
                 self.cat_request(Request::RetireCat { cat: id }, false);
@@ -1229,6 +1241,25 @@ impl App {
             Action::Undo => self.confirm = Some(Confirm::UndoCommits { task, run, commits: offer.commits, branch: offer.branch.clone(), revert: false }),
             Action::Revert => self.confirm = Some(Confirm::UndoCommits { task, run, commits: offer.commits, branch: offer.branch.clone(), revert: true }),
         }
+    }
+
+    /// A press on a thread's merge card. Merge asks first, naming the branches; Undo merge and Leave do not.
+    pub fn press_merge(&mut self, task: &TaskId, part: &neko_protocol::PartId, action: neko_protocol::MergeAction, branches: Vec<String>, into: String) {
+        match action {
+            neko_protocol::MergeAction::Merge => self.confirm = Some(Confirm::MergeKittens { task: task.clone(), part: part.clone(), branches, into }),
+            other => self.send_merge(task.clone(), part.clone(), other),
+        }
+    }
+
+    fn send_merge(&mut self, task: TaskId, part: neko_protocol::PartId, action: neko_protocol::MergeAction) {
+        if let Some(id) = self.send(Request::MergeKittens { task: task.clone(), part, action }) {
+            self.asked.insert(id, Asked::Landing { task, merge: true });
+        }
+    }
+
+    /// The Land row's Merge into main / Squash: asks first, naming both branches.
+    pub fn press_land(&mut self, task: &TaskId, how: neko_protocol::LandHow, branch: &str, base: &str) {
+        self.confirm = Some(Confirm::Land { task: task.clone(), how, branch: branch.to_owned(), base: base.to_owned() });
     }
 
     fn send_undo(&mut self, task: TaskId, run: RunId, redo: bool, anyway: bool, confirmed: bool) {
@@ -1902,6 +1933,25 @@ impl App {
             Reply::Ok if matches!(asked, Some(Asked::Undo { .. })) => {
                 if let Some(Asked::Undo { redo, .. }) = asked {
                     self.say(if redo { "Redone: the run's changes are back." } else { "Undone: the files are as they were before the run." }, false);
+                }
+                return;
+            }
+            Reply::Ok if matches!(asked, Some(Asked::Landing { .. })) => {
+                if let Some(Asked::Landing { task, merge }) = asked {
+                    // The Land row and the card are asked about again.
+                    let root = self.root_of(&task);
+                    self.pane.stale.insert(root.clone());
+                    self.pane.asked.remove(&root);
+                    self.say(if merge { "Done: the branches are merged into this thread." } else { "Landed. The thread's branch is kept." }, false);
+                }
+                return;
+            }
+            Reply::Error { message, .. } if matches!(asked, Some(Asked::Landing { .. })) => {
+                if let Some(Asked::Landing { task, merge }) = asked {
+                    let root = self.root_of(&task);
+                    self.pane.stale.insert(root.clone());
+                    self.pane.asked.remove(&root);
+                    self.refusal = Some(Refusal { title: if merge { "Neko did not merge" } else { "Neko did not land this thread" }.into(), words: message, reveal: None });
                 }
                 return;
             }

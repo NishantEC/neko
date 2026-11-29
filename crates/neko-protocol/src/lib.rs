@@ -16,6 +16,7 @@ pub mod client;
 pub mod pump;
 pub mod briefing;
 pub mod cats;
+pub mod land;
 pub mod plugins;
 pub mod rounds;
 pub mod schedule;
@@ -26,6 +27,7 @@ pub mod waits;
 
 pub use briefing::{Briefing, BriefingCounts, BriefingSettings};
 pub use cats::{Cat, CattainFile};
+pub use land::{Land, LandHow, MergeAction, MergeKitten, MergeState};
 pub use plugins::{Access, AccessMode, Approval, Check, FieldKind, FieldValue, Manifest, Plugin, PluginAsk, PluginKind, PluginState, SettingField};
 pub use rounds::{Round, RoundRun, RoundStatus, TaskRound};
 pub use schedule::Schedule;
@@ -631,6 +633,9 @@ pub enum PartBody {
     /// The agent wrote to one of its kittens with `message_subagent` (version 20): the quiet note in its own conversation. `answer`: the
     /// kitten was waiting on a question, so these words are the answer.
     ToSubagent { number: String, text: String, answer: bool },
+    /// Own-copy kittens committed (version 30): the card "Kitten 1 and 2 committed on 2 branches · Merge into this thread · Review".
+    /// Neko merges them (`merge_kittens`); the model does not.
+    KittenMerge { kittens: Vec<MergeKitten>, state: MergeState },
     /// The agent made a Cattain with Neko's `make_cattain` (version 22): the quiet note in the thread that asked, "Made a Cattain: yuzu
     /// · iOS work · Open". `cat` is its id; `name` and `purpose` are as it was made (the cat itself says how it is now).
     CattainMade {
@@ -724,6 +729,9 @@ pub enum Need {
     /// A Cattain wrote its RULES.md or CREW.md (version 27): the change waits as a proposal until the person applies or discards it.
     /// The item's `task` is the Cattain's own thread, `title` its name.
     Proposal { proposal: cats::Proposal },
+    /// Neko tried to merge a kitten's branch into the thread's and it conflicts (version 30): the kitten, its branch and the files.
+    /// The thread's branch was left as it was. Item id `merge:<part id>`.
+    MergeConflict { part: PartId, kitten: String, branch: String, files: Vec<String> },
 }
 
 /// One thing waiting for the person, derived by the daemon from what it stores (permissions, runs, notices). The list is oldest
@@ -1287,6 +1295,20 @@ pub enum Request {
         #[serde(default, skip_serializing_if = "std::ops::Not::not")]
         confirmed: bool,
     },
+    /// A press on a thread's merge card (version 30): Neko merges the kittens' branches into the thread's own branch (`git merge
+    /// --no-ff`, all or nothing, never forced), moves it back (`undo`), or closes the card (`leave`). Refused with words while the
+    /// thread works, when its folder has uncommitted changes, or when the thread does not work in a branch of its own.
+    MergeKittens { task: TaskId, part: PartId, action: MergeAction },
+    /// The Land row for a thread: its own branch against the one it began from (answers `land`; `refused` when it has none).
+    GetLand { task: TaskId },
+    /// Land the thread's branch in its base: `merge` (`git merge --no-ff`) or `squash` (one new commit). Only with `confirmed`
+    /// (the question named both branches), only when `git merge-tree` finds no conflict, and the thread's branch is kept.
+    Land {
+        task: TaskId,
+        how: LandHow,
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        confirmed: bool,
+    },
     /// How much room undo takes (Settings ▸ Workspaces).
     UndoStorage,
     /// Remove every checkpoint: the hidden refs in repositories and Neko's shadow repositories. No run can be undone after.
@@ -1383,6 +1405,8 @@ pub enum Reply {
     DiffFile { file: DiffPatch },
     /// A thread's overview (`get_overview`).
     Overview { overview: Overview },
+    /// The Land row (`get_land`): None when the thread has no branch of its own, or nothing to land.
+    Land { land: Option<Land> },
     /// Undo or redo did nothing: these files changed since (paths in the task's folder). Asking again with `anyway` goes ahead.
     ChangedSince { files: Vec<String> },
     UndoStorage { storage: UndoStorage },
@@ -1539,7 +1563,7 @@ impl PartBody {
             PartBody::Subagent { title, .. } => title,
             PartBody::ToSubagent { text, .. } | PartBody::Brief { text, .. } => text,
             PartBody::CattainMade { name, .. } => name,
-            PartBody::Permission { .. } | PartBody::RulesChanged { .. } => "",
+            PartBody::Permission { .. } | PartBody::RulesChanged { .. } | PartBody::KittenMerge { .. } => "",
         }
     }
 }

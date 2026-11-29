@@ -83,6 +83,23 @@ pub fn derive(store: &Store) -> Result<Vec<NeedsItem>, StoreError> {
             _ => {}
         }
     }
+    // Neko tried to merge a kitten's branch into the thread's and it conflicts: the thread's branch was left as it was (protocol 30).
+    for part in store.merge_cards()? {
+        let PartBody::KittenMerge { kittens, state: neko_protocol::MergeState::Conflict { number, files } } = &part.body else { continue };
+        let Some(t) = tasks.get(&part.task).filter(|t| !t.archived) else { continue };
+        let branch = kittens.iter().find(|k| &k.number == number).map(|k| k.branch.clone()).unwrap_or_default();
+        items.push(NeedsItem {
+            id: neko_protocol::land::need_id(&part.id),
+            task: t.id.clone(),
+            workspace: t.workspace.clone(),
+            title: t.title.clone(),
+            cat: cat_id(t),
+            cat_name: cat_name(t),
+            since_ms: part.ended_ms.unwrap_or(part.at_ms),
+            need: Need::MergeConflict { part: part.id.clone(), kitten: number.clone(), branch, files: files.clone() },
+            subagent: None,
+        });
+    }
     // A plugin waiting to be approved (or approved again) belongs to no task or workspace: its group is the empty one.
     for p in store.plugins()? {
         if !matches!(p.approval, Approval::Waiting | Approval::Changed) {

@@ -219,7 +219,9 @@ pub fn changes_tab(s: &App, t: &Theme, root: &TaskId, layer: &mut Vec<El>) -> El
         }
     }
     let scroll = col().key("changes-scroll").w_full().grow(1.0).min_h(0.0).px(t.space.at(4.0)).pt(t.space.at(3.0)).pb(t.space.at(6.0)).scroll(rune::ScrollSpec { stick_bottom: false }).child(page);
-    col().key("changes-tab").w_full().grow(1.0).min_h(0.0).child(scroll).child(footer(s, t, root, r))
+    // The Land row stands over the footer's own line, under the files: the thread's branch against its base.
+    let land = crate::land_view::land_row(s, t, root, "changes").map(|row| col().key("changes-land-foot").w_full().px(t.space.at(4.0)).py(t.space.at(2.5)).border_sides([0.5, 0.0, 0.0, 0.0], t.c.line).child(row));
+    col().key("changes-tab").w_full().grow(1.0).min_h(0.0).child(scroll).children(land).child(footer(s, t, root, r))
 }
 
 /// Under the files: Undo or Redo of the run shown (or the newest that offers one), and Copy diff. A quiet line says why Undo is off.

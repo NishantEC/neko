@@ -124,6 +124,7 @@ fn kind_of(b: &PartBody) -> &'static str {
         PartBody::CrewWake { .. } => "crew_wake",
         PartBody::EventWake { .. } => "event_wake",
         PartBody::Brief { .. } => "brief",
+        PartBody::KittenMerge { .. } => "kitten_merge",
     }
 }
 
@@ -327,6 +328,13 @@ impl Store {
     pub fn parts_of(&self, task: &TaskId) -> Result<Vec<Part>, StoreError> {
         let mut st = self.conn.prepare_cached(&format!("SELECT {PART_COLUMNS} FROM parts WHERE task_id = ?1 ORDER BY seq"))?;
         let rows = st.query_map([&task.0], part_of)?;
+        Ok(rows.collect::<Result<_, _>>()?)
+    }
+
+    /// Every merge card (protocol 30), oldest first: the few parts of kind `kitten_merge`.
+    pub fn merge_cards(&self) -> Result<Vec<Part>, StoreError> {
+        let mut st = self.conn.prepare_cached(&format!("SELECT {PART_COLUMNS} FROM parts WHERE kind = 'kitten_merge' ORDER BY seq"))?;
+        let rows = st.query_map([], part_of)?;
         Ok(rows.collect::<Result<_, _>>()?)
     }
 

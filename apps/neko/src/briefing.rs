@@ -131,6 +131,7 @@ pub fn note_body(b: &Briefing, whose: &dyn Fn(&TaskId) -> Whose) -> String {
             Need::Failure { text, .. } => text.clone(),
             Need::Plugin { ask } => crate::plugins::note_words(ask),
             Need::Proposal { proposal } => format!("to change its {}", proposal.file),
+            Need::MergeConflict { kitten, files, .. } => crate::land_view::conflict_words(kitten, files.len()),
         };
         // A plugin's item belongs to no thread: its words stand alone.
         if matches!(n.need, Need::Plugin { .. }) {

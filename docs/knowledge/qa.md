@@ -566,7 +566,7 @@ Generated from `apps/neko/qa/*.json` (the docs lint, `crates/neko-core/tests/doc
 | `real-cattain` | A real run in a Cattain's own thread follows its RULES.md and keeps its digest | real CLI |
 | `real-crew` | A real Cattain starts a crew thread, rests, is woken by it and updates its digest | real CLI |
 | `real-hook-deny` | A real run in Ask before risky steps is denied a command, does not run it, and carries on | real CLI |
-| `real-kittens-own-copy` | A real thread starts two writing kittens in their own copies and merges their work | real CLI |
+| `real-kittens-own-copy` | A real thread starts two writing kittens in their own copies; Neko's merge card merges their work | real CLI |
 | `real-kittens` | A real thread starts two kittens, rests, and is woken by their reports | real CLI |
 | `real-long-bash` | A real run with a silent command longer than five minutes ends done, not stalled; then Stop ends a run quickly | real CLI |
 | `real-make-cattain` | A real thread makes a Cattain when asked, and not when it is not asked | real CLI |
@@ -599,6 +599,9 @@ Generated from `apps/neko/qa/*.json` (the docs lint, `crates/neko-core/tests/doc
 | `subagents-drafts` | A draft kitten's prompt is edited and started | fake CLI |
 | `subagents-limits` | Five kittens asked: three work and two wait their turn | fake CLI |
 | `subagents-own-copy` | Two kittens write in a copy of their own and the thread merges them | fake CLI |
+| `kittens-merge` | Neko merges two finished kittens into the thread's branch, and Undo merge | fake CLI |
+| `land-squash` | Land a thread's branch in main as one squashed commit | fake CLI |
+| `undo-committed` | Undo a run that committed twice on the thread's own branch, then Redo | fake CLI |
 | `subagents-poll` | The subagents tool never blocks | fake CLI |
 | `subagents-restart` | The app and the daemon restart while a subagent works: the thread is woken with an interrupted report | fake CLI |
 | `subagents-stacked` | A stacked kitten starts only after the one before it, from its branch | fake CLI |

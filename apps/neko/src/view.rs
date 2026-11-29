@@ -602,6 +602,26 @@ fn dialogs(s: &App, t: &Theme, layer: &mut Vec<El>) {
                 .open(true)
                 .build(t, layer);
         }
+        Some(Confirm::MergeKittens { branches, into, .. }) => {
+            AlertDialog::new("merge-kittens", neko_protocol::land::merge_question(branches, into))
+                .description(format!("Neko merges each branch with a merge commit and never forces anything. If one conflicts, nothing is merged and the files are listed in Needs you. You can undo the merge afterwards. {into} is the only branch that changes."))
+                .cancel("Cancel", |s: &mut App| s.confirm = None)
+                .action("Merge", |s: &mut App| s.confirmed())
+                .open(true)
+                .build(t, layer);
+        }
+        Some(Confirm::Land { how, branch, base, .. }) => {
+            let (words, go) = match how {
+                neko_protocol::LandHow::Merge => (format!("{base} gets a merge commit that holds all of {branch}'s commits. {branch} is kept."), "Merge"),
+                neko_protocol::LandHow::Squash => (format!("{base} gets one new commit with everything {branch} changed. {branch} is kept."), "Squash"),
+            };
+            AlertDialog::new("land", neko_protocol::land::land_question(*how, branch, base))
+                .description(format!("{words} Neko checked first that nothing conflicts."))
+                .cancel("Cancel", |s: &mut App| s.confirm = None)
+                .action(go, |s: &mut App| s.confirmed())
+                .open(true)
+                .build(t, layer);
+        }
         Some(Confirm::ClearUndo) => {
             AlertDialog::new("clear-undo", "Clear the undo history?")
                 .description("Every checkpoint goes: no run can be reviewed, undone or redone after this. Your files and commits are not touched.")

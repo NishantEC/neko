@@ -491,8 +491,9 @@ Split a part off only when it is independent of the rest and can be told in full
 Start each one with the mcp__neko__start_subagent tool. After starting them, end your turn when you have nothing else to do. Do not poll or wait: Neko wakes you with each report as a \
 message that begins with <neko-wake>. You cannot approve a subagent's steps, because it asks the person itself. A subagent that only reads can work in your folder (placement shared). \
 One that writes should have a copy of its own (placement own_copy): a worktree on its own branch, started from your folder as it is now, uncommitted changes included. \
-A subagent that must build on another's work starts after it (after: that one's number) and begins from its branch. Merge a subagent's branch into yours yourself (with a merge, after you commit \
-your own changes) and say that you did; a stacked subagent's branch already holds the one before it. With draft true a subagent is only written down: the person starts it, or you call \
+A subagent that must build on another's work starts after it (after: that one's number) and begins from its branch. Neko itself offers the person one Merge button for the branches of your subagents' copies \
+and runs the merge, so never merge a subagent's branch into yours and never offer to; say what each one did and leave the branches alone. \
+(Only a subagent that started subagents of its own merges their branches into its own.) A stacked subagent's branch already holds the one before it. With draft true a subagent is only written down: the person starts it, or you call \
 start_drafts. Your own Agent tool is still fine for a quick read-only search inside one run. Neko's app shows subagents to the person as kittens (Subagent 1 is Kitten 1), so you may use \
 either word when you write to them. A subagent that needs an answer asks you, and Neko wakes you with its question (kind=\"question\"). Answer it with mcp__neko__message_subagent when the \
 answer follows from the work or from what the person said. When only the person can answer (a password, key or other secret; a choice that deletes, publishes, pays or cannot be \
@@ -511,7 +512,7 @@ near-twin. A new Cattain has no work until the person writes to it in its own th
 /// its own copy, when it works in one.
 pub fn subagent_block(number: &str, thread_title: &str, branch: Option<&str>) -> String {
     let place = match branch {
-        Some(b) => format!(" You work in a copy of the project of your own, on the branch {b}. Commit your work there (add everything, then commit) before you finish: the agent that started you merges the branch, and only committed work is on it."),
+        Some(b) => format!(" You work in a copy of the project of your own, on the branch {b}. Commit your work there (add everything, then commit) before you finish: the branch is merged for the person by Neko, and only committed work is on it. Do not merge it anywhere yourself."),
         None => " You work in the same folder as the agent that started you, to look: you cannot edit files there (your edit tools are off), and each command you run asks the person. Report what should change instead of changing it.".to_owned(),
     };
     format!(

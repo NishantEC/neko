@@ -45,6 +45,7 @@ pub fn what(item: &NeedsItem) -> String {
         Need::Failure { text, .. } => text.clone(),
         Need::Plugin { ask } => crate::plugins::ask_sentence(ask),
         Need::Proposal { proposal } => format!("Change its {}", proposal.file),
+        Need::MergeConflict { kitten, files, .. } => format!("{}. Nothing was merged.", crate::land_view::conflict_words(kitten, files.len())),
     }
 }
 
@@ -66,6 +67,7 @@ pub fn default_of(item: &NeedsItem) -> Default {
         Need::Plugin { .. } => Default::Settings,
         // A cat's rules change only when the person has read the change: Return opens the cat, never approves.
         Need::Proposal { .. } => Default::Open,
+        Need::MergeConflict { .. } => Default::Open,
     }
 }
 
@@ -173,6 +175,7 @@ pub(crate) fn item_row(s: &App, t: &Theme, item: &NeedsItem, workspace: &str, po
         Need::Failure { .. } => "The agent could not go on".to_owned(),
         Need::Plugin { ask } => if ask.changed { "A plugin changed" } else { "A plugin asks" }.to_owned(),
         Need::Proposal { .. } => format!("{} asks", item.cat_name),
+        Need::MergeConflict { kitten, .. } => format!("{} conflicts", crate::subagents::name(kitten)),
     };
     let lead = if let Need::Plugin { .. } = &item.need {
         el().key(format!("{key}-mark")).size(LEAD, LEAD).center().child(crate::ui::base::glyph(&crate::ui::icons::PLUG, t.control.icon, crate::plugins_view::tile_ink(t))).a11y_hidden()
@@ -261,6 +264,14 @@ pub(crate) fn item_row(s: &App, t: &Theme, item: &NeedsItem, workspace: &str, po
             // Applying changes what every run of the Cattain or its crew is handed: Return answers nothing, as on a plugin.
             controls = controls.child(answer(t, format!("{key}-apply"), "Apply", ButtonVariant::Default, false, move |s: &mut App| s.apply_proposal(&a)));
             controls = controls.child(answer(t, format!("{key}-discard"), "Discard", ButtonVariant::Secondary, false, move |s: &mut App| s.discard_proposal(&b)));
+        }
+        Need::MergeConflict { part, branch, files, .. } => {
+            for (i, f) in files.iter().enumerate() {
+                body = body.child(text(f.clone()).key(format!("{key}-file-{i}")).font(crate::ui::agent::mono(t, t.ty.sm)).color(t.ink()).truncate_middle().min_w(0.0));
+            }
+            body = body.child(text(format!("{branch} is unchanged and so is this thread's branch. Open the thread to try again, or leave it.")).key(format!("{key}-next")).font(t.ty.sm).color(t.ink_faint()).wrap().min_w(0.0));
+            let (task, part) = (item.task.clone(), part.clone());
+            controls = controls.child(answer(t, format!("{key}-leave"), "Leave unmerged", ButtonVariant::Secondary, false, move |s: &mut App| s.press_merge(&task, &part, neko_protocol::MergeAction::Leave, Vec::new(), String::new())));
         }
         Need::Plugin { ask } => {
             body = body.child(crate::plugins_view::ask_details(s, t, &key, ask, true));

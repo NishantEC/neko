@@ -215,6 +215,12 @@ fn git(f: &Folder, index: Option<&Path>) -> Command {
     c
 }
 
+/// A git command for a repository's own folder (a worktree, or the person's checkout), with Neko's fixed settings and no `GIT_*`
+/// variable the daemon inherited. For the commands landing runs (`daemon/src/land.rs`).
+pub fn command(work: &Path) -> Command {
+    git(&Folder { kind: Kind::Repo, work: work.to_path_buf(), shadow: None }, None)
+}
+
 /// Runs a command until `until`: its output when it succeeded.
 fn out_bytes(mut c: Command, until: Instant, args: &[&str]) -> Result<Option<Vec<u8>>, Refusal> {
     c.args(args);

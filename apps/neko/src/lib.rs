@@ -17,6 +17,7 @@ pub mod dock;
 pub mod faces;
 pub mod icons;
 pub mod keyboard;
+pub mod land_view;
 pub mod link;
 pub mod menu;
 pub mod needs_view;

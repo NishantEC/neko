@@ -445,6 +445,8 @@ pub fn note_for(item: &NeedsItem, whose: &Whose) -> Note {
         }
         // A Cattain's change to its own rules is read whole before it is applied: the notification only opens it.
         Need::Proposal { proposal } => (short(&format!("Needs you: to change its {}", proposal.file), BODY_CHARS), Vec::new()),
+        // The merge is the person's to settle in the thread: the notification only opens it.
+        Need::MergeConflict { kitten, files, .. } => (short(&format!("Needs you: {}: {}", crate::land_view::conflict_words(kitten, files.len()), files.join(", ")), BODY_CHARS), Vec::new()),
     };
     // A Cattain's own question or request is the Cattain asking the person: its name asks, and what it asks is the whole body. (A
     // kitten's request in its thread stays the thread's: the kitten asks, not the Cattain.)

@@ -133,6 +133,12 @@ impl Shared {
         }
     }
 
+    /// "Needs you" is looked at again (a change that is not a broadcast one made it different).
+    pub fn needs_changed(&self) {
+        *lock(&self.needs.dirty) = true;
+        self.needs.wake.notify_one();
+    }
+
     /// Pushes streaming words to the subscribed connections watching `task`.
     pub fn stream(&self, task: &TaskId, msg: &ServerMessage) {
         let mut text = None;
@@ -816,6 +822,9 @@ fn answer(text: &str, conn: u64, said_hello: &mut bool, shared: &Arc<Shared>) ->
         Request::GetDiff { task, run, source } => crate::undo::diff(shared, &task, run, source),
         Request::GetDiffFile { task, run, path, full, source } => crate::undo::diff_file(shared, &task, run, source, &path, full),
         Request::GetOverview { task } => crate::undo::overview(shared, &task),
+        Request::MergeKittens { task, part, action } => crate::land::merge_kittens(shared, &task, &part, action),
+        Request::GetLand { task } => crate::land::get(shared, &task),
+        Request::Land { task, how, confirmed } => crate::land::land(shared, &task, how, confirmed),
         Request::UndoRun { task, run, anyway, confirmed } => crate::undo::undo_run(shared, &task, &run, anyway, false, confirmed),
         Request::RedoRun { task, run, anyway } => crate::undo::undo_run(shared, &task, &run, anyway, true, true),
         Request::RevertRun { task, run, confirmed } => crate::undo::revert_run(shared, &task, &run, confirmed),

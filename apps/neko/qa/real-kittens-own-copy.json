@@ -1,7 +1,7 @@
 {
   "name": "real-kittens-own-copy",
   "title": "A real thread starts two writing kittens in their own copies and merges their work",
-  "about": "Real model calls (the cheapest model), in \"Full access\" so file writes and git commands go ahead without asking. In a small git project the person asks for two independent file changes by two subagents, each in its own copy, then a merge. The real Claude Code should call Neko's start_subagent with placement own_copy twice, each kitten writes and commits on its own neko/ branch in its own worktree, the thread is woken and merges both into its own branch (the thread itself works in a new worktree by default, so the person's checkout is untouched). This is the own-copy check only the real CLI can make.",
+  "about": "Real model calls (the cheapest model), in \"Full access\" so file writes and git commands go ahead without asking. In a small git project the person asks for two independent file changes by two subagents, each in its own copy, and nothing more. The real Claude Code should call Neko's start_subagent with placement own_copy twice, each kitten writes and commits on its own neko/ branch in its own worktree, the thread is woken and does NOT merge (it is not told to). Neko puts one card in the thread, \"Kitten 1 and 2 committed on 2 branches\", and the person presses Merge into this thread; Neko runs git merge --no-ff into the thread's own branch (the thread works in a worktree of its own, so the person's checkout is untouched). This is the own-copy check only the real CLI can make.",
   "cli": [
     "real"
   ],
@@ -78,7 +78,7 @@
     },
     {
       "do": "type",
-      "text": "Use two subagents, each working in its own copy of the project (placement own_copy). Subagent one creates a.txt containing the word alpha and commits it. Subagent two creates b.txt containing the word beta and commits it. Do not write the files yourself. When both have reported, merge both branches into the current branch and reply with one line."
+      "text": "Use two subagents, each working in its own copy of the project (placement own_copy). Subagent one creates a.txt containing the word alpha and commits it. Subagent two creates b.txt containing the word beta and commits it. Do not write the files yourself. When both have reported, do not merge anything: Neko does that. Reply with one line."
     },
     {
       "do": "key",
@@ -114,6 +114,61 @@
       "until": {
         "all": [
           {
+            "see": {
+              "key": "merge-card-*-merge"
+            }
+          },
+          {
+            "gone": {
+              "key": "waiting-line"
+            }
+          },
+          {
+            "gone": {
+              "key": "run-*-working"
+            }
+          }
+        ]
+      },
+      "within": 420,
+      "expect": "Both kittens commit on their own branches, the thread is woken, and Neko's one merge card waits"
+    },
+    {
+      "do": "snap",
+      "name": "card",
+      "expect": "The merge card"
+    },
+    {
+      "do": "click",
+      "on": {
+        "key": "merge-card-*-merge"
+      }
+    },
+    {
+      "do": "wait",
+      "until": {
+        "see": {
+          "key": "merge-kittens-dialog"
+        }
+      },
+      "within": 10,
+      "expect": "Merge asks first"
+    },
+    {
+      "do": "click",
+      "on": {
+        "role": "button",
+        "label_is": "Merge",
+        "in": {
+          "key": "merge-kittens-dialog"
+        }
+      }
+    },
+    {
+      "do": "wait",
+      "until": {
+        "all": [
+          {
             "sh": {
               "run": "r=$files/acme-api; for b in $(git -C $r for-each-ref --format='%(refname:short)' refs/heads/neko/); do case $b in *-1|*-2) ;; *) git -C $r show $b:a.txt 2>/dev/null;; esac; done",
               "has": "alpha"
@@ -130,21 +185,11 @@
               "run": "git -C $files/acme-api status --porcelain | wc -l | tr -d ' '",
               "has": "0"
             }
-          },
-          {
-            "gone": {
-              "key": "waiting-line"
-            }
-          },
-          {
-            "gone": {
-              "key": "run-*-working"
-            }
           }
         ]
       },
-      "within": 420,
-      "expect": "Both kittens commit on their own branches, the thread is woken and merges both into the thread's branch; the person's checkout is untouched"
+      "within": 60,
+      "expect": "Neko's merge puts both files on the thread's branch and the person's checkout is untouched"
     },
     {
       "do": "snap",

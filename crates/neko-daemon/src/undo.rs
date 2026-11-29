@@ -343,7 +343,7 @@ pub fn diff_file(shared: &Shared, task: &TaskId, run: Option<RunId>, source: Dif
 
 /// A thread's right pane in one reply: its folder and branch (the newest run's, else the one chosen), everything its runs changed,
 /// and what is uncommitted now.
-pub fn overview(shared: &Shared, task: &TaskId) -> Reply {
+pub fn overview(shared: &Arc<Shared>, task: &TaskId) -> Reply {
     let (folder, branch) = {
         let core = lock(&shared.core);
         let runs = core.store.runs_of(task).unwrap_or_default();
@@ -357,32 +357,38 @@ pub fn overview(shared: &Shared, task: &TaskId) -> Reply {
     };
     let changes = summary(shared, task, None, DiffSource::Thread).ok();
     let uncommitted = uncommitted_ends(shared, task).ok().and_then(|(a, b, f, _)| checkpoint::changes(&f, &a, &b).ok());
-    Reply::Overview { overview: Overview { task: task.clone(), folder, branch, changes, uncommitted } }
+    let land = match crate::land::get_row(shared, task) {
+        Some(l) => Some(l),
+        None => None,
+    };
+    Reply::Overview { overview: Overview { task: task.clone(), folder, branch, changes, uncommitted, land } }
 }
 
 /// Undo (or redo, `redo`) a run: only the one [`undo::offers`] offers. Never while the task works, one at a time per task. A run
 /// that committed on the thread's own `neko/*` branch moves that branch back (or forward) too, and only with `confirmed`.
 pub fn undo_run(shared: &Arc<Shared>, task: &TaskId, run: &RunId, anyway: bool, redo: bool, confirmed: bool) -> Reply {
-    guarded(shared, task, || undo_inner(shared, task, run, anyway, redo, confirmed))
+    guarded(shared, task, "Undo", || undo_inner(shared, task, run, anyway, redo, confirmed))
 }
 
 /// Revert the commits of a run that committed on a branch that is not Neko's own: new commits, after `confirmed`.
 pub fn revert_run(shared: &Arc<Shared>, task: &TaskId, run: &RunId, confirmed: bool) -> Reply {
-    guarded(shared, task, || revert_inner(shared, task, run, confirmed))
+    guarded(shared, task, "Undo", || revert_inner(shared, task, run, confirmed))
 }
 
-fn guarded(shared: &Arc<Shared>, task: &TaskId, go: impl FnOnce() -> Reply) -> Reply {
+/// Runs `go` on a thread's folder when nothing else is: no run of the thread, no other undo or merge, no kitten sharing the folder.
+/// `what` names the action in the words of a refusal ("Undo waits until the run ends.").
+pub fn guarded(shared: &Arc<Shared>, task: &TaskId, what: &str, go: impl FnOnce() -> Reply) -> Reply {
     {
         let active = lock(&shared.runs.active);
         if active.contains_key(task) {
-            return Reply::error(ErrorCode::Busy, "Neko is working on this thread. Undo waits until the run ends.");
+            return Reply::error(ErrorCode::Busy, format!("Neko is working on this thread. {what} waits until the run ends."));
         }
         if !lock(&shared.runs.undoing).insert(task.clone()) {
-            return Reply::error(ErrorCode::Busy, "Neko is already undoing a run of this thread.");
+            return Reply::error(ErrorCode::Busy, "Neko is already changing this thread's folder. Try again in a moment.");
         }
     }
     let reply = match sharing_kitten(shared, task) {
-        Some(number) => refused(format!("Kitten {number} is still working in this folder. Undo waits until it ends.")),
+        Some(number) => refused(format!("Kitten {number} is still working in this folder. {what} waits until it ends.")),
         None => go(),
     };
     lock(&shared.runs.undoing).remove(task);

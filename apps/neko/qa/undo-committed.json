@@ -1,0 +1,153 @@
+{
+  "name": "undo-committed",
+  "title": "Undo a run that committed twice on the thread's own branch, then Redo",
+  "about": "A run makes two commits. Undo asks \"Undo this run's 2 commits?\" and moves the thread's neko/ branch back to the run's start; Redo puts both commits back. The person's checkout and its main branch never change.",
+  "cli": [
+    "fake"
+  ],
+  "setup": {
+    "files": {
+      "acme-api": {
+        "git": true,
+        "files": {
+          "README.md": "# Acme\nA small project.\n"
+        }
+      }
+    },
+    "daemon_env": {
+      "NEKO_FAKE_RECORD": "$work/fake-record.jsonl"
+    }
+  },
+  "steps": [
+    {
+      "do": "git-record",
+      "repo": "$files/acme-api",
+      "as": "before"
+    },
+    {
+      "do": "choose-folder",
+      "path": "$files/acme-api"
+    },
+    {
+      "do": "click",
+      "on": {
+        "key": "composer-input"
+      }
+    },
+    {
+      "do": "type",
+      "text": "Write a changelog [fake:commit:2]"
+    },
+    {
+      "do": "key",
+      "key": "return"
+    },
+    {
+      "do": "wait",
+      "until": {
+        "see": {
+          "key": "run-*-undo"
+        }
+      },
+      "within": 60,
+      "expect": "A run that committed offers Undo on the thread's own branch"
+    },
+    {
+      "do": "click",
+      "on": {
+        "key": "run-*-undo"
+      }
+    },
+    {
+      "do": "wait",
+      "until": {
+        "see": {
+          "key": "undo-commits-dialog"
+        }
+      },
+      "within": 10,
+      "expect": "Undo asks first"
+    },
+    {
+      "do": "assert",
+      "that": {
+        "see": {
+          "text": "Undo this run's 2 commits?"
+        }
+      },
+      "expect": "The question counts the commits"
+    },
+    {
+      "do": "snap",
+      "name": "asks",
+      "expect": "The question"
+    },
+    {
+      "do": "click",
+      "on": {
+        "role": "button",
+        "label_is": "Undo",
+        "in": {
+          "key": "undo-commits-dialog"
+        }
+      }
+    },
+    {
+      "do": "wait",
+      "until": {
+        "see": {
+          "key": "run-*-redo"
+        }
+      },
+      "within": 30,
+      "expect": "The run reads undone and offers Redo"
+    },
+    {
+      "do": "assert",
+      "that": {
+        "all": [
+          {
+            "sh": {
+              "run": "git -C files/acme-api for-each-ref --format='%(refname:short) %(objectname)' refs/heads/neko/ | awk '{print $2}' | while read c; do [ \"$c\" = \"$(git -C files/acme-api rev-parse main)\" ] && echo back; done",
+              "has": "back"
+            }
+          }
+        ]
+      },
+      "expect": "The thread's branch is back where main is"
+    },
+    {
+      "do": "assert",
+      "that": {
+        "git_same": "before"
+      },
+      "expect": "The person's own checkout is untouched"
+    },
+    {
+      "do": "click",
+      "on": {
+        "key": "run-*-redo"
+      }
+    },
+    {
+      "do": "wait",
+      "until": {
+        "see": {
+          "key": "run-*-undo"
+        }
+      },
+      "within": 30,
+      "expect": "Redo puts both commits back"
+    },
+    {
+      "do": "assert",
+      "that": {
+        "sh": {
+          "run": "git -C files/acme-api for-each-ref --format='%(refname:short)' refs/heads/neko/ | while read b; do git -C files/acme-api rev-list --count main..$b; done",
+          "has": "2"
+        }
+      },
+      "expect": "The thread's branch has its two commits again"
+    }
+  ]
+}
