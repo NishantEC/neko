@@ -109,8 +109,13 @@ pub fn ask_details(s: &App, t: &Theme, key: &str, a: &PluginAsk, meta: bool) -> 
     if let Some(w) = passes_words(a.remote, &a.passes) {
         body = body.child(text(w).key(format!("{key}-passes")).font(t.ty.sm).color(t.ink_muted()).wrap().min_w(0.0));
     }
-    // The short blocks sit side by side and wrap, like a spec sheet, so a long card does not push Allow and Deny off the window; the
-    // long ones (files, its own words, the note) take the full width below.
+    body
+}
+
+/// What the plugin can touch, do, spend and send, its files and what Neko cannot promise, in plain words (`PluginAsk.card`). The short
+/// blocks sit side by side and wrap, like a spec sheet; the long ones (files, its own words, the note) take the full width below.
+pub fn ask_card(t: &Theme, key: &str, a: &PluginAsk) -> El {
+    let mut body = col().key(format!("{key}-card-all")).w_full().gap(t.space.at(3.0));
     use neko_protocol::plugins::card as words;
     let wide = |title: &str| matches!(title, words::FILES | words::OWN_WORDS | words::NOTE);
     let mut short = row().key(format!("{key}-card")).w_full().gap(t.space.at(4.0)).items_start().flex_wrap();
@@ -296,6 +301,7 @@ fn approval(s: &App, t: &Theme, p: &Plugin, busy: bool) -> El {
         .child(text(lead).font(weight(t.ty.sm, t.ty.medium)).color(t.ink()).wrap().min_w(0.0))
         .child(ask_details(s, t, &key, &ask, false))
         .child(buttons)
+        .child(ask_card(t, &key, &ask))
 }
 
 // ---- A plugin's own settings ------------------------------------------------------------------------------------------------------

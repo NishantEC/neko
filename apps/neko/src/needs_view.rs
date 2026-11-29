@@ -218,6 +218,7 @@ pub(crate) fn item_row(s: &App, t: &Theme, item: &NeedsItem, workspace: &str, po
     // A card that draws its own answers puts "Open thread" at their end; the rest build their controls row here.
     let mut open = Some(open);
     let mut own_controls = false;
+    let mut plugin_details: Option<El> = None;
     match &item.need {
         Need::Permission { permission } => match &permission.person {
             Some(PersonAsk::Questions { questions }) => {
@@ -323,7 +324,10 @@ pub(crate) fn item_row(s: &App, t: &Theme, item: &NeedsItem, workspace: &str, po
             controls = controls.child(answer(t, format!("{key}-leave"), "Leave unmerged", ButtonVariant::Secondary, false, move |s: &mut App| s.press_merge(&task, &part, neko_protocol::MergeAction::Leave, Vec::new(), String::new())));
         }
         Need::Plugin { ask } => {
+            // Allow and Deny sit under the name and the exact command, above the long list of what it can touch: the list is for reading
+            // before answering, and the answer is never a scroll away, at any window size.
             body = body.child(crate::plugins_view::ask_details(s, t, &key, ask, true));
+            plugin_details = Some(crate::plugins_view::ask_card(t, &key, ask));
             let (a, b, c) = (id.clone(), id.clone(), id.clone());
             // Allowing decides what runs on this Mac: Return answers nothing, as on a destructive request.
             controls = controls.child(named(Control::new(format!("{key}-approve"), "Allow").name(format!("Allow {}", ask.name)).size(Size::Sm), t, false, move |s: &mut App| s.approve_need(&a)));
@@ -337,6 +341,9 @@ pub(crate) fn item_row(s: &App, t: &Theme, item: &NeedsItem, workspace: &str, po
             controls = controls.child(o);
         }
         body = body.child(controls);
+    }
+    if let Some(d) = plugin_details {
+        body = body.child(d);
     }
     let label = format!("{says}: {}: {asked}", item.title);
     let description = format!("{workspace}, waiting {since}");

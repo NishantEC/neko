@@ -467,7 +467,12 @@ fn run(shared: &Arc<Shared>, task: &Task, words: Option<String>, wake: Option<Ve
     book.set_read_too(read_too.clone());
     let book = Arc::new(Mutex::new(book));
     let run_id = lock(&book).run.id.clone();
+    // The run's plugin config lives until the agent has ended, and goes before the run is finalised: a thread seen as done never has its
+    // config folder still on disk (a race the tests saw under load, when the folder was only dropped as this function returned).
+    let plugin_slot: Mutex<Option<crate::plugins::RunFiles>> = Mutex::new(None);
     let finish = |outcome: Outcome| {
+        // The agent has ended: its config (and the secrets in it) goes now, before the run can be seen as done.
+        drop(plugin_slot.lock().ok().and_then(|mut g| g.take()));
         let changes = workplace::changes(&place);
         // The end checkpoint, before anything can be tidied away or a follow-up start (docs/knowledge/undo.md).
         crate::undo::at_end(shared, &task.id, &run_id);
@@ -578,6 +583,10 @@ fn run(shared: &Arc<Shared>, task: &Task, words: Option<String>, wake: Option<Ve
     }
     let disallowed: Vec<String> = if task.subagent.as_ref().is_some_and(|s| s.placement == neko_protocol::SubPlace::Shared) { neko_core::subagents::SHARED_READ_ONLY.iter().map(|s| (*s).to_owned()).collect() } else { Vec::new() };
     let spec = StartSpec { words: said, workdir: PathBuf::from(&place.workdir), resume, mode, hook, instructions, mcp_config: plugin_files.config.clone(), own_mcp: settings.own_mcp, model, add_dirs: read_too, disallowed, effort, plan };
+    // From here the run owns its plugin config; `finish` drops it, and so does leaving this function by any other road.
+    if let Ok(mut slot) = plugin_slot.lock() {
+        *slot = Some(plugin_files);
+    }
     let mut started = match runtime.start(spec.clone()) {
         Ok(s) => s,
         Err(f) => return finish(Outcome::Failed(f)),
