@@ -195,6 +195,7 @@ fn what_a_screen_shows_follows_from_the_plugin() {
         missing: Vec::new(),
         last_check: None,
         problem: None,
+        previous: None,
         created_ms: 1,
         changed_ms: 1,
     };
@@ -232,6 +233,21 @@ fn the_shapes_on_the_wire_are_pinned() {
     let need = Need::Plugin { ask };
     assert_eq!(serde_json::to_string(&need).unwrap(), r#"{"kind":"plugin","ask":{"plugin":"plugin_1","name":"acme-docs","version":"1","digest":"sha256:ab","runs":"node server.js","remote":false,"passes":["ACME_TOKEN"]}}"#);
     assert_eq!(serde_json::from_str::<Need>(&serde_json::to_string(&need).unwrap()).unwrap(), need);
-    assert_eq!(PROTOCOL_VERSION, 38);
+    assert_eq!(PROTOCOL_VERSION, 39);
     assert_eq!(serde_json::to_string(&Reply::error(ErrorCode::InvalidPlugin, "no")).unwrap(), r#"{"type":"error","code":"invalid_plugin","message":"no"}"#);
+}
+
+#[test]
+fn going_back_and_safe_mode_round_trip_on_the_wire() {
+    let m = |c: &ClientMessage| serde_json::to_string(c).unwrap();
+    assert_eq!(m(&ClientMessage { id: 1, request: Request::GoBackPlugin { plugin: "plugin_1".into() } }), r#"{"id":1,"type":"go_back_plugin","plugin":"plugin_1"}"#);
+    assert_eq!(m(&ClientMessage { id: 2, request: Request::SetSafeMode { on: true } }), r#"{"id":2,"type":"set_safe_mode","on":true}"#);
+    assert_eq!(m(&ClientMessage { id: 3, request: Request::GetSafeMode }), r#"{"id":3,"type":"get_safe_mode"}"#);
+    assert_eq!(serde_json::to_string(&Reply::SafeMode { on: false }).unwrap(), r#"{"type":"safe_mode","on":false}"#);
+    assert_eq!(serde_json::to_string(&Change::SafeMode { on: true }).unwrap(), r#"{"type":"safe_mode","on":true}"#);
+    // A plugin that kept nothing says nothing.
+    let json = r#"{"id":"plugin_1","name":"acme","version":"1","kind":"mcp","manifest":{"neko_plugin":1,"name":"acme","version":"1","kind":"mcp","mcp":{"command":"node"}},"digest":"d","approval":"waiting","enabled":true,"access":{"mode":"all"},"created_ms":1,"changed_ms":1}"#;
+    let p: Plugin = serde_json::from_str(json).expect("an older daemon's plugin still reads");
+    assert_eq!(p.previous, None);
+    assert!(!serde_json::to_string(&p).unwrap().contains("previous"));
 }

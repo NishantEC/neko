@@ -87,11 +87,19 @@ impl Secrets for MemorySecrets {
 pub struct FileSecrets {
     path: PathBuf,
     lock: Mutex<()>,
+    /// Test only: a Keychain that refuses to delete (`NEKO_SECRETS_REFUSE=delete`, a debug daemon), to prove a removal that cannot
+    /// clear its secrets keeps the plugin.
+    refuse_delete: bool,
 }
 
 impl FileSecrets {
     pub fn new(path: PathBuf) -> FileSecrets {
-        FileSecrets { path, lock: Mutex::new(()) }
+        FileSecrets { path, lock: Mutex::new(()), refuse_delete: false }
+    }
+
+    /// The same, with deletes refused.
+    pub fn refusing_deletes(path: PathBuf) -> FileSecrets {
+        FileSecrets { refuse_delete: true, ..FileSecrets::new(path) }
     }
 
     fn read(&self) -> BTreeMap<String, String> {
@@ -120,6 +128,9 @@ impl Secrets for FileSecrets {
     }
 
     fn delete(&self, account: &str) -> Result<(), String> {
+        if self.refuse_delete {
+            return Err("The Keychain would not remove the secret (it refused).".to_owned());
+        }
         let _g = self.lock.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
         let mut m = self.read();
         m.remove(account);
@@ -131,6 +142,9 @@ impl Secrets for FileSecrets {
 pub fn from_environment() -> Box<dyn Secrets> {
     #[cfg(debug_assertions)]
     if let Some(p) = std::env::var_os("NEKO_SECRETS_FILE").filter(|p| !p.is_empty()) {
+        if std::env::var_os("NEKO_SECRETS_REFUSE").is_some_and(|v| v == "delete") {
+            return Box::new(FileSecrets::refusing_deletes(PathBuf::from(p)));
+        }
         return Box::new(FileSecrets::new(PathBuf::from(p)));
     }
     #[cfg(target_os = "macos")]

@@ -71,7 +71,7 @@ impl Hub {
     }
 
     /// Both threads look again, and a poll in flight ends.
-    fn bump(&self) {
+    pub(crate) fn bump(&self) {
         {
             let mut st = lock(&self.st);
             st.generation += 1;

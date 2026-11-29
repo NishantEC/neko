@@ -26,6 +26,7 @@ mod outbox;
 mod plugins;
 mod power;
 mod queue;
+mod removal;
 mod restart;
 mod rounds;
 mod runs;

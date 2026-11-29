@@ -561,3 +561,65 @@ fn removing_a_plugin_removes_its_secrets_and_a_killed_daemons_config_is_swept_at
     let _again = Daemon::start_in(r.d.dir.clone());
     assert!(!stale.exists());
 }
+
+#[test]
+fn safe_mode_starts_every_plugin_off_for_that_session_and_changes_nothing_stored() {
+    let r = rig("plugins-safe", &[("NEKO_BROWSER_FAKE", "1")]);
+    let mut c = r.client();
+    let p = add(&mut c, &paste("acme-docs", &[]));
+    approve(&mut c, &p);
+    assert!(matches!(c.request(Request::SetBrowserOn { on: true }).unwrap(), Reply::Browser { browser } if browser.on));
+    run_plugin_task(&mut c, "acme-docs", Some("cat_miso"), Decision::AllowOnce);
+    assert_eq!(served(&r.runs()[0]), ["acme-docs"], "on, as usual");
+
+    // A second screen starts its session in safe mode.
+    let mut safe = r.client();
+    assert_eq!(safe.request(Request::SetSafeMode { on: true }).unwrap(), Reply::SafeMode { on: true });
+    assert_eq!(c.request(Request::GetSafeMode).unwrap(), Reply::SafeMode { on: true }, "the daemon says so to every screen");
+    let events = events_until(&mut c, "the safe mode event", |ch| matches!(ch, Change::SafeMode { on: true }));
+    assert!(events.iter().any(|e| matches!(e, Change::SafeMode { on: true })));
+    let listed = list(&mut c);
+    assert_eq!((listed[0].enabled, listed[0].state()), (false, PluginState::Off), "every plugin reads as off");
+    assert!(matches!(c.request(Request::GetBrowser).unwrap(), Reply::Browser { browser } if !browser.on), "the Browser is off too");
+    // Nothing can be turned on while it lasts, with the reason in words.
+    assert!(matches!(c.request(Request::SetPluginEnabled { plugin: p.id.clone(), on: true }).unwrap(), Reply::Error { code: ErrorCode::Refused, message } if message.contains("Safe mode")));
+    assert!(matches!(c.request(Request::SetBrowserOn { on: true }).unwrap(), Reply::Error { message, .. } if message.contains("Safe mode")));
+    // A run in safe mode has no plugin, and not the Browser's tools either.
+    run_plugin_task(&mut c, "acme-docs", Some("cat_miso"), Decision::AllowOnce);
+    assert!(served(&r.runs()[1]).is_empty(), "no plugin reaches a run in safe mode: {:?}", r.runs()[1].1);
+    // The stored switches were never touched: closing that screen ends its session and everything is as it was.
+    drop(safe);
+    events_until(&mut c, "safe mode to end", |ch| matches!(ch, Change::SafeMode { on: false }));
+    assert_eq!(c.request(Request::GetSafeMode).unwrap(), Reply::SafeMode { on: false });
+    assert_eq!((list(&mut c)[0].enabled, list(&mut c)[0].state()), (true, PluginState::On));
+    assert!(matches!(c.request(Request::GetBrowser).unwrap(), Reply::Browser { browser } if browser.on), "the Browser is back on, as it was set");
+    run_plugin_task(&mut c, "acme-docs", Some("cat_miso"), Decision::AllowOnce);
+    assert_eq!(served(&r.runs()[2]), ["acme-docs"]);
+}
+
+#[test]
+fn go_back_restores_the_version_approved_before_and_remove_takes_both_copies() {
+    let r = rig("plugins-go-back", &[]);
+    let mut c = r.client();
+    let dir = r.d.dir.join("notes");
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::write(dir.join("neko-plugin.json"), r#"{"neko_plugin":2,"name":"acme-notes","version":"1","tier":"mcp","contributes":{"mcp":{"command":"node","args":["${plugin.dir}/server.js"]}},"grants":{"exec":["node"],"effects":{"read":"on"}},"files":["server.js"]}"#).unwrap();
+    std::fs::write(dir.join("server.js"), "console.log('one')").unwrap();
+    let Reply::Plugin { plugin: p } = c.request(Request::AddPluginFolder { folder: dir.to_string_lossy().into_owned() }).unwrap() else { panic!("add folder") };
+    let first = approve(&mut c, &p);
+    assert_eq!(first.previous, None);
+    // The program changes; a check looks at the folder again and finds it changed; the person approves the new one.
+    std::fs::write(dir.join("server.js"), "console.log('two')").unwrap();
+    let _ = test_plugin(&mut c, &p);
+    let changed = list(&mut c).remove(0);
+    assert_eq!(changed.state(), PluginState::Changed);
+    let second = approve(&mut c, &changed);
+    assert_eq!(second.previous.as_deref(), Some("1"));
+    let Reply::Plugin { plugin: back } = c.request(Request::GoBackPlugin { plugin: p.id.clone() }).unwrap() else { panic!("go back") };
+    assert_eq!(std::fs::read_to_string(dir.join("server.js")).unwrap(), "console.log('one')");
+    assert_eq!((back.digest.as_str(), back.state()), (first.digest.as_str(), PluginState::On));
+    assert!(r.d.dir.join("plugin-approved").join(&p.id).is_dir());
+    assert_eq!(c.request(Request::RemovePlugin { plugin: p.id.clone() }).unwrap(), Reply::Ok);
+    assert!(!r.d.dir.join("plugin-approved").join(&p.id).exists(), "both kept copies went with it");
+    assert!(dir.join("server.js").is_file(), "the person's own folder is never touched by Remove");
+}

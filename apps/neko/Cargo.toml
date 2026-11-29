@@ -41,7 +41,7 @@ objc2 = "0.6"
 # Whether the person allowed notifications (`notify.rs`): rune-notify cannot say, so Neko reads it with one completion block.
 block2 = "0.6"
 objc2-foundation = { version = "0.3", default-features = false, features = ["std", "NSString", "NSObject"] }
-objc2-app-kit = { version = "0.3", default-features = false, features = ["std", "NSApplication", "NSMenu", "NSMenuItem", "NSResponder", "NSRunningApplication"] }
+objc2-app-kit = { version = "0.3", default-features = false, features = ["std", "NSApplication", "NSEvent", "NSMenu", "NSMenuItem", "NSResponder", "NSRunningApplication"] }
 
 [dev-dependencies]
 # The rune-ui drift gate (`tests/rune_ui.rs`) hashes the copies as the CLI does; already in the tree through Rune.

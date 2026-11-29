@@ -167,9 +167,21 @@ fn add_buttons(t: &Theme, f: &crate::settings_view::Found) -> El {
     f.lit_hug(t, "plugins-add", row().key("plugins-add").gap(t.space.at(2.0)).center_y().flex_wrap().child(json).child(folder))
 }
 
+/// While safe mode lasts: what it is, and the way out.
+fn safe_banner(t: &Theme) -> El {
+    paint(col().key("plugins-safe-banner").role("status").label("Safe mode is on").w_full().padding(t.space.at(3.0)).gap(t.space.at(2.0)).radius(t.radius.lg).round_as(t), &t.mat.well.base)
+        .child(text("Safe mode is on").font(weight(t.ty.base, t.ty.semibold)).color(t.ink()))
+        .child(text("Every plugin is off for this session, the Browser and Telegram too. Nothing was deleted and no switch was changed.").font(t.ty.sm).color(t.ink_muted()).wrap().min_w(0.0))
+        .child(row().child(Button::<App>::new("plugins-safe-leave", "Start with plugins").variant(ButtonVariant::Secondary).size(Size::Sm).on_press(|s: &mut App| s.toggle_safe_mode()).build(t)))
+}
+
 /// Settings ▸ Plugins (the page's name is Settings' own heading): the switch for the person's own servers, then the plugins.
 pub fn page(s: &App, t: &Theme, f: &crate::settings_view::Found, layer: &mut Vec<El>) -> El {
-    let mut part = col().key("settings-plugins").w_full().gap(t.space.at(3.0)).child(f.lit(t, "own-mcp", own_mcp_switch(s, t)));
+    let mut part = col().key("settings-plugins").w_full().gap(t.space.at(3.0));
+    if s.plugin_ui.safe {
+        part = part.child(safe_banner(t));
+    }
+    part = part.child(f.lit(t, "own-mcp", own_mcp_switch(s, t)));
     // The browser ships inside Neko and is always listed, last, off until switched on (`browser_view.rs`).
     let browser = f.lit(t, "browser", crate::browser_view::plugin_card(s, t));
     // Telegram ships inside Neko too, under the Browser, off until switched on (`telegram_view.rs`).
@@ -234,7 +246,7 @@ fn card(s: &App, t: &Theme, p: &Plugin, pos: usize, n: usize, layer: &mut Vec<El
     if ok {
         let on = p.enabled;
         let id = id.clone();
-        head = head.child(Switch::<App>::new(format!("{key}-switch"), format!("{} is {}", p.name, if on { "on" } else { "off" }), on).disabled(busy).on_toggle(move |s: &mut App| s.set_plugin_on(&id, !on)).build(t));
+        head = head.child(Switch::<App>::new(format!("{key}-switch"), format!("{} is {}", p.name, if on { "on" } else { "off" }), on).disabled(busy || s.plugin_ui.safe).on_toggle(move |s: &mut App| s.set_plugin_on(&id, !on)).build(t));
     }
     let mut card = col()
         .key(key.clone())
@@ -262,6 +274,9 @@ fn card(s: &App, t: &Theme, p: &Plugin, pos: usize, n: usize, layer: &mut Vec<El
     if !ok {
         card = card.child(approval(s, t, p, busy));
     }
+    if let Some(before) = &p.previous {
+        card = card.child(go_back_row(t, p, before, busy));
+    }
     if !p.manifest.settings.is_empty() {
         card = card.child(rule(t));
         let mut fields = col().key(format!("{key}-settings")).role("group").label(format!("Settings of {}", p.name)).w_full().gap(t.space.at(4.0)).child(h3(t, "Settings"));
@@ -272,6 +287,22 @@ fn card(s: &App, t: &Theme, p: &Plugin, pos: usize, n: usize, layer: &mut Vec<El
     }
     card = card.child(rule(t)).child(access(s, t, p, busy)).child(rule(t));
     card.child(test_row(s, t, p, ok))
+}
+
+/// "Go back to the version you approved before": for a plugin from a folder whose files changed and were approved again.
+fn go_back_row(t: &Theme, p: &Plugin, before: &str, busy: bool) -> El {
+    let key = format!("plugin-{}", p.id);
+    let id = p.id.clone();
+    let which = if before == "0" { "the one before".to_owned() } else { format!("version {before}") };
+    row()
+        .key(format!("{key}-go-back-row"))
+        .role("group")
+        .label(format!("An earlier version of {} is kept", p.name))
+        .w_full()
+        .gap(t.space.at(3.0))
+        .center_y()
+        .child(text(format!("Neko kept the files of {which}, which you approved before this one. Going back puts them in the folder; this version stays kept, so you can go forward again.")).key(format!("{key}-go-back-about")).font(t.ty.sm).color(t.ink_muted()).wrap().min_w(0.0).grow(1.0))
+        .child(Button::<App>::new(format!("{key}-go-back"), "Go back to the version you approved before").variant(ButtonVariant::Secondary).size(Size::Sm).disabled(busy).on_press(move |s: &mut App| s.go_back_plugin(&id)).build(t))
 }
 
 fn note_line(t: &Theme, key: &str, icon: &'static rune::Icon, ink: rune::Color, words: &str) -> El {

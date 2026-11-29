@@ -327,7 +327,7 @@ fn the_migration_from_store_seven_adds_plugins_and_changes_nothing_else() {
     assert_eq!((core.store.version().unwrap(), SCHEMA_VERSION), (30, 30));
     assert_eq!(core.store.all_tasks().unwrap().iter().filter(|t| t.listed()).count(), 1, "and each cat's own thread, made on open");
     assert!(core.plugins().unwrap().is_empty());
-    assert_eq!(PROTOCOL_VERSION, 38);
+    assert_eq!(PROTOCOL_VERSION, 39);
     assert_eq!(add(&mut core, PASTE).len(), 1);
 }
 
@@ -388,4 +388,65 @@ fn a_server_that_crashes_or_speaks_garbage_or_refuses_says_so_in_words() {
     assert!(slow.contains("did not answer within 1 second"), "{slow}");
     let missing = run_check(&Launch { program: "/nonexistent/server".into(), args: vec![], env: BTreeMap::new() }, Duration::from_secs(5)).unwrap_err();
     assert!(missing.contains("could not start server"), "{missing}");
+}
+
+#[test]
+fn go_back_puts_the_version_approved_before_back_and_swaps_the_two_kept_copies() {
+    let d = Temp::new("plugins-go-back");
+    let mut c = open(&d);
+    let dir = d.0.join("notes");
+    std::fs::create_dir_all(dir.join("lib")).unwrap();
+    std::fs::write(dir.join(MANIFEST_FILE), V2).unwrap();
+    std::fs::write(dir.join("server.js"), "console.log('one')").unwrap();
+    std::fs::write(dir.join("lib/util.js"), "module.exports = 1").unwrap();
+    let (m, real) = neko_core::plugins::read_folder(&dir.to_string_lossy()).unwrap();
+    let p = c.add_plugins(vec![Parsed { manifest: m, secrets: vec![], notes: vec![] }], Some(&real)).unwrap().remove(0).0;
+    let first = c.approve_plugin(&p.id, &p.digest).unwrap().0;
+    assert_eq!(first.previous, None, "nothing was approved before the first");
+    assert!(matches!(c.go_back_plugin(&p.id), Err(PluginError::Refused(_))), "nothing to go back to");
+    // The program changes and the person approves the new one: the first is kept.
+    std::fs::write(dir.join("server.js"), "console.log('two')").unwrap();
+    let (ch, _) = c.apply_folder_read(&p.id, neko_core::plugins::read_plugin_file(&real)).unwrap().expect("changed");
+    // Not yet approved: going back is not on offer (the newer files are not kept).
+    assert!(matches!(c.go_back_plugin(&p.id), Err(PluginError::Refused(_))));
+    let second = c.approve_plugin(&p.id, &ch.digest).unwrap().0;
+    assert_eq!(second.previous.as_deref(), Some("1"), "the earlier version is named");
+    // Go back: the file is as it was, and the plugin is approved as exactly that.
+    let back = c.go_back_plugin(&p.id).unwrap().0;
+    assert_eq!(std::fs::read_to_string(dir.join("server.js")).unwrap(), "console.log('one')");
+    assert_eq!(back.digest, first.digest);
+    assert_eq!(back.state(), PluginState::On);
+    assert!(c.apply_folder_read(&p.id, neko_core::plugins::read_plugin_file(&real)).unwrap().is_none(), "the folder and the record agree");
+    // The version that was in use is now the one kept: going back again is going forward.
+    assert!(back.previous.is_some());
+    c.go_back_plugin(&p.id).unwrap();
+    assert_eq!(std::fs::read_to_string(dir.join("server.js")).unwrap(), "console.log('two')");
+    // A kept copy that was tampered with is not trusted.
+    let kept = d.0.join(neko_core::kept::DIR).join(&p.id).join("previous/server.js");
+    std::fs::write(&kept, "evil").unwrap();
+    assert!(matches!(c.go_back_plugin(&p.id), Err(PluginError::Refused(w)) if w.contains("damaged")));
+    assert_eq!(std::fs::read_to_string(dir.join("server.js")).unwrap(), "console.log('two')", "the folder is left as it was");
+    // Removing the plugin removes what was kept.
+    assert!(neko_core::kept::any(&d.0, &p.id));
+    c.remove_plugin(&p.id).unwrap();
+    assert!(!neko_core::kept::any(&d.0, &p.id));
+}
+
+#[test]
+fn safe_mode_reads_every_plugin_as_off_and_refuses_to_turn_one_on() {
+    let d = Temp::new("plugins-safe-mode");
+    let mut c = open(&d);
+    let p = approved(&mut c, PASTE);
+    assert_eq!(c.plugins_for("cat_miso").unwrap().len(), 1);
+    c.store.set_bundled_on("browser", true, 1).unwrap();
+    c.store.safe_mode = true;
+    assert!(c.plugins_for("cat_miso").unwrap().is_empty(), "no plugin reaches a run");
+    assert_eq!(c.plugins().unwrap()[0].state(), PluginState::Off);
+    assert!(!c.store.bundled_on("browser").unwrap(), "the Browser reads as off");
+    assert!(c.store.bundled_switch("browser").unwrap(), "its switch is as the person left it");
+    assert!(matches!(c.set_plugin_enabled(&p.id, true), Err(PluginError::Refused(_))));
+    assert!(c.store.set_bundled_on("browser", true, 2).is_err());
+    c.store.safe_mode = false;
+    assert_eq!(c.plugins_for("cat_miso").unwrap().len(), 1, "everything is as it was");
+    assert!(c.store.bundled_on("browser").unwrap());
 }

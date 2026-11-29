@@ -68,7 +68,7 @@ pub fn plugin_card(s: &App, t: &Theme) -> El {
         .gap(t.space.at(0.5))
         .child(text("Telegram").key("telegram-card-name").role("heading").level(3).font(weight(t.ty.md, t.ty.semibold)).color(t.ink()).truncate().min_w(0.0))
         .child(text(if on { format!("Comes with Neko. {}", state_words(info.as_ref())) } else { "Comes with Neko".to_owned() }).key("telegram-card-kind").font(t.ty.sm).color(t.ink_faint()).truncate().min_w(0.0));
-    let switch = Switch::<App>::new("telegram-switch", format!("Telegram is {}", if on { "on" } else { "off" }), on).disabled(busy || info.is_none()).on_toggle(move |s: &mut App| s.set_telegram_on(!on)).build(t);
+    let switch = Switch::<App>::new("telegram-switch", format!("Telegram is {}", if on { "on" } else { "off" }), on).disabled(busy || info.is_none() || s.plugin_ui.safe).on_toggle(move |s: &mut App| s.set_telegram_on(!on)).build(t);
     let head = row().w_full().gap(t.space.at(3.0)).center_y().child(tile).child(who).child(switch);
 
     let mut card = col().key("telegram-card").role("group").label(format!("Telegram: {}", state_words(info.as_ref()))).w_full().padding(t.metrics.inset).gap(t.space.at(3.0)).radius(t.radius.xl).round_as(t);

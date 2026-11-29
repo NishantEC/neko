@@ -91,6 +91,8 @@ pub struct Ui {
     pub changing: HashSet<(String, String)>,
     /// Plugins the person narrowed to "Only some cats" and chose no cat for yet: nothing is sent until one is chosen.
     pub only: HashSet<String>,
+    /// Safe mode is on: every plugin is off for this session (docs/knowledge/plugins.md).
+    pub safe: bool,
 }
 
 /// What a change to one plugin was.
@@ -98,6 +100,7 @@ pub struct Ui {
 pub enum Did {
     Approve,
     Decline,
+    GoBack,
     Other,
 }
 
@@ -255,6 +258,51 @@ fn lower_first(s: &str) -> String {
     c.next().map(|f| f.to_lowercase().collect::<String>() + c.as_str()).unwrap_or_default()
 }
 
+/// What Remove will delete for a plugin, said exactly, for the question before it. Everything named here goes; nothing else does.
+pub fn remove_words(p: &Plugin, home: Option<&str>) -> String {
+    let secrets: Vec<String> = p.manifest.settings.iter().filter(|f| f.kind == FieldKind::Secret && p.value(&f.key).is_some_and(|v| v.set)).map(|f| f.label.clone()).collect();
+    let plain = p.manifest.settings.iter().filter(|f| f.kind != FieldKind::Secret && p.value(&f.key).is_some_and(|v| v.set)).count();
+    let mut goes: Vec<String> = Vec::new();
+    match secrets.len() {
+        0 => {}
+        1 => goes.push(format!("its secret, {}, from the Keychain", secrets[0])),
+        n => goes.push(format!("its {n} secrets ({}) from the Keychain", list_words(&secrets))),
+    }
+    match plain {
+        0 => {}
+        1 => goes.push("its 1 saved setting".to_owned()),
+        n => goes.push(format!("its {n} saved settings")),
+    }
+    if p.folder.is_some() && p.approval == Approval::Approved {
+        goes.push(if p.previous.is_some() { "the two copies Neko kept of the files you approved".to_owned() } else { "the copy Neko kept of the files you approved".to_owned() });
+    }
+    goes.push("its place in Neko, with its last test".to_owned());
+    let stays = match &p.folder {
+        Some(f) => format!("Your folder {} is not touched.", crate::task_view::show_path(f, "", home)),
+        None => "Nothing else on this Mac is touched.".to_owned(),
+    };
+    format!("{} deletes {}. {stays} It stops being offered to your cats. You can add it again later. This cannot be undone.", p.name, list_words(&goes))
+}
+
+/// Option held while Neko opens: safe mode for that session. Read once, before the window.
+static LAUNCH_SAFE: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// Notes whether Option is held now (`lib.rs`, before the first window).
+pub fn note_launch_keys() {
+    LAUNCH_SAFE.store(option_held(), std::sync::atomic::Ordering::SeqCst);
+}
+
+#[cfg(target_os = "macos")]
+fn option_held() -> bool {
+    use objc2_app_kit::{NSEvent, NSEventModifierFlags};
+    NSEvent::modifierFlags_class().contains(NSEventModifierFlags::Option)
+}
+
+#[cfg(not(target_os = "macos"))]
+fn option_held() -> bool {
+    false
+}
+
 /// A setting's saved value as a field shows it: what was set, else its default.
 pub fn shown_value(p: &Plugin, f: &SettingField) -> Option<String> {
     p.value(&f.key).and_then(|v| v.value.clone()).filter(|v| !v.is_empty()).or_else(|| f.default.clone())
@@ -276,6 +324,40 @@ impl App {
             };
             self.focus_next = Some(key);
         }
+    }
+
+    // ---- Safe mode, and going back ------------------------------------------------------------------------------------------
+
+    /// On connecting: the daemon is told to start this session without plugins when Option was held at launch, else asked how it stands.
+    pub fn ask_safe_mode(&mut self) {
+        let request = if LAUNCH_SAFE.swap(false, std::sync::atomic::Ordering::SeqCst) { Request::SetSafeMode { on: true } } else { Request::GetSafeMode };
+        if let Some(id) = self.send(request) {
+            self.asked.insert(id, Asked::PluginSafe);
+        }
+    }
+
+    /// The app menu's "Start Without Plugins" / "Start With Plugins".
+    pub fn toggle_safe_mode(&mut self) {
+        let on = !self.plugin_ui.safe;
+        if let Some(id) = self.send(Request::SetSafeMode { on }) {
+            self.asked.insert(id, Asked::PluginSafe);
+        }
+    }
+
+    /// The daemon says safe mode began or ended: the plugins come with it, and the cards of the Browser and Telegram are read again.
+    pub fn safe_mode_changed(&mut self, on: bool) {
+        if self.plugin_ui.safe == on {
+            return;
+        }
+        self.plugin_ui.safe = on;
+        self.browser_ask_info();
+        self.telegram_ask_info();
+        self.say(if on { "Safe mode: every plugin is off until you start with plugins again.".to_owned() } else { "Plugins are back, as you left them.".to_owned() }, false);
+    }
+
+    /// "Go back to the version you approved before".
+    pub fn go_back_plugin(&mut self, plugin: &str) {
+        self.ask_plugin(plugin, None, Did::GoBack, Request::GoBackPlugin { plugin: plugin.to_owned() });
     }
 
     // ---- The Add sheet ------------------------------------------------------------------------------------------------------
@@ -581,6 +663,7 @@ impl App {
                 match did {
                     Did::Approve => self.say(format!("Approved {name}."), false),
                     Did::Decline => self.say(format!("Declined {name}."), false),
+                    Did::GoBack => self.say(format!("{name} is back to the version you approved before."), false),
                     Did::Other => {}
                 }
                 None
@@ -608,6 +691,11 @@ impl App {
                 self.refusal = Some(crate::state::Refusal { title: "Neko kept this plugin".into(), words: message, reveal: None });
                 None
             }
+            (Some(Asked::PluginSafe), Reply::SafeMode { on }) => {
+                self.safe_mode_changed(on);
+                None
+            }
+            (Some(Asked::PluginSafe), Reply::Error { .. }) => None,
             (None, Reply::Plugins { plugins }) => {
                 self.plugins.clear();
                 for p in plugins {
@@ -628,6 +716,28 @@ pub fn is_plugin_item(item: &NeedsItem) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn plugin(json: &str) -> Plugin {
+        serde_json::from_str(json).expect("a plugin")
+    }
+
+    const PASTED: &str = r#"{"id":"plugin_1","name":"acme-docs","version":"0","kind":"mcp","manifest":{"neko_plugin":1,"name":"acme-docs","kind":"mcp","mcp":{"command":"node","args":["server.js"],"env":{"ACME_TOKEN":"${settings.token}","ACME_REGION":"${settings.region}"}},"settings":[{"key":"token","kind":"secret","label":"Acme token"},{"key":"region","kind":"text","label":"Region"}]},"digest":"d","approval":"approved","enabled":true,"access":{"mode":"all"},"values":[{"key":"token","set":true},{"key":"region","value":"eu","set":true}],"created_ms":1,"changed_ms":1}"#;
+
+    #[test]
+    fn remove_says_exactly_what_goes_and_what_stays() {
+        let p = plugin(PASTED);
+        let w = remove_words(&p, None);
+        assert_eq!(w, "acme-docs deletes its secret, Acme token, from the Keychain, its 1 saved setting and its place in Neko, with its last test. Nothing else on this Mac is touched. It stops being offered to your cats. You can add it again later. This cannot be undone.");
+        // From a folder with kept copies: the folder is named and left alone.
+        let mut f = p.clone();
+        f.folder = Some("/Users/example/plugins/acme".into());
+        f.previous = Some("1".into());
+        f.values.clear();
+        let w = remove_words(&f, Some("/Users/example"));
+        assert!(w.contains("the two copies Neko kept of the files you approved"), "{w}");
+        assert!(w.contains("Your folder ~/plugins/acme is not touched."), "{w}");
+        assert!(!w.contains("Keychain"), "no secret is set, so none is named: {w}");
+    }
 
     #[test]
     fn lists_read_as_words() {

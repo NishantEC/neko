@@ -18,6 +18,7 @@ pub mod crew;
 pub mod find;
 pub mod guard;
 pub mod history;
+pub mod kept;
 pub mod needs;
 pub mod outbox;
 pub use neko_protocol::paths;

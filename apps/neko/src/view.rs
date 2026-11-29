@@ -599,8 +599,9 @@ fn dialogs(s: &App, t: &Theme, layer: &mut Vec<El>) {
         }
         Some(Confirm::RemovePlugin(id)) => {
             let name = s.plugin(id).map_or_else(String::new, |p| p.name.clone());
+            let words = s.plugin(id).map_or_else(String::new, |p| crate::plugins::remove_words(p, s.home.as_deref()));
             AlertDialog::new("remove-plugin", format!("Remove {name}?"))
-                .description("It stops being offered to your cats, and its settings and secrets go, the secrets from the Keychain too. You can add it again later.")
+                .description(words)
                 .destructive()
                 .cancel("Cancel", |s: &mut App| s.confirm = None)
                 .action("Remove", |s: &mut App| s.confirmed())

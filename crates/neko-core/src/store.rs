@@ -558,6 +558,10 @@ impl From<rusqlite::Error> for StoreError {
 /// One connection to the store.
 pub struct Store {
     pub(crate) conn: Connection,
+    /// The folder the store file is in (what the store keeps beside itself: kept plugin copies live there).
+    pub(crate) data_dir: Option<std::path::PathBuf>,
+    /// Safe mode (docs/knowledge/plugins.md): every plugin reads as off and none can be turned on. Never stored: it lasts a session.
+    pub safe_mode: bool,
 }
 
 /// A status as stored: its protocol name ("new").
@@ -676,7 +680,8 @@ impl Store {
         conn.pragma_update(None, "synchronous", "NORMAL")?;
         conn.pragma_update(None, "foreign_keys", "ON")?;
         conn.pragma_update(None, "journal_size_limit", 8 * 1024 * 1024)?;
-        let mut store = Store { conn };
+        let data_dir = path.parent().map(std::path::Path::to_path_buf).filter(|p| !p.as_os_str().is_empty());
+        let mut store = Store { conn, data_dir, safe_mode: false };
         store.migrate(version.min(SCHEMA_VERSION))?;
         Ok(store)
     }

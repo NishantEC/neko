@@ -320,6 +320,39 @@ secret is a masked field and then "Set" with Change and Remove, never shown agai
 Decline, no default key and no button on its notification. A cat's Profile lists the plugins it may use, and a plugin's tool step reads
 "acme-docs · search". Details and keys: `app-shell.md`, `design.md`.
 
+## Off, Remove, Go back, safe mode (protocol 36)
+
+- **Off** stops a plugin and takes its tools out of runs (`Plugin::runs_for`, the Browser's and Telegram's switches). It keeps
+  everything else: settings, secrets, profiles, the pairing. A run already going keeps the tools it was handed; the next one has none.
+- **Remove says exactly what goes, and then everything goes.** The question names it (`remove_words` in `apps/neko/src/plugins.rs`):
+  the secrets by their labels ("its secret, Acme token, from the Keychain"), the number of saved settings, the copies kept of the
+  approved files, the plugin's place in Neko, and, in the same breath, what stays (a folder the person chose is never touched; for a
+  pasted server, "Nothing else on this Mac is touched"). The Browser's card says how many cats' profiles and sign-ins go, Telegram's
+  the chat and the bot token. Then: Keychain items first (a Keychain that refuses **keeps the plugin**, with the words "was kept,
+  because its secrets could not be removed from the Keychain"), then the rows (`plugins`, `plugin_values`, `bundled_plugins`,
+  `channel_*`), the kept copies (`<data>/plugin-approved/<id>`), and the browser profiles (`<data>/browser`). The event log keeps
+  one line, `plugin_removed` with the name, because it is append-only; no value, secret or file path is in it.
+- **A kill in the middle is finished.** Before the first step, `removal.rs` writes `<data>/removing/<id or kind>.json` (names and
+  Keychain account names only); the steps are the plugin's own removal and each is safe to repeat; the mark goes when the request
+  ends (done, or refused with words). A daemon that finds a mark at start runs the same steps again on a thread of its own, and a
+  Keychain that still refuses leaves the mark for the next start. A debug daemon can be made to die at a point
+  (`NEKO_DIE_IN_REMOVE=after-mark|after-secrets`) and its secrets file to refuse deletes (`NEKO_SECRETS_REFUSE=delete`); a release
+  build reads neither.
+- **Go back.** When a plugin's files change and the person approves the new version, Neko keeps the copy it approved
+  (`neko-core/src/kept.rs`: `<data>/plugin-approved/<id>/current` and `previous`, the manifest file and the files it lists, each
+  checked against its digest before it is trusted). `Plugin.previous` is the earlier version's text; the card then offers "Go back
+  to the version you approved before" (`go_back_plugin`). It puts the earlier files back in the folder (never writing through a
+  link, never outside the folder), approves exactly that digest again, and swaps the two copies, so the version that was in use is
+  kept and going back twice is going forward. Only for an approved plugin from a folder with an earlier copy; a copy that fails
+  its digest is not used ("damaged") and the folder is left as it was. Remove deletes both copies.
+- **Safe mode** ("Start Without Plugins" in the app menu, or Option held while Neko opens): every plugin is off for the session,
+  the Browser and Telegram too (their cards read Off, switches disabled, the Browser closed, Telegram's poll ended), no plugin
+  reaches a run, nothing is deleted and no stored switch changes. `set_safe_mode {on}` belongs to the connection that sent it and ends
+  when that connection closes (the app quitting, or the app menu's "Start With Plugins"), so the next launch is normal. It is held
+  in `Store::safe_mode`: `bundled_on` says false, a plugin reads `enabled: false`, and turning one on is refused with "Safe mode is on,
+  so every plugin stays off until you leave it."; `Change::SafeMode {on}` tells every screen. Safe mode is a switch on the session, not
+  a state of the stored plugins.
+
 ## Requests and events
 
 See `protocol.md`. Requests that may wait on something outside the daemon (`add_mcp_json`, `add_plugin_folder`, `set_plugin_setting`,
@@ -371,8 +404,8 @@ config did not give a server called SERVER there is no such tool and the call fa
 
 ## What is not here yet
 
-Next in the foundation (ADR 0003; the private plan orders them): Remove and Go back and a safe mode; the public contract and
-`neko plugin check`; holding grants and spend at the hook; the Outbox; one Plugins page with a Catalog; settings, ⌘K and views;
+Next in the foundation (ADR 0003; the private plan orders them): the public contract and
+`neko plugin check`; holding grants and spend at the hook; settings, ⌘K and views;
 scripts, observe mode and probation; triggers, channels, Ask Neko, engines.
 
 - **Other tiers and points:** scripts, views, channels, triggers, round templates, engines, plugins written by cats, bundled plugins other than the Browser and Telegram (`channels.md`, the first channel, under the Browser's card, switch kept in `bundled_plugins` under the name `telegram`) and

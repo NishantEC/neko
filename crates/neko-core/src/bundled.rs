@@ -5,14 +5,29 @@ use rusqlite::{OptionalExtension, params};
 
 use crate::store::{Store, StoreError};
 
+/// What the person is told when a plugin is switched on in safe mode.
+pub const SAFE_WORDS: &str = "Safe mode is on, so every plugin stays off until you leave it.";
+
 impl Store {
-    /// Whether the bundled plugin `name` is on. Off when it never was turned on.
+    /// Whether the bundled plugin `name` is on. Off when it never was turned on, and off for every plugin while safe mode lasts (the
+    /// switch is left as the person set it).
     pub fn bundled_on(&self, name: &str) -> Result<bool, StoreError> {
+        if self.safe_mode {
+            return Ok(false);
+        }
         Ok(self.conn.query_row("SELECT enabled FROM bundled_plugins WHERE name = ?1", [name], |r| r.get::<_, i64>(0)).optional()?.unwrap_or(0) != 0)
     }
 
-    /// Turns the bundled plugin `name` on or off.
+    /// Whether the bundled plugin `name` is switched on, whatever safe mode says (what the person last chose).
+    pub fn bundled_switch(&self, name: &str) -> Result<bool, StoreError> {
+        Ok(self.conn.query_row("SELECT enabled FROM bundled_plugins WHERE name = ?1", [name], |r| r.get::<_, i64>(0)).optional()?.unwrap_or(0) != 0)
+    }
+
+    /// Turns the bundled plugin `name` on or off. Turning one on is refused while safe mode lasts.
     pub fn set_bundled_on(&self, name: &str, on: bool, now_ms: i64) -> Result<(), StoreError> {
+        if on && self.safe_mode {
+            return Err(StoreError::Files(SAFE_WORDS.to_owned()));
+        }
         self.conn.execute(
             "INSERT INTO bundled_plugins (name, enabled, changed_ms) VALUES (?1, ?2, ?3) ON CONFLICT(name) DO UPDATE SET enabled = ?2, changed_ms = ?3",
             params![name, i64::from(on), now_ms],

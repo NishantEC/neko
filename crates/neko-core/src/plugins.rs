@@ -151,7 +151,14 @@ impl Store {
 
     fn wire(&self, r: Row) -> Result<Plugin, StoreError> {
         let stored = self.plugin_values(&r.id)?;
-        Ok(to_wire(r, &stored))
+        let kept = self.data_dir.as_deref().filter(|_| r.folder.is_some() && r.approval() == Approval::Approved).and_then(|d| crate::kept::previous(d, &r.id)).filter(|(_, digest)| Some(digest) != r.approved_digest.as_ref());
+        let mut p = to_wire(r, &stored);
+        p.previous = kept.map(|(version, _)| version);
+        // In safe mode every plugin reads as off: nothing runs, whatever its switch says.
+        if self.safe_mode {
+            p.enabled = false;
+        }
+        Ok(p)
     }
 
     /// Writes new plugins (and which of their secrets have values) in one transaction, one event each.
@@ -281,6 +288,7 @@ pub fn to_wire(r: Row, stored: &BTreeMap<String, Stored>) -> Plugin {
         missing,
         last_check: r.last_check,
         problem: r.problem,
+        previous: None,
         created_ms: r.created_ms,
         changed_ms: r.changed_ms,
     }
@@ -332,12 +340,12 @@ pub fn read_plugin_file(folder: &str) -> Result<Manifest, String> {
     })
 }
 
-enum ReadError {
+pub(crate) enum ReadError {
     Missing,
     Bad(String),
 }
 
-fn read_manifest(file: &Path) -> Result<Manifest, ReadError> {
+pub(crate) fn read_manifest(file: &Path) -> Result<Manifest, ReadError> {
     use std::io::Read;
     let f = std::fs::File::open(file).map_err(|e| if e.kind() == std::io::ErrorKind::NotFound { ReadError::Missing } else { ReadError::Bad(format!("{} cannot be read: {e}.", file.display())) })?;
     let mut text = String::new();
@@ -352,7 +360,7 @@ fn read_manifest(file: &Path) -> Result<Manifest, ReadError> {
 
 /// One listed file's bytes: it must be a plain file that really lies inside the plugin's folder (a link out of it is refused, so a
 /// listed path cannot make the digest cover, or a run read, something else).
-fn read_listed(root: &Path, rel: &str) -> Result<Vec<u8>, String> {
+pub(crate) fn read_listed(root: &Path, rel: &str) -> Result<Vec<u8>, String> {
     use std::io::Read;
     let path = root.join(rel).canonicalize().map_err(|_| "it is not in the folder.".to_owned())?;
     if !path.starts_with(root) {
@@ -498,6 +506,10 @@ impl Core {
         r.approved_ms = Some(now);
         r.declined_digest = None;
         let seq = self.store.write_plugin(&r, "plugin_approved", serde_json::json!({ "name": r.manifest.name, "digest": r.digest }), now)?;
+        // A folder's approved files are kept, so a later version can be taken back (kept.rs). Best effort: the approval stands.
+        if let (Some(folder), Some(data)) = (r.folder.as_deref(), self.store.data_dir.as_deref()) {
+            crate::kept::keep(data, id, folder, &r.manifest, &r.digest);
+        }
         self.done(id, seq)
     }
 
@@ -513,6 +525,9 @@ impl Core {
     }
 
     pub fn set_plugin_enabled(&mut self, id: &str, on: bool) -> Result<(Plugin, u64), PluginError> {
+        if on && self.store.safe_mode {
+            return Err(PluginError::Refused(crate::bundled::SAFE_WORDS.to_owned()));
+        }
         let mut r = self.plugin_row(id)?;
         r.enabled = on;
         let now = self.now();
@@ -578,13 +593,43 @@ impl Core {
         self.done(id, seq)
     }
 
-    /// Removes the plugin and its settings. Returns the secret accounts to delete from the Keychain, and the event's revision.
+    /// Removes the plugin, its settings and the copies kept of its approved files. Returns the secret accounts to delete from the
+    /// Keychain, and the event's revision.
     pub fn remove_plugin(&mut self, id: &str) -> Result<(Vec<String>, u64), PluginError> {
         let r = self.plugin_row(id)?;
         let accounts: Vec<String> = r.manifest.settings.iter().filter(|f| f.kind == FieldKind::Secret).map(|f| crate::secrets::account(id, &f.key)).collect();
         let now = self.now();
         let seq = self.store.delete_plugin(id, &r.manifest.name, now)?;
+        if let Some(data) = self.store.data_dir.as_deref() {
+            crate::kept::forget(data, id);
+        }
         Ok((accounts, seq))
+    }
+
+    /// "Go back to the version you approved before": the files kept from the approval before this one are put back in the plugin's
+    /// folder and approved again (they were approved once, as exactly this digest); the version that was in use is kept in their
+    /// place. Only for an approved plugin from a folder that has such a copy.
+    pub fn go_back_plugin(&mut self, id: &str) -> Result<(Plugin, u64), PluginError> {
+        let mut r = self.plugin_row(id)?;
+        let (Some(folder), Some(data)) = (r.folder.clone(), self.store.data_dir.clone()) else { return Err(PluginError::Refused("Only a plugin from a folder keeps earlier versions.".into())) };
+        if r.approval() != Approval::Approved {
+            return Err(PluginError::Refused("Approve the plugin as it is first. Going back is for a version you approved.".into()));
+        }
+        if crate::kept::previous(&data, id).is_none() {
+            return Err(PluginError::Refused("No earlier version is kept for this plugin.".into()));
+        }
+        let old = crate::kept::go_back(&data, id, &folder, &r.manifest).map_err(PluginError::Refused)?;
+        let now = self.now();
+        r.digest = old.digest(Some(&folder));
+        r.approved_digest = Some(r.digest.clone());
+        r.approved_manifest = Some(old.clone());
+        r.approved_ms = Some(now);
+        r.declined_digest = None;
+        r.problem = None;
+        r.manifest = old;
+        r.manifest_ms = now;
+        let seq = self.store.write_plugin(&r, "plugin_went_back", serde_json::json!({ "name": r.manifest.name, "digest": r.digest }), now)?;
+        self.done(id, seq)
     }
 
     /// The plugins whose servers go to a run of `cat`: approved as they are now, on, set up and open to the cat.

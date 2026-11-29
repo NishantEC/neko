@@ -220,7 +220,7 @@ impl Store {
         let conn = Connection::open(path)?;
         conn.busy_timeout(std::time::Duration::from_secs(5))?;
         conn.pragma_update(None, "query_only", true)?;
-        Ok(Store { conn })
+        Ok(Store { conn, data_dir: None, safe_mode: false })
     }
 
     /// The path of the database file this connection has open (None for an in-memory one).

@@ -114,14 +114,16 @@ pub use waits::{EventKind, Wait, WaitKind};
 /// 35 (Lane C, channels; Lane B's Outbox takes 34): `get_channel`, `set_channel_on`, `set_channel_token`, `new_pairing_code`,
 /// `unpair_channel`, `remove_channel` (reply `channel`) and the push `channel_changed`: Telegram as a bundled plugin that is off until
 /// the person turns it on, gives a bot token and pairs one chat.
-/// 36 (Lane B2, Email, docs/knowledge/email.md; Lane A2 takes 37): `get_email`, `set_email_on`, `save_email`, `check_email`,
+/// 36 (Lane B2, Email, docs/knowledge/email.md; Lane A2 takes 39): `get_email`, `set_email_on`, `save_email`, `check_email`,
 /// `set_email_cats`, `remove_email` (reply `email`) and the push `email_changed`: Email as a bundled plugin that is off until the
 /// person turns it on, gives an address, two hosts and an app password (kept in the Keychain), and says which cats may use it.
 /// 37 (core loop, deep slice 3): Neko commits itself (`get_commit` replies `commit_plan`; `commit` with the message and the exact files;
 /// the commit is a run of its own, runtime `neko`) and says what it landed (`PartBody::Landed`, `get_landed` replies `landings`,
 /// `undo_land` moves the base back or reverts; `Overview.landed`).
 /// 38 (core loop, deep slice 4): `create_task` takes `choices`, the model, effort and access the first run uses.
-pub const PROTOCOL_VERSION: u32 = 38;
+/// 39 (Lane A2, docs/knowledge/plugins.md, "Off, Remove, Go back, safe mode"): `go_back_plugin`, `set_safe_mode`, `get_safe_mode` (reply `safe_mode`),
+/// the push `safe_mode`, and `previous` on a plugin.
+pub const PROTOCOL_VERSION: u32 = 39;
 
 /// The WebSocket path, versioned with the contract.
 pub const WS_PATH: &str = "/v1/ws";
@@ -1378,6 +1380,14 @@ pub enum Request {
     TestPlugin { plugin: String },
     /// Remove a plugin and its Keychain items.
     RemovePlugin { plugin: String },
+    /// Put a folder plugin's files back as they were when the person approved the version before this one (the daemon keeps the
+    /// last two approved copies). The two copies swap, so going back twice is going forward. Only for an approved plugin that has one.
+    GoBackPlugin { plugin: String },
+    /// Safe mode (version 36): with `on`, every plugin is off for this connection's session (nothing is deleted, the switches are
+    /// left as they were). It ends when the connection closes, or with `on: false`. Answered with [`Reply::SafeMode`].
+    SetSafeMode { on: bool },
+    /// Whether safe mode is on now.
+    GetSafeMode,
     /// Forget a task: its record goes, and its worktree or scratch folder when nothing unsaved is in it. Refused while it runs and
     /// when its folder holds unsaved work.
     RemoveTask { task: TaskId },
@@ -1750,6 +1760,8 @@ pub enum Reply {
     /// Every round, and whether all are paused.
     Rounds { rounds: Vec<Round>, paused: bool },
     Plugins { plugins: Vec<Plugin> },
+    /// Whether safe mode is on (version 36).
+    SafeMode { on: bool },
     Plugin { plugin: Plugin },
     /// A chat channel (version 35).
     Channel { channel: ChannelInfo },
@@ -1828,6 +1840,9 @@ pub enum Change {
     /// Approved, declined, changed, switched, set up, checked, left to other cats: the whole plugin as it is now.
     PluginUpdated { plugin: Plugin },
     PluginRemoved { plugin: String },
+    /// Safe mode began or ended (version 36): every plugin is off while it lasts, and the screens read the plugins and the bundled
+    /// cards again.
+    SafeMode { on: bool },
     /// The messages waiting above a thread's composer changed: the whole list as it is now, oldest first (version 16).
     QueueChanged { task: TaskId, queued: Vec<Queued> },
 }

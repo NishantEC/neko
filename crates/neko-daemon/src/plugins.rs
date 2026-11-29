@@ -35,11 +35,13 @@ pub struct Hub {
     secrets: Arc<dyn Secrets>,
     /// The plugins being checked now: a second check of one is refused while the first runs.
     checking: Mutex<HashSet<String>>,
+    /// The connection whose session safe mode belongs to: it ends when that connection closes.
+    safe_by: Mutex<Option<u64>>,
 }
 
 impl Hub {
     pub fn new() -> Hub {
-        Hub { secrets: Arc::from(secrets::from_environment()), checking: Mutex::new(HashSet::new()) }
+        Hub { secrets: Arc::from(secrets::from_environment()), checking: Mutex::new(HashSet::new()), safe_by: Mutex::new(None) }
     }
 }
 
@@ -128,7 +130,7 @@ fn read_secrets(shared: &Shared, p: &Plugin) -> Result<BTreeMap<String, String>,
 /// Whether a request is one that may wait on something outside the daemon (the Keychain, a folder, a server): the connection does
 /// not wait for it; the reply is sent when it is ready.
 pub fn is_slow(r: &Request) -> bool {
-    matches!(r, Request::AddMcpJson { .. } | Request::AddPluginFolder { .. } | Request::SetPluginSetting { .. } | Request::TestPlugin { .. } | Request::RemovePlugin { .. })
+    matches!(r, Request::AddMcpJson { .. } | Request::AddPluginFolder { .. } | Request::SetPluginSetting { .. } | Request::TestPlugin { .. } | Request::RemovePlugin { .. } | Request::GoBackPlugin { .. })
 }
 
 /// Answers a slow request on a thread of its own, sending the reply to the connection that asked.
@@ -150,6 +152,11 @@ fn slow(shared: &Arc<Shared>, request: Request) -> Reply {
         Request::SetPluginSetting { plugin, key, value } => set_setting(shared, &plugin, &key, value),
         Request::TestPlugin { plugin } => test(shared, &plugin),
         Request::RemovePlugin { plugin } => remove(shared, &plugin),
+        Request::GoBackPlugin { plugin } => {
+            let mut core = lock(&shared.core);
+            let done = core.go_back_plugin(&plugin);
+            one(shared, done)
+        }
         _ => Reply::error(ErrorCode::BadRequest, "Not a plugin request."),
     }
 }
@@ -268,21 +275,78 @@ fn set_setting(shared: &Arc<Shared>, id: &str, key: &str, value: Option<String>)
     one(shared, done)
 }
 
-fn remove(shared: &Arc<Shared>, id: &str) -> Reply {
+/// The Keychain accounts of a plugin's secrets.
+pub(crate) fn accounts_of(p: &Plugin) -> Vec<String> {
+    p.manifest.settings.iter().filter(|f| f.kind == FieldKind::Secret).map(|f| secrets::account(&p.id, &f.key)).collect()
+}
+
+/// Removing a plugin leaves nothing: its Keychain items go first (and a Keychain that refuses keeps the plugin, with the words), then
+/// its row and settings, the copies kept of its files and the journal's mark (`removal.rs`).
+pub(crate) fn remove(shared: &Arc<Shared>, id: &str) -> Reply {
     let Some(p) = lock(&shared.core).plugins().ok().and_then(|l| l.into_iter().find(|p| p.id == id)) else { return Reply::error(ErrorCode::NotFound, "There is no such plugin.") };
-    // Its secrets first: a plugin is never removed while its secrets stay behind.
-    for f in p.manifest.settings.iter().filter(|f| f.kind == FieldKind::Secret) {
-        if let Err(e) = keychain_delete(shared, secrets::account(id, &f.key)) {
+    for account in accounts_of(&p) {
+        if let Err(e) = keychain_delete(shared, account) {
             return Reply::error(ErrorCode::Internal, format!("{} was kept, because its secrets could not be removed from the Keychain. {e}", p.name));
         }
     }
+    crate::removal::die_if("after-secrets");
+    match finish_remove(shared, id, &[]) {
+        Ok(()) => Reply::Ok,
+        Err(e) => Reply::error(ErrorCode::Internal, e),
+    }
+}
+
+/// The rest of a removal, and all of one a killed daemon began: every account in `accounts` deleted (a Keychain that refuses
+/// stops it), then the plugin's row and its kept copies.
+pub(crate) fn finish_remove(shared: &Arc<Shared>, id: &str, accounts: &[String]) -> Result<(), String> {
+    for a in accounts {
+        keychain_delete(shared, a.clone())?;
+    }
     let mut core = lock(&shared.core);
     match core.remove_plugin(id) {
-        Ok((_, revision)) => {
-            shared.broadcast(&ServerMessage::Event { revision, change: Change::PluginRemoved { plugin: id.to_owned() } });
-            Reply::Ok
-        }
-        Err(e) => error(e),
+        Ok((_, revision)) => shared.broadcast(&ServerMessage::Event { revision, change: Change::PluginRemoved { plugin: id.to_owned() } }),
+        Err(PluginError::NotFound) => neko_core::kept::forget(&shared.runs.data_dir, id),
+        Err(e) => return Err(e.to_string()),
+    }
+    Ok(())
+}
+
+// ---- Safe mode ---------------------------------------------------------------------------------------------------------------------
+
+/// `set_safe_mode`: every plugin off for the session of connection `conn` (the Browser and Telegram too, and the plugins a run is
+/// handed), nothing deleted and no switch changed. It ends with `on: false` or when that connection closes.
+pub(crate) fn set_safe(shared: &Arc<Shared>, conn: u64, on: bool) -> Reply {
+    {
+        let mut core = lock(&shared.core);
+        core.store.safe_mode = on;
+    }
+    *lock(&shared.plugins.safe_by) = on.then_some(conn);
+    if on {
+        crate::browser::close_for_safe_mode(shared);
+    }
+    // The channel's poll in flight ends and its threads look again.
+    shared.channels.bump();
+    let (revision, plugins) = {
+        let core = lock(&shared.core);
+        (core.store.revision().unwrap_or(0), core.plugins().unwrap_or_default())
+    };
+    shared.broadcast(&ServerMessage::Event { revision, change: Change::SafeMode { on } });
+    for p in plugins {
+        updated(shared, &p, revision);
+    }
+    crate::channels::changed(shared);
+    Reply::SafeMode { on }
+}
+
+pub(crate) fn safe_mode(shared: &Shared) -> bool {
+    lock(&shared.core).store.safe_mode
+}
+
+/// A connection closed: safe mode it began ends with it.
+pub(crate) fn connection_closed(shared: &Arc<Shared>, conn: u64) {
+    let mine = *lock(&shared.plugins.safe_by) == Some(conn);
+    if mine {
+        set_safe(shared, conn, false);
     }
 }
 

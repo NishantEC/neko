@@ -392,6 +392,12 @@ fn close_all(h: &Host) {
     }
 }
 
+/// Safe mode began: every cat's browser is closed (the profiles stay, the switch is left as it was).
+pub fn close_for_safe_mode(shared: &Shared) {
+    let h = host(shared);
+    close_all(&h);
+}
+
 /// `set_browser_on`: Off closes every browser, keeps every profile.
 pub fn set_on(shared: &Shared, on: bool) -> Reply {
     let h = host(shared);

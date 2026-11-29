@@ -919,6 +919,10 @@ pub struct Plugin {
     /// Why Neko cannot read it (a folder that is gone, a manifest that no longer parses).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub problem: Option<String>,
+    /// The version text of the copy kept from the approval before this one, when "Go back to the version you approved before" can
+    /// restore it (a plugin from a folder whose files changed and were approved again; version 36).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub previous: Option<String>,
     pub created_ms: i64,
     pub changed_ms: i64,
 }

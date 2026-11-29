@@ -208,7 +208,7 @@ pub struct App {
     /// The title the window was last given.
     pub title_set: String,
     /// What the menu bar last showed (sidebar shown, full screen), so it is replaced only when that changes.
-    pub menu_shown: Option<(bool, bool, bool)>,
+    pub menu_shown: Option<(bool, bool, bool, bool)>,
     pub full_screen: bool,
     /// Until when (seconds of the window's clock) the raw menu fix-ups keep running after a menu change.
     pub menu_fix_until: f64,
@@ -421,6 +421,8 @@ pub enum Asked {
     /// A change to one plugin (approve, decline, switch, a setting, who may use it); `item` is the Needs you card it came from.
     Plugin { plugin: String, item: Option<String>, did: crate::plugins::Did },
     PluginRemove(String),
+    /// Safe mode asked for or left (`plugins.rs`).
+    PluginSafe,
     /// "Mark as read" in the Briefing.
     BriefingRead,
     /// A change to the briefing's settings (the morning time, its switch).
@@ -1679,6 +1681,7 @@ impl App {
                 self.send(Request::ListCats);
                 self.send(Request::ListRounds);
                 self.send(Request::ListPlugins);
+                self.ask_safe_mode();
                 self.browser_ask_info();
                 self.telegram_ask_info();
                 self.email_ask_info();
@@ -1858,6 +1861,7 @@ impl App {
             Change::RoundsPaused { paused } => self.rounds_paused = paused,
             Change::PluginAdded { plugin } | Change::PluginUpdated { plugin } => self.upsert_plugin(plugin),
             Change::PluginRemoved { plugin } => self.drop_plugin(&plugin),
+            Change::SafeMode { on } => self.safe_mode_changed(on),
             Change::BriefingChanged { briefing } => self.set_briefing(briefing),
             Change::BriefingSettingsChanged { settings } => self.set_briefing_settings(settings),
             Change::BriefingDue { counts } => self.briefing_due(&counts),

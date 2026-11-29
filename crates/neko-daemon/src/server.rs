@@ -388,6 +388,8 @@ pub fn run(dir: &Path, port: u16) -> Result<(), StartError> {
     crate::subagents::spawn(shared.clone())?;
     crate::power::spawn(shared.clone())?;
     crate::channels::spawn(shared.clone())?;
+    // A removal the last daemon began and did not finish is finished now.
+    crate::removal::resume(shared.clone());
     // Find the agent CLIs once now, off the main thread, so the first task and Settings do not wait for it.
     let warm = shared.clone();
     let _ = std::thread::Builder::new().name("neko-detect".into()).spawn(move || {
@@ -543,6 +545,15 @@ fn session(stream: TcpStream, id: u64, shared: &Arc<Shared>) {
             crate::search::spawn(shared, id, reply_id, query, limit);
             return Flow::Continue;
         }
+        // Removing a plugin (the Browser, Telegram, one added): marked first, so a daemon killed in the middle finishes it at the next
+        // start (docs/knowledge/plugins.md, "Remove"). On a thread of its own: it waits on the Keychain.
+        if said_hello
+            && let Ok(ClientMessage { id: reply_id, request }) = serde_json::from_str::<ClientMessage>(&text)
+            && crate::removal::is_removal(&request)
+        {
+            crate::removal::spawn(shared, id, reply_id, request);
+            return Flow::Continue;
+        }
         // The browser's requests may wait on a browser starting or on a step: answered on a thread of their own too.
         if said_hello
             && let Ok(ClientMessage { id: reply_id, request }) = serde_json::from_str::<ClientMessage>(&text)
@@ -581,6 +592,7 @@ fn session(stream: TcpStream, id: u64, shared: &Arc<Shared>) {
         flow
     });
     lock(&shared.conns).remove(&id);
+    crate::plugins::connection_closed(shared, id);
 }
 
 /// Where a new thread in `workspace` can start from, said on a thread of its own: git is asked about the project's folder.
@@ -966,6 +978,8 @@ fn answer(text: &str, conn: u64, said_hello: &mut bool, shared: &Arc<Shared>) ->
         Request::StopWaiting { task, wait } => crate::waits::stop_request(shared, &task, &wait),
         r @ (Request::GetChannel { .. } | Request::SetChannelOn { .. } | Request::SetChannelToken { .. } | Request::NewPairingCode { .. } | Request::UnpairChannel { .. } | Request::RemoveChannel { .. }) => crate::channels::handle(shared, r),
         r @ (Request::GetEmail | Request::SetEmailOn { .. } | Request::SaveEmail { .. } | Request::CheckEmail | Request::SetEmailCats { .. } | Request::RemoveEmail) => crate::email::handle(shared, r),
+        Request::SetSafeMode { on } => crate::plugins::set_safe(shared, conn, on),
+        Request::GetSafeMode => Reply::SafeMode { on: crate::plugins::safe_mode(shared) },
         Request::GetBrowser => crate::browser::get(shared),
         Request::SetBrowserOn { on } => crate::browser::set_on(shared, on),
         Request::RemoveBrowser => crate::browser::remove(shared),
@@ -1029,7 +1043,7 @@ fn answer(text: &str, conn: u64, said_hello: &mut bool, shared: &Arc<Shared>) ->
         // Answered on their own threads (`session`); never reached here.
         Request::ListBranches { .. } => Reply::error(ErrorCode::Internal, "A branch request reached the wrong place."),
         Request::Search { .. } => Reply::error(ErrorCode::Internal, "A search request reached the wrong place."),
-        Request::AddMcpJson { .. } | Request::AddPluginFolder { .. } | Request::SetPluginSetting { .. } | Request::TestPlugin { .. } | Request::RemovePlugin { .. } => Reply::error(ErrorCode::Internal, "A plugin request reached the wrong place."),
+        Request::AddMcpJson { .. } | Request::AddPluginFolder { .. } | Request::SetPluginSetting { .. } | Request::TestPlugin { .. } | Request::RemovePlugin { .. } | Request::GoBackPlugin { .. } => Reply::error(ErrorCode::Internal, "A plugin request reached the wrong place."),
         Request::GetBriefing { from_ms, to_ms } => crate::briefing::get(shared, from_ms, to_ms),
         Request::MarkBriefingRead => crate::briefing::mark_read(shared),
         Request::GetBriefingSettings => crate::briefing::settings(shared),

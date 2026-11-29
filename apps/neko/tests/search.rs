@@ -179,7 +179,7 @@ fn an_answer_is_used_only_for_the_text_it_was_asked_for() {
 
 #[test]
 fn search_names_what_it_finds_in_the_menu_bar_and_its_key_is_free() {
-    let m = neko_app::menu::model(true, false, false);
+    let m = neko_app::menu::model(true, false, false, false);
     let search = m.iter().find(|i| i.id == "neko-search").expect("a Search item");
     assert_eq!((search.title, search.key, search.menu), ("Search…", Some("cmd+k"), Some("File")));
 }

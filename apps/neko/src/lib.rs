@@ -519,11 +519,11 @@ pub fn poll(s: &mut App, t: f64, tx: &mut Tx) -> bool {
         if let Some(at) = again {
             tx.wake_after(std::time::Duration::from_secs_f64((at - t).max(0.05)));
         }
-        let shown = (s.sidebar_shown(), s.pane_visible(), s.full_screen);
+        let shown = (s.sidebar_shown(), s.pane_visible(), s.full_screen, s.plugin_ui.safe);
         if s.menu_shown != Some(shown)
             && let Some(h) = &s.handle
         {
-            let _ = h.set_menu(menu::items(&menu::model(shown.0, shown.1, shown.2)));
+            let _ = h.set_menu(menu::items(&menu::model(shown.0, shown.1, shown.2, shown.3)));
             s.menu_shown = Some(shown);
             s.menu_fix_until = t + 2.0;
         }
@@ -582,7 +582,7 @@ pub fn spec() -> rune::AppSpec<App> {
 pub fn app() -> rune::App<App> {
     // Tab reaches every control, not only fields and lists, whatever the Mac's own Keyboard Navigation setting says.
     let mut app = rune::App::new(spec()).standard_menus().tab_visits_controls(true).titlebar(rune::Titlebar::new(view::BAND)).on_open_url(open_url);
-    for item in menu::items(&menu::model(true, false, false)) {
+    for item in menu::items(&menu::model(true, false, false, false)) {
         app = app.menu_item(item);
     }
     app
@@ -638,6 +638,8 @@ pub fn run() {
         app().run();
         return;
     }
+    // Option held while Neko opens starts it without plugins, for this session (`plugins.rs`, safe mode).
+    plugins::note_launch_keys();
     // Before the first window: no Enter Full Screen of AppKit's own (View has Neko's).
     trace::mark("run: before the first window");
     menu::native::prepare();
