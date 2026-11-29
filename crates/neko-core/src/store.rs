@@ -683,7 +683,7 @@ impl Store {
         }
         t.thread_status = crate::thread::thread_status(t.status, t.last_read_ms, t.activity_ms);
         let subagent_asks = t.subagent.is_none() && self.conn.query_row("SELECT 1 FROM permissions p JOIN tasks s ON s.id = p.task_id WHERE s.root_id = ?1 AND p.state = 'pending' LIMIT 1", [&t.id.0], |_| Ok(())).optional()?.is_some();
-        // Kittens written down as drafts wait for the person's Start (version 28): the thread needs them.
+        // Kittens written down as drafts wait for the person's Start (version 31): the thread needs them.
         let drafts_wait = t.subagent.is_none() && self.drafts_waiting(&t.id)? > 0;
         let subagent_asks = subagent_asks || drafts_wait;
         t.needs_you = !t.archived && crate::thread::needs_you(t.status, actionable, subagent_asks);

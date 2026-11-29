@@ -1,10 +1,10 @@
 # Cats (2026-11-28)
 
 A cat is a named agent with a face. It has a thread of its own that the person talks to, its own folder
-of four files, an optional project, a model and an access mode, and a **clowder** of threads that read its CLOWDER.md. Protocol 27,
-store 22 (cats came in protocol 8, store 6; threads lost their cat in protocol 14, store 11; cats came in protocol 21, store 17;
+of four files, an optional project, a model and an access mode, and a **clowder** of threads that read its CLOWDER.md. Protocol 31,
+store 24 (cats came in protocol 8, store 6; threads lost their cat in protocol 14, store 11; cats came in protocol 21, store 17;
 making one by asking in protocol 22, store 18; running its clowder in protocol 23, store 19; the Briefing reading its digest in protocol
-24, no store change; the permission gate, Away, "May start work in" and proposals in protocol 27, store 21; CREW.md renamed CLOWDER.md in store 22, no protocol change).
+24, no store change; the permission gate, Away, "May start work in" and proposals in protocol 27, store 21; CREW.md renamed CLOWDER.md in store 24, protocol 31).
 
 ## Glossary
 
@@ -102,9 +102,9 @@ server"); every other run is not offered them, and Neko refuses them in words if
 | --- | --- | --- |
 | `start_crew_thread {title, brief, project?, placement?}` | an ordinary thread in its clowder: the brief is its first message (its words), the title as given (spaces collapsed, at most 80 characters), `started_by` the cat, in the project named (by name, folder or the folder's last part; else the cat's, else No project) when it is the cat's own project or one its Profile lists under "May start work in" (`Cat.may_start_in`; No project is always fine), in a worktree of its own (`placement: worktree`, the default) or the project's folder (`folder`). It starts now when there is room, else waits queued | "\"Fix login\" is started in your clowder in the project acme-api. It is working now. It reads your clowder's standing words on every run. Neko wakes you when its turn ends or when it needs the person. Do not poll or wait. Name it to the person by its title. If you have nothing else to do, bring your digest and notes up to date and end your turn now." (no id: the agent repeats what it reads; queued: "…queued behind other work…"). Refused in words: no title, no brief, an unknown project, **a project it may not start work in** ("You may not start work in acme-web: yours is acme-api. Nothing was started. Ask the person…; they can add acme-web under "May start work in" on miso's Profile."), a retired cat, eight unfinished |
 | `crew {id?}` | its clowder, newest first, a line each (its label, state, project, who started it when not the cat, a round's, archived, its last line), at most 30; the label is the title, and where two share a title, the title and its place among them oldest first ("Fix login (2)"). No ids. With `id` (a label), that thread's last words in full | the list, ending "Do not call this to wait: Neko wakes you as each thread's turn ends. Name them to the person by their titles." Read-only |
-| `message_crew {id, text, mode?}` | writes to a thread of its clowder (by its label as `crew` lists it, its exact title, or, for a cat told an id before store 22, its id or the id's last part): at rest it starts again with the words; working, they are a steer, a queued message or an interrupt, as the person's are (`composer.md`) | "\"Fix login\" is working again with your message. …" (or "…reads your message at its next step."). Refused in words for an archived thread, one not started yet, and **a question the thread put to the person** ("…only they answer it. Put it under Needs you in DIGEST.md.") |
+| `message_crew {id, text, mode?}` | writes to a thread of its clowder (by its label as `crew` lists it, its exact title, or, for a cat told an id before store 24, its id or the id's last part): at rest it starts again with the words; working, they are a steer, a queued message or an interrupt, as the person's are (`composer.md`) | "\"Fix login\" is working again with your message. …" (or "…reads your message at its next step."). Refused in words for an archived thread, one not started yet, and **a question the thread put to the person** ("…only they answer it. Put it under Needs you in DIGEST.md.") |
 
-- **The cat's words are never the person's.** They reach the clowder thread as `<neko-from cat="miso">\n…\n</neko-from>` (before store 22 `cattain="miso"`, which still reads back), and its
+- **The cat's words are never the person's.** They reach the clowder thread as `<neko-from cat="miso">\n…\n</neko-from>` (before store 24 `cattain="miso"`, which still reads back), and its
   transcript keeps them so; the clowder thread's block says that messages inside it, and the brief of a thread miso started, are miso's
   words, not the person's. The app shows them led by miso's face, "From miso".
 - **What wakes the cat.** Each clowder thread's turn end (done, failed, stopped, interrupted, or asked: a question for the person) and
@@ -303,7 +303,7 @@ with the next version saved.
 `tasks` gains `started_by`; `wakes` gains `kind` (`subagent` for every wake that exists) and `about`. No thread was started by a
 cat before, so none has `started_by`.
 
-## Migration (store 22)
+## Migration (store 24)
 
 A cat's file `CREW.md` is now `CLOWDER.md` ("what every thread in its clowder reads"). When the store opens, Neko renames each cat
 folder's `CREW.md` to `CLOWDER.md` when `CLOWDER.md` is not already there, and the stored rows for that file (`cattain_files` current

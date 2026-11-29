@@ -158,7 +158,7 @@ Measured on Claude Code 2.1.331 with `--replay-user-messages`, a steer sent at 4
   while its kittens work is resumed with their reports as one user message (`subagents.md`). So is an answer: a kitten that asked
   with `ask_parent` is resumed with its parent's words (`message_subagent`) as its next user message.
 - **A run that asked ends `asked`.** A run whose agent called `ask_parent` or `ask_person` carries the question (`Run.ask`) and ends
-  `asked` whatever its last words are; it may give up to 4 short `options`, which the person picks with a button (protocol 28). Without
+  `asked` whatever its last words are; it may give up to 4 short `options`, which the person picks with a button (protocol 31). Without
   the tool, a question makes it `asked` only narrowly: the run's last paragraph is that one question alone and the run changed no file
   ("Done. Want me to also update the docs?" after edits is not a question that stops the thread). How a
   kitten asks today on the real CLI in `-p`: it ends its turn with a question, or (told to in its few lines and the tool's

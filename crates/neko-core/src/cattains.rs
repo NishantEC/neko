@@ -357,7 +357,7 @@ impl Core {
 
     /// One file as it is on disk now, and any of its files that changed since Neko last looked.
     pub fn cattain_file(&mut self, cat: &str, name: &str) -> Result<(CattainFile, Changed), CatError> {
-        // A screen or an agent that still says CREW.md means CLOWDER.md (store 22).
+        // A screen or an agent that still says CREW.md means CLOWDER.md (store 24).
         let name = cats::file_name(name);
         self.cat(cat)?;
         Self::check_file(name)?;
@@ -369,7 +369,7 @@ impl Core {
     /// Saves RULES.md or CLOWDER.md exactly as given (at most [`MAX_RULES`] bytes); what was there becomes the previous version. Saving
     /// the same words again changes nothing. A change the Cattain made on disk meanwhile is taken in first, so it is the previous.
     pub fn save_cattain_file(&mut self, cat: &str, name: &str, text: &str) -> Result<(CattainFile, u64), CatError> {
-        // A screen or an agent that still says CREW.md means CLOWDER.md (store 22).
+        // A screen or an agent that still says CREW.md means CLOWDER.md (store 24).
         let name = cats::file_name(name);
         let c = self.cat(cat)?;
         Self::check_file(name)?;
@@ -390,7 +390,7 @@ impl Core {
     /// Writes the Cattain's proposed RULES.md or CLOWDER.md: it becomes the file (what was there its previous version), with a history
     /// row. Refused when none waits, or when it is longer than [`MAX_RULES`].
     pub fn apply_cattain_proposal(&mut self, cat: &str, name: &str) -> Result<(CattainFile, u64), CatError> {
-        // A screen or an agent that still says CREW.md means CLOWDER.md (store 22).
+        // A screen or an agent that still says CREW.md means CLOWDER.md (store 24).
         let name = cats::file_name(name);
         self.cat(cat)?;
         Self::check_file(name)?;
@@ -407,7 +407,7 @@ impl Core {
 
     /// Drops the Cattain's proposed RULES.md or CLOWDER.md; the file stays as it is.
     pub fn discard_cattain_proposal(&mut self, cat: &str, name: &str) -> Result<(CattainFile, u64), CatError> {
-        // A screen or an agent that still says CREW.md means CLOWDER.md (store 22).
+        // A screen or an agent that still says CREW.md means CLOWDER.md (store 24).
         let name = cats::file_name(name);
         self.cat(cat)?;
         Self::check_file(name)?;
@@ -427,7 +427,7 @@ impl Core {
 
     /// Puts the previous version of RULES.md or CLOWDER.md back; the current one becomes the previous, so restoring again goes back.
     pub fn restore_cattain_file(&mut self, cat: &str, name: &str) -> Result<(CattainFile, u64), CatError> {
-        // A screen or an agent that still says CREW.md means CLOWDER.md (store 22).
+        // A screen or an agent that still says CREW.md means CLOWDER.md (store 24).
         let name = cats::file_name(name);
         let c = self.cat(cat)?;
         Self::check_file(name)?;

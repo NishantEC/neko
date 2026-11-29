@@ -33,7 +33,7 @@ same after a restart (tested). A notice written before version 6 has no kind; it
   after a quiet second is looked at at once; changes within a second of a look are taken together). The Briefing is checked in the same
   pass. With thousands of threads that work takes long, and a run writing its words never waits for it (`tests/lock_hold.rs` holds the
   core's lock under 20 ms with ten thousand threads and four runs streaming). A working thread's newest line is a light change
-  (`task_line`, protocol 28) that does not mark Needs you at all. Debug builds: `NEKO_NEEDS_DEBOUNCE_MS` shortens the second (the test
+  (`task_line`, protocol 31) that does not mark Needs you at all. Debug builds: `NEKO_NEEDS_DEBOUNCE_MS` shortens the second (the test
   harness sets 20) and `NEKO_LOCK_PROBE=<file>` writes the longest hold of the core's lock there.
 - Order: oldest first, grouped by workspace. The workspace whose item waited longest comes first.
 - Each item carries its task's cat and the cat's name (`cats.md`), empty strings for a thread with no cat (nearly every thread). The

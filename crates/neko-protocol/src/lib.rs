@@ -95,7 +95,7 @@ pub use waits::{EventKind, Wait, WaitKind};
 /// one item for Neko (`Need::Account`), and a send while Claude Code is not installed or not signed in is held (`ErrorCode::Account`);
 /// a thread's latest line streams as a light change (`TaskLine`) that does not touch Needs you; one `status::describe` says a thread's
 /// state in the same words everywhere.
-pub const PROTOCOL_VERSION: u32 = 30;
+pub const PROTOCOL_VERSION: u32 = 31;
 
 /// The WebSocket path, versioned with the contract.
 pub const WS_PATH: &str = "/v1/ws";
@@ -449,7 +449,7 @@ pub enum AskTo {
 pub struct RunAsk {
     pub to: AskTo,
     pub text: String,
-    /// The answers the agent offered (version 28), at most [`MAX_OPTIONS`]: the person picks one with a button, or writes their own.
+    /// The answers the agent offered (version 31), at most [`MAX_OPTIONS`]: the person picks one with a button, or writes their own.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub options: Vec<String>,
     /// The kittens it came up from, the one that first asked first ("1.2", "1"); empty when it is the asker's own question.
@@ -767,11 +767,11 @@ pub enum FailureKind {
     UsageLimit,
     /// The folder the task works in is gone.
     FolderMissing,
-    /// The CLI stopped unexpectedly, or said the run failed (version 28): the person can retry.
+    /// The CLI stopped unexpectedly, or said the run failed (version 31): the person can retry.
     Crashed,
-    /// It said nothing for too long, so Neko stopped it (version 28).
+    /// It said nothing for too long, so Neko stopped it (version 31).
     Stalled,
-    /// It worked for the longest one run may work, so Neko stopped it (version 28).
+    /// It worked for the longest one run may work, so Neko stopped it (version 31).
     TimedOut,
 }
 
@@ -792,7 +792,7 @@ pub const MAX_OPTIONS: usize = 4;
 /// The longest answer it offers, in characters.
 pub const MAX_OPTION_CHARS: usize = 80;
 
-/// What Claude Code's own person-facing tools put to the person (version 28): a request with a card of its own.
+/// What Claude Code's own person-facing tools put to the person (version 31): a request with a card of its own.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum PersonAsk {
@@ -850,7 +850,7 @@ pub enum Need {
         via: Vec<String>,
         #[serde(default, skip_serializing_if = "std::ops::Not::not")]
         unanswered: bool,
-        /// The answers the agent offered (version 28): a button each, beside a box for the person's own words.
+        /// The answers the agent offered (version 31): a button each, beside a box for the person's own words.
         #[serde(default, skip_serializing_if = "Vec::is_empty")]
         options: Vec<String>,
     },
@@ -867,10 +867,10 @@ pub enum Need {
     /// A plugin waits for the person to approve exactly what it will run (or, when it changed, to approve it again). It belongs to no
     /// task: the item's `task`, `workspace`, `cat` and `cat_name` are empty and its `title` is the plugin's name.
     Plugin { ask: PluginAsk },
-    /// Kittens the agent wrote down as drafts, or that wait for the person's Start before a thread's first kitten runs (version 28):
+    /// Kittens the agent wrote down as drafts, or that wait for the person's Start before a thread's first kitten runs (version 31):
     /// one item per thread, `count` of them, Start runs them all.
     Drafts { count: u32 },
-    /// Claude Code is not installed, not signed in, or at its usage limit (version 28): one item for Neko, with no task. Sends are held
+    /// Claude Code is not installed, not signed in, or at its usage limit (version 31): one item for Neko, with no task. Sends are held
     /// while it is not installed or not signed in. `resets` says when a usage limit resets, in words ("at 15:00"), when it is known.
     Account {
         failure: FailureKind,
@@ -966,7 +966,7 @@ pub struct Permission {
     pub detail: String,
     /// Deletes or overwrites: no default answer, no "always".
     pub destructive: bool,
-    /// Claude Code's own `ExitPlanMode` or `AskUserQuestion` (version 28): the plan or the questions, drawn as a card of their own and
+    /// Claude Code's own `ExitPlanMode` or `AskUserQuestion` (version 31): the plan or the questions, drawn as a card of their own and
     /// answered with `answer_permission`'s `note` (Keep planning) or `answers`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub person: Option<PersonAsk>,
@@ -1403,7 +1403,7 @@ pub enum Request {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         limit: Option<u32>,
     },
-    /// Answer a permission request. A request already answered is refused. For `AskUserQuestion` (version 28) `answers` are what the
+    /// Answer a permission request. A request already answered is refused. For `AskUserQuestion` (version 31) `answers` are what the
     /// person picked, with `allow_once`; for `ExitPlanMode`, `deny` with a `note` is "Keep planning" and the note is what the agent reads.
     AnswerPermission {
         permission: PermissionId,
@@ -1622,7 +1622,7 @@ pub enum Reply {
 pub enum Change {
     TaskCreated { task: Task },
     TaskUpdated { task: Task },
-    /// The newest line of a task's agent words changed while it works (version 28): only `latest_line`, so a row's second line follows
+    /// The newest line of a task's agent words changed while it works (version 31): only `latest_line`, so a row's second line follows
     /// the words without the whole task, and Needs you is not looked at again.
     TaskLine {
         task: TaskId,

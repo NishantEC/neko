@@ -17,11 +17,11 @@ pub const MAX_ACTIVE: usize = 16;
 
 /// A Cattain's own rules: they reach its own thread on every run.
 pub const RULES: &str = "RULES.md";
-/// What every thread in the cat's clowder reads on every run, verbatim (store 22; it was CREW.md).
+/// What every thread in the cat's clowder reads on every run, verbatim (store 24; it was CREW.md).
 pub const CLOWDER: &str = "CLOWDER.md";
 /// The code's older name for [`CLOWDER`].
 pub const CREW: &str = CLOWDER;
-/// The file's name before store 22: Neko renames it to [`CLOWDER`] in a cat's folder, and a screen or an agent that still says it
+/// The file's name before store 24: Neko renames it to [`CLOWDER`] in a cat's folder, and a screen or an agent that still says it
 /// means CLOWDER.md ([`file_name`]).
 pub const OLD_CLOWDER: &str = "CREW.md";
 /// The Cattain's own plan, which it keeps.
@@ -31,7 +31,7 @@ pub const DIGEST: &str = "DIGEST.md";
 /// A Cattain's four files, in the order they are listed.
 pub const FILES: &[&str] = &[RULES, CLOWDER, NOTES, DIGEST];
 
-/// A file's name as it is now: CREW.md, its name before store 22, is CLOWDER.md.
+/// A file's name as it is now: CREW.md, its name before store 24, is CLOWDER.md.
 pub fn file_name(name: &str) -> &str {
     if name == OLD_CLOWDER { CLOWDER } else { name }
 }
@@ -229,7 +229,7 @@ pub fn from_cattain(name: &str, text: &str) -> String {
     format!("<neko-from cat=\"{}\">\n{}\n</neko-from>", name.replace('"', "'"), text.trim_end())
 }
 
-/// The cat's name and its words, when a message is one from a cat ([`from_cattain`]). Before store 22 the tag said `cattain=`; a
+/// The cat's name and its words, when a message is one from a cat ([`from_cattain`]). Before store 24 the tag said `cattain=`; a
 /// transcript keeps those words, so they read back too.
 pub fn read_from_cattain(message: &str) -> Option<(&str, &str)> {
     let rest = message.strip_prefix("<neko-from cat=\"").or_else(|| message.strip_prefix("<neko-from cattain=\""))?;

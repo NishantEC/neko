@@ -6,7 +6,7 @@ page is how that works and why. Protocol 20, store 16 (Neko's tools for cats: pr
 
 **Kittens.** The helpers a thread starts are kittens, in everything the person reads ("Kitten 1", "Waiting on Kitten 1 and Kitten 2",
 "Woken by Kitten 1 · done"). Code names stay plain: the tool names `start_subagent`, `subagents`, `stop_subagent`, the wake message
-(`<neko-wake kind="kitten">`, renamed from `kind="subagent"` in store 22), the protocol and the store keep `subagent`. The model is told to say "kitten" to the person and never to show
+(`<neko-wake kind="kitten">`, renamed from `kind="subagent"` in store 24), the protocol and the store keep `subagent`. The model is told to say "kitten" to the person and never to show
 an id, a tool name or a file name. This page says kitten for the helper and `subagent` only for a code name.
 
 ## The model

@@ -29,7 +29,7 @@ never asked anyone, and Neko's screen said "Ask before risky steps". Now each mo
 Claude Code's own bookkeeping tools are left to Claude Code in every mode. It is an exact list (`stream::INTERNAL_TOOLS`): its to-do
 list, its own kittens (`Task`, `Agent` and their tools), a shell's output, `ToolSearch`, `EnterPlanMode` and reading MCP resources.
 `Skill` and `SlashCommand` are not on it: their words tell the agent what to do, so each asks, and "Always" is that one skill or
-command (`tool:Skill review`). `AskUserQuestion` and `ExitPlanMode` put something to the person: they are `Action::Person` and ask on a card of their own (protocol 28,
+command (`tool:Skill review`). `AskUserQuestion` and `ExitPlanMode` put something to the person: they are `Action::Person` and ask on a card of their own (protocol 31,
 `Permission.person`): the plan with **Approve** and **Keep planning…** (a note, sent as the deny message), or each question with a button
 per answer and **Other…** (the answers go back through `can_use_tool` in `updatedInput.answers`; through the hook, which can only allow
 or deny, they travel in the reason). Never "Always": each is the person's to answer every time.
