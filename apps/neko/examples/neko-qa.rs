@@ -786,12 +786,13 @@ impl Headless<'_> {
                     if self.check(&v["until"]).is_ok() {
                         break;
                     }
-                    let any = self.rt()?.elements().iter().any(|e| !e.exiting && e.key.as_deref().is_some_and(|k| glob("perm-*-allow", k)));
-                    if any {
+                    // A request's Allow in a thread, or the same request's Allow in Needs you (a kitten's, when Needs you is open).
+                    let found = ["perm-*-allow", "need-perm:*-allow"].into_iter().find(|g| self.rt().is_ok_and(|rt| rt.elements().iter().any(|e| !e.exiting && e.key.as_deref().is_some_and(|k| glob(g, k)))));
+                    if let Some(g) = found {
                         if allowed == 0 && v["snap_first"].as_bool() == Some(true) {
                             let _ = self.snap(&format!("{}-request", step.stem()));
                         }
-                        self.click(&json!({"key": "perm-*-allow"}))?;
+                        self.click(&json!({"key": g}))?;
                         allowed += 1;
                         self.sleep(0.3);
                     }

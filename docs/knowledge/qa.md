@@ -331,7 +331,7 @@ cat, which they never relied on).
 `apps/neko/qa/*.json`, one per journey: `name`, `title`, `about`, `cli`, `window`, `size`, `setup` (folders, optionally git; the
 fake's Claude Code settings; daemon environment) and `steps`. A step is an action (`click` on a selector, `type`, `key`
 (`cmd+n`, `shift+tab`), `sleep`, `snap`, `choose-folder`, `add-workspace`, `tab-to` (Tab until a control has focus, checking a
-focus ring at every stop), `allow-until`, `quit-app`, `start-app`, `stop-daemon`, `start-daemon`, `remove`, `git-record`, `run` (a command in the run's folder: an edit by hand), `stale-answer`, `clock`, `daemon`) or a
+focus ring at every stop), `allow-until` (presses Allow once on each request, in a thread or in Needs you, until its condition holds), `quit-app`, `start-app`, `stop-daemon`, `start-daemon`, `remove`, `git-record`, `run` (a command in the run's folder: an edit by hand), `stale-answer`, `clock`, `daemon`) or a
 check (`wait` with a deadline, `assert`). A step with `expect` is an expectation in the report; `soft` records a failure and goes
 on; `window: false` leaves a step to headless; `fate` and `fate_within` are about a send (above); `gap` is the pause after each
 of a key's `times` in a window. A real scenario may give its `spend`. Selectors match an element's `key` (with `*`), `text`, `label`, `label_is`, `name`
