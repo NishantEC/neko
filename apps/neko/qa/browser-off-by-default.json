@@ -1,0 +1,36 @@
+{
+  "name": "browser-off-by-default",
+  "title": "The browser comes with Neko and is off until it is switched on",
+  "about": "Settings > Plugins lists the Browser as Off: nothing was launched and no profile folder exists, and a thread's right pane has no Browser tab. The switch turns it on; the card says On and which Chrome it uses (the fake one), and the pane gains a Browser tab.",
+  "cli": ["fake"],
+  "size": [1300, 860],
+  "window": false,
+  "setup": {
+    "daemon_env": {
+      "NEKO_BROWSER_FAKE": "1",
+      "NEKO_FAKE_RECORD": "$work/fake-record.jsonl"
+    }
+  },
+  "steps": [
+    { "do": "key", "key": "cmd+," },
+    { "do": "wait", "until": { "see": { "key": "settings-page-plugins" } }, "expect": "Settings opens" },
+    { "do": "click", "on": { "key": "settings-page-plugins" } },
+    { "do": "wait", "until": { "see": { "key": "browser-card" } }, "within": 20, "expect": "Settings > Plugins lists the Browser, which comes with Neko" },
+    { "do": "wait", "until": { "see": { "key": "browser-card", "label": "Browser: Off" } }, "within": 10, "expect": "The card says Off" },
+    { "do": "snap", "name": "off", "expect": "The Browser card, Off, with what it will and will not do and Remove" },
+    {
+      "do": "assert",
+      "that": { "sh": { "run": "if [ -e data/browser-fake.log ] || [ -e data/browser ]; then echo some; else echo none; fi", "is": "none" } },
+      "expect": "Off: nothing was launched and no profile folder exists"
+    },
+    { "do": "click", "on": { "key": "browser-switch" } },
+    { "do": "wait", "until": { "see": { "key": "browser-card", "label": "Browser: On" } }, "within": 10, "expect": "The switch turns it on" },
+    { "do": "wait", "until": { "see": { "key": "browser-card-chrome", "text": "Fake Chrome" } }, "within": 10, "expect": "The card says which Chrome it uses" },
+    { "do": "snap", "name": "on", "expect": "The Browser card, On, naming Fake Chrome" },
+    {
+      "do": "assert",
+      "that": { "sh": { "run": "if [ -e data/browser-fake.log ]; then echo some; else echo none; fi", "is": "none" } },
+      "expect": "On is only a switch: still nothing is launched until a cat needs a page"
+    }
+  ]
+}

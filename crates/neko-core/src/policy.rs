@@ -456,6 +456,11 @@ pub fn decide(action: &Action, cx: &Context<'_>) -> Verdict {
             )
         }
         Action::Network { target } => ask("Reach the internet".into(), "It sends a request out of this Mac.", target.clone(), false, format!("network:{}", host(target))),
+        Action::Browse { url } => {
+            let site = host(url);
+            let why = "This cat's own browser opens the site and reads it, signed in as far as this cat has signed in there. Neko asks for each site; Always covers this site for the rest of the task.";
+            ask(format!("Open {site} in the cat's browser"), why, url.clone(), false, format!("site:{site}"))
+        }
         Action::Mcp { server, tool, input } => {
             let ours = cx.plugins.iter().any(|p| p == server);
             let why = if ours { format!("{server} is a plugin you approved in Neko. Its tools can reach whatever the plugin can.") } else { format!("{server} is an MCP server from your own Claude Code settings. Its tools can reach whatever it can.") };
@@ -540,6 +545,20 @@ mod tests {
         let a = asked(decide(&Action::Edit { path: "a.txt".into() }, &cx(&[], true)));
         assert_eq!(a.rule, "edit:/tmp/neko-policy-w");
         assert_eq!(decide(&Action::Edit { path: "a.txt".into() }, &cx(&[a.rule.clone()], true)), Verdict::Allow, "until always allowed");
+    }
+
+    #[test]
+    fn opening_a_site_in_a_cats_browser_asks_per_site_and_full_access_goes_ahead() {
+        let open = |u: &str| Action::Browse { url: u.into() };
+        let a = asked(decide(&open("https://Example.com/docs"), &cx(&[], false)));
+        assert_eq!((a.title.as_str(), a.rule.as_str(), a.destructive), ("Open example.com in the cat's browser", "site:example.com", false));
+        let rules = vec![a.rule];
+        assert_eq!(decide(&open("https://example.com/other"), &cx(&rules, false)), Verdict::Allow, "Always covers the site");
+        assert!(matches!(decide(&open("https://example.org/"), &cx(&rules, false)), Verdict::Ask(_)), "a new site asks again");
+        let c = Context { mode: PermissionMode::Follow, ..cx(&[], false) };
+        assert!(matches!(decide(&open("https://example.com/"), &c), Verdict::Ask(_)), "following Claude Code, a site still asks");
+        let full = Context { mode: PermissionMode::Full, ..cx(&[], false) };
+        assert_eq!(decide(&open("https://example.com/"), &full), Verdict::Allow);
     }
 
     #[test]

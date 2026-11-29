@@ -446,6 +446,7 @@ fn stop(shared: &Shared) {
     crate::rounds::stopping(shared);
     crate::waits::stopping();
     crate::plugins::stopping();
+    crate::browser::stopping(shared);
     crate::subagents::stopping(shared);
     crate::power::stopping(shared);
     *lock(&shared.needs.dirty) = true;
@@ -530,6 +531,14 @@ fn session(stream: TcpStream, id: u64, shared: &Arc<Shared>) {
             && let Ok(ClientMessage { id: reply_id, request: Request::Search { query, limit } }) = serde_json::from_str::<ClientMessage>(&text)
         {
             crate::search::spawn(shared, id, reply_id, query, limit);
+            return Flow::Continue;
+        }
+        // The browser's requests may wait on a browser starting or on a step: answered on a thread of their own too.
+        if said_hello
+            && let Ok(ClientMessage { id: reply_id, request }) = serde_json::from_str::<ClientMessage>(&text)
+            && crate::browser::is_slow(&request)
+        {
+            crate::browser::spawn(shared, id, reply_id, request);
             return Flow::Continue;
         }
         // A plugin request that may wait on the Keychain, a folder or a server is answered on a thread of its own, so this connection (and
@@ -908,6 +917,12 @@ fn answer(text: &str, conn: u64, said_hello: &mut bool, shared: &Arc<Shared>) ->
         Request::ArchiveTask { task, archived } => shelve(shared, &task, Shelf::Archive, archived),
         Request::SetChoices { task, model, effort, access } => crate::choices::set(shared, &task, model, effort, access),
         Request::StopWaiting { task, wait } => crate::waits::stop_request(shared, &task, &wait),
+        Request::GetBrowser => crate::browser::get(shared),
+        Request::SetBrowserOn { on } => crate::browser::set_on(shared, on),
+        Request::RemoveBrowser => crate::browser::remove(shared),
+        Request::BrowserShot { task } => crate::browser::shot(shared, &task),
+        Request::BrowserTakeOver { task } => crate::browser::take_over(shared, &task),
+        Request::BrowserHandBack { task } => crate::browser::hand_back(shared, &task),
         Request::StartDraft { task } => crate::subagents::start_draft(shared, &task),
         Request::StartBrief { task } => crate::cattains::start_brief(shared, &task),
         Request::EditDraft { task, prompt } => crate::subagents::edit_draft(shared, &task, &prompt),

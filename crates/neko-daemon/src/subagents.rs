@@ -707,6 +707,13 @@ fn answer(text: impl Into<String>, error: bool) -> Value {
 
 /// `POST /v1/mcp` for a run: `info`, or one tool call. Every answer is quick; nothing here waits for a subagent.
 pub fn handle(shared: &Arc<Shared>, run: &McpRun, body: &Value) -> Value {
+    // The browser plugin (docs/knowledge/browser.md): whether its tools are listed, and a call to one.
+    if body["op"] == "browser_tools" {
+        return crate::browser::offered(shared);
+    }
+    if let Some(t) = body["tool"].as_str().filter(|t| neko_plugin_browser::tools::is_browser(t)) {
+        return crate::browser::tool(shared, run, t, &body["arguments"]);
+    }
     if body["op"] == "info" {
         let core = lock(&shared.core);
         let depth = core.store.get_task(&run.task).ok().flatten().and_then(|t| t.subagent).map_or(0, |s| SubagentOf::depth(&s));

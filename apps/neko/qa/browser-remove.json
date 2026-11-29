@@ -1,0 +1,43 @@
+{
+  "name": "browser-remove",
+  "title": "Removing the browser says what goes, then deletes every cat's profile and turns it off",
+  "about": "A run opens a page, which makes one profile folder under the data folder. Settings > Plugins > Browser > Remove asks once more and says it deletes the browser profile of 1 cat with every sign-in. Remove and delete closes the browser, deletes the folder and turns the plugin off.",
+  "cli": ["fake"],
+  "size": [1300, 860],
+  "window": false,
+  "setup": {
+    "daemon_env": {
+      "NEKO_BROWSER_FAKE": "1",
+      "NEKO_FAKE_RECORD": "$work/fake-record.jsonl"
+    }
+  },
+  "steps": [
+    { "do": "daemon", "request": { "type": "set_browser_on", "on": true }, "expect": "The browser plugin is on" },
+    { "do": "daemon", "request": { "type": "set_settings", "settings": { "runtime": "claude", "permission_mode": "full" } }, "expect": "Full access" },
+    {
+      "do": "daemon",
+      "request": { "type": "create_task", "words": "Look at a page [fake:mcp]\nmcp neko browser_open {\"url\":\"https://example.com/\"}" },
+      "save_as": "t"
+    },
+    {
+      "do": "wait",
+      "until": { "sh": { "run": "ls data/browser/profiles 2>/dev/null | wc -l | tr -d ' '", "is": "1" } },
+      "within": 30,
+      "expect": "The cat's profile folder exists"
+    },
+    { "do": "key", "key": "cmd+," },
+    { "do": "wait", "until": { "see": { "key": "settings-page-plugins" } }, "expect": "Settings opens" },
+    { "do": "click", "on": { "key": "settings-page-plugins" } },
+    { "do": "wait", "until": { "see": { "key": "browser-remove" } }, "within": 20, "expect": "The Browser card offers Remove" },
+    { "do": "click", "on": { "key": "browser-remove" } },
+    { "do": "wait", "until": { "see": { "key": "browser-remove-words", "text": "profile of 1 cat" } }, "within": 10, "expect": "The card names what goes: the profile of 1 cat, with every sign-in" },
+    { "do": "snap", "name": "confirm", "expect": "Remove the browser? with what it deletes, Remove and delete, Cancel" },
+    { "do": "click", "on": { "key": "browser-remove-go" } },
+    { "do": "wait", "until": { "see": { "key": "browser-card", "label": "Browser: Off" } }, "within": 20, "expect": "The plugin is off" },
+    {
+      "do": "assert",
+      "that": { "sh": { "run": "if [ -e data/browser ]; then echo some; else echo none; fi", "is": "none" } },
+      "expect": "Every profile is gone"
+    }
+  ]
+}

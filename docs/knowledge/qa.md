@@ -96,6 +96,7 @@ Claude Code (2026-11-28: `real-crew`, `real-make-cattain` twice, `real-kittens-o
 | `real-permissions` | in Ask, a hook script in `.claude/hooks/` asks in the destructive form with no Always and is denied; a kitten's `env` holds no `NEKO_MCP_SECRET` | roast batch 2: protected paths, the MCP secret |
 | `real-model-chip` | Haiku chosen on the Model chip; the second run reports haiku. Written, not yet run (the spend needs the owner's OK) | S15a: the chip reaches the real CLI |
 | `real-plan-mode` | ExitPlanMode reaches the person as a request, counted in Needs you, nothing written before it is allowed | roast batch 2: ExitPlanMode is not internal |
+| `real-browser` | the installed Chrome started on a profile of its own and driven over CDP by a real agent; the tab shows the real page. Written, not yet run (real Chrome, real model calls) | Lane D: the browser plugin |
 | `real-resume-missing` | the CLI's record of the conversation removed (this run's session file only); the follow-up is answered in a fresh session | roast batch 3: a lost session starts fresh |
 
 `real-long-bash` and `real-permissions` were written and run by the coordinator with roast batches 1 and 2. The other five new ones
@@ -181,6 +182,17 @@ recorded config had the server with the secret in `env`, that Claude Code was gi
 `plugins-changed` adds a plugin folder and approves it, runs a task that gets the server, then edits the folder's `neko-plugin.json` by hand
 (`run` step): Needs you asks again showing the change, the next task does not get the server (its tool fails at once and nothing asks),
 approving the new manifest brings it back and the third task's server has the changed argument.
+
+## The browser scenarios
+
+All three start the daemon (a debug build) with `NEKO_BROWSER_FAKE=1`, so a fake CDP server stands in for Chrome and no real browser is
+started (`browser.md`); the launch log is `data/browser-fake.log`. `browser-off-by-default`: Settings > Plugins lists the Browser as Off,
+nothing is launched and no profile folder exists; the switch turns it on and the card names Fake Chrome, still nothing launched.
+`browser-take-over`: with the plugin on and Full access, the fake CLI opens example.com and reads it; the thread's Browser tab shows the
+title and a picture; Take over logs `launch headed` and the tab says You have it with I'm done; I'm done logs `stop headed`, Take over
+is offered again and the profile's sign-in file is still there. `browser-remove`: after a run made one profile, Remove names "the
+profile of 1 cat", and Remove and delete leaves no `data/browser` and the plugin Off. `real-browser` (real CLI and real Chrome, written,
+not run, waits for the owner's OK) opens example.com for real and checks the tab and a profile folder.
 
 ## The kitten scenarios
 

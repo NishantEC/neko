@@ -17,3 +17,4 @@ serde_json.workspace = true
 tungstenite.workspace = true
 httparse.workspace = true
 libc.workspace = true
+neko-plugin-browser.workspace = true

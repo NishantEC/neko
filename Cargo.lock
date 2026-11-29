@@ -240,7 +240,17 @@ dependencies = [
  "httparse",
  "libc",
  "neko-core",
+ "neko-plugin-browser",
  "neko-protocol",
+ "serde_json",
+ "tungstenite",
+]
+
+[[package]]
+name = "neko-plugin-browser"
+version = "0.1.0"
+dependencies = [
+ "libc",
  "serde_json",
  "tungstenite",
 ]

@@ -455,6 +455,7 @@ fn tab_strip(s: &App, t: &Theme, root: &TaskId, layer: &mut Vec<El>) -> El {
             Tab::Digest => strip.tab("Digest", None).permanent(),
             Tab::Files => strip.tab("Files", None).permanent(),
             Tab::Profile => strip.tab("Profile", None).permanent(),
+            Tab::Browser => strip.tab("Browser", None).permanent(),
             Tab::Kitten(k) => strip.tab(s.tasks.iter().find(|x| &x.id == k).and_then(|x| x.subagent_name()).unwrap_or_else(|| "Kitten".to_owned()), None),
         };
     }
@@ -480,6 +481,7 @@ fn body(s: &App, t: &Theme, root: &TaskId, layer: &mut Vec<El>) -> El {
     match tab {
         Tab::Overview => overview_body(s, t, root),
         Tab::Digest | Tab::Files | Tab::Profile => el(),
+        Tab::Browser => crate::browser_view::tab(s, t, root),
         Tab::Changes => crate::review_view::changes_tab(s, t, root, layer),
         Tab::Kitten(k) => kitten_body(s, t, &k, layer),
     }

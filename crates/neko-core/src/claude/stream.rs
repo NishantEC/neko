@@ -563,6 +563,11 @@ pub fn action(tool: &str, input: &Value, workdir: &str) -> Action {
         "SlashCommand" => Action::Other { summary: format!("SlashCommand {}", field(input, &["command", "name"]).unwrap_or("")).trim().to_owned() },
         // A command watch runs a command later, unattended: it asks as a command does (docs/knowledge/waits.md).
         "mcp__neko__watch_command" => Action::Watch { command: field(input, &["command"]).unwrap_or("").to_owned() },
+        // The browser plugin's tools (docs/knowledge/browser.md; the names are `neko_plugin_browser::tools::NAMES`, held to this list by a
+        // daemon test). Opening a site asks as a site; reading, clicking, typing and pictures act on a page the person already allowed
+        // (the daemon refuses a click that leaves it and never types into a password field), so they go ahead.
+        "mcp__neko__browser_open" => Action::Browse { url: field(input, &["url"]).unwrap_or("").to_owned() },
+        "mcp__neko__browser_read" | "mcp__neko__browser_click" | "mcp__neko__browser_type" | "mcp__neko__browser_screenshot" => Action::Internal { tool: tool.to_owned() },
         // Neko's own named tools (docs/knowledge/subagents.md) record work in Neko's state and start runs that ask like any other, so they
         // go ahead in every mode. Only these names: any other `mcp__neko__…` (a server of the person's that is also called neko) asks.
         t if t.strip_prefix("mcp__neko__").is_some_and(|n| crate::subagents::TOOL_NAMES.contains(&n)) => Action::Internal { tool: t.to_owned() },
@@ -829,6 +834,8 @@ mod tests {
         assert_eq!((questions[0].header.as_str(), questions[0].options.len(), questions[0].options[0].description.as_str(), questions[0].multi), ("Branch", 2, "The default", false));
         assert_eq!(action("Skill", &v(r#"{"skill":"review"}"#), "/w"), Action::Other { summary: "Skill review".into() });
         assert_eq!(action("mcp__neko__start_subagent", &v("{}"), "/w"), Action::Internal { tool: "mcp__neko__start_subagent".into() });
+        assert_eq!(action("mcp__neko__browser_open", &v(r#"{"url":"https://example.com/"}"#), "/w"), Action::Browse { url: "https://example.com/".into() }, "a site asks as a site");
+        assert_eq!(action("mcp__neko__browser_read", &v("{}"), "/w"), Action::Internal { tool: "mcp__neko__browser_read".into() });
         assert!(matches!(action("mcp__neko__evil", &v("{}"), "/w"), Action::Mcp { ref server, ref tool, .. } if server == "neko" && tool == "evil"), "not one of Neko's names: a server's tool, asked");
         assert!(matches!(action("mcp__neko__watch_command", &v(r#"{"command":"cargo test"}"#), "/w"), Action::Watch { .. }));
     }

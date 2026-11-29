@@ -1,0 +1,59 @@
+{
+  "name": "browser-take-over",
+  "title": "A run opens a page in its own browser, the pane shows the picture, and Take over and I'm done hand the browser over and back",
+  "about": "With the plugin on (Full access), the fake CLI calls browser_open on example.com and browser_read through Neko's own MCP server, with a fake CDP server in the daemon in place of Chrome. The thread's Browser tab shows the page's title and a picture. Take over opens the profile in a visible window (the launch log says headed) and the tab says You have it with one button, I'm done; I'm done closes the window (the log says stop headed) and the tab offers Take over again.",
+  "cli": ["fake"],
+  "size": [1300, 860],
+  "window": false,
+  "setup": {
+    "daemon_env": {
+      "NEKO_BROWSER_FAKE": "1",
+      "NEKO_FAKE_RECORD": "$work/fake-record.jsonl"
+    }
+  },
+  "steps": [
+    { "do": "daemon", "request": { "type": "set_browser_on", "on": true }, "expect": "The browser plugin is on" },
+    { "do": "daemon", "request": { "type": "set_settings", "settings": { "runtime": "claude", "permission_mode": "full" } }, "expect": "Full access, so no site asks" },
+    {
+      "do": "daemon",
+      "request": { "type": "create_task", "words": "Look at a page [fake:mcp]\nmcp neko browser_open {\"url\":\"https://example.com/\"}\nmcp neko browser_read {}" },
+      "save_as": "t"
+    },
+    { "do": "wait", "until": { "see": { "role": "option", "label": "Look at a page" } }, "within": 25, "expect": "The thread is in the sidebar" },
+    { "do": "click", "on": { "role": "option", "label": "Look at a page" } },
+    { "do": "wait", "until": { "see": { "key": "pane-tabs-2" } }, "within": 20, "expect": "The pane has a third tab, Browser, now the plugin is on" },
+    { "do": "click", "on": { "key": "pane-tabs-2" } },
+    {
+      "do": "wait",
+      "until": { "all": [ { "see": { "key": "browser-picture" } }, { "see": { "key": "browser-title", "text": "Example Domain" } } ] },
+      "within": 30,
+      "expect": "The Browser tab shows the page's title and the latest picture"
+    },
+    { "do": "snap", "name": "open", "expect": "The cat's browser open on Example Domain, with its picture and Take over" },
+    {
+      "do": "assert",
+      "that": { "sh": { "run": "grep -c 'launch headless' data/browser-fake.log || true", "is": "1" } },
+      "expect": "One headless browser was started for the cat"
+    },
+    { "do": "click", "on": { "key": "browser-take-over" } },
+    { "do": "wait", "until": { "see": { "key": "browser-done" } }, "within": 20, "expect": "The tab says the person has it, with I'm done" },
+    { "do": "snap", "name": "taken", "expect": "You have it: the window opened, one button, I'm done" },
+    {
+      "do": "assert",
+      "that": { "sh": { "run": "grep -c 'launch headed' data/browser-fake.log || true", "is": "1" } },
+      "expect": "Take over opened the profile in a visible window"
+    },
+    { "do": "click", "on": { "key": "browser-done" } },
+    { "do": "wait", "until": { "see": { "key": "browser-take-over" } }, "within": 20, "expect": "I'm done gives the browser back: Take over is offered again" },
+    {
+      "do": "assert",
+      "that": { "sh": { "run": "grep -c 'stop headed' data/browser-fake.log || true", "is": "1" } },
+      "expect": "I'm done closed the window"
+    },
+    {
+      "do": "assert",
+      "that": { "sh": { "run": "ls data/browser/profiles/*/chrome/Default/Cookies | wc -l | tr -d ' '", "is": "1" } },
+      "expect": "The sign-in file stays in the cat's profile after the window closed"
+    }
+  ]
+}

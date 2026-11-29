@@ -36,6 +36,8 @@ pub enum Tab {
     Digest,
     Files,
     Profile,
+    /// The browser plugin's tab (docs/knowledge/browser.md): the picture of the cat's own browser. Only while the plugin is on.
+    Browser,
     Kitten(TaskId),
 }
 
@@ -206,6 +208,9 @@ impl App {
     /// The tabs of a thread, in order: Overview, Changes, then the kittens opened (the ones that still exist).
     pub fn tabs_of(&self, root: &TaskId) -> Vec<Tab> {
         let mut v = if self.cattain_of(root).is_some() { vec![Tab::Overview, Tab::Digest, Tab::Files, Tab::Profile] } else { vec![Tab::Overview, Tab::Changes] };
+        if self.browser_on() {
+            v.push(Tab::Browser);
+        }
         if let Some(list) = self.pane.kittens.get(root) {
             v.extend(list.iter().filter(|k| self.tasks.iter().any(|t| &t.id == *k)).map(|k| Tab::Kitten(k.clone())));
         }
@@ -444,7 +449,7 @@ impl App {
                     self.ask_file(&c, &name);
                 }
             }
-            Tab::Profile => {}
+            Tab::Profile | Tab::Browser => {}
             Tab::Kitten(k) => self.ask_kitten_book(&k),
         }
     }

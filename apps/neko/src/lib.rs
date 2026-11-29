@@ -8,6 +8,8 @@ pub mod account_band;
 pub mod ask_card;
 pub mod briefing;
 pub mod briefing_view;
+pub mod browser;
+pub mod browser_view;
 pub mod cattain;
 pub mod cattain_view;
 pub mod chips;
@@ -404,6 +406,8 @@ pub fn poll(s: &mut App, t: f64, tx: &mut Tx) -> bool {
     let mut changed = s.drain_link();
     changed |= s.settings_follow_search();
     s.pane_sync();
+    s.browser_sync();
+    changed |= s.browser_tick(t, tx);
     s.palette_poll();
     s.save_drafts(t, None);
     for e in std::mem::take(&mut s.effects) {

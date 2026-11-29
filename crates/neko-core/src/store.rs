@@ -434,6 +434,13 @@ const MIGRATIONS: &[Migration] = &[
     UPDATE cattain_file_history SET name = 'CLOWDER.md' WHERE name = 'CREW.md';
     UPDATE cattain_proposals SET name = 'CLOWDER.md' WHERE name = 'CREW.md';
     UPDATE parts SET body = replace(body, '\"file\":\"CREW.md\"', '\"file\":\"CLOWDER.md\"') WHERE kind = 'rules_changed';"),
+    // 25 (Lane D, the browser plugin; Lane A's plugin host takes no store number): the switch of each bundled plugin (docs/knowledge/browser.md). A bundled plugin
+    // is off until a row says it is on; no row is made until the person turns one on.
+    Migration::Sql("CREATE TABLE bundled_plugins (
+        name TEXT PRIMARY KEY,
+        enabled INTEGER NOT NULL,
+        changed_ms INTEGER NOT NULL
+    );"),
 ];
 
 /// Migration 9's step: each task's `latest_line` from its newest agent words.

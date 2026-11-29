@@ -15,6 +15,7 @@ pub mod client;
 #[cfg(feature = "ws")]
 pub mod pump;
 pub mod briefing;
+pub mod browser;
 pub mod cats;
 pub mod land;
 pub mod plugins;
@@ -28,6 +29,7 @@ pub mod status;
 pub mod words;
 
 pub use briefing::{Briefing, BriefingCounts, BriefingSettings};
+pub use browser::{BrowserInfo, BrowserShot, BrowserState};
 pub use cats::{Cat, CattainFile};
 pub use land::{Land, LandHow, MergeAction, MergeKitten, MergeState};
 pub use plugins::{Access, AccessMode, Approval, Check, FieldKind, FieldValue, Manifest, Plugin, PluginAsk, PluginKind, PluginState, SettingField};
@@ -95,7 +97,10 @@ pub use waits::{EventKind, Wait, WaitKind};
 /// one item for Neko (`Need::Account`), and a send while Claude Code is not installed or not signed in is held (`ErrorCode::Account`);
 /// a thread's latest line streams as a light change (`TaskLine`) that does not touch Needs you; one `status::describe` says a thread's
 /// state in the same words everywhere.
-pub const PROTOCOL_VERSION: u32 = 32;
+/// 33 (Lane D, the browser plugin; Lane A's plugin host takes 32): `get_browser`, `set_browser_on`, `remove_browser` (reply `browser`), and
+/// `browser_shot`, `browser_take_over`, `browser_hand_back` (reply `browser_shot`): a cat's own Chrome profile, its latest picture, and
+/// the person taking it over to sign in.
+pub const PROTOCOL_VERSION: u32 = 33;
 
 /// The WebSocket path, versioned with the contract.
 pub const WS_PATH: &str = "/v1/ws";
@@ -1395,6 +1400,20 @@ pub enum Request {
     /// Stop one timer or watch a thread waits on (version 24): Stop watching. A thread that waited on nothing else is at rest. Replies
     /// `ok`; one that already fired or ended is `not_found`.
     StopWaiting { task: TaskId, wait: String },
+    /// The browser plugin: is it on, which Chrome, how many cat profiles (version 31). Replies `browser`.
+    GetBrowser,
+    /// Turn the browser plugin on or off (version 31). Off closes every browser it has open and keeps the profiles. Replies `browser`.
+    SetBrowserOn { on: bool },
+    /// Remove the browser plugin's data (version 31): every browser closed, every cat's profile (its sign-ins) deleted, the plugin off.
+    /// Replies `browser`.
+    RemoveBrowser,
+    /// The latest picture of the browser of this thread's cat (version 31). Asked again while the Browser tab is shown. Replies
+    /// `browser_shot`.
+    BrowserShot { task: TaskId },
+    /// The person takes over this cat's browser (version 31): a window opens on its profile, and the cat's runs wait. Replies `browser_shot`.
+    BrowserTakeOver { task: TaskId },
+    /// The person is done (version 31): the window closes, the sign-ins are kept, the cat has its browser again. Replies `browser_shot`.
+    BrowserHandBack { task: TaskId },
     /// Find threads and kittens (version 18) by their titles and by what was said in them. `query` holds the words and any filters
     /// (`project:`, `status:`, `cat:`, `since:`: `docs/knowledge/search.md`); an empty query asks for the most recent threads. At most
     /// `limit` results (12 when none; never more than 50). Replies `found`.
@@ -1608,6 +1627,10 @@ pub enum Reply {
     Rounds { rounds: Vec<Round>, paused: bool },
     Plugins { plugins: Vec<Plugin> },
     Plugin { plugin: Plugin },
+    /// The browser plugin (version 31).
+    Browser { browser: BrowserInfo },
+    /// A cat's browser as the Browser tab shows it (version 31).
+    BrowserShot { shot: BrowserShot },
     Round { round: Round },
     /// A round's history, newest first.
     RoundRuns { runs: Vec<RoundRun> },

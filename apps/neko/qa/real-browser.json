@@ -1,0 +1,24 @@
+{
+  "name": "real-browser",
+  "title": "A real cat opens example.com in its own real Chrome profile, and the Browser tab shows the page",
+  "about": "Written, not yet run: it starts the installed Chrome (headless, on a profile folder of the data folder) and makes real model calls, so it waits for the owner's OK. The plugin is switched on in Settings, a real thread is asked to open https://example.com/ with Neko's browser_open tool and say the page's heading, the site is allowed once in Needs you, and the Browser tab shows Example Domain with a picture. Only the real Claude Code and the real Chrome can show the agent uses the tools as told and that the profile, the picture and Take over work on a real browser.",
+  "cli": ["real"],
+  "size": [1300, 860],
+  "window": false,
+  "setup": {"files": {"scratch": {"files": {"README.md": "# Acme\n"}}}},
+  "steps": [
+    {"do": "daemon", "request": {"type": "set_browser_on", "on": true}, "expect": "The browser plugin is on"},
+    {"do": "key", "key": "cmd+n"},
+    {"do": "choose-folder", "path": "$files/scratch"},
+    {"do": "sleep", "secs": 3},
+    {"do": "click", "on": {"key": "composer-input"}},
+    {"do": "type", "text": "Do not change any files. Use Neko's browser_open tool to open https://example.com/ and then browser_read, and reply with the page's heading and nothing else."},
+    {"do": "key", "key": "return"},
+    {"do": "allow-until", "until": {"see": {"text_i": "Example Domain", "in": {"key": "turn-*"}}}, "within": 240, "snap_first": true, "expect": "The real agent opens the page in its own browser (allowing the site once) and names its heading"},
+    {"do": "snap", "name": "answered", "expect": "The answer, Example Domain"},
+    {"do": "click", "on": {"key": "pane-tabs-2"}},
+    {"do": "wait", "until": {"all": [{"see": {"key": "browser-title", "text": "Example Domain"}}, {"see": {"key": "browser-picture"}}]}, "within": 30, "expect": "The Browser tab shows the real page's title and a real picture of it"},
+    {"do": "snap", "name": "tab", "expect": "The Browser tab with the real picture of example.com"},
+    {"do": "assert", "that": {"sh": {"run": "ls data/browser/profiles/*/chrome/DevToolsActivePort data/browser/profiles/*/chrome/Default 2>/dev/null | wc -l | tr -d ' '", "matches": "^[1-9]"}}, "expect": "A real Chrome profile folder exists under the data folder"}
+  ]
+}

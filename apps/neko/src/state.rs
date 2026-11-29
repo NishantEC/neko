@@ -308,6 +308,8 @@ pub struct App {
     pub plugins: Vec<neko_protocol::Plugin>,
     /// The Add sheet, what is pending on plugins, and the fields being typed in (`plugins.rs`).
     pub plugin_ui: crate::plugins::Ui,
+    /// The browser plugin: whether it is on, each thread's cat's browser and its latest picture (`browser.rs`).
+    pub browser: crate::browser::State,
     /// The rounds whose history shows on their card, and each one's lines (newest first) as the daemon last said.
     pub round_history_open: HashSet<String>,
     pub round_history: HashMap<String, Vec<neko_protocol::RoundRun>>,
@@ -582,6 +584,7 @@ impl Default for App {
             round_form: None,
             plugins: Vec::new(),
             plugin_ui: crate::plugins::Ui::default(),
+            browser: crate::browser::State::default(),
             round_history_open: HashSet::new(),
             round_history: HashMap::new(),
             briefing: None,
@@ -1608,6 +1611,7 @@ impl App {
                 self.send(Request::ListCats);
                 self.send(Request::ListRounds);
                 self.send(Request::ListPlugins);
+                self.browser_ask_info();
                 self.send(Request::GetBriefing { from_ms: None, to_ms: None });
                 self.send(Request::GetBriefingSettings);
                 // A new connection watches nothing yet.
@@ -1623,6 +1627,7 @@ impl App {
             }
             Incoming::Lost(why) => {
                 self.plugins_lost();
+                self.browser_link_lost();
                 self.daemon = Daemon::Lost(why);
                 self.waiting_since.get_or_insert_with(std::time::Instant::now);
                 // An answer that will never come: the words go back in the box.
@@ -1794,6 +1799,9 @@ impl App {
         // A follow-up's fate: what the window shows of the words now (`composer.rs`).
         if matches!(asked, Some(Asked::FollowUp(..))) {
             self.send_answered(id, &reply);
+        }
+        if self.browser_reply(id, &reply) {
+            return;
         }
         if self.cattain_reply(&asked, &reply) {
             return;

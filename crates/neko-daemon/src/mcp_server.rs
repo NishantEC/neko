@@ -24,14 +24,17 @@ use crate::http::MCP_PATH;
 const PROTOCOL: &str = "2025-06-18";
 /// How long the daemon has to answer a call.
 const ANSWER_WITHIN: Duration = Duration::from_secs(10);
+/// A browser tool may start Chrome and wait for a page to load.
+const BROWSER_WITHIN: Duration = Duration::from_secs(90);
 
 /// What the daemon says about this run: how deep it is and whether it may make Cattains (the tools offered depend on both).
 fn info() -> Option<Value> {
     call(&json!({"op": "info"})).ok()
 }
 
-/// One request to the daemon, and its JSON answer.
+/// One request to the daemon, and its JSON answer. A browser tool may wait for a page: it gets longer.
 fn call(body: &Value) -> Result<Value, String> {
+    let browser = body["tool"].as_str().is_some_and(neko_plugin_browser::tools::is_browser);
     let (Some(port), Some(secret)) = (std::env::var(MCP_PORT_ENV).ok().and_then(|p| p.parse::<u16>().ok()), std::env::var(MCP_SECRET_ENV).ok().filter(|s| !s.is_empty())) else {
         return Err("Neko's tools ran outside a Neko run, so they cannot reach Neko.".into());
     };
@@ -39,7 +42,7 @@ fn call(body: &Value) -> Result<Value, String> {
     let text = body.to_string();
     let head = format!("POST {MCP_PATH} HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\nAuthorization: Bearer {secret}\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n", text.len());
     s.write_all(head.as_bytes()).and_then(|()| s.write_all(text.as_bytes())).and_then(|()| s.flush()).map_err(|_| "Neko could not be reached.".to_owned())?;
-    let _ = s.set_read_timeout(Some(ANSWER_WITHIN));
+    let _ = s.set_read_timeout(Some(if browser { BROWSER_WITHIN } else { ANSWER_WITHIN }));
     let mut reply = Vec::new();
     if s.read_to_end(&mut reply).is_err() && reply.is_empty() {
         return Err("Neko did not answer in time.".into());
@@ -84,6 +87,10 @@ pub fn handle(msg: &Value, ask: &dyn Fn(&Value) -> Result<Value, String>, offer:
             if depth == 0 {
                 tools.extend(neko_core::waits::tools());
             }
+            // The browser plugin's tools, while it is on (docs/knowledge/browser.md).
+            if ask(&json!({"op": "browser_tools"})).is_ok_and(|v| v["on"].as_bool() == Some(true)) {
+                tools.extend(neko_plugin_browser::tools::tools());
+            }
             reply(id, json!({"tools": tools}))
         }
         "tools/call" => {
@@ -91,7 +98,14 @@ pub fn handle(msg: &Value, ask: &dyn Fn(&Value) -> Result<Value, String>, offer:
             let tool = p["name"].as_str().unwrap_or("");
             let body = json!({"op": "call", "tool": tool, "arguments": p["arguments"], "tool_use_id": p["_meta"]["claudecode/toolUseId"]});
             match ask(&body) {
-                Ok(v) => reply(id, json!({"content": [{"type": "text", "text": v["text"].as_str().unwrap_or("")}], "isError": v["error"].as_bool().unwrap_or(false)})),
+                Ok(v) => {
+                    let mut content = vec![json!({"type": "text", "text": v["text"].as_str().unwrap_or("")})];
+                    // A picture (the browser's screenshot) goes to the agent as an image.
+                    if let Some(png) = v["image"].as_str() {
+                        content.push(json!({"type": "image", "data": png, "mimeType": "image/png"}));
+                    }
+                    reply(id, json!({"content": content, "isError": v["error"].as_bool().unwrap_or(false)}))
+                }
                 Err(why) => reply(id, json!({"content": [{"type": "text", "text": why}], "isError": true})),
             }
         }

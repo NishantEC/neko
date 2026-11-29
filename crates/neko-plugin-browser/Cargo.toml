@@ -1,0 +1,16 @@
+[package]
+name = "neko-plugin-browser"
+description = "Neko's bundled browser plugin: a Chrome profile for each cat, driven over the Chrome DevTools Protocol."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "neko-fake-cdp"
+path = "src/bin/neko-fake-cdp.rs"
+
+[dependencies]
+serde_json.workspace = true
+tungstenite.workspace = true
+libc.workspace = true

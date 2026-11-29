@@ -74,6 +74,7 @@ behaviour may inspire, never their code, text or art). Dependencies are MIT, Apa
 - [0003: Every feature is a plugin](docs/decisions/0003-everything-is-a-plugin.md) — amends 0002: four tiers, contribution points, bundled-but-off plugins, the Outbox rule, three ways to add one.
 - [The plugin manifest](docs/plugin-contract/manifest.md) — every field of format 2 for anyone building a plugin.
 - [Search](docs/knowledge/search.md) — ⌘K: threads by title and by what was said (FTS5), kittens, cats, projects, actions; filters, keys, the speed, the limits.
+- [The browser](docs/knowledge/browser.md) — a bundled plugin, off until switched on: a Chrome profile for each cat over CDP, `browser_*` tools, the Browser tab, Take over and I'm done, sites ask, no passwords typed by the model, Remove deletes the profiles, the fake CDP for tests.
 - [The QA rig](docs/knowledge/qa.md) — `scripts/qa/run.sh`: scripted journeys of the real app on a real daemon, recorded, with a verdict; honest checks, every send's fate, the real-CLI gate (`all.sh --real`, `real-gate.sh`), replay fixtures, temporary folders.
 - [The keyboard checklist](docs/knowledge/keyboard-checklist.md) — what every keyboard slice checks in a real window, and `keys-real`.
 - [VoiceOver](docs/knowledge/voiceover.md) — the real accessibility tree goes stale in Rune: the report ready to file (not filed), and the `ax-request` window check.

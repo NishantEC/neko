@@ -146,6 +146,9 @@ pub enum Action {
     Watch { command: String },
     /// Reach the network (a URL or a search).
     Network { target: String },
+    /// Open an address in the cat's own browser (the browser plugin's `browser_open`, docs/knowledge/browser.md): a site, with whatever
+    /// sign-ins that cat's browser has kept.
+    Browse { url: String },
     /// A tool of an MCP server (`mcp__<server>__<tool>`): a plugin of Neko's, or one of the person's own Claude Code servers. `input` is
     /// what it was called with, as compact JSON (shortened).
     Mcp { server: String, tool: String, input: String },

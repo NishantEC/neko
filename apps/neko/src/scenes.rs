@@ -151,6 +151,14 @@ pub const SCENES: &[Scene] = &[
     ("rounds-history", |s| { rounds_history(s); finish(s) }),
     ("rounds-paused", |s| { rounds_paused(s); finish(s) }),
     ("round-new-standing", |s| { round_new_standing(s); finish(s) }),
+    ("browser-tab-open", |s| { browser::tab_open(s); finish(s) }),
+    ("browser-tab-idle", |s| { browser::tab_idle(s); finish(s) }),
+    ("browser-tab-taken", |s| { browser::tab_taken(s); finish(s) }),
+    ("browser-tab-handed-back", |s| { browser::tab_handed_back(s); finish(s) }),
+    ("settings-browser-off", |s| { browser::settings_off(s); finish(s) }),
+    ("settings-browser-on", |s| { browser::settings_on(s); finish(s) }),
+    ("settings-browser-no-chrome", |s| { browser::settings_no_chrome(s); finish(s) }),
+    ("settings-browser-remove", |s| { browser::settings_remove(s); finish(s) }),
     ("waits-timer", |s| { waits::timer_waiting(s); finish(s) }),
     ("waits-timer-overview", |s| { waits::timer_overview(s); finish(s) }),
     ("waits-watch", |s| { waits::watch_waiting(s); finish(s) }),
@@ -287,6 +295,7 @@ pub const SCENES: &[Scene] = &[
 
 mod asks;
 mod briefing;
+mod browser;
 mod cattains;
 mod composer;
 mod crew;
