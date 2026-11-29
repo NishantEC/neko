@@ -705,7 +705,8 @@ With after, it starts when that subagent is done, from its branch. With draft tr
                     "prompt": {"type": "string", "description": "Everything the subagent needs, in full."},
                     "placement": {"type": "string", "enum": ["shared", "own_copy"], "description": "Where it works: shared (your folder, to read) or own_copy (a worktree of its own, to write). Default own_copy in a git project, else shared. A shared kitten cannot edit files, and each command it runs asks the person."},
                     "after": {"type": "string", "description": "The number of a subagent you started: this one waits for it and starts from its branch."},
-                    "draft": {"type": "boolean", "description": "Only write it down: the person starts it, or you call start_drafts."}
+                    "draft": {"type": "boolean", "description": "Only write it down: the person starts it, or you call start_drafts."},
+                    "access": {"type": "string", "enum": ["ask", "follow", "full"], "description": "How much the subagent may do without asking: ask (asks before risky steps), follow (Claude Code's own rules) or full. Never more than this thread has: a wider one is refused with escalation_denied. Default: ask, unless the person chose full access."}
                 },
                 "required": ["title", "prompt"],
                 "additionalProperties": false

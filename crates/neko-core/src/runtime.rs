@@ -93,6 +93,10 @@ pub struct StartSpec {
     pub add_dirs: Vec<PathBuf>,
     /// Tools the CLI is not given at all (`--disallowedTools`): a kitten in its thread's own folder cannot edit.
     pub disallowed: Vec<String>,
+    /// How hard the agent thinks (`--effort`), when the thread chose. None: the CLI's own (protocol 31).
+    pub effort: Option<String>,
+    /// This one message runs in plan mode (`/plan`): `--permission-mode plan` in place of the thread's mode, for this run only.
+    pub plan: bool,
 }
 
 /// What a run's own MCP server needs to reach the daemon (docs/knowledge/subagents.md): written into Neko's own entry of the run's

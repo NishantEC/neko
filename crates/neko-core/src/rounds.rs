@@ -523,6 +523,7 @@ impl Core {
             cattain: false,
             started_by: None,
             waits: Vec::new(),
+            choices: Default::default(),
         })
     }
 

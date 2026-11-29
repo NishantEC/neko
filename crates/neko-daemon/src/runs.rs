@@ -424,20 +424,24 @@ fn run(shared: &Arc<Shared>, task: &Task, words: Option<String>, wake: Option<Ve
     let asked_before = lock(&shared.core).store.newest_ask(&task.id).ok().flatten().map(|a| a.chain).unwrap_or_default();
     let own = handed.as_ref().filter(|h| h.own);
     // Everything else a Cattain hands (its crew, and kittens working for it or its crew) never has more access than the Cattain.
-    let person_mode = match handed.as_ref() {
-        Some(h) if h.own => h.cat.access.unwrap_or(settings.permission_mode),
-        Some(h) => neko_core::crew::crew_mode(settings.permission_mode, h.cat.access),
-        None => settings.permission_mode,
-    };
+    // The thread's own choices (the composer's chips, protocol 31) are read now, so a choice made while the last run ended counts.
+    let fresh = lock(&shared.core).store.get_task(&task.id).ok().flatten().unwrap_or_else(|| task.clone());
+    let person_mode = crate::choices::thread_mode(shared, &fresh, settings.permission_mode);
+    // What the thread has, for the runs Neko starts by itself in it: Settings' Full access counts, and so does the thread's own.
+    let base = if crate::choices::thread_of(shared, &fresh).choices.access.is_some() { person_mode } else { settings.permission_mode };
     // A run Neko starts by itself (a round's, a crew thread its Cattain started or wrote to, a wake, a kitten) runs in the Cattain's mode
     // for runs while the person is away: "Ask before risky steps" unless its Profile says otherwise (Full access when Settings say so),
     // and never wider than the same thread's own (docs/knowledge/permissions.md, "Runs Neko starts by itself").
-    let mode = if started_by_neko(task, words.as_deref(), wake.is_some()) {
-        neko_protocol::cats::away_mode(settings.permission_mode, handed.as_ref().and_then(|h| h.cat.away), person_mode)
+    let mode = if let (Some(own), true) = (fresh.choices.access, task.subagent.is_some()) {
+        // A kitten told to have less than its thread has it (`start_subagent` with an `access`), never more.
+        own.narrower(person_mode)
+    } else if started_by_neko(task, words.as_deref(), wake.is_some()) {
+        neko_protocol::cats::away_mode(base, handed.as_ref().and_then(|h| h.cat.away), person_mode)
     } else {
         person_mode
     };
-    let model = own.and_then(|h| h.cat.model.clone());
+    let model = fresh.choices.model.clone().or_else(|| own.and_then(|h| h.cat.model.clone()));
+    let effort = fresh.choices.effort.map(|e| e.flag().to_owned());
     let read_too = handed.as_ref().map(|h| lock(&shared.core).read_too(h)).unwrap_or_default();
     let begun = {
         let mut core = lock(&shared.core);
@@ -523,6 +527,8 @@ fn run(shared: &Arc<Shared>, task: &Task, words: Option<String>, wake: Option<Ve
         Some(wakes) => neko_core::subagents::wake_message(wakes, task.subagent.is_some()),
         None => words.clone().unwrap_or_else(|| task.words.clone()),
     };
+    // `/plan <message>`: the person's own words run once in plan mode, the message without the command; the transcript keeps what was typed.
+    let (said, plan) = if wake.is_none() && !started_by_neko(task, words.as_deref(), false) { crate::choices::split_plan(&said) } else { (said, false) };
     // Reports that waited for the person's words go with them, after them.
     let said = match (&wake, carried.is_empty()) {
         (None, false) => format!("{said}\n\n{}", neko_core::subagents::wake_message(&carried, task.subagent.is_some())),
@@ -564,7 +570,7 @@ fn run(shared: &Arc<Shared>, task: &Task, words: Option<String>, wake: Option<Ve
         }
     }
     let disallowed: Vec<String> = if task.subagent.as_ref().is_some_and(|s| s.placement == neko_protocol::SubPlace::Shared) { neko_core::subagents::SHARED_READ_ONLY.iter().map(|s| (*s).to_owned()).collect() } else { Vec::new() };
-    let spec = StartSpec { words: said, workdir: PathBuf::from(&place.workdir), resume, mode, hook, instructions, mcp_config: plugin_files.config.clone(), own_mcp: settings.own_mcp, model, add_dirs: read_too, disallowed };
+    let spec = StartSpec { words: said, workdir: PathBuf::from(&place.workdir), resume, mode, hook, instructions, mcp_config: plugin_files.config.clone(), own_mcp: settings.own_mcp, model, add_dirs: read_too, disallowed, effort, plan };
     let mut started = match runtime.start(spec.clone()) {
         Ok(s) => s,
         Err(f) => return finish(Outcome::Failed(f)),

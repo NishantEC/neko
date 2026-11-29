@@ -762,6 +762,7 @@ fn answer(text: &str, conn: u64, said_hello: &mut bool, shared: &Arc<Shared>) ->
         Request::PinTask { task, pinned } => shelve(shared, &task, Shelf::Pin, pinned),
         Request::SettleTask { task, settled } => shelve(shared, &task, Shelf::Settle, settled),
         Request::ArchiveTask { task, archived } => shelve(shared, &task, Shelf::Archive, archived),
+        Request::SetChoices { task, model, effort, access } => crate::choices::set(shared, &task, model, effort, access),
         Request::StopWaiting { task, wait } => crate::waits::stop_request(shared, &task, &wait),
         Request::StartDraft { task } => crate::subagents::start_draft(shared, &task),
         Request::StartBrief { task } => crate::cattains::start_brief(shared, &task),

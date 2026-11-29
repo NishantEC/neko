@@ -16,7 +16,7 @@ use neko_core::Core;
 use neko_core::conductor;
 use neko_core::subagents::{self as rules, DraftChange, NewSubagent, Standing, WakeKind, WakeRow};
 use neko_core::workplace::{self, PlaceError};
-use neko_protocol::{AskTo, Change, DiffFile, ErrorCode, FileStatus, Reply, RunAsk, SendMode, ServerMessage, SubPlace, SubagentOf, Task, TaskId, TaskStatus};
+use neko_protocol::{AskTo, Change, DiffFile, ErrorCode, FileStatus, PermissionMode, Reply, RunAsk, SendMode, ServerMessage, SubPlace, SubagentOf, Task, TaskId, TaskStatus, Tone};
 use serde_json::{Value, json};
 
 use crate::heat::{self, Heat};
@@ -745,6 +745,30 @@ fn start(shared: &Arc<Shared>, run: &McpRun, args: &Value) -> Value {
         Some(other) => return answer(format!("Placement {other} is not one of shared and own_copy."), true),
     };
     let after = args["after"].as_str().filter(|a| !a.trim().is_empty()).map(str::to_owned);
+    // An access of its own: never wider than the thread that starts it (`escalation_denied`, protocol 31).
+    let access = match args["access"].as_str() {
+        None => None,
+        Some("ask") => Some(PermissionMode::Ask),
+        Some("follow") => Some(PermissionMode::Follow),
+        Some("full") => Some(PermissionMode::Full),
+        Some(other) => return answer(format!("Access {other} is not one of ask, follow and full."), true),
+    };
+    if let Some(want) = access {
+        let starter = lock(&shared.core).store.get_task(&run.task).ok().flatten();
+        if let Some(starter) = starter {
+            let settings_mode = lock(&shared.core).store.settings().map(|s| s.permission_mode).unwrap_or_default();
+            let limit = crate::choices::thread_mode(shared, &starter, settings_mode);
+            if want.rank() > limit.rank() {
+                let words = format!("This thread runs with \u{201c}{}\u{201d}, so the kitten it started cannot have \u{201c}{}\u{201d}. Neko did not start it.", crate::choices::words(limit), crate::choices::words(want));
+                let mut core = lock(&shared.core);
+                if let Ok(outs) = neko_core::conductor::standalone_notice(&mut core, &starter, Tone::Warning, words.clone(), None, None) {
+                    drop(core);
+                    runs::push(shared, &run.task, outs, run.control.as_ref());
+                }
+                return answer(format!("escalation_denied: {words} Start it with access ask or follow, or without an access."), true);
+            }
+        }
+    }
     let mut draft = args["draft"].as_bool().unwrap_or(false);
     if shared.stopping.load(Ordering::SeqCst) {
         return answer("Neko is stopping.", true);
@@ -770,7 +794,13 @@ fn start(shared: &Arc<Shared>, run: &McpRun, args: &Value) -> Value {
     let sub = {
         let mut core = lock(&shared.core);
         match core.create_subagent(&run.task, title, prompt, NewSubagent { placement, after, draft }) {
-            Ok((sub, rev)) => {
+            Ok((mut sub, rev)) => {
+                if let Some(a) = access {
+                    let now = core.now();
+                    if let Ok((t, _)) = core.store.set_choices(&sub.id, &neko_protocol::Choices { access: Some(a), ..Default::default() }, now) {
+                        sub = t;
+                    }
+                }
                 shared.broadcast(&ServerMessage::Event { revision: rev, change: Change::TaskCreated { task: sub.clone() } });
                 sub
             }

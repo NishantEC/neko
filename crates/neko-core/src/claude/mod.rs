@@ -199,6 +199,26 @@ pub fn model_arguments(model: Option<&str>) -> Vec<String> {
     }
 }
 
+/// `--effort LEVEL` when the thread chose one (protocol 31), else nothing.
+pub fn effort_arguments(effort: Option<&str>) -> Vec<String> {
+    match effort.map(str::trim).filter(|e| !e.is_empty()) {
+        Some(e) => vec!["--effort".to_owned(), e.to_owned()],
+        None => Vec::new(),
+    }
+}
+
+/// Makes this run's `--permission-mode` `plan` (the person's `/plan`): the mode Neko chose is replaced for this run, and where it
+/// passed none (following Claude Code's own rules) the flag is added. The hook stays as it was.
+pub fn plan_mode(args: &mut Vec<String>) {
+    match args.iter().position(|a| a == "--permission-mode") {
+        Some(i) if i + 1 < args.len() => args[i + 1] = "plan".to_owned(),
+        _ => {
+            args.push("--permission-mode".to_owned());
+            args.push("plan".to_owned());
+        }
+    }
+}
+
 /// Reads `claude auth status --json`: whether it is signed in and with which login. Never its account details.
 pub fn read_auth(out: &[u8]) -> (Option<bool>, Option<Login>) {
     let Ok(v) = serde_json::from_slice::<Value>(out) else { return (None, None) };
@@ -275,6 +295,10 @@ impl Runtime for ClaudeRuntime {
             args.push(spec.disallowed.join(","));
         }
         args.extend(model_arguments(spec.model.clone().or_else(|| std::env::var(MODEL_ENV).ok()).as_deref()));
+        args.extend(effort_arguments(spec.effort.as_deref()));
+        if spec.plan {
+            plan_mode(&mut args);
+        }
         let guarded = guard::spawn(&self.guard, &path, &args, &spec.workdir, &env, |c| {
             c.stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::piped());
         })
@@ -605,6 +629,20 @@ mod tests {
             assert!(!a.iter().any(|x| x.contains("dangerously") || x.contains("bypass") || x == "--setting-sources"), "never skips permissions, never drops the person's settings");
         }
         assert!(arguments(Some("abc"), PermissionMode::Ask, None, None, None, true).ends_with(&["--resume".to_owned(), "abc".to_owned()]));
+    }
+
+    #[test]
+    fn plan_replaces_the_mode_for_one_run_and_effort_is_passed_only_when_chosen() {
+        let helper = Path::new("/Applications/Neko.app/Contents/MacOS/neko-daemon");
+        for mode in [PermissionMode::Follow, PermissionMode::Ask, PermissionMode::Full] {
+            let mut a = arguments(None, mode, Some(helper), None, None, true);
+            plan_mode(&mut a);
+            assert_eq!(a.iter().filter(|x| *x == "--permission-mode").count(), 1, "one mode flag");
+            assert!(a.windows(2).any(|w| w == ["--permission-mode", "plan"]));
+            assert_eq!(a.iter().any(|x| x == "--settings"), mode == PermissionMode::Ask, "the hook of Ask stays");
+        }
+        assert!(effort_arguments(None).is_empty() && effort_arguments(Some(" ")).is_empty());
+        assert_eq!(effort_arguments(Some("high")), ["--effort", "high"]);
     }
 
     #[test]

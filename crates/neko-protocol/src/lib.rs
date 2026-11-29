@@ -83,7 +83,11 @@ pub use waits::{EventKind, Wait, WaitKind};
 /// (`revert_run`, new commits); `RunUndo.commits`, `Offer.commits` and `Offer.branch`, `Action::Revert`, `UndoState::Reverted`; a
 /// kitten's copy is merged by Neko (`merge_kittens`, the part `kitten_merge`, the need `merge_conflict`); a thread's branch lands in its
 /// base (`get_land`, `land` with `merge` or `squash`, reply `land`).
-pub const PROTOCOL_VERSION: u32 = 29;
+/// 30 (batch 6, in parallel): reserved for the words batch.
+/// 31 (S15a): a thread has its own model, effort and access (`Task.choices`, set with `set_choices`; none: Settings' mode and the CLI's
+/// own model and effort); `escalation_denied` refuses an access wider than the thread or cat that started a kitten or a clowder
+/// thread; `start_subagent` may name an `access`.
+pub const PROTOCOL_VERSION: u32 = 31;
 
 /// The WebSocket path, versioned with the contract.
 pub const WS_PATH: &str = "/v1/ws";
@@ -251,6 +255,65 @@ pub struct Task {
     /// The timers and watches its agent set that still wait (version 24), oldest first. Derived by the daemon; a kitten has none.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub waits: Vec<Wait>,
+    /// What the person chose for this thread in the composer's chips (version 31): model, effort and access. A choice never made is
+    /// none, and then Settings' mode, or the CLI's own model and effort, apply.
+    #[serde(default, skip_serializing_if = "Choices::is_empty")]
+    pub choices: Choices,
+}
+
+/// How hard the agent thinks, as Claude Code's `--effort` takes it (version 31).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Effort {
+    Low,
+    Medium,
+    High,
+}
+
+impl Effort {
+    /// The word the CLI's `--effort` takes.
+    pub fn flag(self) -> &'static str {
+        match self {
+            Effort::Low => "low",
+            Effort::Medium => "medium",
+            Effort::High => "high",
+        }
+    }
+}
+
+/// A thread's own model, effort and access (version 31). Each is none until the person chooses: the model and effort are then the
+/// CLI's own, and the access is Settings' mode ([`PermissionMode`]).
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Choices {
+    /// A model alias (`opus`, `sonnet`, `haiku`) or any name the CLI takes.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub model: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub effort: Option<Effort>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub access: Option<PermissionMode>,
+}
+
+impl Choices {
+    pub fn is_empty(&self) -> bool {
+        self.model.is_none() && self.effort.is_none() && self.access.is_none()
+    }
+}
+
+impl PermissionMode {
+    /// How wide the mode is: "Ask before risky steps" is the narrowest, then "Follow Claude Code's own rules", then "Full access".
+    pub fn rank(self) -> u8 {
+        match self {
+            PermissionMode::Ask => 0,
+            PermissionMode::Follow => 1,
+            PermissionMode::Full => 2,
+        }
+    }
+
+    /// The narrower of two modes.
+    pub fn narrower(self, other: PermissionMode) -> PermissionMode {
+        if other.rank() < self.rank() { other } else { self }
+    }
 }
 
 /// The longest a thread's `latest_line` is, in characters.
@@ -300,6 +363,7 @@ impl Task {
             cattain: false,
             started_by: None,
             waits: Vec::new(),
+            choices: Default::default(),
         }
     }
 
@@ -1193,6 +1257,18 @@ pub enum Request {
     /// Take a waiting message back (Discard, or Edit, which puts its words in the composer) (version 16). Replies `ok`, or `not_found`
     /// when it was already sent. A steered message cannot be taken back: `refused`.
     DiscardQueued { task: TaskId, queued: QueuedId },
+    /// A thread's own model, effort and access (version 31), all three at once: none is "as before the person chose" (the CLI's own
+    /// model and effort, Settings' mode). A kitten or a clowder thread asking for an access wider than the thread or cat that started
+    /// it is refused with `escalation_denied`. Replies `task`; the change reaches the next run.
+    SetChoices {
+        task: TaskId,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        model: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        effort: Option<Effort>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        access: Option<PermissionMode>,
+    },
     /// Stop the task's running agent.
     StopTask { task: TaskId },
     /// The person opened the thread: it is read as of now. Replies `task`.
@@ -1353,6 +1429,9 @@ pub enum ErrorCode {
     InvalidName,
     /// What was pasted or read is not a plugin Neko can keep; the words say why.
     InvalidPlugin,
+    /// A kitten or a clowder thread asked for more access than the thread or cat that started it has (version 31); the words say who
+    /// has what.
+    EscalationDenied,
 }
 
 /// The daemon's answer to one request.
