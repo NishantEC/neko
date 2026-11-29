@@ -6,6 +6,10 @@
     "fake"
   ],
   "window": false,
+  "size": [
+    1280,
+    800
+  ],
   "setup": {
     "daemon_env": {
       "NEKO_FAKE_RECORD": "$work/fake-record.jsonl"
@@ -202,6 +206,18 @@
       },
       "within": 30,
       "expect": "Overview's Usage names the model the fake CLI reported for the run, Sonnet 5.5, not the one asked for"
+    },
+    {
+      "do": "assert",
+      "that": {
+        "count": {
+          "of": {
+            "matches": "Model: claude-sonnet-5-5"
+          },
+          "is": 1
+        }
+      },
+      "expect": "Exactly one run's Worked for line says, in its description, that the CLI reported claude-sonnet-5-5 (the second run; the first reported claude-fake-1)"
     },
     {
       "do": "snap",
