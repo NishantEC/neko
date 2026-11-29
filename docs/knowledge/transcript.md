@@ -57,5 +57,7 @@ reported usage ("Sonnet 5.5 · 24% of context · 48.2k of 200k tokens"). It is `
 Neko asked for with `--model`: a chip that was not honoured shows the other name. `claude-sonnet-5-5`, `-haiku-5-5`, `-opus-5-5`
 and `-fable-5-2` read Sonnet 5.5, Haiku 5.5, Opus 5.5 and Fable 5.2 (a trailing date or `[1m]` is dropped); any other id is shown
 as given, and a run that reported no model shows no name. Each run's "Worked for" line also carries `Model: <id>` as its accessible
-description (not visible text), so a scenario can read it per run. The fake CLI reports the `--model` it was given (opus, sonnet
+description (not visible text), so a scenario can read it per run. Which model names a run: Claude Code's result lists every model it
+called (`modelUsage`), including a small one for side jobs, which on a one-word reply can write more than the main model did; so
+the session's own model (from `init`) names the run whenever it is in that list, and only otherwise the model that wrote the most. The fake CLI reports the `--model` it was given (opus, sonnet
 and haiku as the ids above, else `claude-fake-1`). Code: `friendly_model` in `apps/neko/src/pane_view.rs`.

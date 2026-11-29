@@ -345,7 +345,12 @@ impl Mapper {
         }
         let u = &v["usage"];
         let model = v["modelUsage"].as_object().and_then(|m| {
-            // The model that did the most work names the run.
+            // The session's own model (from `init`) names the run when it did any of the work: Claude Code also calls a small model for
+            // side jobs, and on a one-word reply that side job can write more than the main model did. Otherwise the model that did the
+            // most work names it.
+            if let Some(main) = self.model.as_deref().filter(|main| m.contains_key(*main)) {
+                return Some(main.to_owned());
+            }
             m.iter().max_by_key(|(_, mu)| mu["outputTokens"].as_u64().unwrap_or(0)).map(|(k, _)| k.clone())
         });
         let window = v["modelUsage"].as_object().and_then(|m| m.values().filter_map(|mu| mu["contextWindow"].as_u64()).max());
@@ -571,6 +576,23 @@ pub fn action(tool: &str, input: &Value, workdir: &str) -> Action {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn the_sessions_own_model_names_the_run_though_a_side_job_wrote_more() {
+        // A real Claude Code 2.1.331 result on Sonnet (2026-11-29): a Haiku side job wrote 4 tokens, the Sonnet reply 3.
+        let mut m = Mapper::default();
+        let said = feed(&mut m, &[
+            r#"{"type":"system","subtype":"init","session_id":"s1","model":"claude-sonnet-5-5"}"#,
+            r#"{"type":"result","subtype":"success","is_error":false,"result":"again","session_id":"s1","usage":{"input_tokens":2,"output_tokens":3},"modelUsage":{"claude-haiku-5-5":{"outputTokens":4,"contextWindow":1000000},"claude-sonnet-5-5":{"outputTokens":3,"contextWindow":1000000}}}"#,
+        ]);
+        let reported: Vec<_> = said.iter().filter_map(|x| match x { Said::Event(AgentEvent::Usage(r)) => r.model.clone(), _ => None }).collect();
+        assert_eq!(reported, vec!["claude-sonnet-5-5".to_string()]);
+        // With no init, the model that did the most work still names it.
+        let mut m = Mapper::default();
+        let said = feed(&mut m, &[r#"{"type":"result","subtype":"success","is_error":false,"result":"ok","usage":{"input_tokens":2,"output_tokens":4},"modelUsage":{"claude-haiku-5-5":{"outputTokens":4},"claude-sonnet-5-5":{"outputTokens":3}}}"#]);
+        let reported: Vec<_> = said.iter().filter_map(|x| match x { Said::Event(AgentEvent::Usage(r)) => r.model.clone(), _ => None }).collect();
+        assert_eq!(reported, vec!["claude-haiku-5-5".to_string()]);
+    }
+
     use super::*;
 
     fn feed(m: &mut Mapper, lines: &[&str]) -> Vec<Said> {
