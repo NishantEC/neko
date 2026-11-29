@@ -302,7 +302,7 @@ fn a_new_thread_says_where_it_can_start_from_and_can_work_in_the_folder_itself_o
     assert!(inside.in_folder && inside.cat.is_none());
     all_done(&mut c, std::slice::from_ref(&inside.id));
     let run = run_of(&mut c, &inside.id);
-    assert_eq!((run.workdir.as_str(), run.branch.clone()), (r.to_string_lossy().as_ref(), None));
+    assert_eq!((run.workdir.as_str(), run.branch.clone()), (r.to_string_lossy().as_ref(), Some("main".to_owned())), "the run names the branch the person's own folder is on (Undo says Revert there, never a reset)");
     assert_eq!(folders_in(&d.dir.join(files::WORKTREES)), 0);
     assert_eq!(git(&r, &["branch", "--list", "neko/*"]), "");
     assert_eq!(git(&r, &["worktree", "list"]).lines().count(), 1);

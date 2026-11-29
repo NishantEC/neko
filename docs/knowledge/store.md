@@ -1,6 +1,6 @@
 # The store (S1, 2026-11-26)
 
-`crates/neko-core`. (Version 21 is the permission gate; version 20 is timers and watches; version 19 is a cat's clowder; version 18 is a cat made by asking; version 17 is cats; version 16 is questions going up; version 15 is kittens' place, order and drafts; version 14 is search; version 13 is pin, settle and archive.) (The right pane, protocol 15, changed nothing here: the pane's open state is the app's prefs, its overview is derived from checkpoints.) SQLite through `rusqlite` with the `bundled` feature, at `<data>/neko.sqlite3`.
+`crates/neko-core`. (Version 22 is a run's commit count; version 21 is the permission gate; version 20 is timers and watches; version 19 is a cat's clowder; version 18 is a cat made by asking; version 17 is cats; version 16 is questions going up; version 15 is kittens' place, order and drafts; version 14 is search; version 13 is pin, settle and archive.) (The right pane, protocol 15, changed nothing here: the pane's open state is the app's prefs, its overview is derived from checkpoints.) SQLite through `rusqlite` with the `bundled` feature, at `<data>/neko.sqlite3`.
 
 ## Records
 
@@ -41,6 +41,7 @@
   `task_created` carries the subagent's number; `wake_created`, `wake_delivered`, `wake_discarded`. See `subagents.md`.
 - Version 12 (steer, queue, interrupt; protocol 16) adds `queued (id, task_id, words, kind, at_ms)`: the messages waiting above a thread's composer, `kind` `queued`, `steered` or `interrupting` (`composer.md`), in the order of the table's rowid. A thread's rows go with it (`remove_task`); a stop settles them (steered rows are dropped, an interrupt that never went through becomes `queued`). Events: `queued`, `queued_changed`, `queued_left` (with the reason: read, sent, sent now, discarded, run ended, daemon stopped). `Settings.queue_first` is a `settings` row (`queue_first`, `yes`/`no`).
 - Version 11 (new thread) adds `tasks.in_folder` and `tasks.from_branch` (work in the project's own folder with no worktree; the local branch a worktree starts from). `cat_id` was already nullable: no data changes and old tasks keep their cat, but nothing assigns one to a new task any more (`cats.md`, `threads.md`).
+- Version 22 (a run's commit count, roast fix batch 8; protocol 30; numbered 23 at the merge after another branch's 22) adds `runs.undo_commits` (how many commits a run made on its branch; NULL for a run recorded before). The merge card and the Land row store nothing of their own: the card is a part (`kitten_merge`, JSON), the row is derived from git.
 - Version 21 (the permission gate; protocol 27) adds `cats.away` (the mode for runs Neko starts by itself, none: the default) and
   `cats.may_start_in` (a JSON list of workspace ids, `[]`), the table `cattain_proposals (cat_id, name, content, asked_ms)` (a
   cat's proposed RULES.md or CREW.md, one per file) and `cattain_file_history (seq, cat_id, name, content, by, at_ms)` (every

@@ -134,7 +134,7 @@ A run that made commits is no longer refused (protocol 30; before it said "rever
   `git reset --quiet --mixed <end HEAD>`; the commits stay in the repository's objects because the run's checkpoints are children of
   them. Afterwards `git status` in the worktree is clean. A new commit on the branch since the run refuses it, as before.
 - **Any other branch** (a thread that works in the person's own folder, `in_folder`: its commits are read from the folder's real
-  HEAD, its branch is `Run.branch`, e.g. `main`): Undo is refused ("Neko moves only its own neko/ branches back") and the card offers
+  HEAD, its branch is `Run.branch`, e.g. `main`: `workplace::folder_branch`, read when the run starts): Undo is refused ("Neko moves only its own neko/ branches back") and the card offers
   **Revert commits**: "Revert this run's 2 commits on main?" Confirmed, Neko runs `git revert --no-edit <start>..<end>` in that
   folder (new commits, nothing rewritten, signed by the person's git identity, else "Neko"), only when HEAD is still the run's end
   commit, nothing is uncommitted and no merge, rebase or revert is under way; a conflict runs `git revert --abort` and changes
