@@ -1,0 +1,120 @@
+{
+  "name": "access-narrow",
+  "title": "A thread in Ask asks for a kitten at Full access: refused with escalation_denied, in plain words",
+  "about": "A thread's Access chip is set to Ask before risky steps. Its agent then calls start_subagent with access full. Neko refuses (escalation_denied is in the tool's answer), the thread says in plain words that a kitten cannot have more than its thread, and no kitten is made.",
+  "cli": [
+    "fake"
+  ],
+  "window": false,
+  "setup": {
+    "daemon_env": {
+      "NEKO_FAKE_RECORD": "$work/fake-record.jsonl"
+    }
+  },
+  "steps": [
+    {
+      "do": "click",
+      "on": {
+        "key": "composer-input"
+      }
+    },
+    {
+      "do": "type",
+      "text": "Hello [fake:plain]"
+    },
+    {
+      "do": "key",
+      "key": "return"
+    },
+    {
+      "do": "wait",
+      "until": {
+        "count": {
+          "of": {
+            "name": "Worked for"
+          },
+          "is": 2
+        }
+      },
+      "within": 30,
+      "expect": "The first run ends"
+    },
+    {
+      "do": "click",
+      "on": {
+        "key": "chip-access"
+      }
+    },
+    {
+      "do": "click",
+      "on": {
+        "key": "chip-access-ask"
+      }
+    },
+    {
+      "do": "wait",
+      "until": {
+        "see": {
+          "key": "chip-access",
+          "label": "Access: Ask before risky steps"
+        }
+      },
+      "within": 30,
+      "expect": "The thread is in Ask"
+    },
+    {
+      "do": "click",
+      "on": {
+        "key": "reply-input"
+      }
+    },
+    {
+      "do": "type",
+      "text": "Split it [fake:delegate] mcp neko start_subagent {\"title\":\"Wide\",\"prompt\":\"Look [fake:plain]\",\"placement\":\"shared\",\"access\":\"full\"}"
+    },
+    {
+      "do": "key",
+      "key": "return"
+    },
+    {
+      "do": "wait",
+      "until": {
+        "see": {
+          "matches": "cannot have"
+        }
+      },
+      "within": 40,
+      "expect": "The thread says plainly that the kitten cannot have more access"
+    },
+    {
+      "do": "snap",
+      "name": "refused",
+      "expect": "A quiet warning in the thread: the kitten cannot have Full access"
+    },
+    {
+      "do": "assert",
+      "that": {
+        "all": [
+          {
+            "sh": {
+              "run": "grep -c 'escalation_denied' fake-record.jsonl || true",
+              "is": "1"
+            }
+          },
+          {
+            "sh": {
+              "run": "grep -c '\"tool\":\"start_subagent\"' fake-record.jsonl || true",
+              "is": "1"
+            }
+          },
+          {
+            "gone": {
+              "text": "Kitten 1"
+            }
+          }
+        ]
+      },
+      "expect": "The answer says escalation_denied, one call was made and no kitten exists"
+    }
+  ]
+}

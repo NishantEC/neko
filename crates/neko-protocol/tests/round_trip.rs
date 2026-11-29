@@ -287,7 +287,7 @@ fn transcripts_runtimes_and_usage_round_trip() {
     let back: Reply = serde_json::from_str(&serde_json::to_string(&Reply::Transcript { transcript: transcript.clone() }).unwrap()).unwrap();
     assert_eq!(back, Reply::Transcript { transcript });
     pinned(
-        RuntimeInfo { id: "codex".into(), name: "Codex".into(), found: false, version: None, signed_in: None, login: None, sign_in: "codex login".into(), install: "npm install -g @openai/codex".into(), supported: false, rules: None },
+        RuntimeInfo { id: "codex".into(), name: "Codex".into(), found: false, version: None, signed_in: None, login: None, sign_in: "codex login".into(), install: "npm install -g @openai/codex".into(), supported: false, rules: None, effort: false },
         r#"{"id":"codex","name":"Codex","found":false,"sign_in":"codex login","install":"npm install -g @openai/codex","supported":false}"#,
     );
     pinned(UsageTotal { runs: 2, input_tokens: 3, output_tokens: 4, cost_usd: Some(0.5), api_equivalent: true }, r#"{"runs":2,"input_tokens":3,"output_tokens":4,"cost_usd":0.5,"api_equivalent":true}"#);

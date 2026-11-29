@@ -1,0 +1,243 @@
+//! The composer's three chips (docs/knowledge/composer.md, "The chips"; protocol 31): Model, Effort and Access for the thread in view.
+//!
+//! Each is quiet text with a small chevron, flat, no outline until it is open; each opens a small menu. ⌘⇧M, ⌘⇧E and ⌘⇧A open them.
+//! A choice sticks to its thread and reaches its next run; a thread with no choice has Settings' access and the CLI's own model and
+//! effort. Effort is shown only when the installed Claude Code lists an effort flag (the daemon reads its help). A thread in a cat's
+//! clowder cannot be given more access than its cat: the wider rows are faint, with the reason, and the daemon refuses them too
+//! (`escalation_denied`).
+
+use neko_protocol::cats::MODELS;
+use neko_protocol::{Choices, Effort, PermissionMode, Request, Task};
+use rune::{El, row, text};
+use rune_ui_style::Radius;
+
+use crate::state::{App, Asked};
+use crate::ui::base::{Shape, Theme, glyph, paint_state, states};
+use crate::ui::dropdown_menu::{DropdownMenu, DropdownMenuItem};
+use crate::view::menu_named;
+
+/// Which chip's menu is open.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Chip {
+    Model,
+    Effort,
+    Access,
+}
+
+/// The words for an access mode, as Settings and `permissions.md` have them.
+pub fn access_words(m: PermissionMode) -> &'static str {
+    match m {
+        PermissionMode::Follow => "Follow Claude Code's own rules",
+        PermissionMode::Ask => "Ask before risky steps",
+        PermissionMode::Full => "Full access",
+    }
+}
+
+/// The access chip's own, shorter, words (the menu has the full ones).
+fn access_short(m: PermissionMode) -> &'static str {
+    match m {
+        PermissionMode::Follow => "Claude Code's rules",
+        PermissionMode::Ask => "Ask before risky steps",
+        PermissionMode::Full => "Full access",
+    }
+}
+
+fn access_key(m: PermissionMode) -> &'static str {
+    match m {
+        PermissionMode::Follow => "follow",
+        PermissionMode::Ask => "ask",
+        PermissionMode::Full => "full",
+    }
+}
+
+fn effort_words(e: Effort) -> &'static str {
+    match e {
+        Effort::Low => "Low",
+        Effort::Medium => "Medium",
+        Effort::High => "High",
+    }
+}
+
+/// A model's words: its alias's name ("Sonnet"), else the name as the CLI takes it.
+pub fn model_words(model: &str) -> String {
+    MODELS.iter().find(|(id, _)| *id == model).map_or_else(|| model.to_owned(), |(_, w)| (*w).to_owned())
+}
+
+impl App {
+    /// Whether the open thread has a composer, so chips (a kitten is read, not written to).
+    pub fn chips_shown(&self) -> bool {
+        self.open_task().is_some_and(|t| t.subagent.is_none()) && !self.settings_open && !self.needs_open && !self.rounds_open && !self.briefing_open
+    }
+
+    /// Whether the installed Claude Code takes an effort flag (its help lists one).
+    pub fn effort_supported(&self) -> bool {
+        self.runtimes.as_ref().is_some_and(|(list, s)| list.iter().find(|r| r.id == s.runtime).is_some_and(|r| r.effort))
+    }
+
+    /// The access Settings gives a thread that chose none.
+    fn settings_access(&self) -> PermissionMode {
+        self.runtimes.as_ref().map(|(_, s)| s.permission_mode).unwrap_or_default()
+    }
+
+    /// The access this thread's next run has, and whether the person chose it for the thread: its own choice, else (a cat's own thread)
+    /// the cat's, else Settings'; a thread in a cat's clowder never more than its cat.
+    pub fn access_of(&self, t: &Task) -> (PermissionMode, bool) {
+        let settings = self.settings_access();
+        let cat = t.cat.as_deref().and_then(|c| self.cat(c));
+        let base = match (t.choices.access, cat) {
+            (Some(a), _) => a,
+            (None, Some(c)) if t.cattain => c.access.unwrap_or(settings),
+            _ => settings,
+        };
+        let shown = match cat {
+            Some(c) if t.crew_of().is_some() => base.narrower(c.access.unwrap_or(settings)),
+            _ => base,
+        };
+        (shown, t.choices.access.is_some())
+    }
+
+    /// The widest access this thread may be given: its cat's, for a thread in a clowder; no limit otherwise.
+    fn access_limit(&self, t: &Task) -> Option<(PermissionMode, String)> {
+        let c = t.cat.as_deref().filter(|_| t.crew_of().is_some()).and_then(|c| self.cat(c))?;
+        Some((c.access.unwrap_or_else(|| self.settings_access()), c.name.clone()))
+    }
+
+    /// Opens (or closes) a chip's menu. False when there is nothing to open (no thread with a composer, or no effort flag).
+    pub fn open_chip(&mut self, chip: Chip) -> bool {
+        if !self.chips_shown() || (chip == Chip::Effort && !self.effort_supported()) {
+            return false;
+        }
+        self.composer.mode_open = false;
+        self.composer.chip_open = if self.composer.chip_open == Some(chip) { None } else { Some(chip) };
+        true
+    }
+
+    /// Changes one of the open thread's choices: all three go to the daemon, which keeps them for its next run.
+    pub fn choose(&mut self, change: impl FnOnce(&mut Choices)) {
+        self.composer.chip_open = None;
+        let Some(task) = self.open_task() else { return };
+        let mut c = task.choices.clone();
+        change(&mut c);
+        let id = task.id.clone();
+        if let Some(req) = self.send(Request::SetChoices { task: id, model: c.model, effort: c.effort, access: c.access }) {
+            self.asked.insert(req, Asked::Choices);
+        }
+    }
+
+    /// The daemon refused a choice (`escalation_denied`, or a name it cannot use): said under the composer, in its words.
+    pub fn choice_refused(&mut self, words: String) {
+        self.say(words.clone(), false);
+        self.notice = Some(words);
+    }
+}
+
+/// One chip's face: quiet text and a small chevron; flat until the pointer is on it, a hairline while its menu is open.
+fn face(t: &Theme, key: &str, name: &str, value: &str, chosen: bool, help: String, open: bool) -> El {
+    let h = t.control.sm;
+    let f = row().key(key.to_owned()).role("button").label(format!("{name}: {value}")).help(help).expanded(open).focusable(true).h(h).px(t.space.at(2.0)).gap(t.space.at(1.0)).center_y().radius(Radius::fit(t.radius.md, h)).round_as(t);
+    let mat = if open { &t.mat.outline } else { &t.mat.ghost };
+    paint_state(f, mat, states(None, false, false))
+        .child(text(value.to_owned()).font(t.ty.sm).color(if chosen { t.ink() } else { t.ink_muted() }).truncate().max_w(190.0).min_w(0.0).a11y_hidden())
+        .child(glyph(&crate::ui::icons::CHEVRON_DOWN, t.control.icon_sm, t.ink_faint()))
+}
+
+type Pick = std::rc::Rc<dyn Fn(&mut App)>;
+
+fn menu(t: &Theme, layer: &mut Vec<El>, key: &str, name: &str, trigger: El, open: bool, width: f32, rows: Vec<DropdownMenuItem<App>>) -> El {
+    let mut m = DropdownMenu::new(key).trigger(trigger.on_press(open_press(key))).open(open).min_width(width).on_close(|s: &mut App| s.composer.chip_open = None).label(name.to_owned());
+    for r in rows {
+        m = m.item(r);
+    }
+    menu_named(m, t, layer, name, open)
+}
+
+fn open_press(key: &str) -> impl Fn(&mut App) + 'static {
+    let chip = match key {
+        "chip-model-menu" => Chip::Model,
+        "chip-effort-menu" => Chip::Effort,
+        _ => Chip::Access,
+    };
+    move |s: &mut App| {
+        s.open_chip(chip);
+    }
+}
+
+fn row_of(key: &str, label: &str, checked: bool, pick: Pick) -> DropdownMenuItem<App> {
+    DropdownMenuItem::new(label.to_owned()).key(key.to_owned()).checked(checked).on_select(move |s: &mut App| pick(s))
+}
+
+/// The three chips of the open thread, in one row for the composer's toolbar. None where the thread has no composer.
+pub fn chips(s: &App, t: &Theme, layer: &mut Vec<El>) -> Option<El> {
+    if !s.chips_shown() {
+        return None;
+    }
+    let task = s.open_task()?;
+    let open = s.composer.chip_open;
+    let mut group = row().key("thread-choices").gap(t.space.at(0.5)).center_y();
+
+    // Model.
+    let own_default = s.cattain_of(&task.id).and_then(|c| c.model.clone());
+    let (model_shown, model_chosen) = match (&task.choices.model, own_default) {
+        (Some(m), _) => (model_words(m), true),
+        (None, Some(m)) => (model_words(&m), false),
+        _ => ("Default model".to_owned(), false),
+    };
+    let help = "The model for this thread's next message (⌘⇧M)".to_owned();
+    let face_m = face(t, "chip-model", "Model", &model_shown, model_chosen, help, open == Some(Chip::Model));
+    let current = task.choices.model.clone();
+    let mut rows = vec![row_of("chip-model-default", "Default", current.is_none(), std::rc::Rc::new(|s: &mut App| s.choose(|c| c.model = None))).description("The one Claude Code is set to")];
+    for (id, words) in MODELS {
+        let pick = (*id).to_owned();
+        rows.push(row_of(&format!("chip-model-{id}"), words, current.as_deref() == Some(*id), std::rc::Rc::new(move |s: &mut App| s.choose(|c| c.model = Some(pick.clone())))));
+    }
+    group = group.child(menu(t, layer, "chip-model-menu", "Model", face_m, open == Some(Chip::Model), 200.0, rows));
+
+    // Effort, only where Claude Code has the flag.
+    if s.effort_supported() {
+        let shown = task.choices.effort.map_or("Default effort", effort_words);
+        let help = "How hard the agent thinks on this thread's next message (⌘⇧E)".to_owned();
+        let face_e = face(t, "chip-effort", "Effort", shown, task.choices.effort.is_some(), help, open == Some(Chip::Effort));
+        let current = task.choices.effort;
+        let mut rows = vec![row_of("chip-effort-default", "Default", current.is_none(), std::rc::Rc::new(|s: &mut App| s.choose(|c| c.effort = None))).description("What Claude Code chooses")];
+        for e in [Effort::Low, Effort::Medium, Effort::High] {
+            rows.push(row_of(&format!("chip-effort-{}", e.flag()), effort_words(e), current == Some(e), std::rc::Rc::new(move |s: &mut App| s.choose(|c| c.effort = Some(e)))));
+        }
+        group = group.child(menu(t, layer, "chip-effort-menu", "Effort", face_e, open == Some(Chip::Effort), 200.0, rows));
+    }
+
+    // Access.
+    let (mode, chosen) = s.access_of(task);
+    let settings = s.settings_access();
+    let limit = s.access_limit(task);
+    let help = format!("What the agent may do without asking, on this thread ({}) (⌘⇧A)", access_words(mode));
+    let face_a = face(t, "chip-access", "Access", access_short(mode), chosen, help, open == Some(Chip::Access));
+    let mut rows = vec![row_of("chip-access-as-settings", "As in Settings", !chosen, std::rc::Rc::new(|s: &mut App| s.choose(|c| c.access = None))).description(access_words(settings))];
+    for m in [PermissionMode::Ask, PermissionMode::Follow, PermissionMode::Full] {
+        let wider = limit.as_ref().filter(|(cap, _)| m.rank() > cap.rank());
+        let mut r = row_of(&format!("chip-access-{}", access_key(m)), access_words(m), chosen && task.choices.access == Some(m), std::rc::Rc::new(move |s: &mut App| s.choose(|c| c.access = Some(m))));
+        if let Some((cap, who)) = wider {
+            r = r.disabled(true).description(format!("{who} has \u{201c}{}\u{201d}", access_words(*cap)));
+        }
+        rows.push(r);
+    }
+    group = group.child(menu(t, layer, "chip-access-menu", "Access", face_a, open == Some(Chip::Access), 340.0, rows));
+    Some(group)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn models_have_their_names_and_an_unknown_one_keeps_its_own() {
+        assert_eq!(model_words("sonnet"), "Sonnet");
+        assert_eq!(model_words("claude-opus-4-1"), "claude-opus-4-1");
+    }
+
+    #[test]
+    fn the_access_words_are_the_ones_settings_uses() {
+        assert_eq!(access_words(PermissionMode::Ask), "Ask before risky steps");
+        assert_eq!(access_words(PermissionMode::Follow), "Follow Claude Code's own rules");
+        assert_eq!(access_words(PermissionMode::Full), "Full access");
+    }
+}

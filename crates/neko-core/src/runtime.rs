@@ -24,6 +24,8 @@ pub struct Detection {
     /// None when the CLI cannot say without spending anything.
     pub signed_in: Option<bool>,
     pub login: Option<Login>,
+    /// Its `--help` lists `--effort` (protocol 31): a thread's Effort chip is shown only then.
+    pub effort: bool,
 }
 
 /// Which login the CLI uses, as it says.

@@ -49,6 +49,8 @@ pub fn page(s: &App, t: &Theme, f: &Found) -> El {
         PermissionMode::Full => 2,
     };
     let mut perms = section(t, "settings-permissions", "How much the agent may do without asking", None);
+    // What this page sets: the default for new threads. A thread's own Access chip changes that thread alone.
+    perms = perms.child(note(t, "settings-mode-default-words", "This is the default for new threads. A thread\u{2019}s own Access chip, under its composer, changes that thread alone (\u{2318}\u{21e7}A)."));
     // What the person's own Claude Code settings let it do, read from them (never written), when Neko follows them. It sits
     // right under the heading, so it is in sight without scrolling in the default window.
     let rules = list.iter().find(|r| r.id == settings.runtime).and_then(|r| r.rules.clone());

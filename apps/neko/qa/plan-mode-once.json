@@ -1,0 +1,161 @@
+{
+  "name": "plan-mode-once",
+  "title": "/plan runs one message in plan mode; the next message goes back to the thread's access; other /commands pass through",
+  "about": "A thread's second message starts with /plan: the fake CLI's arguments hold --permission-mode plan, and its stdin message has no /plan. The third message does not. A /compact message reaches the CLI as typed.",
+  "cli": [
+    "fake"
+  ],
+  "window": false,
+  "setup": {
+    "daemon_env": {
+      "NEKO_FAKE_RECORD": "$work/fake-record.jsonl"
+    }
+  },
+  "steps": [
+    {
+      "do": "click",
+      "on": {
+        "key": "composer-input"
+      }
+    },
+    {
+      "do": "type",
+      "text": "Hello [fake:plain]"
+    },
+    {
+      "do": "key",
+      "key": "return"
+    },
+    {
+      "do": "wait",
+      "until": {
+        "count": {
+          "of": {
+            "name": "Worked for"
+          },
+          "is": 2
+        }
+      },
+      "within": 30,
+      "expect": "The first run ends"
+    },
+    {
+      "do": "click",
+      "on": {
+        "key": "reply-input"
+      }
+    },
+    {
+      "do": "type",
+      "text": "/plan outline the change [fake:plain]"
+    },
+    {
+      "do": "key",
+      "key": "return"
+    },
+    {
+      "do": "wait",
+      "until": {
+        "count": {
+          "of": {
+            "name": "Worked for"
+          },
+          "is": 4
+        }
+      },
+      "within": 30,
+      "expect": "The /plan message runs"
+    },
+    {
+      "do": "snap",
+      "name": "plan-sent",
+      "expect": "The thread shows the words as typed"
+    },
+    {
+      "do": "click",
+      "on": {
+        "key": "reply-input"
+      }
+    },
+    {
+      "do": "type",
+      "text": "Now do it [fake:plain]"
+    },
+    {
+      "do": "key",
+      "key": "return"
+    },
+    {
+      "do": "wait",
+      "until": {
+        "count": {
+          "of": {
+            "name": "Worked for"
+          },
+          "is": 6
+        }
+      },
+      "within": 30,
+      "expect": "The next message runs"
+    },
+    {
+      "do": "click",
+      "on": {
+        "key": "reply-input"
+      }
+    },
+    {
+      "do": "type",
+      "text": "/compact the notes [fake:plain]"
+    },
+    {
+      "do": "key",
+      "key": "return"
+    },
+    {
+      "do": "wait",
+      "until": {
+        "count": {
+          "of": {
+            "name": "Worked for"
+          },
+          "is": 8
+        }
+      },
+      "within": 30,
+      "expect": "A /compact message runs"
+    },
+    {
+      "do": "assert",
+      "that": {
+        "all": [
+          {
+            "sh": {
+              "run": "grep -c '\"--permission-mode\",\"plan\"' fake-record.jsonl || true",
+              "is": "1"
+            }
+          },
+          {
+            "sh": {
+              "run": "grep -c '\"argv\"' fake-record.jsonl || true",
+              "is": "4"
+            }
+          },
+          {
+            "sh": {
+              "run": "grep -c '/plan' fake-record.jsonl || true",
+              "is": "0"
+            }
+          },
+          {
+            "sh": {
+              "run": "grep -c '/compact the notes' fake-record.jsonl || true",
+              "is": "1"
+            }
+          }
+        ]
+      },
+      "expect": "The flag was passed once, the CLI never saw /plan, /compact went through as typed"
+    }
+  ]
+}

@@ -358,6 +358,8 @@ pub enum Asked {
     RemoveTask(TaskId),
     /// Pin, settle or archive (or their opposites): a refusal is said in a toast.
     Shelf,
+    /// A change to the model, effort or access chips: a refusal is said under the composer.
+    Choices,
     /// An answer from the Needs you list or a notification: a refusal says so plainly.
     Answer { item: String, task: TaskId, from_notification: bool },
     /// Undo or redo of a run: files changed since ask first; a refusal is said in a panel.
@@ -2043,6 +2045,10 @@ impl App {
             }
             Reply::Error { message, .. } if matches!(asked, Some(Asked::Queued | Asked::EditQueued(..))) => {
                 self.notice = Some(message);
+                return;
+            }
+            Reply::Error { message, .. } if matches!(asked, Some(Asked::Choices)) => {
+                self.choice_refused(message);
                 return;
             }
             Reply::Error { message, .. } if matches!(asked, Some(Asked::Shelf)) => {

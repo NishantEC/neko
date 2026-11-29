@@ -79,11 +79,11 @@ fn migrations_run_once_from_version_one_and_a_newer_store_is_left_alone() {
     assert_eq!(mode, "wal");
     drop(s);
     let s = Store::open(&path).unwrap();
-    assert_eq!(s.version().unwrap(), 22, "opening again changes nothing");
+    assert_eq!(s.version().unwrap(), 24, "opening again changes nothing");
     s.connection().pragma_update(None, "user_version", 99).unwrap();
     drop(s);
     match Store::open(&path) {
-        Err(StoreError::Newer { found: 99, known: 22 }) => {}
+        Err(StoreError::Newer { found: 99, known: 24 }) => {}
         Err(e) => panic!("wrong error: {e}"),
         Ok(_) => panic!("a store from a newer Neko must not be opened"),
     }

@@ -63,6 +63,10 @@ claude -p --input-format stream-json --output-format stream-json --verbose --inc
   it was given (`tests/model.rs`).
 - It runs in the task's folder, under the run guard (`run-guard.md`), with PATH set as above. "Ask before risky steps" adds
   `NEKO_HOOK_PORT` and `NEKO_HOOK_SECRET`; every run adds `NEKO_MCP_PORT` and `NEKO_MCP_SECRET`; nothing else is added.
+- A thread's own choices (`composer.md`, "The chips") add `--model NAME` (before `NEKO_CLAUDE_MODEL`, which the QA rig uses) and
+  `--effort low|medium|high` after the others; a `/plan` message replaces the `--permission-mode` value with `plan` for that run
+  (or adds it when none was passed). `--effort` is in `claude --help` on 2.1.331 (`low, medium, high, xhigh, max`); detection reads the
+  help for it, so an older Claude Code never gets the flag and the Effort chip is hidden.
 - The permission mode decides the rest (`permissions.md`): following Claude Code's own rules adds neither `--permission-mode` nor
   `--settings`; asking before risky steps adds `--permission-mode default` and the `PreToolUse` hook; full access adds
   `--permission-mode default`. Neko never passes `--setting-sources`, so the person's own settings, hooks and MCP servers apply.

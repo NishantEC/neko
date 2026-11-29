@@ -795,6 +795,10 @@ pub fn task_view(s: &App, t: &Theme, layer: &mut Vec<El>) -> El {
         .phase(if working && !asking && !has_words { Phase::Streaming } else { Phase::Ready })
         .on_submit(|s: &mut App| s.follow_up())
         .on_stop(|s: &mut App| s.ask_stop());
+    // Model, Effort and Access for this thread (`chips.rs`), then the context ring and the send mode.
+    if let Some(chips) = crate::chips::chips(s, t, layer) {
+        composer = composer.tool(chips);
+    }
     if let Some(ring) = context_ring(s, t, book, layer) {
         composer = composer.tool(ring);
     }

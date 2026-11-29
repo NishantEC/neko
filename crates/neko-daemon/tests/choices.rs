@@ -194,8 +194,9 @@ fn a_kitten_or_a_clowder_thread_never_has_more_access_than_who_started_it() {
     assert!(refused["error"] == true && words.starts_with("escalation_denied:") && words.contains("Ask before risky steps") && words.contains("Full access"), "{refused}");
     until("the thread to rest", || task(&mut c, &t.id).status == TaskStatus::Done);
     assert!(tasks(&mut c).iter().all(|k| k.subagent.is_none()), "no kitten was made");
-    let notice = transcript(&mut c, &t.id).parts.into_iter().find_map(|p| if let PartBody::Notice { text, tone: Tone::Warning, .. } = p.body { Some(text) } else { None });
-    assert!(notice.is_some_and(|n| n.contains("cannot have")), "the thread says so in plain words");
+    let notice = transcript(&mut c, &t.id).parts.into_iter().find_map(|p| if let PartBody::Notice { text, tone: Tone::Warning, .. } = p.body { Some((text, p.run)) } else { None });
+    // It belongs to the run that asked (a note between a run's parts would split the run's block and repeat its key on screen).
+    assert!(notice.as_ref().is_some_and(|(n, run)| n.contains("cannot have") && run.is_some()), "the thread says so in plain words, inside the run: {notice:?}");
     // At the thread's own access it is made, and says so.
     let fine = json!({"title": "Fine", "prompt": "Look [fake:plain]", "placement": "shared", "access": "ask"});
     follow_up(&mut c, &t.id, &format!("Split it [fake:delegate]\nmcp neko start_subagent {fine}"));

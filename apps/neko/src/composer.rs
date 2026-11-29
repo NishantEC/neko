@@ -61,6 +61,8 @@ pub struct Composer {
     pub queue_open: bool,
     /// The mode menu beside Send is open.
     pub mode_open: bool,
+    /// Which of the three chips' menus is open (`chips.rs`).
+    pub chip_open: Option<crate::chips::Chip>,
     /// ↑ brought a message back: the draft it replaced, and what it brought (↓ gives the draft back while the words are unchanged).
     pub recall: Option<Recall>,
 }
@@ -373,7 +375,7 @@ pub fn help(s: &App, task: &Task, asking: bool) -> String {
             _ => "Return steers · ⌥Return queues · ⌘Return sends now · ⇧⌘Return interrupts".to_owned(),
         }
     } else {
-        "Return sends · ⇧Return starts a new line".to_owned()
+        "Return sends · ⇧Return starts a new line · /plan before a message plans first".to_owned()
     }
 }
 

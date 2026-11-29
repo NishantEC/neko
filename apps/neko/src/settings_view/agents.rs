@@ -84,7 +84,7 @@ pub fn page(s: &App, t: &Theme, f: &Found) -> El {
     let model = section(t, "settings-model", "Model", None).child(note(
         t,
         "settings-model-words",
-        format!("Neko chooses no model: a thread uses the one {name} is set to. Change it there and every new run follows."),
+        format!("New threads use the model {name} is set to. Change it there and every new run follows. A thread\u{2019}s own Model and Effort chips, under its composer, choose for that thread alone."),
     ));
     col().w_full().gap(t.space.at(8.0)).child(agents.child(f.lit(t, "settings-runtime", uses))).child(f.lit(t, "settings-model", model))
 }

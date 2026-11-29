@@ -760,9 +760,12 @@ fn start(shared: &Arc<Shared>, run: &McpRun, args: &Value) -> Value {
             let limit = crate::choices::thread_mode(shared, &starter, settings_mode);
             if want.rank() > limit.rank() {
                 let words = format!("This thread runs with \u{201c}{}\u{201d}, so the kitten it started cannot have \u{201c}{}\u{201d}. Neko did not start it.", crate::choices::words(limit), crate::choices::words(want));
+                let mut b = lock(&run.book);
                 let mut core = lock(&shared.core);
-                if let Ok(outs) = neko_core::conductor::standalone_notice(&mut core, &starter, Tone::Warning, words.clone(), None, None) {
+                let now = core.now();
+                if let Ok(outs) = b.notice(&mut core, Tone::Warning, words.clone(), now) {
                     drop(core);
+                    drop(b);
                     runs::push(shared, &run.task, outs, run.control.as_ref());
                 }
                 return answer(format!("escalation_denied: {words} Start it with access ask or follow, or without an access."), true);

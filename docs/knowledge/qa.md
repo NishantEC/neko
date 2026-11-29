@@ -92,6 +92,7 @@ Claude Code (2026-11-28: `real-crew`, `real-make-cattain` twice, `real-kittens-o
 | `real-nested-task` | a Claude Code Task subagent working 5.5 minutes (sleep 330, Bash timeout 600000): Done, not stopped for silence | roast batch 1: nested lines are alive |
 | `real-long-bash` | `sleep 400` with timeout 600000: done, not stalled; then Stop ends a run quickly and a follow-up resumes | roast batch 1: an open tool is never stalled |
 | `real-permissions` | in Ask, a hook script in `.claude/hooks/` asks in the destructive form with no Always and is denied; a kitten's `env` holds no `NEKO_MCP_SECRET` | roast batch 2: protected paths, the MCP secret |
+| `real-model-chip` | Haiku chosen on the Model chip; the second run reports haiku. Written, not yet run (the spend needs the owner's OK) | S15a: the chip reaches the real CLI |
 | `real-plan-mode` | ExitPlanMode reaches the person as a request, counted in Needs you, nothing written before it is allowed | roast batch 2: ExitPlanMode is not internal |
 | `real-resume-missing` | the CLI's record of the conversation removed (this run's session file only); the follow-up is answered in a fresh session | roast batch 3: a lost session starts fresh |
 
@@ -533,6 +534,9 @@ Generated from `apps/neko/qa/*.json` (the docs lint, `crates/neko-core/tests/doc
 | `crew-three` | A Cattain starts three crew threads, rests on them, and keeps its digest | fake CLI |
 | `destructive` | A destructive command asks with no default | fake CLI |
 | `errors` | Calm notices when the CLI cannot run | fake CLI |
+| `composer-chips` | A model (pointer) and an access (⌘⇧A) chosen on the chips reach the next run's arguments; a new thread starts from the defaults and passes neither | fake CLI |
+| `plan-mode-once` | `/plan` passes `--permission-mode plan` once, the CLI never sees `/plan`, the next message does not; `/compact` goes through as typed | fake CLI |
+| `access-narrow` | a thread in Ask asks for a kitten at Full access: the answer says `escalation_denied`, the thread says so in plain words, no kitten is made | fake CLI |
 | `first-task` | A first thread from New thread | fake CLI, headless and window |
 | `follow-rules` | Following Claude Code's own rules | fake CLI |
 | `follow-up` | A follow-up continues the same conversation | fake CLI |

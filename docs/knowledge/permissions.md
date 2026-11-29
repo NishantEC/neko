@@ -32,6 +32,15 @@ list, its own subagents (`Task`, `Agent` and their tools), a shell's output, `To
 command (`tool:Skill review`). `AskUserQuestion` and `ExitPlanMode` put something to the person: they are `Action::Person` and ask
 ("Ask you a question", "Finish planning and start the work", with the question or the plan) until they get cards of their own.
 
+## Per thread (S15a, protocol 31)
+
+Settings' mode is **the default for new threads**. A thread's Access chip (`composer.md`, "The chips") changes that thread alone: a
+thread's choice, else (a cat's own thread) the cat's Profile, else Settings'. A kitten has at most its thread's access, and a thread
+in a cat's clowder at most its cat's; a wider one is refused with `escalation_denied`, whether the person asked on a chip or an agent
+asked with `start_subagent`'s `access` (`ask`, `follow`, `full`). A thread's choice also stands for the runs Neko starts by itself in
+it (its kittens and wakes): Full access on the thread lets them go ahead, as Settings' Full access does. `/plan` replaces the mode with
+plan mode for one message.
+
 ## Runs Neko starts by itself
 
 A run no person started just now (a round's thread, including Run now; a clowder thread its cat started, and the cat's words to

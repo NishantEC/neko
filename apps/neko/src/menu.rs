@@ -57,7 +57,7 @@ pub const NATIVE: [(&str, &str, Option<&str>); 16] = [
 
 /// The chords the window reads in `lib.rs` that no menu item shows, listed so a test proves none takes a menu's or the system's.
 /// (⌘↩ and ⌘⌫ are not here: they answer a waiting request, send, or edit text, by where the keyboard is, as in any Mac app.)
-pub const WINDOW_KEYS: [(&str, &str); 21] = [
+pub const WINDOW_KEYS: [(&str, &str); 24] = [
     ("ctrl+1", "thread 1"),
     ("ctrl+2", "thread 2"),
     ("ctrl+3", "thread 3"),
@@ -70,6 +70,9 @@ pub const WINDOW_KEYS: [(&str, &str); 21] = [
     ("alt+cmd+up", "the thread before"),
     ("alt+cmd+down", "the thread after"),
     ("cmd+d", "the Changes tab"),
+    ("shift+cmd+m", "the model chip"),
+    ("shift+cmd+e", "the effort chip"),
+    ("shift+cmd+a", "the access chip"),
     ("alt+cmd+1", "pane tab 1"),
     ("alt+cmd+2", "pane tab 2"),
     ("alt+cmd+3", "pane tab 3"),

@@ -1,6 +1,6 @@
 # The composer while the agent works (2026-11-27)
 
-Words typed while a run goes can reach the agent three ways, and what has not yet gone waits above the composer. Protocol 16, store 12;
+Words typed while a run goes can reach the agent three ways, and what has not yet gone waits above the composer. Protocol 16, store 12; the chips under the box, protocol 31;
 every send's fate and unread steers, protocol 28.
 The app's side is `apps/neko/src/composer.rs`; the daemon's is `crates/neko-daemon/src/queue.rs` and `crates/neko-core/src/queue.rs`.
 The scenarios are `steer`, `queue` and `interrupt` (`qa.md`).
@@ -149,6 +149,33 @@ The agent's `message_subagent {id, text, mode?}` (`subagents.md`, "Questions go 
 kitten's task: a kitten at rest (it asked, or it ended) starts again with the words (a resumed run, its conversation kept); one that
 works has them steered in, queued for its next turn or sent as an interrupt, exactly as the person's words reach a thread. The
 person still cannot write to a kitten (`follow_up` on one is refused): what they want changed goes to the thread.
+
+## The chips: model, effort and access (S15a, protocol 31, store 24)
+
+Under the box, left of Send, three quiet chips for the thread: **Model** ("Default model", Opus, Sonnet, Haiku), **Effort** ("Default
+effort", Low, Medium, High) and **Access** (the three modes of `permissions.md`, in their words: "Ask before risky steps", "Follow
+Claude Code's own rules", "Full access", and "As in Settings" to go back). Each is text and a small chevron, flat, no outline until its
+menu is open (a hairline then), no focus ring until a key moves focus. ⌘⇧M, ⌘⇧E and ⌘⇧A open them (window keys, listed in `menu.rs`'s
+`WINDOW_KEYS`, which a test holds apart from every menu's and the system's). The code is `apps/neko/src/chips.rs`; the daemon's is
+`crates/neko-daemon/src/choices.rs`.
+
+- **A choice sticks to its thread** (`Task.choices`, `set_choices {task, model?, effort?, access?}`, columns `tasks.model`, `effort`,
+  `access`) and reaches its next run: `--model NAME`, `--effort LEVEL`, and the access through the existing route (`permissions.md`).
+  A thread that chose nothing has Settings' access and the CLI's own model and effort. A **new thread starts from those defaults**:
+  Settings ▸ Permissions sets the default access ("the default for new threads"), Settings ▸ Agents & models says the model is the
+  one Claude Code is set to. A cat's own thread shows its cat's model and access as its defaults.
+- **Effort is shown only where the installed Claude Code has the flag.** The daemon's detection reads `claude --help` and looks for
+  `--effort` (`RuntimeInfo.effort`, measured present on 2.1.331). The fake CLI answers `--help` with one (`NEKO_FAKE_NO_EFFORT=1`: without).
+- **Never broader than who started it.** A kitten has at most its thread's access, and a thread in a cat's clowder at most its
+  cat's (the cat's Profile, else Settings'). A wider choice, from the chip or from `start_subagent`'s `access`, is refused with
+  `escalation_denied`: "This thread runs with “Ask before risky steps”, so the kitten it started cannot have “Full access”." In the
+  chip's menu the wider rows are faint and say who has what. A kitten told to have less than its thread runs with that.
+- **`/plan <message>`** sends that one message with `--permission-mode plan` in place of the thread's mode (the Ask hook stays); the
+  CLI gets the message without the command, the transcript keeps what was typed, and the next message is back to the thread's
+  access. `/plan` with nothing after it, and every other `/command`, reach the CLI as typed. Steered into a working agent, `/plan`
+  is words like any other: the flag belongs to a run's start.
+- **Not here yet:** the chips on New thread (the first message goes with the defaults; `create_task` has no field for them), `+`
+  attachments, and the `@` and `/` menus (S15b).
 
 ## Not here yet
 

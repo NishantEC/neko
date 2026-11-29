@@ -95,6 +95,8 @@ once).
 
 ## Where a kitten works
 
+`start_subagent` may name an `access` (`ask`, `follow`, `full`): never more than the thread has, else the answer begins `escalation_denied:`, the thread gets a quiet warning in plain words and no kitten is made (`composer.md`, "The chips"). (Protocol 31.)
+
 A kitten **shares** its parent's folder (`placement: shared`: to look) or has **a copy of its own** (`placement: own_copy`: for anything that writes). With no placement the default is `own_copy` in a git project (a repository with a commit) and `shared` anywhere else. (Roast fix batch 8; protocol 29.)
 
 - **A shared kitten is read-only.** Its run starts with `--disallowedTools Edit,Write,MultiEdit,NotebookEdit` (`subagents::SHARED_READ_ONLY`), so its edits can never land beside the thread's own, outside Review and Undo; its own few lines say so. Every shell command it runs asks the person (`policy::Context::shared_kitten`): "Always allow" answers do not cover it, because a command can write anything. Under Full access nothing asks, as for every run. Undo of the thread's runs is refused while a kitten that has not ended shares the folder ("Kitten 2 is still working in this folder. Undo waits until it ends.").

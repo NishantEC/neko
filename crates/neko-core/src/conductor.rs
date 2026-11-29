@@ -165,6 +165,12 @@ impl RunBook {
         self.new_part(core, PartBody::Subagent { subagent: sub.id.clone(), number: of.number.clone(), title: sub.title.clone() }, now, true)
     }
 
+    /// A quiet note inside this run (not between its parts: the run stays one block). Used when Neko refuses something the agent asked
+    /// for with its own tools and the person should read why.
+    pub fn notice(&mut self, core: &mut Core, tone: Tone, text: String, now: i64) -> Result<Vec<Out>, StoreError> {
+        self.new_part(core, PartBody::Notice { tone, text, next: None, failure: None }, now, true)
+    }
+
     /// The agent asked a question with Neko's tools (`ask_parent`, `ask_person`): the run carries it, and ends `asked` whatever its last
     /// words are. A second question in the same run replaces the first.
     pub fn set_ask(&mut self, core: &mut Core, ask: neko_protocol::RunAsk, now: i64) -> Result<Vec<Out>, StoreError> {

@@ -8,6 +8,7 @@ pub mod briefing;
 pub mod briefing_view;
 pub mod cattain;
 pub mod cattain_view;
+pub mod chips;
 pub mod clock;
 pub mod composer;
 pub mod controls;
@@ -304,6 +305,24 @@ pub fn on_key(s: &mut App, ev: &KeyEvent, tx: &mut Tx) -> bool {
         s.open_changes(None);
         tx.instant();
         return true;
+    }
+    // The composer's chips (`chips.rs`): ⌘⇧M the model, ⌘⇧E the effort, ⌘⇧A the access of the thread in view.
+    if m.cmd && m.shift && !(m.alt || m.ctrl) {
+        let chip = if ev.is_command('m') {
+            Some(chips::Chip::Model)
+        } else if ev.is_command('e') {
+            Some(chips::Chip::Effort)
+        } else if ev.is_command('a') {
+            Some(chips::Chip::Access)
+        } else {
+            None
+        };
+        if let Some(chip) = chip
+            && s.open_chip(chip)
+        {
+            tx.instant();
+            return true;
+        }
     }
     // Pin and settle the thread in view (⌘⇧P, ⌘⇧S), whatever has focus: the focus moves when a row leaves the list, so it must not
     // decide which thread a key acts on. Another thread is pinned or settled from its row's menu.

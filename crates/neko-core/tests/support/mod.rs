@@ -206,7 +206,7 @@ impl Runtime for FakeRuntime {
         "fake install"
     }
     fn detect(&self) -> Detection {
-        Detection { found: true, path: None, version: Some("1.0".into()), signed_in: Some(true), login: None }
+        Detection { found: true, path: None, version: Some("1.0".into()), signed_in: Some(true), login: None, effort: false }
     }
     fn start(&self, spec: StartSpec) -> Result<Started, Failure> {
         if !spec.workdir.is_dir() {

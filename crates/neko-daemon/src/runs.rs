@@ -193,6 +193,7 @@ impl Runs {
                     supported: true,
                     // What its own settings let it do without asking: read, never written.
                     rules: (r.id() == "claude" && d.found).then(|| std::env::var_os("HOME").map(|h| neko_core::claude::rules::summary(std::path::Path::new(&h), folder))).flatten(),
+                    effort: d.effort,
                 }
             })
             .collect();
@@ -214,6 +215,7 @@ impl Runs {
             install: "npm install -g @openai/codex".into(),
             supported: false,
             rules: None,
+            effort: false,
         });
         list
     }

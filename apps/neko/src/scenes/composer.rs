@@ -26,6 +26,37 @@ fn put(s: &mut App, id: &TaskId, q: Vec<Queued>) {
 
 pub fn idle(s: &mut App) {
     super::task_done(s);
+    s.runtimes = Some(super::agents(true, neko_protocol::PermissionMode::Follow));
+}
+
+/// The composer's chips (docs/knowledge/composer.md, "The chips"): the thread has chosen a model, an effort and an access.
+pub fn chips_chosen(s: &mut App) {
+    super::task_done(s);
+    s.runtimes = Some(super::agents(true, neko_protocol::PermissionMode::Follow));
+    if let Some(t) = s.open.clone().and_then(|id| s.tasks.iter_mut().find(|t| t.id == id)) {
+        t.choices = neko_protocol::Choices { model: Some("sonnet".into()), effort: Some(neko_protocol::Effort::High), access: Some(neko_protocol::PermissionMode::Ask) };
+    }
+}
+
+pub fn chips_model_open(s: &mut App) {
+    chips_chosen(s);
+    s.composer.chip_open = Some(crate::chips::Chip::Model);
+}
+
+pub fn chips_access_open(s: &mut App) {
+    chips_chosen(s);
+    s.composer.chip_open = Some(crate::chips::Chip::Access);
+}
+
+/// A thread in a cat's clowder: its cat has "Ask before risky steps", so the wider rows are faint.
+pub fn chips_access_capped(s: &mut App) {
+    super::crew::started_by(s);
+    s.runtimes = Some(super::agents(true, neko_protocol::PermissionMode::Follow));
+    let cat = s.open.clone().and_then(|id| s.tasks.iter().find(|t| t.id == id)).and_then(|t| t.cat.clone());
+    if let Some(c) = s.cats.iter_mut().find(|c| Some(&c.id) == cat.as_ref()) {
+        c.access = Some(neko_protocol::PermissionMode::Ask);
+    }
+    s.composer.chip_open = Some(crate::chips::Chip::Access);
 }
 
 pub fn working_idle(s: &mut App) {

@@ -1074,6 +1074,14 @@ fn main() {
         println!("9.9.9 (Claude Code)");
         return;
     }
+    // The help the detection reads for an effort flag (`NEKO_FAKE_NO_EFFORT=1`: a Claude Code that has none).
+    if args.first().map(String::as_str) == Some("--help") {
+        println!("Usage: claude [options] [command] [prompt]\n\nOptions:\n  --model <model>                       Model for the current session.");
+        if std::env::var("NEKO_FAKE_NO_EFFORT").is_err() {
+            println!("  --effort <level>                      Effort level for the current session\n                                        (low, medium, high, xhigh, max)");
+        }
+        return;
+    }
     if args.first().map(String::as_str) == Some("auth") {
         if std::env::var("NEKO_FAKE_AUTH").as_deref() == Ok("out") {
             println!(r#"{{"loggedIn":false,"authMethod":"none","apiProvider":"firstParty"}}"#);

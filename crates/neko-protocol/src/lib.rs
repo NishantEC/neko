@@ -956,6 +956,9 @@ pub struct RuntimeInfo {
     /// without asking."). Read from its settings files, never written.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub rules: Option<String>,
+    /// Its `--help` lists an effort flag, so a thread's Effort chip can be shown (version 31).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub effort: bool,
 }
 
 /// What a day's runs used, as reported.

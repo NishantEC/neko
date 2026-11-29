@@ -263,7 +263,9 @@ impl Runtime for ClaudeRuntime {
         };
         let version = probe(&["--version"]).and_then(|o| String::from_utf8_lossy(&o.stdout).lines().next().map(|l| l.trim().trim_end_matches("(Claude Code)").trim().to_owned())).filter(|v| !v.is_empty());
         let (signed_in, login) = probe(&["auth", "status", "--json"]).map(|o| read_auth(&o.stdout)).unwrap_or((None, None));
-        Detection { found: true, path: Some(path), version, signed_in, login }
+        // Whether this Claude Code takes `--effort`: read from its own help, so an older one never gets a flag it would refuse.
+        let effort = probe(&["--help"]).is_some_and(|o| String::from_utf8_lossy(&o.stdout).lines().any(|l| l.trim_start().starts_with("--effort")));
+        Detection { found: true, path: Some(path), version, signed_in, login, effort }
     }
 
     fn start(&self, spec: StartSpec) -> Result<Started, Failure> {
