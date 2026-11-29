@@ -69,6 +69,15 @@ in a scratch folder, refuse the removal in plain words with Reveal in Finder: no
 - **Settings ▸ Projects:** each workspace with its folder and task count; Rename…, Reveal in Finder (or Locate…), Remove…;
   then "Storage used by undo" and "Clear undo history…" (`undo.md`).
 
+## Landing (roast fix batch 8, protocol 30)
+
+A thread in a worktree works on `neko/<id>`; landing is how its work reaches the branch it began from. The Changes footer and the Overview show the **Land row** when the branch is ahead: "neko/4f2a · 3 commits ahead of main · Merge into main / Squash" (`Overview.land`, also `get_land`). The base is the thread's chosen branch (`from_branch`), else the branch the project's own checkout is on. The daemon (`land.rs`) first asks `git merge-tree --write-tree --name-only <base> <branch>`, which writes nothing to any folder: a conflict shows "Conflicts in 2 files" (named) and both buttons are off; a squash that landed it before (the merged tree equals the base's) hides the row. Merge or Squash asks first, naming both branches ("Squash neko/4f2a into main?"; `land {task, how, confirmed}` is refused without `confirmed`). Then:
+
+- When the base is checked out somewhere (the person's checkout, usually) and has no uncommitted tracked change: in that folder `git merge --no-ff --no-edit -m "Merge neko/4f2a into main"`, or `git merge --squash` and `git commit` (one new commit with the thread's whole diff, its message the thread's title). A failure runs `git merge --abort` and `git reset --merge`, which only undo Neko's own half step.
+- When the base is checked out nowhere: the commit is made in the object store (`git commit-tree` on the merge-tree's tree, parents the base and, for Merge, the branch) and the branch moves with `git update-ref refs/heads/<base> <new> <old>`, which fails if the branch moved meanwhile. No folder is touched.
+
+Never forced, never a rebase, and the `neko/*` branch is kept. Nothing lands while the thread works. Open PR is not here yet.
+
 ## Reordering
 
 By keyboard (⌥⌘↑ / ⌥⌘↓ on a header) and the menu's Move up / Move down. Dragging is not built yet.
