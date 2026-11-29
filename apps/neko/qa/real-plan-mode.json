@@ -93,14 +93,14 @@
       "key": "return"
     },
     {
-      "do": "wait",
+      "do": "allow-until",
       "until": {
         "see": {
-          "key": "perm-*-allow"
+          "key": "need-perm:*-approve"
         }
       },
       "within": 180,
-      "expect": "Leaving plan mode reaches the person as a request"
+      "expect": "Leaving plan mode reaches the person as a plan to approve (any step the model asks for first, such as writing its plan file, is allowed once)"
     },
     {
       "do": "assert",
@@ -147,6 +147,16 @@
     {
       "do": "key",
       "key": "escape"
+    },
+    {
+      "do": "click",
+      "on": {
+        "key": "need-perm:*-approve"
+      }
+    },
+    {
+      "do": "sleep",
+      "secs": 0.5
     },
     {
       "do": "allow-until",

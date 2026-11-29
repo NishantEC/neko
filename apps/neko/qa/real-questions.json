@@ -83,16 +83,20 @@
       "expect": "Needs you leads with Kitten 1 has a question"
     },
     {
-      "do": "key",
-      "key": "return"
+      "do": "click",
+      "on": {
+        "key": "need-question:*-reply-input"
+      }
     },
     {
       "do": "type",
       "text": "The production database is named acme_prod (it runs on Postgres). Write exactly acme_prod."
     },
     {
-      "do": "key",
-      "key": "return"
+      "do": "click",
+      "on": {
+        "key": "need-question:*-send"
+      }
     },
     {
       "do": "wait",
