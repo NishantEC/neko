@@ -291,8 +291,8 @@ pub fn briefing_waiting(s: &mut App) {
     quiet_morning(s);
     s.tasks.clear();
     let mut items = Vec::new();
-    for (n, minutes, detail) in [(71, 50, "cargo test"), (72, 20, "git status")] {
-        let mut t = task(n, "Fix the flaky retry test", minutes);
+    for (n, minutes, detail, title) in [(71, 50, "cargo test", "Fix the flaky retry test"), (72, 20, "git status", "Tidy the release notes")] {
+        let mut t = task(n, title, minutes);
         t.status = TaskStatus::NeedsYou;
         t.workspace = "ws_acme".into();
         items.push(permission_item(s, &t, "Run a command", detail, false, minutes));

@@ -113,10 +113,10 @@ pub fn made_note(s: &App, t: &Theme, p: &neko_protocol::Part) -> Option<El> {
 }
 
 /// What the agent of another thread handed this one when it made it (`make_cattain` with a brief): the well of words a thread's first
-/// message has, led by "From the agent in “Plan the release”", and Start while the thread has not run. Nothing runs before Start.
+/// message has, led by "From Claude in “Plan the release”", and Start while the thread has not run. Nothing runs before Start.
 pub fn brief(s: &App, t: &Theme, book: &crate::state::Book, p: &neko_protocol::Part) -> Option<El> {
     let neko_protocol::PartBody::Brief { thread, text: words, .. } = &p.body else { return None };
-    let from = if thread.is_empty() { "the agent of another thread".to_owned() } else { format!("the agent in \u{201c}{thread}\u{201d}") };
+    let from = if thread.is_empty() { "Claude in another thread".to_owned() } else { format!("Claude in \u{201c}{thread}\u{201d}") };
     let key = format!("brief-{}", p.seq);
     let well = crate::turn::person_from(s, t, &key, &format!("{key}-words"), words, &from);
     if !book.runs.is_empty() || !book.loaded {

@@ -230,7 +230,7 @@ fn a_sends_fate_takes_its_words_over() {
 fn a_brief_opens_the_thread_with_start_and_start_goes_once_it_ran() {
     let mut rt = runtime((1200.0, 800.0), false, scene("cattain-made-brief"));
     assert!(has_key(&rt, "cattain-intro"), "who it is first");
-    assert!(str_of(&node(&rt, "brief-1"), "name").contains("The agent in \u{201c}Make a Cattain for the iOS work\u{201d}"), "{}", node(&rt, "brief-1"));
+    assert!(str_of(&node(&rt, "brief-1"), "name").contains("Claude in \u{201c}Make a cat for the iOS work\u{201d}"), "{}", node(&rt, "brief-1"));
     assert!(has_key(&rt, "brief-1-from") && has_key(&rt, "brief-1-words"));
     assert_eq!(str_of(&node(&rt, "brief-start"), "name"), "Start");
     rt.update(|s, _| {

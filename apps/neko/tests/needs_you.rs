@@ -142,7 +142,7 @@ fn a_request_item_is_named_by_who_asks_to_run_what_and_where() {
         let row = all.iter().map(|(_, n)| n).find(|n| str_of(n, "key") == need_key(item)).unwrap();
         let name = str_of(row, "name");
         assert!(name.contains(command.unwrap_or(permission.detail.as_str())), "the command is in the name: {name}");
-        assert!(name.starts_with("The agent asks to run ") && name.ends_with(&format!(" in {}", it.title)), "{name}");
+        assert!(name.starts_with("Wants to run ") && name.contains(&format!(": {}", it.title)), "led by what it wants, then where: {name}");
     }
 }
 

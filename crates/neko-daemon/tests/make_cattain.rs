@@ -244,7 +244,7 @@ fn twice_in_one_run_it_makes_one_cat_and_answers_the_same_and_a_brief_waits_for_
     let made = r.mcp_calls("make_cattain");
     assert_eq!(made.len(), 2);
     assert_eq!((made[0]["text"].as_str(), made[0]["error"].as_bool()), (made[1]["text"].as_str(), Some(false)), "the same answer twice: {made:?}");
-    assert!(made[0]["text"].as_str().unwrap().starts_with("Made a Cattain: yuzu (iOS work)."));
+    assert!(made[0]["text"].as_str().unwrap().starts_with("Made a cat: yuzu (iOS work)."));
     assert_eq!(cats(&mut c).iter().filter(|x| x.name == "yuzu").count(), 1, "one cat");
     assert_eq!(notes(&transcript(&mut c, &t.id)).len(), 1, "one note");
     // A brief.

@@ -192,7 +192,7 @@ fn a_wake_that_hits_the_usage_limit_keeps_its_reports_and_the_next_follow_up_car
     assert!(matches!(follow_up(&mut c, &t.id, "Carry on [fake:plain]", None), Reply::Sent { fate: SendFate::Started { .. } }));
     until("the follow-up's run to end", || settled(&transcript(&mut c, &t.id), 3));
     let first = user_lines(&record).into_iter().find(|w| w.starts_with("Carry on")).expect("the follow-up reached the CLI");
-    assert!(first.contains("<neko-wake kind=\"subagent\" id=\"1\"") && first.contains("<neko-wake kind=\"subagent\" id=\"2\""), "its first message carries both reports: {first}");
+    assert!(first.contains("<neko-wake kind=\"kitten\" id=\"1\"") && first.contains("<neko-wake kind=\"kitten\" id=\"2\""), "its first message carries both reports: {first}");
     let tr = transcript(&mut c, &t.id);
     let notes: Vec<&Part> = tr.parts.iter().filter(|p| matches!(p.body, PartBody::Wake { .. })).collect();
     assert_eq!(notes.len(), 2, "read now, each has its note");

@@ -267,7 +267,7 @@ fn the_approval_card_shows_exactly_what_will_run_and_has_no_default_answer() {
     assert_eq!(el(&rt, &format!("{key}-runs")).text.as_deref().unwrap_or(""), "npx -y @acme/docs-server");
     assert!(has_key(&rt, &format!("{key}-approve")) && has_key(&rt, &format!("{key}-decline")) && has_key(&rt, &format!("{key}-open")));
     assert_eq!(el(&rt, &format!("{key}-open")).label.as_deref().unwrap_or(""), "Open in Settings");
-    assert_eq!((el(&rt, &format!("{key}-approve")).label.as_deref().unwrap_or(""), el(&rt, &format!("{key}-decline")).label.as_deref().unwrap_or("")), ("Allow", "Deny"), "the card says Allow and Deny");
+    assert_eq!((el(&rt, &format!("{key}-approve")).label.as_deref().unwrap_or(""), el(&rt, &format!("{key}-decline")).label.as_deref().unwrap_or("")), ("Allow acme-docs", "Deny acme-docs"), "the card says Allow and Deny, each naming the plugin");
     assert!(!has_key(&rt, &format!("{key}-allow")) && !has_key(&rt, &format!("{key}-always")));
     // Return on Approve does not approve (Space does, as on a destructive request); ⌘↩ approves nothing either.
     tx_focus(&mut rt, &key);

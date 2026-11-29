@@ -109,9 +109,9 @@ pub const BRIEF: &str = "Own the iOS beta builds. First: the TestFlight build fr
 pub fn briefed(s: &mut App) {
     first_thread(s);
     let own = s.open.clone().unwrap_or(TaskId(String::new()));
-    let asked = s.tasks.iter().find(|t| t.title == "Make a Cattain for the iOS work").map(|t| t.id.clone()).unwrap_or(TaskId(String::new()));
+    let asked = s.tasks.iter().find(|t| t.title == "Make a cat for the iOS work").map(|t| t.id.clone()).unwrap_or(TaskId(String::new()));
     let at = s.now_ms - 60_000;
-    let part = neko_protocol::Part { id: neko_protocol::PartId("part_brief".into()), task: own.clone(), run: None, seq: 1, at_ms: at, ended_ms: Some(at), body: PartBody::Brief { from: asked, thread: "Make a Cattain for the iOS work".into(), text: BRIEF.into() } };
+    let part = neko_protocol::Part { id: neko_protocol::PartId("part_brief".into()), task: own.clone(), run: None, seq: 1, at_ms: at, ended_ms: Some(at), body: PartBody::Brief { from: asked, thread: "Make a cat for the iOS work".into(), text: BRIEF.into() } };
     s.books.insert(own, Book { loaded: true, parts: vec![part], ..Book::default() });
     s.pane.choice = Some(false);
     s.pane.sheet = false;
