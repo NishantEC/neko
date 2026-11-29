@@ -331,7 +331,7 @@ impl Store {
         Ok(rows.collect::<Result<_, _>>()?)
     }
 
-    /// Every merge card (protocol 30), oldest first: the few parts of kind `kitten_merge`.
+    /// Every merge card (protocol 29), oldest first: the few parts of kind `kitten_merge`.
     pub fn merge_cards(&self) -> Result<Vec<Part>, StoreError> {
         let mut st = self.conn.prepare_cached(&format!("SELECT {PART_COLUMNS} FROM parts WHERE kind = 'kitten_merge' ORDER BY seq"))?;
         let rows = st.query_map([], part_of)?;

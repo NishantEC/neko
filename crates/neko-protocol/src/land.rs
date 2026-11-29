@@ -1,4 +1,4 @@
-//! Landing (docs/knowledge/workspaces.md, "Landing"; docs/knowledge/subagents.md, "Merging"; protocol 30): the kittens' merge card and
+//! Landing (docs/knowledge/workspaces.md, "Landing"; docs/knowledge/subagents.md, "Merging"; protocol 29): the kittens' merge card and
 //! the Land row. Neko, not the model, runs the git commands; this is what screens read and ask.
 
 use serde::{Deserialize, Serialize};

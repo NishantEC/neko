@@ -26,7 +26,7 @@ pub enum UndoState {
     Undone,
     /// Undone, and a newer run started from there: it can no longer be redone.
     Dropped,
-    /// Its commits were reverted by new commits on a branch that is not Neko's own (version 30): nothing more to undo.
+    /// Its commits were reverted by new commits on a branch that is not Neko's own (version 29): nothing more to undo.
     Reverted,
     /// Its checkpoints were removed (cleared, pruned, or tidied away with its worktree).
     Removed,
@@ -45,7 +45,7 @@ pub struct RunUndo {
     /// The run made commits on the task's branch: it is not undone (revert the commit instead), but its diff stays readable.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub committed: bool,
-    /// How many commits it made on the task's branch (version 30; 0 for a run recorded before, whose commits were not counted).
+    /// How many commits it made on the task's branch (version 29; 0 for a run recorded before, whose commits were not counted).
     #[serde(default, skip_serializing_if = "is_zero")]
     pub commits: u32,
 }
@@ -158,7 +158,7 @@ pub struct Overview {
     /// What is uncommitted in the folder now; `None` when the folder is not in a git repository or is gone.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub uncommitted: Option<Changes>,
-    /// The Land row (version 30): the thread's own branch against the one it began from, when it is ahead.
+    /// The Land row (version 29): the thread's own branch against the one it began from, when it is ahead.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub land: Option<crate::Land>,
 }
@@ -192,7 +192,7 @@ pub struct UndoStorage {
 pub enum Action {
     Undo,
     Redo,
-    /// A run that committed on a branch that is not Neko's own: new commits that revert its commits (version 30).
+    /// A run that committed on a branch that is not Neko's own: new commits that revert its commits (version 29).
     Revert,
 }
 

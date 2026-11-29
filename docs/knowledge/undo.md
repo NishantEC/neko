@@ -1,7 +1,7 @@
 # Undo: checkpoints, review, undo and redo (2026-11-26; the right pane 2026-11-27)
 
 A run's change line has Review and Undo (or Redo), and the right pane's Overview and Changes tab have Undo and Redo too. Review shows what that run changed as a diff in the Changes tab. Undo puts the files back as they were
-before the run; Redo puts its changes back. Nothing is ever merged, pushed or lost; a run that committed is undone by moving the thread's own `neko/*` branch back (after a question), see "A run that committed". Protocol 7, store 5 (committed runs: protocol 30, store 22 on this branch).
+before the run; Redo puts its changes back. Nothing is ever merged, pushed or lost; a run that committed is undone by moving the thread's own `neko/*` branch back (after a question), see "A run that committed". Protocol 7, store 5 (committed runs: protocol 29, store 22 on this branch).
 
 ## How other tools do it, and where Neko differs
 
@@ -122,7 +122,7 @@ staged), so `git status` there shows the difference.
 
 ## A run that committed
 
-A run that made commits is no longer refused (protocol 30; before it said "revert the commit instead"). `RunUndo.commits` counts them
+A run that made commits is no longer refused (protocol 29; before it said "revert the commit instead"). `RunUndo.commits` counts them
 (`git rev-list --count <start HEAD>..<end HEAD>`, store column `undo_commits`; a run recorded before has 0, and the question says
 "commits"). What is offered depends on the branch the run committed on (`Run.branch`, `neko_protocol::undo::own_branch`):
 

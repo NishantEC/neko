@@ -110,7 +110,17 @@ pub fn land_row(s: &App, t: &Theme, root: &TaskId, prefix: &str) -> Option<El> {
     let blocked = !land.conflicts.is_empty() || land.why.is_some();
     let words = land.words();
     let mut col_ = col().key(format!("{prefix}-land")).role("group").label(format!("Land {}", words)).w_full().gap(t.space.at(1.5));
-    col_ = col_.child(text(words).key(format!("{prefix}-land-words")).font(mono(t, t.ty.sm)).color(t.ink()).truncate_middle().min_w(0.0).a11y_hidden());
+    // Only the branch is monospace; how far ahead is in the UI face and the second ink, as the Folder and Branch rows are.
+    let n = if land.ahead == 1 { "1 commit".to_owned() } else { format!("{} commits", land.ahead) };
+    col_ = col_.child(
+        row()
+            .key(format!("{prefix}-land-words"))
+            .w_full()
+            .gap(t.space.at(1.5))
+            .center_y()
+            .child(text(land.branch.clone()).font(mono(t, t.ty.sm)).color(t.ink()).truncate_middle().min_w(0.0).shrink().a11y_hidden())
+            .child(text(format!("\u{b7} {n} ahead of {}", land.base)).font(t.ty.sm).color(t.ink_muted()).a11y_hidden()),
+    );
     if let Some(c) = land.conflict_words() {
         let files = land.conflicts.join(", ");
         col_ = col_.child(text(format!("{c}: {files}. Nothing can land until they are settled.")).key(format!("{prefix}-land-conflicts")).role("note").font(t.ty.sm).color(t.c.danger.fg).wrap().min_w(0.0));

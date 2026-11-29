@@ -416,7 +416,7 @@ const MIGRATIONS: &[Migration] = &[
         at_ms INTEGER NOT NULL
     );
     CREATE INDEX cattain_file_history_by_file ON cattain_file_history(cat_id, name, seq);"),
-    // 22 on this branch (roast fix batch 8; numbered 23 at the merge, after batch 6's): how many commits a run made on its branch
+    // 22 on this branch (roast fix batch 8; batch 6's migration is 23): how many commits a run made on its branch
     // (`undo_commits`; NULL for a run recorded before, whose commits were not counted).
     Migration::Sql("ALTER TABLE runs ADD COLUMN undo_commits INTEGER;"),
 ];

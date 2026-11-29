@@ -78,12 +78,12 @@ pub use waits::{EventKind, Wait, WaitKind};
 /// `proposal` in Needs you, applied or discarded with `apply_cattain_proposal` and `discard_cattain_proposal`).
 /// 28: every send has a fate (`follow_up` replies `sent`: started, with the run's id, queued or steered); a steer the agent did not
 /// read before its run ended comes back as `unread`; a thread made by an agent may open on its brief (`brief` part, `start_brief`).
-/// 30 (roast fix batch 8; 29 is batch 6's): a run that committed on the thread's own `neko/*` branch can be undone (`undo_run` with
+/// 29 (roast fix batch 8; batch 6 takes 30): a run that committed on the thread's own `neko/*` branch can be undone (`undo_run` with
 /// `confirmed`: the branch moves back to the run's start, `redo_run` moves it forward again) and on any other branch reverted
 /// (`revert_run`, new commits); `RunUndo.commits`, `Offer.commits` and `Offer.branch`, `Action::Revert`, `UndoState::Reverted`; a
 /// kitten's copy is merged by Neko (`merge_kittens`, the part `kitten_merge`, the need `merge_conflict`); a thread's branch lands in its
 /// base (`get_land`, `land` with `merge` or `squash`, reply `land`).
-pub const PROTOCOL_VERSION: u32 = 30;
+pub const PROTOCOL_VERSION: u32 = 29;
 
 /// The WebSocket path, versioned with the contract.
 pub const WS_PATH: &str = "/v1/ws";
@@ -633,7 +633,7 @@ pub enum PartBody {
     /// The agent wrote to one of its kittens with `message_subagent` (version 20): the quiet note in its own conversation. `answer`: the
     /// kitten was waiting on a question, so these words are the answer.
     ToSubagent { number: String, text: String, answer: bool },
-    /// Own-copy kittens committed (version 30): the card "Kitten 1 and 2 committed on 2 branches · Merge into this thread · Review".
+    /// Own-copy kittens committed (version 29): the card "Kitten 1 and 2 committed on 2 branches · Merge into this thread · Review".
     /// Neko merges them (`merge_kittens`); the model does not.
     KittenMerge { kittens: Vec<MergeKitten>, state: MergeState },
     /// The agent made a Cattain with Neko's `make_cattain` (version 22): the quiet note in the thread that asked, "Made a Cattain: yuzu
@@ -729,7 +729,7 @@ pub enum Need {
     /// A Cattain wrote its RULES.md or CREW.md (version 27): the change waits as a proposal until the person applies or discards it.
     /// The item's `task` is the Cattain's own thread, `title` its name.
     Proposal { proposal: cats::Proposal },
-    /// Neko tried to merge a kitten's branch into the thread's and it conflicts (version 30): the kitten, its branch and the files.
+    /// Neko tried to merge a kitten's branch into the thread's and it conflicts (version 29): the kitten, its branch and the files.
     /// The thread's branch was left as it was. Item id `merge:<part id>`.
     MergeConflict { part: PartId, kitten: String, branch: String, files: Vec<String> },
 }
@@ -1275,7 +1275,7 @@ pub enum Request {
         run: RunId,
         #[serde(default, skip_serializing_if = "std::ops::Not::not")]
         anyway: bool,
-        /// The person answered "Undo this run's 2 commits?" (version 30): a run that committed is undone only with this.
+        /// The person answered "Undo this run's 2 commits?" (version 29): a run that committed is undone only with this.
         #[serde(default, skip_serializing_if = "std::ops::Not::not")]
         confirmed: bool,
     },
@@ -1286,7 +1286,7 @@ pub enum Request {
         #[serde(default, skip_serializing_if = "std::ops::Not::not")]
         anyway: bool,
     },
-    /// Version 30: new commits that revert the commits of a run that committed on a branch that is not Neko's own. Refused unless
+    /// Version 29: new commits that revert the commits of a run that committed on a branch that is not Neko's own. Refused unless
     /// `confirmed` ("Revert this run's 2 commits on main?" was answered yes) and the run is the one [`undo::offers`] offers Revert for.
     /// The folder must have no uncommitted changes and the branch no newer commits.
     RevertRun {
@@ -1295,7 +1295,7 @@ pub enum Request {
         #[serde(default, skip_serializing_if = "std::ops::Not::not")]
         confirmed: bool,
     },
-    /// A press on a thread's merge card (version 30): Neko merges the kittens' branches into the thread's own branch (`git merge
+    /// A press on a thread's merge card (version 29): Neko merges the kittens' branches into the thread's own branch (`git merge
     /// --no-ff`, all or nothing, never forced), moves it back (`undo`), or closes the card (`leave`). Refused with words while the
     /// thread works, when its folder has uncommitted changes, or when the thread does not work in a branch of its own.
     MergeKittens { task: TaskId, part: PartId, action: MergeAction },

@@ -83,7 +83,7 @@ pub fn derive(store: &Store) -> Result<Vec<NeedsItem>, StoreError> {
             _ => {}
         }
     }
-    // Neko tried to merge a kitten's branch into the thread's and it conflicts: the thread's branch was left as it was (protocol 30).
+    // Neko tried to merge a kitten's branch into the thread's and it conflicts: the thread's branch was left as it was (protocol 29).
     for part in store.merge_cards()? {
         let PartBody::KittenMerge { kittens, state: neko_protocol::MergeState::Conflict { number, files } } = &part.body else { continue };
         let Some(t) = tasks.get(&part.task).filter(|t| !t.archived) else { continue };
