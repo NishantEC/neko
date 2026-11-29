@@ -1,0 +1,15 @@
+{
+  "name": "real-email",
+  "title": "A real Gmail account with an app password: Check, a search, a read, and a send that waits for Send",
+  "about": "A manual check for the owner. Written, not run, and not part of any scripted run (its cli is manual): it needs a real mailbox and an app password. 1. Make an app password (Google Account, Security, 2-Step Verification, App passwords) and turn IMAP on in Gmail. 2. In Settings > Plugins switch Email on, type the address (Gmail's servers are already there), paste the app password and press Check: it should say both logins work. 3. Tick one cat. In that cat's thread ask it to find the newest message from a sender and summarise it: the mail is read and nothing is marked read in Gmail. 4. Ask it to reply to the owner's own second address: a draft card shows To, Cc, Subject and Text, nothing is sent; edit the text, press Send, and check the second address received the edited words and that the Sent folder in Gmail has the message. Press Skip on another and check nothing arrived. 5. Remove Email: the app password is gone from Keychain Access (service dev.neko.plugins, account email/app_password). Proves what the fake cannot: Gmail's real login, TLS and the real CLI's updatedInput for a held tool.",
+  "cli": [
+    "manual"
+  ],
+  "size": [
+    1300,
+    860
+  ],
+  "window": false,
+  "setup": {},
+  "steps": []
+}

@@ -96,6 +96,7 @@ Claude Code (2026-11-28: `real-crew`, `real-make-cattain` twice, `real-kittens-o
 | `real-permissions` | in Ask, a hook script in `.claude/hooks/` asks in the destructive form with no Always and is denied; a kitten's `env` holds no `NEKO_MCP_SECRET` | roast batch 2: protected paths, the MCP secret |
 | `real-model-chip` | Haiku chosen on the Model chip; the second run reports haiku. Written, not yet run (the spend needs the owner's OK) | S15a: the chip reaches the real CLI |
 | `real-plan-mode` | ExitPlanMode reaches the person as a request, counted in Needs you, nothing written before it is allowed | roast batch 2: ExitPlanMode is not internal |
+| `real-email` | a real Gmail account with an app password: Check, a read, a send that waits for Send, Remove. Written for the owner (`cli: manual`), not run | Lane B2: Email |
 | `real-browser` | the installed Chrome started on a profile of its own and driven over CDP by a real agent; the tab shows the real page. Written, not yet run (real Chrome, real model calls) | Lane D: the browser plugin |
 | `real-resume-missing` | the CLI's record of the conversation removed (this run's session file only); the follow-up is answered in a fresh session | roast batch 3: a lost session starts fresh |
 
@@ -182,6 +183,16 @@ recorded config had the server with the secret in `env`, that Claude Code was gi
 `plugins-changed` adds a plugin folder and approves it, runs a task that gets the server, then edits the folder's `neko-plugin.json` by hand
 (`run` step): Needs you asks again showing the change, the next task does not get the server (its tool fails at once and nothing asks),
 approving the new manifest brings it back and the third task's server has the changed argument.
+
+## The Email scenarios
+
+All four start the daemon (a debug build) with `NEKO_EMAIL_FAKE=1`: a fake IMAP and SMTP server in the daemon stands in for every mail
+server (`email.md`), the log is `data/email-fake.log` and each delivered message is `data/email-fake-sent/NNN.eml`. `email-off-by-default`:
+Email is Off, nothing connected, no password; the switch shows Gmail's servers and asks for an address. `email-check-login`: a wrong
+password says the login was not accepted, the right one says both logins work, and the password is in the secrets file and no other
+file. `email-search-read`: mochi is ticked in the card, her thread searches and reads (the attachment is listed) and the fake saw no
+write attempt. `email-send-is-a-draft`: a send waits as a card with To, Cc, Subject and Text, Send after an edit delivers exactly the
+edited words, Skip delivers nothing and the ledger has one line. `real-email` is written for the owner and not run.
 
 ## The browser scenarios
 

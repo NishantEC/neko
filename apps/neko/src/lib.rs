@@ -48,6 +48,8 @@ pub mod status_mark;
 pub mod subagents;
 pub mod subagents_view;
 pub mod task_view;
+pub mod email;
+pub mod email_view;
 pub mod telegram;
 pub mod telegram_view;
 pub mod threads;

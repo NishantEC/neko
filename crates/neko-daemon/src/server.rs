@@ -551,6 +551,14 @@ fn session(stream: TcpStream, id: u64, shared: &Arc<Shared>) {
             crate::browser::spawn(shared, id, reply_id, request);
             return Flow::Continue;
         }
+        // Email's requests wait on the Keychain and on mail servers: answered on a thread of their own too.
+        if said_hello
+            && let Ok(ClientMessage { id: reply_id, request }) = serde_json::from_str::<ClientMessage>(&text)
+            && crate::email::is_slow(&request)
+        {
+            crate::email::spawn_request(shared, id, reply_id, request);
+            return Flow::Continue;
+        }
         // A channel's requests wait on the Keychain and on Telegram: answered on a thread of their own.
         if said_hello
             && let Ok(ClientMessage { id: reply_id, request }) = serde_json::from_str::<ClientMessage>(&text)
@@ -944,6 +952,7 @@ fn answer(text: &str, conn: u64, said_hello: &mut bool, shared: &Arc<Shared>) ->
         Request::SetChoices { task, model, effort, access } => crate::choices::set(shared, &task, model, effort, access),
         Request::StopWaiting { task, wait } => crate::waits::stop_request(shared, &task, &wait),
         r @ (Request::GetChannel { .. } | Request::SetChannelOn { .. } | Request::SetChannelToken { .. } | Request::NewPairingCode { .. } | Request::UnpairChannel { .. } | Request::RemoveChannel { .. }) => crate::channels::handle(shared, r),
+        r @ (Request::GetEmail | Request::SetEmailOn { .. } | Request::SaveEmail { .. } | Request::CheckEmail | Request::SetEmailCats { .. } | Request::RemoveEmail) => crate::email::handle(shared, r),
         Request::GetBrowser => crate::browser::get(shared),
         Request::SetBrowserOn { on } => crate::browser::set_on(shared, on),
         Request::RemoveBrowser => crate::browser::remove(shared),

@@ -1,0 +1,11 @@
+[package]
+name = "neko-plugin-email"
+description = "Neko's bundled Email plugin: IMAP and SMTP over TLS (Gmail with an app password, or any host), and a fake mail server for tests and the QA rig."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+serde_json.workspace = true
+native-tls = "0.2"

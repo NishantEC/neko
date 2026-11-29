@@ -96,7 +96,7 @@ pub fn fields(input: &Value) -> Vec<Field> {
     match input {
         // Who it goes to first, then the words, then the rest (a JSON object keeps its keys in alphabetical order).
         Value::Object(m) => {
-            const FIRST: [&str; 9] = ["to", "recipient", "channel", "chat_id", "reply_to", "subject", "text", "body", "message"];
+            const FIRST: [&str; 10] = ["to", "cc", "recipient", "channel", "chat_id", "reply_to", "subject", "text", "body", "message"];
             let rank = |k: &str| FIRST.iter().position(|f| *f == k).unwrap_or(FIRST.len());
             let mut all: Vec<Field> = m.iter().map(|(k, v)| one(k, v)).collect();
             all.sort_by_key(|f| rank(&f.key));

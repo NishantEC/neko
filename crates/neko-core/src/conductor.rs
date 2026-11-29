@@ -220,6 +220,12 @@ impl RunBook {
         &self.outbox
     }
 
+    /// Whether the person pressed Send for the tool call `tool_use` (or, for any other call, that it was let go ahead). A held tool
+    /// gets into this set only through `answer_draft`, so a tool that sends can check here that it is running for the person.
+    pub fn was_sent_by_person(&self, tool_use: &str) -> bool {
+        self.approved.contains(tool_use)
+    }
+
     /// Whether Neko started this run by itself.
     pub fn auto(&self) -> bool {
         self.auto

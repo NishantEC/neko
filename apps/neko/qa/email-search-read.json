@@ -1,0 +1,271 @@
+{
+  "name": "email-search-read",
+  "title": "A ticked cat searches and reads the mailbox, which is left as it was",
+  "about": "Email is set up against the fake server and mochi is ticked. mochi's thread asks for a search by sender, reads the invoice and lists the attachment without downloading it. The fake server saw only EXAMINE and BODY.PEEK: no write attempt. A cat that is not ticked is offered no email tool.",
+  "cli": [
+    "fake"
+  ],
+  "size": [
+    1300,
+    1500
+  ],
+  "window": false,
+  "setup": {
+    "daemon_env": {
+      "NEKO_EMAIL_FAKE": "1",
+      "NEKO_SECRETS_FILE": "$work/secrets-test.json",
+      "NEKO_FAKE_RECORD": "$work/fake-record.jsonl"
+    }
+  },
+  "steps": [
+    {
+      "do": "key",
+      "key": "cmd+,"
+    },
+    {
+      "do": "wait",
+      "until": {
+        "see": {
+          "key": "settings-page-plugins"
+        }
+      },
+      "within": 20,
+      "expect": "Settings opens"
+    },
+    {
+      "do": "click",
+      "on": {
+        "key": "settings-page-plugins"
+      }
+    },
+    {
+      "do": "wait",
+      "until": {
+        "see": {
+          "key": "email-switch"
+        }
+      },
+      "within": 20,
+      "expect": "The Email card is there"
+    },
+    {
+      "do": "click",
+      "on": {
+        "key": "email-switch"
+      }
+    },
+    {
+      "do": "wait",
+      "until": {
+        "see": {
+          "key": "email-address-input"
+        }
+      },
+      "within": 10,
+      "expect": "On: the address box shows"
+    },
+    {
+      "do": "click",
+      "on": {
+        "key": "email-address-input"
+      }
+    },
+    {
+      "do": "type",
+      "text": "asha@example.com"
+    },
+    {
+      "do": "click",
+      "on": {
+        "key": "email-imap-input"
+      }
+    },
+    {
+      "do": "key",
+      "key": "cmd+a"
+    },
+    {
+      "do": "type",
+      "text": "imap.example.com"
+    },
+    {
+      "do": "click",
+      "on": {
+        "key": "email-smtp-input"
+      }
+    },
+    {
+      "do": "key",
+      "key": "cmd+a"
+    },
+    {
+      "do": "type",
+      "text": "smtp.example.com"
+    },
+    {
+      "do": "click",
+      "on": {
+        "key": "email-password-input"
+      }
+    },
+    {
+      "do": "type",
+      "text": "fake-app-password"
+    },
+    {
+      "do": "click",
+      "on": {
+        "key": "email-check"
+      }
+    },
+    {
+      "do": "wait",
+      "until": {
+        "see": {
+          "key": "email-check-result",
+          "matches": "Both logins work"
+        }
+      },
+      "within": 20,
+      "expect": "Checked"
+    },
+    {
+      "do": "wait",
+      "until": {
+        "see": {
+          "key": "email-cat-cat_mochi"
+        }
+      },
+      "within": 10,
+      "expect": "The cats are listed"
+    },
+    {
+      "do": "assert",
+      "that": {
+        "see": {
+          "key": "email-cats-help",
+          "text_i": "None yet"
+        }
+      },
+      "expect": "No cat is ticked at first"
+    },
+    {
+      "do": "click",
+      "on": {
+        "key": "email-cat-cat_mochi"
+      }
+    },
+    {
+      "do": "wait",
+      "until": {
+        "see": {
+          "key": "email-cats-help",
+          "text_i": "A ticked cat"
+        }
+      },
+      "within": 10,
+      "expect": "mochi is ticked"
+    },
+    {
+      "do": "snap",
+      "name": "ticked",
+      "expect": "mochi ticked"
+    },
+    {
+      "do": "key",
+      "key": "cmd+,"
+    },
+    {
+      "do": "click",
+      "on": {
+        "name": "Cats",
+        "in": {
+          "key": "settings-page"
+        }
+      }
+    },
+    {
+      "do": "click",
+      "on": {
+        "key": "settings-cat-cat_mochi-open"
+      }
+    },
+    {
+      "do": "wait",
+      "until": {
+        "see": {
+          "key": "band-title",
+          "text": "mochi"
+        }
+      },
+      "within": 10,
+      "expect": "mochi's own thread opens"
+    },
+    {
+      "do": "click",
+      "on": {
+        "key": "reply-input"
+      }
+    },
+    {
+      "do": "type",
+      "text": "Find the invoice [fake:mcp] mcp neko email_search {\"from\":\"lee\"} ; mcp neko email_read {\"uid\":102}"
+    },
+    {
+      "do": "key",
+      "key": "return"
+    },
+    {
+      "do": "wait",
+      "until": {
+        "see": {
+          "text_i": "Done with my calls",
+          "in": {
+            "key": "turn-*"
+          }
+        }
+      },
+      "within": 40,
+      "expect": "The run read the mail"
+    },
+    {
+      "do": "sleep",
+      "secs": 1
+    },
+    {
+      "do": "assert",
+      "that": {
+        "sh": {
+          "run": "grep -c 'Invoice 1042' fake-record.jsonl || true",
+          "matches": "^[1-9]"
+        }
+      },
+      "expect": "The search listed the invoice"
+    },
+    {
+      "do": "assert",
+      "that": {
+        "sh": {
+          "run": "grep -c 'invoice-1042.pdf' fake-record.jsonl || true",
+          "matches": "^[1-9]"
+        }
+      },
+      "expect": "The read listed the attachment by name"
+    },
+    {
+      "do": "assert",
+      "that": {
+        "sh": {
+          "run": "grep -c 'WRITE-ATTEMPT' data/email-fake.log || true",
+          "is": "0"
+        }
+      },
+      "expect": "Reading changed nothing in the mailbox"
+    },
+    {
+      "do": "snap",
+      "name": "read",
+      "expect": "The thread after the cat read the mail"
+    }
+  ]
+}

@@ -466,7 +466,7 @@ fn cats_round_trip() {
     assert!(json.ends_with(r#""cat":"cat_miso","rules_hash":"cbf29ce484222325"}"#), "{json}");
     pinned(PartBody::RulesChanged { cat: c(), name: "miso".into(), file: None }, r#"{"kind":"rules_changed","cat":"cat_miso","name":"miso"}"#);
     pinned(PartBody::RulesChanged { cat: c(), name: "miso".into(), file: Some("CREW.md".into()) }, r#"{"kind":"rules_changed","cat":"cat_miso","name":"miso","file":"CREW.md"}"#);
-    assert_eq!(PROTOCOL_VERSION, 35);
+    assert_eq!(PROTOCOL_VERSION, 37);
     // A Cattain's own thread says so; any other thread writes nothing.
     let mut own = task();
     own.cattain = true;
@@ -630,7 +630,7 @@ fn a_cattain_made_by_asking_round_trips() {
     assert!(!old.cattains_by_hand, "agents may make Cattains unless the person said otherwise");
     let pool = neko_protocol::cats::NAME_POOL;
     assert!(pool.len() > neko_protocol::cats::MAX_ACTIVE && !pool.iter().any(|n| neko_protocol::cats::STARTERS.iter().any(|s| s.1 == *n)));
-    assert_eq!(PROTOCOL_VERSION, 35);
+    assert_eq!(PROTOCOL_VERSION, 37);
 }
 
 #[test]
@@ -650,7 +650,7 @@ fn a_crew_round_trips() {
         PartBody::CrewWake { thread: TaskId("task_2".into()), title: "Fix login".into(), status: "asked".into(), summary: "Which?".into(), files: vec![], question: Some("Which?".into()) },
         r#"{"kind":"crew_wake","thread":"task_2","title":"Fix login","status":"asked","summary":"Which?","question":"Which?"}"#,
     );
-    assert_eq!(PROTOCOL_VERSION, 35);
+    assert_eq!(PROTOCOL_VERSION, 37);
 }
 
 #[test]
@@ -675,7 +675,7 @@ fn timers_and_watches_round_trip() {
         r#"{"kind":"event_wake","event":"round","note":"Docs check","detail":"Check the links","from":"round_1"}"#,
     );
     pinned(PartBody::EventWake { event: EventKind::WatchEnded, note: String::new(), detail: String::new(), at_ms: None, from: String::new() }, r#"{"kind":"event_wake","event":"watch_ended"}"#);
-    assert_eq!(PROTOCOL_VERSION, 35);
+    assert_eq!(PROTOCOL_VERSION, 37);
 }
 
 #[test]
@@ -707,7 +707,7 @@ fn the_permission_gate_round_trips() {
     assert_eq!(away_mode(PermissionMode::Full, None, PermissionMode::Full), PermissionMode::Full, "Full access in Settings covers runs while the person is away");
     assert_eq!(away_mode(PermissionMode::Follow, Some(PermissionMode::Follow), PermissionMode::Follow), PermissionMode::Follow);
     assert_eq!(away_mode(PermissionMode::Follow, Some(PermissionMode::Full), PermissionMode::Follow), PermissionMode::Follow, "never wider than the thread's own");
-    assert_eq!(PROTOCOL_VERSION, 35);
+    assert_eq!(PROTOCOL_VERSION, 37);
 }
 
 #[test]
@@ -719,12 +719,12 @@ fn a_sends_fate_an_unread_steer_and_a_brief_round_trip() {
     pinned(QueuedKind::Unread, r#""unread""#);
     pinned(PartBody::Brief { from: TaskId("task_1".into()), thread: "Plan the release".into(), text: "Own the iOS release.".into() }, r#"{"kind":"brief","from":"task_1","thread":"Plan the release","text":"Own the iOS release."}"#);
     pinned(ClientMessage { id: 2, request: Request::StartBrief { task: TaskId("task_3".into()) } }, r#"{"id":2,"type":"start_brief","task":"task_3"}"#);
-    assert_eq!(PROTOCOL_VERSION, 35);
+    assert_eq!(PROTOCOL_VERSION, 37);
 }
 
 #[test]
 fn the_outbox_round_trips() {
-    assert_eq!(PROTOCOL_VERSION, 35);
+    assert_eq!(PROTOCOL_VERSION, 37);
     pinned(ClientMessage { id: 3, request: Request::AnswerDraft { permission: PermissionId("perm_1".into()), send: true, input: Some(serde_json::json!({"text": "Hi"})) } }, r#"{"id":3,"type":"answer_draft","permission":"perm_1","send":true,"input":{"text":"Hi"}}"#);
     pinned(ClientMessage { id: 4, request: Request::AnswerDraft { permission: PermissionId("perm_1".into()), send: false, input: None } }, r#"{"id":4,"type":"answer_draft","permission":"perm_1","send":false}"#);
     pinned(ClientMessage { id: 5, request: Request::ListLedger { limit: None } }, r#"{"id":5,"type":"list_ledger"}"#);

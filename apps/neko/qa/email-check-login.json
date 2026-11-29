@@ -1,0 +1,200 @@
+{
+  "name": "email-check-login",
+  "title": "Check says plainly what failed, then that both logins work, and the password only reaches the Keychain",
+  "about": "With the fake mail server standing in for every host: the address and a wrong app password are typed and Check is pressed. The card says the host did not accept the login and names an app password; the right password is typed and Check says both logins work. The password is in the secrets file (the Keychain's stand-in) and in no file of the data folder.",
+  "cli": [
+    "fake"
+  ],
+  "size": [
+    1300,
+    1500
+  ],
+  "window": false,
+  "setup": {
+    "daemon_env": {
+      "NEKO_EMAIL_FAKE": "1",
+      "NEKO_SECRETS_FILE": "$work/secrets-test.json",
+      "NEKO_FAKE_RECORD": "$work/fake-record.jsonl"
+    }
+  },
+  "steps": [
+    {
+      "do": "key",
+      "key": "cmd+,"
+    },
+    {
+      "do": "wait",
+      "until": {
+        "see": {
+          "key": "settings-page-plugins"
+        }
+      },
+      "within": 20,
+      "expect": "Settings opens"
+    },
+    {
+      "do": "click",
+      "on": {
+        "key": "settings-page-plugins"
+      }
+    },
+    {
+      "do": "wait",
+      "until": {
+        "see": {
+          "key": "email-switch"
+        }
+      },
+      "within": 20,
+      "expect": "The Email card is there"
+    },
+    {
+      "do": "click",
+      "on": {
+        "key": "email-switch"
+      }
+    },
+    {
+      "do": "wait",
+      "until": {
+        "see": {
+          "key": "email-address-input"
+        }
+      },
+      "within": 10,
+      "expect": "On: the address box shows"
+    },
+    {
+      "do": "click",
+      "on": {
+        "key": "email-address-input"
+      }
+    },
+    {
+      "do": "type",
+      "text": "asha@example.com"
+    },
+    {
+      "do": "click",
+      "on": {
+        "key": "email-imap-input"
+      }
+    },
+    {
+      "do": "key",
+      "key": "cmd+a"
+    },
+    {
+      "do": "type",
+      "text": "imap.example.com"
+    },
+    {
+      "do": "click",
+      "on": {
+        "key": "email-smtp-input"
+      }
+    },
+    {
+      "do": "key",
+      "key": "cmd+a"
+    },
+    {
+      "do": "type",
+      "text": "smtp.example.com"
+    },
+    {
+      "do": "click",
+      "on": {
+        "key": "email-password-input"
+      }
+    },
+    {
+      "do": "type",
+      "text": "not-the-password"
+    },
+    {
+      "do": "click",
+      "on": {
+        "key": "email-check"
+      }
+    },
+    {
+      "do": "wait",
+      "until": {
+        "see": {
+          "key": "email-check-result",
+          "matches": "did not accept the login"
+        }
+      },
+      "within": 20,
+      "expect": "A wrong password: the card says the login was not accepted"
+    },
+    {
+      "do": "snap",
+      "name": "failed",
+      "expect": "The check failed, in words"
+    },
+    {
+      "do": "click",
+      "on": {
+        "key": "email-password-input"
+      }
+    },
+    {
+      "do": "type",
+      "text": "fake-app-password"
+    },
+    {
+      "do": "click",
+      "on": {
+        "key": "email-check"
+      }
+    },
+    {
+      "do": "wait",
+      "until": {
+        "see": {
+          "key": "email-check-result",
+          "matches": "Both logins work"
+        }
+      },
+      "within": 20,
+      "expect": "The right password: both logins work"
+    },
+    {
+      "do": "snap",
+      "name": "works",
+      "expect": "Both logins work"
+    },
+    {
+      "do": "assert",
+      "that": {
+        "sh": {
+          "run": "grep -c 'email/app_password' secrets-test.json || true",
+          "is": "1"
+        }
+      },
+      "expect": "The password is in the secrets file, under the plugin account"
+    },
+    {
+      "do": "assert",
+      "that": {
+        "sh": {
+          "run": "grep -rl 'fake-app-password' data | wc -l | tr -d ' '",
+          "is": "0"
+        }
+      },
+      "expect": "The password is in no file of the data folder"
+    },
+    {
+      "do": "assert",
+      "that": {
+        "sh": {
+          "run": "grep -c 'fake-app-password' data/email-fake.log || true",
+          "is": "0"
+        }
+      },
+      "expect": "The fake never logged a password"
+    }
+  ]
+}

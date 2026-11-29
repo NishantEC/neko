@@ -34,7 +34,7 @@ fn info() -> Option<Value> {
 
 /// One request to the daemon, and its JSON answer. A browser tool may wait for a page: it gets longer.
 fn call(body: &Value) -> Result<Value, String> {
-    let browser = body["tool"].as_str().is_some_and(neko_plugin_browser::tools::is_browser);
+    let browser = body["tool"].as_str().is_some_and(|t| neko_plugin_browser::tools::is_browser(t) || neko_plugin_email::tools::is_email(t));
     let (Some(port), Some(secret)) = (std::env::var(MCP_PORT_ENV).ok().and_then(|p| p.parse::<u16>().ok()), std::env::var(MCP_SECRET_ENV).ok().filter(|s| !s.is_empty())) else {
         return Err("Neko's tools ran outside a Neko run, so they cannot reach Neko.".into());
     };
@@ -90,6 +90,10 @@ pub fn handle(msg: &Value, ask: &dyn Fn(&Value) -> Result<Value, String>, offer:
             // The browser plugin's tools, while it is on (docs/knowledge/browser.md).
             if ask(&json!({"op": "browser_tools"})).is_ok_and(|v| v["on"].as_bool() == Some(true)) {
                 tools.extend(neko_plugin_browser::tools::tools());
+            }
+            // The Email plugin's tools, while it is on and this run's cat may use it (docs/knowledge/email.md).
+            if ask(&json!({"op": "email_tools"})).is_ok_and(|v| v["on"].as_bool() == Some(true)) {
+                tools.extend(neko_plugin_email::tools::tools());
             }
             reply(id, json!({"tools": tools}))
         }

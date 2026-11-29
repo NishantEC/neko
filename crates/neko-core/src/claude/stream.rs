@@ -568,6 +568,10 @@ pub fn action(tool: &str, input: &Value, workdir: &str) -> Action {
         // (the daemon refuses a click that leaves it and never types into a password field), so they go ahead.
         "mcp__neko__browser_open" => Action::Browse { url: field(input, &["url"]).unwrap_or("").to_owned() },
         "mcp__neko__browser_read" | "mcp__neko__browser_click" | "mcp__neko__browser_type" | "mcp__neko__browser_screenshot" => Action::Internal { tool: tool.to_owned() },
+        // The Email plugin's reading tools (docs/knowledge/email.md; the names are `neko_plugin_email::tools::NAMES`, held to this list by a
+        // daemon test): the person ticked this cat for Email, and they read and write nothing in the mailbox, so they go ahead. `email_send`
+        // is not here: it is an `Action::Mcp` that the Outbox holds in every mode.
+        "mcp__neko__email_search" | "mcp__neko__email_read" | "mcp__neko__email_draft_reply" => Action::Internal { tool: tool.to_owned() },
         // Neko's own named tools (docs/knowledge/subagents.md) record work in Neko's state and start runs that ask like any other, so they
         // go ahead in every mode. Only these names: any other `mcp__neko__…` (a server of the person's that is also called neko) asks.
         t if t.strip_prefix("mcp__neko__").is_some_and(|n| crate::subagents::TOOL_NAMES.contains(&n)) => Action::Internal { tool: t.to_owned() },

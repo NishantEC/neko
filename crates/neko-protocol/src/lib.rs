@@ -18,6 +18,7 @@ pub mod briefing;
 pub mod browser;
 pub mod cats;
 pub mod channel;
+pub mod email;
 pub mod land;
 pub mod outbox;
 pub mod plugins;
@@ -34,6 +35,7 @@ pub use briefing::{Briefing, BriefingCounts, BriefingSettings};
 pub use browser::{BrowserInfo, BrowserShot, BrowserState};
 pub use cats::{Cat, CattainFile};
 pub use channel::{ChannelInfo, ChannelState};
+pub use email::{EmailCheck, EmailInfo};
 pub use land::{Land, LandHow, MergeAction, MergeKitten, MergeState};
 pub use plugins::{Access, AccessMode, Approval, Check, FieldKind, FieldValue, Manifest, Plugin, PluginAsk, PluginKind, PluginState, SettingField};
 pub use rounds::{Round, RoundRun, RoundStatus, TaskRound};
@@ -109,7 +111,10 @@ pub use waits::{EventKind, Wait, WaitKind};
 /// 35 (Lane C, channels; Lane B's Outbox takes 34): `get_channel`, `set_channel_on`, `set_channel_token`, `new_pairing_code`,
 /// `unpair_channel`, `remove_channel` (reply `channel`) and the push `channel_changed`: Telegram as a bundled plugin that is off until
 /// the person turns it on, gives a bot token and pairs one chat.
-pub const PROTOCOL_VERSION: u32 = 35;
+/// 37 (Lane B2, Email, docs/knowledge/email.md; Lane A2 takes 36): `get_email`, `set_email_on`, `save_email`, `check_email`,
+/// `set_email_cats`, `remove_email` (reply `email`) and the push `email_changed`: Email as a bundled plugin that is off until the
+/// person turns it on, gives an address, two hosts and an app password (kept in the Keychain), and says which cats may use it.
+pub const PROTOCOL_VERSION: u32 = 37;
 
 /// The WebSocket path, versioned with the contract.
 pub const WS_PATH: &str = "/v1/ws";
@@ -1426,6 +1431,20 @@ pub enum Request {
     UnpairChannel { channel: String },
     /// Remove a channel (version 35): off, unpaired, its token out of the Keychain, its messages and settings forgotten. Replies `channel`.
     RemoveChannel { channel: String },
+    /// The Email plugin: is it on, whose address, which hosts, whether a password is kept, which cats may use it (version 37).
+    /// Replies `email`.
+    GetEmail,
+    /// Turn Email on or off (version 37). Off keeps the settings and the password. Replies `email`.
+    SetEmailOn { on: bool },
+    /// Keep the address and the two hosts, and, when `password` is given, the app password (version 37): it goes up once, into the
+    /// Keychain, and is never stored, logged or sent back. Replies `email`.
+    SaveEmail { address: String, imap_host: String, smtp_host: String, #[serde(default, skip_serializing_if = "Option::is_none")] password: Option<String> },
+    /// Test the login at both hosts now (version 37). Replies `email`, whose `check` says in words what worked or what failed.
+    CheckEmail,
+    /// Which cats may use Email (version 37): exactly these. None at first. Replies `email`.
+    SetEmailCats { cats: Vec<String> },
+    /// Remove Email (version 37): off, the settings forgotten, the password out of the Keychain. Replies `email`.
+    RemoveEmail,
     /// The browser plugin: is it on, which Chrome, how many cat profiles (version 31). Replies `browser`.
     GetBrowser,
     /// Turn the browser plugin on or off (version 31). Off closes every browser it has open and keeps the profiles. Replies `browser`.
@@ -1671,6 +1690,8 @@ pub enum Reply {
     Plugin { plugin: Plugin },
     /// A chat channel (version 35).
     Channel { channel: ChannelInfo },
+    /// The Email plugin (version 37).
+    Email { email: EmailInfo },
     /// The browser plugin (version 31).
     Browser { browser: BrowserInfo },
     /// A cat's browser as the Browser tab shows it (version 31).
@@ -1719,6 +1740,8 @@ pub enum Change {
     NeedsChanged { items: Vec<NeedsItem> },
     /// A chat channel changed (version 35): paired, unpaired, a code made, a problem. The whole channel.
     ChannelChanged { channel: ChannelInfo },
+    /// The Email plugin changed (version 37): the whole of it.
+    EmailChanged { email: EmailInfo },
     CatAdded { cat: Cat },
     /// Renamed, a new face, purpose, project, model or access, retired or brought back: the whole cat as it is now.
     CatUpdated { cat: Cat },

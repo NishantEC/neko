@@ -1,0 +1,139 @@
+{
+  "name": "email-off-by-default",
+  "title": "Email comes with Neko and is off until it is switched on",
+  "about": "Settings > Plugins lists Email as Off: nothing connected, no password kept, no cat may use it. The switch turns it on and the card shows Gmail's servers filled in, asks for an address and an app password, and lists the cats with every switch off. Nothing talks to a mail server until Check is pressed.",
+  "cli": [
+    "fake"
+  ],
+  "size": [
+    1300,
+    1500
+  ],
+  "window": false,
+  "setup": {
+    "daemon_env": {
+      "NEKO_EMAIL_FAKE": "1",
+      "NEKO_SECRETS_FILE": "$work/secrets-test.json",
+      "NEKO_FAKE_RECORD": "$work/fake-record.jsonl"
+    }
+  },
+  "steps": [
+    {
+      "do": "key",
+      "key": "cmd+,"
+    },
+    {
+      "do": "wait",
+      "until": {
+        "see": {
+          "key": "settings-page-plugins"
+        }
+      },
+      "within": 20,
+      "expect": "Settings opens"
+    },
+    {
+      "do": "click",
+      "on": {
+        "key": "settings-page-plugins"
+      }
+    },
+    {
+      "do": "wait",
+      "until": {
+        "see": {
+          "key": "email-card",
+          "label": "Email: Off"
+        }
+      },
+      "within": 20,
+      "expect": "Email is listed, which comes with Neko, Off"
+    },
+    {
+      "do": "snap",
+      "name": "off",
+      "expect": "The Email card, Off, with what it will and will not do"
+    },
+    {
+      "do": "assert",
+      "that": {
+        "sh": {
+          "run": "if [ -e data/email-fake.addr ] || [ -e secrets-test.json ]; then echo some; else echo none; fi",
+          "is": "none"
+        }
+      },
+      "expect": "Off: nothing was started and no password is kept"
+    },
+    {
+      "do": "click",
+      "on": {
+        "key": "email-switch"
+      }
+    },
+    {
+      "do": "wait",
+      "until": {
+        "see": {
+          "key": "email-card",
+          "label": "Email: Needs an address and an app password"
+        }
+      },
+      "within": 10,
+      "expect": "On: the card asks for an address and an app password"
+    },
+    {
+      "do": "assert",
+      "that": {
+        "see": {
+          "key": "email-imap-input",
+          "text": "imap.gmail.com"
+        }
+      },
+      "expect": "Gmail's IMAP server is filled in"
+    },
+    {
+      "do": "assert",
+      "that": {
+        "see": {
+          "key": "email-smtp-input",
+          "text": "smtp.gmail.com"
+        }
+      },
+      "expect": "Gmail's SMTP server is filled in"
+    },
+    {
+      "do": "assert",
+      "that": {
+        "see": {
+          "key": "email-gmail-help"
+        }
+      },
+      "expect": "The card says how to make an app password"
+    },
+    {
+      "do": "assert",
+      "that": {
+        "see": {
+          "key": "email-cats-help",
+          "text_i": "None yet"
+        }
+      },
+      "expect": "No cat may use it yet"
+    },
+    {
+      "do": "snap",
+      "name": "on",
+      "expect": "The card on: Gmail filled in, an address to type, every cat off"
+    },
+    {
+      "do": "assert",
+      "that": {
+        "sh": {
+          "run": "if [ -e data/email-fake.addr ] || [ -e data/email-fake.log ] || [ -e secrets-test.json ]; then echo some; else echo none; fi",
+          "is": "none"
+        }
+      },
+      "expect": "On is only a switch: no connection, no password"
+    }
+  ]
+}

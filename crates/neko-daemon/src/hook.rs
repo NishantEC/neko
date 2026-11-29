@@ -80,7 +80,8 @@ pub fn serve(shared: &Arc<Shared>, mut stream: TcpStream, secret: &str, length: 
 fn ask(shared: &Arc<Shared>, stream: &TcpStream, run: &runs::HookRun, body: &[u8]) -> Option<String> {
     let Ok(v) = serde_json::from_slice::<Value>(body) else { return Some(decision(Answer::Deny, "Neko could not read this step, so it did not run.")) };
     let tool = v["tool_name"].as_str().unwrap_or("tool").to_owned();
-    let input = v["tool_input"].clone();
+    // Email's send always has its four boxes on the card, whatever the cat left out (docs/knowledge/email.md).
+    let input = if neko_core::outbox::split(&tool) == Some((neko_core::subagents::SERVER, neko_plugin_email::tools::SEND)) { neko_plugin_email::tools::normalize_send(&v["tool_input"]) } else { v["tool_input"].clone() };
     let tool_use = v["tool_use_id"].as_str().map(str::to_owned);
     let (workdir, held, asking, auto) = {
         let b = lock(&run.book);

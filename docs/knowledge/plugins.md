@@ -11,7 +11,7 @@ manifest format 2, grants, spend, files and the plain-words card are protocol 32
 
 - **Tiers.** `data` (manifest and data, no code), `mcp` (a server Claude Code starts; not sandboxed, runs as the person), `script`
   (sandboxed Luau, not built), `bundled` (Rust inside Neko.app, **off until turned on**, digest compiled in, removable). `mcp` is the
-  only tier the host runs from a manifest; **the Browser is the first bundled plugin** (`browser.md`, 2026-11-29): a card at the top of
+  only tier the host runs from a manifest; **the Browser is the first bundled plugin** (Telegram and Email, `channels.md` and `email.md`, follow it) (`browser.md`, 2026-11-29): a card at the top of
   Settings ▸ Plugins with its own switch and Remove, tools offered through Neko's own MCP server while it is on, and a switch kept in
   `bundled_plugins` (store 25) because this host has no record of a plugin that has no manifest. When the host grows one, that table and
   the card move into it. Provenance (`bundled`, `local`, `cat-made`, `catalog`) is stamped by Neko, never written in a manifest, and caps the tier.

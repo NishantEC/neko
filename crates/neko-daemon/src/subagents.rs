@@ -711,6 +711,13 @@ pub fn handle(shared: &Arc<Shared>, run: &McpRun, body: &Value) -> Value {
     if body["op"] == "browser_tools" {
         return crate::browser::offered(shared);
     }
+    // The Email plugin (docs/knowledge/email.md): whether this run's cat may use it, and a call to one of its tools.
+    if body["op"] == "email_tools" {
+        return crate::email::offered(shared, run);
+    }
+    if let Some(t) = body["tool"].as_str().filter(|t| neko_plugin_email::tools::is_email(t)) {
+        return crate::email::tool(shared, run, t, &body["arguments"], body["tool_use_id"].as_str());
+    }
     if let Some(t) = body["tool"].as_str().filter(|t| neko_plugin_browser::tools::is_browser(t)) {
         return crate::browser::tool(shared, run, t, &body["arguments"]);
     }

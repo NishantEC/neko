@@ -201,6 +201,7 @@ const OPTIONS: &[(Page, &str, &str, &str)] = &[
     (Page::Plugins, "own-mcp", "My own Claude Code MCP servers", "mcp own servers"),
     (Page::Plugins, "browser", "Browser", "browser chrome web sites sign in sign-ins take over profile"),
     (Page::Plugins, "telegram", "Telegram", "telegram chat bot botfather token pair phone message channel"),
+    (Page::Plugins, "email", "Email", "email mail gmail imap smtp app password inbox send draft cats"),
     (Page::Plugins, "plugins-add", "Add MCP server…", "add paste json folder"),
     (Page::Storage, "settings-undo", "Undo history", "undo checkpoints clear storage disk"),
     (Page::Storage, "settings-worktrees", "Worktrees", "worktree tidy kept branch copies"),

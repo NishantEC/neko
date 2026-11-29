@@ -165,6 +165,13 @@ pub const SCENES: &[Scene] = &[
     ("settings-telegram-paired", |s| { telegram::settings_paired(s); finish(s) }),
     ("settings-telegram-problem", |s| { telegram::settings_problem(s); finish(s) }),
     ("settings-telegram-remove", |s| { telegram::settings_remove(s); finish(s) }),
+    ("settings-email-off", |s| { email::settings_off(s); finish(s) }),
+    ("settings-email-setup", |s| { email::settings_setup(s); finish(s) }),
+    ("settings-email-no-cats", |s| { email::settings_no_cats(s); finish(s) }),
+    ("settings-email-ready", |s| { email::settings_ready(s); finish(s) }),
+    ("settings-email-check-failed", |s| { email::settings_check_failed(s); finish(s) }),
+    ("settings-email-remove", |s| { email::settings_remove(s); finish(s) }),
+    ("task-email-draft", |s| { email::task_email_draft(s); finish(s) }),
     ("waits-timer", |s| { waits::timer_waiting(s); finish(s) }),
     ("waits-timer-overview", |s| { waits::timer_overview(s); finish(s) }),
     ("waits-watch", |s| { waits::watch_waiting(s); finish(s) }),
@@ -309,6 +316,7 @@ mod browser;
 mod cattains;
 mod composer;
 mod crew;
+mod email;
 mod make_cattain;
 mod outbox;
 mod plugins;

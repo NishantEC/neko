@@ -448,6 +448,8 @@ pub fn for_run(shared: &Arc<Shared>, data_dir: &Path, cat: &str, run: &str, own_
         servers.push((p.name.clone(), mcp::target(&p, &stored, &secrets)));
         files.outbox.extend(neko_core::outbox::rule_of(&p));
     }
+    // Email's send is held by the Outbox whenever the plugin is on (docs/knowledge/email.md).
+    files.outbox.extend(crate::email::outbox_rule(shared));
     let root = data_dir.join(RUN_FILES);
     let dir = root.join(run);
     let written = (|| -> std::io::Result<PathBuf> {
