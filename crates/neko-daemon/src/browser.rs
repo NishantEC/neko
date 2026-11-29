@@ -2,7 +2,7 @@
 //! (`browser_open`, `browser_read`, `browser_click`, `browser_type`, `browser_screenshot`, served through Neko's own MCP server while
 //! the plugin is on), the picture the Browser tab shows, Take over and I'm done, and removal.
 //!
-//! - **Off until the person turns it on** (`bundled_plugins`, store 24): with the switch off a run is offered no browser tool and a call
+//! - **Off until the person turns it on** (`bundled_plugins`, store 25): with the switch off a run is offered no browser tool and a call
 //!   to one says so; nothing is ever launched.
 //! - **One browser for each cat**, found by the thread's cat (a thread with no cat has one of its own). Its profile is
 //!   `<data>/browser/profiles/<key>/chrome`, so a sign-in belongs to one cat and the person's own Chrome is never touched. The browser

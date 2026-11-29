@@ -1,4 +1,4 @@
-//! The browser plugin on the wire (docs/knowledge/browser.md, protocol 31): whether it is on, what a screen shows of a cat's browser,
+//! The browser plugin on the wire (docs/knowledge/browser.md, protocol 33): whether it is on, what a screen shows of a cat's browser,
 //! and the words around Take over. The shapes only; the daemon's `browser.rs` fills them.
 
 use serde::{Deserialize, Serialize};

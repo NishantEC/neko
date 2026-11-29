@@ -10,8 +10,11 @@ manifest format 2, grants, spend, files and the plain-words card are protocol 32
 ## The shape of the whole (ADR 0003)
 
 - **Tiers.** `data` (manifest and data, no code), `mcp` (a server Claude Code starts; not sandboxed, runs as the person), `script`
-  (sandboxed Luau, not built), `bundled` (Rust inside Neko.app, **off until turned on**, digest compiled in, removable). Only `mcp`
-  is built. Provenance (`bundled`, `local`, `cat-made`, `catalog`) is stamped by Neko, never written in a manifest, and caps the tier.
+  (sandboxed Luau, not built), `bundled` (Rust inside Neko.app, **off until turned on**, digest compiled in, removable). `mcp` is the
+  only tier the host runs from a manifest; **the Browser is the first bundled plugin** (`browser.md`, 2026-11-29): a card at the top of
+  Settings ▸ Plugins with its own switch and Remove, tools offered through Neko's own MCP server while it is on, and a switch kept in
+  `bundled_plugins` (store 25) because this host has no record of a plugin that has no manifest. When the host grows one, that table and
+  the card move into it. Provenance (`bundled`, `local`, `cat-made`, `catalog`) is stamped by Neko, never written in a manifest, and caps the tier.
 - **Contribution points** (closed list): tools, settings, views, channels, triggers, rounds (templates), runtimes, commands. Only the
   MCP server (tools) and settings are built; a manifest that uses another is refused in words, never half loaded.
 - **Four locks**, kernel-owned: grant, scope, lease, budget. Not built yet; see "Grants" below for what is declared now.
@@ -371,7 +374,7 @@ Next in the foundation (ADR 0003; the private plan orders them): Remove and Go b
 `neko plugin check`; holding grants and spend at the hook; the Outbox; one Plugins page with a Catalog; settings, ⌘K and views;
 scripts, observe mode and probation; triggers, channels, Ask Neko, engines.
 
-- **Other tiers and points:** scripts, views, channels, triggers, round templates, engines, plugins written by cats, bundled plugins and
+- **Other tiers and points:** scripts, views, channels, triggers, round templates, engines, plugins written by cats, bundled plugins other than the Browser and
   a catalog. The manifest names them and refuses them with words.
 - **Grants are declared, not held.** Nothing stops an MCP server reaching a host or a folder it did not list, spending, or sending.
   The card says so. The hook holding `effects` and the budget is the grants slice; the Outbox is its own.

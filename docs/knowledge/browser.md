@@ -1,6 +1,6 @@
 # The browser (Lane D, 2026-11-29)
 
-A browser of its own for each cat: a bundled plugin, off until the person turns it on. Protocol 31, store 24 (both renumbered at merge).
+A browser of its own for each cat: a bundled plugin, off until the person turns it on. Protocol 33, store 25 (Lane A took 32; main has store 24).
 Behaviour taken from OpenMausBot (Apache-2.0: a Chromium profile per bot driven over CDP, watched, taken over for sign-in) and, as
 behaviour only, from a closed product. No code was copied: the CDP client is written here.
 
@@ -53,7 +53,7 @@ tool"). A bundled plugin needs no manifest or digest approval: it is compiled in
 - `crates/neko-daemon/src/browser.rs`: the hosts and profiles, the tools, the person's requests, the idle closer. A request that may
   wait on a browser is answered on a thread of its own (`is_slow`), so a connection never waits. A picture request never waits for a
   step: it reads the last picture and takes a fresh one only when the cat is not mid-step.
-- `crates/neko-core/src/bundled.rs` and store 24 (`bundled_plugins`): the switch. No row means off.
+- `crates/neko-core/src/bundled.rs` and store 25 (`bundled_plugins`): the switch. No row means off.
 - `apps/neko/src/browser.rs` (state, the poll, base64), `browser_view.rs` (the tab and the card), `pane.rs` and `pane_view.rs`
   (`Tab::Browser`).
 
