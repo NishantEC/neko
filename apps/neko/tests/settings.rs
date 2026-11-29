@@ -76,7 +76,7 @@ fn every_setting_there_was_is_on_its_page() {
         (Page::Kittens, &["settings-ask-first-kitten", "settings-kitten-limits"]),
         (Page::Rounds, &["settings-rounds-pause", "settings-waits", "briefing-morning-on", "briefing-morning-time"]),
         (Page::Notifications, &["notify-needs", "notify-finished", "notify-badge", "settings-notify-test"]),
-        (Page::Plugins, &["own-mcp", "plugins-add-json", "plugins-add-folder"]),
+        (Page::Plugins, &["own-mcp", "plugins-add", "plugin-row-browser", "plugin-row-telegram"]),
         (Page::Shortcuts, &["shortcut-0", "shortcuts-threads"]),
         (Page::Storage, &["settings-clear-undo", "settings-worktrees", "settings-archived-count"]),
     ];
