@@ -510,6 +510,11 @@ pub fn toggle_button(t: &Theme, shown: bool) -> El {
     crate::ui::tooltip::Tooltip::new(words).keys("\u{2325}\u{2318}B").wrap(b)
 }
 
+/// The Changes tab's badge: the files Overview counts (generated files are not in it, a new binary file is).
+pub fn changes_count(s: &App, root: &TaskId) -> Option<usize> {
+    s.pane.overview.get(root).and_then(|o| o.changes.as_ref()).map(|c| c.source_files().count()).filter(|n| *n > 0)
+}
+
 /// The tab strip: Overview, Changes, a tab for each kitten opened, folded into a More menu when they do not fit.
 fn tab_strip(s: &App, t: &Theme, root: &TaskId, layer: &mut Vec<El>) -> El {
     let tabs = s.tabs_of(root);
@@ -519,8 +524,7 @@ fn tab_strip(s: &App, t: &Theme, root: &TaskId, layer: &mut Vec<El>) -> El {
         strip = match tab {
             Tab::Overview => strip.tab("Overview", None).permanent(),
             Tab::Changes => {
-                let n = s.pane.overview.get(root).and_then(|o| o.changes.as_ref()).map(|c| c.files.len()).filter(|n| *n > 0);
-                strip.tab("Changes", n).permanent()
+                strip.tab("Changes", changes_count(s, root)).permanent()
             }
             Tab::Digest => strip.tab("Digest", None).permanent(),
             Tab::Files => strip.tab("Files", None).permanent(),
