@@ -427,6 +427,24 @@ fn a_thread_that_merges_a_kittens_branch_has_the_merge_in_its_own_change_and_und
     assert!(kitten_dir.join("m.txt").exists(), "nor did its copy");
 }
 
+/// The card is on the thread while the run that kittens' reports woke is still going (a real CLI writes its answer for seconds): a
+/// press then is refused in words, the thread's folder is untouched, and the same press goes once the run has ended.
+#[test]
+fn a_merge_pressed_while_the_woken_run_still_works_is_refused_and_goes_once_it_ends() {
+    let repo = Repo::new("neko-merge-busy");
+    let r = rig("neko-merge-busy", &[("NEKO_FAKE_WAKE_SH", "sleep 3")]);
+    let mut c = r.client();
+    let ws = add(&mut c, &repo.0);
+    let t = create(&mut c, &script(&two_kittens("a.txt", "b.txt")), Some(&ws));
+    let (part, _, _) = card(&mut c, &t.id, 2);
+    until("the woken run to be going", || task(&mut c, &t.id).status == TaskStatus::Working && transcript(&mut c, &t.id).runs.iter().any(|r| r.status == RunStatus::Running));
+    let Reply::Error { code, message } = merge(&mut c, &t.id, &part, MergeAction::Merge) else { panic!("refused while the run works") };
+    assert_eq!(code, ErrorCode::Busy);
+    assert!(message.contains("Neko is working on this thread. Merge waits until the run ends."), "{message}");
+    done(&mut c, &t.id);
+    assert_eq!(merge(&mut c, &t.id, &part, MergeAction::Merge), Reply::Ok);
+}
+
 // ---- Neko merges ------------------------------------------------------------------------------------------------------------------
 
 /// The thread's merge card, once its kittens are all on it.

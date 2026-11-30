@@ -127,3 +127,27 @@ fn settings_offers_asking_before_a_threads_first_kitten_and_says_the_limits() {
     assert!(!sw.get("states").and_then(|s| s.as_array()).is_some_and(|s| s.iter().any(|x| x == "checked")), "off by default: {sw}");
     assert!(texts(&rt).iter().any(|x| x.starts_with("Up to 3 kittens of a thread work at once and 8 across Neko")), "{:?}", texts(&rt));
 }
+
+fn merge_card_while_the_thread_works(a: &mut App) {
+    scene("merge-card")(a);
+    for t in a.tasks.iter_mut() {
+        t.status = TaskStatus::Working;
+    }
+}
+
+#[test]
+fn the_merge_card_is_off_with_its_reason_while_the_thread_works_and_on_when_it_rests() {
+    fn key_ending(rt: &Runtime<App>, end: &str) -> String {
+        rt.elements().iter().filter_map(|e| e.key.clone()).find(|k| k.starts_with("merge-card") && k.ends_with(end)).unwrap_or_else(|| panic!("no key ending {end}"))
+    }
+    // At rest the button is on and nothing says it waits.
+    let rt = runtime((1200.0, 800.0), false, scene("merge-card"));
+    let merge = key_ending(&rt, "-merge");
+    assert!(!node(&rt, &merge).to_string().contains("\"disabled\""), "{}", node(&rt, &merge));
+    assert!(!rt.elements().iter().any(|e| e.key.as_deref().is_some_and(|k| k.ends_with("-busy"))));
+    // The daemon refuses a merge while a run of the thread goes, so the button is off and the card says why, not a dialog after the press.
+    let rt = runtime((1200.0, 800.0), false, merge_card_while_the_thread_works);
+    let merge = key_ending(&rt, "-merge");
+    assert!(node(&rt, &merge).to_string().contains("\"disabled\""), "{}", node(&rt, &merge));
+    assert!(texts(&rt).iter().any(|x| x == "Neko is working on this thread. Merge waits until the run ends."), "{:?}", texts(&rt));
+}

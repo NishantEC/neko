@@ -177,10 +177,16 @@ fn offered(s: &App, root: &TaskId) -> Option<(neko_protocol::RunId, Offer)> {
 pub fn offered_for(s: &App, root: &TaskId, run: Option<&neko_protocol::RunId>) -> Option<(neko_protocol::RunId, Offer)> {
     let b = s.books.get(root)?;
     let all = neko_protocol::undo::offers(&b.runs);
-    match run {
+    let (id, mut offer) = match run {
         Some(id) => b.runs.iter().zip(all).find(|(r, _)| &r.id == id).map(|(r, o)| (r.id.clone(), o)),
         None => b.runs.iter().zip(all).rev().find(|(_, o)| o.action.is_some()).map(|(r, o)| (r.id.clone(), o)),
+    }?;
+    // While a run of the thread goes the daemon refuses Undo, Redo and Revert: the button is off and the line says why.
+    if let (Some(why), Some((_, enabled))) = (s.busy_words(root), offer.action.as_mut()) {
+        *enabled = false;
+        offer.line = Some(why.to_owned());
     }
+    Some((id, offer))
 }
 
 /// A file with its own counts: name in mono, cut in the middle, then only the figures that say something.

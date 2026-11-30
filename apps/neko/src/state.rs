@@ -622,6 +622,13 @@ pub fn midnight(now_ms: i64, utc_offset_s: i64) -> i64 {
 
 impl App {
     /// The open task, if it is one the daemon has.
+    /// Why Merge, Undo, Redo and Revert wait on this thread right now: a run of it is going, and the daemon refuses them until it ends
+    /// (`undo::guarded`). The buttons say it instead of a dialog after the press.
+    pub fn busy_words(&self, task: &TaskId) -> Option<&'static str> {
+        let going = self.books.get(task).is_some_and(|b| b.running().is_some()) || self.tasks.iter().any(|t| &t.id == task && t.status == neko_protocol::TaskStatus::Working);
+        going.then_some("Neko is working on this thread. This waits until the run ends.")
+    }
+
     pub fn open_task(&self) -> Option<&Task> {
         self.open.as_ref().and_then(|id| self.tasks.iter().find(|t| &t.id == id))
     }

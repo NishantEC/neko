@@ -44,6 +44,12 @@ pub fn merge_card(s: &App, t: &Theme, p: &Part) -> Option<El> {
     if let Some((words, bad)) = note {
         card = card.child(text(words).key(format!("{key}-note")).role("note").font(t.ty.sm).color(if bad { t.c.danger.fg } else { t.ink_muted() }).wrap().min_w(0.0));
     }
+    // The daemon refuses a merge while a run of the thread goes: the buttons are off and this says why.
+    if !matches!(state, MergeState::Left)
+        && let Some(why) = s.busy_words(&p.task)
+    {
+        card = card.child(text(why.replace("This waits", "Merge waits")).key(format!("{key}-busy")).role("note").font(t.ty.sm).color(t.ink_muted()).wrap().min_w(0.0));
+    }
     Some(crate::turn::settling(card.child(actions)).my(t.space.at(1.0)))
 }
 
@@ -80,22 +86,23 @@ fn press(task: &TaskId, part: &neko_protocol::PartId, action: MergeAction, kitte
 
 fn ready_actions(s: &App, t: &Theme, p: &Part, key: &str, kittens: &[MergeKitten], into: &str) -> El {
     let mut b = Vec::new();
+    let busy = s.busy_words(&p.task).is_some();
     b.push(Button::new(format!("{key}-leave"), "Leave").variant(ButtonVariant::Ghost).size(Size::Sm).on_press(press(&p.task, &p.id, MergeAction::Leave, kittens, into)).build(t));
     b.extend(review(s, t, p, key, kittens));
-    b.push(Button::new(format!("{key}-merge"), "Merge into this thread").variant(ButtonVariant::Default).size(Size::Sm).on_press(press(&p.task, &p.id, MergeAction::Merge, kittens, into)).build(t));
+    b.push(Button::new(format!("{key}-merge"), "Merge into this thread").variant(ButtonVariant::Default).size(Size::Sm).disabled(busy).on_press(press(&p.task, &p.id, MergeAction::Merge, kittens, into)).build(t));
     actions_row(t, key, b)
 }
 
 fn merged_actions(s: &App, t: &Theme, p: &Part, key: &str, kittens: &[MergeKitten]) -> El {
     let mut b: Vec<El> = review(s, t, p, key, kittens).into_iter().collect();
-    b.push(Button::new(format!("{key}-undo"), "Undo merge").variant(ButtonVariant::Secondary).size(Size::Sm).on_press(press(&p.task, &p.id, MergeAction::Undo, kittens, "")).build(t));
+    b.push(Button::new(format!("{key}-undo"), "Undo merge").variant(ButtonVariant::Secondary).size(Size::Sm).disabled(s.busy_words(&p.task).is_some()).on_press(press(&p.task, &p.id, MergeAction::Undo, kittens, "")).build(t));
     actions_row(t, key, b)
 }
 
 fn conflict_actions(s: &App, t: &Theme, p: &Part, key: &str, kittens: &[MergeKitten], into: &str) -> El {
     let mut b = vec![Button::new(format!("{key}-leave"), "Leave").variant(ButtonVariant::Ghost).size(Size::Sm).on_press(press(&p.task, &p.id, MergeAction::Leave, kittens, into)).build(t)];
     b.extend(review(s, t, p, key, kittens));
-    b.push(Button::new(format!("{key}-merge"), "Try again").variant(ButtonVariant::Secondary).size(Size::Sm).on_press(press(&p.task, &p.id, MergeAction::Merge, kittens, into)).build(t));
+    b.push(Button::new(format!("{key}-merge"), "Try again").variant(ButtonVariant::Secondary).size(Size::Sm).disabled(s.busy_words(&p.task).is_some()).on_press(press(&p.task, &p.id, MergeAction::Merge, kittens, into)).build(t));
     actions_row(t, key, b)
 }
 
@@ -107,7 +114,8 @@ fn review_only(s: &App, t: &Theme, p: &Part, key: &str, kittens: &[MergeKitten])
 /// conflicts if there are any, why it cannot land now, and Merge into main / Squash (each asks first). `prefix` names its keys.
 pub fn land_row(s: &App, t: &Theme, root: &TaskId, prefix: &str) -> Option<El> {
     let land: &Land = s.pane.overview.get(root)?.land.as_ref()?;
-    let blocked = !land.conflicts.is_empty() || land.why.is_some();
+    let busy = s.busy_words(root);
+    let blocked = !land.conflicts.is_empty() || land.why.is_some() || busy.is_some();
     let words = land.words();
     let mut col_ = col().key(format!("{prefix}-land")).role("group").label(format!("Land {}", words)).w_full().gap(t.space.at(1.5));
     // Only the branch is monospace; how far ahead is in the UI face and the second ink, as the Folder and Branch rows are.
@@ -124,8 +132,8 @@ pub fn land_row(s: &App, t: &Theme, root: &TaskId, prefix: &str) -> Option<El> {
     if let Some(c) = land.conflict_words() {
         let files = land.conflicts.join(", ");
         col_ = col_.child(text(format!("{c}: {files}. Nothing can land until they are settled.")).key(format!("{prefix}-land-conflicts")).role("note").font(t.ty.sm).color(t.c.danger.fg).wrap().min_w(0.0));
-    } else if let Some(why) = &land.why {
-        col_ = col_.child(text(why.clone()).key(format!("{prefix}-land-why")).role("note").font(t.ty.sm).color(t.ink_muted()).wrap().min_w(0.0));
+    } else if let Some(why) = land.why.clone().or_else(|| busy.map(str::to_owned)) {
+        col_ = col_.child(text(why).key(format!("{prefix}-land-why")).role("note").font(t.ty.sm).color(t.ink_muted()).wrap().min_w(0.0));
     }
     let (task, branch, base) = (root.clone(), land.branch.clone(), land.base.clone());
     let (t2, b2, base2) = (task.clone(), branch.clone(), base.clone());

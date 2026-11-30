@@ -134,6 +134,16 @@
       "expect": "Both kittens commit on their own branches, the thread is woken, and Neko's one merge card waits"
     },
     {
+      "do": "wait",
+      "until": {
+        "see": {
+          "text": "Message Claude"
+        }
+      },
+      "within": 120,
+      "expect": "The woken run has ended: the composer is at rest, and Merge is on"
+    },
+    {
       "do": "snap",
       "name": "card",
       "expect": "The merge card"
