@@ -97,6 +97,7 @@ pub const SCENES: &[Scene] = &[
     ("task-undo-dropped", |s| { task_undo_dropped(s); finish(s) }),
     ("undo-anyway", |s| { undo_anyway(s); finish(s) }),
     ("pane-overview", |s| { pane_overview(s); finish(s) }),
+    ("pane-overview-working", |s| { pane_overview_working(s); finish(s) }),
     ("pane-overview-undone", |s| { pane_overview_undone(s); finish(s) }),
     ("pane-overview-empty", |s| { pane_overview_empty(s); finish(s) }),
     ("pane-overview-many", |s| { pane_overview_many(s); finish(s) }),
@@ -1658,6 +1659,19 @@ fn open_pane(s: &mut App, tab: crate::pane::Tab) {
 fn pane_overview(s: &mut App) {
     task_undo(s);
     open_pane(s, crate::pane::Tab::Overview);
+}
+
+/// The first run is under way, before the thread's own copy exists: the daemon's overview still names the project's own folder
+/// (through /private, outside home) and no branch. Overview says the project, not a raw path.
+fn pane_overview_working(s: &mut App) {
+    task_working(s);
+    open_pane(s, crate::pane::Tab::Overview);
+    if let Some(id) = s.open.clone() {
+        if let Some(t) = s.tasks.iter_mut().find(|t| t.id == id) {
+            t.folder = Some("/tmp/neko-work/acme-calc".into());
+        }
+        s.pane.overview.insert(id.clone(), neko_protocol::Overview { task: id, folder: Some("/private/tmp/neko-work/acme-calc".into()), branch: None, changes: None, uncommitted: None, land: None });
+    }
 }
 
 /// The same, undone: the figures are quiet, the one line says so, and Redo is offered.

@@ -206,7 +206,9 @@ before `main` runs, measured with `--list-scenes` on a fresh copy), not the daem
   the line and the age in words. When the run ended with a question the composer says "Answer the question. Claude is waiting for your answer", ahead of anything it rests on.
 - **The task's folder** is in the pane's Overview, not in the band. A thread working in its own copy reads "acme-calc · its own copy"
   (the project, never the copy's temporary path), with the branch row below; Reveal in Finder opens the folder the work is in. A
-  thread in the person's own folder shows that folder, shortened with `~` and cut in its middle. Copy branch beside the branch.
+  thread in the person's own folder shows that folder, shortened with `~` and cut in its middle. Before the copy exists (the first
+  run is under way, a request waits) and outside home, it reads just the project's name ("acme-calc"): never a raw temp path
+  (scene `pane-overview-working`). Copy branch beside the branch.
 - **Copy** is in one place for every message, the person's, the agent's and a cat's: its top right corner, hanging over the top edge,
   shown while the pointer is on the message or the keyboard is in it, out of the flow so it moves nothing (`turn::hover_copy`).
 - **A request card that arrives by itself** takes the keyboard with no focus ring; Tab, the arrows or ⌘2 show one. The window title follows the task. Finishing, failing and

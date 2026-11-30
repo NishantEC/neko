@@ -274,6 +274,38 @@ fn a_run_that_ends_with_a_question_says_needs_you() {
 }
 
 #[test]
+fn a_working_thread_before_its_copy_exists_names_the_project_never_a_raw_temp_path() {
+    // The first run is under way: the daemon's overview still names the project's own folder (through /private), and there is no
+    // branch yet. Then the copy exists: the project and "its own copy".
+    let mut rt = runtime((1280.0, 800.0), false, |s: &mut App| {
+        (scene("pane-overview"))(s);
+        let id = s.open.clone().unwrap();
+        if let Some(t) = s.tasks.iter_mut().find(|t| t.id == id) {
+            t.folder = Some("/tmp/neko-work/acme-calc".into());
+        }
+        if let Some(o) = s.pane.overview.get_mut(&id) {
+            o.folder = Some("/private/tmp/neko-work/acme-calc".into());
+            o.branch = None;
+            o.changes = None;
+        }
+    });
+    settle(&mut rt);
+    let t = texts(&rt);
+    assert!(t.iter().any(|x| x == "acme-calc"), "the project's name: {t:?}");
+    assert!(!t.iter().any(|x| x.contains("/private") || x.contains("/tmp")), "never a raw temp path: {t:?}");
+    rt.update(|s, _| {
+        let id = s.open.clone().unwrap();
+        if let Some(o) = s.pane.overview.get_mut(&id) {
+            o.folder = Some("/Users/example/Library/Application Support/neko/worktrees/x7k2m9qa".into());
+            o.branch = Some("neko/x7k2m9qa".into());
+        }
+    });
+    settle(&mut rt);
+    let t = texts(&rt);
+    assert!(t.iter().any(|x| x == "acme-calc \u{b7} its own copy"), "{t:?}");
+}
+
+#[test]
 fn the_folder_and_branch_are_in_the_panes_overview_once_with_reveal_in_finder() {
     // The band no longer carries them: the pane's Overview does (closed at 1200, so the band is just the title and its controls).
     let closed = runtime((1200.0, 800.0), false, scene("task-done"));

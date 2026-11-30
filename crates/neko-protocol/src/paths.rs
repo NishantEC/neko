@@ -40,6 +40,11 @@ pub fn show(path: &str, workdir: &str, home: Option<&str>) -> String {
     path.to_owned()
 }
 
+/// Whether two paths name one folder (a trailing slash, or `/private/tmp` against `/tmp`, does not make them two).
+pub fn same(a: &str, b: &str) -> bool {
+    !a.is_empty() && norm(a) == norm(b)
+}
+
 /// [`show`] with the home folder of this process.
 pub fn show_here(path: &str, workdir: &str) -> String {
     let home = std::env::var("HOME").ok();

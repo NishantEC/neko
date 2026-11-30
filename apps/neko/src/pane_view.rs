@@ -269,14 +269,21 @@ pub(crate) fn fact(t: &Theme, key: &str, label: &str, value: El, end: Vec<El>) -
 }
 
 /// "acme-calc · its own copy" when the thread works in a copy of its project's folder (its folder differs from the project's);
-/// `None` when it works in the project's own folder (shown as the folder, `~/…`) or has no project folder.
+/// just the project's name while it works in the project's own folder outside home (the copy is not made yet);
+/// `None` when it works in the project's own folder under home (shown as `~/…`) or has no project folder.
 pub(crate) fn folder_words(s: &App, working_in: &str) -> Option<String> {
     let task = s.open_task()?;
     let project = task.folder.as_deref()?;
-    if working_in.is_empty() || working_in.trim_end_matches('/') == project.trim_end_matches('/') {
+    if working_in.is_empty() {
         return None;
     }
     let name = s.workspaces.iter().find(|w| w.id == task.workspace).map_or_else(|| crate::new_thread::folder_name(project), |w| s.project_name(w));
+    if neko_protocol::paths::same(working_in, project) {
+        // In the project's own folder (before its copy exists, or by choice): a folder under home reads `~/…`; one outside it (a temp
+        // folder) is never shown as a raw path, the project's name stands for it.
+        let shown = crate::task_view::show_path(working_in, "", s.home.as_deref());
+        return shown.starts_with('/').then_some(name);
+    }
     Some(format!("{name} \u{b7} its own copy"))
 }
 
