@@ -131,7 +131,7 @@ fn a_folder_sent_to_at_once_a_repositorys_chips_in_the_folder_and_command_return
     press(&mut rt, Key::Command('n'), Mods { cmd: true, ..Mods::default() });
     until(&mut rt, "the repository's branches", |rt| rt.state.branch_list().is_some() && !rt.state.branches_waiting());
     until(&mut rt, "its chips", |rt| has_key(rt, "place-picker") && has_key(rt, "branch-picker"));
-    assert_eq!(label_of(&rt, "place-picker").as_deref(), Some("Where it works: New worktree"));
+    assert_eq!(label_of(&rt, "place-picker").as_deref(), Some("Where it works: Its own copy"));
     assert_eq!(label_of(&rt, "branch-picker").as_deref(), Some("Starts from the branch main"));
     assert_eq!(rt.state.branch_list().unwrap().names, ["main", "release-2"], "the checkout's own first");
 
@@ -153,7 +153,7 @@ fn a_folder_sent_to_at_once_a_repositorys_chips_in_the_folder_and_command_return
     assert_eq!(rt.state.new_thread.from_branch.as_deref(), Some("release-2"), "the choice stays while the project does");
     rt.update(|s, _| s.choose_place(true));
     settle(&mut rt);
-    assert_eq!(label_of(&rt, "place-picker").as_deref(), Some("Where it works: In the folder"));
+    assert_eq!(label_of(&rt, "place-picker").as_deref(), Some("Where it works: Your folder"));
     assert!(!has_key(&rt, "branch-picker"), "in the folder the branch is the checkout's own");
     let worktrees_before = git(&repo, &["worktree", "list"]).lines().count();
     click(&mut rt, "composer-input");

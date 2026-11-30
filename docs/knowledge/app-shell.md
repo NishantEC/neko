@@ -13,7 +13,7 @@
 | `view.rs` | The window: the warm ground, the theme and its type scale, the content band, the panels that ask (rename, remove, retire, undo anyway, new cat). |
 | `sidebar.rs` | The inset sidebar panel: New thread, Needs you, Briefing, Rounds; the cats (only the cats at work, absent when none is); Threads with View and New thread, grouped by project (or one list), two-line thread rows led by a status mark; Add project…. |
 | `threads.rs`, `status_mark.rs` | The words and the order of the threads (age, second line, groups, the hold that keeps a working row in its place) and the status mark (`threads.md`). |
-| `new_thread_view.rs`, `new_thread.rs` | New thread, the screen the app opens on: the headline, the composer, the chips (Project, New worktree / In the folder, branch); its state (the place, the branch, the held send, the quiet "Started" line) (`threads.md`). |
+| `new_thread_view.rs`, `new_thread.rs` | New thread, the screen the app opens on: the headline, the composer, the chips (Project, Its own copy / Your folder, branch); its state (the place, the branch, the held send, the quiet "Started" line) (`threads.md`). |
 | `task_view.rs`, `turn.rs` | The task view: the conversation, turns with no head, steps on a rail, requests led by a small dot, the receipt, the composer and its context ring. |
 | `faces.rs` | The cats' portraits: a drawn face per face id on its own ground, the working ring and state dots (`design.md`). |
 | `cattain.rs`, `cattain_view.rs` | A cat (`cats.md`): opening its own thread, its files and the words being edited in them, its Profile's changes; its band lead, the head of its turns, its intro, and the pane's Overview, Digest, Files and Profile. |
@@ -60,7 +60,7 @@ The model is pure and tested (`menu.rs`): no key is taken twice.
 ## Keyboard
 
 - Tab goes once round every control in reading order: Hide sidebar, New thread, Needs you, Briefing, Rounds, the cats (one stop, only when a cat is at work), Threads' View and New thread, the projects list (one stop), each
-  section's own buttons, Add workspace…, the composer on New thread, then its chips in order (Project, New worktree / In the folder, the branch). In a task: copy buttons, fold lines, request answers, then the composer and its context ring.
+  section's own buttons, Add workspace…, the composer on New thread, then its chips in order (Project, Its own copy / Your folder, the branch). In a task: copy buttons, fold lines, request answers, then the composer and its context ring.
   `App::tab_visits_controls(true)` makes this so whatever the Mac's Keyboard Navigation setting is.
 - In the workspaces list the arrow keys move through section headers and rows (`focus_group`), a typed name goes to it, Return
   opens a row or folds a section; Left and Right fold and open; ⌥⌘↑ and ⌥⌘↓ move a section (`workspaces.md`).

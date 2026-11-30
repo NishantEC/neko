@@ -71,10 +71,10 @@ fn project_chip(s: &App, t: &Theme, layer: &mut Vec<El>) -> El {
     row().key("workspace").center_y().child(menu_named(menu, t, layer, "Projects", s.picker_open))
 }
 
-/// A repository only: "New worktree" (the default: the thread works in a copy of its own, on its own branch) or "In the folder".
+/// A repository only: "Its own copy" (the default: the thread works in a copy of its own, on its own branch) or "Your folder".
 fn place_chip(s: &App, t: &Theme, layer: &mut Vec<El>) -> El {
     let in_folder = s.new_thread.in_folder;
-    let name = if in_folder { "In the folder" } else { "New worktree" };
+    let name = if in_folder { "Your folder" } else { "Its own copy" };
     let help = if in_folder { "The thread works in your own checkout. Its first change asks." } else { "The thread works in a copy of its own on its own branch. Your checkout is not touched." };
     let face = chip(t, "place-picker", None)
         .role("button")
@@ -91,8 +91,8 @@ fn place_chip(s: &App, t: &Theme, layer: &mut Vec<El>) -> El {
         .min_width(240.0)
         .on_close(|s: &mut App| s.new_thread.place_open = false)
         .label("Where the thread works")
-        .item(DropdownMenuItem::new("New worktree").checked(!in_folder).on_select(|s: &mut App| s.choose_place(false)))
-        .item(DropdownMenuItem::new("In the folder").checked(in_folder).on_select(|s: &mut App| s.choose_place(true)));
+        .item(DropdownMenuItem::new("Its own copy").checked(!in_folder).on_select(|s: &mut App| s.choose_place(false)))
+        .item(DropdownMenuItem::new("Your folder").checked(in_folder).on_select(|s: &mut App| s.choose_place(true)));
     row().key("place").center_y().child(menu_named(menu, t, layer, "Where the thread works", s.new_thread.place_open))
 }
 

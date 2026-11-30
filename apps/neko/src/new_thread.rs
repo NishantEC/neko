@@ -84,22 +84,17 @@ impl App {
         self.new_thread.branches.get(&self.workspace).filter(|b| b.git)
     }
 
-    /// Where the thread will work, in the words the chips use: "acme-calc · its own copy from main", "acme-calc · in your folder", or
-    /// "No project · a scratch folder of its own". None while a folder is being added.
+    /// Where the thread will work, for the quiet line under the chips, only when the chips do not already say it: a repository has the
+    /// "Its own copy" / "Your folder" chip and the branch chip, so it has no line; a plain folder says "acme-calc \u{b7} in your folder"
+    /// and No project says "No project \u{b7} a scratch folder of its own". None while a folder is being added.
     pub fn where_it_works(&self) -> Option<String> {
-        if self.adding_folder() {
+        if self.adding_folder() || self.branch_list().is_some() {
             return None;
         }
-        let w = self.chosen().filter(|w| w.folder.is_some());
-        let Some(w) = w else { return Some("No project \u{b7} a scratch folder of its own".to_owned()) };
-        let place = match self.branch_list() {
-            Some(_) if !self.new_thread.in_folder => match self.start_branch() {
-                Some(b) => format!("its own copy from {b}"),
-                None => "its own copy".to_owned(),
-            },
-            _ => "in your folder".to_owned(),
-        };
-        Some(format!("{} \u{b7} {place}", w.name))
+        Some(match self.chosen().filter(|w| w.folder.is_some()) {
+            Some(w) => format!("{} \u{b7} in your folder", w.name),
+            None => "No project \u{b7} a scratch folder of its own".to_owned(),
+        })
     }
 
     /// The branch a worktree would start from now: the person's choice, else the checkout's own.
@@ -138,7 +133,7 @@ impl App {
         self.new_thread.branches.insert(workspace, BranchList { git, current, names });
     }
 
-    /// "New worktree" (false) or "In the folder" (true).
+    /// "Its own copy" (false) or "Your folder" (true).
     pub fn choose_place(&mut self, in_folder: bool) {
         self.new_thread.place_open = false;
         self.new_thread.in_folder = in_folder;

@@ -61,7 +61,7 @@ A (flush sidebar) and B (texture everywhere) stay reachable in a development bui
 The screen the app opens on (`new_thread_view.rs`; behaviour in `threads.md`). One column, centred, with the headline a little above
 the middle of the content area: "What should we work on?" ("... in <project>?"), plain text in the xl step, semibold. Then the
 composer, 640 points wide, four lines at rest and up to twelve as it grows, placeholder "Describe the work", and under it one row of
-chips (Project; for a repository, New worktree / In the folder and the branch a worktree starts from), each a quiet pop-up in the
+chips (Project; for a repository, Its own copy / Your folder and the branch a worktree starts from), each a quiet pop-up in the
 chip step the composer's footer used. Under the chips, only when they apply, the notice line, the daemon-slow line and the
 Briefing's line. Nothing else: no greeting, no date, no house of cats, no lists of threads (the sidebar has them). Keyboard
 focus is in the composer but no focus ring is drawn until a key moves focus, as on the Briefing and Needs you. The scenes

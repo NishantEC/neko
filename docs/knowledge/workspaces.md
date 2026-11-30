@@ -64,7 +64,7 @@ in a scratch folder, refuse the removal in plain words with Reveal in Finder: no
   buttons are Tab stops of their own.
 - **New thread:** the Project chip, a pop-up menu in the chip row under the composer (No project, the projects, "Add folder…"),
   remembered (`last-workspace`). ⌘N starts a thread in the project of the thread in view. For a git project the same row has the
-  New worktree / In the folder chip and the branch chip (`threads.md`).
+  Its own copy / Your folder chip and the branch chip (`threads.md`).
 - **Task band:** the workspace's name, then the folder and branch. **Window title:** "<task title> — <workspace name>".
 - **Settings ▸ Projects:** each workspace with its folder and task count; Rename…, Reveal in Finder (or Locate…), Remove…;
   then "Storage used by undo" and "Clear undo history…" (`undo.md`).

@@ -1,7 +1,7 @@
 {
   "name": "new-thread-chips",
-  "title": "New thread has the composer's chips: what is chosen reaches the first run, and a line says where the thread will work",
-  "about": "In a repository project, New thread shows Model, Effort and Access and says \"acme-api · its own copy from main\". Sonnet is chosen with the pointer and Ask before risky steps with the keyboard (⌘⇧A). The thread starts with both: the fake CLI's recorded arguments of its very first run hold --model sonnet and --permission-mode default, and the thread's own chips read the same choices. A second new thread starts from the defaults again.",
+  "title": "New thread has the composer's chips: what is chosen reaches the first run",
+  "about": "In a repository project, New thread shows Model, Effort and Access and shows the project, \"Its own copy\" and the branch. Sonnet is chosen with the pointer and Ask before risky steps with the keyboard (⌘⇧A). The thread starts with both: the fake CLI's recorded arguments of its very first run hold --model sonnet and --permission-mode default, and the thread's own chips read the same choices. A second new thread starts from the defaults again.",
   "cli": [
     "fake"
   ],
@@ -53,12 +53,12 @@
       "do": "wait",
       "until": {
         "see": {
-          "key": "new-thread-where",
-          "label": "acme-api · its own copy from main"
+          "key": "place-picker",
+          "label": "Where it works: Its own copy"
         }
       },
       "within": 10,
-      "expect": "A line under the composer says where the thread will work"
+      "expect": "The place chip says Its own copy: where the thread will work, in plain words"
     },
     {
       "do": "wait",
@@ -74,7 +74,7 @@
     {
       "do": "snap",
       "name": "defaults",
-      "expect": "Model, Effort and Access in the composer's toolbar, the project, place and branch chips under it, and the where line"
+      "expect": "Model, Effort and Access in the composer's toolbar, the project, place and branch chips under it, "
     },
     {
       "do": "click",

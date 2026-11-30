@@ -101,8 +101,8 @@ none (`cats.md`). The screen is `new_thread_view.rs`, its state `new_thread.rs`.
 
 - **The screen:** the headline "What should we work on?" ("... in <project>?" once a project is chosen), the composer ("Describe
   the work"), then one row of chips. Under it, when they apply: the notice line, the daemon-slow line, the Briefing's line.
-- **Chips:** Project (No project, the projects, Add folder…). Only for a project that is a git repository with a commit: **New
-  worktree** or **In the folder**, and, for a worktree, the branch it starts from. New worktree is the default every time, and it
+- **Chips:** Project (No project, the projects, Add folder…). Only for a project that is a git repository with a commit: **Its own copy**
+  or **Your folder**, and, for a worktree, the branch it starts from. Its own copy is the default every time, and it
   is reset to it when the project changes; the choice is for the session only.
 - **Return** (or **⌘Return**, "send now" everywhere) starts the thread and opens it. **⌥⌘Return** starts it without opening: the screen stays, the box is empty with the
   keyboard in it, and one quiet line says "Started <title>". A background start that is refused puts the words back.

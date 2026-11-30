@@ -29,7 +29,8 @@ fn new_thread_has_the_same_three_chips_with_the_same_keys_and_says_where_it_will
     assert_eq!(label_of(&rt, "chip-model"), "Model: Sonnet");
     assert_eq!(label_of(&rt, "chip-effort"), "Effort: High");
     assert_eq!(label_of(&rt, "chip-access"), "Access: Ask before risky steps");
-    assert_eq!(label_of(&rt, "new-thread-where"), "acme-api \u{b7} its own copy from main");
+    assert_eq!(label_of(&rt, "place-picker"), "Where it works: Its own copy");
+    assert!(!has_key(&rt, "new-thread-where"), "the chips say it: no second line");
     let cmd_shift = Mods { cmd: true, shift: true, ..Mods::default() };
     for (c, menu) in [('m', "chip-model-default"), ('e', "chip-effort-default"), ('a', "chip-access-as-settings")] {
         press(&mut rt, Key::Command(c), cmd_shift);
@@ -49,9 +50,10 @@ fn new_thread_has_the_same_three_chips_with_the_same_keys_and_says_where_it_will
 }
 
 #[test]
-fn the_line_under_the_composer_follows_where_the_thread_will_work() {
+fn the_place_chip_says_where_and_a_line_only_where_there_is_no_chip() {
     let rt = runtime((1200.0, 800.0), false, scene("new-thread-in-folder"));
-    assert_eq!(label_of(&rt, "new-thread-where"), "acme-api \u{b7} in your folder");
+    assert_eq!(label_of(&rt, "place-picker"), "Where it works: Your folder");
+    assert!(!has_key(&rt, "new-thread-where"), "the chips say it: no second line");
     let rt = runtime((1200.0, 800.0), false, scene("new-thread"));
     assert!(label_of(&rt, "new-thread-where").starts_with("No project \u{b7} "));
 }

@@ -1,7 +1,7 @@
 {
   "name": "new-thread-in-folder",
   "title": "New thread in a repository: In the folder makes no worktree",
-  "about": "A git project offers \"New worktree\" (the default) and a branch to start from. Choosing \"In the folder\" hides the branch chip, and the thread works in the person's own checkout: no worktree is made, no neko/ branch exists, and the run's folder is the project's.",
+  "about": "A git project offers \"Its own copy\" (the default) and a branch to start from. Choosing \"Your folder\" hides the branch chip, and the thread works in the person's own checkout: no worktree is made, no neko/ branch exists, and the run's folder is the project's.",
   "cli": [
     "fake"
   ],
@@ -53,7 +53,7 @@
           {
             "see": {
               "key": "place-picker",
-              "label": "New worktree"
+              "label": "Its own copy"
             }
           },
           {
@@ -65,7 +65,7 @@
         ]
       },
       "within": 10,
-      "expect": "A repository offers New worktree and the branch it starts from (main)"
+      "expect": "A repository offers Its own copy and the branch it starts from (main)"
     },
     {
       "do": "snap",
@@ -82,7 +82,7 @@
       "do": "click",
       "on": {
         "role": "menuitemcheckbox",
-        "label": "In the folder"
+        "label": "Your folder"
       }
     },
     {
@@ -92,7 +92,7 @@
           {
             "see": {
               "key": "place-picker",
-              "label": "In the folder"
+              "label": "Your folder"
             }
           },
           {
@@ -102,12 +102,12 @@
           }
         ]
       },
-      "expect": "In the folder: the branch chip goes (the checkout's own branch is where it works)"
+      "expect": "Your folder: the branch chip goes (the checkout's own branch is where it works)"
     },
     {
       "do": "snap",
       "name": "in-folder",
-      "expect": "The chips with In the folder chosen"
+      "expect": "The chips with Your folder chosen"
     },
     {
       "do": "git-record",

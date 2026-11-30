@@ -186,8 +186,9 @@ menu is open (a hairline then), no focus ring until a key moves focus. ⌘⇧M, 
   stores it with the thread before the first run starts, so that run's `--model`, `--effort` and `--permission-mode` are the chosen ones.
   Nothing chosen: Settings' access and the CLI's own model and effort, as before. A thread started in a cat's clowder is held to the
   cat's access exactly as a thread's chip is: the wider rows are faint, the screen narrows a stale choice when it sends, and the daemon
-  refuses a wider one (`escalation_denied`) before any thread is made. Quietly under the chips one line says where the thread will work,
-  in the chips' words: "acme-calc · its own copy from main", "acme-calc · in your folder", "No project · a scratch folder of its own".
+  refuses a wider one (`escalation_denied`) before any thread is made. Where the thread will work is said by the chips themselves in a
+  repository (project · "Its own copy" or "Your folder" · branch); only where there is no place chip a quiet line under them says it:
+  "acme-calc · in your folder" (a plain folder) or "No project · a scratch folder of its own".
   Tests: `tests/new_thread_chips.rs`, `tests/new_thread.rs` (the first run's argv), `crates/neko-daemon/tests/choices.rs`; scenes
   `new-thread-chips`, `new-thread-chips-access-open`, `new-thread-crew-capped`; rig scenario `new-thread-chips`.
 - **Not here yet:** `+` attachments, and the `@` and `/` menus (S15b).
