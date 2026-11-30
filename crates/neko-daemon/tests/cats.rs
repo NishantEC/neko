@@ -184,7 +184,7 @@ fn a_crew_thread_is_handed_crew_md_once_per_run_verbatim_and_the_persons_words_s
     let block = format!("<neko-clowder>\nThis thread is in tofu's clowder. tofu is one of the person's cats in Neko, a named agent that looks after this work; the threads it runs are its clowder.\ntofu hears when each of your turns ends. Its messages to you come inside <neko-from cat=\"tofu\">, and a thread it started begins with its brief: those are tofu's words, not the person's.\n\ntofu's purpose:\nKeeps the docs tidy.\n\ntofu's words for its clowder (CLOWDER.md):\n{rules}</neko-clowder>");
     // The crew's block, verbatim, then what Neko tells every agent about subagents (docs/knowledge/subagents.md) and a thread about
     // Cattains (cats.md): one argument, once.
-    let whole = format!("{block}\n\n{}\n\n{}\n\n{}", neko_core::subagents::PARAGRAPH, neko_core::waits::PARAGRAPH, neko_core::subagents::CATTAINS_PARAGRAPH);
+    let whole = format!("{block}\n\n{}\n\n{}\n\n{}\n\n{}", neko_core::subagents::PARAGRAPH, neko_core::subagents::REVIEW_PARAGRAPH, neko_core::waits::PARAGRAPH, neko_core::subagents::CATTAINS_PARAGRAPH);
     assert_eq!(appended(args), [whole.as_str()], "the block, once, verbatim");
     assert!(!args.iter().any(|a| a.contains("TOFU-OWN-RULE")), "RULES.md is the Cattain's own, not its crew's");
     assert!(!args.iter().any(|a| a == "--add-dir"), "a crew thread reads its own folder");
@@ -270,7 +270,7 @@ fn a_thread_with_no_cat_is_handed_no_cat_block_and_its_words_untouched() {
     assert_eq!(runs.len(), 1);
     let (args, said) = runs[0];
     // What every agent is told about subagents (and a thread about Cattains) is still appended; no cat's block is, and the snapshot flag goes with the text.
-    assert_eq!(appended(args), [format!("{}\n\n{}\n\n{}", neko_core::subagents::PARAGRAPH, neko_core::waits::PARAGRAPH, neko_core::subagents::CATTAINS_PARAGRAPH)]);
+    assert_eq!(appended(args), [format!("{}\n\n{}\n\n{}\n\n{}", neko_core::subagents::PARAGRAPH, neko_core::subagents::REVIEW_PARAGRAPH, neko_core::waits::PARAGRAPH, neko_core::subagents::CATTAINS_PARAGRAPH)]);
     assert!(args.iter().all(|a| !a.contains("neko-cat")), "no cat block anywhere in the arguments");
     assert_eq!(said, &[words.to_owned()]);
     let t = transcript(&mut c, &task.id);

@@ -215,9 +215,9 @@ fn items_in_two_workspaces_are_grouped_and_survive_a_restart() {
     std::fs::create_dir_all(&folder).unwrap();
     let mut core = open(&d);
     let ws = core.add_workspace(&folder.to_string_lossy()).unwrap().workspace.id;
-    let (first, _) = core.create_task("First, in General").unwrap();
-    let (second, _) = core.create_task_in("Second, in acme-api", Some(&ws)).unwrap();
-    let (third, _) = core.create_task("Third, in General").unwrap();
+    let (first, _) = core.create_task("First in General").unwrap();
+    let (second, _) = core.create_task_in("Second in acme-api", Some(&ws)).unwrap();
+    let (third, _) = core.create_task("Third in General").unwrap();
     let (waiting, _) = core.create_task("Waiting on a request").unwrap();
     for (t, words) in [(&first, "Which one?"), (&second, "Shall I push it?"), (&third, "Keep it?")] {
         let mut b = begin(&mut core, &d, &t.id);
@@ -228,7 +228,7 @@ fn items_in_two_workspaces_are_grouped_and_survive_a_restart() {
     ask(&mut core, &mut w, "cli-9");
     let titles = |items: &[NeedsItem]| items.iter().map(|i| i.title.clone()).collect::<Vec<_>>();
     let before = derive(&core.store).unwrap();
-    assert_eq!(titles(&before), ["First, in General", "Third, in General", "Waiting on a request", "Second, in acme-api"]);
+    assert_eq!(titles(&before), ["First in General", "Third in General", "Waiting on a request", "Second in acme-api"]);
     assert_eq!(before[3].workspace, ws);
     drop(w);
     drop(core);
@@ -237,7 +237,7 @@ fn items_in_two_workspaces_are_grouped_and_survive_a_restart() {
     let now = core.now();
     core.store.interrupt_leftovers(now).unwrap();
     let after = derive(&core.store).unwrap();
-    assert_eq!(titles(&after), ["First, in General", "Third, in General", "Second, in acme-api"]);
+    assert_eq!(titles(&after), ["First in General", "Third in General", "Second in acme-api"]);
     assert_eq!(after, before.into_iter().filter(|i| i.task != waiting.id).collect::<Vec<_>>(), "the same items, the same order");
     assert_eq!(status(&core, &waiting.id), TaskStatus::Interrupted, "an interrupted task needs nothing: a follow-up carries on");
 }
