@@ -88,7 +88,7 @@
           {
             "see": {
               "key": "band-title",
-              "text": "What changed this week?"
+              "text": "What changed this week"
             }
           },
           {
@@ -136,7 +136,7 @@
       "do": "click",
       "on": {
         "role": "option",
-        "label": "What changed this week?"
+        "label": "What changed this week"
       }
     },
     {
@@ -144,7 +144,7 @@
       "until": {
         "see": {
           "key": "band-title",
-          "text": "What changed this week?"
+          "text": "What changed this week"
         }
       },
       "expect": "Another thread is open"
@@ -331,7 +331,7 @@
               },
               {
                 "role": "option",
-                "label": "What changed this week?"
+                "label": "What changed this week"
               }
             ]
           },

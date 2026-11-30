@@ -41,7 +41,15 @@ pub fn short_title(words: &str) -> String {
     // Politeness first, as often as it comes ("Hey, can you …").
     loop {
         let lower = rest.to_lowercase();
-        let Some(lead) = LEAD_INS.iter().find(|l| lower.strip_prefix(**l).is_some_and(|r| r.is_empty() || r.starts_with([' ', ',', '!', '.']))) else { break };
+        // A greeting is dropped only when it greets ("Hey, could you …"), not when it is the message ("Hello [thing]").
+        let greeting = |l: &str| matches!(l, "hey" | "hi" | "hello");
+        let Some(lead) = LEAD_INS.iter().find(|l| {
+            lower.strip_prefix(**l).is_some_and(|r| {
+                if greeting(l) { r.starts_with([',', '!']) && r.trim_start_matches([',', '!', ' ']).split_whitespace().count() >= 2 } else { r.is_empty() || r.starts_with([' ', ',', '!', '.']) }
+            })
+        }) else {
+            break;
+        };
         rest = rest[lead.len()..].trim_start_matches([' ', ',', '!', '.']);
         stripped = true;
     }
@@ -158,6 +166,7 @@ mod tests {
 
     #[test]
     fn nothing_to_say_still_gives_the_old_title_and_a_long_identifier_is_cut() {
+        assert_eq!(short_title("Hello [fake:plain]"), "Hello [fake:plain]", "a greeting that is the message stays");
         assert_eq!(short_title(""), "");
         assert_eq!(short_title("   \n  "), "");
         assert!(short_title(&"x".repeat(200)).chars().count() <= MAX + 1);
