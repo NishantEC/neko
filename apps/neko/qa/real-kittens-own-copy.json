@@ -137,7 +137,7 @@
       "do": "wait",
       "until": {
         "see": {
-          "text": "Message Claude"
+          "key": "reply-submit", "label_is": "Send"
         }
       },
       "within": 120,

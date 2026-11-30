@@ -64,6 +64,16 @@
       "expect": "One card offers the merge once both kittens committed"
     },
     {
+      "do": "wait",
+      "until": {
+        "see": {
+          "key": "reply-submit", "label_is": "Send"
+        }
+      },
+      "within": 60,
+      "expect": "The woken run has ended: Merge is on"
+    },
+    {
       "do": "assert",
       "that": {
         "see": {
