@@ -200,6 +200,9 @@ fn run_review_undo_redo_and_the_agent_is_told() {
 
     // The follow-up tells the agent, and the undone run can no longer be redone.
     assert!(matches!(c.request(Request::FollowUp { task: task.id.clone(), words: "Carry on".into(), answering: None, mode: None }).unwrap(), Reply::Sent { .. }));
+    // Events of the thread's last changes (the row line "Undone", `undo::note_line`) are still queued and say Done: wait for the new run
+    // first, then for its end.
+    wait_status(&mut c, &task.id, &[TaskStatus::Working]);
     wait_status(&mut c, &task.id, &[TaskStatus::Done, TaskStatus::Failed]);
     let t = transcript(&mut c, &task.id);
     let said: Vec<&str> = t.parts.iter().filter_map(|p| if let PartBody::Agent { text, .. } = &p.body { Some(text.as_str()) } else { None }).collect();
