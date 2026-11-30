@@ -88,6 +88,7 @@ Claude Code (2026-11-28: `real-crew`, `real-make-cattain` twice, `real-kittens-o
 | --- | --- | --- |
 | `real-smoke` | one tiny thread in Ask, a file written, a follow-up | the basic loop |
 | `real-steer` | a steer read mid-turn | the composer |
+| `real-core-loop` | ask, steer, approve each step, review, undo, redo, commit, land (Squash), in a temp copy of a small repo | the whole core loop (audit 2026-11-30) |
 | `real-questions`, `real-timer`, `real-kittens`, `real-kittens-own-copy`, `real-cattain`, `real-make-cattain`, `real-crew` | Neko's MCP tools used as told | S9 to S13 |
 | `real-ask-mode` | a Bash and an edit of `.claude/settings.json` in Ask: 2 request cards, each Allow once, and at each card the step has not happened yet (0 silent edits) | roast batch 2: protected paths ask |
 | `real-hook-deny` | a denied command never runs, shows Denied, the run ends with words, nothing else tried | the hook's deny |
