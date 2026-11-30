@@ -37,11 +37,13 @@ const DANGLING: [&str; 17] = ["a", "an", "the", "to", "for", "in", "on", "of", "
 pub fn short_title(words: &str) -> String {
     let line = words.lines().map(str::trim).find(|l| l.chars().any(char::is_alphanumeric) && !l.starts_with("```")).unwrap_or("");
     let mut rest: &str = line;
+    let mut stripped = false;
     // Politeness first, as often as it comes ("Hey, can you …").
     loop {
         let lower = rest.to_lowercase();
         let Some(lead) = LEAD_INS.iter().find(|l| lower.strip_prefix(**l).is_some_and(|r| r.is_empty() || r.starts_with([' ', ',', '!', '.']))) else { break };
         rest = rest[lead.len()..].trim_start_matches([' ', ',', '!', '.']);
+        stripped = true;
     }
     let clause = first_clause(rest);
     let mut tokens = tokens(clause);
@@ -51,8 +53,9 @@ pub fn short_title(words: &str) -> String {
     }
     let mut out = tokens.join(" ");
     out = out.trim_end_matches([',', ';', ':', '.', '!', '?', '-', '\u{2014}', '"', '\'']).trim_end().to_owned();
-    // A plain lower-case first word is capitalised ("fix the login" is "Fix the login"); a name or identifier is left alone.
-    if let Some(first) = out.split(' ').next()
+    // After politeness was dropped a plain lower-case first word is capitalised ("can you fix it" is "Fix it"); otherwise the words are the person's own.
+    if stripped
+        && let Some(first) = out.split(' ').next()
         && first.chars().all(|c| c.is_ascii_lowercase())
         && let Some(c) = out.chars().next()
     {
@@ -131,7 +134,7 @@ mod tests {
         let cases = [
             ("Add a multiply(a, b) function to calc.py and a test for it in test_calc.py, then run the tests with python3 -m unittest and tell me the result.", "Add a multiply(a, b) function to calc.py"),
             ("Can you fix the login bug where Asha's session ends after five minutes?", "Fix the login bug"),
-            ("fix the flaky test_sync_retries test", "Fix the flaky test_sync_retries test"),
+            ("fix the flaky test_sync_retries test", "fix the flaky test_sync_retries test"),
             ("Please rename `fetch_user` to `load_user` everywhere and update the docs.", "Rename `fetch_user` to `load_user` everywhere"),
             ("Refactor the Acme billing module; it has grown too large", "Refactor the Acme billing module"),
             ("Why does the build fail on CI but pass on my laptop?", "Why does the build fail on CI"),
