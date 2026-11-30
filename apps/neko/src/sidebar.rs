@@ -439,7 +439,7 @@ fn threads_section(s: &App, t: &Theme, layer: &mut Vec<El>) -> El {
         Grouping::Project => {
             for g in s.thread_groups() {
                 // With no thread anywhere, No project is not listed (an empty group says nothing); the projects the person added are.
-                if none_at_all && g.workspace.is_none_or(|w| w.is_general()) {
+                if (none_at_all || !loaded) && g.workspace.is_none_or(|w| w.is_general()) {
                     continue;
                 }
                 groups = groups.child(group(s, t, &g, layer));
@@ -744,9 +744,14 @@ fn group(s: &App, t: &Theme, g: &threads::Group<'_>, layer: &mut Vec<El>) -> El 
         return sec;
     }
     if g.threads.is_empty() && g.settled.is_empty() {
-        // Before the daemon's list arrives: a quiet placeholder, not "No threads yet".
+        // One state at a time (docs/knowledge/threads.md): while the daemon's list is on its way the Threads section says "Loading…"
+        // once, and with no thread anywhere it says "Threads you start appear here" once; a project then shows only its name. "No
+        // threads yet" is for a project with none when other projects have some.
         let waiting = s.daemon != Daemon::Absent && !s.tasks_loaded;
-        let none = text(if waiting { "Loading…" } else { "No threads yet" }).key(format!("{key}-none")).font(t.ty.sm).color(t.ink_faint());
+        if waiting || s.tasks.is_empty() {
+            return sec;
+        }
+        let none = text("No threads yet").key(format!("{key}-none")).font(t.ty.sm).color(t.ink_faint());
         return sec.child(row().h(row_1(t)).pl(indent).center_y().child(none));
     }
     if !g.threads.is_empty() {

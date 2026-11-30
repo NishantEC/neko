@@ -58,6 +58,24 @@ fn with_no_thread_the_section_says_so_and_no_project_is_not_listed() {
 }
 
 #[test]
+fn the_start_up_sidebar_has_one_loading_line_then_one_empty_line_never_two_at_once() {
+    let count = |rt: &rune::Runtime<neko_app::state::App>, what: &str| texts(rt).iter().filter(|t| t.as_str() == what).count();
+    // The daemon's list is on its way: "Loading…" once, no group says it again, no "No threads yet".
+    let loading = runtime((1200.0, 800.0), false, |s: &mut neko_app::state::App| {
+        (scene("sparse-empty"))(s);
+        s.tasks_loaded = false;
+        s.daemon = neko_app::state::Daemon::Starting;
+    });
+    assert_eq!(count(&loading, "Loading…"), 1, "{:?}", texts(&loading));
+    assert_eq!(count(&loading, "No threads yet") + count(&loading, "Threads you start appear here"), 0, "{:?}", texts(&loading));
+    // Loaded, with no thread anywhere: the one empty line; the project shows its name only.
+    let empty = runtime((1200.0, 800.0), false, scene("sparse-empty"));
+    assert_eq!(count(&empty, "Threads you start appear here"), 1);
+    assert_eq!(count(&empty, "No threads yet") + count(&empty, "Loading…"), 0, "{:?}", texts(&empty));
+    assert!(keys(&empty).iter().any(|k| k == "ws-ws_acme"), "the project is still listed");
+}
+
+#[test]
 fn view_groups_by_project_or_gives_one_list_naming_each_projects() {
     let mut rt = runtime((1200.0, 800.0), false, scene("workspaces"));
     assert!(keys(&rt).iter().any(|k| k == "ws-ws_acme"));
