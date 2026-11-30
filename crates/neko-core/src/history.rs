@@ -65,15 +65,25 @@ fn checkpoint_of(r: &rusqlite::Row<'_>) -> rusqlite::Result<Checkpoint> {
     })
 }
 
+/// What a run's undo keeps beside its columns (`runs.undo_extra`, JSON).
+#[derive(Default, serde::Serialize, serde::Deserialize)]
+struct UndoExtra {
+    #[serde(default)]
+    generated: u32,
+    #[serde(default)]
+    head: Option<neko_protocol::undo::CommitLine>,
+}
+
 /// Reads a run's undo from its columns (`undo_state`, `undo_why`, `undo_files`, `undo_added`, `undo_removed`, `undo_committed`, `undo_commits`,
 /// from `first` on).
-pub(crate) fn undo_of(r: &rusqlite::Row<'_>, first: usize) -> rusqlite::Result<Option<RunUndo>> {
+pub(crate) fn undo_of(r: &rusqlite::Row<'_>, first: usize, extra: Option<&str>) -> rusqlite::Result<Option<RunUndo>> {
     let Some(state) = r.get::<_, Option<String>>(first)? else { return Ok(None) };
+    let extra: UndoExtra = extra.and_then(|e| serde_json::from_str(e).ok()).unwrap_or_default();
     let changes = match (r.get::<_, Option<u32>>(first + 2)?, r.get::<_, Option<u32>>(first + 3)?, r.get::<_, Option<u32>>(first + 4)?) {
-        (Some(files), Some(added), Some(removed)) => Some(Changes { files, added, removed }),
+        (Some(files), Some(added), Some(removed)) => Some(Changes { files, added, removed, generated: extra.generated }),
         _ => None,
     };
-    Ok(Some(RunUndo { state: status_of::<UndoState>(&state)?, why: r.get(first + 1)?, changes, committed: r.get::<_, Option<i64>>(first + 5)?.unwrap_or(0) != 0, commits: r.get::<_, Option<i64>>(first + 6)?.unwrap_or(0).max(0) as u32 }))
+    Ok(Some(RunUndo { state: status_of::<UndoState>(&state)?, why: r.get(first + 1)?, changes, committed: r.get::<_, Option<i64>>(first + 5)?.unwrap_or(0) != 0, commits: r.get::<_, Option<i64>>(first + 6)?.unwrap_or(0).max(0) as u32, head: extra.head }))
 }
 
 impl Store {
@@ -144,9 +154,11 @@ impl Store {
     pub fn set_run_undo(&mut self, run: &RunId, u: &RunUndo, now_ms: i64) -> Result<(Run, u64), StoreError> {
         let tx = self.conn.transaction()?;
         let (files, added, removed) = u.changes.map_or((None, None, None), |c| (Some(c.files), Some(c.added), Some(c.removed)));
+        let generated = u.changes.map_or(0, |c| c.generated);
+        let extra = (generated > 0 || u.head.is_some()).then(|| serde_json::to_string(&UndoExtra { generated, head: u.head.clone() }).unwrap_or_default());
         tx.execute(
-            "UPDATE runs SET undo_state = ?2, undo_why = ?3, undo_files = ?4, undo_added = ?5, undo_removed = ?6, undo_committed = ?7, undo_commits = ?8 WHERE id = ?1",
-            params![run.0, status_name(u.state), u.why, files, added, removed, u.committed as i64, u.commits as i64],
+            "UPDATE runs SET undo_state = ?2, undo_why = ?3, undo_files = ?4, undo_added = ?5, undo_removed = ?6, undo_committed = ?7, undo_commits = ?8, undo_extra = ?9 WHERE id = ?1",
+            params![run.0, status_name(u.state), u.why, files, added, removed, u.committed as i64, u.commits as i64, extra],
         )?;
         let seq = crate::records::log_event(&tx, now_ms, &run.0, "run_undo", serde_json::json!({ "state": status_name(u.state) }))?;
         tx.commit()?;

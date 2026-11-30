@@ -928,7 +928,7 @@ mod tests {
         let said = |t: &str| words(2, "r", t);
         assert!(asks_by_its_words(&[said("I looked at both.\n\nWhich branch should I use?")], &run, None), "one question, alone, nothing changed");
         assert!(!asks_by_its_words(&[edit.clone(), said("Done. Want me to also update the docs?")], &run, None), "an offer after edits");
-        assert!(!asks_by_its_words(&[said("Done.\n\nWant me to also update the docs?")], &run, Some(&Changes { files: 2, added: 3, removed: 1 })), "files changed");
+        assert!(!asks_by_its_words(&[said("Done.\n\nWant me to also update the docs?")], &run, Some(&Changes { files: 2, added: 3, removed: 1, generated: 0 })), "files changed");
         assert!(!asks_by_its_words(&[said("Done. Want me to also update the docs?")], &run, None), "two sentences: an offer at the end of a report");
         assert!(!asks_by_its_words(&[said("Shall I merge? I won't until you say so.")], &run, None), "it ends with a statement");
         assert!(asks_by_its_words(&[said("Should I rename **all four**, or keep `Settings`?")], &run, None));

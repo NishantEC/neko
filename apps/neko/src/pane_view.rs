@@ -207,34 +207,78 @@ fn file_line(t: &Theme, key: String, path: &str, counts: Option<(u32, u32)>, mut
 /// How many files Overview lists before "Show all".
 const FILES: usize = 5;
 
-/// What the thread changed: the figures, the first files, Review, Undo or Redo, and the one quiet line undo sometimes has.
+/// "+9 −1 · 2 files", as one line of figures (the label says it in words).
+fn figures_line(t: &Theme, key: &str, c: neko_protocol::Changes, undone: bool) -> El {
+    let figures = row()
+        .key(key.to_owned())
+        .role("note")
+        .label(format!("{} changed, {} lines added, {} removed{}", crate::pane::files_words(c.files), c.added, c.removed, if undone { ", now undone" } else { "" }))
+        .gap(t.space.at(2.0))
+        .center_y()
+        .child(text(format!("+{}", c.added)).font(weight(tabular(t.ty.sm), t.ty.semibold)).color(t.c.success.fg).a11y_hidden())
+        .child(text(format!("\u{2212}{}", c.removed)).font(weight(tabular(t.ty.sm), t.ty.semibold)).color(t.c.danger.fg).a11y_hidden())
+        .child(text(format!("\u{b7} {}", crate::pane::files_words(c.files))).font(t.ty.sm).color(t.ink_muted()).a11y_hidden());
+    if undone { figures.child(text("\u{b7} now undone").font(t.ty.sm).color(t.ink_muted()).a11y_hidden()) } else { figures }
+}
+
+/// The generated files, as one quiet line at the end of a list; it opens the Changes tab on `source`, where they are listed last.
+fn generated_line(t: &Theme, key: &str, n: u32, source: DiffSource) -> El {
+    let words = neko_protocol::words::plural(n as usize, "generated file", "generated files");
+    row().key(format!("{key}-row")).child(Button::<App>::new(key.to_owned(), words).variant(ButtonVariant::Ghost).size(Size::Sm).on_press(move |s: &mut App| s.open_changes_source(source)).build(t))
+}
+
+/// The first files of a list (generated ones never), each with its own counts.
+fn file_list(t: &Theme, files: &[neko_protocol::DiffFile], undone: bool) -> El {
+    let mut list = col().key("pane-changes-files").role("list").label("Files changed").w_full();
+    for (i, f) in files.iter().filter(|f| !f.generated).take(FILES).enumerate() {
+        list = list.child(file_line(t, format!("pane-file-{i}"), &crate::review_view::file_label(f), (!f.binary).then_some((f.added, f.removed)), undone));
+    }
+    list
+}
+
+/// What the thread changed: the figures, the first files, Review, Undo or Redo, and the one quiet line undo sometimes has. Once the
+/// thread's branch holds commits, it says what is committed and what is not, apart.
 fn changes(s: &App, t: &Theme, root: &TaskId, o: Option<&Overview>) -> Option<El> {
     let c = o.and_then(|o| o.changes.as_ref()).filter(|c| !c.files.is_empty());
+    let committed = o.and_then(|o| o.committed.as_ref());
     let offer = offered(s, root);
-    if c.is_none() && offer.is_none() {
+    if c.is_none() && committed.is_none() && offer.is_none() {
         return None;
     }
     let mut body = Vec::new();
     let undone = offer.as_ref().is_some_and(|(_, o)| o.undone);
-    if let Some(c) = c {
-        let n = c.files.len() as u32;
-        let figures = row()
-            .key("pane-changes-figures")
-            .role("note")
-            .label(format!("{} changed, {} lines added, {} removed{}", crate::pane::files_words(n), c.added, c.removed, if undone { ", now undone" } else { "" }))
-            .gap(t.space.at(2.0))
-            .center_y()
-            .child(text(format!("+{}", c.added)).font(weight(tabular(t.ty.sm), t.ty.semibold)).color(t.c.success.fg).a11y_hidden())
-            .child(text(format!("\u{2212}{}", c.removed)).font(weight(tabular(t.ty.sm), t.ty.semibold)).color(t.c.danger.fg).a11y_hidden())
-            .child(text(format!("\u{b7} {}", crate::pane::files_words(n))).font(t.ty.sm).color(t.ink_muted()).a11y_hidden());
-        body.push(if undone { figures.child(text("\u{b7} now undone").font(t.ty.sm).color(t.ink_muted()).a11y_hidden()) } else { figures });
-        let mut list = col().key("pane-changes-files").role("list").label("Files changed").w_full();
-        for (i, f) in c.files.iter().take(FILES).enumerate() {
-            list = list.child(file_line(t, format!("pane-file-{i}"), &crate::review_view::file_label(f), (!f.binary).then_some((f.added, f.removed)), undone));
+    if let (Some(done), Some(o)) = (committed, o) {
+        // Committed on the thread's branch, and what is still loose in the folder.
+        body.push(text(format!("Committed on {}", done.branch)).key("pane-committed").role("note").font(t.ty.sm).color(t.ink_muted()).truncate_middle().min_w(0.0));
+        body.push(figures_line(t, "pane-committed-figures", done.changes, false));
+        let loose = o.uncommitted.unwrap_or_default();
+        if loose.files == 0 && loose.generated == 0 {
+            body.push(text("Not committed \u{b7} nothing").key("pane-uncommitted").role("note").font(t.ty.sm).color(t.ink_muted()));
+        } else {
+            body.push(text("Not committed").key("pane-uncommitted").role("note").font(t.ty.sm).color(t.ink_muted()));
+            if loose.files > 0 {
+                body.push(figures_line(t, "pane-uncommitted-figures", loose, false));
+                body.push(file_list(t, &o.uncommitted_files, false));
+                if loose.files as usize > FILES {
+                    body.push(row().child(Button::<App>::new("pane-changes-all", format!("Show all {}", loose.files)).variant(ButtonVariant::Ghost).size(Size::Sm).on_press(|s: &mut App| s.open_changes_source(DiffSource::Uncommitted)).build(t)));
+                }
+            }
+            if loose.generated > 0 {
+                body.push(generated_line(t, "pane-generated", loose.generated, DiffSource::Uncommitted));
+            }
         }
-        body.push(list);
-        if c.files.len() > FILES {
-            body.push(row().child(Button::<App>::new("pane-changes-all", format!("Show all {}", c.files.len())).variant(ButtonVariant::Ghost).size(Size::Sm).on_press(|s: &mut App| s.open_changes_source(DiffSource::Thread)).build(t)));
+    } else if let Some(c) = c {
+        let shown = c.source_files().count() as u32;
+        let counts = neko_protocol::Changes { files: shown, added: c.added, removed: c.removed, generated: c.generated() };
+        if shown > 0 {
+            body.push(figures_line(t, "pane-changes-figures", counts, undone));
+            body.push(file_list(t, &c.files, undone));
+            if shown as usize > FILES {
+                body.push(row().child(Button::<App>::new("pane-changes-all", format!("Show all {shown}")).variant(ButtonVariant::Ghost).size(Size::Sm).on_press(|s: &mut App| s.open_changes_source(DiffSource::Thread)).build(t)));
+            }
+        }
+        if counts.generated > 0 {
+            body.push(generated_line(t, "pane-generated", counts.generated, DiffSource::Thread));
         }
     }
     if let Some((_, offer)) = &offer

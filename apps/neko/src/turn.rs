@@ -375,26 +375,41 @@ pub fn change_line(t: &Theme, r: &Run, o: &Offer, changed: Option<neko_protocol:
         return o.line.as_ref().map(note);
     }
     let files = |n: u32| neko_protocol::words::plural(n as usize, "file", "files");
+    let generated = |n: u32| neko_protocol::words::plural(n as usize, "generated file", "generated files");
+    let commit = r.undo.as_ref().filter(|u| u.committed);
+    // What it changed, in words: the files a status shows; or, when there are none, the generated files, or the commit it made.
+    let what = |c: neko_protocol::Changes| match (c.files, c.generated) {
+        (0, 0) => commit.map_or_else(|| "nothing".to_owned(), committed_words),
+        (0, g) => generated(g),
+        (n, _) => files(n),
+    };
     // A failure says what every surface says of one: its word and its cause (`neko_protocol::status`), then what it changed.
     let failure = || crate::briefing::end_words(neko_protocol::briefing::FinishedEnd::Failed, r.reason.as_deref().filter(|w| !w.is_empty()));
+    let only_commit = changed.is_some_and(|c| c.files == 0 && c.generated == 0) && commit.is_some();
     let words = match (r.status, changed) {
-        (RunStatus::Failed, Some(c)) => format!("{} \u{b7} changed {}", failure(), files(c.files)),
+        (RunStatus::Failed, Some(c)) => format!("{} \u{b7} changed {}", failure(), what(c)),
         (RunStatus::Failed, None) => failure(),
-        (RunStatus::Stopped, Some(c)) => format!("Stopped after changing {}", files(c.files)),
-        (RunStatus::Interrupted, Some(c)) => format!("Interrupted after changing {}", files(c.files)),
-        (_, Some(c)) if o.undone => format!("Changed {}, now undone", files(c.files)),
-        (_, Some(c)) => format!("Changed {}", files(c.files)),
+        (RunStatus::Stopped, Some(c)) => format!("Stopped after changing {}", what(c)),
+        (RunStatus::Interrupted, Some(c)) => format!("Interrupted after changing {}", what(c)),
+        (_, Some(c)) if only_commit => what(c),
+        (_, Some(c)) if o.undone => format!("Changed {}, now undone", what(c)),
+        (_, Some(c)) if c.files == 0 => format!("Added {}", what(c)),
+        (_, Some(c)) => format!("Changed {}", what(c)),
         _ => "Finished".to_owned(),
     };
     let ink = if failed { t.c.danger.fg } else if o.undone { t.ink_faint() } else { t.ink_muted() };
     let dot = || text("\u{b7}").font(t.ty.sm).color(t.ink_faint()).mx(t.space.at(1.0)).a11y_hidden();
     let mut line = row().key(key.clone()).role("group").label(words.clone()).w_full().min_h(t.control.md).gap(0.0).center_y().flex_wrap().child(text(words).font(t.ty.sm).color(ink).a11y_hidden());
-    if let Some(c) = changed {
+    if let Some(c) = changed.filter(|c| c.files > 0) {
         let mut facts = row().key(format!("{key}-facts")).gap(t.space.at(1.5)).label(format!("{} lines added, {} removed", c.added, c.removed)).role("note").children(figures(t, c.added, c.removed, weight(t.ty.sm, t.ty.semibold)));
         if o.undone {
             facts = facts.opacity(0.6);
         }
         line = line.child(dot()).child(facts);
+        // The generated files are one quiet word after the counts, never in them.
+        if c.generated > 0 {
+            line = line.child(dot()).child(text(generated(c.generated)).key(format!("{key}-generated")).role("note").font(t.ty.sm).color(t.ink_faint()));
+        }
     }
     if !kitten {
         if o.review {
@@ -413,10 +428,24 @@ pub fn change_line(t: &Theme, r: &Run, o: &Offer, changed: Option<neko_protocol:
         }
     }
     let mut out = col().w_full().gap(0.0).child(line);
+    // A run that changed files and also committed says which commit, on a line of its own.
+    if let (Some(u), false) = (commit, only_commit) {
+        out = out.child(text(committed_words(u)).key(format!("{key}-committed")).role("note").font(t.ty.sm).color(t.ink_faint()).wrap().min_w(0.0));
+    }
     if let Some(l) = &o.line {
         out = out.child(note(l));
     }
     Some(out)
+}
+
+/// What a run's commits read as: "Committed a1cfcc7 · Add multiply", or "Committed 2 commits · last a1cfcc7 · Add multiply".
+pub fn committed_words(u: &neko_protocol::RunUndo) -> String {
+    match (&u.head, u.commits) {
+        (Some(h), 0 | 1) => format!("Committed {} \u{b7} {}", h.id, h.subject),
+        (Some(h), n) => format!("Committed {n} commits \u{b7} last {} \u{b7} {}", h.id, h.subject),
+        (None, 0 | 1) => "Committed".to_owned(),
+        (None, n) => format!("Committed {n} commits"),
+    }
 }
 
 /// How many steps a run took: its tool calls. The band's chip and the run's own fold both count this, so they agree.

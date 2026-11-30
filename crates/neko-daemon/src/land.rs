@@ -353,6 +353,16 @@ fn plan(shared: &Shared, task: &TaskId) -> Option<Plan> {
     Some(Plan { own, base, ahead, conflicts, tree: None })
 }
 
+/// What the thread's own branch holds that its base lacks: its files and lines (merge base to branch), generated files counted apart.
+pub fn committed(shared: &Shared, task: &TaskId) -> Option<neko_protocol::undo::Committed> {
+    let p = plan(shared, task)?;
+    let repo = Git(p.own.repo.clone());
+    let mb = repo.out(&["merge-base", &p.base, &p.own.branch])?;
+    let folder = neko_core::checkpoint::Folder { kind: neko_core::checkpoint::Kind::Repo, work: p.own.repo.clone(), shadow: None };
+    let files = neko_core::checkpoint::files(&folder, &mb, &p.own.branch).ok()?;
+    Some(neko_protocol::undo::Committed { branch: p.own.branch, changes: neko_core::checkpoint::count(&files) })
+}
+
 /// The Land row of a thread (`get_land`).
 pub fn get(shared: &Arc<Shared>, task: &TaskId) -> Reply {
     Reply::Land { land: get_row(shared, task) }

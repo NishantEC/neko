@@ -501,6 +501,9 @@ const MIGRATIONS: &[Migration] = &[
         check_words TEXT NOT NULL DEFAULT '',
         check_ms INTEGER NOT NULL DEFAULT 0
     );"),
+    // 29 (core loop, deep slice 2; protocol 36, additive): what a run's undo says beyond its counts, as JSON (`undo_extra`): how many
+    // generated files it added (`generated`) and its newest commit (`head`: short id and subject). NULL for a run recorded before.
+    Migration::Sql("ALTER TABLE runs ADD COLUMN undo_extra TEXT;"),
 ];
 
 /// Migration 9's step: each task's `latest_line` from its newest agent words.

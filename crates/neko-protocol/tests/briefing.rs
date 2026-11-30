@@ -99,7 +99,7 @@ fn a_finished_task_and_a_round_line_are_pinned() {
         ended_ms: 5,
         end: FinishedEnd::Done,
         answer: Some("Fixed it.".into()),
-        changes: Some(Changes { files: 2, added: 10, removed: 1 }),
+        changes: Some(Changes { files: 2, added: 10, removed: 1, generated: 0 }),
         branch: Some("neko/abc".into()),
         run: RunId("run_1".into()),
         offer: Offer { review: true, action: Some((Action::Undo, true)), line: None, undone: false, commits: 0, branch: None },

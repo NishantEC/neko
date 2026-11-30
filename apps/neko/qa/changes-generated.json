@@ -1,0 +1,251 @@
+{
+  "name": "changes-generated",
+  "title": "Generated files are not changes",
+  "about": "A run (the fake's pycache script) adds calc.py, test_calc.py and two compiled files under __pycache__/ in a git project's worktree (nothing ignores them). The run card and Overview count the two source files; the two compiled files are one quiet line, \"2 generated files\", listed last in Review and folded until opened. Undo removes all four files, and the person's checkout is untouched.",
+  "cli": [
+    "fake"
+  ],
+  "size": [
+    1280,
+    800
+  ],
+  "setup": {
+    "files": {
+      "acme-calc": {
+        "git": true,
+        "files": {
+          "README.md": "# Acme\nA small project.\n"
+        }
+      }
+    },
+    "daemon_env": {
+      "NEKO_FAKE_RECORD": "$work/fake-record.jsonl"
+    }
+  },
+  "steps": [
+    {
+      "do": "git-record",
+      "repo": "$files/acme-calc",
+      "as": "before"
+    },
+    {
+      "do": "choose-folder",
+      "path": "$files/acme-calc"
+    },
+    {
+      "do": "click",
+      "on": {
+        "key": "composer-input"
+      }
+    },
+    {
+      "do": "type",
+      "text": "Add multiply and a test [fake:pycache]"
+    },
+    {
+      "do": "key",
+      "key": "return"
+    },
+    {
+      "do": "wait",
+      "until": {
+        "all": [
+          {
+            "see": {
+              "key": "band-title",
+              "text": "Add multiply and a test"
+            }
+          },
+          {
+            "see": {
+              "name": "Worked for"
+            }
+          }
+        ]
+      },
+      "within": 15,
+      "expect": "The run finishes"
+    },
+    {
+      "do": "wait",
+      "until": {
+        "all": [
+          {
+            "see": {
+              "key": "run-*-review"
+            }
+          },
+          {
+            "see": {
+              "key": "run-*-undo"
+            }
+          },
+          {
+            "see": {
+              "key": "pane-changes-figures",
+              "label": "2 files changed"
+            }
+          },
+          {
+            "count": {
+              "of": {
+                "key": "pane-file-*"
+              },
+              "is": 2
+            }
+          },
+          {
+            "see": {
+              "key": "pane-generated",
+              "name": "2 generated files"
+            }
+          }
+        ]
+      },
+      "within": 15,
+      "expect": "Overview counts 2 files and says 2 generated files on a quiet line; only the two source files are listed"
+    },
+    {
+      "do": "assert",
+      "that": {
+        "all": [
+          {
+            "see": {
+              "key": "run-*",
+              "name": "Changed 2 files"
+            }
+          },
+          {
+            "see": {
+              "key": "run-*-generated",
+              "name": "2 generated files"
+            }
+          }
+        ]
+      },
+      "expect": "The run card says Changed 2 files, then the generated files apart"
+    },
+    {
+      "do": "snap",
+      "name": "overview",
+      "expect": "Overview and the run card: 2 files, 2 generated files"
+    },
+    {
+      "do": "click",
+      "on": {
+        "key": "run-*-review"
+      }
+    },
+    {
+      "do": "wait",
+      "until": {
+        "all": [
+          {
+            "see": {
+              "name": "calc.py",
+              "in": {
+                "key": "changes-files"
+              }
+            }
+          },
+          {
+            "see": {
+              "name": "test_calc.py",
+              "in": {
+                "key": "changes-files"
+              }
+            }
+          },
+          {
+            "see": {
+              "key": "changes-generated"
+            }
+          }
+        ]
+      },
+      "within": 10,
+      "expect": "Review lists the two source files and one line for the generated files"
+    },
+    {
+      "do": "assert",
+      "that": {
+        "count": {
+          "of": {
+            "key": "diff-*-trigger",
+            "role": "button"
+          },
+          "is": 2
+        }
+      },
+      "expect": "The compiled files are not listed until the line is opened"
+    },
+    {
+      "do": "click",
+      "on": {
+        "key": "changes-generated"
+      }
+    },
+    {
+      "do": "wait",
+      "until": {
+        "count": {
+          "of": {
+            "key": "diff-*-trigger",
+            "role": "button"
+          },
+          "is": 4
+        }
+      },
+      "within": 10,
+      "expect": "Opening the line lists the generated files, after the source"
+    },
+    {
+      "do": "snap",
+      "name": "review-generated",
+      "expect": "Review with the generated files opened"
+    },
+    {
+      "do": "click",
+      "on": {
+        "key": "run-*-undo"
+      }
+    },
+    {
+      "do": "wait",
+      "until": {
+        "see": {
+          "key": "run-*-redo"
+        }
+      },
+      "within": 10,
+      "expect": "Undo is done"
+    },
+    {
+      "do": "assert",
+      "that": {
+        "all": [
+          {
+            "sh": {
+              "run": "cd \"$(git -C files/acme-calc worktree list --porcelain | sed -n 's/^worktree //p' | tail -n 1)\" && ls calc.py test_calc.py __pycache__ 2>/dev/null | wc -l | tr -d ' '",
+              "is": "0"
+            }
+          },
+          {
+            "sh": {
+              "run": "cd \"$(git -C files/acme-calc worktree list --porcelain | sed -n 's/^worktree //p' | tail -n 1)\" && git status --porcelain",
+              "is": ""
+            }
+          }
+        ]
+      },
+      "expect": "Undo removed the generated files too: the worktree is clean"
+    },
+    {
+      "do": "assert",
+      "that": {
+        "git_same": "before"
+      },
+      "expect": "The person's checkout is untouched"
+    }
+  ]
+}

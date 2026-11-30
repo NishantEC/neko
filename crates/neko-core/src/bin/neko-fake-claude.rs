@@ -752,6 +752,40 @@ impl Fake {
                 self.say("I committed a changelog.", 2, Duration::from_millis(10));
                 self.result("Done.", false);
             }
+            "pycache" => {
+                // What a Python run leaves: two source files and, beside them, the compiled files Python wrote (not ignored by the repository).
+                let p = |rel: &str| format!("{cwd}/{rel}");
+                let _ = std::fs::write(p("calc.py"), "def multiply(a, b):\n    return a * b\n");
+                let _ = std::fs::write(p("test_calc.py"), "from calc import multiply\n\ndef test_multiply():\n    assert multiply(2, 3) == 6\n");
+                let _ = std::fs::create_dir_all(p("__pycache__"));
+                let _ = std::fs::write(p("__pycache__/calc.cpython-312.pyc"), [0x16, 0x0d, 0x0d, 0x0a, 0, 1, 2, 3]);
+                let _ = std::fs::write(p("__pycache__/test_calc.cpython-312-pytest-8.pyc"), [0x16, 0x0d, 0x0d, 0x0a, 4, 5, 6, 7]);
+                self.tool("Write", json!({"file_path": p("calc.py")}), false, "Wrote the file.");
+                self.tool("Bash", json!({"command":"python -m pytest"}), false, "1 passed");
+                self.say("I added multiply and a test, and the test passes.", 3, Duration::from_millis(10));
+                self.result("Done.", false);
+            }
+            "small" => {
+                // A small, readable change: one line edited, one small file added.
+                let p = |rel: &str| format!("{cwd}/{rel}");
+                if let Ok(t) = std::fs::read_to_string(p("README.md")) {
+                    let _ = std::fs::write(p("README.md"), t.replace("small", "tidy"));
+                }
+                let _ = std::fs::write(p("calc.py"), "def multiply(a, b):\n    return a * b\n");
+                self.tool("Edit", json!({"file_path": p("README.md"), "old_string":"small","new_string":"tidy"}), false, "The file was edited.");
+                self.tool("Write", json!({"file_path": p("calc.py")}), false, "Wrote the file.");
+                self.say("I tidied the README and added multiply.", 3, Duration::from_millis(10));
+                self.result("Done.", false);
+            }
+            "commit-all" => {
+                // Commits whatever the folder holds (an earlier run's edits) and changes no file itself: a run that only committed.
+                let vcs = |args: &[&str]| std::process::Command::new("git").arg("-C").arg(&cwd).args(["-c", "user.name=Asha", "-c", "user.email=asha@example.com", "-c", "commit.gpgsign=false"]).args(args).status();
+                let _ = vcs(&["add", "-A"]);
+                let _ = vcs(&["commit", "--quiet", "-m", "Add multiply"]);
+                self.tool("Bash", json!({"command":"git add -A && git commit -m 'Add multiply'"}), false, "1 commit");
+                self.say("I committed the changes.", 2, Duration::from_millis(10));
+                self.result("Done.", false);
+            }
             "many" => {
                 let n: usize = arg.parse().unwrap_or(50);
                 for i in 0..n {

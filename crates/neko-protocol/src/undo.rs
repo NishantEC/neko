@@ -48,6 +48,59 @@ pub struct RunUndo {
     /// How many commits it made on the task's branch (version 29; 0 for a run recorded before, whose commits were not counted).
     #[serde(default, skip_serializing_if = "is_zero")]
     pub commits: u32,
+    /// The newest commit it made, as git shows it: its short id and subject ("a1cfcc7", "Add multiply"). The run's card says it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub head: Option<CommitLine>,
+}
+
+/// A commit in one line: a short id and its subject.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct CommitLine {
+    pub id: String,
+    pub subject: String,
+}
+
+/// Whether a new file is clearly generated: a build or cache folder, a compiled or system file. Applied only to files a run added
+/// (and only for display: what is counted and listed first, never what undo restores). Files git ignores never get here at all,
+/// because a checkpoint is `git add -A`, which reads `.gitignore`, `.git/info/exclude` and the person's global excludes itself.
+pub fn looks_generated(path: &str) -> bool {
+    const FOLDERS: [&str; 13] = ["__pycache__", "node_modules", ".pytest_cache", ".mypy_cache", ".ruff_cache", ".next", ".gradle", "DerivedData", ".build", "dist", "build", "target", ".tox"];
+    const NAMES: [&str; 3] = [".DS_Store", "Thumbs.db", "desktop.ini"];
+    const EXTENSIONS: [&str; 11] = ["pyc", "pyo", "class", "o", "obj", "a", "so", "dylib", "dll", "exe", "rlib"];
+    let mut parts = path.split('/').peekable();
+    while let Some(part) = parts.next() {
+        if parts.peek().is_some() {
+            if FOLDERS.contains(&part) {
+                return true;
+            }
+        } else {
+            let ext = part.rsplit_once('.').map(|(_, e)| e.to_ascii_lowercase());
+            return NAMES.contains(&part) || ext.is_some_and(|e| EXTENSIONS.contains(&e.as_str()));
+        }
+    }
+    false
+}
+
+/// The order a review lists files in: changed source first, then new files, then removed ones, generated files last (stable, by path).
+pub fn sort_for_review(files: &mut [DiffFile]) {
+    let rank = |f: &DiffFile| match (f.generated, f.status) {
+        (true, _) => 3,
+        (_, FileStatus::Added) => 1,
+        (_, FileStatus::Deleted) => 2,
+        _ => 0,
+    };
+    files.sort_by(|a, b| rank(a).cmp(&rank(b)).then_with(|| a.path.cmp(&b.path)));
+}
+
+/// Small diffs open by default: every non-generated file has at most [`SMALL_FILE`] changed lines and there are at most
+/// [`SMALL_FILES`] of them. A big review stays folded, with its counts.
+pub const SMALL_FILE: u32 = 80;
+pub const SMALL_FILES: usize = 6;
+
+/// Whether a review opens its files on its own.
+pub fn opens_by_default(files: &[DiffFile]) -> bool {
+    let shown: Vec<&DiffFile> = files.iter().filter(|f| !f.generated).collect();
+    !shown.is_empty() && shown.len() <= SMALL_FILES && shown.iter().all(|f| f.added + f.removed <= SMALL_FILE)
 }
 
 fn is_zero(n: &u32) -> bool {
@@ -62,7 +115,7 @@ impl RunUndo {
 
     /// It changed something: a file, or a commit.
     pub fn changed(&self) -> bool {
-        self.ready() && (self.committed || self.changes.is_some_and(|c| c.files > 0))
+        self.ready() && (self.committed || self.changes.is_some_and(|c| c.all_files() > 0))
     }
 }
 
@@ -105,6 +158,9 @@ pub struct DiffFile {
     pub old_mode: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub new_mode: Option<String>,
+    /// A new file that is clearly generated ([`looks_generated`]) or binary: listed last, folded into "N generated files".
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub generated: bool,
 }
 
 /// Which changes a diff is of.
@@ -138,9 +194,30 @@ pub struct DiffSummary {
     pub source: DiffSource,
     /// The folder the paths are in (the worktree's top folder, or the plain folder).
     pub root: String,
+    /// In review order ([`sort_for_review`]); generated files last.
     pub files: Vec<DiffFile>,
+    /// Lines added and removed by the files that are not generated.
     pub added: u32,
     pub removed: u32,
+}
+
+impl DiffSummary {
+    /// Files git would show, without the generated ones.
+    pub fn source_files(&self) -> impl Iterator<Item = &DiffFile> {
+        self.files.iter().filter(|f| !f.generated)
+    }
+
+    /// How many generated or binary new files there are.
+    pub fn generated(&self) -> u32 {
+        self.files.iter().filter(|f| f.generated).count() as u32
+    }
+}
+
+/// What the thread's own branch holds that its base lacks: the committed side of the Overview.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Committed {
+    pub branch: String,
+    pub changes: Changes,
 }
 
 /// A thread's right pane in one reply.
@@ -158,6 +235,12 @@ pub struct Overview {
     /// What is uncommitted in the folder now; `None` when the folder is not in a git repository or is gone.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub uncommitted: Option<Changes>,
+    /// The files that are uncommitted, in review order.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub uncommitted_files: Vec<DiffFile>,
+    /// What is committed on the thread's own branch and not yet in the branch it began from; `None` when nothing is.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub committed: Option<Committed>,
     /// The Land row (version 29): the thread's own branch against the one it began from, when it is ahead.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub land: Option<crate::Land>,
@@ -270,7 +353,7 @@ pub fn offers(runs: &[Run]) -> Vec<Offer> {
                 UndoState::Unavailable => {
                     Offer { line: Some(format!("Undo is not available for this run: {}.", u.why.as_deref().unwrap_or("Neko could not take a checkpoint"))), ..Offer::default() }
                 }
-                UndoState::Removed if u.committed || u.changes.is_some_and(|c| c.files > 0) => Offer { line: Some(LINE_REMOVED.to_owned()), ..Offer::default() },
+                UndoState::Removed if u.committed || u.changes.is_some_and(|c| c.all_files() > 0) => Offer { line: Some(LINE_REMOVED.to_owned()), ..Offer::default() },
                 UndoState::Removed => Offer::default(),
                 _ if !u.changed() => Offer::default(),
                 UndoState::Applied => {
@@ -344,7 +427,7 @@ mod tests {
     }
 
     fn u(state: UndoState, files: u32) -> Option<RunUndo> {
-        Some(RunUndo { state, why: None, changes: Some(Changes { files, added: files, removed: 0 }), committed: false, commits: 0 })
+        Some(RunUndo { state, why: None, changes: Some(Changes { files, added: files, removed: 0, generated: 0 }), committed: false, commits: 0, head: None })
     }
 
     #[test]
@@ -367,7 +450,7 @@ mod tests {
     #[test]
     fn a_run_that_committed_on_neko_s_own_branch_is_undone_by_moving_it_back_and_elsewhere_reverted() {
         let committed = |branch: &str| {
-            let mut r = run(1, RunStatus::Done, Some(RunUndo { state: UndoState::Applied, why: None, changes: Some(Changes { files: 2, added: 4, removed: 0 }), committed: true, commits: 2 }));
+            let mut r = run(1, RunStatus::Done, Some(RunUndo { state: UndoState::Applied, why: None, changes: Some(Changes { files: 2, added: 4, removed: 0, generated: 0 }), committed: true, commits: 2, head: None }));
             r.branch = Some(branch.into());
             r
         };
@@ -378,7 +461,7 @@ mod tests {
         assert_eq!((other.action, other.commits, other.branch.as_deref()), (Some((Action::Revert, true)), 2, Some("main")));
         assert_eq!(revert_question(other.commits, other.branch.as_deref()), "Revert this run's 2 commits on main?");
         assert_eq!(undo_question(1), "Undo this run's 1 commit?");
-        let reverted = Some(RunUndo { state: UndoState::Reverted, why: None, changes: None, committed: true, commits: 2 });
+        let reverted = Some(RunUndo { state: UndoState::Reverted, why: None, changes: None, committed: true, commits: 2, head: None });
         let o = offers(&[run(1, RunStatus::Done, reverted)]).remove(0);
         assert_eq!((o.action, o.line.as_deref(), o.undone), (None, Some(LINE_REVERTED), true));
     }
@@ -387,7 +470,7 @@ mod tests {
     fn the_special_cases_say_why_in_one_line() {
         let mut committed = u(UndoState::Applied, 1);
         committed.as_mut().unwrap().committed = true;
-        let missing = Some(RunUndo { state: UndoState::Unavailable, why: Some("the repository is in the middle of a merge".into()), changes: None, committed: false, commits: 0 });
+        let missing = Some(RunUndo { state: UndoState::Unavailable, why: Some("the repository is in the middle of a merge".into()), changes: None, committed: false, commits: 0, head: None });
         let runs = vec![run(1, RunStatus::Done, u(UndoState::Applied, 3)), run(2, RunStatus::Done, missing), run(3, RunStatus::Done, committed)];
         let o = offers(&runs);
         assert_eq!(o[2].action, Some((Action::Revert, true)), "a branch that is not Neko's own: Revert, never a reset");
@@ -406,5 +489,44 @@ mod tests {
         assert_eq!(o[1].line.as_deref(), Some(LINE_WAIT));
         assert_eq!(o[2], Offer::default());
         assert_eq!(offers(&[run(1, RunStatus::Done, None)]), vec![Offer::default()], "a run from before undo offers nothing");
+    }
+
+    #[test]
+    fn generated_files_are_recognised_ordered_last_and_never_stop_a_small_review_opening() {
+        for p in ["__pycache__/calc.cpython-312.pyc", "src/__pycache__/a.pyc", ".DS_Store", "docs/.DS_Store", "build/out.js", "node_modules/x/index.js", "lib/a.o", "App.class"] {
+            assert!(looks_generated(p), "{p}");
+        }
+        for p in ["calc.py", "src/build.rs", "docs/build-notes.md", "targets.md", "README.md", "scripts/dist.sh"] {
+            assert!(!looks_generated(p), "{p}");
+        }
+        let f = |path: &str, status, generated, added| DiffFile { path: path.into(), old_path: None, status, added, removed: 0, binary: false, old_size: None, new_size: None, old_mode: None, new_mode: None, generated };
+        let mut files = vec![f("a.pyc", FileStatus::Added, true, 0), f("new.py", FileStatus::Added, false, 6), f("gone.py", FileStatus::Deleted, false, 0), f("calc.py", FileStatus::Modified, false, 2)];
+        sort_for_review(&mut files);
+        assert_eq!(files.iter().map(|x| x.path.as_str()).collect::<Vec<_>>(), ["calc.py", "new.py", "gone.py", "a.pyc"], "changed source, new files, removed ones, generated last");
+        assert!(opens_by_default(&files), "three short files open on their own; the generated one does not count");
+        files[0].added = SMALL_FILE + 1;
+        assert!(!opens_by_default(&files), "one big diff keeps the review folded");
+        let many: Vec<DiffFile> = (0..SMALL_FILES + 1).map(|i| f(&format!("f{i}.py"), FileStatus::Modified, false, 1)).collect();
+        assert!(!opens_by_default(&many), "too many files stay folded");
+        assert!(!opens_by_default(&[f("a.pyc", FileStatus::Added, true, 0)]), "nothing but generated files: nothing to open");
+    }
+
+    #[test]
+    fn after_a_commit_only_run_the_newest_card_holds_the_enabled_undo_the_overview_presses() {
+        let commit = Some(RunUndo { state: UndoState::Applied, why: None, changes: Some(Changes::default()), committed: true, commits: 1, head: Some(CommitLine { id: "a1cfcc7".into(), subject: "Add multiply".into() }) });
+        let mut second = run(2, RunStatus::Done, commit);
+        second.branch = Some("neko/4f2a".into());
+        let runs = vec![run(1, RunStatus::Done, u(UndoState::Applied, 2)), second];
+        let o = offers(&runs);
+        assert!(runs[1].undo.as_ref().unwrap().changed(), "a run that only committed changed something");
+        assert_eq!(o[1].action, Some((Action::Undo, true)));
+        assert_eq!(o[0].action, Some((Action::Undo, false)));
+        assert_eq!(o[0].line.as_deref(), Some(LINE_NEWER_FIRST));
+        // The Overview presses the newest run that offers an action: that is the card above, never the blocked older one.
+        let newest = runs.iter().zip(&o).rev().find(|(_, o)| o.action.is_some()).unwrap();
+        assert_eq!(newest.0.id, runs[1].id);
+        // A run that only added generated files still changed something undo restores.
+        let compiled = Some(RunUndo { state: UndoState::Applied, why: None, changes: Some(Changes { files: 0, added: 0, removed: 0, generated: 2 }), committed: false, commits: 0, head: None });
+        assert_eq!(offers(&[run(1, RunStatus::Done, compiled)])[0].action, Some((Action::Undo, true)));
     }
 }

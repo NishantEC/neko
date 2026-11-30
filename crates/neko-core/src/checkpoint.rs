@@ -563,6 +563,9 @@ pub fn files(f: &Folder, a: &str, b: &str) -> Result<Vec<DiffFile>, Refusal> {
         if file.status == FileStatus::Submodule {
             file.binary = false;
         }
+        // A new file that is clearly generated, or is not text at all, is folded away in every list (display only: a checkpoint
+        // holds it all the same, and undo restores it).
+        file.generated = file.status == FileStatus::Added && (file.binary || neko_protocol::undo::looks_generated(&file.path));
         out.push(file);
     }
     Ok(out)
@@ -606,6 +609,7 @@ fn parse_raw(raw: &[u8]) -> Vec<(DiffFile, String, String)> {
             new_size: None,
             old_mode: modes.as_ref().map(|m| m.0.clone()),
             new_mode: modes.map(|m| m.1),
+            generated: false,
         };
         out.push((file, old_blob.to_owned(), new_blob.to_owned()));
     }
@@ -633,10 +637,24 @@ fn parse_numstat(raw: &[u8]) -> Vec<(Option<u32>, Option<u32>)> {
     out
 }
 
+/// A commit as one line: its short id and subject.
+pub fn commit_line(f: &Folder, commit: &str) -> Option<neko_protocol::undo::CommitLine> {
+    let until = Instant::now() + Duration::from_secs(10);
+    let line = out(f, None, until, &["log", "-1", "--no-color", "--format=%h%x09%s", commit]).ok().flatten()?;
+    let (id, subject) = line.trim_end().split_once('\t')?;
+    Some(neko_protocol::undo::CommitLine { id: id.to_owned(), subject: subject.to_owned() })
+}
+
 /// Counts for the run card: files, lines added and removed between two trees.
 pub fn changes(f: &Folder, a: &str, b: &str) -> Result<Changes, Refusal> {
     let list = files(f, a, b)?;
-    Ok(Changes { files: list.len() as u32, added: list.iter().map(|x| x.added).sum(), removed: list.iter().map(|x| x.removed).sum() })
+    Ok(count(&list))
+}
+
+/// The counts of a file list: generated files are counted apart and add no lines.
+pub fn count(list: &[DiffFile]) -> Changes {
+    let shown = list.iter().filter(|x| !x.generated);
+    Changes { files: shown.clone().count() as u32, added: shown.clone().map(|x| x.added).sum(), removed: shown.map(|x| x.removed).sum(), generated: list.iter().filter(|x| x.generated).count() as u32 }
 }
 
 /// One file's unified diff between two trees: its hunks' lines, each with its mark first. `paths`: the file, and where it was

@@ -594,9 +594,26 @@ pub struct Usage {
 /// What a task's branch changed, from git.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, Default)]
 pub struct Changes {
+    /// Files git would show (generated and binary new files are counted in `generated`, not here).
     pub files: u32,
+    /// Lines added and removed by those files.
     pub added: u32,
     pub removed: u32,
+    /// New files that are clearly generated or binary (`undo::looks_generated`): `__pycache__/`, `*.pyc`, `.DS_Store`, build outputs.
+    /// Quiet and last everywhere; undo still restores them.
+    #[serde(default, skip_serializing_if = "is_zero_u32")]
+    pub generated: u32,
+}
+
+fn is_zero_u32(n: &u32) -> bool {
+    *n == 0
+}
+
+impl Changes {
+    /// Every file the run touched, generated ones too (what undo restores).
+    pub fn all_files(&self) -> u32 {
+        self.files + self.generated
+    }
 }
 
 /// One start of an agent on a task, until it ends.

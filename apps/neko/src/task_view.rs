@@ -280,11 +280,13 @@ fn from_round(s: &App, t: &Theme, task: &Task) -> Option<El> {
 
 /// What a run itself changed: between its checkpoints when it has them, else what its branch changed (from before undo).
 fn own_changes(r: &Run) -> Option<neko_protocol::Changes> {
+    // A run that only committed has a line of its own: the commit it made.
+    let committed = r.undo.as_ref().is_some_and(|u| u.ready() && u.committed);
     match &r.undo {
-        Some(u) if u.ready() => u.changes,
+        Some(u) if u.ready() => u.changes.or(committed.then(neko_protocol::Changes::default)),
         _ => r.changes,
     }
-    .filter(|c| c.files > 0)
+    .filter(|c| c.all_files() > 0 || committed)
 }
 
 /// What the transcript is made of, in order.

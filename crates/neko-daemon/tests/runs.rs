@@ -267,7 +267,7 @@ fn a_repository_gets_its_own_worktree_and_the_checkout_is_never_touched() {
     assert!(run.workdir.contains("/worktrees/"), "{}", run.workdir);
     assert!(t.permissions.is_empty(), "edits in its own worktree go ahead without asking");
     // README: one line changed (+1 −1); NOTES.md: two new lines.
-    assert_eq!(run.changes, Some(Changes { files: 2, added: 3, removed: 1 }));
+    assert_eq!(run.changes, Some(Changes { files: 2, added: 3, removed: 1, generated: 0 }));
     // The person's checkout: same branch, same commit, nothing changed, nothing new.
     assert_eq!(git(&r, &["rev-parse", "--abbrev-ref", "HEAD"]), "main");
     assert_eq!(git(&r, &["rev-parse", "HEAD"]), head);

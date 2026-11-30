@@ -214,7 +214,7 @@ fn run() -> Run {
         branch: Some("neko/abcd1234".into()),
         reason: None,
         usage: Some(Usage { input_tokens: 12, output_tokens: 34, cached_tokens: 56, cost_usd: Some(0.25), model: Some("claude-x".into()), pricing: Pricing::ApiEquivalent, reported_by: "Claude Code".into(), context_tokens: Some(48_000), context_window: Some(200_000) }),
-        changes: Some(Changes { files: 2, added: 10, removed: 3 }),
+        changes: Some(Changes { files: 2, added: 10, removed: 3, generated: 0 }),
         undo: None,
         cat: None,
         rules_hash: None,
@@ -357,8 +357,8 @@ fn undo_round_trips() {
     pinned(ClientMessage { id: 5, request: Request::RedoRun { task: t(), run: r(), anyway: true } }, r#"{"id":5,"type":"redo_run","task":"task_1","run":"run_1","anyway":true}"#);
     pinned(ClientMessage { id: 6, request: Request::UndoStorage }, r#"{"id":6,"type":"undo_storage"}"#);
     pinned(ClientMessage { id: 7, request: Request::ClearUndo }, r#"{"id":7,"type":"clear_undo"}"#);
-    let file = DiffFile { path: "docs/start.md".into(), old_path: Some("docs/guide.md".into()), status: FileStatus::Renamed, added: 1, removed: 0, binary: false, old_size: None, new_size: None, old_mode: None, new_mode: None };
-    let logo = DiffFile { path: "logo.png".into(), old_path: None, status: FileStatus::Modified, added: 0, removed: 0, binary: true, old_size: Some(6), new_size: Some(8), old_mode: Some("100644".into()), new_mode: Some("100755".into()) };
+    let file = DiffFile { path: "docs/start.md".into(), old_path: Some("docs/guide.md".into()), status: FileStatus::Renamed, added: 1, removed: 0, binary: false, old_size: None, new_size: None, old_mode: None, new_mode: None, generated: false };
+    let logo = DiffFile { path: "logo.png".into(), old_path: None, status: FileStatus::Modified, added: 0, removed: 0, binary: true, old_size: Some(6), new_size: Some(8), old_mode: Some("100644".into()), new_mode: Some("100755".into()), generated: false };
     pinned(
         Reply::Diff { diff: DiffSummary { task: t(), run: Some(r()), source: DiffSource::Run, root: "/Users/example/acme-api".into(), files: vec![file, logo], added: 1, removed: 0 } },
         r#"{"type":"diff","diff":{"task":"task_1","run":"run_1","root":"/Users/example/acme-api","files":[{"path":"docs/start.md","old_path":"docs/guide.md","status":"renamed","added":1,"removed":0},{"path":"logo.png","status":"modified","added":0,"removed":0,"binary":true,"old_size":6,"new_size":8,"old_mode":"100644","new_mode":"100755"}],"added":1,"removed":0}}"#,
@@ -370,19 +370,19 @@ fn undo_round_trips() {
         r#"{"id":22,"type":"get_diff_file","task":"task_1","path":"a.rs","source":"uncommitted"}"#,
     );
     pinned(ClientMessage { id: 23, request: Request::GetOverview { task: t() } }, r#"{"id":23,"type":"get_overview","task":"task_1"}"#);
-    let changes = Changes { files: 1, added: 3, removed: 1 };
+    let changes = Changes { files: 1, added: 3, removed: 1, generated: 0 };
     pinned(
-        Reply::Overview { overview: Overview { task: t(), folder: Some("/Users/example/acme-api".into()), branch: Some("neko/4f2a".into()), changes: None, uncommitted: Some(changes), land: None } },
+        Reply::Overview { overview: Overview { task: t(), folder: Some("/Users/example/acme-api".into()), branch: Some("neko/4f2a".into()), changes: None, uncommitted: Some(changes), uncommitted_files: vec![], committed: None, land: None } },
         r#"{"type":"overview","overview":{"task":"task_1","folder":"/Users/example/acme-api","branch":"neko/4f2a","uncommitted":{"files":1,"added":3,"removed":1}}}"#,
     );
     pinned(Reply::DiffFile { file: DiffPatch { path: "a.rs".into(), lines: vec!["@@ -1 +1 @@".into(), "-a".into(), "+b".into()], total: 3, cut: false } }, r#"{"type":"diff_file","file":{"path":"a.rs","lines":["@@ -1 +1 @@","-a","+b"],"total":3}}"#);
     pinned(Reply::ChangedSince { files: vec!["README.md".into()] }, r#"{"type":"changed_since","files":["README.md"]}"#);
     pinned(Reply::UndoStorage { storage: UndoStorage { bytes: 1200, checkpoints: 4, tasks: 2 } }, r#"{"type":"undo_storage","storage":{"bytes":1200,"checkpoints":4,"tasks":2}}"#);
     let mut with = run();
-    with.undo = Some(RunUndo { state: UndoState::Unavailable, why: Some("the repository is in the middle of a merge".into()), changes: None, committed: false, commits: 0 });
+    with.undo = Some(RunUndo { state: UndoState::Unavailable, why: Some("the repository is in the middle of a merge".into()), changes: None, committed: false, commits: 0, head: None });
     let json = serde_json::to_string(&with).unwrap();
     assert!(json.ends_with(r#""undo":{"state":"unavailable","why":"the repository is in the middle of a merge"}}"#), "{json}");
-    pinned(RunUndo { state: UndoState::Applied, why: None, changes: Some(Changes { files: 1, added: 2, removed: 3 }), committed: true, commits: 0 }, r#"{"state":"applied","changes":{"files":1,"added":2,"removed":3},"committed":true}"#);
+    pinned(RunUndo { state: UndoState::Applied, why: None, changes: Some(Changes { files: 1, added: 2, removed: 3, generated: 0 }), committed: true, commits: 0, head: None }, r#"{"state":"applied","changes":{"files":1,"added":2,"removed":3},"committed":true}"#);
     for (s, name) in [(UndoState::Taking, "taking"), (UndoState::Undone, "undone"), (UndoState::Dropped, "dropped"), (UndoState::Removed, "removed")] {
         assert_eq!(serde_json::to_string(&s).unwrap(), format!("\"{name}\""));
     }

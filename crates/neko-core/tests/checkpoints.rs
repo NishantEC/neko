@@ -427,3 +427,37 @@ fn a_checkpoint_of_5000_files_is_quick() {
     assert!(quiet.took < Duration::from_secs(3) && busy.took < Duration::from_secs(3), "{quiet:?} {busy:?}");
     assert!(first.took < Duration::from_secs(10), "{first:?}");
 }
+
+#[test]
+fn generated_files_are_counted_apart_and_undo_still_removes_them() {
+    let t = Temp::new("cp-generated");
+    let r = repo(&t, "acme-calc");
+    let f = repo_folder(&r);
+    let limits = Limits::default();
+    // What git ignores never reaches a checkpoint: .gitignore, .git/info/exclude and a global excludes file, as `git status` reads them.
+    let global = t.0.join("global-ignore");
+    std::fs::write(&global, "*.global\n").unwrap();
+    git(&r, &["config", "core.excludesFile", &global.to_string_lossy()]);
+    std::fs::write(r.join(".git/info/exclude"), "*.local\n").unwrap();
+    let start = checkpoint::take(&f, &tmp(&t), "start", &limits).unwrap();
+    write(&r, "calc.py", b"def add(a, b):\n    return a + b\n");
+    write(&r, "test_calc.py", b"from calc import add\n\ndef test_add():\n    assert add(1, 2) == 3\n");
+    write(&r, "__pycache__/calc.cpython-312.pyc", &[0x16, 0x0d, 0, 0, 1, 2, 3]);
+    write(&r, "__pycache__/test_calc.cpython-312-pytest-8.pyc", &[0x16, 0x0d, 0, 0, 4, 5, 6]);
+    write(&r, "notes.log", b"ignored by .gitignore\n");
+    write(&r, "x.local", b"ignored by info/exclude\n");
+    write(&r, "y.global", b"ignored by the global excludes\n");
+    write(&r, "blob.dat", &[0, 1, 2, 0, 0, 255]);
+    let end = checkpoint::take(&f, &tmp(&t), "end", &limits).unwrap();
+    let files = checkpoint::files(&f, &start.tree, &end.tree).unwrap();
+    let names: Vec<(&str, bool)> = files.iter().map(|x| (x.path.as_str(), x.generated)).collect();
+    assert!(!names.iter().any(|(p, _)| p.ends_with(".log") || p.ends_with(".local") || p.ends_with(".global")), "git's own ignore rules apply: {names:?}");
+    assert_eq!(names.iter().filter(|(_, g)| *g).count(), 3, "two .pyc files and a binary file: {names:?}");
+    assert!(names.contains(&("calc.py", false)) && names.contains(&("test_calc.py", false)), "{names:?}");
+    let c = checkpoint::changes(&f, &start.tree, &end.tree).unwrap();
+    assert_eq!((c.files, c.generated, c.added, c.removed), (2, 3, 6, 0), "only what git would show is counted and has lines: {files:?}");
+    // Undo still restores them exactly: they are in the checkpoint.
+    checkpoint::restore(&f, &tmp(&t), &end.tree, &start.tree, &limits).unwrap();
+    assert!(!r.join("__pycache__").exists() && !r.join("calc.py").exists() && !r.join("blob.dat").exists(), "undo removes the generated files too");
+    assert!(r.join("notes.log").exists(), "an ignored file is not Neko's to touch");
+}

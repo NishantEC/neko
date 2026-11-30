@@ -38,7 +38,7 @@ fn set(shared: &Shared, core: &mut Core, run: &RunId, u: RunUndo) {
 }
 
 fn unavailable(why: &Refusal) -> RunUndo {
-    RunUndo { state: UndoState::Unavailable, why: Some(why.to_string()), changes: None, committed: false, commits: 0 }
+    RunUndo { state: UndoState::Unavailable, why: Some(why.to_string()), changes: None, committed: false, commits: 0, head: None }
 }
 
 /// Takes a snapshot and keeps it as the run's checkpoint of `kind`: its ref, then its row.
@@ -108,7 +108,7 @@ pub fn at_start(shared: &Shared, task: &TaskId, folder_of_task: &TaskId, run: &R
     // A subagent in the shared folder takes its checkpoints of its parent's folder (`folder_of_task` is the task that made it).
     let done = checkpoint::folder_for(&shared.runs.data_dir, folder_of_task, place).and_then(|f| save(shared, &f, task, run, history::START, refname(task, run, history::START)));
     let u = match done {
-        Ok(_) => RunUndo { state: UndoState::Taking, why: None, changes: None, committed: false, commits: 0 },
+        Ok(_) => RunUndo { state: UndoState::Taking, why: None, changes: None, committed: false, commits: 0, head: None },
         Err(e) => unavailable(&e),
     };
     let mut core = lock(&shared.core);
@@ -129,7 +129,11 @@ pub fn at_end(shared: &Shared, task: &TaskId, run: &RunId) {
                     (true, Some(a), Some(b)) => checkpoint::commits_between(&real_folder(&f), a, b).unwrap_or(0),
                     _ => 0,
                 };
-                RunUndo { state: UndoState::Applied, why: None, changes: Some(c), committed, commits }
+                let head = match (committed, &end.head) {
+                    (true, Some(h)) => checkpoint::commit_line(&real_folder(&f), h),
+                    _ => None,
+                };
+                RunUndo { state: UndoState::Applied, why: None, changes: Some(c), committed, commits, head }
             }
             Err(e) => unavailable(&e),
         },
@@ -297,8 +301,9 @@ fn trees(shared: &Shared, task: &TaskId, run: Option<&RunId>, source: DiffSource
 fn summary(shared: &Shared, task: &TaskId, run: Option<RunId>, source: DiffSource) -> Result<DiffSummary, Reply> {
     let (a, b, f, root) = trees(shared, task, run.as_ref(), source)?;
     match checkpoint::files(&f, &a, &b) {
-        Ok(files) => {
-            let (added, removed) = (files.iter().map(|x| x.added).sum(), files.iter().map(|x| x.removed).sum());
+        Ok(mut files) => {
+            undo::sort_for_review(&mut files);
+            let (added, removed) = (files.iter().filter(|x| !x.generated).map(|x| x.added).sum(), files.iter().filter(|x| !x.generated).map(|x| x.removed).sum());
             let run = if source == DiffSource::Run { run } else { None };
             Ok(DiffSummary { task: task.clone(), run, source, root, files, added, removed })
         }
@@ -356,12 +361,12 @@ pub fn overview(shared: &Arc<Shared>, task: &TaskId) -> Reply {
         }
     };
     let changes = summary(shared, task, None, DiffSource::Thread).ok();
-    let uncommitted = uncommitted_ends(shared, task).ok().and_then(|(a, b, f, _)| checkpoint::changes(&f, &a, &b).ok());
-    let land = match crate::land::get_row(shared, task) {
-        Some(l) => Some(l),
-        None => None,
-    };
-    Reply::Overview { overview: Overview { task: task.clone(), folder, branch, changes, uncommitted, land } }
+    let mut uncommitted_files = uncommitted_ends(shared, task).ok().and_then(|(a, b, f, _)| checkpoint::files(&f, &a, &b).ok()).unwrap_or_default();
+    undo::sort_for_review(&mut uncommitted_files);
+    let uncommitted = uncommitted_ends(shared, task).is_ok().then(|| checkpoint::count(&uncommitted_files));
+    let land = crate::land::get_row(shared, task);
+    let committed = land.as_ref().and_then(|_| crate::land::committed(shared, task));
+    Reply::Overview { overview: Overview { task: task.clone(), folder, branch, changes, uncommitted, uncommitted_files, committed, land } }
 }
 
 /// Undo (or redo, `redo`) a run: only the one [`undo::offers`] offers. Never while the task works, one at a time per task. A run

@@ -102,6 +102,9 @@ pub const SCENES: &[Scene] = &[
     ("pane-overview-empty", |s| { pane_overview_empty(s); finish(s) }),
     ("pane-overview-many", |s| { pane_overview_many(s); finish(s) }),
     ("pane-changes-uncommitted", |s| { pane_changes_uncommitted(s); finish(s) }),
+    ("changes-generated", |s| { changes_generated(s); finish(s) }),
+    ("review-small-open", |s| { review_small_open(s); finish(s) }),
+    ("changes-after-commit", |s| { changes_after_commit(s); finish(s) }),
     ("pane-changes-not-a-repository", |s| { pane_changes_not_a_repository(s); finish(s) }),
     ("pane-overview-kittens", |s| { subagents::pane_kittens(s); finish(s) }),
     ("pane-kitten-live", |s| { subagents::pane_kitten_live(s); finish(s) }),
@@ -1006,7 +1009,7 @@ fn receipt_files(s: &mut App, _run: &str, n: usize) {
     if let Some(t) = s.tasks.iter_mut().find(|t| t.id == task) {
         t.folder = Some("/Users/example/acme-calc".into());
     }
-    s.pane.overview.insert(task.clone(), neko_protocol::Overview { task, folder: Some("/Users/example/Library/Application Support/neko/worktrees/x7k2m9qa".into()), branch: Some("neko/x7k2m9qa".into()), changes: Some(changes), uncommitted: None, land: None });
+    s.pane.overview.insert(task.clone(), neko_protocol::Overview { task, folder: Some("/Users/example/Library/Application Support/neko/worktrees/x7k2m9qa".into()), branch: Some("neko/x7k2m9qa".into()), changes: Some(changes), uncommitted: None, uncommitted_files: vec![], committed: None, land: None });
 }
 
 fn task_open(s: &mut App) {
@@ -1105,7 +1108,7 @@ fn run(id: &str, task: &Task, status: RunStatus, started: i64, secs: i64) -> Run
             context_tokens: Some(48_200),
             context_window: Some(200_000),
         }),
-        changes: (status == RunStatus::Done).then_some(Changes { files: 3, added: 42, removed: 7 }),
+        changes: (status == RunStatus::Done).then_some(Changes { files: 3, added: 42, removed: 7, generated: 0 }),
         undo: None,
         cat: task.cat.clone(),
         rules_hash: Some(neko_protocol::cats::rules_hash("")),
@@ -1238,7 +1241,7 @@ fn task_follow_up(s: &mut App) {
     sc2.tool("Edit", "docs/help.md", "{\n  \"file_path\": \"docs/help.md\"\n}", "The file was edited.", ToolState::Done, 1);
     sc2.say("The help page now says **Preferences** too. That was the last place.", true);
     let mut second = run("run_2", task, RunStatus::Done, start(s) + 20 * 60_000, 31);
-    second.changes = Some(Changes { files: 4, added: 44, removed: 9 });
+    second.changes = Some(Changes { files: 4, added: 44, removed: 9, generated: 0 });
     if let Some(u) = &mut second.usage {
         u.cost_usd = Some(0.06);
         u.input_tokens = 9_800;
@@ -1266,7 +1269,7 @@ fn task_stopped(s: &mut App) {
     sc.say("I renamed the button in the toolbar. Next I will", true);
     let mut r = run("run_1", task, RunStatus::Stopped, start(s), 41);
     r.reason = Some("You stopped it.".into());
-    r.changes = Some(Changes { files: 1, added: 1, removed: 1 });
+    r.changes = Some(Changes { files: 1, added: 1, removed: 1, generated: 0 });
     open_with(s, TaskStatus::Stopped, vec![r], vec![sc]);
 }
 
@@ -1480,7 +1483,7 @@ fn task_context_open(s: &mut App) {
 
 /// A finished run with its checkpoints: what it changed itself.
 fn with_undo(mut r: Run, state: UndoState, files: u32) -> Run {
-    r.undo = Some(RunUndo { state, why: None, changes: Some(Changes { files, added: 42, removed: 7 }), committed: false, commits: 0 });
+    r.undo = Some(RunUndo { state, why: None, changes: Some(Changes { files, added: 42, removed: 7, generated: 0 }), committed: false, commits: 0, head: None });
     r
 }
 
@@ -1511,7 +1514,7 @@ fn two_runs(s: &App, task: &Task, second: UndoState) -> (Vec<Run>, Vec<Script>) 
     sc2.tool("Edit", "docs/help.md", "{\n  \"file_path\": \"docs/help.md\"\n}", "The file was edited.", ToolState::Done, 1);
     sc2.say("The help page now says **Preferences** too.", true);
     let mut r2 = run("run_2", task, RunStatus::Done, start(s) + 20 * 60_000, 31);
-    r2.undo = Some(RunUndo { state: second, why: None, changes: Some(Changes { files: 1, added: 2, removed: 2 }), committed: false, commits: 0 });
+    r2.undo = Some(RunUndo { state: second, why: None, changes: Some(Changes { files: 1, added: 2, removed: 2, generated: 0 }), committed: false, commits: 0, head: None });
     (vec![first, r2], vec![sc, sc2])
 }
 
@@ -1563,7 +1566,7 @@ fn task_undo_unavailable(s: &mut App) {
     let task = &sample_tasks()[1];
     let sc = done_script(s, task);
     let mut r = run("run_1", task, RunStatus::Done, start(s), 134);
-    r.undo = Some(RunUndo { state: UndoState::Unavailable, why: Some("the folder has 12,480 new or changed files (310.2 MB), more than undo keeps (10,000 files or 100.0 MB)".into()), changes: None, committed: false, commits: 0 });
+    r.undo = Some(RunUndo { state: UndoState::Unavailable, why: Some("the folder has 12,480 new or changed files (310.2 MB), more than undo keeps (10,000 files or 100.0 MB)".into()), changes: None, committed: false, commits: 0, head: None });
     open_with(s, TaskStatus::Done, vec![r], vec![sc]);
 }
 
@@ -1598,7 +1601,7 @@ fn undo_anyway(s: &mut App) {
 }
 
 fn diff_file(path: &str, status: FileStatus, added: u32, removed: u32) -> DiffFile {
-    DiffFile { path: path.into(), old_path: None, status, added, removed, binary: false, old_size: None, new_size: None, old_mode: None, new_mode: None }
+    DiffFile { path: path.into(), old_path: None, status, added, removed, binary: false, old_size: None, new_size: None, old_mode: None, new_mode: None, generated: false }
 }
 
 /// What the review shows: several files, a renamed one, a binary one, a script made executable.
@@ -1670,7 +1673,7 @@ fn pane_overview_working(s: &mut App) {
         if let Some(t) = s.tasks.iter_mut().find(|t| t.id == id) {
             t.folder = Some("/tmp/neko-work/acme-calc".into());
         }
-        s.pane.overview.insert(id.clone(), neko_protocol::Overview { task: id, folder: Some("/private/tmp/neko-work/acme-calc".into()), branch: None, changes: None, uncommitted: None, land: None });
+        s.pane.overview.insert(id.clone(), neko_protocol::Overview { task: id, folder: Some("/private/tmp/neko-work/acme-calc".into()), branch: None, changes: None, uncommitted: None, uncommitted_files: vec![], committed: None, land: None });
     }
 }
 
@@ -1721,6 +1724,76 @@ fn pane_changes_not_a_repository(s: &mut App) {
         r.summary = None;
         r.error = Some("This folder is not a git repository with commits, so there is nothing to compare with.".into());
     }
+}
+
+/// A generated file: new, not text, folded away from the counts.
+fn generated_file(path: &str) -> DiffFile {
+    let mut f = diff_file(path, FileStatus::Added, 0, 0);
+    (f.binary, f.generated, f.new_size) = (true, true, Some(1_204));
+    f
+}
+
+/// A run that changed four source files and left two compiled files: the card and Overview count the four and say the two quietly.
+fn changes_generated(s: &mut App) {
+    task_undo(s);
+    let task = s.open.clone().expect("the task");
+    if let Some(r) = s.books.get_mut(&task).and_then(|b| b.runs.last_mut()).and_then(|r| r.undo.as_mut()) {
+        r.changes = Some(Changes { files: 4, added: 42, removed: 7, generated: 2 });
+    }
+    if let Some(o) = s.pane.overview.get_mut(&task) {
+        if let Some(c) = &mut o.changes {
+            c.files.push(generated_file("__pycache__/toolbar.cpython-312.pyc"));
+            c.files.push(generated_file("__pycache__/menu.cpython-312.pyc"));
+        }
+    }
+    open_pane(s, crate::pane::Tab::Overview);
+}
+
+/// A small review opens on its own: two short files are open, the two compiled files are one quiet line.
+fn review_small_open(s: &mut App) {
+    task_undo(s);
+    review_with(s, Some("run_1"), &["src/toolbar.rs", "tests/labels.rs"]);
+    if let Some(r) = &mut s.review {
+        let files = vec![diff_file("src/toolbar.rs", FileStatus::Modified, 3, 2), diff_file("tests/labels.rs", FileStatus::Added, 6, 0), generated_file("__pycache__/toolbar.cpython-312.pyc"), generated_file("__pycache__/labels.cpython-312.pyc")];
+        if let Some(d) = &mut r.summary {
+            d.files = files;
+            d.added = 9;
+            d.removed = 2;
+        }
+        let labels = ["@@ -0,0 +1,6 @@", "+use acme::toolbar;", "+", "+#[test]", "+fn the_toolbar_says_preferences() {", "+    assert_eq!(toolbar::first_label(), \"Preferences\");", "+}"];
+        r.patches.insert("tests/labels.rs".into(), DiffPatch { path: "tests/labels.rs".into(), lines: labels.iter().map(|l| (*l).to_owned()).collect(), total: labels.len() as u32, cut: false });
+    }
+}
+
+/// The thread's runs: the first changed four files, the second only committed them. The newest card says the commit and carries Undo;
+/// the Overview says what is committed on the branch and that nothing is left uncommitted; its Undo is the same one.
+fn changes_after_commit(s: &mut App) {
+    let task = &sample_tasks()[1];
+    let sc = done_script(s, task);
+    let first = with_undo(run("run_1", task, RunStatus::Done, start(s), 134), UndoState::Applied, 4);
+    let mut sc2 = Script::new(task, "run_2", start(s) + 20 * 60_000);
+    sc2.seq = sc.seq;
+    sc2.person("Commit it.");
+    sc2.tool("Bash", "git add -A && git commit -m 'Rename Settings to Preferences'", "{\n  \"command\": \"git add -A && git commit\"\n}", "1 file changed", ToolState::Done, 1);
+    sc2.say("Committed the rename.", true);
+    let mut r2 = run("run_2", task, RunStatus::Done, start(s) + 20 * 60_000, 9);
+    r2.undo = Some(RunUndo {
+        state: UndoState::Applied,
+        why: None,
+        changes: Some(Changes { files: 0, added: 0, removed: 0, generated: 0 }),
+        committed: true,
+        commits: 1,
+        head: Some(neko_protocol::undo::CommitLine { id: "a1cfcc7".into(), subject: "Rename Settings to Preferences".into() }),
+    });
+    r2.branch = Some("neko/x7k2m9qa".into());
+    open_with(s, TaskStatus::Done, vec![first, r2], vec![sc, sc2]);
+    receipt_files(s, "run_1", 4);
+    let task = s.open.clone().expect("the task");
+    if let Some(o) = s.pane.overview.get_mut(&task) {
+        o.committed = Some(neko_protocol::undo::Committed { branch: "neko/x7k2m9qa".into(), changes: Changes { files: 4, added: 42, removed: 7, generated: 0 } });
+        o.uncommitted = Some(Changes::default());
+    }
+    open_pane(s, crate::pane::Tab::Overview);
 }
 
 fn review(s: &mut App) {

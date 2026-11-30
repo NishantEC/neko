@@ -120,8 +120,10 @@ pub struct Review {
     pub error: Option<String>,
     /// Each file's lines, as they arrive.
     pub patches: HashMap<String, DiffPatch>,
-    /// Files open (each is folded until the person opens it).
+    /// Files open (each is folded until the person opens it; a small review opens on its own).
     pub open: HashSet<String>,
+    /// The generated files at the end of the list are shown (folded into one line until then).
+    pub show_generated: bool,
 }
 
 /// Why something was not done, in a small panel: the words, and a folder to reveal.
@@ -345,7 +347,7 @@ pub struct App {
 
 impl Review {
     pub fn new(task: TaskId, source: neko_protocol::DiffSource, run: Option<RunId>, from: Option<RunId>) -> Review {
-        Review { task, source, run, stale: false, copy_wanted: false, from, summary: None, error: None, patches: HashMap::new(), open: HashSet::new() }
+        Review { task, source, run, stale: false, copy_wanted: false, from, summary: None, error: None, patches: HashMap::new(), open: HashSet::new(), show_generated: false }
     }
 }
 
@@ -1240,6 +1242,13 @@ impl App {
         }
     }
 
+    /// Shows or folds the generated files at the end of the review.
+    pub fn review_generated_flip(&mut self) {
+        if let Some(r) = &mut self.review {
+            r.show_generated = !r.show_generated;
+        }
+    }
+
     /// "Show all": every line of a file that was cut.
     pub fn review_all(&mut self, path: &str) {
         if let Some(r) = &self.review {
@@ -1951,10 +1960,11 @@ impl App {
                     && r.source == diff.source
                 {
                     r.error = None;
-                    // One file opens by itself; more stay folded until the person opens them.
-                    let only = (diff.files.len() == 1).then(|| diff.files[0].path.clone());
+                    // A small review opens on its own (few files, each short); a big one stays folded with its counts. Generated
+                    // files stay folded into their one line either way.
+                    let small: Vec<String> = if neko_protocol::undo::opens_by_default(&diff.files) { diff.files.iter().filter(|f| !f.generated).map(|f| f.path.clone()).collect() } else { Vec::new() };
                     r.summary = Some(diff);
-                    if let Some(p) = only {
+                    for p in small {
                         self.review_flip(&p);
                     }
                 }

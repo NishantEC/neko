@@ -34,8 +34,8 @@ fn long_book(s: &mut App, runs: i64) {
         run.id = run_id.clone();
         run.started_ms = at;
         run.ended_ms = Some(at + 60_000);
-        run.undo = Some(RunUndo { state: UndoState::Applied, why: None, changes: Some(Changes { files: 2, added: 9, removed: 3 }), commits: 0, committed: false });
-        run.changes = Some(Changes { files: 2, added: 9, removed: 3 });
+        run.undo = Some(RunUndo { state: UndoState::Applied, why: None, changes: Some(Changes { files: 2, added: 9, removed: 3, generated: 0 }), commits: 0, committed: false, head: None });
+        run.changes = Some(Changes { files: 2, added: 9, removed: 3, generated: 0 });
         book.runs.push(run);
         let bodies = [
             PartBody::Person { text: format!("Step {i}: tidy the notes.") },

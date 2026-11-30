@@ -207,6 +207,20 @@ lines come from the daemon the first time it opens (`get_diff_file`), cut at 1,0
 binary file is named with its sizes, never shown. An open file's foot has a note (moved from, now executable, "Showing 1,000 of
 4,210 lines"), Show all, Copy diff, Copy path and Reveal in Finder.
 
+## What counts as a change (core loop, deep slice 2)
+
+Changes are what `git status` would show. A checkpoint is `git add -A` into a temporary index, so `.gitignore`, `.git/info/exclude` and the person's global excludes already apply; Neko re-implements none of them (`checkpoints.rs`: `generated_files_are_counted_apart_and_undo_still_removes_them`). On top of that, a **new** file (added by the run) that is clearly generated or not text is marked `generated` (`neko_protocol::undo::looks_generated`, applied in `checkpoint::files`): a path inside `__pycache__`, `node_modules`, `.pytest_cache`, `.mypy_cache`, `.ruff_cache`, `.next`, `.gradle`, `DerivedData`, `.build`, `.tox`, `dist`, `build` or `target`; `.DS_Store`, `Thumbs.db`, `desktop.ini`; `*.pyc`, `*.pyo`, `*.class`, `*.o`, `*.obj`, `*.a`, `*.so`, `*.dylib`, `*.dll`, `*.exe`, `*.rlib`; and any new binary file. Changed or deleted files are never marked.
+
+Marked files are display only. `Changes.files`, `added` and `removed` leave them out, `Changes.generated` counts them, and every list ends with them: the run card ("Changed 2 files · +6 −0 · 2 generated files"), Overview (one quiet "2 generated files" line that opens Changes), and the Changes tab (one line at the end, opened on request). The checkpoint holds them and Undo and Redo restore them exactly; a run that added only generated files still has Undo.
+
+## Review opens readable
+
+The Changes tab orders files with `sort_for_review`: changed source, new files, removed files, generated last, each by path. `opens_by_default` opens every file of a review that has at most 6 files none longer than 80 changed lines (generated files do not count); a bigger review stays folded with its counts. A binary file reads "Binary, not shown." with its sizes.
+
+## One truth after a commit
+
+A run that commits gets its own card line: "Committed a1cfcc7 · Add multiply" (`RunUndo.head`, the newest commit's short id and subject, store 29). A run that changed files and committed keeps its "Changed N files" line and adds the commit on a line beneath. Overview, once the thread's branch is ahead of its base, says "Committed on neko/…" with the files and lines in the branch (`Overview.committed`, merge base to branch) and "Not committed · nothing", or the uncommitted figures and files (`Overview.uncommitted_files`). "Undo last run" is the newest run that offers an action, which is the newest card with one; an older card says "Undo the newer run first" with its button off.
+
 ## Not here yet
 
 - Copy diff copies a whole file's lines, signs included, in one press; the lines can also be selected (rune-ui's Diff, 0.10).

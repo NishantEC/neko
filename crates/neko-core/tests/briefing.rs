@@ -154,7 +154,7 @@ fn finished_shows_each_way_a_task_ends_with_its_first_sentence() {
     let d = dir();
     let mut core = open(&d);
     let t0 = at(2026, 11, 27, 0, 0);
-    let (done, run) = seed(&mut core, &d, Seed { changes: Some(Changes { files: 3, added: 40, removed: 5 }), branch: Some("neko/abc"), ..Seed::done("Rename the label", "**Renamed** the label in `Sidebar`. Then I ran the tests.", t0 + HOUR) });
+    let (done, run) = seed(&mut core, &d, Seed { changes: Some(Changes { files: 3, added: 40, removed: 5, generated: 0 }), branch: Some("neko/abc"), ..Seed::done("Rename the label", "**Renamed** the label in `Sidebar`. Then I ran the tests.", t0 + HOUR) });
     seed(&mut core, &d, Seed { outcome: Outcome::Failed(Failure::Crashed { code: Some(3), words: "fatal".into() }), ..Seed::done("Crash", "", t0 + 2 * HOUR) });
     seed(&mut core, &d, Seed { outcome: Outcome::Stopped, ..Seed::done("Stopped by hand", "I got as far as the tests.", t0 + 3 * HOUR) });
     seed(&mut core, &d, Seed::done("Silent", "", t0 + 4 * HOUR));
@@ -173,7 +173,7 @@ fn finished_shows_each_way_a_task_ends_with_its_first_sentence() {
     let t = by("Rename the label");
     assert_eq!((t.end, t.task.clone()), (FinishedEnd::Done, done));
     assert_eq!(t.answer.as_deref(), Some("Renamed the label in Sidebar."), "plain text, the first sentence");
-    assert_eq!(t.changes, Some(Changes { files: 3, added: 40, removed: 5 }));
+    assert_eq!(t.changes, Some(Changes { files: 3, added: 40, removed: 5, generated: 0 }));
     assert_eq!(t.branch.as_deref(), Some("neko/abc"));
     assert_eq!(t.run, run);
     assert!(t.cat.is_empty() && t.cat_name.is_empty(), "a thread has no cat to lead it (protocol 14)");
@@ -238,11 +238,11 @@ fn undone_since_is_noticed_and_those_files_are_not_counted() {
     let d = dir();
     let mut core = open(&d);
     let t0 = at(2026, 11, 27, 0, 0);
-    let ch = Changes { files: 2, added: 10, removed: 1 };
+    let ch = Changes { files: 2, added: 10, removed: 1, generated: 0 };
     let (_, kept) = seed(&mut core, &d, Seed { changes: Some(ch), ..Seed::done("Kept", "Done.", t0 + HOUR) });
-    let (undone_task, undone) = seed(&mut core, &d, Seed { changes: Some(Changes { files: 4, added: 20, removed: 2 }), ..Seed::done("Undone", "Done.", t0 + 2 * HOUR) });
-    let applied = |s: UndoState| RunUndo { state: s, why: None, changes: Some(Changes { files: 4, added: 20, removed: 2 }), committed: false, commits: 0 };
-    let applied_kept = RunUndo { state: UndoState::Applied, why: None, changes: Some(ch), committed: false, commits: 0 };
+    let (undone_task, undone) = seed(&mut core, &d, Seed { changes: Some(Changes { files: 4, added: 20, removed: 2, generated: 0 }), ..Seed::done("Undone", "Done.", t0 + 2 * HOUR) });
+    let applied = |s: UndoState| RunUndo { state: s, why: None, changes: Some(Changes { files: 4, added: 20, removed: 2, generated: 0 }), committed: false, commits: 0, head: None };
+    let applied_kept = RunUndo { state: UndoState::Applied, why: None, changes: Some(ch), committed: false, commits: 0, head: None };
     core.store.set_run_undo(&kept, &applied_kept, t0).unwrap();
     core.store.set_run_undo(&undone, &applied(UndoState::Applied), t0).unwrap();
     let b = window(&core, t0, t0 + 24 * HOUR);
@@ -358,7 +358,7 @@ fn a_store_from_before_the_briefing_opens_with_its_defaults_and_needs_no_migrati
         seed(&mut core, &d, Seed::done("Old", "Done.", 1_764_000_100_000));
         core.store.connection().execute("DELETE FROM settings WHERE key LIKE 'briefing_%'", []).unwrap();
     }
-    assert_eq!(SCHEMA_VERSION, 28, "the briefing keeps its marks in `settings`: no table, no migration (the eighth migration is plugins', the ninth threads', the tenth subagents', the eleventh new thread's, the twelfth the composer's, the thirteenth pin, settle and archive's, the fourteenth search's, the fifteenth kittens' place, order and drafts, the sixteenth questions going up, the seventeenth Cattains, the eighteenth the thread that made a Cattain, the nineteenth the crew, the twentieth timers and watches, the twenty-first the permission gate, the twenty-second a run's commit count, the twenty-third a thread's own choices, the twenty-fourth CLOWDER.md, the twenty-fifth the bundled plugins, the twenty-sixth the Outbox)");
+    assert_eq!(SCHEMA_VERSION, 29, "the briefing keeps its marks in `settings`: no table, no migration (the eighth migration is plugins', the ninth threads', the tenth subagents', the eleventh new thread's, the twelfth the composer's, the thirteenth pin, settle and archive's, the fourteenth search's, the fifteenth kittens' place, order and drafts, the sixteenth questions going up, the seventeenth Cattains, the eighteenth the thread that made a Cattain, the nineteenth the crew, the twentieth timers and watches, the twenty-first the permission gate, the twenty-second a run's commit count, the twenty-third a thread's own choices, the twenty-fourth CLOWDER.md, the twenty-fifth the bundled plugins, the twenty-sixth the Outbox, the twenty-ninth a run's generated files and newest commit)");
     let store = Store::open(&path).unwrap();
     assert_eq!((store.briefing_read_ms().unwrap(), store.briefing_settings().unwrap()), (None, BriefingSettings::default()));
 }

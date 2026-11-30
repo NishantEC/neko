@@ -158,7 +158,7 @@ fn full_morning(s: &mut App, workspaces: bool) {
     let a = "ws_acme";
     let (w, g) = if workspaces { ("ws_web", GENERAL) } else { (a, a) };
     s.tasks.clear();
-    let ch = |files, added, removed| Some(Changes { files, added, removed });
+    let ch = |files, added, removed| Some(Changes { files, added, removed, generated: 0 });
     let done = |n, cat, ws, title, ended, answer, changes, branch, o| Done { n, cat, ws, title, end: FinishedEnd::Done, ended, answer: Some(answer), changes, branch, offer: o };
     let (t1, f1) = finished(
         s,

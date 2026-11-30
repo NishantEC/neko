@@ -566,6 +566,8 @@ Generated from `apps/neko/qa/*.json` (the docs lint, `crates/neko-core/tests/doc
 | `cattain-files` | A thread in a Cattain's crew reads CREW.md | fake CLI |
 | `cattain-migrate` | Cats with rules become Cattains, and their old threads are left alone | fake CLI |
 | `cattain-thread` | A Cattain has its own thread | fake CLI |
+| `changes-after-commit` | One truth after a commit: the commit-only run's own card line, Overview's committed and not committed, one Undo | fake CLI |
+| `changes-generated` | Generated files (`__pycache__/*.pyc`) are counted apart, listed last, folded into one line, and undone with the rest | fake CLI |
 | `context` | The context ring and its popover | fake CLI, headless and window |
 | `crew-merge-only-when-asked` | A Cattain passes on a merge only after the person asked for it | fake CLI |
 | `crew-needs-you` | A crew thread's request is the person's: the amber count on its Cattain | fake CLI |
@@ -621,6 +623,7 @@ Generated from `apps/neko/qa/*.json` (the docs lint, `crates/neko-core/tests/doc
 | `real-steer` | A real run is steered mid-turn and reads the steer | real CLI |
 | `real-timer` | A real thread asks to be woken in two minutes, rests, and is woken by its timer | real CLI |
 | `restart` | Quit mid-conversation and start again | fake CLI |
+| `review-small-diffs-open` | A small review opens with its lines showing; a big one stays folded | fake CLI |
 | `review-undo` | Review, Undo and Redo of a run in a git project | fake CLI |
 | `round-standing` | A standing round posts its words into its Cattain's own thread | fake CLI |
 | `rounds-due` | Rounds: a time comes while the app is open, the next is skipped while a request waits, pause all holds it | fake CLI |
@@ -681,3 +684,7 @@ fails twice, or a failure that names no test (a build error), fails the gate. No
 slow every time still fails. Most flakes are time limits missed while other builds load the machine (Stop within 1 s, the first
 frame within 1 s, search within 50 ms); a flake whose assertion is about behaviour, not time, is a race to fix, never to accept.
 Read the flake log before each round of fixes.
+
+## The changes scenarios (core loop, deep slice 2)
+
+`changes-generated` runs the fake's `[fake:pycache]` script (two source files and two `.pyc` files nothing ignores): the run card and Overview say 2 files and a quiet "2 generated files", Review lists the source first and folds the compiled files into one line until it is opened, and Undo removes all four. `review-small-diffs-open` (`[fake:small]`): both short diffs show their lines without a click; after a 50-file run the review stays folded. `changes-after-commit` (`[fake:small]`, then `[fake:commit-all]`, which commits what is there and writes no file): the second run has its own "Committed a1b2c3d · Add multiply" line, Overview says "Committed on neko/…" and "Not committed · nothing", and Overview's Undo asks the same commit question as the card. The rig cannot yet select a disabled button, so which card's Undo is enabled is proved by `neko_protocol::undo` (`after_a_commit_only_run_…`) and the daemon test, not by the scenario.

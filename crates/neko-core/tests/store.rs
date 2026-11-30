@@ -74,16 +74,16 @@ fn migrations_run_once_from_version_one_and_a_newer_store_is_left_alone() {
     let (path, _g) = temp();
     let s = Store::open(&path).unwrap();
     assert_eq!(s.version().unwrap(), SCHEMA_VERSION);
-    assert_eq!(SCHEMA_VERSION, 28);
+    assert_eq!(SCHEMA_VERSION, 29);
     let mode: String = s.connection().query_row("PRAGMA journal_mode", [], |r| r.get(0)).unwrap();
     assert_eq!(mode, "wal");
     drop(s);
     let s = Store::open(&path).unwrap();
-    assert_eq!(s.version().unwrap(), 28, "opening again changes nothing");
+    assert_eq!(s.version().unwrap(), 29, "opening again changes nothing");
     s.connection().pragma_update(None, "user_version", 99).unwrap();
     drop(s);
     match Store::open(&path) {
-        Err(StoreError::Newer { found: 99, known: 28 }) => {}
+        Err(StoreError::Newer { found: 99, known: 29 }) => {}
         Err(e) => panic!("wrong error: {e}"),
         Ok(_) => panic!("a store from a newer Neko must not be opened"),
     }
@@ -106,7 +106,7 @@ fn version_5_adds_checkpoints_and_a_run_s_undo() {
     assert_eq!(s.version().unwrap(), SCHEMA_VERSION);
     let run = s.get_run(&neko_protocol::RunId("run_1".into())).unwrap().unwrap();
     assert_eq!(run.undo, None, "a run from before undo has none");
-    assert_eq!(run.changes, Some(neko_protocol::Changes { files: 2, added: 5, removed: 1 }));
+    assert_eq!(run.changes, Some(neko_protocol::Changes { files: 2, added: 5, removed: 1, generated: 0 }));
     let cp = neko_core::history::Checkpoint {
         id: "cp_1".into(),
         task: neko_protocol::TaskId("task_1".into()),
@@ -127,7 +127,7 @@ fn version_5_adds_checkpoints_and_a_run_s_undo() {
     };
     s.insert_checkpoint(&cp, 3).unwrap();
     assert_eq!(s.checkpoints_of(&cp.task).unwrap(), vec![cp.clone()]);
-    let u = neko_protocol::RunUndo { state: neko_protocol::UndoState::Undone, why: None, changes: Some(neko_protocol::Changes { files: 1, added: 2, removed: 0 }), committed: false, commits: 0 };
+    let u = neko_protocol::RunUndo { state: neko_protocol::UndoState::Undone, why: None, changes: Some(neko_protocol::Changes { files: 1, added: 2, removed: 0, generated: 0 }), committed: false, commits: 0, head: None };
     let (r, _) = s.set_run_undo(&run.id, &u, 4).unwrap();
     assert_eq!(r.undo, Some(u));
     s.remove_checkpoints(&["cp_1".into()], 5).unwrap();

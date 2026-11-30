@@ -57,10 +57,10 @@ pub fn file_label(f: &DiffFile) -> String {
 pub fn file_note(f: &DiffFile) -> Option<String> {
     if f.binary {
         return Some(match (f.old_size, f.new_size) {
-            (Some(a), Some(b)) => format!("Binary file, {} before, {} now", size_words(a), size_words(b)),
-            (None, Some(b)) => format!("New binary file, {}", size_words(b)),
-            (Some(a), None) => format!("Binary file removed, it was {}", size_words(a)),
-            (None, None) => "Binary file".to_owned(),
+            (Some(a), Some(b)) => format!("Binary, not shown. {} before, {} now.", size_words(a), size_words(b)),
+            (None, Some(b)) => format!("Binary, not shown. New file, {}.", size_words(b)),
+            (Some(a), None) => format!("Binary, not shown. Removed, it was {}.", size_words(a)),
+            (None, None) => "Binary, not shown.".to_owned(),
         });
     }
     if f.status == FileStatus::Submodule {
@@ -188,31 +188,50 @@ pub fn changes_tab(s: &App, t: &Theme, root: &TaskId, layer: &mut Vec<El>) -> El
         Some((Some(d), None)) if d.files.is_empty() => page = page.child(text(nothing(source)).key("changes-empty").role("status").font(t.ty.base).color(t.ink_muted())),
         Some((Some(d), None)) => {
             let r = r.expect("a summary comes with its review");
-            let n = d.files.len();
-            let summary = format!("{} changed, {} added, {} removed", neko_protocol::words::plural(n, "file", "files"), neko_protocol::words::plural(d.added as usize, "line", "lines"), d.removed);
-            page = page.child(
-                row()
-                    .key("changes-summary")
-                    .role("note")
-                    .label(summary)
-                    .gap(t.space.at(2.0))
-                    .center_y()
-                    .child(text(neko_protocol::words::plural(n, "file", "files")).font(t.ty.sm).color(t.ink_muted()).a11y_hidden())
+            let n = d.source_files().count();
+            let generated = d.generated() as usize;
+            let summary = if n == 0 {
+                format!("Only {}", neko_protocol::words::plural(generated, "generated file", "generated files"))
+            } else {
+                format!("{} changed, {} added, {} removed", neko_protocol::words::plural(n, "file", "files"), neko_protocol::words::plural(d.added as usize, "line", "lines"), d.removed)
+            };
+            let mut head = row().key("changes-summary").role("note").label(summary.clone()).gap(t.space.at(2.0)).center_y();
+            head = if n == 0 {
+                head.child(text(summary).font(t.ty.sm).color(t.ink_muted()).a11y_hidden())
+            } else {
+                head.child(text(neko_protocol::words::plural(n, "file", "files")).font(t.ty.sm).color(t.ink_muted()).a11y_hidden())
                     .child(text(format!("+{}", d.added)).font(rune_ui_style::tabular(t.ty.sm)).color(t.c.success.fg).a11y_hidden())
-                    .child(text(format!("\u{2212}{}", d.removed)).font(rune_ui_style::tabular(t.ty.sm)).color(t.c.danger.fg).a11y_hidden()),
-            );
-            let mut list = col().key("changes-files").w_full().gap(t.space.at(2.0));
-            for (i, f) in d.files.iter().enumerate() {
+                    .child(text(format!("\u{2212}{}", d.removed)).font(rune_ui_style::tabular(t.ty.sm)).color(t.c.danger.fg).a11y_hidden())
+            };
+            page = page.child(head);
+            let one = |i: usize, f: &DiffFile, layer: &mut Vec<El>| {
                 let key = format!("diff-{i}");
                 let open = r.open.contains(&f.path);
                 let patch = r.patches.get(&f.path);
                 let lines = file_lines(f, open, patch);
                 let p = f.path.clone();
                 let file = FileDiff { path: file_label(f), lines };
-                let diff = Diff::<App>::new(key.clone(), &file, open).stats(f.added as usize, f.removed as usize).hide_zero(true).selectable(true).foot(foot(s, t, &key, &d.root, f, patch, layer)).on_toggle(move |s: &mut App| s.review_flip(&p));
-                list = list.child(diff.build(t));
+                Diff::<App>::new(key.clone(), &file, open).stats(f.added as usize, f.removed as usize).hide_zero(true).selectable(true).foot(foot(s, t, &key, &d.root, f, patch, layer)).on_toggle(move |s: &mut App| s.review_flip(&p)).build(t)
+            };
+            let mut list = col().key("changes-files").w_full().gap(t.space.at(2.0));
+            for (i, f) in d.files.iter().enumerate().filter(|(_, f)| !f.generated) {
+                list = list.child(one(i, f, layer));
             }
             page = page.child(list);
+            // The generated files: one quiet line at the end, opened on request (their lines are never asked for unless opened).
+            if generated > 0 {
+                let words = neko_protocol::words::plural(generated, "generated file", "generated files");
+                let shown = r.show_generated;
+                let toggle = Button::<App>::new("changes-generated", words).variant(ButtonVariant::Ghost).size(Size::Sm).icon(if shown { &icons::CHEVRON_DOWN } else { &icons::CHEVRON_RIGHT }).on_press(|s: &mut App| s.review_generated_flip()).build(t);
+                page = page.child(row().key("changes-generated-row").child(toggle));
+                if shown {
+                    let mut more = col().key("changes-generated-files").w_full().gap(t.space.at(2.0));
+                    for (i, f) in d.files.iter().enumerate().filter(|(_, f)| f.generated) {
+                        more = more.child(one(i, f, layer));
+                    }
+                    page = page.child(more);
+                }
+            }
             if d.files.iter().any(|f| r.patches.get(&f.path).is_some_and(|p| p.cut)) || d.files.iter().any(|f| (f.added + f.removed) as usize > CUT_LINES) {
                 page = page.child(text(format!("Files with more than {} changed lines show the first {} until Show all.", thousands(CUT_LINES as u64), thousands(CUT_LINES as u64))).font(t.ty.sm).color(t.ink_faint()).wrap().min_w(0.0));
             }
@@ -251,7 +270,7 @@ mod tests {
     use super::*;
 
     fn file(path: &str, status: FileStatus) -> DiffFile {
-        DiffFile { path: path.into(), old_path: None, status, added: 2, removed: 1, binary: false, old_size: None, new_size: None, old_mode: None, new_mode: None }
+        DiffFile { path: path.into(), old_path: None, status, added: 2, removed: 1, binary: false, old_size: None, new_size: None, old_mode: None, new_mode: None, generated: false }
     }
 
     #[test]
@@ -270,7 +289,7 @@ mod tests {
         let mut logo = file("logo.png", FileStatus::Modified);
         logo.binary = true;
         (logo.old_size, logo.new_size) = (Some(2_400), Some(18_000));
-        assert_eq!(file_lines(&logo, true, None), vec![(Line::Context, "Binary file, 2.4 KB before, 18.0 KB now".into())], "a binary file is named with its sizes, never dumped");
+        assert_eq!(file_lines(&logo, true, None), vec![(Line::Context, "Binary, not shown. 2.4 KB before, 18.0 KB now.".into())], "a binary file is named with its sizes, never dumped");
         let mut script = file("run.sh", FileStatus::Modified);
         (script.old_mode, script.new_mode) = (Some("100644".into()), Some("100755".into()));
         assert_eq!(file_note(&script).as_deref(), Some("Now executable."));

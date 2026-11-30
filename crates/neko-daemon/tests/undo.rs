@@ -411,3 +411,74 @@ fn housekeeping_prunes_old_checkpoints_removes_tidied_ones_and_clears_on_request
     assert_eq!(c.request(Request::RemoveTask { task: task.id.clone() }).unwrap(), Reply::Ok);
     assert_eq!(neko_refs(&task.id), 0, "a removed task's checkpoints go");
 }
+
+#[test]
+fn generated_files_are_counted_apart_listed_last_and_undone_with_the_rest() {
+    let outside = Outside(temp_dir("undo-generated-outside").canonicalize().unwrap());
+    let r = repo(&outside.0);
+    let d = Daemon::start("undo-generated");
+    let mut c = watcher(&d);
+    let w = add(&mut c, &r);
+    let task = run_task(&mut c, "Add multiply and a test [fake:pycache]", Some(&w));
+    let run = last_run(&mut c, &task.id);
+    let tree = PathBuf::from(&run.workdir);
+    let u = run.undo.clone().unwrap();
+    let ch = u.changes.unwrap();
+    assert_eq!((ch.files, ch.generated, ch.added, ch.removed), (2, 2, 6, 0), "the run card counts what git shows, the compiled files apart: {u:?}");
+    assert!(tree.join("__pycache__/calc.cpython-312.pyc").exists());
+    // Review lists the source first and the generated files last, and only the source has lines.
+    let Reply::Diff { diff } = c.request(Request::GetDiff { task: task.id.clone(), run: Some(run.id.clone()), source: DiffSource::Run }).unwrap() else { panic!("no diff") };
+    let order: Vec<(&str, bool)> = diff.files.iter().map(|f| (f.path.as_str(), f.generated)).collect();
+    assert_eq!(order, vec![("calc.py", false), ("test_calc.py", false), ("__pycache__/calc.cpython-312.pyc", true), ("__pycache__/test_calc.cpython-312-pytest-8.pyc", true)]);
+    assert_eq!((diff.added, diff.removed, diff.generated()), (6, 0, 2));
+    // The Overview counts the same way, uncommitted too.
+    let Reply::Overview { overview } = c.request(Request::GetOverview { task: task.id.clone() }).unwrap() else { panic!("no overview") };
+    let unc = overview.uncommitted.unwrap();
+    assert_eq!((unc.files, unc.generated, unc.added), (2, 2, 6), "{overview:?}");
+    assert_eq!(overview.uncommitted_files.last().map(|f| f.generated), Some(true));
+    assert!(overview.committed.is_none(), "nothing was committed");
+    // Undo puts everything back, the compiled files too; redo brings them all.
+    assert_eq!(undo(&mut c, &task.id, &run.id, false), Reply::Ok);
+    assert_eq!(files(&tree), files(&r), "the worktree is as the run found it");
+    assert!(!tree.join("__pycache__").exists() && !tree.join("calc.py").exists());
+    assert_eq!(redo(&mut c, &task.id, &run.id, false), Reply::Ok);
+    assert!(tree.join("__pycache__/calc.cpython-312.pyc").exists() && tree.join("calc.py").exists());
+}
+
+#[test]
+fn after_a_commit_the_overview_says_committed_and_not_committed_and_one_undo_agrees_with_the_cards() {
+    let outside = Outside(temp_dir("undo-after-commit-outside").canonicalize().unwrap());
+    let r = repo(&outside.0);
+    let d = Daemon::start("undo-after-commit");
+    let mut c = watcher(&d);
+    let w = add(&mut c, &r);
+    let task = run_task(&mut c, "Add multiply [fake:small]", Some(&w));
+    let first = last_run(&mut c, &task.id);
+    let Reply::Overview { overview } = c.request(Request::GetOverview { task: task.id.clone() }).unwrap() else { panic!("no overview") };
+    assert!(overview.committed.is_none());
+    assert_eq!(overview.uncommitted.map(|u| u.files), Some(2));
+    // The next run only commits what is there.
+    assert!(matches!(c.request(Request::FollowUp { task: task.id.clone(), words: "Commit it [fake:commit-all]".into(), answering: None, mode: None }).unwrap(), Reply::Sent { .. }));
+    wait_status(&mut c, &task.id, &[TaskStatus::Done, TaskStatus::Failed]);
+    let t = transcript(&mut c, &task.id);
+    let second = t.runs.last().unwrap().clone();
+    let u = second.undo.clone().unwrap();
+    assert!(u.committed && u.commits == 1, "{u:?}");
+    let head = u.head.clone().expect("the run says which commit it made");
+    assert_eq!(head.subject, "Add multiply");
+    assert_eq!(head.id.len(), 7, "{head:?}");
+    assert_eq!(u.changes.map(|c| c.files), Some(0), "the commit changed no file: the files were already there");
+    // The Overview: committed on the thread's branch, nothing uncommitted.
+    let Reply::Overview { overview } = c.request(Request::GetOverview { task: task.id.clone() }).unwrap() else { panic!("no overview") };
+    let committed = overview.committed.clone().expect("committed on the thread's branch");
+    assert_eq!((committed.changes.files, committed.changes.added), (2, 3), "{overview:?}");
+    assert_eq!(committed.branch, second.branch.clone().unwrap());
+    assert_eq!(overview.uncommitted.map(|u| (u.files, u.added)), Some((0, 0)));
+    assert!(overview.uncommitted_files.is_empty());
+    // One truth: the newest card that can be undone is the commit run's, and the older run says to undo it first.
+    let offers = neko_protocol::undo::offers(&t.runs);
+    assert_eq!(offers[1].action, Some((neko_protocol::undo::Action::Undo, true)), "{offers:?}");
+    assert_eq!(offers[0].action, Some((neko_protocol::undo::Action::Undo, false)));
+    assert_eq!(offers[0].line.as_deref(), Some(neko_protocol::undo::LINE_NEWER_FIRST));
+    assert_ne!(first.id, second.id);
+}
