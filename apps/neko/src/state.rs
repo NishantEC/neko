@@ -1602,7 +1602,9 @@ impl App {
     pub(crate) fn upsert(&mut self, mut task: Task) {
         // One short line, whatever the store holds (a title kept from before titles were cut): the sidebar, the band and the
         // window's title all read this.
-        task.title = neko_protocol::title::title(&task.title);
+        // A title that was cut ("Add a multiply(a, b) function to calc.py and a test for it…") was made before short titles: it is
+        // made again from the words. A title the person gave, or a short one, is only kept to one line.
+        task.title = if task.title.ends_with('\u{2026}') && !task.words.is_empty() { neko_protocol::title::short_title(&task.words) } else { neko_protocol::title::title(&task.title) };
         // A thread that works keeps its place in its group, taking the time it had before it began; the hold ends with the work.
         if task.thread_status == neko_protocol::ThreadStatus::Working {
             let before = self.tasks.iter().find(|t| t.id == task.id).map(|t| t.activity_ms);

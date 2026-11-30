@@ -8,7 +8,7 @@ use std::path::Path;
 use neko_protocol::{SubagentOf, Task, TaskId, TaskRound, TaskStatus};
 use rusqlite::{Connection, OptionalExtension, params};
 
-use crate::title::title;
+use crate::title::short_title;
 
 /// The id of General, the built-in workspace with no folder (`neko_protocol::GENERAL`).
 pub const DEFAULT_WORKSPACE: &str = neko_protocol::GENERAL;
@@ -708,7 +708,7 @@ impl Store {
     /// Stores a task (for `cat` when it has one) and its `task_created` event in one transaction. Returns the task and the event's
     /// sequence number.
     pub fn create_task(&mut self, id: &TaskId, workspace: &str, words: &str, folder: Option<&str>, cat: Option<&str>, how: &crate::workplace::Placement, now_ms: i64) -> Result<(Task, u64), StoreError> {
-        let task = Task { id: id.clone(), workspace: workspace.to_owned(), words: words.to_owned(), title: title(words), created_ms: now_ms, status: TaskStatus::New, folder: folder.map(str::to_owned), cat: cat.map(str::to_owned), in_folder: how.in_folder, from_branch: how.from_branch.clone(), round: None, last_read_ms: now_ms, activity_ms: now_ms, latest_line: String::new(), failure_line: String::new(), thread_status: neko_protocol::ThreadStatus::Idle, needs_you: false, subagent: None, pinned: false, settled: false, archived: false, cattain: false, started_by: None, waits: Vec::new(), choices: Default::default() };
+        let task = Task { id: id.clone(), workspace: workspace.to_owned(), words: words.to_owned(), title: short_title(words), created_ms: now_ms, status: TaskStatus::New, folder: folder.map(str::to_owned), cat: cat.map(str::to_owned), in_folder: how.in_folder, from_branch: how.from_branch.clone(), round: None, last_read_ms: now_ms, activity_ms: now_ms, latest_line: String::new(), failure_line: String::new(), thread_status: neko_protocol::ThreadStatus::Idle, needs_you: false, subagent: None, pinned: false, settled: false, archived: false, cattain: false, started_by: None, waits: Vec::new(), choices: Default::default() };
         let tx = self.conn.transaction()?;
         let seq = insert_task(&tx, &task)?;
         tx.commit()?;

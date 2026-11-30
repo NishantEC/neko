@@ -219,7 +219,7 @@ pub struct Task {
     pub workspace: String,
     /// The person's words, exactly as sent.
     pub words: String,
-    /// A short title made from the words (their first line, cut at a word near 60 characters: [`title::title`]).
+    /// A short title made from the words when the thread starts, with no model: their first clause, a few words ([`title::short_title`]).
     pub title: String,
     /// Milliseconds since the Unix epoch.
     pub created_ms: i64,
