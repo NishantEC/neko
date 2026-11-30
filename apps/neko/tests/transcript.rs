@@ -272,14 +272,26 @@ fn the_folder_and_branch_are_in_the_panes_overview_once_with_reveal_in_finder() 
     assert!(!has_key(&closed, "task-folder") && !has_key(&closed, "pane-folder-path"), "the pane is shut: no folder line anywhere");
     let mut rt = runtime((1280.0, 800.0), false, scene("pane-overview"));
     let t = texts(&rt);
-    assert_eq!(t.iter().filter(|x| x.starts_with("~/Librar")).count(), 1, "the folder, once, with ~ and cut in its middle: {t:?}");
+    assert_eq!(t.iter().filter(|x| x.as_str() == "acme-calc \u{b7} its own copy").count(), 1, "the project and that it is its own copy, once: {t:?}");
+    assert!(!t.iter().any(|x| x.contains("worktrees") || x.starts_with("~/Librar")), "never the copy's own path: {t:?}");
     assert!(t.iter().any(|x| x == "neko/x7k2m9qa"), "the branch beside it: {t:?}");
     assert!(!has_key(&rt, "task-folder"), "the band has no folder line");
     click(&mut rt, "overview-reveal");
     let asked = rt.take_path_requests();
     assert_eq!(asked.len(), 1, "{asked:?}");
-    assert_eq!(asked[0].path, std::path::PathBuf::from("/Users/example/Library/Application Support/neko/worktrees/x7k2m9qa"));
+    assert_eq!(asked[0].path, std::path::PathBuf::from("/Users/example/Library/Application Support/neko/worktrees/x7k2m9qa"), "Finder opens the folder the work is in");
     assert_eq!(asked[0].action, rune::PathAction::Reveal);
+    // A thread in the person's own folder shows that folder, home-relative.
+    rt.update(|s, _| {
+        let id = s.open.clone().unwrap();
+        if let Some(t) = s.tasks.iter_mut().find(|t| t.id == id) {
+            t.folder = Some("/Users/example/Library/Application Support/neko/worktrees/x7k2m9qa".into());
+        }
+    });
+    settle(&mut rt);
+    let t = texts(&rt);
+    assert_eq!(t.iter().filter(|x| x.starts_with("~/Librar")).count(), 1, "its own folder with ~ and cut in its middle: {t:?}");
+    assert!(!t.iter().any(|x| x.contains("its own copy")), "{t:?}");
     // At the smallest window the pane is a sheet; its folder still fits, cut in its middle.
     let mut rt = runtime((760.0, 560.0), false, scene("pane-overview"));
     rt.update(|s, _| s.pane.sheet = true);

@@ -268,12 +268,28 @@ pub(crate) fn fact(t: &Theme, key: &str, label: &str, value: El, end: Vec<El>) -
     r.child(el().grow(1.0)).children(end)
 }
 
-/// Where the thread works: the folder (`~/…`, cut in the middle), the branch, Reveal in Finder, Copy branch.
+/// "acme-calc · its own copy" when the thread works in a copy of its project's folder (its folder differs from the project's);
+/// `None` when it works in the project's own folder (shown as the folder, `~/…`) or has no project folder.
+pub(crate) fn folder_words(s: &App, working_in: &str) -> Option<String> {
+    let task = s.open_task()?;
+    let project = task.folder.as_deref()?;
+    if working_in.is_empty() || working_in.trim_end_matches('/') == project.trim_end_matches('/') {
+        return None;
+    }
+    let name = s.workspaces.iter().find(|w| w.id == task.workspace).map_or_else(|| crate::new_thread::folder_name(project), |w| s.project_name(w));
+    Some(format!("{name} \u{b7} its own copy"))
+}
+
+/// Where the thread works: the project and its own copy, or the folder (`~/…`, cut in the middle); the branch, Reveal in Finder, Copy branch.
 fn folder(s: &App, t: &Theme, o: Option<&Overview>) -> Option<El> {
     let folder = o.and_then(|o| o.folder.clone()).or_else(|| s.open_task().and_then(|x| x.folder.clone()))?;
     let branch = o.and_then(|o| o.branch.clone());
     let shown = crate::task_view::show_path(&folder, "", s.home.as_deref());
-    let place = text(shown.clone()).key("pane-folder-path").role("note").label(format!("Folder {shown}")).help(folder.clone()).font(mono(t, t.ty.sm)).color(t.ink()).truncate_middle().min_w(0.0).shrink().grow(1.0);
+    let place = match folder_words(s, &folder) {
+        // A thread working in a copy of its project's folder says the project and the copy, not the copy's temporary path.
+        Some(words) => text(words.clone()).key("pane-folder-path").role("note").label(format!("Folder {words}")).help(shown.clone()).font(t.ty.sm).color(t.ink()).truncate().min_w(0.0).shrink().grow(1.0),
+        None => text(shown.clone()).key("pane-folder-path").role("note").label(format!("Folder {shown}")).help(folder.clone()).font(mono(t, t.ty.sm)).color(t.ink()).truncate_middle().min_w(0.0).shrink().grow(1.0),
+    };
     let f2 = folder.clone();
     let reveal: PressTx<App> = Rc::new(move |_: &mut App, tx: &mut Tx| {
         let _ = tx.reveal_path(&f2);

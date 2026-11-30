@@ -1001,6 +1001,10 @@ fn receipt_files(s: &mut App, _run: &str, n: usize) {
     files[0].removed += 7 - r.min(7);
     let task = s.open.clone().unwrap_or_else(|| s.tasks[1].id.clone());
     let changes = DiffSummary { task: task.clone(), run: None, source: neko_protocol::DiffSource::Thread, root: String::new(), files, added: 42, removed: 7 };
+    // The thread works in a copy of its project's folder: Overview names the project and the copy, not the copy's path.
+    if let Some(t) = s.tasks.iter_mut().find(|t| t.id == task) {
+        t.folder = Some("/Users/example/acme-calc".into());
+    }
     s.pane.overview.insert(task.clone(), neko_protocol::Overview { task, folder: Some("/Users/example/Library/Application Support/neko/worktrees/x7k2m9qa".into()), branch: Some("neko/x7k2m9qa".into()), changes: Some(changes), uncommitted: None, land: None });
 }
 
