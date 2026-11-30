@@ -25,6 +25,7 @@ pub const SCENES: &[Scene] = &[
     ("new-thread-place-menu", |s| { new_thread_place_menu(s); finish(s) }),
     ("new-thread-branch-menu", |s| { new_thread_branch_menu(s); finish(s) }),
     ("new-thread-adding", |s| { new_thread_adding(s); finish(s) }),
+    ("rows-after-neko-acted", |s| { rows_after_neko_acted(s); finish(s) }),
     ("new-thread-chips", |s| { new_thread_chips(s); finish(s) }),
     ("new-thread-chips-access-open", |s| { new_thread_chips(s); s.composer.chip_open = Some(crate::chips::Chip::Access); finish(s) }),
     ("new-thread-crew-capped", |s| { new_thread_crew_capped(s); finish(s) }),
@@ -477,6 +478,16 @@ fn new_thread_folder(s: &mut App) {
     with_workspaces(s);
     s.draft = TextEdit::new("Find out why the nightly build is slow");
     git_project(s);
+}
+
+/// The sidebar when Neko's own actions are what happened last: a commit, a landing and an Undo (`undo::note_line`).
+fn rows_after_neko_acted(s: &mut App) {
+    with_workspaces(s);
+    let lines = ["Committed a1cfcc7", "Landed in main", "Undone"];
+    for (t, line) in s.tasks.iter_mut().filter(|t| t.workspace == "ws_acme").zip(lines) {
+        t.latest_line = line.into();
+        t.status = TaskStatus::Done;
+    }
 }
 
 /// New thread with the composer's three chips: a model, an effort and an access chosen for the thread it will start.
