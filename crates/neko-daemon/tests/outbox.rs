@@ -270,6 +270,11 @@ fn drafts_of_one_cat_go_one_at_a_time_and_a_batch_is_one_item() {
     assert_eq!(c.request(Request::AnswerDraft { permission: pb.id, send: true, input: None }).unwrap(), Reply::Ok);
     done(&mut c, &a.id);
     done(&mut c, &b.id);
+    // The tool's side effect lands a moment after the runs end: wait for it, with a deadline, before counting.
+    let end = std::time::Instant::now() + std::time::Duration::from_secs(10);
+    while r.arrived().len() < 2 && std::time::Instant::now() < end {
+        std::thread::sleep(std::time::Duration::from_millis(50));
+    }
     assert_eq!(r.arrived().len(), 2);
 }
 
