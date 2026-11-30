@@ -287,7 +287,7 @@ fn folder(s: &App, t: &Theme, o: Option<&Overview>) -> Option<El> {
     let shown = crate::task_view::show_path(&folder, "", s.home.as_deref());
     let place = match folder_words(s, &folder) {
         // A thread working in a copy of its project's folder says the project and the copy, not the copy's temporary path.
-        Some(words) => text(words.clone()).key("pane-folder-path").role("note").label(format!("Folder {words}")).help(shown.clone()).font(t.ty.sm).color(t.ink()).truncate().min_w(0.0).shrink().grow(1.0),
+        Some(words) => text(words.clone()).key("pane-folder-path").role("note").label(format!("Folder {words}")).help(shown.clone()).font(t.ty.sm).color(t.ink()).truncate().min_w(0.0).shrink(),
         None => text(shown.clone()).key("pane-folder-path").role("note").label(format!("Folder {shown}")).help(folder.clone()).font(mono(t, t.ty.sm)).color(t.ink()).truncate_middle().min_w(0.0).shrink().grow(1.0),
     };
     let f2 = folder.clone();

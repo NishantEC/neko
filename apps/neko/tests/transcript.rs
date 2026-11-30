@@ -282,6 +282,7 @@ fn the_folder_and_branch_are_in_the_panes_overview_once_with_reveal_in_finder() 
     let t = texts(&rt);
     assert_eq!(t.iter().filter(|x| x.as_str() == "acme-calc \u{b7} its own copy").count(), 1, "the project and that it is its own copy, once: {t:?}");
     assert!(!t.iter().any(|x| x.contains("worktrees") || x.starts_with("~/Librar")), "never the copy's own path: {t:?}");
+    assert!(rect(&rt, "pane-folder-path")[2] >= 130.0, "the words fit whole, not cut to half the row: {:?}", rect(&rt, "pane-folder-path"));
     assert!(t.iter().any(|x| x == "neko/x7k2m9qa"), "the branch beside it: {t:?}");
     assert!(!has_key(&rt, "task-folder"), "the band has no folder line");
     click(&mut rt, "overview-reveal");
