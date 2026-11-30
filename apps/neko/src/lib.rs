@@ -440,7 +440,8 @@ pub fn poll(s: &mut App, t: f64, tx: &mut Tx) -> bool {
         tx.focus(key, ring);
     }
     // A request appears in the thread in view. Words being typed keep the keyboard (the card's amber edge and its keycaps say ⌘↩
-    // and ⌘⌫ answer it from there); otherwise the keyboard moves to the card, with its ring, where Return presses nothing.
+    // and ⌘⌫ answer it from there); otherwise the keyboard moves to the card, with no ring (a card that arrives by itself is not the
+    // keyboard's doing: Tab, the arrows or ⌘2 show one), where Return presses nothing.
     let asking = s.request_in_view().map(|p| p.id);
     if asking != s.request_seen {
         if let Some(id) = &asking {
@@ -448,7 +449,7 @@ pub fn poll(s: &mut App, t: f64, tx: &mut Tx) -> bool {
                 if s.open.is_some() {
                     s.reply_mut().focused = false;
                 }
-                tx.focus(format!("perm-{}", id.0), true);
+                tx.focus(format!("perm-{}", id.0), false);
             }
             if let Some(words) = s.request_words(id) {
                 s.say(words, true);

@@ -263,12 +263,24 @@ fn a_request_arriving_with_an_empty_composer_takes_the_keyboard_to_its_card_wher
     let pending = rt.state.pending_request().expect("a request waits");
     let card = format!("perm-{}", pending.0);
     assert_eq!(focus(&rt).as_deref(), Some(card.as_str()), "the card has the keyboard");
-    assert!(rt.elements().iter().any(|e| e.key.as_deref() == Some(card.as_str()) && e.focus_visible), "with its ring");
+    assert!(!rt.elements().iter().any(|e| e.focus_visible), "a card that arrives by itself shows no ring, on it or anywhere");
     press(&mut rt, Key::Enter, Mods::default());
     assert!(rt.state.answers.is_empty(), "Return on the card answers nothing");
     // Escape on the card itself denies (the one place it does).
     press(&mut rt, Key::Escape, Mods::default());
     assert_eq!(rt.state.answers.last(), Some(&(pending, neko_protocol::Decision::Deny)));
+}
+
+#[test]
+fn a_ring_shows_on_a_requests_card_only_once_the_keyboard_has_moved_to_it() {
+    for dark in [false, true] {
+        let mut rt = runtime((1200.0, 800.0), dark, scene("task-needs-you"));
+        assert!(!rt.elements().iter().any(|e| e.focus_visible), "arriving by itself: no ring (dark {dark})");
+        tab(&mut rt, false);
+        settle(&mut rt);
+        let ringed: Vec<String> = rt.elements().into_iter().filter(|e| e.focus_visible).filter_map(|e| e.key).collect();
+        assert_eq!(ringed.len(), 1, "Tab: one ring, on the control the keyboard reached: {ringed:?}");
+    }
 }
 
 #[test]
