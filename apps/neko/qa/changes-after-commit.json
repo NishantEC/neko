@@ -1,0 +1,206 @@
+{
+  "name": "changes-after-commit",
+  "title": "One truth after a commit",
+  "about": "A run edits a line and adds a file (uncommitted). A second run only commits them (the fake's commit-all script). The second run gets its own card line, \"Committed <id> \u00b7 Add multiply\", with Review and Undo; the first card's Undo waits for it; Overview says \"Committed on neko/\u2026\" with its two files and \"Not committed \u00b7 nothing\"; and its \"Undo last run\" is the newest card's Undo: both enabled, then both gone after the undo.",
+  "cli": [
+    "fake"
+  ],
+  "size": [
+    1280,
+    800
+  ],
+  "setup": {
+    "files": {
+      "acme-calc": {
+        "git": true,
+        "files": {
+          "README.md": "# Acme\nA small project.\n"
+        }
+      }
+    },
+    "daemon_env": {
+      "NEKO_FAKE_RECORD": "$work/fake-record.jsonl"
+    }
+  },
+  "steps": [
+    {
+      "do": "git-record",
+      "repo": "$files/acme-calc",
+      "as": "before"
+    },
+    {
+      "do": "choose-folder",
+      "path": "$files/acme-calc"
+    },
+    {
+      "do": "click",
+      "on": {
+        "key": "composer-input"
+      }
+    },
+    {
+      "do": "type",
+      "text": "Add multiply [fake:small]"
+    },
+    {
+      "do": "key",
+      "key": "return"
+    },
+    {
+      "do": "wait",
+      "until": {
+        "all": [
+          {
+            "see": {
+              "key": "band-title",
+              "text": "Add multiply"
+            }
+          },
+          {
+            "see": {
+              "name": "Worked for"
+            }
+          }
+        ]
+      },
+      "within": 15,
+      "expect": "The run finishes"
+    },
+    {
+      "do": "wait",
+      "until": {
+        "all": [
+          {
+            "see": {
+              "key": "run-*-undo"
+            }
+          },
+          {
+            "see": {
+              "key": "pane-changes-figures",
+              "label": "2 files changed"
+            }
+          }
+        ]
+      },
+      "within": 15,
+      "expect": "Before the commit: Overview lists the two files, with no committed section"
+    },
+    {
+      "do": "assert",
+      "that": {
+        "gone": {
+          "key": "pane-committed"
+        }
+      },
+      "expect": "Nothing is committed yet"
+    },
+    {
+      "do": "click",
+      "on": {
+        "key": "reply-input"
+      }
+    },
+    {
+      "do": "type",
+      "text": "Commit it [fake:commit-all]"
+    },
+    {
+      "do": "key",
+      "key": "return"
+    },
+    {
+      "do": "wait",
+      "until": {
+        "all": [
+          {
+            "see": {
+              "key": "pane-committed"
+            }
+          },
+          {
+            "see": {
+              "key": "pane-uncommitted",
+              "name": "Not committed"
+            }
+          }
+        ]
+      },
+      "within": 20,
+      "expect": "The commit run has its own line; Overview splits committed from not committed"
+    },
+    {
+      "do": "assert",
+      "that": {
+        "all": [
+          {
+            "see": {
+              "key": "pane-committed",
+              "name": "Committed on neko/"
+            }
+          },
+          {
+            "see": {
+              "key": "pane-committed-figures",
+              "label": "2 files changed"
+            }
+          },
+          {
+            "see": {
+              "key": "pane-uncommitted",
+              "name": "Not committed \u00b7 nothing"
+            }
+          }
+        ]
+      },
+      "expect": "\"Committed <id> \u00b7 Add multiply\" on the card; \"Committed on neko/\u2026: 2 files\" and \"Not committed \u00b7 nothing\" in Overview"
+    },
+    {
+      "do": "assert",
+      "that": {
+        "all": [
+          {
+            "see": {
+              "key": "overview-undo"
+            }
+          },
+          {
+            "count": {
+              "of": {
+                "key": "run-*-undo"
+              },
+              "is": 2
+            }
+          },
+          {
+            "see": {
+              "text": "Undo the newer run first"
+            }
+          }
+        ]
+      },
+      "expect": "One truth: Overview has its Undo and the older card says to undo the newer run first (the newest card's Undo is the one Overview presses, shown next)"
+    },
+    {
+      "do": "snap",
+      "name": "committed",
+      "expect": "After the commit"
+    },
+    {
+      "do": "click",
+      "on": {
+        "key": "overview-undo"
+      }
+    },
+    {
+      "do": "wait",
+      "until": {
+        "see": {
+          "text": "Undo this run's 1 commit?"
+        }
+      },
+      "within": 10,
+      "expect": "The one Undo asks the commit question first, as the card's does"
+    }
+  ]
+}

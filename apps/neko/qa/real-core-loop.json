@@ -26,51 +26,358 @@
     }
   },
   "steps": [
-    {"do": "daemon", "request": {"type": "set_settings", "settings": {"runtime": "claude", "permission_mode": "ask"}}, "expect": "Ask before risky steps"},
-    {"do": "run", "cmd": "git -C files/acme-calc rev-parse main > main-before.txt"},
-    {"do": "snap", "name": "01-start", "expect": "Neko as a person first meets it"},
-    {"do": "key", "key": "cmd+n"},
-    {"do": "choose-folder", "path": "$files/acme-calc"},
-    {"do": "snap", "name": "02-new-thread", "expect": "A new thread in acme-calc"},
-    {"do": "click", "on": {"key": "composer-input"}},
-    {"do": "type", "text": "Add a multiply(a, b) function to calc.py and a test for it in test_calc.py, then run the tests with python3 -m unittest and tell me the result."},
-    {"do": "snap", "name": "03-typed", "expect": "The ask, typed; the thread's title will be short (Add a multiply(a, b) function to calc.py)"},
-    {"do": "key", "key": "return"},
-    {"do": "wait", "until": {"any": [{"see": {"key": "run-*-working"}}, {"see": {"key": "perm-*-allow"}}]}, "within": 60, "expect": "The run starts"},
-    {"do": "snap", "name": "04-working", "expect": "Claude working"},
-    {"do": "click", "on": {"key": "reply-input"}},
-    {"do": "type", "text": "Also give multiply a one-line docstring."},
-    {"do": "key", "key": "return"},
-    {"do": "snap", "name": "05-steered", "expect": "The steer, sent while it works; nothing drawn over the Model, Effort and Access chips"},
-    {"do": "allow-until", "until": {"all": [{"gone": {"key": "run-*-working"}}, {"see": {"name": "Worked for"}}]}, "within": 300, "snap_first": true, "expect": "Each step is asked and allowed once; the run finishes"},
-    {"do": "snap", "name": "06-done", "expect": "The finished run; Overview says acme-calc · its own copy, with the branch below; no copy button is drawn until the pointer is on a message"},
-    {"do": "assert", "that": {"sh": {"run": "cd \"$(git -C files/acme-calc worktree list --porcelain | sed -n 's/^worktree //p' | tail -n 1)\" && grep -c 'def multiply' calc.py && grep -c 'multiply' test_calc.py >/dev/null && echo ok", "has": "ok"}}, "soft": true, "expect": "multiply and its test are in the thread's copy"},
-    {"do": "click", "on": {"name": "Worked for", "role": "button"}},
-    {"do": "sleep", "secs": 0.5},
-    {"do": "snap", "name": "07-steps-open", "expect": "The run's steps, opened: Edited test_calc.py, Read calc.py (never a temp path); a short thread title"},
-    {"do": "wait", "until": {"see": {"key": "run-*-review"}}, "within": 10, "expect": "The run card offers Review"},
-    {"do": "click", "on": {"key": "run-*-review"}},
-    {"do": "sleep", "secs": 1},
-    {"do": "snap", "name": "08-review", "expect": "Review: the run's diff"},
-    {"do": "click", "on": {"key": "pane-tabs-0"}},
-    {"do": "wait", "until": {"see": {"key": "run-*-undo"}}, "within": 10},
-    {"do": "click", "on": {"key": "run-*-undo"}},
-    {"do": "wait", "until": {"see": {"key": "run-*-redo"}}, "within": 20, "expect": "Undo is done"},
-    {"do": "snap", "name": "09-undone", "expect": "After Undo"},
-    {"do": "click", "on": {"key": "run-*-redo"}},
-    {"do": "wait", "until": {"see": {"key": "run-*-undo"}}, "within": 20, "expect": "Redo is done"},
-    {"do": "snap", "name": "10-redone", "expect": "After Redo"},
-    {"do": "click", "on": {"key": "reply-input"}},
-    {"do": "type", "text": "Commit this change with the message: Add multiply"},
-    {"do": "key", "key": "return"},
-    {"do": "allow-until", "until": {"all": [{"count": {"of": {"key": "turn-*", "role": "article"}, "min": 2}}, {"gone": {"key": "run-*-working"}}, {"see": {"key": "overview-land-squash"}}]}, "within": 240, "snap_first": true, "expect": "The commit is made and the Land row shows"},
-    {"do": "snap", "name": "11-land-row", "expect": "The Land row"},
-    {"do": "click", "on": {"key": "overview-land-squash"}},
-    {"do": "wait", "until": {"see": {"key": "land-dialog"}}, "within": 10},
-    {"do": "snap", "name": "12-land-asks", "expect": "Squash asks first"},
-    {"do": "click", "on": {"role": "button", "label_is": "Squash", "in": {"key": "land-dialog"}}},
-    {"do": "wait", "until": {"gone": {"key": "overview-land-squash"}}, "within": 30, "expect": "main has the work"},
-    {"do": "snap", "name": "13-landed", "expect": "After landing"},
-    {"do": "assert", "that": {"sh": {"run": "git -C files/acme-calc rev-list --count \"$(cat main-before.txt)..main\" && git -C files/acme-calc show main:calc.py | grep -c 'def multiply'", "has": "1"}}, "expect": "main has exactly the squashed change with multiply"}
+    {
+      "do": "daemon",
+      "request": {
+        "type": "set_settings",
+        "settings": {
+          "runtime": "claude",
+          "permission_mode": "ask"
+        }
+      },
+      "expect": "Ask before risky steps"
+    },
+    {
+      "do": "run",
+      "cmd": "git -C files/acme-calc rev-parse main > main-before.txt"
+    },
+    {
+      "do": "snap",
+      "name": "01-start",
+      "expect": "Neko as a person first meets it"
+    },
+    {
+      "do": "key",
+      "key": "cmd+n"
+    },
+    {
+      "do": "choose-folder",
+      "path": "$files/acme-calc"
+    },
+    {
+      "do": "snap",
+      "name": "02-new-thread",
+      "expect": "A new thread in acme-calc"
+    },
+    {
+      "do": "click",
+      "on": {
+        "key": "composer-input"
+      }
+    },
+    {
+      "do": "type",
+      "text": "Add a multiply(a, b) function to calc.py and a test for it in test_calc.py, then run the tests with python3 -m unittest and tell me the result."
+    },
+    {
+      "do": "snap",
+      "name": "03-typed",
+      "expect": "The ask, typed; the thread's title will be short (Add a multiply(a, b) function to calc.py)"
+    },
+    {
+      "do": "key",
+      "key": "return"
+    },
+    {
+      "do": "wait",
+      "until": {
+        "any": [
+          {
+            "see": {
+              "key": "run-*-working"
+            }
+          },
+          {
+            "see": {
+              "key": "perm-*-allow"
+            }
+          }
+        ]
+      },
+      "within": 60,
+      "expect": "The run starts"
+    },
+    {
+      "do": "snap",
+      "name": "04-working",
+      "expect": "Claude working"
+    },
+    {
+      "do": "click",
+      "on": {
+        "key": "reply-input"
+      }
+    },
+    {
+      "do": "type",
+      "text": "Also give multiply a one-line docstring."
+    },
+    {
+      "do": "key",
+      "key": "return"
+    },
+    {
+      "do": "snap",
+      "name": "05-steered",
+      "expect": "The steer, sent while it works; nothing drawn over the Model, Effort and Access chips"
+    },
+    {
+      "do": "allow-until",
+      "until": {
+        "all": [
+          {
+            "gone": {
+              "key": "run-*-working"
+            }
+          },
+          {
+            "see": {
+              "name": "Worked for"
+            }
+          }
+        ]
+      },
+      "within": 300,
+      "snap_first": true,
+      "expect": "Each step is asked and allowed once; the run finishes"
+    },
+    {
+      "do": "snap",
+      "name": "06-done",
+      "expect": "The finished run; Overview says acme-calc · its own copy, with the branch below; no copy button is drawn until the pointer is on a message"
+    },
+    {
+      "do": "assert",
+      "that": {
+        "sh": {
+          "run": "cd \"$(git -C files/acme-calc worktree list --porcelain | sed -n 's/^worktree //p' | tail -n 1)\" && grep -c 'def multiply' calc.py && grep -c 'multiply' test_calc.py >/dev/null && echo ok",
+          "has": "ok"
+        }
+      },
+      "soft": true,
+      "expect": "multiply and its test are in the thread's copy"
+    },
+    {
+      "do": "click",
+      "on": {
+        "name": "Worked for",
+        "role": "button"
+      }
+    },
+    {
+      "do": "sleep",
+      "secs": 0.5
+    },
+    {
+      "do": "snap",
+      "name": "07-steps-open",
+      "expect": "The run's steps, opened: Edited test_calc.py, Read calc.py (never a temp path); a short thread title"
+    },
+    {
+      "do": "wait",
+      "until": {
+        "see": {
+          "key": "run-*-review"
+        }
+      },
+      "within": 10,
+      "expect": "The run card offers Review"
+    },
+    {
+      "do": "click",
+      "on": {
+        "key": "run-*-review"
+      }
+    },
+    {
+      "do": "sleep",
+      "secs": 1
+    },
+    {
+      "do": "snap",
+      "name": "08-review",
+      "expect": "Review: the run's diff"
+    },
+    {
+      "do": "click",
+      "on": {
+        "key": "pane-tabs-0"
+      }
+    },
+    {
+      "do": "wait",
+      "until": {
+        "see": {
+          "key": "run-*-undo"
+        }
+      },
+      "within": 10
+    },
+    {
+      "do": "click",
+      "on": {
+        "key": "run-*-undo"
+      }
+    },
+    {
+      "do": "wait",
+      "until": {
+        "see": {
+          "key": "run-*-redo"
+        }
+      },
+      "within": 20,
+      "expect": "Undo is done"
+    },
+    {
+      "do": "snap",
+      "name": "09-undone",
+      "expect": "After Undo"
+    },
+    {
+      "do": "click",
+      "on": {
+        "key": "run-*-redo"
+      }
+    },
+    {
+      "do": "wait",
+      "until": {
+        "see": {
+          "key": "run-*-undo"
+        }
+      },
+      "within": 20,
+      "expect": "Redo is done"
+    },
+    {
+      "do": "snap",
+      "name": "10-redone",
+      "expect": "After Redo"
+    },
+    {
+      "do": "click",
+      "on": {
+        "key": "reply-input"
+      }
+    },
+    {
+      "do": "type",
+      "text": "Commit this change with the message: Add multiply"
+    },
+    {
+      "do": "key",
+      "key": "return"
+    },
+    {
+      "do": "allow-until",
+      "until": {
+        "all": [
+          {
+            "count": {
+              "of": {
+                "key": "turn-*",
+                "role": "article"
+              },
+              "min": 2
+            }
+          },
+          {
+            "gone": {
+              "key": "run-*-working"
+            }
+          },
+          {
+            "see": {
+              "key": "overview-land-squash"
+            }
+          }
+        ]
+      },
+      "within": 240,
+      "snap_first": true,
+      "expect": "The commit is made and the Land row shows"
+    },
+    {
+      "do": "assert",
+      "that": {
+        "all": [
+          {
+            "see": {
+              "key": "pane-committed",
+              "name": "Committed on neko/"
+            }
+          },
+          {
+            "see": {
+              "key": "run-*",
+              "name": "Committed "
+            }
+          }
+        ]
+      },
+      "soft": true,
+      "expect": "After the commit run, the thread says what is committed (its own card line, and Overview: Committed on neko/…); generated files, if Python left any, are one quiet line and not counted"
+    },
+    {
+      "do": "snap",
+      "name": "11-land-row",
+      "expect": "The Land row"
+    },
+    {
+      "do": "click",
+      "on": {
+        "key": "overview-land-squash"
+      }
+    },
+    {
+      "do": "wait",
+      "until": {
+        "see": {
+          "key": "land-dialog"
+        }
+      },
+      "within": 10
+    },
+    {
+      "do": "snap",
+      "name": "12-land-asks",
+      "expect": "Squash asks first"
+    },
+    {
+      "do": "click",
+      "on": {
+        "role": "button",
+        "label_is": "Squash",
+        "in": {
+          "key": "land-dialog"
+        }
+      }
+    },
+    {
+      "do": "wait",
+      "until": {
+        "gone": {
+          "key": "overview-land-squash"
+        }
+      },
+      "within": 30,
+      "expect": "main has the work"
+    },
+    {
+      "do": "snap",
+      "name": "13-landed",
+      "expect": "After landing"
+    },
+    {
+      "do": "assert",
+      "that": {
+        "sh": {
+          "run": "git -C files/acme-calc rev-list --count \"$(cat main-before.txt)..main\" && git -C files/acme-calc show main:calc.py | grep -c 'def multiply'",
+          "has": "1"
+        }
+      },
+      "expect": "main has exactly the squashed change with multiply"
+    }
   ]
 }
