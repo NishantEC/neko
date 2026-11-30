@@ -15,6 +15,8 @@ fn queued(task: &TaskId, n: u32, kind: QueuedKind, words: &str) -> Queued {
 /// The renamed-button thread at work (the same run as `task-working`).
 fn working(s: &mut App) -> TaskId {
     super::task_working(s);
+    // A Claude Code that takes an effort flag, as the installed one does: the composer carries all three chips.
+    s.runtimes = Some(super::agents(true, neko_protocol::PermissionMode::Follow));
     s.open.clone().unwrap_or(TaskId(String::new()))
 }
 

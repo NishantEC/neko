@@ -396,22 +396,14 @@ pub fn help(s: &App, task: &Task, asking: bool) -> String {
     }
 }
 
-/// The quiet line under the box while words are typed and the agent works: what each Return does. Its row is kept, empty, the whole
-/// time the agent works, so the box does not jump up on the first key (and down again when the words are sent).
-pub fn key_hints(s: &App, t: &Theme) -> Option<El> {
-    if !s.open_is_running() {
-        return None;
-    }
-    let room = row().w_full().h(t.ty.sm.line_height).pl(t.space.at(1.0)).center_y();
-    if !s.has_words() || s.pending_request().is_some() {
-        return Some(room.key("reply-hints-room").a11y_hidden());
-    }
+/// What each Return does while the agent works. It is the send mode's tooltip and its accessible description: nothing is drawn for it
+/// under or inside the box, so nothing can overlap the chips (docs/knowledge/composer.md, "Layout").
+pub fn keys_line(s: &App) -> String {
     let (a, b) = match s.return_mode() {
         SendMode::Queue => ("Return queues", "⌥Return steers"),
         _ => ("Return steers", "⌥Return queues"),
     };
-    let said = format!("{a} · {b} · ⌘Return sends now · ⇧⌘Return interrupts");
-    Some(room.child(text(said.clone()).key("reply-hints").role("note").label(said).font(t.ty.sm).color(t.ink_faint()).truncate().min_w(0.0)))
+    format!("{a} · {b} · ⌘Return sends now · ⇧⌘Return interrupts")
 }
 
 /// The mode beside Send while words wait to go to a working agent: what Return does, and the other ways, each of which sends.
@@ -431,7 +423,7 @@ pub fn mode_chip(s: &App, t: &Theme, layer: &mut Vec<El>) -> Option<El> {
     let face = crate::ui::agent::chip(t, "send-mode", None)
         .role("button")
         .label(format!("Send as: {word}"))
-        .help("How this message reaches Claude while it works")
+        .help(keys_line(s))
         .expanded(s.composer.mode_open)
         .focusable(true)
         .child(text(word).font(t.ty.sm).color(t.ink()).a11y_hidden())

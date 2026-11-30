@@ -48,7 +48,7 @@
     {
       "do": "snap",
       "name": "typed",
-      "expect": "Words typed while it works: the mode beside Send, the key hints under the box"
+      "expect": "Words typed while it works: the mode beside Send, the keys in its tooltip, nothing drawn under the box"
     },
     {
       "do": "key",

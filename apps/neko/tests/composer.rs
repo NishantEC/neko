@@ -24,8 +24,7 @@ fn the_placeholder_says_what_return_does_and_nothing_extra_shows_at_rest() {
     let rt = runtime((1200.0, 800.0), false, scene("composer-working"));
     assert_eq!(str_of(&node(&rt, "reply-input"), "placeholder"), "Steer Claude");
     assert_eq!(str_of(&node(&rt, "reply-submit"), "name"), "Stop", "an empty box offers Stop");
-    for k in ["waiting", "activity-bar", "send-mode", "reply-hints"] {
-        // ("reply-hints-room", the hints' empty row, is kept: the box does not move on the first key.)
+    for k in ["waiting", "activity-bar", "send-mode"] {
         assert!(!has_key(&rt, k), "{k} is not shown with nothing to say");
     }
     let rest = runtime((1200.0, 800.0), false, scene("composer-idle"));
@@ -38,7 +37,9 @@ fn typed_words_turn_stop_into_send_and_show_the_mode_and_the_hints() {
     let rt = runtime((1200.0, 800.0), false, scene("composer-typing"));
     assert_eq!(str_of(&node(&rt, "reply-submit"), "name"), "Send", "words to send, so the button sends");
     assert_eq!(str_of(&node(&rt, "send-mode"), "name"), "Send as: Steer");
-    assert_eq!(str_of(&node(&rt, "reply-hints"), "name"), "Return steers · ⌥Return queues · ⌘Return sends now · ⇧⌘Return interrupts");
+    assert!(!has_key(&rt, "reply-hints") && !has_key(&rt, "reply-hints-room"), "no line of hints is drawn: the keys are the mode's tooltip");
+    assert_eq!(neko_app::composer::keys_line(&rt.state), "Return steers · ⌥Return queues · ⌘Return sends now · ⇧⌘Return interrupts", "the keys are the send mode's tooltip");
+    assert!(rt.elements().iter().any(|e| e.key.as_deref() == Some("send-mode") && e.help.as_deref().is_some_and(|h| h.starts_with("Return steers"))), "and it carries them");
 }
 
 #[test]
@@ -127,7 +128,7 @@ fn top_of(rt: &Runtime<App>, key: &str) -> f32 {
     rt.elements().into_iter().find(|e| e.key.as_deref() == Some(key)).unwrap_or_else(|| panic!("no {key}")).rect[1]
 }
 
-/// The box keeps its place: the hints' row is kept while the agent works, so the first key (which shows the hints and the mode) does
+/// The box keeps its place: the first key (which shows the mode) does
 /// not move the box up.
 #[test]
 fn the_box_does_not_move_on_the_first_key() {
@@ -137,7 +138,7 @@ fn the_box_does_not_move_on_the_first_key() {
         click(&mut rt, "reply-input");
         press(&mut rt, Key::Text("A".into()), Mods::default());
         settle(&mut rt);
-        assert!(has_key(&rt, "reply-hints"), "the hints show once there are words");
+        assert!(has_key(&rt, "send-mode"), "the mode shows once there are words");
         assert_eq!(top_of(&rt, "reply"), before, "dark {dark}: the box moved on the first key");
     }
 }

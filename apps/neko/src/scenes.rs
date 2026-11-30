@@ -1286,7 +1286,7 @@ fn task_interrupted(s: &mut App) {
     open_with(s, TaskStatus::Interrupted, vec![r], vec![sc, loose]);
 }
 
-fn agents(signed_in: bool, mode: PermissionMode) -> (Vec<RuntimeInfo>, Settings) {
+pub fn agents(signed_in: bool, mode: PermissionMode) -> (Vec<RuntimeInfo>, Settings) {
     (
         vec![
             RuntimeInfo {

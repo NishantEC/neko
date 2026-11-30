@@ -825,9 +825,6 @@ pub fn task_view(s: &App, t: &Theme, layer: &mut Vec<El>) -> El {
             foot = foot.child(bar);
         }
         foot = foot.child(composer);
-        if let Some(h) = crate::composer::key_hints(s, t) {
-            foot = foot.child(h);
-        }
     }
     if let Some(line) = crate::view::slow_line(s, t) {
         foot = foot.child(line);
