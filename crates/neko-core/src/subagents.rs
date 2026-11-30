@@ -505,6 +505,12 @@ Words for the person: Neko calls the person's named agents cats (such as miso), 
 these words when you write to the person; never write \"subagent\". Never show the person ids (such as task_…), Neko's tool names (mcp__neko__…) or the names of Neko's files \
 (RULES.md, CLOWDER.md, NOTES.md, DIGEST.md): name a thread by its title and a kitten by its number (\"Kitten 1\").";
 
+/// What a thread's agent is told about where its work goes: Neko, not the agent, shows the diff, undoes and lands. Short, and the same
+/// bytes every time. Not for a kitten, which is told to commit its own branch.
+pub const REVIEW_PARAGRAPH: &str = "Neko shows the person what you changed (its Review, with the diff), can undo each of your runs, and lands the thread's branch itself (Merge or Squash). \
+So do not tell the person to run git diff, git status or git commit, or to edit .gitignore, and do not end with advice like \"nothing is committed\", unless they ask. \
+Say what you changed and what you found; do not commit unless the person asks.";
+
 /// What a thread's agent is told about cats when it may make them (not a kitten; Settings ▸ Cats, "Threads may make cats", on),
 /// after the paragraph. The same bytes every time.
 pub const CATTAINS_PARAGRAPH: &str = "Neko also keeps cats: the person's named, standing agents (such as miso), each with a thread of its own, its own files, often a \
@@ -542,6 +548,7 @@ pub fn instructions(cat_block: Option<&str>, subagent: Option<Of<'_>>, cattains:
     match subagent {
         Some((number, thread, branch)) => parts.push(subagent_block(number, thread, branch)),
         None => {
+            parts.push(REVIEW_PARAGRAPH.to_owned());
             // A thread may wait on a timer or a watch (docs/knowledge/waits.md); a subagent ends with its report instead.
             parts.push(crate::waits::PARAGRAPH.to_owned());
             if cattains {
@@ -942,6 +949,20 @@ mod tests {
         assert!(asked_text(AskTo::Person, Some("1")).contains("pass it on to Kitten 1 with message_subagent"));
         assert!(instructions(None, Some(("1", "Fix login", None)), false).contains("mcp__neko__ask_parent"));
         assert!(PARAGRAPH.contains("Never make up such an answer") && PARAGRAPH.contains("approves no step"));
+    }
+
+    #[test]
+    fn a_threads_agent_is_told_that_neko_shows_the_diff_undoes_and_lands() {
+        let thread = instructions(None, None, false);
+        for must in ["Review", "diff", "undo each of your runs", "Merge or Squash", "git diff", "git commit", ".gitignore", "nothing is committed"] {
+            assert!(thread.contains(must), "the thread's text says {must:?}");
+        }
+        assert!(REVIEW_PARAGRAPH.len() < 520, "short: {}", REVIEW_PARAGRAPH.len());
+        // It reaches the CLI as the one appended system text; a kitten, which commits its own branch, is not told to leave it.
+        let args = crate::claude::arguments(None, neko_protocol::PermissionMode::Follow, None, Some(&thread), None, true, &[]);
+        let at = args.iter().position(|a| a == "--append-system-prompt").expect("appended");
+        assert!(args[at + 1].contains(REVIEW_PARAGRAPH));
+        assert!(!instructions(None, Some(("1", "Fix login", Some("neko/4f2a"))), false).contains(REVIEW_PARAGRAPH));
     }
 
     #[test]
