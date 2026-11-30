@@ -44,7 +44,7 @@ fn create(c: &mut Client, words: &str, cat: Option<&str>) -> Task {
     if let Some(cat) = cat {
         return task_of_cat(c, words, cat);
     }
-    match c.request(Request::CreateTask { crew: None, words: words.into(), workspace: None, in_folder: false, from_branch: None }).unwrap() {
+    match c.request(Request::CreateTask { crew: None, words: words.into(), workspace: None, in_folder: false, from_branch: None, choices: Default::default() }).unwrap() {
         Reply::Task { task } => task,
         r => panic!("create: {r:?}"),
     }
@@ -145,7 +145,7 @@ fn cats_are_listed_made_changed_and_retired_through_the_protocol() {
     assert!(retired.retired_ms.is_some());
     // A retired cat takes no work: not a round made for it, nor a crew thread.
     assert_eq!(code(c.request(Request::CreateRound { name: "x".into(), words: "x".into(), cat: Some(pip.id.clone()), standing: false, workspace: None, schedule: Schedule::Every { hours: 24 }, on: false }).unwrap()), Some(ErrorCode::Refused));
-    assert_eq!(code(c.request(Request::CreateTask { crew: Some(pip.id.clone()), words: "x".into(), workspace: None, in_folder: false, from_branch: None }).unwrap()), Some(ErrorCode::Refused));
+    assert_eq!(code(c.request(Request::CreateTask { crew: Some(pip.id.clone()), words: "x".into(), workspace: None, in_folder: false, from_branch: None, choices: Default::default() }).unwrap()), Some(ErrorCode::Refused));
     assert!(cat(c.request(Request::BringBackCat { cat: pip.id.clone() }).unwrap()).is_active());
     for id in ["cat_miso", "cat_mochi", "cat_tofu"] {
         cat(c.request(Request::RetireCat { cat: id.into() }).unwrap());
@@ -159,7 +159,7 @@ fn save(c: &mut Client, cat: &str, name: &str, text: &str) {
 }
 
 fn crew(c: &mut Client, words: &str, cat: &str) -> Task {
-    match c.request(Request::CreateTask { crew: Some(cat.into()), words: words.into(), workspace: None, in_folder: false, from_branch: None }).unwrap() {
+    match c.request(Request::CreateTask { crew: Some(cat.into()), words: words.into(), workspace: None, in_folder: false, from_branch: None, choices: Default::default() }).unwrap() {
         Reply::Task { task } => task,
         r => panic!("create in a crew: {r:?}"),
     }

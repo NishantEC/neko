@@ -46,9 +46,9 @@ fn pinned<T: Serialize + DeserializeOwned + PartialEq + std::fmt::Debug>(value: 
 fn requests_round_trip_with_their_ids() {
     pinned(ClientMessage { id: 0, request: Request::Hello { client: "neko-app".into(), protocol: 1 } }, r#"{"id":0,"type":"hello","client":"neko-app","protocol":1}"#);
     pinned(ClientMessage { id: 1, request: Request::ListTasks }, r#"{"id":1,"type":"list_tasks"}"#);
-    pinned(ClientMessage { id: 2, request: Request::CreateTask { crew: None, words: "Fix the build".into(), workspace: None, in_folder: false, from_branch: None } }, r#"{"id":2,"type":"create_task","words":"Fix the build"}"#);
+    pinned(ClientMessage { id: 2, request: Request::CreateTask { crew: None, words: "Fix the build".into(), workspace: None, in_folder: false, from_branch: None, choices: Default::default() } }, r#"{"id":2,"type":"create_task","words":"Fix the build"}"#);
     pinned(
-        ClientMessage { id: 2, request: Request::CreateTask { crew: None, words: "Fix the build".into(), workspace: Some("ws_1".into()), in_folder: false, from_branch: None } },
+        ClientMessage { id: 2, request: Request::CreateTask { crew: None, words: "Fix the build".into(), workspace: Some("ws_1".into()), in_folder: false, from_branch: None, choices: Default::default() } },
         r#"{"id":2,"type":"create_task","words":"Fix the build","workspace":"ws_1"}"#,
     );
     pinned(ClientMessage { id: 3, request: Request::GetTask { task: TaskId("task_1".into()) } }, r#"{"id":3,"type":"get_task","task":"task_1"}"#);
@@ -441,14 +441,14 @@ fn cats_round_trip() {
     pinned(Reply::CattainFile { file: file.clone() }, &format!(r#"{{"type":"cattain_file","file":{fj}}}"#));
     pinned(Change::CattainFileChanged { file: CattainFile { name: "DIGEST.md".into(), previous: false, changed_ms: None, editable: false, text: String::new(), path: "/d".into(), ..file } }, r#"{"type":"cattain_file_changed","file":{"cat":"cat_miso","name":"DIGEST.md","text":"","path":"/d"}}"#);
     pinned(
-        ClientMessage { id: 20, request: Request::CreateTask { crew: Some(c()), words: "Fix it".into(), workspace: None, in_folder: false, from_branch: None } },
+        ClientMessage { id: 20, request: Request::CreateTask { crew: Some(c()), words: "Fix it".into(), workspace: None, in_folder: false, from_branch: None, choices: Default::default() } },
         r#"{"id":20,"type":"create_task","words":"Fix it","crew":"cat_miso"}"#,
     );
     pinned(ClientMessage { id: 10, request: Request::RetireCat { cat: c() } }, r#"{"id":10,"type":"retire_cat","cat":"cat_miso"}"#);
     pinned(ClientMessage { id: 11, request: Request::BringBackCat { cat: c() } }, r#"{"id":11,"type":"bring_back_cat","cat":"cat_miso"}"#);
     // A new thread takes no cat (version 14): where it works is its own choice, and each is written only when it is made.
     pinned(
-        ClientMessage { id: 13, request: Request::CreateTask { crew: None, words: "Fix it".into(), workspace: Some("ws_1".into()), in_folder: true, from_branch: Some("next".into()) } },
+        ClientMessage { id: 13, request: Request::CreateTask { crew: None, words: "Fix it".into(), workspace: Some("ws_1".into()), in_folder: true, from_branch: Some("next".into()), choices: Default::default() } },
         r#"{"id":13,"type":"create_task","words":"Fix it","workspace":"ws_1","in_folder":true,"from_branch":"next"}"#,
     );
     pinned(ClientMessage { id: 14, request: Request::ListBranches { workspace: "ws_1".into() } }, r#"{"id":14,"type":"list_branches","workspace":"ws_1"}"#);
@@ -476,7 +476,7 @@ fn cats_round_trip() {
     assert!(json.ends_with(r#""cat":"cat_miso","rules_hash":"cbf29ce484222325"}"#), "{json}");
     pinned(PartBody::RulesChanged { cat: c(), name: "miso".into(), file: None }, r#"{"kind":"rules_changed","cat":"cat_miso","name":"miso"}"#);
     pinned(PartBody::RulesChanged { cat: c(), name: "miso".into(), file: Some("CREW.md".into()) }, r#"{"kind":"rules_changed","cat":"cat_miso","name":"miso","file":"CREW.md"}"#);
-    assert_eq!(PROTOCOL_VERSION, 37);
+    assert_eq!(PROTOCOL_VERSION, 38);
     // A Cattain's own thread says so; any other thread writes nothing.
     let mut own = task();
     own.cattain = true;
@@ -640,7 +640,7 @@ fn a_cattain_made_by_asking_round_trips() {
     assert!(!old.cattains_by_hand, "agents may make Cattains unless the person said otherwise");
     let pool = neko_protocol::cats::NAME_POOL;
     assert!(pool.len() > neko_protocol::cats::MAX_ACTIVE && !pool.iter().any(|n| neko_protocol::cats::STARTERS.iter().any(|s| s.1 == *n)));
-    assert_eq!(PROTOCOL_VERSION, 37);
+    assert_eq!(PROTOCOL_VERSION, 38);
 }
 
 #[test]
@@ -660,7 +660,7 @@ fn a_crew_round_trips() {
         PartBody::CrewWake { thread: TaskId("task_2".into()), title: "Fix login".into(), status: "asked".into(), summary: "Which?".into(), files: vec![], question: Some("Which?".into()) },
         r#"{"kind":"crew_wake","thread":"task_2","title":"Fix login","status":"asked","summary":"Which?","question":"Which?"}"#,
     );
-    assert_eq!(PROTOCOL_VERSION, 37);
+    assert_eq!(PROTOCOL_VERSION, 38);
 }
 
 #[test]
@@ -685,7 +685,7 @@ fn timers_and_watches_round_trip() {
         r#"{"kind":"event_wake","event":"round","note":"Docs check","detail":"Check the links","from":"round_1"}"#,
     );
     pinned(PartBody::EventWake { event: EventKind::WatchEnded, note: String::new(), detail: String::new(), at_ms: None, from: String::new() }, r#"{"kind":"event_wake","event":"watch_ended"}"#);
-    assert_eq!(PROTOCOL_VERSION, 37);
+    assert_eq!(PROTOCOL_VERSION, 38);
 }
 
 #[test]
@@ -717,7 +717,7 @@ fn the_permission_gate_round_trips() {
     assert_eq!(away_mode(PermissionMode::Full, None, PermissionMode::Full), PermissionMode::Full, "Full access in Settings covers runs while the person is away");
     assert_eq!(away_mode(PermissionMode::Follow, Some(PermissionMode::Follow), PermissionMode::Follow), PermissionMode::Follow);
     assert_eq!(away_mode(PermissionMode::Follow, Some(PermissionMode::Full), PermissionMode::Follow), PermissionMode::Follow, "never wider than the thread's own");
-    assert_eq!(PROTOCOL_VERSION, 37);
+    assert_eq!(PROTOCOL_VERSION, 38);
 }
 
 #[test]
@@ -729,12 +729,12 @@ fn a_sends_fate_an_unread_steer_and_a_brief_round_trip() {
     pinned(QueuedKind::Unread, r#""unread""#);
     pinned(PartBody::Brief { from: TaskId("task_1".into()), thread: "Plan the release".into(), text: "Own the iOS release.".into() }, r#"{"kind":"brief","from":"task_1","thread":"Plan the release","text":"Own the iOS release."}"#);
     pinned(ClientMessage { id: 2, request: Request::StartBrief { task: TaskId("task_3".into()) } }, r#"{"id":2,"type":"start_brief","task":"task_3"}"#);
-    assert_eq!(PROTOCOL_VERSION, 37);
+    assert_eq!(PROTOCOL_VERSION, 38);
 }
 
 #[test]
 fn the_outbox_round_trips() {
-    assert_eq!(PROTOCOL_VERSION, 37);
+    assert_eq!(PROTOCOL_VERSION, 38);
     pinned(ClientMessage { id: 3, request: Request::AnswerDraft { permission: PermissionId("perm_1".into()), send: true, input: Some(serde_json::json!({"text": "Hi"})) } }, r#"{"id":3,"type":"answer_draft","permission":"perm_1","send":true,"input":{"text":"Hi"}}"#);
     pinned(ClientMessage { id: 4, request: Request::AnswerDraft { permission: PermissionId("perm_1".into()), send: false, input: None } }, r#"{"id":4,"type":"answer_draft","permission":"perm_1","send":false}"#);
     pinned(ClientMessage { id: 5, request: Request::ListLedger { limit: None } }, r#"{"id":5,"type":"list_ledger"}"#);

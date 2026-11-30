@@ -750,10 +750,14 @@ fn answer(text: &str, conn: u64, said_hello: &mut bool, shared: &Arc<Shared>) ->
             Ok(None) => Reply::error(ErrorCode::NotFound, "There is no such thread."),
             Err(e) => internal(e),
         },
-        Request::CreateTask { words, workspace, in_folder, from_branch, crew } => {
+        Request::CreateTask { words, workspace, in_folder, from_branch, crew, choices } => {
             // Held while Claude Code is not installed or not signed in: no thread is made to fail.
             if let Some(held) = crate::account::hold(shared) {
                 return (id, held, Flow::Continue);
+            }
+            // The chips' choices (protocol 38): an access wider than the cat's refuses the whole start, so no thread is made.
+            if let Some(refusal) = crate::choices::check_new(shared, crew.as_deref(), &choices) {
+                return (id, refusal, Flow::Continue);
             }
             let made = {
                 let mut core = lock(&shared.core);
@@ -768,6 +772,15 @@ fn answer(text: &str, conn: u64, said_hello: &mut bool, shared: &Arc<Shared>) ->
             };
             match made {
                 Ok((task, _)) => {
+                    // Its choices are stored before the first run reads them.
+                    let task = if choices.is_empty() {
+                        task
+                    } else {
+                        match crate::choices::set(shared, &task.id, choices.model, choices.effort, choices.access) {
+                            Reply::Task { task } => task,
+                            _ => task,
+                        }
+                    };
                     // The agent starts by itself; how it goes arrives as events.
                     let _ = runs::start(shared, task.clone(), None);
                     Reply::Task { task }

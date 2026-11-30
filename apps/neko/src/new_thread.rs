@@ -29,6 +29,9 @@ pub struct BranchList {
 pub struct NewThread {
     /// A Cattain's id: the thread starts in its crew and reads its CREW.md (docs/knowledge/cats.md). Cleared once one starts and opens.
     pub crew: Option<String>,
+    /// The model, effort and access the thread starts with (the composer's chips; none: Settings' and the CLI's own). Kept while Neko
+    /// runs, like the place; a thread in a clowder is held to its cat's access when it is made.
+    pub choices: neko_protocol::Choices,
     /// Work in the project's folder itself, not in a worktree of its own. Kept while Neko runs; back to a worktree (the safe
     /// default) when the project changes.
     pub in_folder: bool,
@@ -79,6 +82,24 @@ impl App {
             return None;
         }
         self.new_thread.branches.get(&self.workspace).filter(|b| b.git)
+    }
+
+    /// Where the thread will work, in the words the chips use: "acme-calc · its own copy from main", "acme-calc · in your folder", or
+    /// "No project · a scratch folder of its own". None while a folder is being added.
+    pub fn where_it_works(&self) -> Option<String> {
+        if self.adding_folder() {
+            return None;
+        }
+        let w = self.chosen().filter(|w| w.folder.is_some());
+        let Some(w) = w else { return Some("No project \u{b7} a scratch folder of its own".to_owned()) };
+        let place = match self.branch_list() {
+            Some(_) if !self.new_thread.in_folder => match self.start_branch() {
+                Some(b) => format!("its own copy from {b}"),
+                None => "its own copy".to_owned(),
+            },
+            _ => "in your folder".to_owned(),
+        };
+        Some(format!("{} \u{b7} {place}", w.name))
     }
 
     /// The branch a worktree would start from now: the person's choice, else the checkout's own.
@@ -179,13 +200,20 @@ impl App {
             None => (false, None),
         };
         let crew = self.new_thread.crew.clone().filter(|c| self.cat(c).is_some_and(neko_protocol::Cat::is_active));
-        match self.send(Request::CreateTask { crew, words: words.clone(), workspace, in_folder, from_branch }) {
+        // A thread in a cat's clowder is never given more access than its cat (the daemon refuses it otherwise).
+        let mut choices = self.new_thread.choices.clone();
+        if let (Some(a), Some(cat)) = (choices.access, crew.as_deref().and_then(|c| self.cat(c))) {
+            choices.access = Some(a.narrower(cat.access.unwrap_or_else(|| self.runtimes.as_ref().map(|(_, s)| s.permission_mode).unwrap_or_default())));
+        }
+        match self.send(Request::CreateTask { crew, words: words.clone(), workspace, in_folder, from_branch, choices }) {
             Some(id) => {
                 if background {
                     self.new_thread.background.insert(id, words);
                 } else {
                     self.creating = Some((id, words));
                     self.new_thread.crew = None;
+                    // The chips are for the thread being started; the next one starts from the defaults again.
+                    self.new_thread.choices = neko_protocol::Choices::default();
                 }
                 self.draft = TextEdit::default();
                 // The screen stays: the keyboard stays in its box for the next thread.

@@ -51,7 +51,7 @@ fn create(c: &mut Client, words: &str, folder: Option<&Path>) -> Task {
         Reply::Workspace { workspace, .. } => workspace.id,
         r => panic!("add workspace: {r:?}"),
     });
-    match c.request(Request::CreateTask { crew: None, words: words.into(), workspace, in_folder: false, from_branch: None }).unwrap() {
+    match c.request(Request::CreateTask { crew: None, words: words.into(), workspace, in_folder: false, from_branch: None, choices: Default::default() }).unwrap() {
         Reply::Task { task } => task,
         r => panic!("create: {r:?}"),
     }
@@ -344,7 +344,7 @@ fn not_installed_and_signed_out_hold_the_send_and_need_the_person_once() {
         let d = Daemon::start_with(temp_dir(name), &[env]);
         let mut c = watcher(&d);
         for _ in 0..2 {
-            let r = c.request(Request::CreateTask { crew: None, words: "Hi".into(), workspace: None, in_folder: false, from_branch: None }).unwrap();
+            let r = c.request(Request::CreateTask { crew: None, words: "Hi".into(), workspace: None, in_folder: false, from_branch: None, choices: Default::default() }).unwrap();
             assert!(matches!(&r, Reply::Error { code: ErrorCode::Account, message } if message.contains(says) && message.contains("your words are kept")), "{name}: {r:?}");
         }
         let Reply::Tasks { tasks } = c.request(Request::ListTasks).unwrap() else { panic!("tasks") };

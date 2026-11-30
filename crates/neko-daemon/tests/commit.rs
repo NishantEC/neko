@@ -68,7 +68,7 @@ fn thread(c: &mut Client, repo: &Repo, words: &str, in_folder: bool) -> Task {
         Reply::Workspace { workspace, .. } => workspace,
         r => panic!("add: {r:?}"),
     };
-    let task = match c.request(Request::CreateTask { crew: None, words: words.into(), workspace: Some(w.id), in_folder, from_branch: None }).unwrap() {
+    let task = match c.request(Request::CreateTask { crew: None, words: words.into(), workspace: Some(w.id), in_folder, from_branch: None, choices: Default::default() }).unwrap() {
         Reply::Task { task } => task,
         r => panic!("create: {r:?}"),
     };

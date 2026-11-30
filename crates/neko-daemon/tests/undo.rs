@@ -43,7 +43,7 @@ fn add(c: &mut Client, folder: &Path) -> Workspace {
 
 /// Makes a task and waits for its first run to end.
 fn run_task(c: &mut Client, words: &str, w: Option<&Workspace>) -> Task {
-    let task = match c.request(Request::CreateTask { crew: None, words: words.into(), workspace: w.map(|w| w.id.clone()), in_folder: false, from_branch: None }).unwrap() {
+    let task = match c.request(Request::CreateTask { crew: None, words: words.into(), workspace: w.map(|w| w.id.clone()), in_folder: false, from_branch: None, choices: Default::default() }).unwrap() {
         Reply::Task { task } => task,
         r => panic!("create: {r:?}"),
     };
@@ -296,7 +296,7 @@ fn a_run_that_committed_on_another_branch_is_reverted_with_new_commits_never_res
     let mut c = watcher(&d);
     let w = add(&mut c, &r);
     // The thread works in the person's own folder, on its own branch (main): not one of Neko's.
-    let task = match c.request(Request::CreateTask { crew: None, words: "Write a changelog [fake:commit]".into(), workspace: Some(w.id.clone()), in_folder: true, from_branch: None }).unwrap() {
+    let task = match c.request(Request::CreateTask { crew: None, words: "Write a changelog [fake:commit]".into(), workspace: Some(w.id.clone()), in_folder: true, from_branch: None, choices: Default::default() }).unwrap() {
         Reply::Task { task } => task,
         other => panic!("create: {other:?}"),
     };

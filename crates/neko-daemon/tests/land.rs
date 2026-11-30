@@ -70,7 +70,7 @@ fn thread(c: &mut Client, repo: &Repo, n: usize, from_branch: Option<&str>) -> T
         r => panic!("add: {r:?}"),
     };
     let words = format!("Write a changelog [fake:commit:{n}]");
-    let task = match c.request(Request::CreateTask { crew: None, words, workspace: Some(w.id), in_folder: false, from_branch: from_branch.map(str::to_owned) }).unwrap() {
+    let task = match c.request(Request::CreateTask { crew: None, words, workspace: Some(w.id), in_folder: false, from_branch: from_branch.map(str::to_owned), choices: Default::default() }).unwrap() {
         Reply::Task { task } => task,
         r => panic!("create: {r:?}"),
     };

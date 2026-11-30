@@ -82,7 +82,7 @@ fn transcript(c: &mut Client, id: &TaskId) -> Transcript {
 }
 
 fn create(c: &mut Client, words: &str) -> Task {
-    match c.request(Request::CreateTask { crew: None, words: words.into(), workspace: None, in_folder: false, from_branch: None }).unwrap() {
+    match c.request(Request::CreateTask { crew: None, words: words.into(), workspace: None, in_folder: false, from_branch: None, choices: Default::default() }).unwrap() {
         Reply::Task { task } => task,
         r => panic!("create: {r:?}"),
     }
@@ -212,7 +212,7 @@ fn a_kitten_or_a_clowder_thread_never_has_more_access_than_who_started_it() {
     // A thread in a cat's clowder never has more than its cat, Settings' mode when the cat names none.
     let Reply::Cat { .. } = c.request(Request::SetCatAccess { cat: "cat_miso".into(), access: Some(PermissionMode::Ask) }).unwrap() else { panic!("set_cat_access") };
     let before = r.starts().len();
-    let Reply::Task { task: crew } = c.request(Request::CreateTask { crew: Some("cat_miso".into()), words: "Crew work [fake:plain]".into(), workspace: None, in_folder: false, from_branch: None }).unwrap() else { panic!("crew thread") };
+    let Reply::Task { task: crew } = c.request(Request::CreateTask { crew: Some("cat_miso".into()), words: "Crew work [fake:plain]".into(), workspace: None, in_folder: false, from_branch: None, choices: Default::default() }).unwrap() else { panic!("crew thread") };
     // What the chip says is what the run gets: Settings follow Claude Code's rules, the cat has Ask, so the crew thread's run asks.
     until("the crew thread's run to start", || r.starts().len() > before);
     let run_args = r.starts().remove(before);
@@ -221,4 +221,27 @@ fn a_kitten_or_a_clowder_thread_never_has_more_access_than_who_started_it() {
     assert!(matches!(set(&mut c, &crew.id, Some("haiku"), Some(Effort::Low), Some(PermissionMode::Ask)), Reply::Task { .. }));
     // The person's own thread has no limit.
     assert!(matches!(set(&mut c, &t.id, None, None, Some(PermissionMode::Full)), Reply::Task { .. }));
+}
+
+#[test]
+fn a_new_threads_choices_reach_its_first_run_and_a_clowder_thread_is_not_made_wider_than_its_cat() {
+    let r = rig("choices-create");
+    let mut c = r.client();
+    let want = Choices { model: Some("opus".into()), effort: Some(Effort::Low), access: Some(PermissionMode::Ask) };
+    let Reply::Task { task: t } = c.request(Request::CreateTask { crew: None, words: "Hello [fake:plain]".into(), workspace: None, in_folder: false, from_branch: None, choices: want.clone() }).unwrap() else { panic!("create") };
+    done_runs(&mut c, &t.id, 1);
+    assert_eq!(task(&mut c, &t.id).choices, want, "stored with the thread");
+    let first = r.starts().remove(0);
+    assert_eq!(flag(&first, "--model"), Some("opus"));
+    assert_eq!(flag(&first, "--effort"), Some("low"));
+    assert_eq!(flag(&first, "--permission-mode"), Some("default"), "{first:?}");
+    // A clowder thread asked for more than its cat has is refused, and no thread is made.
+    let Reply::Cat { .. } = c.request(Request::SetCatAccess { cat: "cat_miso".into(), access: Some(PermissionMode::Ask) }).unwrap() else { panic!("set_cat_access") };
+    let before = tasks(&mut c).len();
+    let wide = Choices { access: Some(PermissionMode::Full), ..Choices::default() };
+    match c.request(Request::CreateTask { crew: Some("cat_miso".into()), words: "Crew [fake:plain]".into(), workspace: None, in_folder: false, from_branch: None, choices: wide }).unwrap() {
+        Reply::Error { code: ErrorCode::EscalationDenied, message } => assert!(message.contains("miso"), "{message}"),
+        r => panic!("a wider access was allowed: {r:?}"),
+    }
+    assert_eq!(tasks(&mut c).len(), before, "no thread was made");
 }

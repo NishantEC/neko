@@ -25,6 +25,9 @@ pub const SCENES: &[Scene] = &[
     ("new-thread-place-menu", |s| { new_thread_place_menu(s); finish(s) }),
     ("new-thread-branch-menu", |s| { new_thread_branch_menu(s); finish(s) }),
     ("new-thread-adding", |s| { new_thread_adding(s); finish(s) }),
+    ("new-thread-chips", |s| { new_thread_chips(s); finish(s) }),
+    ("new-thread-chips-access-open", |s| { new_thread_chips(s); s.composer.chip_open = Some(crate::chips::Chip::Access); finish(s) }),
+    ("new-thread-crew-capped", |s| { new_thread_crew_capped(s); finish(s) }),
     ("new-thread-started", |s| { new_thread_started(s); finish(s) }),
     ("new-thread-busy", |s| { new_thread_busy(s); finish(s) }),
     ("task-open", |s| { task_open(s); finish(s) }),
@@ -474,6 +477,23 @@ fn new_thread_folder(s: &mut App) {
     with_workspaces(s);
     s.draft = TextEdit::new("Find out why the nightly build is slow");
     git_project(s);
+}
+
+/// New thread with the composer's three chips: a model, an effort and an access chosen for the thread it will start.
+fn new_thread_chips(s: &mut App) {
+    new_thread_folder(s);
+    s.runtimes = Some(agents(true, neko_protocol::PermissionMode::Follow));
+    s.new_thread.choices = neko_protocol::Choices { model: Some("sonnet".into()), effort: Some(neko_protocol::Effort::High), access: Some(neko_protocol::PermissionMode::Ask) };
+}
+
+/// New thread in a cat's clowder whose cat has "Ask before risky steps": the wider rows are faint.
+fn new_thread_crew_capped(s: &mut App) {
+    cattains::new_thread_crew(s);
+    s.runtimes = Some(agents(true, neko_protocol::PermissionMode::Follow));
+    if let Some(c) = s.cats.iter_mut().find(|c| c.id == "cat_mochi") {
+        c.access = Some(neko_protocol::PermissionMode::Ask);
+    }
+    s.composer.chip_open = Some(crate::chips::Chip::Access);
 }
 
 fn new_thread_in_folder(s: &mut App) {

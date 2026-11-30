@@ -44,7 +44,7 @@ fn ten_thousand_threads_and_four_streaming_runs_never_hold_the_core_lock_for_lon
     assert!(matches!(c.request(Request::Subscribe).unwrap(), Reply::Subscribed { .. }));
     let mut tasks = Vec::new();
     for n in 0..RUNS {
-        match c.request(Request::CreateTask { crew: None, words: format!("[fake:slow] Stream words {n}"), workspace: None, in_folder: false, from_branch: None }).unwrap() {
+        match c.request(Request::CreateTask { crew: None, words: format!("[fake:slow] Stream words {n}"), workspace: None, in_folder: false, from_branch: None, choices: Default::default() }).unwrap() {
             Reply::Task { task } => tasks.push(task.id),
             r => panic!("create: {r:?}"),
         }

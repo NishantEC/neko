@@ -67,6 +67,18 @@ fn settings_mode(shared: &Arc<Shared>) -> PermissionMode {
     lock(&shared.core).store.settings().map(|s| s.permission_mode).unwrap_or_default()
 }
 
+/// The choices that come with a new thread (`create_task`, protocol 38), checked before the thread is made: a model name the CLI can
+/// take, and for a thread in a cat's clowder an access no wider than its cat's. The refusal when one fails.
+pub fn check_new(shared: &Arc<Shared>, crew: Option<&str>, c: &Choices) -> Option<Reply> {
+    if c.model.as_deref().map(str::trim).is_some_and(|m| m.len() > 80 || m.chars().any(|ch| ch.is_control() || ch.is_whitespace())) {
+        return Some(Reply::error(ErrorCode::InvalidName, "A model name is one word, as Claude Code takes it (sonnet, opus, haiku)."));
+    }
+    let want = c.access?;
+    let cat = lock(&shared.core).store.get_cat(crew.filter(|c| !c.is_empty())?).ok().flatten()?;
+    let limit = cat.access.unwrap_or_else(|| settings_mode(shared));
+    (want.rank() > limit.rank()).then(|| Reply::error(ErrorCode::EscalationDenied, format!("It cannot have more access than {}, whose clowder it is in. That has \u{201c}{}\u{201d}; {} was asked for. Raise it there first.", cat.name, words(limit), words(want))))
+}
+
 /// `set_choices`: stores the three choices of a thread and tells every screen. Refuses a widening (`escalation_denied`).
 pub fn set(shared: &Arc<Shared>, task: &TaskId, model: Option<String>, effort: Option<Effort>, access: Option<PermissionMode>) -> Reply {
     let t = match lock(&shared.core).store.get_task(task) {

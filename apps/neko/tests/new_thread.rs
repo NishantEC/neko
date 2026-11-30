@@ -62,6 +62,9 @@ fn a_folder_sent_to_at_once_a_repositorys_chips_in_the_folder_and_command_return
     assert!(fake.is_file(), "build the fake CLI first: cargo build -p neko-core --bins ({} is missing)", fake.display());
     // SAFETY: set before any thread of this test reads the environment; this is the only test of the file that starts a daemon.
     unsafe { std::env::set_var("NEKO_CLAUDE_BIN", &fake) };
+    let record = std::env::temp_dir().join(format!("neko-newthread-record-{}.jsonl", std::process::id()));
+    // SAFETY: as above. The fake CLI writes each start's arguments here (the chips' choices reach the first run).
+    unsafe { std::env::set_var("NEKO_FAKE_RECORD", &record) };
     let nanos = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos();
     let mut folder = Folder { dir: std::env::temp_dir().join(format!("neko-newthread-{}-{nanos}", std::process::id())), pid: None };
     let home = folder.dir.join("home");
@@ -180,4 +183,30 @@ fn a_folder_sent_to_at_once_a_repositorys_chips_in_the_folder_and_command_return
     let started: Vec<&str> = rt.state.tasks.iter().filter(|t| t.words.contains("in the background")).map(|t| t.words.as_str()).collect();
     assert_eq!(started.len(), 2, "{started:?}");
     until(&mut rt, "both to finish", |rt| rt.state.tasks.iter().filter(|t| t.words.contains("in the background")).all(|t| t.status == TaskStatus::Done));
+
+    // The composer's chips on New thread: what is chosen goes with the first message and reaches the CLI's own arguments.
+    press(&mut rt, Key::Command('n'), Mods { cmd: true, ..Mods::default() });
+    rt.update(|s, _| s.choose(|c| {
+        c.model = Some("sonnet".into());
+        c.effort = Some(neko_protocol::Effort::High);
+        c.access = Some(neko_protocol::PermissionMode::Ask);
+    }));
+    click(&mut rt, "composer-input");
+    press(&mut rt, Key::Text("Chosen at the start [fake:plain]".into()), Mods::default());
+    press(&mut rt, Key::Enter, Mods::default());
+    until(&mut rt, "the thread to open", |rt| rt.state.open_task().is_some_and(|t| t.words.starts_with("Chosen at the start")));
+    let chosen = rt.state.open_task().unwrap().clone();
+    assert_eq!((chosen.choices.model.as_deref(), chosen.choices.effort, chosen.choices.access), (Some("sonnet"), Some(neko_protocol::Effort::High), Some(neko_protocol::PermissionMode::Ask)));
+    until(&mut rt, "its run to finish", |rt| rt.state.open_task().is_some_and(|t| t.status == TaskStatus::Done));
+    let starts: Vec<Vec<String>> = std::fs::read_to_string(&record)
+        .unwrap_or_default()
+        .lines()
+        .filter_map(|l| serde_json::from_str::<serde_json::Value>(l).ok())
+        .filter_map(|v| v["argv"].as_array().map(|a| a.iter().filter_map(|x| x.as_str().map(str::to_owned)).collect::<Vec<_>>()))
+        .filter(|a| a.iter().any(|x| x == "-p") && a.iter().any(|x| x == "--model"))
+        .collect();
+    let first = starts.last().expect("the first run's arguments were recorded");
+    let flag = |name: &str| first.iter().position(|a| a == name).and_then(|i| first.get(i + 1)).map(String::as_str);
+    assert_eq!((flag("--model"), flag("--effort"), flag("--permission-mode")), (Some("sonnet"), Some("high"), Some("default")), "{first:?}");
+    let _ = std::fs::remove_file(&record);
 }

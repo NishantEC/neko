@@ -63,10 +63,26 @@ pub fn model_words(model: &str) -> String {
     MODELS.iter().find(|(id, _)| *id == model).map_or_else(|| model.to_owned(), |(_, w)| (*w).to_owned())
 }
 
+/// What the chips are about: a thread in view, or the thread New thread is about to start. Both have choices, and both have the same
+/// limit: a thread in a cat's clowder never has more access than its cat.
+struct Subject<'a> {
+    choices: &'a Choices,
+    /// The cat whose clowder the thread is in (or will be in), or whose own thread it is.
+    cat: Option<&'a neko_protocol::Cat>,
+    /// It is the cat's own thread: its Profile gives the access and the model when the person chose none.
+    own: bool,
+    /// It is in a cat's clowder (a thread of its own, or one New thread will start there).
+    in_clowder: bool,
+}
+
 impl App {
-    /// Whether the open thread has a composer, so chips (a kitten is read, not written to).
+    fn on_new_thread(&self) -> bool {
+        self.open_task().is_none() && !self.settings_open && !self.needs_open && !self.rounds_open && !self.briefing_open
+    }
+
+    /// Whether there is a composer to put chips in: an open thread (a kitten is read, not written to) or New thread.
     pub fn chips_shown(&self) -> bool {
-        self.open_task().is_some_and(|t| t.subagent.is_none()) && !self.settings_open && !self.needs_open && !self.rounds_open && !self.briefing_open
+        self.on_new_thread() || (self.open_task().is_some_and(|t| t.subagent.is_none()) && !self.settings_open && !self.needs_open && !self.rounds_open && !self.briefing_open)
     }
 
     /// Whether the installed Claude Code takes an effort flag (its help lists one).
@@ -79,30 +95,54 @@ impl App {
         self.runtimes.as_ref().map(|(_, s)| s.permission_mode).unwrap_or_default()
     }
 
+    fn subject(&self) -> Option<Subject<'_>> {
+        if let Some(t) = self.open_task() {
+            if t.subagent.is_some() || !self.chips_shown() {
+                return None;
+            }
+            let cat = t.cat.as_deref().and_then(|c| self.cat(c));
+            return Some(Subject { choices: &t.choices, cat, own: t.cattain, in_clowder: t.crew_of().is_some() });
+        }
+        if !self.on_new_thread() {
+            return None;
+        }
+        let cat = self.new_thread.crew.as_deref().and_then(|c| self.cat(c)).filter(|c| c.is_active());
+        Some(Subject { choices: &self.new_thread.choices, cat, own: false, in_clowder: cat.is_some() })
+    }
+
+    /// The choices the chips show now: the open thread's, or New thread's own.
+    pub fn chip_choices(&self) -> Option<Choices> {
+        self.subject().map(|s| s.choices.clone())
+    }
+
+    fn access_in(&self, s: &Subject) -> (PermissionMode, bool) {
+        let settings = self.settings_access();
+        let base = match (s.choices.access, s.cat) {
+            (Some(a), _) => a,
+            (None, Some(c)) if s.own => c.access.unwrap_or(settings),
+            _ => settings,
+        };
+        let shown = match s.cat {
+            Some(c) if s.in_clowder => base.narrower(c.access.unwrap_or(settings)),
+            _ => base,
+        };
+        (shown, s.choices.access.is_some())
+    }
+
     /// The access this thread's next run has, and whether the person chose it for the thread: its own choice, else (a cat's own thread)
     /// the cat's, else Settings'; a thread in a cat's clowder never more than its cat.
     pub fn access_of(&self, t: &Task) -> (PermissionMode, bool) {
-        let settings = self.settings_access();
         let cat = t.cat.as_deref().and_then(|c| self.cat(c));
-        let base = match (t.choices.access, cat) {
-            (Some(a), _) => a,
-            (None, Some(c)) if t.cattain => c.access.unwrap_or(settings),
-            _ => settings,
-        };
-        let shown = match cat {
-            Some(c) if t.crew_of().is_some() => base.narrower(c.access.unwrap_or(settings)),
-            _ => base,
-        };
-        (shown, t.choices.access.is_some())
+        self.access_in(&Subject { choices: &t.choices, cat, own: t.cattain, in_clowder: t.crew_of().is_some() })
     }
 
-    /// The widest access this thread may be given: its cat's, for a thread in a clowder; no limit otherwise.
-    fn access_limit(&self, t: &Task) -> Option<(PermissionMode, String)> {
-        let c = t.cat.as_deref().filter(|_| t.crew_of().is_some()).and_then(|c| self.cat(c))?;
+    /// The widest access the subject may be given: its cat's, for a thread in a clowder; no limit otherwise.
+    fn limit_of(&self, s: &Subject) -> Option<(PermissionMode, String)> {
+        let c = s.cat.filter(|_| s.in_clowder)?;
         Some((c.access.unwrap_or_else(|| self.settings_access()), c.name.clone()))
     }
 
-    /// Opens (or closes) a chip's menu. False when there is nothing to open (no thread with a composer, or no effort flag).
+    /// Opens (or closes) a chip's menu. False when there is nothing to open (no composer, or no effort flag).
     pub fn open_chip(&mut self, chip: Chip) -> bool {
         if !self.chips_shown() || (chip == Chip::Effort && !self.effort_supported()) {
             return false;
@@ -112,10 +152,14 @@ impl App {
         true
     }
 
-    /// Changes one of the open thread's choices: all three go to the daemon, which keeps them for its next run.
+    /// Changes one of the choices: all three go to the daemon, which keeps them for the thread's next run. On New thread they are
+    /// kept here and go with the thread's first message.
     pub fn choose(&mut self, change: impl FnOnce(&mut Choices)) {
         self.composer.chip_open = None;
-        let Some(task) = self.open_task() else { return };
+        let Some(task) = self.open_task() else {
+            change(&mut self.new_thread.choices);
+            return;
+        };
         let mut c = task.choices.clone();
         change(&mut c);
         let id = task.id.clone();
@@ -168,23 +212,20 @@ fn row_of(key: &str, label: &str, checked: bool, pick: Pick) -> DropdownMenuItem
 
 /// The three chips of the open thread, in one row for the composer's toolbar. None where the thread has no composer.
 pub fn chips(s: &App, t: &Theme, layer: &mut Vec<El>) -> Option<El> {
-    if !s.chips_shown() {
-        return None;
-    }
-    let task = s.open_task()?;
+    let subject = s.subject()?;
     let open = s.composer.chip_open;
     let mut group = row().key("thread-choices").gap(t.space.at(0.5)).center_y();
 
     // Model.
-    let own_default = s.cattain_of(&task.id).and_then(|c| c.model.clone());
-    let (model_shown, model_chosen) = match (&task.choices.model, own_default) {
+    let own_default = subject.cat.filter(|_| subject.own).and_then(|c| c.model.clone());
+    let (model_shown, model_chosen) = match (&subject.choices.model, own_default) {
         (Some(m), _) => (model_words(m), true),
         (None, Some(m)) => (model_words(&m), false),
         _ => ("Default model".to_owned(), false),
     };
     let help = "The model for this thread's next message (⌘⇧M)".to_owned();
     let face_m = face(t, "chip-model", "Model", &model_shown, model_chosen, help, open == Some(Chip::Model));
-    let current = task.choices.model.clone();
+    let current = subject.choices.model.clone();
     let mut rows = vec![row_of("chip-model-default", "Default", current.is_none(), std::rc::Rc::new(|s: &mut App| s.choose(|c| c.model = None))).description("Claude Code's choice")];
     for (id, words) in MODELS {
         let pick = (*id).to_owned();
@@ -194,10 +235,10 @@ pub fn chips(s: &App, t: &Theme, layer: &mut Vec<El>) -> Option<El> {
 
     // Effort, only where Claude Code has the flag.
     if s.effort_supported() {
-        let shown = task.choices.effort.map_or("Default effort", effort_words);
+        let shown = subject.choices.effort.map_or("Default effort", effort_words);
         let help = "How hard the agent thinks on this thread's next message (⌘⇧E)".to_owned();
-        let face_e = face(t, "chip-effort", "Effort", shown, task.choices.effort.is_some(), help, open == Some(Chip::Effort));
-        let current = task.choices.effort;
+        let face_e = face(t, "chip-effort", "Effort", shown, subject.choices.effort.is_some(), help, open == Some(Chip::Effort));
+        let current = subject.choices.effort;
         let mut rows = vec![row_of("chip-effort-default", "Default", current.is_none(), std::rc::Rc::new(|s: &mut App| s.choose(|c| c.effort = None))).description("Claude Code's choice")];
         for e in [Effort::Low, Effort::Medium, Effort::High] {
             rows.push(row_of(&format!("chip-effort-{}", e.flag()), effort_words(e), current == Some(e), std::rc::Rc::new(move |s: &mut App| s.choose(|c| c.effort = Some(e)))));
@@ -206,9 +247,9 @@ pub fn chips(s: &App, t: &Theme, layer: &mut Vec<El>) -> Option<El> {
     }
 
     // Access.
-    let (mode, chosen) = s.access_of(task);
+    let (mode, chosen) = s.access_in(&subject);
     let settings = s.settings_access();
-    let limit = s.access_limit(task);
+    let limit = s.limit_of(&subject);
     let help = format!("What the agent may do without asking, on this thread ({}) (⌘⇧A)", access_words(mode));
     let face_a = face(t, "chip-access", "Access", access_short(mode), chosen, help, open == Some(Chip::Access));
     // "As in Settings" says what then applies: Settings' mode, or, when the thread's cat has less, the cat's (the chip, the tick and
@@ -220,7 +261,7 @@ pub fn chips(s: &App, t: &Theme, layer: &mut Vec<El>) -> Option<El> {
     let mut rows = vec![row_of("chip-access-as-settings", "As in Settings", !chosen, std::rc::Rc::new(|s: &mut App| s.choose(|c| c.access = None))).description(applies)];
     for m in [PermissionMode::Ask, PermissionMode::Follow, PermissionMode::Full] {
         let wider = limit.as_ref().filter(|(cap, _)| m.rank() > cap.rank());
-        let mut r = row_of(&format!("chip-access-{}", access_key(m)), access_words(m), chosen && task.choices.access == Some(m), std::rc::Rc::new(move |s: &mut App| s.choose(|c| c.access = Some(m))));
+        let mut r = row_of(&format!("chip-access-{}", access_key(m)), access_words(m), chosen && subject.choices.access == Some(m), std::rc::Rc::new(move |s: &mut App| s.choose(|c| c.access = Some(m))));
         if let Some((cap, who)) = wider {
             r = r.disabled(true).description(format!("{who} has \u{201c}{}\u{201d}", access_words(*cap)));
         }

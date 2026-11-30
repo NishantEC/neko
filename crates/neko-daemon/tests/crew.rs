@@ -272,7 +272,7 @@ fn only_a_cattains_own_thread_is_offered_the_crew_tools() {
     let r = rig("crew-only-cattain", &[]);
     let mut c = r.client();
     let words = "Look around [fake:mcp]\ntools thread\nmcp neko start_crew_thread {\"title\":\"X\",\"brief\":\"Y [fake:plain]\"}\nmcp neko crew {}";
-    let Reply::Task { task: t } = c.request(Request::CreateTask { crew: None, words: words.into(), workspace: None, in_folder: false, from_branch: None }).unwrap() else { panic!("create") };
+    let Reply::Task { task: t } = c.request(Request::CreateTask { crew: None, words: words.into(), workspace: None, in_folder: false, from_branch: None, choices: Default::default() }).unwrap() else { panic!("create") };
     until("it ends", || task(&mut c, &t.id).status == TaskStatus::Done);
     assert!(!r.offered("thread").iter().any(|n| n.contains("crew")), "{:?}", r.offered("thread"));
     // Claude Code has no such tool for it: the call fails before it reaches Neko (and Neko refuses it too, `crew.rs`).

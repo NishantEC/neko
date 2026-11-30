@@ -101,7 +101,7 @@ fn transcript(c: &mut Client, id: &TaskId) -> Transcript {
 }
 
 fn create(c: &mut Client, words: &str) -> Task {
-    match c.request(Request::CreateTask { crew: None, words: words.into(), workspace: None, in_folder: false, from_branch: None }).unwrap() {
+    match c.request(Request::CreateTask { crew: None, words: words.into(), workspace: None, in_folder: false, from_branch: None, choices: Default::default() }).unwrap() {
         Reply::Task { task } => task,
         r => panic!("create: {r:?}"),
     }

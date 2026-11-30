@@ -120,7 +120,8 @@ pub use waits::{EventKind, Wait, WaitKind};
 /// 37 (core loop, deep slice 3): Neko commits itself (`get_commit` replies `commit_plan`; `commit` with the message and the exact files;
 /// the commit is a run of its own, runtime `neko`) and says what it landed (`PartBody::Landed`, `get_landed` replies `landings`,
 /// `undo_land` moves the base back or reverts; `Overview.landed`).
-pub const PROTOCOL_VERSION: u32 = 37;
+/// 38 (core loop, deep slice 4): `create_task` takes `choices`, the model, effort and access the first run uses.
+pub const PROTOCOL_VERSION: u32 = 38;
 
 /// The WebSocket path, versioned with the contract.
 pub const WS_PATH: &str = "/v1/ws";
@@ -1204,6 +1205,10 @@ pub enum Request {
         /// A Cattain's id (version 21): the thread is in its crew, and reads its CREW.md on every run. Refused for a retired one.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         crew: Option<String>,
+    /// The thread's own model, effort and access from its first run (version 38), the same three as `set_choices`; none each until the
+    /// person chose. An access wider than the cat's, for a thread in a clowder, is refused (`escalation_denied`) and no thread is made.
+    #[serde(default, skip_serializing_if = "Choices::is_empty")]
+    choices: Choices,
     },
     /// The branches a new thread in this project can start from (version 14): whether its folder is a git repository, the branch the
     /// checkout is on, and the local branches.

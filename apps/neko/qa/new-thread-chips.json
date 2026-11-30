@@ -1,0 +1,223 @@
+{
+  "name": "new-thread-chips",
+  "title": "New thread has the composer's chips: what is chosen reaches the first run, and a line says where the thread will work",
+  "about": "In a repository project, New thread shows Model, Effort and Access and says \"acme-api · its own copy from main\". Sonnet is chosen with the pointer and Ask before risky steps with the keyboard (⌘⇧A). The thread starts with both: the fake CLI's recorded arguments of its very first run hold --model sonnet and --permission-mode default, and the thread's own chips read the same choices. A second new thread starts from the defaults again.",
+  "cli": [
+    "fake"
+  ],
+  "window": false,
+  "setup": {
+    "daemon_env": {
+      "NEKO_FAKE_RECORD": "$work/fake-record.jsonl"
+    },
+    "files": {
+      "acme-api": {
+        "git": true,
+        "files": {
+          "README.md": "# Acme\nA small project.\n"
+        }
+      }
+    }
+  },
+  "steps": [
+    {
+      "do": "add-workspace",
+      "path": "$files/acme-api",
+      "window": false
+    },
+    {
+      "do": "wait",
+      "until": {
+        "see": {
+          "role": "listitem",
+          "label_is": "acme-api"
+        }
+      },
+      "within": 10,
+      "expect": "The repository is a project"
+    },
+    {
+      "do": "click",
+      "on": {
+        "key": "workspace-picker"
+      }
+    },
+    {
+      "do": "click",
+      "on": {
+        "role": "menuitemcheckbox",
+        "label": "acme-api"
+      }
+    },
+    {
+      "do": "wait",
+      "until": {
+        "see": {
+          "key": "new-thread-where",
+          "label": "acme-api · its own copy from main"
+        }
+      },
+      "within": 10,
+      "expect": "A line under the composer says where the thread will work"
+    },
+    {
+      "do": "wait",
+      "until": {
+        "see": {
+          "key": "chip-access",
+          "label": "Access: Claude Code's rules"
+        }
+      },
+      "within": 10,
+      "expect": "New thread has the Access chip, at Settings' mode"
+    },
+    {
+      "do": "snap",
+      "name": "defaults",
+      "expect": "Model, Effort and Access in the composer's toolbar, the project, place and branch chips under it, and the where line"
+    },
+    {
+      "do": "click",
+      "on": {
+        "key": "chip-model"
+      }
+    },
+    {
+      "do": "click",
+      "on": {
+        "key": "chip-model-sonnet"
+      }
+    },
+    {
+      "do": "wait",
+      "until": {
+        "see": {
+          "key": "chip-model",
+          "label": "Model: Sonnet"
+        }
+      },
+      "within": 10,
+      "expect": "The Model chip says Sonnet"
+    },
+    {
+      "do": "key",
+      "key": "cmd+shift+a"
+    },
+    {
+      "do": "click",
+      "on": {
+        "key": "chip-access-ask"
+      }
+    },
+    {
+      "do": "wait",
+      "until": {
+        "see": {
+          "key": "chip-access",
+          "label": "Access: Ask before risky steps"
+        }
+      },
+      "within": 10,
+      "expect": "⌘⇧A opened the Access menu and the chip says Ask before risky steps"
+    },
+    {
+      "do": "snap",
+      "name": "chosen",
+      "expect": "Sonnet and Ask before risky steps chosen before the first message"
+    },
+    {
+      "do": "click",
+      "on": {
+        "key": "composer-input"
+      }
+    },
+    {
+      "do": "type",
+      "text": "Start with my choices [fake:plain]"
+    },
+    {
+      "do": "key",
+      "key": "return"
+    },
+    {
+      "do": "wait",
+      "until": {
+        "all": [
+          {
+            "see": {
+              "key": "chip-model",
+              "label": "Model: Sonnet"
+            }
+          },
+          {
+            "see": {
+              "key": "chip-access",
+              "label": "Access: Ask before risky steps"
+            }
+          }
+        ]
+      },
+      "within": 30,
+      "expect": "The thread's own chips read what was chosen"
+    },
+    {
+      "do": "wait",
+      "until": {
+        "count": {
+          "of": {
+            "name": "Worked for"
+          },
+          "is": 2
+        }
+      },
+      "within": 30,
+      "expect": "The first run ends"
+    },
+    {
+      "do": "assert",
+      "that": {
+        "all": [
+          {
+            "sh": {
+              "run": "grep -c '\"--model\",\"sonnet\"' fake-record.jsonl || true",
+              "is": "1"
+            }
+          },
+          {
+            "sh": {
+              "run": "grep -c '\"--permission-mode\",\"default\"' fake-record.jsonl || true",
+              "is": "1"
+            }
+          },
+          {
+            "sh": {
+              "run": "grep -c '\"argv\"' fake-record.jsonl || true",
+              "is": "1"
+            }
+          }
+        ]
+      },
+      "expect": "The one run so far, the thread's first, was started with --model sonnet and the permission mode"
+    },
+    {
+      "do": "key",
+      "key": "cmd+n"
+    },
+    {
+      "do": "wait",
+      "until": {
+        "see": {
+          "key": "chip-model",
+          "label": "Model: Default model"
+        }
+      },
+      "within": 10,
+      "expect": "The next new thread starts from the defaults again"
+    },
+    {
+      "do": "snap",
+      "name": "next-defaults",
+      "expect": "The chips are back at the defaults"
+    }
+  ]
+}

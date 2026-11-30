@@ -1,0 +1,66 @@
+//! New thread's chips (docs/knowledge/composer.md, "On New thread"): the same Model, Effort and Access as a thread's composer, the same
+//! keys, the same "never more than its cat" rule for a clowder, and a quiet line under the composer that says where the thread will work.
+//! What reaches the first run is checked against a real daemon (`tests/new_thread.rs`, `crates/neko-daemon/tests/choices.rs`).
+
+mod support;
+use neko_app::state::App;
+use rune::{Key, Mods, Runtime};
+use support::*;
+
+fn scene(name: &str) -> fn(&mut App) {
+    scenes().iter().find(|s| s.0 == name).unwrap_or_else(|| panic!("no scene {name}")).1
+}
+
+fn has_key(rt: &Runtime<App>, key: &str) -> bool {
+    rt.elements().iter().any(|e| e.key.as_deref() == Some(key))
+}
+
+fn label_of(rt: &Runtime<App>, key: &str) -> String {
+    rt.elements().into_iter().find(|e| e.key.as_deref() == Some(key)).and_then(|e| e.label).unwrap_or_default()
+}
+
+fn texts(rt: &Runtime<App>) -> Vec<String> {
+    rt.elements().into_iter().filter_map(|e| e.text).collect()
+}
+
+#[test]
+fn new_thread_has_the_same_three_chips_with_the_same_keys_and_says_where_it_will_work() {
+    let mut rt = runtime((1200.0, 800.0), false, scene("new-thread-chips"));
+    assert_eq!(label_of(&rt, "chip-model"), "Model: Sonnet");
+    assert_eq!(label_of(&rt, "chip-effort"), "Effort: High");
+    assert_eq!(label_of(&rt, "chip-access"), "Access: Ask before risky steps");
+    assert_eq!(label_of(&rt, "new-thread-where"), "acme-api \u{b7} its own copy from main");
+    let cmd_shift = Mods { cmd: true, shift: true, ..Mods::default() };
+    for (c, menu) in [('m', "chip-model-default"), ('e', "chip-effort-default"), ('a', "chip-access-as-settings")] {
+        press(&mut rt, Key::Command(c), cmd_shift);
+        settle(&mut rt);
+        assert!(has_key(&rt, menu), "the key opens the menu on New thread: {c}");
+        press(&mut rt, Key::Command(c), cmd_shift);
+        settle(&mut rt);
+    }
+    // A choice made in a menu is New thread's own: it is kept for the first message.
+    click(&mut rt, "chip-model");
+    settle(&mut rt);
+    assert!(has_key(&rt, "chip-model-haiku"), "the menu lists the models");
+    rt.update(|s, _| s.choose(|c| c.model = Some("haiku".into())));
+    settle(&mut rt);
+    assert_eq!(rt.state.new_thread.choices.model.as_deref(), Some("haiku"));
+    assert_eq!(label_of(&rt, "chip-model"), "Model: Haiku");
+}
+
+#[test]
+fn the_line_under_the_composer_follows_where_the_thread_will_work() {
+    let rt = runtime((1200.0, 800.0), false, scene("new-thread-in-folder"));
+    assert_eq!(label_of(&rt, "new-thread-where"), "acme-api \u{b7} in your folder");
+    let rt = runtime((1200.0, 800.0), false, scene("new-thread"));
+    assert!(label_of(&rt, "new-thread-where").starts_with("No project \u{b7} "));
+}
+
+#[test]
+fn a_new_thread_in_a_clowder_cannot_be_given_more_access_than_its_cat() {
+    let mut rt = runtime((1200.0, 800.0), false, scene("new-thread-crew-capped"));
+    settle(&mut rt);
+    let rows: Vec<(String, bool)> = rt.elements().into_iter().filter(|e| e.key.as_deref().is_some_and(|k| k.starts_with("chip-access-") && !k.starts_with("chip-access-menu"))).map(|e| (e.label.unwrap_or_default(), !e.focusable)).collect();
+    assert!(rows.iter().any(|r| r.1 && r.0.contains("Full access")), "{rows:?}");
+    assert!(rows.iter().any(|r| !r.1 && r.0.contains("Ask before risky steps")), "{rows:?}");
+}

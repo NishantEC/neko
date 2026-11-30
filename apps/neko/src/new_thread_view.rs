@@ -120,15 +120,19 @@ fn branch_chip(s: &App, t: &Theme, layer: &mut Vec<El>) -> Option<El> {
 
 /// The composer: four lines high at rest, twelve at most. ⌘Return starts the thread now, as Return does (⌘Return means "send now"
 /// everywhere); ⌥⌘Return starts it without opening it, caught before the field sees it.
-fn composer(s: &App, t: &Theme) -> El {
+fn composer(s: &App, t: &Theme, layer: &mut Vec<El>) -> El {
     let busy = s.creating.is_some() || s.new_thread.held.is_some();
-    let field = PromptInput::new("composer", &s.draft, |s: &mut App| &mut s.draft)
+    let mut field = PromptInput::new("composer", &s.draft, |s: &mut App| &mut s.draft)
         .placeholder("Describe the work")
         .spellcheck(true)
         .rows(4, 12)
         .phase(if busy { Phase::Disabled } else { Phase::Ready })
-        .on_submit(|s: &mut App| s.submit())
-        .build(t);
+        .on_submit(|s: &mut App| s.submit());
+    // Model, Effort and Access, the same three as a thread's composer (`chips.rs`); what is chosen goes with the first message.
+    if let Some(chips) = crate::chips::chips(s, t, layer) {
+        field = field.tool(chips);
+    }
+    let field = field.build(t);
     col().key("composer-block").w_full().on_key_preview(|s: &mut App, k: &KeyEvent, _: &mut Tx| {
         if k.key == rune::Key::Enter && k.mods.cmd && !(k.mods.shift || k.mods.ctrl) {
             if k.mods.alt {
@@ -155,6 +159,12 @@ fn crew_chip(t: &Theme, c: &neko_protocol::Cat) -> El {
         .child(clear)
 }
 
+/// Quietly under the chips: where the thread will work, in the chips' own words ("acme-calc · its own copy from main").
+fn where_line(s: &App, t: &Theme) -> Option<El> {
+    let words = s.where_it_works()?;
+    Some(text(words.clone()).key("new-thread-where").role("status").label(words).font(t.ty.sm).color(t.ink_muted()).truncate().min_w(0.0).pl(t.space.at(2.0)))
+}
+
 /// New thread, the whole page.
 pub fn new_thread(s: &App, t: &Theme, layer: &mut Vec<El>) -> El {
     let mut chips = row().key("new-thread-chips").w_full().gap(t.space.at(2.0)).center_y().flex_wrap().pl(t.space.at(1.0));
@@ -176,7 +186,7 @@ pub fn new_thread(s: &App, t: &Theme, layer: &mut Vec<El>) -> El {
         .max_w(WIDTH)
         .gap(t.space.at(6.0))
         .child(text(headline(s)).key("new-thread-headline").role("heading").level(1).font(weight(t.ty.xl, t.ty.semibold)).color(t.ink()).wrap().min_w(0.0).align(rune::Align::Center))
-        .child(col().w_full().gap(t.space.at(3.0)).children(crate::account_band::band(s, t)).child(composer(s, t)).child(chips));
+        .child(col().w_full().gap(t.space.at(3.0)).children(crate::account_band::band(s, t)).child(composer(s, t, layer)).child(chips).children(where_line(s, t)));
     if let Some(line) = crate::view::slow_line(s, t) {
         page = page.child(line);
     }
