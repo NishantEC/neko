@@ -85,6 +85,15 @@ fn slow_daemon(dir: &Path, real: &Path, secs: u32) -> PathBuf {
     script
 }
 
+/// This thread's CPU time: what the work cost, whatever else the machine was doing (a flake that is all waiting shows as wall time far
+/// above this).
+fn thread_cpu() -> Duration {
+    let mut t = libc::timespec { tv_sec: 0, tv_nsec: 0 };
+    // SAFETY: `t` is a valid timespec the call fills in.
+    unsafe { libc::clock_gettime(libc::CLOCK_THREAD_CPUTIME_ID, &mut t) };
+    Duration::new(t.tv_sec as u64, t.tv_nsec as u32)
+}
+
 fn starting() -> App {
     App { daemon: Daemon::Starting, ..neko_app::headless_state() }
 }
@@ -104,17 +113,20 @@ fn the_first_frame_does_not_wait_for_a_slow_daemon_and_a_task_typed_meanwhile_is
     let slow = slow_daemon(&folder.0, &real, 5);
 
     let launched = Instant::now();
+    let cpu_before = thread_cpu();
     let mut rt = neko_app::test_app().init(starting).headless_runtime((1200.0, 800.0), Env::new(false, 2.0));
+    let built = launched.elapsed();
     rt.frame(0.0);
     let first_frame = launched.elapsed();
+    let first_cpu = thread_cpu() - cpu_before;
     // What a window does after its first frame (`start_link`): start the link, and hand it to the window. It must return at once.
     let begun = Instant::now();
     let conn = neko_app::begin_link(folder.0.join("data"), Some(slow), || {});
     let start_link = begun.elapsed();
     rt.update(move |s, _| s.link_started(conn));
     settle(&mut rt);
-    eprintln!("startup: first frame {first_frame:?}, start_link {start_link:?}");
-    assert!(first_frame < Duration::from_millis(1000), "the first frame took {first_frame:?}");
+    eprintln!("startup: first frame {first_frame:?} (window built {built:?}, cpu {first_cpu:?}), start_link {start_link:?}");
+    assert!(first_frame < Duration::from_millis(1000), "the first frame took {first_frame:?} (window built after {built:?}; this thread's cpu time {first_cpu:?}: a wall time far above it is the machine waiting, not the app working)");
     assert!(start_link < Duration::from_millis(100), "starting the link blocked for {start_link:?}");
 
     // The window shows what it can by itself: the sidebar's quiet placeholder, Home and its composer.
@@ -138,6 +150,7 @@ fn the_first_frame_does_not_wait_for_a_slow_daemon_and_a_task_typed_meanwhile_is
         slowest = slowest.max(f.elapsed());
         std::thread::sleep(Duration::from_millis(20));
     }
+    eprintln!("startup: slowest frame {slowest:?}");
     assert!(slowest < Duration::from_millis(250), "a frame took {slowest:?} while the daemon started");
     assert!(launched.elapsed() >= Duration::from_secs(5), "the daemon really took its 5 seconds");
     assert_eq!(rt.state.open_task().unwrap().words, "Tidy the notes [fake:plain]");

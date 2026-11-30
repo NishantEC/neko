@@ -3,6 +3,7 @@
 //! It draws what the daemon says and sends what the person asks; it keeps no records of its own beyond where its window was.
 
 pub mod about;
+pub mod trace;
 pub mod announce;
 pub mod account_band;
 pub mod ask_card;
@@ -120,6 +121,7 @@ fn init() -> App {
         let width = rune::tooling::headless_run().map(|r| r.size().0);
         return App { width, ..headless_state() };
     }
+    trace::mark("init: start");
     let (now_ms, utc_offset_s) = state::system_clock();
     let saved = SAVED.with(Cell::get);
     let width = Some(saved.map_or(window_place::DEFAULT.0, |f| f.w.max(window_place::MIN.0)) as f32);
@@ -133,6 +135,7 @@ fn init() -> App {
     // The real window posts real notifications; everything else keeps the recorder `App::default` gives.
     let mut notifier = notify::Notifier::new(Box::new(notify::System));
     notifier.switches = prefs.get::<notify::Switches>(notify::SWITCHES_KEY).unwrap_or_default();
+    trace::mark("init: prefs read");
     App { daemon: Daemon::Starting, now_ms, utc_offset_s, clock: state::system_clock, window: window_place::Keeper::new(saved), persist: true, width, pane, workspace, folded, grouping, show_settled, show_archived, home: std::env::var("HOME").ok(), notifier, ..App::default() }
 }
 
@@ -636,9 +639,12 @@ pub fn run() {
         return;
     }
     // Before the first window: no Enter Full Screen of AppKit's own (View has Neko's).
+    trace::mark("run: before the first window");
     menu::native::prepare();
+    trace::mark("menu prepared");
     let saved = rune::prefs::Prefs::open(PREFS_ID).get::<window_place::Frame>(window_place::KEY);
     SAVED.with(|c| c.set(saved));
+    trace::mark("saved window frame read");
     let app = app().keep_running().on_window(window_place::remember).on_close(flush_window).on_quit(flush_window);
     let handle = app.handle();
     // A click on one of Neko's notifications, from any thread: installed now, so the click that launched the app arrives too.
@@ -652,6 +658,7 @@ pub fn run() {
             tx.instant();
         });
     });
+    trace::mark("app built (fonts registered, menus)");
     let mut started = false;
     // Nothing before the first frame waits for the daemon: the window opens with what it can show by itself, and the link (find or
     // start the daemon, connect, hello, the first lists) starts after the first frame, off the UI thread (`start_link`).
@@ -659,6 +666,7 @@ pub fn run() {
         if std::mem::replace(&mut started, true) {
             return;
         }
+        trace::mark("on_ready: the window is up");
         // The Dock badge is the window's; whether Neko may post is asked of the system now (never of the person).
         let w = window.clone();
         handle.update(move |s: &mut App, _| {
@@ -670,7 +678,9 @@ pub fn run() {
     });
     // Before Rune starts: the Dock registration must happen on this thread (`dock.rs`).
     dock::register_on_main_thread();
+    trace::mark("dock registered");
     rune::run_windows(move |displays| {
+        trace::mark("run_windows: displays known");
         let screens: Vec<window_place::Screen> = displays.iter().map(window_place::Screen::of).collect();
         let app = match window_place::restore(saved, &screens) {
             Some(open) => app.window_options(rune::WindowOptions { position: Some(open.position), physical_size: Some(open.size), ..Default::default() }),

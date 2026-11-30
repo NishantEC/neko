@@ -154,6 +154,29 @@ comes up gets the line and Retry. `lib.rs`'s own test fails if `run` or `init` r
 The 2.8 s "setup in `main`" Rune once reported was macOS checking a freshly built 150 MB debug binary on its first exec (about 2 s
 before `main` runs, measured with `--list-scenes` on a fresh copy), not the daemon. A second launch of the same binary does not pay it.
 
+### Launch speed (2026-11-30)
+
+`NEKO_TRACE_START=1` makes every start mark print a line to stderr (`trace.rs`; without the variable a mark is one load).
+`scripts/trace-start.sh BINARY` launches a build in a folder and HOME of its own and prints the marks. A release build on this Mac,
+warm (five launches):
+
+| Mark | ms since `main` |
+| --- | --- |
+| menu prepared, saved frame read, app built (fonts registered) | 3 to 7 |
+| Dock registered (must be on the main thread before Rune starts) | 36 to 51 |
+| `run_windows`: displays known, then `init` (prefs read: 0.3 ms) | 54 to 76 |
+| first view built (the window is made; fonts are parsed) | 88 to 134 |
+| `on_ready`: the first frame is drawn and the window is up | **152 to 250, usually 155** |
+
+The spawn to `main` is 7 to 10 ms for a binary that has run before. The target (first frame under 300 ms in release) is met, and
+nothing the app does blocks it: no daemon, no network, no prefs beyond one small read. The over-a-second launches are the system's
+check of a **freshly written binary** (measured: 730 to 930 ms before `main` on the first launch of a new copy of the 41 MB release
+binary, 7 ms on the second), so only the first launch after an install or a build pays it, and the app cannot move it. Rune's own
+part (the window and its fonts, about 110 ms of the 155) was not changed; a lazier font load would be an upstream ask, not needed now.
+In the debug test the first frame is 30 to 60 ms (the window built after 28 ms), also with 28 busy loops or a release build running
+beside it; `startup.rs` prints the split and the thread's CPU time, so a flake over the 1 s budget says whether the app worked or the
+machine waited. The flake in `flakes.log` has not been reproduced in about twenty runs, alone and loaded.
+
 ## Data folder
 
 `NEKO_DATA_DIR`, else `~/Library/Application Support/neko`. Headless runs and tests never touch it, nor the prefs, nor the Dock.

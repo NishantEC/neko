@@ -227,6 +227,7 @@ pub fn live_tasks(s: &App) -> Vec<&neko_protocol::Task> {
 }
 
 pub fn view(s: &App, cx: &mut Cx<App>) -> El {
+    crate::trace::first_frame();
     let t = theme(cx.system_dark(), cx.is_reduced_motion());
     LOOK.with(|l| l.set((t.dark, t.reduced_motion)));
     cx.help_look(crate::ui::tooltip::look(&t));
