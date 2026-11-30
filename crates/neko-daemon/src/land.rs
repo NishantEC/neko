@@ -19,7 +19,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use neko_core::{Place, find, workplace};
-use neko_protocol::land::{self, MergeAction, MergeKitten, MergeState};
+use neko_protocol::land::{self, LandUndoKind, LandedIn, LandedNow, LandedState, MergeAction, MergeKitten, MergeState};
 use neko_protocol::{Change, ErrorCode, Land, LandHow, Part, PartBody, PartId, Reply, Task, TaskId};
 
 use crate::server::{Shared, lock};
@@ -31,10 +31,10 @@ fn refused(words: impl Into<String>) -> Reply {
 }
 
 /// git in one folder.
-struct Git(PathBuf);
+pub(crate) struct Git(pub(crate) PathBuf);
 
 impl Git {
-    fn run(&self, args: &[&str]) -> Option<Output> {
+    pub(crate) fn run(&self, args: &[&str]) -> Option<Output> {
         let mut c = neko_core::checkpoint::command(&self.0);
         c.arg("-c").arg("commit.gpgsign=false").env("GIT_EDITOR", "true");
         c.args(args);
@@ -42,44 +42,49 @@ impl Git {
     }
 
     /// The command's output when it succeeded.
-    fn out(&self, args: &[&str]) -> Option<String> {
+    pub(crate) fn out(&self, args: &[&str]) -> Option<String> {
         let o = self.run(args)?;
         o.status.success().then(|| String::from_utf8_lossy(&o.stdout).trim().to_owned())
     }
 
-    fn ok(&self, args: &[&str]) -> bool {
+    pub(crate) fn ok(&self, args: &[&str]) -> bool {
         self.run(args).is_some_and(|o| o.status.success())
     }
 
     /// Like [`Git::run`], signing with Neko's own name when the person's git has none.
-    fn run_signed(&self, args: &[&str]) -> Option<Output> {
+    pub(crate) fn run_signed(&self, args: &[&str]) -> Option<Output> {
+        find::run_for(self.signed_command(args), LIMIT)
+    }
+
+    /// The command [`Git::run_signed`] runs: the person's own git identity, or Neko's when their git has none.
+    pub(crate) fn signed_command(&self, args: &[&str]) -> std::process::Command {
         let mut c = neko_core::checkpoint::command(&self.0);
         c.arg("-c").arg("commit.gpgsign=false").env("GIT_EDITOR", "true");
         if self.out(&["config", "user.email"]).is_none_or(|e| e.is_empty()) {
             c.env("GIT_AUTHOR_NAME", "Neko").env("GIT_AUTHOR_EMAIL", "neko@localhost").env("GIT_COMMITTER_NAME", "Neko").env("GIT_COMMITTER_EMAIL", "neko@localhost");
         }
         c.args(args);
-        find::run_for(c, LIMIT)
+        c
     }
 
-    fn head(&self) -> Option<String> {
+    pub(crate) fn head(&self) -> Option<String> {
         self.out(&["rev-parse", "--verify", "--quiet", "HEAD^{commit}"])
     }
 
-    fn branch(&self) -> Option<String> {
+    pub(crate) fn branch(&self) -> Option<String> {
         self.out(&["symbolic-ref", "--quiet", "--short", "HEAD"])
     }
 
     /// Nothing tracked is modified (an untracked file that is in the way makes git itself refuse).
-    fn tracked_clean(&self) -> bool {
+    pub(crate) fn tracked_clean(&self) -> bool {
         self.out(&["status", "--porcelain", "--untracked-files=no", "--ignore-submodules=all"]).is_some_and(|s| s.is_empty())
     }
 
-    fn clean(&self) -> bool {
+    pub(crate) fn clean(&self) -> bool {
         self.out(&["status", "--porcelain", "--untracked-files=all", "--ignore-submodules=all"]).is_some_and(|s| s.is_empty())
     }
 
-    fn midway(&self) -> bool {
+    pub(crate) fn midway(&self) -> bool {
         ["MERGE_HEAD", "CHERRY_PICK_HEAD", "REVERT_HEAD", "rebase-merge", "rebase-apply"].iter().any(|n| {
             self.out(&["rev-parse", "--git-path", n]).is_some_and(|p| {
                 let p = PathBuf::from(p);
@@ -88,7 +93,7 @@ impl Git {
         })
     }
 
-    fn count(&self, range: &str) -> u32 {
+    pub(crate) fn count(&self, range: &str) -> u32 {
         self.out(&["rev-list", "--count", range]).and_then(|n| n.parse().ok()).unwrap_or(0)
     }
 }
@@ -96,13 +101,13 @@ impl Git {
 // ---- The merge card -------------------------------------------------------------------------------------------------------------
 
 /// Where a thread's own branch is and where its worktree is: only a thread that works in a branch of its own has either.
-struct Own {
-    repo: PathBuf,
-    tree: PathBuf,
-    branch: String,
+pub(crate) struct Own {
+    pub(crate) repo: PathBuf,
+    pub(crate) tree: PathBuf,
+    pub(crate) branch: String,
 }
 
-fn own(shared: &Shared, task: &TaskId) -> Result<Own, String> {
+pub(crate) fn own(shared: &Shared, task: &TaskId) -> Result<Own, String> {
     let place = lock(&shared.core).store.place(task).ok().flatten();
     let Some(Place { branch: Some(branch), repo: Some(repo), .. }) = place.clone() else {
         return Err("This thread works in your own folder, not in a branch of its own, so Neko does not merge into it. Merge the branches yourself, or ask the thread to.".to_owned());
@@ -401,7 +406,9 @@ fn land_inner(shared: &Shared, task: &TaskId, how: LandHow, confirmed: bool) -> 
     let merge_words = format!("Merge {} into {}", p.own.branch, p.base);
     let squash_words = format!("{}\n\nSquashed from {} ({} {}).", if title.trim().is_empty() { merge_words.clone() } else { title.trim().to_owned() }, p.own.branch, p.ahead, if p.ahead == 1 { "commit" } else { "commits" });
     let failed = |what: &str| Reply::error(ErrorCode::Refused, format!("git could not {what}. Nothing was changed."));
-    match checkout_of(&repo, &p.base) {
+    let tip = |repo: &Git| repo.out(&["rev-parse", "--verify", &format!("refs/heads/{}", p.base)]);
+    let tip_before = tip(&repo);
+    let landed = match checkout_of(&repo, &p.base) {
         Some(w) => {
             let g = Git(w);
             if g.midway() {
@@ -450,5 +457,160 @@ fn land_inner(shared: &Shared, task: &TaskId, how: LandHow, confirmed: bool) -> 
             }
             Reply::Ok
         }
+    };
+    // The thread says what it landed, and Undo can take it back (`undo_land`).
+    if matches!(landed, Reply::Ok)
+        && let (Some(before), Some(after)) = (tip_before, tip(&repo))
+        && before != after
+    {
+        record_landing(shared, task, how, &p.own.branch, &p.base, before, after);
     }
+    landed
+}
+
+// ---- The landing line -----------------------------------------------------------------------------------------------------------
+
+/// A landing happened: the line stands in the thread, in order, with the base's tips around it.
+fn record_landing(shared: &Shared, task: &TaskId, how: LandHow, branch: &str, base: &str, before: String, after: String) {
+    let mut core = lock(&shared.core);
+    let now = core.now();
+    let Ok(seq) = core.store.next_part_seq(task) else { return };
+    let body = PartBody::Landed { how, branch: branch.to_owned(), base: base.to_owned(), before, after, state: LandedState::Landed };
+    let part = Part { id: PartId(core.new_id("part")), task: task.clone(), run: None, seq, at_ms: now, ended_ms: Some(now), body };
+    if let Ok(revision) = core.store.insert_part(&part, now) {
+        shared.broadcast(&neko_protocol::ServerMessage::Event { revision, change: Change::PartChanged { part } });
+    }
+}
+
+/// The thread's landing lines that still stand, newest last: (part, how, base, before, after).
+fn landings(shared: &Shared, task: &TaskId) -> Vec<(Part, LandHow, String, String, String, String)> {
+    parts(shared, task)
+        .into_iter()
+        .filter_map(|p| match p.body.clone() {
+            PartBody::Landed { how, branch, base, before, after, state: LandedState::Landed } => Some((p, how, branch, base, before, after)),
+            _ => None,
+        })
+        .collect()
+}
+
+/// "Landed in main": the newest landing that still stands (the Overview shows it only while no Land row does).
+pub fn landed_in(shared: &Shared, task: &TaskId) -> Option<LandedIn> {
+    landings(shared, task).pop().map(|(_, how, _, base, _, after)| LandedIn { base, how, id: after })
+}
+
+/// How a landing can be taken back now, looked at the base every time: the base has not moved (it goes back), or it has and Neko adds
+/// a revert commit; neither when its folder has changes that are not committed, a merge is under way, or the base is gone.
+fn undo_kind(shared: &Shared, task: &TaskId, base: &str, before: &str, after: &str) -> Result<LandUndoKind, String> {
+    let own = own(shared, task).map_err(|_| "This thread does not work in a branch of its own.".to_owned())?;
+    let repo = Git(own.repo.clone());
+    let Some(tip) = repo.out(&["rev-parse", "--verify", &format!("refs/heads/{base}")]) else { return Err(format!("{base} is gone, so there is nothing to take back.")) };
+    let checkout = checkout_of(&repo, base);
+    let calm = |w: &PathBuf| {
+        let g = Git(w.clone());
+        if g.midway() {
+            return Err(format!("{base}'s checkout is in the middle of a merge, rebase, cherry-pick or revert."));
+        }
+        if !g.tracked_clean() {
+            return Err(format!("{base} has changes that are not committed in your checkout. Commit or put them away first."));
+        }
+        Ok(())
+    };
+    if let Some(w) = &checkout {
+        calm(w)?;
+    }
+    if tip == after {
+        let _ = before;
+        return Ok(LandUndoKind::Reset);
+    }
+    if !repo.ok(&["merge-base", "--is-ancestor", after, &tip]) {
+        return Err(format!("{base} no longer holds this landing, so there is nothing to take back."));
+    }
+    if checkout.is_none() {
+        return Err(format!("{base} has new commits and is not open in any folder, so Neko cannot add a revert to it here. Check it out first."));
+    }
+    Ok(LandUndoKind::Revert)
+}
+
+/// What the thread's landing lines can do now (`get_landed`): only the newest one that stands has an Undo.
+pub fn get_landed(shared: &Arc<Shared>, task: &TaskId) -> Reply {
+    let all = landings(shared, task);
+    let last = all.len().saturating_sub(1);
+    let items = all
+        .into_iter()
+        .enumerate()
+        .map(|(i, (part, _, _, base, before, after))| {
+            if i != last {
+                return LandedNow { part: part.id, kind: None, why: None };
+            }
+            match undo_kind(shared, task, &base, &before, &after) {
+                Ok(kind) => LandedNow { part: part.id, kind: Some(kind), why: None },
+                Err(why) => LandedNow { part: part.id, kind: None, why: Some(why) },
+            }
+        })
+        .collect();
+    Reply::Landings { items }
+}
+
+/// Take a landing back, after the person's yes: the base goes back to where it was while it has not moved (`reset --keep`, never
+/// `--hard`; `update-ref` with the old value when it is checked out nowhere), else one new commit reverts the landing. Never forced.
+pub fn undo_land(shared: &Arc<Shared>, task: &TaskId, part: &PartId, kind: LandUndoKind, confirmed: bool) -> Reply {
+    crate::undo::guarded(shared, task, "Undo", || undo_land_inner(shared, task, part, kind, confirmed))
+}
+
+fn undo_land_inner(shared: &Shared, task: &TaskId, part: &PartId, asked: LandUndoKind, confirmed: bool) -> Reply {
+    let Some(card) = parts(shared, task).into_iter().find(|p| &p.id == part) else { return Reply::error(ErrorCode::NotFound, "There is no such line.") };
+    let PartBody::Landed { how, branch, base, before, after, state: LandedState::Landed } = card.body.clone() else { return refused("This landing is not standing: there is nothing to take back.") };
+    if landings(shared, task).last().is_none_or(|l| &l.0.id != part) {
+        return refused("A later landing comes first.");
+    }
+    let kind = match undo_kind(shared, task, &base, &before, &after) {
+        Ok(k) => k,
+        Err(why) => return refused(format!("{why} Nothing was changed.")),
+    };
+    if kind != asked {
+        return refused(format!("{base} is not as it was when you looked, so Neko did not touch it. Look at the line again and press Undo again. Nothing was changed."));
+    }
+    if !confirmed {
+        return refused(format!("{} Neko changes {base} only after you say yes.", land::undo_land_question(kind, &base)));
+    }
+    let Ok(own) = own(shared, task) else { return refused("This thread does not work in a branch of its own.") };
+    let repo = Git(own.repo.clone());
+    let failed = |what: &str| refused(format!("git could not {what}. Nothing was changed."));
+    let state = match (kind, checkout_of(&repo, &base)) {
+        (LandUndoKind::Reset, Some(w)) => {
+            let g = Git(w);
+            if !g.ok(&["reset", "--quiet", "--keep", &before]) {
+                return failed(&format!("move {base} back (a file in your checkout would be lost)"));
+            }
+            LandedState::Undone
+        }
+        (LandUndoKind::Reset, None) => {
+            if !repo.ok(&["update-ref", &format!("refs/heads/{base}"), &before, &after]) {
+                return failed(&format!("move {base} back (it changed meanwhile)"));
+            }
+            LandedState::Undone
+        }
+        (LandUndoKind::Revert, Some(w)) => {
+            let g = Git(w);
+            let args: Vec<&str> = match how {
+                LandHow::Merge => vec!["revert", "--no-edit", "-m", "1", &after],
+                LandHow::Squash => vec!["revert", "--no-edit", &after],
+            };
+            if !g.run_signed(&args).is_some_and(|o| o.status.success()) {
+                g.ok(&["revert", "--abort"]);
+                return refused(format!("Reverting this landing conflicts with what {base} has gained since. Nothing was changed."));
+            }
+            let Some(id) = g.head() else { return failed("read the revert") };
+            LandedState::Reverted { id }
+        }
+        (LandUndoKind::Revert, None) => return failed("revert here"),
+    };
+    let mut card = card;
+    card.body = PartBody::Landed { how, branch, base, before, after, state };
+    let mut core = lock(&shared.core);
+    let now = core.now();
+    if let Ok(revision) = core.store.update_part(&card, now) {
+        shared.broadcast(&neko_protocol::ServerMessage::Event { revision, change: Change::PartChanged { part: card } });
+    }
+    Reply::Ok
 }

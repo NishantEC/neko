@@ -1,0 +1,149 @@
+{
+  "name": "land-shown",
+  "title": "Landing is visible: a line in the thread and \"Landed in main\" in the Overview",
+  "about": "A run commits twice on the thread's own branch; the person squashes it into main. The thread then shows \"Squashed into main as <id>\" with Undo, the Overview says \"Landed in main\" and the Land row is gone.",
+  "cli": [
+    "fake"
+  ],
+  "size": [
+    1280,
+    800
+  ],
+  "setup": {
+    "files": {
+      "acme-calc": {
+        "git": true,
+        "files": {
+          "README.md": "# Acme\nA small project.\n"
+        }
+      }
+    },
+    "daemon_env": {
+      "NEKO_FAKE_RECORD": "$work/fake-record.jsonl"
+    }
+  },
+  "steps": [
+    {
+      "do": "choose-folder",
+      "path": "$files/acme-calc"
+    },
+    {
+      "do": "click",
+      "on": {
+        "key": "composer-input"
+      }
+    },
+    {
+      "do": "type",
+      "text": "Write a changelog [fake:commit:2]"
+    },
+    {
+      "do": "key",
+      "key": "return"
+    },
+    {
+      "do": "run",
+      "cmd": "git -C files/acme-calc rev-parse main > main-before.txt"
+    },
+    {
+      "do": "wait",
+      "until": {
+        "see": {
+          "key": "overview-land-squash"
+        }
+      },
+      "within": 60,
+      "expect": "The Land row shows in the Overview"
+    },
+    {
+      "do": "click",
+      "on": {
+        "key": "overview-land-squash"
+      }
+    },
+    {
+      "do": "wait",
+      "until": {
+        "see": {
+          "key": "land-dialog"
+        }
+      },
+      "within": 10,
+      "expect": "Squash asks first, naming both branches"
+    },
+    {
+      "do": "click",
+      "on": {
+        "role": "button",
+        "label_is": "Squash",
+        "in": {
+          "key": "land-dialog"
+        }
+      }
+    },
+    {
+      "do": "wait",
+      "until": {
+        "see": {
+          "text": "Squashed into main as"
+        }
+      },
+      "within": 30,
+      "expect": "The thread says what it landed"
+    },
+    {
+      "do": "wait",
+      "until": {
+        "all": [
+          {
+            "see": {
+              "key": "overview-landed"
+            }
+          },
+          {
+            "see": {
+              "key": "landed-*-undo"
+            }
+          }
+        ]
+      },
+      "within": 20,
+      "expect": "The Overview and the line catch up"
+    },
+    {
+      "do": "assert",
+      "that": {
+        "all": [
+          {
+            "see": {
+              "key": "overview-landed",
+              "name": "Landed in main"
+            }
+          },
+          {
+            "gone": {
+              "key": "overview-land-squash"
+            }
+          },
+          {
+            "see": {
+              "key": "landed-*-undo"
+            }
+          },
+          {
+            "sh": {
+              "run": "git -C files/acme-calc log -1 --format=%h main | head -c 7",
+              "matches": "^[0-9a-f]{7}$"
+            }
+          }
+        ]
+      },
+      "expect": "Landed in main, the line with Undo, and no Land row"
+    },
+    {
+      "do": "snap",
+      "name": "landed",
+      "expect": "The landing line and Landed in main"
+    }
+  ]
+}

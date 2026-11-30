@@ -1,0 +1,206 @@
+{
+  "name": "land-undo",
+  "title": "Undo a landing: main goes back after a question naming main; a Revert when main moved",
+  "about": "After a squash into main the line's Undo asks \"Move main back to before this landing?\". Confirmed, main is exactly where it was and its files go with it; the thread's branch is kept, the line says it was undone and the Land row returns.",
+  "cli": [
+    "fake"
+  ],
+  "size": [
+    1280,
+    800
+  ],
+  "setup": {
+    "files": {
+      "acme-calc": {
+        "git": true,
+        "files": {
+          "README.md": "# Acme\nA small project.\n"
+        }
+      }
+    },
+    "daemon_env": {
+      "NEKO_FAKE_RECORD": "$work/fake-record.jsonl"
+    }
+  },
+  "steps": [
+    {
+      "do": "choose-folder",
+      "path": "$files/acme-calc"
+    },
+    {
+      "do": "click",
+      "on": {
+        "key": "composer-input"
+      }
+    },
+    {
+      "do": "type",
+      "text": "Write a changelog [fake:commit:2]"
+    },
+    {
+      "do": "key",
+      "key": "return"
+    },
+    {
+      "do": "run",
+      "cmd": "git -C files/acme-calc rev-parse main > main-before.txt"
+    },
+    {
+      "do": "wait",
+      "until": {
+        "see": {
+          "key": "overview-land-squash"
+        }
+      },
+      "within": 60,
+      "expect": "The Land row shows in the Overview"
+    },
+    {
+      "do": "click",
+      "on": {
+        "key": "overview-land-squash"
+      }
+    },
+    {
+      "do": "wait",
+      "until": {
+        "see": {
+          "key": "land-dialog"
+        }
+      },
+      "within": 10,
+      "expect": "Squash asks first, naming both branches"
+    },
+    {
+      "do": "click",
+      "on": {
+        "role": "button",
+        "label_is": "Squash",
+        "in": {
+          "key": "land-dialog"
+        }
+      }
+    },
+    {
+      "do": "wait",
+      "until": {
+        "see": {
+          "text": "Squashed into main as"
+        }
+      },
+      "within": 30,
+      "expect": "The thread says what it landed"
+    },
+    {
+      "do": "wait",
+      "until": {
+        "see": {
+          "key": "landed-*-undo"
+        }
+      },
+      "within": 20,
+      "expect": "The line has its Undo"
+    },
+    {
+      "do": "click",
+      "on": {
+        "key": "landed-*-undo"
+      }
+    },
+    {
+      "do": "wait",
+      "until": {
+        "see": {
+          "key": "undo-land-dialog"
+        }
+      },
+      "within": 10,
+      "expect": "Undo asks first, naming main"
+    },
+    {
+      "do": "assert",
+      "that": {
+        "see": {
+          "text": "Move main back to before this landing?"
+        }
+      },
+      "expect": "The question names main"
+    },
+    {
+      "do": "snap",
+      "name": "asks",
+      "expect": "The question"
+    },
+    {
+      "do": "click",
+      "on": {
+        "role": "button",
+        "label_is": "Undo",
+        "in": {
+          "key": "undo-land-dialog"
+        }
+      }
+    },
+    {
+      "do": "wait",
+      "until": {
+        "see": {
+          "text": "undone, main is back at"
+        }
+      },
+      "within": 30,
+      "expect": "The line says it was taken back"
+    },
+    {
+      "do": "wait",
+      "until": {
+        "see": {
+          "key": "overview-land-squash"
+        }
+      },
+      "within": 20,
+      "expect": "The Land row is back"
+    },
+    {
+      "do": "assert",
+      "that": {
+        "all": [
+          {
+            "sh": {
+              "run": "git -C files/acme-calc rev-parse main | diff - main-before.txt && echo same",
+              "is": "same"
+            }
+          },
+          {
+            "sh": {
+              "run": "test ! -e files/acme-calc/CHANGELOG.md && echo gone",
+              "is": "gone"
+            }
+          },
+          {
+            "sh": {
+              "run": "git -C files/acme-calc for-each-ref refs/heads/neko/ | wc -l | tr -d ' '",
+              "is": "1"
+            }
+          },
+          {
+            "see": {
+              "key": "overview-land-squash"
+            }
+          },
+          {
+            "gone": {
+              "key": "overview-landed"
+            }
+          }
+        ]
+      },
+      "expect": "main is exactly where it was, the branch is kept, and the Land row is back"
+    },
+    {
+      "do": "snap",
+      "name": "undone",
+      "expect": "After the undo"
+    }
+  ]
+}

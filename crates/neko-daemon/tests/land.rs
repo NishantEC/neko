@@ -194,3 +194,150 @@ fn a_checkout_with_uncommitted_changes_blocks_landing_into_it() {
     assert_eq!(git(&repo.0, &["rev-parse", "main"]), first);
     assert_eq!(std::fs::read_to_string(repo.0.join("README.md")).unwrap(), "# Acme\nMy own words.\n");
 }
+
+// ---- The landing line and its Undo (core loop, deep slice 3) --------------------------------------------------------------------
+
+fn landed_part(c: &mut Client, task: &TaskId) -> Part {
+    match c.request(Request::GetTranscript { task: task.clone() }).unwrap() {
+        Reply::Transcript { transcript } => transcript.parts.into_iter().rev().find(|p| matches!(p.body, PartBody::Landed { .. })).expect("a landing line"),
+        r => panic!("transcript: {r:?}"),
+    }
+}
+
+fn landed_state(p: &Part) -> LandedState {
+    let PartBody::Landed { state, .. } = &p.body else { panic!("not a landing line") };
+    state.clone()
+}
+
+fn landed_now(c: &mut Client, task: &TaskId) -> Vec<LandedNow> {
+    match c.request(Request::GetLanded { task: task.clone() }).unwrap() {
+        Reply::Landings { items } => items,
+        r => panic!("landings: {r:?}"),
+    }
+}
+
+fn undo_land(c: &mut Client, task: &TaskId, part: &PartId, kind: LandUndoKind, confirmed: bool) -> Reply {
+    c.request(Request::UndoLand { task: task.clone(), part: part.clone(), kind, confirmed }).unwrap()
+}
+
+fn overview(c: &mut Client, task: &TaskId) -> Overview {
+    match c.request(Request::GetOverview { task: task.clone() }).unwrap() {
+        Reply::Overview { overview } => overview,
+        r => panic!("overview: {r:?}"),
+    }
+}
+
+fn refusal(r: Reply) -> String {
+    match r {
+        Reply::Error { code: ErrorCode::Refused, message } => message,
+        r => panic!("expected a refusal, got {r:?}"),
+    }
+}
+
+#[test]
+fn a_squash_leaves_a_line_and_undo_puts_main_back_when_it_has_not_moved() {
+    let repo = Repo::new("land-undo-reset");
+    let d = Daemon::start("land-undo-reset");
+    let mut c = watcher(&d);
+    let first = git(&repo.0, &["rev-parse", "main"]);
+    let t = thread(&mut c, &repo, 2, None);
+    let row = land_row(&mut c, &t.id).unwrap();
+    assert!(overview(&mut c, &t.id).landed.is_none(), "nothing landed yet");
+    assert_eq!(land(&mut c, &t.id, LandHow::Squash, true), Reply::Ok);
+    let squashed = git(&repo.0, &["rev-parse", "main"]);
+    // The thread says so, in order, with both of main's tips.
+    let part = landed_part(&mut c, &t.id);
+    let PartBody::Landed { how, branch, base, before, after, state } = &part.body else { unreachable!() };
+    assert_eq!((*how, branch.as_str(), base.as_str(), before.as_str(), after.as_str(), state), (LandHow::Squash, row.branch.as_str(), "main", first.as_str(), squashed.as_str(), &LandedState::Landed));
+    assert_eq!(land::landed_words(*how, base, after, state, before), format!("Squashed into main as {}", &squashed[..7]));
+    // The Overview says "Landed in main", and the Land row is gone.
+    let o = overview(&mut c, &t.id);
+    assert!(o.land.is_none());
+    assert_eq!(o.landed, Some(LandedIn { base: "main".into(), how: LandHow::Squash, id: squashed.clone() }));
+    // Main has not moved since: Undo is a reset, asked first, naming main.
+    let now = landed_now(&mut c, &t.id);
+    assert_eq!((now.len(), now[0].kind, now[0].why.clone()), (1, Some(LandUndoKind::Reset), None));
+    let said = refusal(undo_land(&mut c, &t.id, &part.id, LandUndoKind::Reset, false));
+    assert!(said.starts_with("Move main back to before this landing?"), "{said}");
+    assert_eq!(git(&repo.0, &["rev-parse", "main"]), squashed, "nothing moved without the yes");
+    // What the person confirmed must be what the daemon would do.
+    assert!(matches!(undo_land(&mut c, &t.id, &part.id, LandUndoKind::Revert, true), Reply::Error { code: ErrorCode::Refused, .. }));
+    assert_eq!(undo_land(&mut c, &t.id, &part.id, LandUndoKind::Reset, true), Reply::Ok);
+    assert_eq!(git(&repo.0, &["rev-parse", "main"]), first, "main is where it was");
+    assert_eq!(git(&repo.0, &["status", "--porcelain"]), "", "the checkout is clean again");
+    assert!(!repo.0.join("CHANGELOG.md").exists(), "the squashed files went with it");
+    assert!(branches(&repo.0).contains(&format!("refs/heads/{} ", row.branch)), "the neko/ branch is kept");
+    assert_eq!(landed_state(&landed_part(&mut c, &t.id)), LandedState::Undone);
+    // The Land row is back, because the branch has commits main lacks again; "Landed" is not said any more.
+    let o = overview(&mut c, &t.id);
+    assert_eq!(o.land.map(|l| l.ahead), Some(2));
+    assert!(o.landed.is_none());
+    assert!(landed_now(&mut c, &t.id).is_empty(), "an undone line has nothing more to do");
+}
+
+#[test]
+fn when_main_moved_since_undo_is_a_revert_after_a_confirm_and_never_a_reset() {
+    let repo = Repo::new("land-undo-revert");
+    let d = Daemon::start("land-undo-revert");
+    let mut c = watcher(&d);
+    let t = thread(&mut c, &repo, 2, None);
+    assert_eq!(land(&mut c, &t.id, LandHow::Merge, true), Reply::Ok);
+    let merged = git(&repo.0, &["rev-parse", "main"]);
+    // The person adds a commit of their own on main.
+    std::fs::write(repo.0.join("NOTES.md"), "mine\n").unwrap();
+    git(&repo.0, &["add", "-A"]);
+    git(&repo.0, &["-c", "user.name=Asha", "-c", "user.email=asha@example.com", "commit", "-q", "-m", "my own change"]);
+    let mine = git(&repo.0, &["rev-parse", "main"]);
+    let part = landed_part(&mut c, &t.id);
+    let now = landed_now(&mut c, &t.id);
+    assert_eq!(now[0].kind, Some(LandUndoKind::Revert));
+    // A reset is refused even when asked for: the person's commit is not Neko's to drop.
+    assert!(matches!(undo_land(&mut c, &t.id, &part.id, LandUndoKind::Reset, true), Reply::Error { code: ErrorCode::Refused, .. }));
+    assert_eq!(git(&repo.0, &["rev-parse", "main"]), mine);
+    let said = refusal(undo_land(&mut c, &t.id, &part.id, LandUndoKind::Revert, false));
+    assert!(said.starts_with("Revert this landing on main?"), "{said}");
+    assert_eq!(undo_land(&mut c, &t.id, &part.id, LandUndoKind::Revert, true), Reply::Ok);
+    // One new commit on top; the person's commit and history are intact; the merged files are gone, theirs stays.
+    assert_eq!(git(&repo.0, &["rev-parse", "main~1"]), mine);
+    git(&repo.0, &["merge-base", "--is-ancestor", &merged, "main"]);
+    assert!(!repo.0.join("CHANGELOG.md").exists() && repo.0.join("NOTES.md").exists());
+    assert_eq!(git(&repo.0, &["status", "--porcelain"]), "");
+    let PartBody::Landed { state: LandedState::Reverted { id }, .. } = landed_part(&mut c, &t.id).body else { panic!("expected reverted") };
+    assert_eq!(id, git(&repo.0, &["rev-parse", "main"]));
+}
+
+#[test]
+fn undo_is_refused_while_main_has_changes_that_are_not_committed() {
+    let repo = Repo::new("land-undo-dirty");
+    let d = Daemon::start("land-undo-dirty");
+    let mut c = watcher(&d);
+    let t = thread(&mut c, &repo, 1, None);
+    assert_eq!(land(&mut c, &t.id, LandHow::Squash, true), Reply::Ok);
+    let squashed = git(&repo.0, &["rev-parse", "main"]);
+    let part = landed_part(&mut c, &t.id);
+    std::fs::write(repo.0.join("README.md"), "# Acme\nMy own words.\n").unwrap();
+    let now = landed_now(&mut c, &t.id);
+    assert_eq!(now[0].kind, None);
+    assert!(now[0].why.as_deref().is_some_and(|w| w.contains("not committed")), "{now:?}");
+    assert!(matches!(undo_land(&mut c, &t.id, &part.id, LandUndoKind::Reset, true), Reply::Error { code: ErrorCode::Refused, .. }));
+    assert_eq!(git(&repo.0, &["rev-parse", "main"]), squashed);
+    assert_eq!(std::fs::read_to_string(repo.0.join("README.md")).unwrap(), "# Acme\nMy own words.\n");
+}
+
+#[test]
+fn a_base_open_nowhere_goes_back_by_update_ref_and_the_checkout_is_not_touched() {
+    let repo = Repo::new("land-undo-plumbing");
+    git(&repo.0, &["branch", "side"]);
+    git(&repo.0, &["switch", "-q", "side"]);
+    let d = Daemon::start("land-undo-plumbing");
+    let mut c = watcher(&d);
+    let first = git(&repo.0, &["rev-parse", "main"]);
+    let t = thread(&mut c, &repo, 1, Some("main"));
+    assert_eq!(land(&mut c, &t.id, LandHow::Squash, true), Reply::Ok);
+    let part = landed_part(&mut c, &t.id);
+    assert_eq!(landed_now(&mut c, &t.id)[0].kind, Some(LandUndoKind::Reset));
+    let checkout = (git(&repo.0, &["rev-parse", "HEAD"]), std::fs::read(repo.0.join(".git/index")).unwrap());
+    assert_eq!(undo_land(&mut c, &t.id, &part.id, LandUndoKind::Reset, true), Reply::Ok);
+    assert_eq!(git(&repo.0, &["rev-parse", "main"]), first);
+    assert_eq!(checkout, (git(&repo.0, &["rev-parse", "HEAD"]), std::fs::read(repo.0.join(".git/index")).unwrap()));
+}

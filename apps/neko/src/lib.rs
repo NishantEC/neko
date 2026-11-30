@@ -41,6 +41,8 @@ pub mod scenes;
 pub mod search;
 pub mod search_view;
 pub mod settings_view;
+pub mod ship;
+pub mod ship_view;
 pub mod shelf;
 pub mod sidebar;
 pub mod state;
@@ -414,6 +416,7 @@ pub fn poll(s: &mut App, t: f64, tx: &mut Tx) -> bool {
     let mut changed = s.drain_link();
     changed |= s.settings_follow_search();
     s.pane_sync();
+    s.ship_sync();
     s.browser_sync();
     changed |= s.browser_tick(t, tx);
     s.palette_poll();

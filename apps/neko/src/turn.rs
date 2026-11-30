@@ -367,7 +367,7 @@ pub fn file_figures(t: &Theme, added: u32, removed: u32) -> Vec<El> {
 /// files, the folder and the branch, is in the right pane's Overview). A failed run says so first, in red; a stopped or interrupted
 /// one says how far it got; an undone run says "now undone" and offers Redo. A run that changed nothing and did not fail has no line,
 /// only the one quiet sentence undo sometimes has. A kitten's line has no buttons: its changes are read, and undone through its thread.
-pub fn change_line(t: &Theme, r: &Run, o: &Offer, changed: Option<neko_protocol::Changes>, kitten: bool) -> Option<El> {
+pub fn change_line(t: &Theme, r: &Run, o: &Offer, changed: Option<neko_protocol::Changes>, kitten: bool, commit_button: Option<El>) -> Option<El> {
     let failed = r.status == RunStatus::Failed;
     let key = format!("run-{}", r.id.0);
     let note = |line: &String| text(line.clone()).key(format!("{key}-note")).role("note").font(t.ty.sm).color(t.ink_faint()).wrap().min_w(0.0);
@@ -426,6 +426,9 @@ pub fn change_line(t: &Theme, r: &Run, o: &Offer, changed: Option<neko_protocol:
             let (task, offer) = (r.task.clone(), o.clone());
             line = line.child(dot()).child(Button::new(format!("{key}-{}", words.split(' ').next().unwrap_or(words).to_lowercase()), words).variant(ButtonVariant::Ghost).size(Size::Sm).disabled(!enabled).on_press(move |s: &mut App| s.press_undo(&task, &run, action, &offer)).build(t));
         }
+    }
+    if let Some(button) = commit_button {
+        line = line.child(dot()).child(button);
     }
     let mut out = col().w_full().gap(0.0).child(line);
     // A run that changed files and also committed says which commit, on a line of its own.

@@ -8,6 +8,7 @@ mod account;
 mod briefing;
 mod browser;
 mod channels;
+mod commit;
 mod email;
 mod cattains;
 mod choices;

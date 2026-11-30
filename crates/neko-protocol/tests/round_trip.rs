@@ -370,9 +370,19 @@ fn undo_round_trips() {
         r#"{"id":22,"type":"get_diff_file","task":"task_1","path":"a.rs","source":"uncommitted"}"#,
     );
     pinned(ClientMessage { id: 23, request: Request::GetOverview { task: t() } }, r#"{"id":23,"type":"get_overview","task":"task_1"}"#);
+    pinned(ClientMessage { id: 24, request: Request::GetCommit { task: t() } }, r#"{"id":24,"type":"get_commit","task":"task_1"}"#);
+    pinned(
+        ClientMessage { id: 25, request: Request::Commit { task: t(), message: "Add multiply".into(), files: vec!["calc.py".into()], branch: None } },
+        r#"{"id":25,"type":"commit","task":"task_1","message":"Add multiply","files":["calc.py"]}"#,
+    );
+    pinned(ClientMessage { id: 26, request: Request::GetLanded { task: t() } }, r#"{"id":26,"type":"get_landed","task":"task_1"}"#);
+    pinned(
+        ClientMessage { id: 27, request: Request::UndoLand { task: t(), part: PartId("part_1".into()), kind: LandUndoKind::Revert, confirmed: true } },
+        r#"{"id":27,"type":"undo_land","task":"task_1","part":"part_1","kind":"revert","confirmed":true}"#,
+    );
     let changes = Changes { files: 1, added: 3, removed: 1, generated: 0 };
     pinned(
-        Reply::Overview { overview: Overview { task: t(), folder: Some("/Users/example/acme-api".into()), branch: Some("neko/4f2a".into()), changes: None, uncommitted: Some(changes), uncommitted_files: vec![], committed: None, land: None } },
+        Reply::Overview { overview: Overview { task: t(), folder: Some("/Users/example/acme-api".into()), branch: Some("neko/4f2a".into()), changes: None, uncommitted: Some(changes), uncommitted_files: vec![], committed: None, land: None, landed: None } },
         r#"{"type":"overview","overview":{"task":"task_1","folder":"/Users/example/acme-api","branch":"neko/4f2a","uncommitted":{"files":1,"added":3,"removed":1}}}"#,
     );
     pinned(Reply::DiffFile { file: DiffPatch { path: "a.rs".into(), lines: vec!["@@ -1 +1 @@".into(), "-a".into(), "+b".into()], total: 3, cut: false } }, r#"{"type":"diff_file","file":{"path":"a.rs","lines":["@@ -1 +1 @@","-a","+b"],"total":3}}"#);
@@ -466,7 +476,7 @@ fn cats_round_trip() {
     assert!(json.ends_with(r#""cat":"cat_miso","rules_hash":"cbf29ce484222325"}"#), "{json}");
     pinned(PartBody::RulesChanged { cat: c(), name: "miso".into(), file: None }, r#"{"kind":"rules_changed","cat":"cat_miso","name":"miso"}"#);
     pinned(PartBody::RulesChanged { cat: c(), name: "miso".into(), file: Some("CREW.md".into()) }, r#"{"kind":"rules_changed","cat":"cat_miso","name":"miso","file":"CREW.md"}"#);
-    assert_eq!(PROTOCOL_VERSION, 36);
+    assert_eq!(PROTOCOL_VERSION, 37);
     // A Cattain's own thread says so; any other thread writes nothing.
     let mut own = task();
     own.cattain = true;
@@ -630,7 +640,7 @@ fn a_cattain_made_by_asking_round_trips() {
     assert!(!old.cattains_by_hand, "agents may make Cattains unless the person said otherwise");
     let pool = neko_protocol::cats::NAME_POOL;
     assert!(pool.len() > neko_protocol::cats::MAX_ACTIVE && !pool.iter().any(|n| neko_protocol::cats::STARTERS.iter().any(|s| s.1 == *n)));
-    assert_eq!(PROTOCOL_VERSION, 36);
+    assert_eq!(PROTOCOL_VERSION, 37);
 }
 
 #[test]
@@ -650,7 +660,7 @@ fn a_crew_round_trips() {
         PartBody::CrewWake { thread: TaskId("task_2".into()), title: "Fix login".into(), status: "asked".into(), summary: "Which?".into(), files: vec![], question: Some("Which?".into()) },
         r#"{"kind":"crew_wake","thread":"task_2","title":"Fix login","status":"asked","summary":"Which?","question":"Which?"}"#,
     );
-    assert_eq!(PROTOCOL_VERSION, 36);
+    assert_eq!(PROTOCOL_VERSION, 37);
 }
 
 #[test]
@@ -675,7 +685,7 @@ fn timers_and_watches_round_trip() {
         r#"{"kind":"event_wake","event":"round","note":"Docs check","detail":"Check the links","from":"round_1"}"#,
     );
     pinned(PartBody::EventWake { event: EventKind::WatchEnded, note: String::new(), detail: String::new(), at_ms: None, from: String::new() }, r#"{"kind":"event_wake","event":"watch_ended"}"#);
-    assert_eq!(PROTOCOL_VERSION, 36);
+    assert_eq!(PROTOCOL_VERSION, 37);
 }
 
 #[test]
@@ -707,7 +717,7 @@ fn the_permission_gate_round_trips() {
     assert_eq!(away_mode(PermissionMode::Full, None, PermissionMode::Full), PermissionMode::Full, "Full access in Settings covers runs while the person is away");
     assert_eq!(away_mode(PermissionMode::Follow, Some(PermissionMode::Follow), PermissionMode::Follow), PermissionMode::Follow);
     assert_eq!(away_mode(PermissionMode::Follow, Some(PermissionMode::Full), PermissionMode::Follow), PermissionMode::Follow, "never wider than the thread's own");
-    assert_eq!(PROTOCOL_VERSION, 36);
+    assert_eq!(PROTOCOL_VERSION, 37);
 }
 
 #[test]
@@ -719,12 +729,12 @@ fn a_sends_fate_an_unread_steer_and_a_brief_round_trip() {
     pinned(QueuedKind::Unread, r#""unread""#);
     pinned(PartBody::Brief { from: TaskId("task_1".into()), thread: "Plan the release".into(), text: "Own the iOS release.".into() }, r#"{"kind":"brief","from":"task_1","thread":"Plan the release","text":"Own the iOS release."}"#);
     pinned(ClientMessage { id: 2, request: Request::StartBrief { task: TaskId("task_3".into()) } }, r#"{"id":2,"type":"start_brief","task":"task_3"}"#);
-    assert_eq!(PROTOCOL_VERSION, 36);
+    assert_eq!(PROTOCOL_VERSION, 37);
 }
 
 #[test]
 fn the_outbox_round_trips() {
-    assert_eq!(PROTOCOL_VERSION, 36);
+    assert_eq!(PROTOCOL_VERSION, 37);
     pinned(ClientMessage { id: 3, request: Request::AnswerDraft { permission: PermissionId("perm_1".into()), send: true, input: Some(serde_json::json!({"text": "Hi"})) } }, r#"{"id":3,"type":"answer_draft","permission":"perm_1","send":true,"input":{"text":"Hi"}}"#);
     pinned(ClientMessage { id: 4, request: Request::AnswerDraft { permission: PermissionId("perm_1".into()), send: false, input: None } }, r#"{"id":4,"type":"answer_draft","permission":"perm_1","send":false}"#);
     pinned(ClientMessage { id: 5, request: Request::ListLedger { limit: None } }, r#"{"id":5,"type":"list_ledger"}"#);

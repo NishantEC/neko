@@ -305,9 +305,11 @@ fn changes(s: &App, t: &Theme, root: &TaskId, o: Option<&Overview>) -> Option<El
         };
         actions = actions.child(Button::<App>::new(key, words).variant(ButtonVariant::Secondary).size(Size::Sm).icon(icon).disabled(!enabled).on_press(move |s: &mut App| s.press_undo(&root, &run, action, &offer)).build(t));
     }
+    actions = actions.children(crate::ship_view::commit_button(s, t, root, "overview-commit", ButtonVariant::Secondary));
     body.push(actions);
-    // The thread's own branch, when it is ahead of the one it began from.
+    // The thread's own branch, when it is ahead of the one it began from; once it is in, "Landed in main".
     body.extend(crate::land_view::land_row(s, t, root, "overview"));
+    body.extend(crate::ship_view::landed_in(s, t, root));
     Some(col().key("pane-changes").role("group").label("Changes").w_full().gap(t.space.at(2.5)).child(heading(t, "pane-changes-heading", "Changes", None)).children(body))
 }
 

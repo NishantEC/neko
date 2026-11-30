@@ -72,6 +72,8 @@ pub enum Confirm {
     MergeKittens { task: TaskId, part: neko_protocol::PartId, branches: Vec<String>, into: String },
     /// Land the thread's branch in its base (the Land row): the question names both branches.
     Land { task: TaskId, how: neko_protocol::LandHow, branch: String, base: String },
+    /// Take a landing back (the landing line's Undo or Revert): the question names the base.
+    UndoLand { task: TaskId, part: neko_protocol::PartId, kind: neko_protocol::land::LandUndoKind, branch: String, base: String, before: String },
     ClearUndo,
     /// Retire a cat (its id).
     RetireCat(String),
@@ -143,6 +145,8 @@ pub struct App {
     pub cattains: crate::cattain::Cattains,
     /// The panel that names a cat: a new one (None) or a rename (its id), and the name being typed.
     pub naming: Option<(Option<String>, TextEdit)>,
+    /// What committing and landing can do for each thread, and the commit sheet (docs/knowledge/commit.md).
+    pub ship: crate::ship::Ship,
     /// The workspaces: General first, then the person's order, then the removed ones (as the daemon last said).
     pub workspaces: Vec<Workspace>,
     /// The workspace New thread makes the next task in (General's id by default). Remembered for the next launch.
@@ -383,6 +387,14 @@ pub enum Asked {
     Revert,
     /// A press on a thread's merge card, or the Land row (the thread, to look at its overview again): a refusal is said in a panel.
     Landing { task: TaskId, merge: bool },
+    /// What a commit would hold (`get_commit`), for the run card's and the Overview's Commit….
+    CommitPlan(TaskId),
+    /// What the thread's landing lines can do now (`get_landed`).
+    Landed(TaskId),
+    /// The commit sheet's Commit: a refusal (a hook's words) is said in the sheet.
+    Commit(TaskId),
+    /// A landing line's Undo or Revert, after its question: a refusal is said in a panel.
+    UndoLand(TaskId),
     /// A review's file list, or one file's lines.
     Diff,
     /// A change to a cat: a refusal is said in a panel. `open`: the cat made opens its thread, on its Profile.
@@ -507,6 +519,7 @@ impl Default for App {
             new_thread: crate::new_thread::NewThread::default(),
             cattains: Default::default(),
             naming: None,
+            ship: Default::default(),
             workspaces: Vec::new(),
             workspace: GENERAL.to_owned(),
             picker_open: false,
@@ -1206,6 +1219,7 @@ impl App {
                 }
             }
             Some(Confirm::UndoCommits { task, run, .. }) => self.send_undo(task, run, false, false, true),
+            Some(Confirm::UndoLand { task, part, kind, .. }) => self.send_undo_land(task, part, kind),
             Some(Confirm::MergeKittens { task, part, .. }) => self.send_merge(task, part, neko_protocol::MergeAction::Merge),
             Some(Confirm::Land { task, how, .. }) => {
                 if let Some(id) = self.send(Request::Land { task: task.clone(), how, confirmed: true }) {
@@ -1753,9 +1767,17 @@ impl App {
                 // The pane's overview and the thread's changes end where the newest run left the folder: an undo or a new run moves it.
                 let had_changes = self.books.get(&run.task).and_then(|b| b.runs.iter().find(|r| r.id == run.id)).is_some_and(|r| r.undo.as_ref().is_some_and(neko_protocol::RunUndo::changed));
                 self.pane_run_changed(&run, had_changes);
+                if run.status != RunStatus::Running || run.undo.as_ref().is_some_and(neko_protocol::RunUndo::ready) {
+                    let root = self.root_of(&run.task);
+                    self.ship_changed(&root);
+                }
                 self.books.entry(run.task.clone()).or_default().run(run);
             }
             Change::PartChanged { part } => {
+                if matches!(part.body, PartBody::Landed { .. }) {
+                    let root = self.root_of(&part.task);
+                    self.ship_changed(&root);
+                }
                 self.send_saw_part(&part);
                 self.books.entry(part.task.clone()).or_default().part(part);
             }
@@ -1847,6 +1869,9 @@ impl App {
             return;
         }
         if self.cattain_reply(&asked, &reply) {
+            return;
+        }
+        if self.ship_reply(&asked, &reply) {
             return;
         }
         let Some(reply) = self.plugin_reply(&asked, reply) else { return };

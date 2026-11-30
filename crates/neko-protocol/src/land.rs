@@ -97,6 +97,81 @@ pub enum LandHow {
     Squash,
 }
 
+/// Where a landing stands: the base still holds it, or Neko took it back.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "state", rename_all = "snake_case")]
+pub enum LandedState {
+    Landed,
+    /// The base was moved back to where it was before the landing.
+    Undone,
+    /// A new commit on the base (`id`) took the landing back, because the base had moved on.
+    Reverted { id: String },
+}
+
+/// How Neko can take a landing back now.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum LandUndoKind {
+    /// The base has not moved since: it goes back to where it was (`reset --keep`, or `update-ref` when it is checked out nowhere).
+    Reset,
+    /// The base has new commits: one new commit takes the landing back (`revert`).
+    Revert,
+}
+
+/// What can be done with a landing line now (`get_landed`): the daemon looks at the base every time it is asked.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct LandedNow {
+    pub part: PartId,
+    /// How it can be taken back; None: it cannot now, and `why` says why.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub kind: Option<LandUndoKind>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub why: Option<String>,
+}
+
+/// The Overview's "Landed in main": the thread's branch is in its base, and nothing new is waiting to land.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct LandedIn {
+    pub base: String,
+    pub how: LandHow,
+    /// The commit on the base (full id).
+    pub id: String,
+}
+
+/// A full commit id as a person reads it.
+pub fn short(id: &str) -> &str {
+    &id[..id.len().min(7)]
+}
+
+/// The landing line: "Squashed into main as 3f2c1ab", "Merged into main as 3f2c1ab"; once taken back, what happened.
+pub fn landed_words(how: LandHow, base: &str, after: &str, state: &LandedState, before: &str) -> String {
+    let did = match how {
+        LandHow::Merge => format!("Merged into {base} as {}", short(after)),
+        LandHow::Squash => format!("Squashed into {base} as {}", short(after)),
+    };
+    match state {
+        LandedState::Landed => did,
+        LandedState::Undone => format!("{did} \u{b7} undone, {base} is back at {}", short(before)),
+        LandedState::Reverted { id } => format!("{did} \u{b7} reverted on {base} as {}", short(id)),
+    }
+}
+
+/// The question before Undo takes a landing back, naming the base.
+pub fn undo_land_question(kind: LandUndoKind, base: &str) -> String {
+    match kind {
+        LandUndoKind::Reset => format!("Move {base} back to before this landing?"),
+        LandUndoKind::Revert => format!("Revert this landing on {base}?"),
+    }
+}
+
+/// What the question's answer does, in words.
+pub fn undo_land_words(kind: LandUndoKind, base: &str, branch: &str, before: &str) -> String {
+    match kind {
+        LandUndoKind::Reset => format!("{base} goes back to {}, where it was before. Nothing has been added to {base} since. {branch} is kept.", short(before)),
+        LandUndoKind::Revert => format!("{base} has new commits since, so Neko does not move it back. It adds one new commit on {base} that undoes this landing. Nothing is rewritten. {branch} is kept."),
+    }
+}
+
 /// The question before a merge card's Merge: it names the branches.
 pub fn merge_question(branches: &[String], into: &str) -> String {
     format!("Merge {} into {into}?", branches.join(" and "))

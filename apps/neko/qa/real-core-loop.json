@@ -1,7 +1,7 @@
 {
   "name": "real-core-loop",
   "title": "The whole core loop on the real Claude Code: ask, steer, approve, review, undo, redo, commit, land",
-  "about": "Real model calls (the cheapest model). A small git project (calc.py and its tests). In Ask before risky steps: a real change is asked for, the person steers it while it works, approves its steps, reviews the diff, undoes and redoes the run, asks for a commit and squashes the thread's branch into main. Snapshots at every step are for a person to look at; the checks only hold what must be true.",
+  "about": "Real model calls (the cheapest model). A small git project (calc.py and its tests). In Ask before risky steps: a real change is asked for, the person steers it while it works, approves its steps, reviews the diff, undoes and redoes the run, presses Commit\u2026 (Neko writes the message and commits itself) and squashes the thread's branch into main, which the thread then says in a line of its own. Snapshots at every step are for a person to look at; the checks only hold what must be true.",
   "cli": [
     "real"
   ],
@@ -144,7 +144,7 @@
     {
       "do": "snap",
       "name": "06-done",
-      "expect": "The finished run; Overview says acme-calc · its own copy, with the branch below; no copy button is drawn until the pointer is on a message"
+      "expect": "The finished run; Overview says acme-calc \u00b7 its own copy, with the branch below; no copy button is drawn until the pointer is on a message"
     },
     {
       "do": "assert",
@@ -256,35 +256,49 @@
       "expect": "After Redo"
     },
     {
+      "do": "wait",
+      "until": {
+        "see": {
+          "key": "overview-commit"
+        }
+      },
+      "within": 20,
+      "expect": "Neko offers Commit\u2026 itself: no model call"
+    },
+    {
       "do": "click",
       "on": {
-        "key": "reply-input"
+        "key": "overview-commit"
       }
     },
     {
-      "do": "type",
-      "text": "Commit this change with the message: Add multiply"
+      "do": "wait",
+      "until": {
+        "see": {
+          "key": "commit-message"
+        }
+      },
+      "within": 10,
+      "expect": "The sheet opens with a suggested message"
     },
     {
-      "do": "key",
-      "key": "return"
+      "do": "snap",
+      "name": "11-commit-sheet",
+      "expect": "The commit sheet: the message Neko wrote from the title and the files, generated files left out"
     },
     {
-      "do": "allow-until",
+      "do": "click",
+      "on": {
+        "key": "commit-go"
+      }
+    },
+    {
+      "do": "wait",
       "until": {
         "all": [
           {
-            "count": {
-              "of": {
-                "key": "turn-*",
-                "role": "article"
-              },
-              "min": 2
-            }
-          },
-          {
             "gone": {
-              "key": "run-*-working"
+              "key": "commit-go"
             }
           },
           {
@@ -294,8 +308,7 @@
           }
         ]
       },
-      "within": 240,
-      "snap_first": true,
+      "within": 30,
       "expect": "The commit is made and the Land row shows"
     },
     {
@@ -316,8 +329,7 @@
           }
         ]
       },
-      "soft": true,
-      "expect": "After the commit run, the thread says what is committed (its own card line, and Overview: Committed on neko/…); generated files, if Python left any, are one quiet line and not counted"
+      "expect": "The commit is a card line of its own, and Overview says Committed on neko/\u2026"
     },
     {
       "do": "snap",
@@ -365,9 +377,29 @@
       "expect": "main has the work"
     },
     {
+      "do": "wait",
+      "until": {
+        "all": [
+          {
+            "see": {
+              "text": "Squashed into main as"
+            }
+          },
+          {
+            "see": {
+              "key": "overview-landed",
+              "name": "Landed in main"
+            }
+          }
+        ]
+      },
+      "within": 20,
+      "expect": "The thread says it landed: the line with Undo, and Landed in main in the Overview"
+    },
+    {
       "do": "snap",
       "name": "13-landed",
-      "expect": "After landing"
+      "expect": "After landing: Squashed into main as <id> with Undo"
     },
     {
       "do": "assert",

@@ -657,6 +657,18 @@ fn dialogs(s: &App, t: &Theme, layer: &mut Vec<El>) {
                 .open(true)
                 .build(t, layer);
         }
+        Some(Confirm::UndoLand { kind, branch, base, before, .. }) => {
+            let go = match kind {
+                neko_protocol::land::LandUndoKind::Reset => "Undo",
+                neko_protocol::land::LandUndoKind::Revert => "Revert",
+            };
+            AlertDialog::new("undo-land", neko_protocol::land::undo_land_question(*kind, base))
+                .description(neko_protocol::land::undo_land_words(*kind, base, branch, before))
+                .cancel("Cancel", |s: &mut App| s.confirm = None)
+                .action(go, |s: &mut App| s.confirmed())
+                .open(true)
+                .build(t, layer);
+        }
         Some(Confirm::ClearUndo) => {
             AlertDialog::new("clear-undo", "Clear the undo history?")
                 .description("Every checkpoint goes: no run can be reviewed, undone or redone after this. Your files and commits are not touched.")
@@ -671,6 +683,7 @@ fn dialogs(s: &App, t: &Theme, layer: &mut Vec<El>) {
     }
     crate::rounds_view::dialog(s, t, layer);
     crate::plugins_view::dialog(s, t, layer);
+    crate::ship_view::commit_sheet(s, t, layer);
     if let Some((id, edit)) = &s.naming {
         let renaming = id.as_ref().and_then(|i| s.cat(i)).map(|c| c.name.clone());
         let field = Input::new("cat-name-input", edit, |s: &mut App| &mut s.naming.as_mut().expect("naming").1).name("Name").placeholder("miso").on_submit(|s: &mut App| s.finish_naming()).build(t);

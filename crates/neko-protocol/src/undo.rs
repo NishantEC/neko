@@ -244,6 +244,10 @@ pub struct Overview {
     /// The Land row (version 29): the thread's own branch against the one it began from, when it is ahead.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub land: Option<crate::Land>,
+    /// The thread's branch is in its base (version 37): "Landed in main". Only when no Land row is showing, so only until the branch
+    /// gets new commits.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub landed: Option<crate::LandedIn>,
 }
 
 /// One file's lines: a unified diff's hunks, each line with its mark first (`@`, `+`, `-`, a space, or `\`).

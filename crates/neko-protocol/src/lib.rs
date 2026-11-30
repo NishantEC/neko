@@ -18,6 +18,7 @@ pub mod briefing;
 pub mod browser;
 pub mod cats;
 pub mod channel;
+pub mod commit;
 pub mod email;
 pub mod land;
 pub mod outbox;
@@ -37,7 +38,8 @@ pub use browser::{BrowserInfo, BrowserShot, BrowserState};
 pub use cats::{Cat, CattainFile};
 pub use channel::{ChannelInfo, ChannelState};
 pub use email::{EmailCheck, EmailInfo};
-pub use land::{Land, LandHow, MergeAction, MergeKitten, MergeState};
+pub use commit::CommitPlan;
+pub use land::{Land, LandHow, LandUndoKind, LandedIn, LandedNow, LandedState, MergeAction, MergeKitten, MergeState};
 pub use plugins::{Access, AccessMode, Approval, Check, FieldKind, FieldValue, Manifest, Plugin, PluginAsk, PluginKind, PluginState, SettingField};
 pub use rounds::{Round, RoundRun, RoundStatus, TaskRound};
 pub use schedule::Schedule;
@@ -115,7 +117,10 @@ pub use waits::{EventKind, Wait, WaitKind};
 /// 36 (Lane B2, Email, docs/knowledge/email.md; Lane A2 takes 37): `get_email`, `set_email_on`, `save_email`, `check_email`,
 /// `set_email_cats`, `remove_email` (reply `email`) and the push `email_changed`: Email as a bundled plugin that is off until the
 /// person turns it on, gives an address, two hosts and an app password (kept in the Keychain), and says which cats may use it.
-pub const PROTOCOL_VERSION: u32 = 36;
+/// 37 (core loop, deep slice 3): Neko commits itself (`get_commit` replies `commit_plan`; `commit` with the message and the exact files;
+/// the commit is a run of its own, runtime `neko`) and says what it landed (`PartBody::Landed`, `get_landed` replies `landings`,
+/// `undo_land` moves the base back or reverts; `Overview.landed`).
+pub const PROTOCOL_VERSION: u32 = 37;
 
 /// The WebSocket path, versioned with the contract.
 pub const WS_PATH: &str = "/v1/ws";
@@ -748,6 +753,9 @@ pub enum PartBody {
     /// Own-copy kittens committed (version 29): the card "Kitten 1 and 2 committed on 2 branches · Merge into this thread · Review".
     /// Neko merges them (`merge_kittens`); the model does not.
     KittenMerge { kittens: Vec<MergeKitten>, state: MergeState },
+    /// The thread's branch was landed in its base (version 37): the line "Squashed into main as 3f2c1ab" with Undo. `before` and `after`
+    /// are the base's tips (full ids) around the landing.
+    Landed { how: LandHow, branch: String, base: String, before: String, after: String, state: LandedState },
     /// The agent made a Cattain with Neko's `make_cattain` (version 22): the quiet note in the thread that asked, "Made a Cattain: yuzu
     /// · iOS work · Open". `cat` is its id; `name` and `purpose` are as it was made (the cat itself says how it is now).
     CattainMade {
@@ -1588,6 +1596,29 @@ pub enum Request {
         #[serde(default, skip_serializing_if = "std::ops::Not::not")]
         confirmed: bool,
     },
+    /// What committing would hold (version 37): the thread's uncommitted files (generated ones left out) and a suggested message
+    /// (answers `commit_plan`; `None` when there is nothing to commit).
+    GetCommit { task: TaskId },
+    /// Commit exactly `files` in the thread's folder with `message` (`git add` of those files, `git commit`; never `--no-verify`:
+    /// a hook that fails is shown with its own words). On a branch that is not Neko's own, `branch` must name it.
+    Commit {
+        task: TaskId,
+        message: String,
+        files: Vec<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        branch: Option<String>,
+    },
+    /// What the thread's landing lines can do now (answers `landings`).
+    GetLanded { task: TaskId },
+    /// Take a landing back: `kind` is what the person confirmed (the daemon refuses when the base is no longer as that needs), and
+    /// only with `confirmed`.
+    UndoLand {
+        task: TaskId,
+        part: PartId,
+        kind: LandUndoKind,
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        confirmed: bool,
+    },
     /// How much room undo takes (Settings ▸ Workspaces).
     UndoStorage,
     /// Remove every checkpoint: the hidden refs in repositories and Neko's shadow repositories. No run can be undone after.
@@ -1694,6 +1725,10 @@ pub enum Reply {
     Overview { overview: Overview },
     /// The Land row (`get_land`): None when the thread has no branch of its own, or nothing to land.
     Land { land: Option<Land> },
+    /// What a commit would hold (`get_commit`): None when there is nothing to commit.
+    CommitPlan { plan: Option<CommitPlan> },
+    /// What the thread's landing lines can do now (`get_landed`).
+    Landings { items: Vec<LandedNow> },
     /// Undo or redo did nothing: these files changed since (paths in the task's folder). Asking again with `anyway` goes ahead.
     ChangedSince { files: Vec<String> },
     UndoStorage { storage: UndoStorage },
@@ -1871,7 +1906,7 @@ impl PartBody {
             PartBody::Subagent { title, .. } => title,
             PartBody::ToSubagent { text, .. } | PartBody::Brief { text, .. } => text,
             PartBody::CattainMade { name, .. } => name,
-            PartBody::Permission { .. } | PartBody::RulesChanged { .. } | PartBody::KittenMerge { .. } => "",
+            PartBody::Permission { .. } | PartBody::RulesChanged { .. } | PartBody::KittenMerge { .. } | PartBody::Landed { .. } => "",
         }
     }
 }

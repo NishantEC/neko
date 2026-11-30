@@ -226,7 +226,7 @@ fn overview(th: &Task) -> neko_protocol::Overview {
     let files = vec![diff_file("docs/setup.md", neko_protocol::FileStatus::Modified, 1, 1), diff_file("docs/faq.md", neko_protocol::FileStatus::Modified, 1, 1), diff_file("src/auth.rs", neko_protocol::FileStatus::Modified, 12, 6)];
     let (added, removed) = (files.iter().map(|f| f.added).sum(), files.iter().map(|f| f.removed).sum());
     let changes = neko_protocol::DiffSummary { task: th.id.clone(), run: None, source: neko_protocol::DiffSource::Thread, root: FOLDER.into(), files, added, removed };
-    neko_protocol::Overview { task: th.id.clone(), folder: Some(FOLDER.into()), branch: Some("neko/4f2a".into()), changes: Some(changes), uncommitted: None, uncommitted_files: vec![], committed: None, land: None }
+    neko_protocol::Overview { task: th.id.clone(), folder: Some(FOLDER.into()), branch: Some("neko/4f2a".into()), changes: Some(changes), uncommitted: None, uncommitted_files: vec![], committed: None, land: None, landed: None }
 }
 
 fn open_pane(s: &mut App, th: &Task, tab: crate::pane::Tab) {
@@ -743,4 +743,168 @@ pub fn land_confirm(s: &mut App) {
     land_staged(s, crate::pane::Tab::Overview, land(3, Vec::new(), None));
     let th = s.open.clone().expect("the thread");
     s.confirm = Some(crate::state::Confirm::Land { task: th, how: neko_protocol::LandHow::Squash, branch: "neko/4f2a".into(), base: "main".into() });
+}
+
+// ---- Commit and landing (core loop, deep slice 3) ---------------------------------------------------------------------------------
+
+use neko_protocol::land::{LandUndoKind, LandedState};
+use neko_protocol::{Changes, CommitPlan, DiffFile, FileStatus, LandHow, LandedNow, RunUndo, UndoState};
+
+fn loose_files() -> Vec<DiffFile> {
+    vec![diff_file("src/auth.rs", FileStatus::Modified, 12, 6), diff_file("docs/setup.md", FileStatus::Modified, 1, 1)]
+}
+
+fn applied(files: u32, committed: bool) -> Option<RunUndo> {
+    let head = committed.then(|| neko_protocol::undo::CommitLine { id: "a1cfcc7".into(), subject: "Fix login".into() });
+    Some(RunUndo { state: UndoState::Applied, why: None, changes: Some(Changes { files, added: 13, removed: 7, generated: 0 }), committed, commits: u32::from(committed), head })
+}
+
+/// A thread that ended with two files not committed: the card and the Overview offer Commit….
+fn commit_staged(s: &mut App) -> Task {
+    let th = thread(TaskStatus::Done);
+    stage(s, th.clone(), Vec::new());
+    let mut sc = Script::new(&th, "run_1", start(s));
+    sc.say("Fixed the order in the sign-in handler and the stale link in the setup guide. Nothing is committed yet.", true);
+    let mut r = run("run_1", &th, RunStatus::Done, start(s), 90);
+    r.branch = Some("neko/4f2a".into());
+    r.undo = applied(2, false);
+    open_thread(s, &th, vec![r], vec![sc]);
+    let mut o = overview(&th);
+    if let Some(c) = &mut o.changes {
+        c.files = loose_files();
+        c.added = 13;
+        c.removed = 7;
+    }
+    o.uncommitted = Some(Changes { files: 2, added: 13, removed: 7, generated: 2 });
+    o.uncommitted_files = loose_files();
+    s.pane.choice = Some(true);
+    s.pane.sheet = true;
+    s.pane.overview.insert(th.id.clone(), o);
+    s.pane.tab.insert(th.id.clone(), crate::pane::Tab::Overview);
+    let plan = CommitPlan { task: th.id.clone(), branch: "neko/4f2a".into(), own: true, message: "Fix login".into(), files: loose_files(), generated: 2, why: None };
+    s.ship.plans.insert(th.id.clone(), Some(plan));
+    th
+}
+
+pub fn commit_offer(s: &mut App) {
+    commit_staged(s);
+}
+
+pub fn commit_sheet(s: &mut App) {
+    let th = commit_staged(s);
+    s.press_commit(&th.id);
+}
+
+pub fn commit_sheet_hook(s: &mut App) {
+    let th = commit_staged(s);
+    s.press_commit(&th.id);
+    if let Some(sheet) = &mut s.ship.sheet {
+        sheet.error = Some("git did not commit. It said:\n\nlint: src/auth.rs has no docstring\n\nNothing was committed. The files are still waiting.".into());
+    }
+}
+
+pub fn commit_sheet_own_branch(s: &mut App) {
+    let th = commit_staged(s);
+    if let Some(Some(plan)) = s.ship.plans.get_mut(&th.id) {
+        plan.own = false;
+        plan.branch = "main".into();
+    }
+    s.press_commit(&th.id);
+}
+
+/// After Commit: the commit is a card line of its own, in order, and the first card's Undo waits for it.
+pub fn commit_done(s: &mut App) {
+    let th = thread(TaskStatus::Done);
+    stage(s, th.clone(), Vec::new());
+    let mut sc = Script::new(&th, "run_1", start(s));
+    sc.say("Fixed the order in the sign-in handler and the stale link in the setup guide. Nothing is committed yet.", true);
+    let mut first = run("run_1", &th, RunStatus::Done, start(s), 90);
+    first.branch = Some("neko/4f2a".into());
+    first.undo = applied(2, false);
+    let mut second = run("run_2", &th, RunStatus::Done, start(s) + 5 * 60_000, 1);
+    second.runtime = "neko".into();
+    second.model = None;
+    second.branch = Some("neko/4f2a".into());
+    second.undo = Some(RunUndo { state: UndoState::Applied, why: None, changes: Some(Changes::default()), committed: true, commits: 1, head: Some(neko_protocol::undo::CommitLine { id: "a1cfcc7".into(), subject: "Fix login".into() }) });
+    open_thread(s, &th, vec![first, second], vec![sc]);
+    let mut o = overview(&th);
+    o.uncommitted = Some(Changes::default());
+    o.committed = Some(neko_protocol::undo::Committed { branch: "neko/4f2a".into(), changes: Changes { files: 2, added: 13, removed: 7, generated: 0 } });
+    o.land = Some(Land { task: th.id.clone(), ..land(1, Vec::new(), None) });
+    s.pane.choice = Some(true);
+    s.pane.sheet = true;
+    s.pane.overview.insert(th.id.clone(), o);
+    s.pane.tab.insert(th.id.clone(), crate::pane::Tab::Overview);
+    s.ship.plans.insert(th.id.clone(), None);
+}
+
+fn landed_staged(s: &mut App, state: LandedState, kind: Option<LandUndoKind>, how: LandHow) -> Task {
+    let th = thread(TaskStatus::Done);
+    stage(s, th.clone(), Vec::new());
+    let mut sc = Script::new(&th, "run_1", start(s));
+    sc.say("Fixed the order in the sign-in handler and the stale link in the setup guide. Both commits are on the branch.", true);
+    let mut r = run("run_1", &th, RunStatus::Done, start(s), 90);
+    r.branch = Some("neko/4f2a".into());
+    r.undo = applied(2, true);
+    open_thread(s, &th, vec![r], vec![sc]);
+    let at = start(s) + 30 * 60_000;
+    let part = neko_protocol::Part {
+        id: neko_protocol::PartId("part_landed".into()),
+        task: th.id.clone(),
+        run: None,
+        seq: 90,
+        at_ms: at,
+        ended_ms: Some(at),
+        body: PartBody::Landed { how, branch: "neko/4f2a".into(), base: "main".into(), before: "9d0e4aa5b6c7d8e9f0a1b2c3d4e5f60718293a4b".into(), after: "3f2c1ab0c9d8e7f6a5b4c3d2e1f00918273645ab".into(), state: state.clone() },
+    };
+    let book = s.books.get_mut(&th.id).expect("its book");
+    book.parts.push(part);
+    let mut o = overview(&th);
+    o.changes = None;
+    match state {
+        LandedState::Landed => o.landed = Some(neko_protocol::LandedIn { base: "main".into(), how, id: "3f2c1ab0c9d8e7f6a5b4c3d2e1f00918273645ab".into() }),
+        _ => o.land = Some(Land { task: th.id.clone(), ..land(2, Vec::new(), None) }),
+    }
+    s.pane.choice = Some(true);
+    s.pane.sheet = true;
+    s.pane.overview.insert(th.id.clone(), o);
+    s.pane.tab.insert(th.id.clone(), crate::pane::Tab::Overview);
+    s.ship.plans.insert(th.id.clone(), None);
+    s.ship.landed.insert(th.id.clone(), vec![LandedNow { part: neko_protocol::PartId("part_landed".into()), kind, why: None }]);
+    th
+}
+
+pub fn landed(s: &mut App) {
+    landed_staged(s, LandedState::Landed, Some(LandUndoKind::Reset), LandHow::Squash);
+}
+
+pub fn landed_merged(s: &mut App) {
+    landed_staged(s, LandedState::Landed, Some(LandUndoKind::Reset), LandHow::Merge);
+}
+
+pub fn landed_moved(s: &mut App) {
+    landed_staged(s, LandedState::Landed, Some(LandUndoKind::Revert), LandHow::Squash);
+}
+
+pub fn landed_blocked(s: &mut App) {
+    let th = landed_staged(s, LandedState::Landed, None, LandHow::Squash);
+    s.ship.landed.insert(th.id.clone(), vec![LandedNow { part: neko_protocol::PartId("part_landed".into()), kind: None, why: Some("main has changes that are not committed in your checkout. Commit or put them away first.".into()) }]);
+}
+
+pub fn landed_undone(s: &mut App) {
+    landed_staged(s, LandedState::Undone, None, LandHow::Squash);
+}
+
+pub fn landed_reverted(s: &mut App) {
+    landed_staged(s, LandedState::Reverted { id: "77aa1bc0c9d8e7f6a5b4c3d2e1f00918273645ab".into() }, None, LandHow::Squash);
+}
+
+pub fn landed_confirm(s: &mut App) {
+    let th = landed_staged(s, LandedState::Landed, Some(LandUndoKind::Reset), LandHow::Squash);
+    s.press_undo_land(&th.id, &neko_protocol::PartId("part_landed".into()), LandUndoKind::Reset);
+}
+
+pub fn landed_revert_confirm(s: &mut App) {
+    let th = landed_staged(s, LandedState::Landed, Some(LandUndoKind::Revert), LandHow::Squash);
+    s.press_undo_land(&th.id, &neko_protocol::PartId("part_landed".into()), LandUndoKind::Revert);
 }

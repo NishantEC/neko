@@ -276,6 +276,19 @@ pub const SCENES: &[Scene] = &[
     ("land-changes", |s| { subagents::land_changes(s); finish(s) }),
     ("land-conflicts", |s| { subagents::land_conflicts(s); finish(s) }),
     ("land-confirm", |s| { subagents::land_confirm(s); finish(s) }),
+    ("commit-offer", |s| { subagents::commit_offer(s); finish(s) }),
+    ("commit-sheet", |s| { subagents::commit_sheet(s); finish(s) }),
+    ("commit-sheet-hook", |s| { subagents::commit_sheet_hook(s); finish(s) }),
+    ("commit-sheet-own-branch", |s| { subagents::commit_sheet_own_branch(s); finish(s) }),
+    ("commit-done", |s| { subagents::commit_done(s); finish(s) }),
+    ("landed", |s| { subagents::landed(s); finish(s) }),
+    ("landed-merged", |s| { subagents::landed_merged(s); finish(s) }),
+    ("landed-moved", |s| { subagents::landed_moved(s); finish(s) }),
+    ("landed-blocked", |s| { subagents::landed_blocked(s); finish(s) }),
+    ("landed-undone", |s| { subagents::landed_undone(s); finish(s) }),
+    ("landed-reverted", |s| { subagents::landed_reverted(s); finish(s) }),
+    ("landed-confirm", |s| { subagents::landed_confirm(s); finish(s) }),
+    ("landed-revert-confirm", |s| { subagents::landed_revert_confirm(s); finish(s) }),
     ("task-undo-commits-confirm", |s| { task_undo_commits_confirm(s); finish(s) }),
     ("task-revert", |s| { task_revert(s); finish(s) }),
     ("task-revert-confirm", |s| { task_revert_confirm(s); finish(s) }),
@@ -1009,7 +1022,7 @@ fn receipt_files(s: &mut App, _run: &str, n: usize) {
     if let Some(t) = s.tasks.iter_mut().find(|t| t.id == task) {
         t.folder = Some("/Users/example/acme-calc".into());
     }
-    s.pane.overview.insert(task.clone(), neko_protocol::Overview { task, folder: Some("/Users/example/Library/Application Support/neko/worktrees/x7k2m9qa".into()), branch: Some("neko/x7k2m9qa".into()), changes: Some(changes), uncommitted: None, uncommitted_files: vec![], committed: None, land: None });
+    s.pane.overview.insert(task.clone(), neko_protocol::Overview { task, folder: Some("/Users/example/Library/Application Support/neko/worktrees/x7k2m9qa".into()), branch: Some("neko/x7k2m9qa".into()), changes: Some(changes), uncommitted: None, uncommitted_files: vec![], committed: None, land: None, landed: None });
 }
 
 fn task_open(s: &mut App) {
@@ -1673,7 +1686,7 @@ fn pane_overview_working(s: &mut App) {
         if let Some(t) = s.tasks.iter_mut().find(|t| t.id == id) {
             t.folder = Some("/tmp/neko-work/acme-calc".into());
         }
-        s.pane.overview.insert(id.clone(), neko_protocol::Overview { task: id, folder: Some("/private/tmp/neko-work/acme-calc".into()), branch: None, changes: None, uncommitted: None, uncommitted_files: vec![], committed: None, land: None });
+        s.pane.overview.insert(id.clone(), neko_protocol::Overview { task: id, folder: Some("/private/tmp/neko-work/acme-calc".into()), branch: None, changes: None, uncommitted: None, uncommitted_files: vec![], committed: None, land: None, landed: None });
     }
 }
 

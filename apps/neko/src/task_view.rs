@@ -278,6 +278,12 @@ fn from_round(s: &App, t: &Theme, task: &Task) -> Option<El> {
     Some(line)
 }
 
+/// "Commit…" on the card of the newest run, when the thread has changes that are not committed (docs/knowledge/commit.md): one place
+/// on the conversation, beside the newest card's Undo, so no older card offers it.
+fn commit_here(s: &App, t: &Theme, book: &Book, r: &Run) -> Option<El> {
+    (book.runs.last().is_some_and(|last| last.id == r.id)).then(|| crate::ship_view::commit_button(s, t, &r.task, &format!("run-{}-commit", r.id.0), rune_ui_style::ButtonVariant::Ghost)).flatten()
+}
+
 /// What a run itself changed: between its checkpoints when it has them, else what its branch changed (from before undo).
 fn own_changes(r: &Run) -> Option<neko_protocol::Changes> {
     // A run that only committed has a line of its own: the commit it made.
@@ -404,7 +410,7 @@ fn part_el(s: &App, t: &Theme, book: &Book, r: &Run, w: &Who, p: &Part, streamin
         PartBody::Notice { .. } => notice(t, p),
         PartBody::ToSubagent { .. } => crate::subagents_view::to_kitten_note(s, t, p, &w.subject()),
         PartBody::CattainMade { .. } => crate::cattain_view::made_note(s, t, p),
-        PartBody::Person { .. } | PartBody::RulesChanged { .. } | PartBody::Subagent { .. } | PartBody::Wake { .. } | PartBody::CrewWake { .. } | PartBody::EventWake { .. } | PartBody::Brief { .. } | PartBody::KittenMerge { .. } => None,
+        PartBody::Person { .. } | PartBody::RulesChanged { .. } | PartBody::Subagent { .. } | PartBody::Wake { .. } | PartBody::CrewWake { .. } | PartBody::EventWake { .. } | PartBody::Brief { .. } | PartBody::KittenMerge { .. } | PartBody::Landed { .. } => None,
     }
 }
 
@@ -624,7 +630,7 @@ fn run_block(s: &App, t: &Theme, book: &Book, r: &Run, parts: &[&Part], task: &T
     }
     // A Cattain's own runs change only its own files, which keep their own previous version (Files): no change line, no Review.
     if !task.cattain
-        && let Some(line) = turn::change_line(t, r, &offer, own_changes(r), task.subagent.is_some())
+        && let Some(line) = turn::change_line(t, r, &offer, own_changes(r), task.subagent.is_some(), commit_here(s, t, book, r))
         && let Some(c) = chunks.last_mut()
     {
         c.push(line);
@@ -750,7 +756,7 @@ fn items_of(s: &App, t: &Theme, task: &Task, book: &Book) -> Vec<El> {
                 None => turn::person(s, t, &format!("part-{}", p.seq), &format!("part-{}-words", p.seq), p.body.text()),
             }),
             Block::Loose(p) => items.extend(
-                notice(t, p).or_else(|| crate::cattain_view::brief(s, t, book, p)).or_else(|| rules_changed(t, p)).or_else(|| crate::subagents_view::wake_note(s, t, p)).or_else(|| crate::crew_view::wake_note(s, t, p)).or_else(|| crate::waits::wake_note(s, t, p)).or_else(|| crate::waits::round_message(s, t, p)).or_else(|| crate::land_view::merge_card(s, t, p)).or_else(|| crate::subagents_view::card_stack(s, t, &[p])),
+                notice(t, p).or_else(|| crate::cattain_view::brief(s, t, book, p)).or_else(|| rules_changed(t, p)).or_else(|| crate::subagents_view::wake_note(s, t, p)).or_else(|| crate::crew_view::wake_note(s, t, p)).or_else(|| crate::waits::wake_note(s, t, p)).or_else(|| crate::waits::round_message(s, t, p)).or_else(|| crate::land_view::merge_card(s, t, p)).or_else(|| crate::ship_view::landed_line(s, t, p)).or_else(|| crate::subagents_view::card_stack(s, t, &[p])),
             ),
             Block::Run(r, parts) => items.extend(run_block(s, t, book, r, &parts, task, offers.remove(&r.id).unwrap_or_default())),
         }

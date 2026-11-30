@@ -1,0 +1,254 @@
+{
+  "name": "commit-sheet",
+  "title": "Neko commits itself: Commit\u2026, a suggested message, exactly the files listed",
+  "about": "A run edits README.md and adds calc.py, uncommitted, on the thread's own branch. The run card and the Overview offer Commit\u2026 (no model asked). The sheet has a message written from the thread's title and the two files that go in. The person edits the message and presses Commit: the thread's branch gets one commit with that message and exactly those two files, and the card says Committed with Review and Undo. The Overview's Undo asks first and moves the branch back.",
+  "cli": [
+    "fake"
+  ],
+  "size": [
+    1280,
+    800
+  ],
+  "setup": {
+    "files": {
+      "acme-calc": {
+        "git": true,
+        "files": {
+          "README.md": "# Acme\nA small project.\n"
+        }
+      }
+    },
+    "daemon_env": {
+      "NEKO_FAKE_RECORD": "$work/fake-record.jsonl"
+    }
+  },
+  "steps": [
+    {
+      "do": "choose-folder",
+      "path": "$files/acme-calc"
+    },
+    {
+      "do": "click",
+      "on": {
+        "key": "composer-input"
+      }
+    },
+    {
+      "do": "type",
+      "text": "Add multiply [fake:small]"
+    },
+    {
+      "do": "key",
+      "key": "return"
+    },
+    {
+      "do": "wait",
+      "until": {
+        "all": [
+          {
+            "see": {
+              "name": "Worked for"
+            }
+          },
+          {
+            "see": {
+              "key": "overview-commit"
+            }
+          }
+        ]
+      },
+      "within": 30,
+      "expect": "The run ends and offers Commit\u2026 in the Overview"
+    },
+    {
+      "do": "assert",
+      "that": {
+        "see": {
+          "key": "run-*-commit"
+        }
+      },
+      "expect": "The newest card offers it too"
+    },
+    {
+      "do": "snap",
+      "name": "offer",
+      "expect": "Commit\u2026 beside Review and Undo"
+    },
+    {
+      "do": "click",
+      "on": {
+        "key": "overview-commit"
+      }
+    },
+    {
+      "do": "wait",
+      "until": {
+        "see": {
+          "key": "commit-message"
+        }
+      },
+      "within": 10,
+      "expect": "The commit sheet opens"
+    },
+    {
+      "do": "assert",
+      "that": {
+        "all": [
+          {
+            "see": {
+              "text": "2 files go in"
+            }
+          },
+          {
+            "see": {
+              "text": "calc.py"
+            }
+          },
+          {
+            "see": {
+              "text": "README.md"
+            }
+          },
+          {
+            "see": {
+              "key": "commit-go"
+            }
+          }
+        ]
+      },
+      "expect": "The sheet lists the two files that go in"
+    },
+    {
+      "do": "snap",
+      "name": "sheet",
+      "expect": "The sheet: the suggested message and the files"
+    },
+    {
+      "do": "click",
+      "on": {
+        "key": "commit-message"
+      }
+    },
+    {
+      "do": "key",
+      "key": "cmd+a"
+    },
+    {
+      "do": "type",
+      "text": "Add multiply and tidy the README"
+    },
+    {
+      "do": "click",
+      "on": {
+        "key": "commit-go"
+      }
+    },
+    {
+      "do": "wait",
+      "until": {
+        "all": [
+          {
+            "gone": {
+              "key": "commit-go"
+            }
+          },
+          {
+            "see": {
+              "text": "Committed"
+            }
+          }
+        ]
+      },
+      "within": 30,
+      "expect": "The sheet closes and the thread says Committed"
+    },
+    {
+      "do": "wait",
+      "until": {
+        "gone": {
+          "key": "overview-commit"
+        }
+      },
+      "within": 15,
+      "expect": "Nothing is left to commit: Commit\u2026 goes"
+    },
+    {
+      "do": "assert",
+      "that": {
+        "all": [
+          {
+            "sh": {
+              "run": "git -C files/acme-calc log -1 --format=%s $(git -C files/acme-calc for-each-ref --format='%(refname)' refs/heads/neko/)",
+              "is": "Add multiply and tidy the README"
+            }
+          },
+          {
+            "sh": {
+              "run": "git -C files/acme-calc show --name-only --format= $(git -C files/acme-calc for-each-ref --format='%(refname)' refs/heads/neko/) | sort | tr '\\n' ' '",
+              "is": "README.md calc.py"
+            }
+          },
+          {
+            "sh": {
+              "run": "git -C files/acme-calc rev-list --count main..$(git -C files/acme-calc for-each-ref --format='%(refname)' refs/heads/neko/)",
+              "is": "1"
+            }
+          }
+        ]
+      },
+      "expect": "One commit with the edited message and exactly the two files"
+    },
+    {
+      "do": "snap",
+      "name": "committed",
+      "expect": "The commit is a line of its own"
+    },
+    {
+      "do": "click",
+      "on": {
+        "key": "overview-undo"
+      }
+    },
+    {
+      "do": "wait",
+      "until": {
+        "see": {
+          "text": "Undo this run's 1 commit?"
+        }
+      },
+      "within": 10,
+      "expect": "Undo asks first"
+    },
+    {
+      "do": "click",
+      "on": {
+        "role": "button",
+        "label_is": "Undo",
+        "in": {
+          "key": "undo-commits-dialog"
+        }
+      }
+    },
+    {
+      "do": "wait",
+      "until": {
+        "sh": {
+          "run": "git -C files/acme-calc rev-list --count main..$(git -C files/acme-calc for-each-ref --format='%(refname)' refs/heads/neko/)",
+          "is": "0"
+        }
+      },
+      "within": 30,
+      "expect": "The branch is back where it was"
+    },
+    {
+      "do": "wait",
+      "until": {
+        "see": {
+          "key": "overview-commit"
+        }
+      },
+      "within": 15,
+      "expect": "The files wait to be committed again"
+    }
+  ]
+}

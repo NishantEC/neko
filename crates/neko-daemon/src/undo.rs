@@ -21,7 +21,7 @@ fn keep_ms() -> i64 {
     neko_core::dev::number("NEKO_UNDO_KEEP_MS", KEEP_MS)
 }
 
-fn refname(task: &TaskId, run: &RunId, kind: &str) -> String {
+pub(crate) fn refname(task: &TaskId, run: &RunId, kind: &str) -> String {
     format!("{}/{}/{}/{kind}", checkpoint::REF_ROOT, task.0, run.0)
 }
 
@@ -30,22 +30,48 @@ fn task_prefix(task: &TaskId) -> String {
 }
 
 /// Stores where a run's undo stands and tells every screen. Called with the core locked.
-fn set(shared: &Shared, core: &mut Core, run: &RunId, u: RunUndo) {
+pub(crate) fn set(shared: &Shared, core: &mut Core, run: &RunId, u: RunUndo) {
     let now = core.now();
     if let Ok((run, revision)) = core.store.set_run_undo(run, &u, now) {
         shared.broadcast(&ServerMessage::Event { revision, change: Change::RunChanged { run } });
     }
 }
 
-fn unavailable(why: &Refusal) -> RunUndo {
+pub(crate) fn unavailable(why: &Refusal) -> RunUndo {
     RunUndo { state: UndoState::Unavailable, why: Some(why.to_string()), changes: None, committed: false, commits: 0, head: None }
+}
+
+/// A snapshot that is kept under its ref and not yet written as a row (the run it belongs to may not exist yet).
+pub struct Taken {
+    snap: checkpoint::Snapshot,
+    refname: String,
+    kind: String,
+}
+
+impl Taken {
+    pub fn refname(&self) -> String {
+        self.refname.clone()
+    }
+}
+
+/// Takes a snapshot and keeps it under its ref.
+pub fn snapshot(shared: &Shared, f: &Folder, run: &RunId, kind: &str, refname: String) -> Result<Taken, Refusal> {
+    let tmp = checkpoint::tmp_dir(&shared.runs.data_dir);
+    let snap = checkpoint::take(f, &tmp, &format!("Neko checkpoint: {kind} of {}", run.0), &shared.runs.undo_limits)?;
+    checkpoint::keep(f, &refname, &snap.commit)?;
+    Ok(Taken { snap, refname, kind: kind.to_owned() })
 }
 
 /// Takes a snapshot and keeps it as the run's checkpoint of `kind`: its ref, then its row.
 fn save(shared: &Shared, f: &Folder, task: &TaskId, run: &RunId, kind: &str, refname: String) -> Result<Checkpoint, Refusal> {
-    let tmp = checkpoint::tmp_dir(&shared.runs.data_dir);
-    let snap = checkpoint::take(f, &tmp, &format!("Neko checkpoint: {kind} of {}", run.0), &shared.runs.undo_limits)?;
-    checkpoint::keep(f, &refname, &snap.commit)?;
+    let taken = snapshot(shared, f, run, kind, refname)?;
+    record(shared, f, task, run, taken)
+}
+
+/// Writes a kept snapshot as the run's checkpoint row.
+pub fn record(shared: &Shared, f: &Folder, task: &TaskId, run: &RunId, taken: Taken) -> Result<Checkpoint, Refusal> {
+    let Taken { snap, refname, kind } = taken;
+    let kind = kind.as_str();
     // A folder the person chose that is itself a git repository is checkpointed in a shadow repository, which has no commits of its
     // own: the folder's real HEAD is what says whether a run committed.
     let head = if f.kind == Kind::Shadow && !f.work.starts_with(&shared.runs.data_dir) {
@@ -289,6 +315,15 @@ fn uncommitted_ends(shared: &Shared, task: &TaskId) -> Result<(String, String, F
     }
 }
 
+/// What is uncommitted in the thread's folder now, in review order, with the folder (the person's own checkout for a thread that works
+/// there, else the thread's worktree). Commit and the Overview read it.
+pub fn uncommitted(shared: &Shared, task: &TaskId) -> Result<(Folder, Vec<neko_protocol::DiffFile>), Reply> {
+    let (a, b, f, _) = uncommitted_ends(shared, task)?;
+    let mut files = checkpoint::files(&f, &a, &b).map_err(|e| refused(format!("Neko could not read the changes: {e}.")))?;
+    undo::sort_for_review(&mut files);
+    Ok((f, files))
+}
+
 /// The two trees a diff is between, for any source.
 fn trees(shared: &Shared, task: &TaskId, run: Option<&RunId>, source: DiffSource) -> Result<(String, String, Folder, String), Reply> {
     match (source, run) {
@@ -366,7 +401,8 @@ pub fn overview(shared: &Arc<Shared>, task: &TaskId) -> Reply {
     let uncommitted = uncommitted_ends(shared, task).is_ok().then(|| checkpoint::count(&uncommitted_files));
     let land = crate::land::get_row(shared, task);
     let committed = land.as_ref().and_then(|_| crate::land::committed(shared, task));
-    Reply::Overview { overview: Overview { task: task.clone(), folder, branch, changes, uncommitted, uncommitted_files, committed, land } }
+    let landed = if land.is_none() { crate::land::landed_in(shared, task) } else { None };
+    Reply::Overview { overview: Overview { task: task.clone(), folder, branch, changes, uncommitted, uncommitted_files, committed, land, landed } }
 }
 
 /// Undo (or redo, `redo`) a run: only the one [`undo::offers`] offers. Never while the task works, one at a time per task. A run

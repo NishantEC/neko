@@ -125,6 +125,7 @@ fn kind_of(b: &PartBody) -> &'static str {
         PartBody::EventWake { .. } => "event_wake",
         PartBody::Brief { .. } => "brief",
         PartBody::KittenMerge { .. } => "kitten_merge",
+        PartBody::Landed { .. } => "landed",
     }
 }
 
