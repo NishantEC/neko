@@ -235,7 +235,7 @@ impl Store {
                 continue;
             }
             let runs = self.runs_of(&id)?;
-            let Some((i, run)) = runs.iter().enumerate().rev().find(|(_, r)| r.ended_ms.is_some_and(|e| e >= from && e < to) && ended(r.status).is_some()) else { continue };
+            let Some((i, run)) = runs.iter().enumerate().rev().find(|(_, r)| r.ended_ms.is_some_and(|e| e >= from && e < to) && ended(r.status).is_some() && r.runtime != "neko") else { continue };
             let Some(end) = ended(run.status) else { continue };
             let answer = self.final_answer(&run.id.0)?.map(|a| first_sentence(&a)).filter(|a| !a.is_empty());
             // A run that did not finish and said nothing gives its reason instead.

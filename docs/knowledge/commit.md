@@ -24,6 +24,12 @@ Merge into main and Squash write a part, `PartBody::Landed { how, branch, base, 
 
 The Overview shows "Landed in main · Squashed as 3f2c1ab" (`Overview.landed`) while no Land row is showing. The Land row (`workspaces.md`) reappears only when the branch has commits main lacks: new work after a landing, or after the landing was undone.
 
+## After landing: one newest action
+
+- Neko's own commit is not Claude's work: its run has no "Worked for" and no step count, only its line (and the Briefing does not count it as a finished run).
+- A standing landing is newer than the runs it took into the base, so those runs' Undo and Revert wait with "Undo the landing first." (`neko_protocol::undo::offers_after`, the daemon refuses the same way). The Overview's Undo is then the landing's, with the same words ("Undo", or "Revert on main") and the same question, key `overview-undo-land`.
+- The Overview heads its Changes block with "Landed in main · Squashed as 3f2c1ab", then "Committed on neko/…" with what the landing took in (`land::committed_landed`) and "Not committed", never the loose figures of an uncommitted change.
+
 ## Tests
 
 `crates/neko-protocol/src/commit.rs` (the message rule on twelve titles and the file fallbacks), `crates/neko-daemon/tests/commit.rs` (the plan, exactly the chosen files with the person's identity, generated files out, a failing hook shown, a branch that is not Neko's own, Undo agreeing with the run before), `crates/neko-daemon/tests/land.rs` (land then undo when main is unchanged, in a checkout and by plumbing; revert when main moved; refused with uncommitted changes), `apps/neko/tests/ship.rs` (the lines and agreeing Undo buttons), scenarios `commit-sheet`, `land-shown`, `land-undo`, and the real-CLI `real-core-loop` (presses Commit…, keeps Land, expects the landed line).

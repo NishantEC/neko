@@ -400,8 +400,8 @@ pub fn overview(shared: &Arc<Shared>, task: &TaskId) -> Reply {
     undo::sort_for_review(&mut uncommitted_files);
     let uncommitted = uncommitted_ends(shared, task).is_ok().then(|| checkpoint::count(&uncommitted_files));
     let land = crate::land::get_row(shared, task);
-    let committed = land.as_ref().and_then(|_| crate::land::committed(shared, task));
     let landed = if land.is_none() { crate::land::landed_in(shared, task) } else { None };
+    let committed = land.as_ref().and_then(|_| crate::land::committed(shared, task)).or_else(|| landed.as_ref().and_then(|_| crate::land::committed_landed(shared, task)));
     Reply::Overview { overview: Overview { task: task.clone(), folder, branch, changes, uncommitted, uncommitted_files, committed, land, landed } }
 }
 
@@ -454,8 +454,9 @@ fn undo_inner(shared: &Shared, task: &TaskId, run: &RunId, anyway: bool, redo: b
         let get = |k| core.store.checkpoint_of_run(run, k).ok().flatten();
         (runs, get(history::START), get(history::END), get(history::BEFORE_UNDO))
     };
+    let landed = undo::landed_ms(&lock(&shared.core).store.parts_of(task).unwrap_or_default());
     let Some(i) = runs.iter().position(|r| &r.id == run) else { return Reply::error(ErrorCode::NotFound, "There is no such run.") };
-    let offer = &undo::offers(&runs)[i];
+    let offer = &undo::offers_after(&runs, &landed)[i];
     let want = if redo { Action::Redo } else { Action::Undo };
     if offer.action.is_some_and(|(a, _)| a == Action::Revert) && !redo {
         return refused("Neko moves only its own neko/ branches back. Revert the commits instead.");
@@ -567,8 +568,9 @@ fn revert_inner(shared: &Shared, task: &TaskId, run: &RunId, confirmed: bool) ->
         };
         (runs, core.store.checkpoint_of_run(run, history::START).ok().flatten(), core.store.checkpoint_of_run(run, history::END).ok().flatten())
     };
+    let landed = undo::landed_ms(&lock(&shared.core).store.parts_of(task).unwrap_or_default());
     let Some(i) = runs.iter().position(|r| &r.id == run) else { return Reply::error(ErrorCode::NotFound, "There is no such run.") };
-    let offer = &undo::offers(&runs)[i];
+    let offer = &undo::offers_after(&runs, &landed)[i];
     if offer.action != Some((Action::Revert, true)) {
         return refused(offer.line.clone().unwrap_or_else(|| "Neko cannot revert this run's commits now.".into()));
     }

@@ -842,11 +842,17 @@ fn landed_staged(s: &mut App, state: LandedState, kind: Option<LandUndoKind>, ho
     let th = thread(TaskStatus::Done);
     stage(s, th.clone(), Vec::new());
     let mut sc = Script::new(&th, "run_1", start(s));
-    sc.say("Fixed the order in the sign-in handler and the stale link in the setup guide. Both commits are on the branch.", true);
+    sc.say("Fixed the order in the sign-in handler and the stale link in the setup guide.", true);
     let mut r = run("run_1", &th, RunStatus::Done, start(s), 90);
     r.branch = Some("neko/4f2a".into());
-    r.undo = applied(2, true);
-    open_thread(s, &th, vec![r], vec![sc]);
+    r.undo = applied(2, false);
+    // Neko's own commit, between the work and the landing.
+    let mut commit = run("run_2", &th, RunStatus::Done, start(s) + 5 * 60_000, 1);
+    commit.runtime = "neko".into();
+    commit.model = None;
+    commit.branch = Some("neko/4f2a".into());
+    commit.undo = Some(RunUndo { state: UndoState::Applied, why: None, changes: Some(Changes::default()), committed: true, commits: 1, head: Some(neko_protocol::undo::CommitLine { id: "a1cfcc7".into(), subject: "Fix login".into() }) });
+    open_thread(s, &th, vec![r, commit], vec![sc]);
     let at = start(s) + 30 * 60_000;
     let part = neko_protocol::Part {
         id: neko_protocol::PartId("part_landed".into()),
@@ -860,7 +866,8 @@ fn landed_staged(s: &mut App, state: LandedState, kind: Option<LandUndoKind>, ho
     let book = s.books.get_mut(&th.id).expect("its book");
     book.parts.push(part);
     let mut o = overview(&th);
-    o.changes = None;
+    o.uncommitted = Some(Changes { files: 0, added: 0, removed: 0, generated: 2 });
+    o.committed = Some(neko_protocol::undo::Committed { branch: "neko/4f2a".into(), changes: Changes { files: 2, added: 13, removed: 7, generated: 0 } });
     match state {
         LandedState::Landed => o.landed = Some(neko_protocol::LandedIn { base: "main".into(), how, id: "3f2c1ab0c9d8e7f6a5b4c3d2e1f00918273645ab".into() }),
         _ => o.land = Some(Land { task: th.id.clone(), ..land(2, Vec::new(), None) }),

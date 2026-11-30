@@ -176,7 +176,7 @@ fn offered(s: &App, root: &TaskId) -> Option<(neko_protocol::RunId, Offer)> {
 /// What a run offers (`run`), else what the newest run that offers Undo or Redo offers.
 pub fn offered_for(s: &App, root: &TaskId, run: Option<&neko_protocol::RunId>) -> Option<(neko_protocol::RunId, Offer)> {
     let b = s.books.get(root)?;
-    let all = neko_protocol::undo::offers(&b.runs);
+    let all = neko_protocol::undo::offers_after(&b.runs, &neko_protocol::undo::landed_ms(&b.parts));
     let (id, mut offer) = match run {
         Some(id) => b.runs.iter().zip(all).find(|(r, _)| &r.id == id).map(|(r, o)| (r.id.clone(), o)),
         None => b.runs.iter().zip(all).rev().find(|(_, o)| o.action.is_some()).map(|(r, o)| (r.id.clone(), o)),
@@ -252,6 +252,8 @@ fn changes(s: &App, t: &Theme, root: &TaskId, o: Option<&Overview>) -> Option<El
         return None;
     }
     let mut body = Vec::new();
+    // Landed in main heads the block: what follows is in main already.
+    body.extend(crate::ship_view::landed_in(s, t, root));
     let undone = offer.as_ref().is_some_and(|(_, o)| o.undone);
     if let (Some(done), Some(o)) = (committed, o) {
         // Committed on the thread's branch, and what is still loose in the folder.
@@ -287,14 +289,37 @@ fn changes(s: &App, t: &Theme, root: &TaskId, o: Option<&Overview>) -> Option<El
             body.push(generated_line(t, "pane-generated", counts.generated, DiffSource::Thread));
         }
     }
-    if let Some((_, offer)) = &offer
+    // The landing is the newest action while it stands: its Undo is the Overview's, with the same words and the same question.
+    let landing = offer.as_ref().filter(|(_, o)| o.line.as_deref() == Some(neko_protocol::undo::LINE_LANDED_FIRST)).and_then(|_| s.newest_landing(root));
+    if landing.is_none()
+        && let Some((_, offer)) = &offer
         && let Some(line) = &offer.line
     {
         body.push(text(line.clone()).key("pane-changes-note").role("note").font(t.ty.sm).color(t.ink_muted()).wrap().min_w(0.0));
     }
     let mut actions = row().key("pane-changes-actions").w_full().gap(t.space.at(2.0)).center_y().flex_wrap();
     actions = actions.child(Button::<App>::new("overview-review", "Review").variant(ButtonVariant::Secondary).size(Size::Sm).icon(&icons::FILE_CODE).on_press(|s: &mut App| s.open_changes(None)).build(t));
-    if let Some((run, offer)) = offer
+    if let Some((part, kind, base)) = landing {
+        let root = root.clone();
+        let words = match kind {
+            Some(neko_protocol::land::LandUndoKind::Revert) => format!("Revert on {base}"),
+            _ => "Undo".to_owned(),
+        };
+        let off = kind.is_none() || s.busy_words(&root).is_some();
+        actions = actions.child(
+            Button::<App>::new("overview-undo-land", words)
+                .variant(ButtonVariant::Secondary)
+                .size(Size::Sm)
+                .icon(&icons::RESTORE)
+                .disabled(off)
+                .on_press(move |s: &mut App| {
+                    if let Some(k) = kind {
+                        s.press_undo_land(&root, &part, k);
+                    }
+                })
+                .build(t),
+        );
+    } else if let Some((run, offer)) = offer
         && let Some((action, enabled)) = offer.action
     {
         let root = root.clone();
@@ -309,7 +334,6 @@ fn changes(s: &App, t: &Theme, root: &TaskId, o: Option<&Overview>) -> Option<El
     body.push(actions);
     // The thread's own branch, when it is ahead of the one it began from; once it is in, "Landed in main".
     body.extend(crate::land_view::land_row(s, t, root, "overview"));
-    body.extend(crate::ship_view::landed_in(s, t, root));
     Some(col().key("pane-changes").role("group").label("Changes").w_full().gap(t.space.at(2.5)).child(heading(t, "pane-changes-heading", "Changes", None)).children(body))
 }
 

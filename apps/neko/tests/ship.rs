@@ -127,3 +127,36 @@ fn once_main_has_moved_the_button_says_revert_on_main_and_when_it_cannot_there_i
     assert!(says(&on("landed-undone"), "undone, main is back at 9d0e4aa"));
     assert!(says(&on("landed-reverted"), "reverted on main as 77aa1bc"));
 }
+
+#[test]
+fn in_the_landed_state_neko_s_commit_is_only_its_line_the_overview_splits_committed_and_the_landing_owns_undo() {
+    let mut rt = on("landed");
+    // 1. Neko's commit is not Claude's work: one "Worked for" (the first run), and the commit is its line alone.
+    let worked = texts(&rt).iter().filter(|t| t.starts_with("Worked for")).count();
+    assert_eq!(worked, 1, "{:?}", texts(&rt));
+    assert!(says(&rt, "Committed a1cfcc7 \u{b7} Fix login"));
+    // 2. Overview: Landed in main heads Committed on neko/…, not the loose figures of an uncommitted change.
+    assert!(has_key(&rt, "overview-landed") && has_key(&rt, "pane-committed") && says(&rt, "Committed on neko/4f2a"));
+    assert!(!has_key(&rt, "pane-changes-figures"), "the files are committed and in main, not loose");
+    assert!(says(&rt, "Not committed") && says(&rt, "2 generated files"));
+    // 3. The Overview's Undo is the landing's, with the same question; the commit's own is off and says why.
+    assert!(!has_key(&rt, "overview-undo") && has_key(&rt, "overview-undo-land"));
+    assert!(says(&rt, "Undo the landing first."));
+    click(&mut rt, "run-run_2-undo");
+    assert!(rt.state.confirm.is_none(), "the commit's Undo is off while it is landed");
+    click(&mut rt, "overview-undo-land");
+    let from_overview = rt.state.confirm.clone();
+    assert!(matches!(&from_overview, Some(Confirm::UndoLand { .. })), "{from_overview:?}");
+    rt.update(|s, _| s.confirm = None);
+    settle(&mut rt);
+    click(&mut rt, "landed-90-undo");
+    assert_eq!(rt.state.confirm, from_overview, "the line's Undo and the Overview's are the same press");
+}
+
+#[test]
+fn once_main_moved_the_overview_offers_revert_on_main_too() {
+    let rt = on("landed-moved");
+    assert!(says(&rt, "Revert on main") && has_key(&rt, "overview-undo-land") && !has_key(&rt, "overview-undo"));
+    let undone = on("landed-undone");
+    assert!(has_key(&undone, "overview-undo") && !has_key(&undone, "overview-undo-land"), "an undone landing hands Undo back to the commit");
+}

@@ -259,7 +259,7 @@ fn rules_changed(t: &Theme, p: &Part) -> Option<El> {
 /// What undo offers for each run (docs/knowledge/undo.md), from all of its task's runs: worked out once for a frame, so drawing the
 /// runs one after another is linear in their number (asking for one run's offer worked all of them out each time).
 fn offers_by_run(book: &Book) -> HashMap<&RunId, Offer> {
-    book.runs.iter().map(|r| &r.id).zip(undo::offers(&book.runs)).collect()
+    book.runs.iter().map(|r| &r.id).zip(undo::offers_after(&book.runs, &undo::landed_ms(&book.parts))).collect()
 }
 
 /// "From the round Docs check, due 09:00": a task a round made says so, with the round's name as a link to the Rounds page.
@@ -569,7 +569,9 @@ fn run_block(s: &App, t: &Theme, book: &Book, r: &Run, parts: &[&Part], task: &T
         .flatten();
     let mut out = Vec::new();
     let lead = crate::status_mark::no_lead(t);
-    if work.is_empty() {
+    if r.runtime == "neko" {
+        // Neko's own commit is not Claude's work: no "Worked for", no steps; its line (below) is all there is.
+    } else if work.is_empty() {
         // Nothing to open: one quiet line with the time.
         let mut words = if offer.undone { format!("{} · undone", worked_words(r)) } else { worked_words(r) };
         if let Some(w) = &resting {

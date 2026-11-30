@@ -86,6 +86,13 @@ impl App {
         self.ship.landed.get(task)?.iter().find(|n| &n.part == part)
     }
 
+    /// The newest landing line that still stands, with what it can do now: the Overview's Undo is this one while it is the newest action.
+    pub fn newest_landing(&self, task: &TaskId) -> Option<(PartId, Option<LandUndoKind>, String)> {
+        let part = self.books.get(task)?.parts.iter().rev().find(|p| matches!(&p.body, PartBody::Landed { state: neko_protocol::LandedState::Landed, .. }))?;
+        let PartBody::Landed { base, .. } = &part.body else { return None };
+        Some((part.id.clone(), self.landed_now(task, &part.id).and_then(|n| n.kind), base.clone()))
+    }
+
     /// Commit… (the run card, the Overview): the sheet opens on the suggested message and the files that go in.
     pub fn press_commit(&mut self, task: &TaskId) {
         let Some(plan) = self.commit_offer(task).cloned() else { return };

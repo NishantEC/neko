@@ -368,6 +368,18 @@ pub fn committed(shared: &Shared, task: &TaskId) -> Option<neko_protocol::undo::
     Some(neko_protocol::undo::Committed { branch: p.own.branch, changes: neko_core::checkpoint::count(&files) })
 }
 
+/// What the thread's branch holds that the landing took into the base: from where it forked off the base the landing found, to its tip.
+/// The Overview says "Committed on neko/…" with it once the branch has landed and no Land row shows.
+pub fn committed_landed(shared: &Shared, task: &TaskId) -> Option<neko_protocol::undo::Committed> {
+    let (_, _, branch, _, before, _) = landings(shared, task).pop()?;
+    let own = own(shared, task).ok()?;
+    let repo = Git(own.repo.clone());
+    let mb = repo.out(&["merge-base", &before, &branch])?;
+    let folder = neko_core::checkpoint::Folder { kind: neko_core::checkpoint::Kind::Repo, work: own.repo.clone(), shadow: None };
+    let files = neko_core::checkpoint::files(&folder, &mb, &branch).ok()?;
+    Some(neko_protocol::undo::Committed { branch, changes: neko_core::checkpoint::count(&files) })
+}
+
 /// The Land row of a thread (`get_land`).
 pub fn get(shared: &Arc<Shared>, task: &TaskId) -> Reply {
     Reply::Land { land: get_row(shared, task) }

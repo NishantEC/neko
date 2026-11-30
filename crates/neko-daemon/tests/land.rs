@@ -341,3 +341,40 @@ fn a_base_open_nowhere_goes_back_by_update_ref_and_the_checkout_is_not_touched()
     assert_eq!(git(&repo.0, &["rev-parse", "main"]), first);
     assert_eq!(checkout, (git(&repo.0, &["rev-parse", "HEAD"]), std::fs::read(repo.0.join(".git/index")).unwrap()));
 }
+
+#[test]
+fn undoing_the_commit_is_refused_while_it_is_landed_and_allowed_once_the_landing_is_undone() {
+    let repo = Repo::new("land-undo-first");
+    let d = Daemon::start("land-undo-first");
+    let mut c = watcher(&d);
+    let t = thread(&mut c, &repo, 2, None);
+    let run = match c.request(Request::GetTranscript { task: t.id.clone() }).unwrap() {
+        Reply::Transcript { transcript } => transcript.runs.last().cloned().unwrap(),
+        r => panic!("{r:?}"),
+    };
+    assert_eq!(land(&mut c, &t.id, LandHow::Squash, true), Reply::Ok);
+    let before = git(&repo.0, &["rev-parse", &run.branch.clone().unwrap()]);
+    let said = refusal(c.request(Request::UndoRun { task: t.id.clone(), run: run.id.clone(), anyway: false, confirmed: true }).unwrap());
+    assert!(said.contains("Undo the landing first."), "{said}");
+    let said = refusal(c.request(Request::RevertRun { task: t.id.clone(), run: run.id.clone(), confirmed: true }).unwrap());
+    assert!(said.contains("Undo the landing first.") || said.contains("cannot"), "{said}");
+    assert_eq!(git(&repo.0, &["rev-parse", &run.branch.clone().unwrap()]), before, "the branch did not move");
+    // The landing's undo comes first; then the commit's own is allowed.
+    let part = landed_part(&mut c, &t.id);
+    assert_eq!(undo_land(&mut c, &t.id, &part.id, LandUndoKind::Reset, true), Reply::Ok);
+    assert_eq!(c.request(Request::UndoRun { task: t.id.clone(), run: run.id.clone(), anyway: false, confirmed: true }).unwrap(), Reply::Ok);
+    assert_ne!(git(&repo.0, &["rev-parse", &run.branch.unwrap()]), before, "now the branch moved back");
+}
+
+#[test]
+fn after_landing_the_overview_says_what_is_committed() {
+    let repo = Repo::new("land-overview-committed");
+    let d = Daemon::start("land-overview-committed");
+    let mut c = watcher(&d);
+    let t = thread(&mut c, &repo, 2, None);
+    assert_eq!(land(&mut c, &t.id, LandHow::Squash, true), Reply::Ok);
+    let o = overview(&mut c, &t.id);
+    assert!(o.land.is_none() && o.landed.is_some());
+    let done = o.committed.expect("Committed on neko/…: what the landing took into main");
+    assert!(done.branch.starts_with("neko/") && done.changes.files == 2, "{done:?}");
+}

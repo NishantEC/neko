@@ -339,12 +339,35 @@ pub const LINE_WAIT: &str = "Undo waits until the run in progress ends.";
 pub const LINE_UNDONE: &str = "Undone: the files are as they were before this run.";
 pub const LINE_REDO_EARLIER: &str = "Undone. Redo the earlier run first.";
 pub const LINE_DROPPED: &str = "Undone. A newer message started from here, so it cannot be redone.";
+pub const LINE_LANDED_FIRST: &str = "Undo the landing first.";
 pub const LINE_REMOVED: &str = "The undo history of this run was removed.";
 
 /// What each run's card offers, for a task's runs oldest first (one [`Offer`] per run). Undo goes newest first: only the newest
 /// run that changed something and is not undone may be undone, and only when no newer run lacks a checkpoint. Redo goes the other
 /// way: the oldest undone run first. Nothing can be pressed while a run works.
 pub fn offers(runs: &[Run]) -> Vec<Offer> {
+    offers_after(runs, &[])
+}
+
+/// When each landing that still stands was made (`PartBody::Landed` in state `Landed`): the times [`offers_after`] reads.
+pub fn landed_ms(parts: &[crate::Part]) -> Vec<i64> {
+    parts.iter().filter(|p| matches!(&p.body, crate::PartBody::Landed { state: crate::LandedState::Landed, .. })).map(|p| p.at_ms).collect()
+}
+
+/// [`offers`] with the landings that stand: a landing made after a run started has that run's commits in the base, so the run's
+/// Undo (or Revert) waits ("Undo the landing first.") until the landing is undone. The newest action is the landing's.
+pub fn offers_after(runs: &[Run], landed: &[i64]) -> Vec<Offer> {
+    let mut all = offers_before(runs);
+    for (r, o) in runs.iter().zip(all.iter_mut()) {
+        if matches!(o.action, Some((Action::Undo | Action::Revert, true))) && landed.iter().any(|at| *at >= r.started_ms) {
+            o.action = o.action.map(|(a, _)| (a, false));
+            o.line = Some(LINE_LANDED_FIRST.to_owned());
+        }
+    }
+    all
+}
+
+fn offers_before(runs: &[Run]) -> Vec<Offer> {
     let working = runs.iter().any(|r| r.status == RunStatus::Running);
     let state = |r: &Run| r.undo.as_ref().map(|u| u.state);
     runs.iter()
@@ -513,6 +536,23 @@ mod tests {
         let many: Vec<DiffFile> = (0..SMALL_FILES + 1).map(|i| f(&format!("f{i}.py"), FileStatus::Modified, false, 1)).collect();
         assert!(!opens_by_default(&many), "too many files stay folded");
         assert!(!opens_by_default(&[f("a.pyc", FileStatus::Added, true, 0)]), "nothing but generated files: nothing to open");
+    }
+
+    #[test]
+    fn a_standing_landing_blocks_the_undo_of_the_runs_before_it_and_not_of_a_run_after_it() {
+        let mut committed = run(1, RunStatus::Done, Some(RunUndo { state: UndoState::Applied, why: None, changes: Some(Changes::default()), committed: true, commits: 1, head: None }));
+        committed.branch = Some("neko/4f2a".into());
+        let after = run(2, RunStatus::Done, u(UndoState::Applied, 1));
+        let runs = vec![committed, after];
+        assert_eq!(offers_after(&runs, &[])[0].action, Some((Action::Undo, false)), "the newer run first");
+        // The landing is newer than the first run and older than the second (started_ms 1 and 2).
+        let o = offers_after(&runs, &[1]);
+        assert_eq!((o[0].action, o[0].line.as_deref()), (Some((Action::Undo, false)), Some(LINE_NEWER_FIRST)), "the newer run still comes first");
+        assert_eq!((o[1].action, o[1].line.as_deref()), (Some((Action::Undo, true)), None), "a run that started after the landing is not held by it");
+        let o = offers_after(&runs[..1], &[5]);
+        assert_eq!(o[0].line.as_deref(), Some(LINE_LANDED_FIRST));
+        let o = offers_after(&runs[..1], &[]);
+        assert_eq!(o[0].action, Some((Action::Undo, true)), "undone landing: the commit's Undo is back");
     }
 
     #[test]
