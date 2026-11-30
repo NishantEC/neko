@@ -516,6 +516,11 @@ impl RunBook {
             Action::Person { ask, .. } => ask.clone(),
             _ => None,
         };
+        // A file the step names reads as the thread reads it (relative to its folder, or ~/…), everywhere the request is shown.
+        let detail = match &action {
+            Action::Read { .. } | Action::Edit { .. } => crate::paths::show(&ask.detail, &self.place.workdir, home.as_deref().and_then(|h| h.to_str())),
+            _ => ask.detail,
+        };
         let perm = Permission {
             person,
             id: PermissionId(core.new_id("perm")),
@@ -524,7 +529,7 @@ impl RunBook {
             tool,
             title: ask.title,
             why: ask.why,
-            detail: ask.detail,
+            detail,
             destructive: ask.destructive,
             always: policy::rule_words(&ask.rule),
             draft: None,

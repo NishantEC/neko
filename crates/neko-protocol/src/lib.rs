@@ -21,6 +21,7 @@ pub mod channel;
 pub mod email;
 pub mod land;
 pub mod outbox;
+pub mod paths;
 pub mod plugins;
 pub mod rounds;
 pub mod schedule;

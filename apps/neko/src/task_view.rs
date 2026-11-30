@@ -63,20 +63,8 @@ pub fn cut_middle(s: &str, max: usize) -> String {
 
 /// A path as a person reads it: relative inside the task's folder, `~/…` under their home, else whole.
 pub fn show_path(path: &str, workdir: &str, home: Option<&str>) -> String {
-    let w = workdir.trim_end_matches('/');
-    if !w.is_empty()
-        && let Some(rest) = path.strip_prefix(w).and_then(|r| r.strip_prefix('/'))
-        && !rest.is_empty()
-    {
-        return rest.to_owned();
-    }
-    if let Some(h) = home.map(|h| h.trim_end_matches('/')).filter(|h| !h.is_empty())
-        && let Some(rest) = path.strip_prefix(h)
-        && (rest.is_empty() || rest.starts_with('/'))
-    {
-        return format!("~{rest}");
-    }
-    path.to_owned()
+    // One rule for the daemon and the app, `/private/tmp` and `/tmp` being one folder (neko_protocol::paths).
+    neko_protocol::paths::show(path, workdir, home)
 }
 
 /// One line for a command: its lines joined, spaces collapsed.
@@ -908,6 +896,8 @@ mod tests {
         assert_eq!(phrase("mcp__acme__find_issue", "ENG-123", "{}", false, w, home), "acme · find issue ENG-123");
         assert_eq!(phrase("mcp__acme-docs__search", "", "{}", false, w, home), "acme-docs · search");
         assert_eq!(show_path("/Users/examplex/a", w, home), "/Users/examplex/a", "a sibling of home is not home");
+        // The CLI names a temp folder through its real path: still the thread's folder.
+        assert_eq!(phrase("Edit", "/private/tmp/neko-work/worktrees/x7k2m9qa/test_calc.py", "{}", false, "/tmp/neko-work/worktrees/x7k2m9qa", home), "Edited test_calc.py");
         // Neko's own tools read as words, not as a server and a tool name.
         let start = "{\n  \"title\": \"Check links\"\n}";
         let said = "Kitten 1 (\"Check links\") is started. It is working now.";

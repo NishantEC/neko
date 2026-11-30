@@ -289,7 +289,7 @@ impl Mapper {
                     let name = s(&block["name"]).unwrap_or("tool").to_owned();
                     let input = &block["input"];
                     self.tools.insert(id.clone(), name.clone());
-                    out.push(Said::Event(AgentEvent::ToolStarted { id, summary: summary(&name, input, workdir), input: input_words(&name, input), name }));
+                    out.push(Said::Event(AgentEvent::ToolStarted { id, summary: summary(&name, input, workdir), input: input_words(&name, input, workdir), name }));
                 }
                 _ => {}
             }
@@ -445,13 +445,9 @@ fn field<'a>(input: &'a Value, keys: &[&str]) -> Option<&'a str> {
     keys.iter().find_map(|k| s(&input[*k]))
 }
 
-/// `path` relative to `workdir` when it is inside it.
+/// `path` as a person reads it: relative inside `workdir`, `~/…` under home (`crate::paths`).
 fn short_path(path: &str, workdir: &str) -> String {
-    let w = workdir.trim_end_matches('/');
-    match path.strip_prefix(w).and_then(|r| r.strip_prefix('/')) {
-        Some(rest) if !rest.is_empty() => rest.to_owned(),
-        _ => path.to_owned(),
-    }
+    crate::paths::show_here(path, workdir)
 }
 
 fn first_line(t: &str, max: usize) -> String {
@@ -485,13 +481,23 @@ pub fn summary(name: &str, input: &Value, workdir: &str) -> String {
 }
 
 /// A call's input for its fold: a command as itself, anything else as indented JSON. Shortened.
-pub fn input_words(name: &str, input: &Value) -> String {
+pub fn input_words(name: &str, input: &Value, workdir: &str) -> String {
     if name == "Bash"
         && let Some(c) = s(&input["command"])
     {
         return shorten(c, MAX_INPUT);
     }
-    shorten(&serde_json::to_string_pretty(input).unwrap_or_default(), MAX_INPUT)
+    // A path the tool names reads as the step's title does ("test_calc.py", "~/notes/a.md").
+    let mut shown = input.clone();
+    if let Some(o) = shown.as_object_mut() {
+        for k in ["file_path", "notebook_path", "path"] {
+            if let Some(p) = o.get(k).and_then(Value::as_str) {
+                let p = short_path(p, workdir);
+                o.insert(k.to_owned(), Value::String(p));
+            }
+        }
+    }
+    shorten(&serde_json::to_string_pretty(&shown).unwrap_or_default(), MAX_INPUT)
 }
 
 /// Where a Glob looks: its `path` (else the folder), or, when its pattern starts outside (`/Users/example/**`, `~/x/*`, `../*`),
@@ -585,6 +591,15 @@ pub fn action(tool: &str, input: &Value, workdir: &str) -> Action {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn a_file_a_step_names_is_relative_to_the_threads_folder_also_through_private() {
+        let input = serde_json::json!({"file_path": "/private/tmp/neko-work/copy/test_calc.py", "old_string": "x"});
+        assert_eq!(summary("Edit", &input, "/tmp/neko-work/copy"), "test_calc.py");
+        let words = input_words("Edit", &input, "/tmp/neko-work/copy");
+        assert!(words.contains("\"file_path\": \"test_calc.py\"") && !words.contains("/tmp"), "{words}");
+        assert_eq!(summary("Read", &serde_json::json!({"file_path": "/etc/hosts"}), "/tmp/neko-work/copy"), "/etc/hosts", "outside the project and home: whole");
+    }
+
     #[test]
     fn the_sessions_own_model_names_the_run_though_a_side_job_wrote_more() {
         // A real Claude Code 2.1.331 result on Sonnet (2026-11-29): a Haiku side job wrote 4 tokens, the Sonnet reply 3.

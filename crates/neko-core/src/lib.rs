@@ -20,6 +20,7 @@ pub mod guard;
 pub mod history;
 pub mod needs;
 pub mod outbox;
+pub use neko_protocol::paths;
 pub mod mcp;
 pub mod plugins;
 pub mod policy;
