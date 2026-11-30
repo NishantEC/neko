@@ -44,7 +44,7 @@ fn copy(t: &Theme, key: &str, words: String) -> El {
 fn answer(t: &Theme, key: &str, words: &str, streaming: bool, last: bool, muted: bool) -> El {
     let body = Response::new(format!("{key}-answer"), words).streaming(streaming).selectable(!streaming).muted(muted).column(MEASURE).build(t);
     if last && !streaming {
-        return col().key(key.to_owned()).w_full().gap(t.space.at(BLOCK_GAP)).hover_group().child(body).child(row().group_opacity(0.0, 1.0).child(copy(t, key, words.to_owned())));
+        return col().key(key.to_owned()).w_full().child(turn::hover_copy(t, key, words, MEASURE, body));
     }
     body
 }

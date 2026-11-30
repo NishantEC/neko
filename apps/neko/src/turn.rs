@@ -30,17 +30,8 @@ pub fn person(s: &App, t: &Theme, key: &str, words_key: &str, words: &str) -> El
     let (key, words_key) = (crate::task_view::kk(key.to_owned()), crate::task_view::kk(words_key.to_owned()));
     let (key, words_key) = (key.as_str(), words_key.as_str());
     let said = text(words.to_owned()).key(words_key.to_owned()).font(t.ty.md).color(t.ink()).wrap().min_w(0.0).selectable(true);
-    let w = words.to_owned();
-    let press: PressTx<App> = Rc::new(move |_: &mut App, tx: &mut Tx| tx.copy(w.clone()));
-    let copy = icon_button(t, &format!("copy-{key}"), "Copy", &icons::COPY, None, false, Some(press));
-    let at = key.to_owned();
-    Message::user(key.to_owned(), "You")
-        .bubble(Bubble::Well)
-        .column(COLUMN)
-        .child(said)
-        .actions(copy)
-        .reveal_actions(s.reveal(key), move |s: &mut App| s.reveals.entry(at.clone()).or_default())
-        .build(t)
+    let _ = s;
+    hover_copy(t, key, words, COLUMN, Message::user(key.to_owned(), "You").bubble(Bubble::Well).column(COLUMN).child(said).build(t))
 }
 
 /// Words a kitten was sent by the agent that started it (an answer, or more to do), in its own conversation: on the left like any
@@ -59,21 +50,17 @@ fn agent_words(s: &App, t: &Theme, key: &str, words_key: &str, words: &str, from
     let (key, words_key) = (crate::task_view::kk(key.to_owned()), crate::task_view::kk(words_key.to_owned()));
     let (key, words_key) = (key.as_str(), words_key.as_str());
     let said = text(words.to_owned()).key(words_key.to_owned()).font(t.ty.md).color(t.ink()).wrap().min_w(0.0).selectable(true);
-    let w = words.to_owned();
-    let press: PressTx<App> = Rc::new(move |_: &mut App, tx: &mut Tx| tx.copy(w.clone()));
-    let copy = icon_button(t, &format!("copy-{key}"), "Copy", &icons::COPY, None, false, Some(press));
-    let at = key.to_owned();
+    let _ = s;
     let mut who = from.to_owned();
     if let Some(c) = who.get_mut(0..1) {
         c.make_ascii_uppercase();
     }
-    Message::assistant(key.to_owned(), who)
+    let message = Message::assistant(key.to_owned(), who)
         .header(text(label.to_owned()).key(format!("{key}-from")).font(t.ty.xs).color(t.ink_muted()).a11y_hidden())
         .column(COLUMN)
         .child(said)
-        .actions(copy)
-        .reveal_actions(s.reveal(key), move |s: &mut App| s.reveals.entry(at.clone()).or_default())
-        .build(t)
+        .build(t);
+    hover_copy(t, key, words, COLUMN, message)
 }
 
 /// Words a Cattain wrote to a thread of its crew (its brief, or what it sent with `message_crew`): on the left, not in the person's
@@ -82,10 +69,7 @@ pub fn person_from_cat(s: &App, t: &Theme, key: &str, words_key: &str, words: &s
     let (key, words_key) = (crate::task_view::kk(key.to_owned()), crate::task_view::kk(words_key.to_owned()));
     let (key, words_key) = (key.as_str(), words_key.as_str());
     let said = text(words.to_owned()).key(words_key.to_owned()).font(t.ty.md).color(t.ink()).wrap().min_w(0.0).selectable(true);
-    let w = words.to_owned();
-    let press: PressTx<App> = Rc::new(move |_: &mut App, tx: &mut Tx| tx.copy(w.clone()));
-    let copy = icon_button(t, &format!("copy-{key}"), "Copy", &icons::COPY, None, false, Some(press));
-    let at = key.to_owned();
+    let _ = s;
     let head = row()
         .key(format!("{key}-from"))
         .gap(t.space.at(1.5))
@@ -93,13 +77,18 @@ pub fn person_from_cat(s: &App, t: &Theme, key: &str, words_key: &str, words: &s
         .child(crate::faces::portrait(t, &format!("{key}-from-face"), &cat.face, 14.0))
         .child(text(format!("From {}", cat.name)).font(t.ty.xs).color(t.ink_muted()))
         .a11y_hidden();
-    Message::assistant(key.to_owned(), cat.name.clone())
-        .header(head)
-        .column(COLUMN)
-        .child(said)
-        .actions(copy)
-        .reveal_actions(s.reveal(key), move |s: &mut App| s.reveals.entry(at.clone()).or_default())
-        .build(t)
+    let message = Message::assistant(key.to_owned(), cat.name.clone()).header(head).column(COLUMN).child(said).build(t);
+    hover_copy(t, key, words, COLUMN, message)
+}
+
+/// A message with its Copy button in the one place every message has it: the top right corner, shown while the pointer is on the
+/// message or the keyboard is in it, and out of the flow, so it takes no room and moves nothing (it stays in the Tab order).
+pub fn hover_copy(t: &Theme, key: &str, words: &str, width: f32, message: El) -> El {
+    let w = words.to_owned();
+    let press: PressTx<App> = Rc::new(move |_: &mut App, tx: &mut Tx| tx.copy(w.clone()));
+    let copy = icon_button(t, &format!("copy-{key}"), "Copy", &icons::COPY, None, false, Some(press));
+    let corner = row().key(format!("{key}-copy-corner")).pin(None, Some(-t.control.sm / 2.0), Some(0.0), None).group_opacity(0.0, 1.0).child(copy);
+    col().key(format!("{key}-hover")).w_full().max_w(width).hover_group().child(message).child(corner)
 }
 
 /// A step's mark, from the one mark per state (`status_mark`): the turning teal ring while it runs, a tick once done, a red dot for a

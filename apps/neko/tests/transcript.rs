@@ -138,7 +138,7 @@ fn copy_is_for_final_answers_and_the_persons_words_on_hover() {
     assert_eq!(copies.len(), 3, "two final answers and the person's follow-up: {copies:?}");
     assert!(!copies.contains(&"copy-part-4".to_owned()), "interim words have none: {copies:?}");
     let person = rt.elements().into_iter().find(|e| e.key.as_deref() == Some("copy-task-message")).expect("the person's copy button");
-    assert!(person.visible[2] * person.visible[3] < 0.5, "hidden until hover or focus, and taking no room: {:?}", person.visible);
+    assert!(person.opacity < 0.05, "hidden until hover or focus: {}", person.opacity);
     // No loose gap under the person's words: the next block starts one turn's gap (20 points) after the bubble.
     let bubble = rect(&rt, "task-message-bubble");
     let next = rect(&rt, "turn-run_1");
@@ -154,17 +154,25 @@ fn the_persons_copy_shows_on_hover_and_on_focus() {
     rt.pointer_move(x + w / 2.0, y + h / 2.0);
     settle(&mut rt);
     let copy = rt.elements().into_iter().find(|e| e.key.as_deref() == Some("copy-task-message")).unwrap();
-    assert!(copy.visible[2] > 1.0 && copy.visible[3] > 1.0, "shown while the pointer is over the words: {:?}", copy.visible);
+    assert!(copy.opacity > 0.95, "shown while the pointer is over the words: {}", copy.opacity);
+    // In the one place every message has it: the top right corner of the message, hanging over its top edge, out of the flow.
+    let message = rect(&rt, "task-message-hover");
+    let [cx, cy, cw, ch] = copy.rect;
+    assert!((cx + cw - (message[0] + message[2])).abs() <= 1.0, "at the message's right edge: {:?} in {message:?}", copy.rect);
+    assert!(cy < message[1] && cy + ch > message[1], "straddling its top edge: {:?} in {message:?}", copy.rect);
+    let before = rect(&rt, "turn-run_1");
     rt.pointer_move(5.0, 790.0);
+    rt.frame(0.5);
     settle(&mut rt);
     let copy = rt.elements().into_iter().find(|e| e.key.as_deref() == Some("copy-task-message")).unwrap();
-    assert!(copy.visible[2] * copy.visible[3] < 0.5, "hidden again: {:?}", copy.visible);
+    assert!(copy.opacity < 0.05, "hidden again: {}", copy.opacity);
+    assert_eq!(rect(&rt, "turn-run_1"), before, "showing it moved nothing");
     while focus(&rt).as_deref() != Some("copy-task-message") {
         tab(&mut rt, false);
     }
     settle(&mut rt);
     let copy = rt.elements().into_iter().find(|e| e.key.as_deref() == Some("copy-task-message")).unwrap();
-    assert!(copy.visible[2] > 1.0, "shown while it has focus: {:?}", copy.visible);
+    assert!(copy.opacity > 0.95, "shown while it has focus: {}", copy.opacity);
 }
 
 #[test]
