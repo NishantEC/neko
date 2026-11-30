@@ -207,6 +207,18 @@ impl Store {
         self.set_task_status(id, status, now_ms).map(Some)
     }
 
+    /// What Neko itself did last, as the row's second line ("Committed a1cfcc7", "Landed in main", "Undone"): written as the thread's
+    /// latest line and counted as activity. The agent's next words replace it.
+    pub fn set_note_line(&mut self, id: &TaskId, line: &str, now_ms: i64) -> Result<(Task, u64), StoreError> {
+        let tx = self.conn.transaction()?;
+        let line = crate::thread::latest_line(line);
+        tx.execute("UPDATE tasks SET latest_line = ?2, activity_ms = MAX(activity_ms, ?3) WHERE id = ?1", params![id.0, line, now_ms])?;
+        let seq = log(&tx, now_ms, &id.0, "task_note_line", serde_json::json!({ "line": line }))?;
+        tx.commit()?;
+        let task = self.get_task(id)?.ok_or(StoreError::Sqlite(rusqlite::Error::QueryReturnedNoRows))?;
+        Ok((task, seq))
+    }
+
     /// A thread's own model, effort and access (protocol 30), all three at once. An empty model is none. Logged as `task_choices`.
     pub fn set_choices(&mut self, id: &TaskId, c: &neko_protocol::Choices, now_ms: i64) -> Result<(Task, u64), StoreError> {
         let tx = self.conn.transaction()?;

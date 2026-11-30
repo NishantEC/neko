@@ -492,6 +492,8 @@ fn record_landing(shared: &Shared, task: &TaskId, how: LandHow, branch: &str, ba
     if let Ok(revision) = core.store.insert_part(&part, now) {
         shared.broadcast(&neko_protocol::ServerMessage::Event { revision, change: Change::PartChanged { part } });
     }
+    drop(core);
+    crate::undo::note_line(shared, task, &format!("Landed in {base}"));
 }
 
 /// The thread's landing lines that still stand, newest last: (part, how, base, before, after).
@@ -617,6 +619,7 @@ fn undo_land_inner(shared: &Shared, task: &TaskId, part: &PartId, asked: LandUnd
         }
         (LandUndoKind::Revert, None) => return failed("revert here"),
     };
+    let reverted = matches!(state, LandedState::Reverted { .. });
     let mut card = card;
     card.body = PartBody::Landed { how, branch, base, before, after, state };
     let mut core = lock(&shared.core);
@@ -624,5 +627,7 @@ fn undo_land_inner(shared: &Shared, task: &TaskId, part: &PartId, asked: LandUnd
     if let Ok(revision) = core.store.update_part(&card, now) {
         shared.broadcast(&neko_protocol::ServerMessage::Event { revision, change: Change::PartChanged { part: card } });
     }
+    drop(core);
+    crate::undo::note_line(shared, task, if reverted { "Reverted" } else { "Undone" });
     Reply::Ok
 }

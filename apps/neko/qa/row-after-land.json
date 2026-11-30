@@ -1,0 +1,154 @@
+{
+  "name": "row-after-land",
+  "title": "The sidebar row says what Neko did last: Landed in main",
+  "about": "A run commits three times on the thread's own branch, and the sidebar row says what the agent last said. After Squash the row reads \"Landed in main\" (Neko's own action is newer than the agent's words).",
+  "cli": [
+    "fake"
+  ],
+  "setup": {
+    "files": {
+      "acme-api": {
+        "git": true,
+        "files": {
+          "README.md": "# Acme\nA small project.\n"
+        }
+      }
+    },
+    "daemon_env": {
+      "NEKO_FAKE_RECORD": "$work/fake-record.jsonl"
+    }
+  },
+  "steps": [
+    {
+      "do": "run",
+      "cmd": "git -C files/acme-api rev-parse main > main-before.txt"
+    },
+    {
+      "do": "choose-folder",
+      "path": "$files/acme-api"
+    },
+    {
+      "do": "click",
+      "on": {
+        "key": "composer-input"
+      }
+    },
+    {
+      "do": "type",
+      "text": "Write a changelog [fake:commit:3]"
+    },
+    {
+      "do": "key",
+      "key": "return"
+    },
+    {
+      "do": "wait",
+      "until": {
+        "see": {
+          "key": "overview-land-squash"
+        }
+      },
+      "within": 60,
+      "expect": "The Land row shows in the Overview"
+    },
+    {
+      "do": "assert",
+      "that": {
+        "see": {
+          "text": "3 commits ahead of main"
+        }
+      },
+      "expect": "It says how far ahead of main the branch is"
+    },
+    {
+      "do": "snap",
+      "name": "row",
+      "expect": "The Land row"
+    },
+    {
+      "do": "click",
+      "on": {
+        "key": "overview-land-squash"
+      }
+    },
+    {
+      "do": "wait",
+      "until": {
+        "see": {
+          "key": "land-dialog"
+        }
+      },
+      "within": 10,
+      "expect": "Squash asks first, naming both branches"
+    },
+    {
+      "do": "snap",
+      "name": "asks",
+      "expect": "The question"
+    },
+    {
+      "do": "click",
+      "on": {
+        "role": "button",
+        "label_is": "Squash",
+        "in": {
+          "key": "land-dialog"
+        }
+      }
+    },
+    {
+      "do": "wait",
+      "until": {
+        "gone": {
+          "key": "overview-land-squash"
+        }
+      },
+      "within": 30,
+      "expect": "The row goes: main has the work"
+    },
+    {
+      "do": "assert",
+      "that": {
+        "all": [
+          {
+            "sh": {
+              "run": "git -C files/acme-api rev-list --count \"$(cat main-before.txt)..main\"",
+              "is": "1"
+            }
+          },
+          {
+            "sh": {
+              "run": "git -C files/acme-api for-each-ref --format='%(refname:short)' refs/heads/neko/ | wc -l | tr -d ' '",
+              "is": "1"
+            }
+          },
+          {
+            "sh": {
+              "run": "git -C files/acme-api show main --stat --format=%s | tr '\\n' ' '",
+              "has": "CHANGELOG-1.md"
+            }
+          }
+        ]
+      },
+      "expect": "Exactly one new commit on main with the thread's diff, and the neko/ branch is kept"
+    },
+    {
+      "do": "wait",
+      "until": {
+        "see": {
+          "text": "Landed in main",
+          "in": {
+            "key": "sidebar"
+          }
+        }
+      },
+      "within": 30,
+      "expect": "The sidebar row says Landed in main"
+    },
+    {
+      "do": "snap",
+      "name": "row-landed",
+      "expect": "The row's second line reads Landed in main"
+    }
+  ]
+}

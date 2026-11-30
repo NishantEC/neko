@@ -408,12 +408,30 @@ pub fn overview(shared: &Arc<Shared>, task: &TaskId) -> Reply {
 /// Undo (or redo, `redo`) a run: only the one [`undo::offers`] offers. Never while the task works, one at a time per task. A run
 /// that committed on the thread's own `neko/*` branch moves that branch back (or forward) too, and only with `confirmed`.
 pub fn undo_run(shared: &Arc<Shared>, task: &TaskId, run: &RunId, anyway: bool, redo: bool, confirmed: bool) -> Reply {
-    guarded(shared, task, "Undo", || undo_inner(shared, task, run, anyway, redo, confirmed))
+    let reply = guarded(shared, task, "Undo", || undo_inner(shared, task, run, anyway, redo, confirmed));
+    if matches!(reply, Reply::Ok) {
+        note_line(shared, task, if redo { "Redone" } else { "Undone" });
+    }
+    reply
+}
+
+/// What Neko did last becomes the thread's row line (docs/knowledge/threads.md, "A row's lines"), until the agent says something newer.
+pub fn note_line(shared: &Shared, task: &TaskId, line: &str) {
+    let mut core = lock(&shared.core);
+    let now = core.now();
+    if let Ok((task, revision)) = core.store.set_note_line(task, line, now) {
+        drop(core);
+        shared.broadcast(&neko_protocol::ServerMessage::Event { revision, change: neko_protocol::Change::TaskUpdated { task } });
+    }
 }
 
 /// Revert the commits of a run that committed on a branch that is not Neko's own: new commits, after `confirmed`.
 pub fn revert_run(shared: &Arc<Shared>, task: &TaskId, run: &RunId, confirmed: bool) -> Reply {
-    guarded(shared, task, "Undo", || revert_inner(shared, task, run, confirmed))
+    let reply = guarded(shared, task, "Undo", || revert_inner(shared, task, run, confirmed));
+    if matches!(reply, Reply::Ok) {
+        note_line(shared, task, "Reverted");
+    }
+    reply
 }
 
 /// Runs `go` on a thread's folder when nothing else is: no run of the thread, no other undo or merge, no kitten sharing the folder.

@@ -130,9 +130,15 @@ fn commit_adds_exactly_the_files_chosen_with_the_persons_identity_and_is_a_line_
     assert!(refusal(commit(&mut c, &t.id, "Add multiply", &["nope.py"], None)).contains("nope.py is not one of the files"));
     assert!(refusal(commit(&mut c, &t.id, "Add multiply", &["__pycache__/calc.cpython-312.pyc"], None)).contains("is not one of the files"), "a generated file is never offered, so it is never committed");
     assert_eq!(git(&tree, &["rev-parse", "HEAD"]), before);
+    let row_line = |c: &mut Client| match c.request(Request::GetTask { task: t.id.clone() }).unwrap() {
+        Reply::Task { task } => task.latest_line,
+        r => panic!("{r:?}"),
+    };
+    assert!(!row_line(&mut c).starts_with("Committed"), "nothing committed yet");
     // Two of the three files, with a message the person edited.
     assert_eq!(commit(&mut c, &t.id, "Add multiply and its test", &["calc.py", "test_calc.py"], None), Reply::Ok);
     let after = git(&tree, &["rev-parse", "HEAD"]);
+    assert_eq!(row_line(&mut c), format!("Committed {}", &after[..7]), "the row says what Neko did last");
     assert_eq!(git(&tree, &["rev-parse", "HEAD~1"]), before, "one new commit on the thread's branch");
     let mut held: Vec<String> = git(&tree, &["show", "--name-only", "--format=", "HEAD"]).lines().map(str::to_owned).collect();
     held.sort();
@@ -157,6 +163,7 @@ fn commit_adds_exactly_the_files_chosen_with_the_persons_identity_and_is_a_line_
     assert_eq!(git(&tree, &["rev-parse", "HEAD"]), after);
     assert_eq!(c.request(Request::UndoRun { task: t.id.clone(), run: run.id.clone(), anyway: false, confirmed: true }).unwrap(), Reply::Ok);
     assert_eq!(git(&tree, &["rev-parse", "HEAD"]), before, "the branch is back");
+    assert_eq!(row_line(&mut c), "Undone");
     assert!(tree.join("calc.py").exists(), "the files stay");
     assert_eq!(plan(&mut c, &t.id).map(|p| p.files.len()), Some(3), "waiting to be committed again");
     let o = undo::offers(&runs(&mut c, &t.id));

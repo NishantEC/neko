@@ -206,5 +206,9 @@ fn commit_inner(shared: &Shared, task: &TaskId, message: &str, files: &[String],
             crate::undo::set(shared, &mut core, &run, crate::undo::unavailable(&e));
         }
     }
+    // The row says what Neko did last (until the agent has newer words).
+    if let Some(id) = g.head() {
+        crate::undo::note_line(shared, task, &format!("Committed {}", id.chars().take(7).collect::<String>()));
+    }
     Reply::Ok
 }

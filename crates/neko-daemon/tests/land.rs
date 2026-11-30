@@ -253,6 +253,11 @@ fn a_squash_leaves_a_line_and_undo_puts_main_back_when_it_has_not_moved() {
     // The Overview says "Landed in main", and the Land row is gone.
     let o = overview(&mut c, &t.id);
     assert!(o.land.is_none());
+    let row_line = |c: &mut Client| match c.request(Request::GetTask { task: t.id.clone() }).unwrap() {
+        Reply::Task { task } => task.latest_line,
+        r => panic!("{r:?}"),
+    };
+    assert_eq!(row_line(&mut c), "Landed in main", "the row says what Neko did last");
     assert_eq!(o.landed, Some(LandedIn { base: "main".into(), how: LandHow::Squash, id: squashed.clone() }));
     // Main has not moved since: Undo is a reset, asked first, naming main.
     let now = landed_now(&mut c, &t.id);
@@ -268,6 +273,7 @@ fn a_squash_leaves_a_line_and_undo_puts_main_back_when_it_has_not_moved() {
     assert!(!repo.0.join("CHANGELOG.md").exists(), "the squashed files went with it");
     assert!(branches(&repo.0).contains(&format!("refs/heads/{} ", row.branch)), "the neko/ branch is kept");
     assert_eq!(landed_state(&landed_part(&mut c, &t.id)), LandedState::Undone);
+    assert_eq!(row_line(&mut c), "Undone");
     // The Land row is back, because the branch has commits main lacks again; "Landed" is not said any more.
     let o = overview(&mut c, &t.id);
     assert_eq!(o.land.map(|l| l.ahead), Some(2));

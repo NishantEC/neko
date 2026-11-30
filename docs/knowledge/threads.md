@@ -29,7 +29,10 @@ The Needs you list uses the same predicate (`needs::failure_of`), so a thread's 
   (`Task::unread`); the app shows it as a semibold title.
 - `latest_line`: the last line with words in it of the newest agent words (Markdown's marks dropped), cut to 120 characters. It
   is written with the part, in the same transaction, and the task is pushed (`task_updated`) when it changes, which is at most as
-  often as the words are written to disk (every 3 s).
+  often as the words are written to disk (every 3 s). What **Neko itself** did last is written to the same field when it happens
+  (`Store::set_note_line`, `undo::note_line`): "Committed a1cfcc7" after a commit, "Landed in main" after a landing, "Undone" or
+  "Redone" after Undo or Redo, "Reverted" after a revert. The agent's next words replace it, so the line is always the newest of the
+  two; the row, the band and Needs you all read this one field (`threads::second_line`). Rig scenario `row-after-land`.
 - `failure_line`: why the last run failed, while the thread is `Failed`.
 - `thread_status`: **Working** (a run is going, also while it waits on a request), **Waiting** (no run, and the thread waits on its
   kittens, its clowder, a timer or a watch: `subagents.md`, `cats.md`, `waits.md`), **Failed** (the last run failed and the person has not opened the thread since) or **Idle**. It is
