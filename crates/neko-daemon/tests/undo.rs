@@ -424,17 +424,17 @@ fn generated_files_are_counted_apart_listed_last_and_undone_with_the_rest() {
     let tree = PathBuf::from(&run.workdir);
     let u = run.undo.clone().unwrap();
     let ch = u.changes.unwrap();
-    assert_eq!((ch.files, ch.generated, ch.added, ch.removed), (2, 2, 6, 0), "the run card counts what git shows, the compiled files apart: {u:?}");
+    assert_eq!((ch.files, ch.generated, ch.added, ch.removed), (3, 2, 6, 0), "the run card counts what git shows, the compiled files apart: {u:?}");
     assert!(tree.join("__pycache__/calc.cpython-312.pyc").exists());
     // Review lists the source first and the generated files last, and only the source has lines.
     let Reply::Diff { diff } = c.request(Request::GetDiff { task: task.id.clone(), run: Some(run.id.clone()), source: DiffSource::Run }).unwrap() else { panic!("no diff") };
     let order: Vec<(&str, bool)> = diff.files.iter().map(|f| (f.path.as_str(), f.generated)).collect();
-    assert_eq!(order, vec![("calc.py", false), ("test_calc.py", false), ("__pycache__/calc.cpython-312.pyc", true), ("__pycache__/test_calc.cpython-312-pytest-8.pyc", true)]);
+    assert_eq!(order, vec![("calc.py", false), ("logo.png", false), ("test_calc.py", false), ("__pycache__/calc.cpython-312.pyc", true), ("__pycache__/test_calc.cpython-312-pytest-8.pyc", true)]);
     assert_eq!((diff.added, diff.removed, diff.generated()), (6, 0, 2));
     // The Overview counts the same way, uncommitted too.
     let Reply::Overview { overview } = c.request(Request::GetOverview { task: task.id.clone() }).unwrap() else { panic!("no overview") };
     let unc = overview.uncommitted.unwrap();
-    assert_eq!((unc.files, unc.generated, unc.added), (2, 2, 6), "{overview:?}");
+    assert_eq!((unc.files, unc.generated, unc.added), (3, 2, 6), "{overview:?}");
     assert_eq!(overview.uncommitted_files.last().map(|f| f.generated), Some(true));
     assert!(overview.committed.is_none(), "nothing was committed");
     // Undo puts everything back, the compiled files too; redo brings them all.

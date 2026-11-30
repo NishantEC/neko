@@ -756,6 +756,7 @@ impl Fake {
                 // What a Python run leaves: two source files and, beside them, the compiled files Python wrote (not ignored by the repository).
                 let p = |rel: &str| format!("{cwd}/{rel}");
                 let _ = std::fs::write(p("calc.py"), "def multiply(a, b):\n    return a * b\n");
+                let _ = std::fs::write(p("logo.png"), [0x89, b'P', b'N', b'G', 0, 1, 2, 3]);
                 let _ = std::fs::write(p("test_calc.py"), "from calc import multiply\n\ndef test_multiply():\n    assert multiply(2, 3) == 6\n");
                 let _ = std::fs::create_dir_all(p("__pycache__"));
                 let _ = std::fs::write(p("__pycache__/calc.cpython-312.pyc"), [0x16, 0x0d, 0x0d, 0x0a, 0, 1, 2, 3]);

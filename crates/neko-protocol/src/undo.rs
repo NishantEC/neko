@@ -158,7 +158,7 @@ pub struct DiffFile {
     pub old_mode: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub new_mode: Option<String>,
-    /// A new file that is clearly generated ([`looks_generated`]) or binary: listed last, folded into "N generated files".
+    /// A new file that is on the generated list ([`looks_generated`]): listed last, folded into "N generated files".
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub generated: bool,
 }
@@ -207,7 +207,7 @@ impl DiffSummary {
         self.files.iter().filter(|f| !f.generated)
     }
 
-    /// How many generated or binary new files there are.
+    /// How many generated new files there are.
     pub fn generated(&self) -> u32 {
         self.files.iter().filter(|f| f.generated).count() as u32
     }

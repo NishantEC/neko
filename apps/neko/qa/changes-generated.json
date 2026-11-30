@@ -1,7 +1,7 @@
 {
   "name": "changes-generated",
   "title": "Generated files are not changes",
-  "about": "A run (the fake's pycache script) adds calc.py, test_calc.py and two compiled files under __pycache__/ in a git project's worktree (nothing ignores them). The run card and Overview count the two source files; the two compiled files are one quiet line, \"2 generated files\", listed last in Review and folded until opened. Undo removes all four files, and the person's checkout is untouched.",
+  "about": "A run (the fake's pycache script) adds calc.py, test_calc.py, a binary logo.png and two compiled files under __pycache__/ in a git project's worktree (nothing ignores them). The run card and Overview count the three real files (the logo is real work, shown as a binary file with its size); the two compiled files are one quiet line, \"2 generated files\", listed last in Review and folded until opened. Undo removes all five files, and the person's checkout is untouched.",
   "cli": [
     "fake"
   ],
@@ -83,7 +83,7 @@
           {
             "see": {
               "key": "pane-changes-figures",
-              "label": "2 files changed"
+              "label": "3 files changed"
             }
           },
           {
@@ -91,7 +91,7 @@
               "of": {
                 "key": "pane-file-*"
               },
-              "is": 2
+              "is": 3
             }
           },
           {
@@ -103,7 +103,7 @@
         ]
       },
       "within": 15,
-      "expect": "Overview counts 2 files and says 2 generated files on a quiet line; only the two source files are listed"
+      "expect": "Overview counts 3 files (the new logo.png is a normal file) and says 2 generated files on a quiet line; only the three real files are listed"
     },
     {
       "do": "assert",
@@ -112,7 +112,7 @@
           {
             "see": {
               "key": "run-*",
-              "name": "Changed 2 files"
+              "name": "Changed 3 files"
             }
           },
           {
@@ -123,7 +123,7 @@
           }
         ]
       },
-      "expect": "The run card says Changed 2 files, then the generated files apart"
+      "expect": "The run card says Changed 3 files, then the generated files apart"
     },
     {
       "do": "snap",
@@ -164,7 +164,31 @@
         ]
       },
       "within": 10,
-      "expect": "Review lists the two source files and one line for the generated files"
+      "expect": "Review lists the real files and one line for the generated files"
+    },
+    {
+      "do": "assert",
+      "that": {
+        "all": [
+          {
+            "see": {
+              "name": "logo.png",
+              "in": {
+                "key": "changes-files"
+              }
+            }
+          },
+          {
+            "see": {
+              "name": "Binary, not shown",
+              "in": {
+                "key": "changes-files"
+              }
+            }
+          }
+        ]
+      },
+      "expect": "The new logo.png is a normal changed file: listed with the real files, \"Binary, not shown\", not folded into the generated line"
     },
     {
       "do": "assert",
@@ -174,7 +198,7 @@
             "key": "diff-*-trigger",
             "role": "button"
           },
-          "is": 2
+          "is": 3
         }
       },
       "expect": "The compiled files are not listed until the line is opened"
@@ -193,7 +217,7 @@
             "key": "diff-*-trigger",
             "role": "button"
           },
-          "is": 4
+          "is": 5
         }
       },
       "within": 10,
@@ -226,7 +250,7 @@
         "all": [
           {
             "sh": {
-              "run": "cd \"$(git -C files/acme-calc worktree list --porcelain | sed -n 's/^worktree //p' | tail -n 1)\" && ls calc.py test_calc.py __pycache__ 2>/dev/null | wc -l | tr -d ' '",
+              "run": "cd \"$(git -C files/acme-calc worktree list --porcelain | sed -n 's/^worktree //p' | tail -n 1)\" && ls calc.py test_calc.py logo.png __pycache__ 2>/dev/null | wc -l | tr -d ' '",
               "is": "0"
             }
           },

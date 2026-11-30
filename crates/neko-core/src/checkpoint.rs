@@ -563,9 +563,9 @@ pub fn files(f: &Folder, a: &str, b: &str) -> Result<Vec<DiffFile>, Refusal> {
         if file.status == FileStatus::Submodule {
             file.binary = false;
         }
-        // A new file that is clearly generated, or is not text at all, is folded away in every list (display only: a checkpoint
+        // A new file on the documented generated list (never one merely because it is binary: a new logo.png is real work) is folded away in every list (display only: a checkpoint
         // holds it all the same, and undo restores it).
-        file.generated = file.status == FileStatus::Added && (file.binary || neko_protocol::undo::looks_generated(&file.path));
+        file.generated = file.status == FileStatus::Added && neko_protocol::undo::looks_generated(&file.path);
         out.push(file);
     }
     Ok(out)

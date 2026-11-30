@@ -452,10 +452,11 @@ fn generated_files_are_counted_apart_and_undo_still_removes_them() {
     let files = checkpoint::files(&f, &start.tree, &end.tree).unwrap();
     let names: Vec<(&str, bool)> = files.iter().map(|x| (x.path.as_str(), x.generated)).collect();
     assert!(!names.iter().any(|(p, _)| p.ends_with(".log") || p.ends_with(".local") || p.ends_with(".global")), "git's own ignore rules apply: {names:?}");
-    assert_eq!(names.iter().filter(|(_, g)| *g).count(), 3, "two .pyc files and a binary file: {names:?}");
+    assert_eq!(names.iter().filter(|(_, g)| *g).count(), 2, "two .pyc files; blob.dat is binary but real work: {names:?}");
+    assert!(names.contains(&("blob.dat", false)), "a new binary file not on the list is a normal file: {names:?}");
     assert!(names.contains(&("calc.py", false)) && names.contains(&("test_calc.py", false)), "{names:?}");
     let c = checkpoint::changes(&f, &start.tree, &end.tree).unwrap();
-    assert_eq!((c.files, c.generated, c.added, c.removed), (2, 3, 6, 0), "only what git would show is counted and has lines: {files:?}");
+    assert_eq!((c.files, c.generated, c.added, c.removed), (3, 2, 6, 0), "only what git would show is counted and has lines: {files:?}");
     // Undo still restores them exactly: they are in the checkpoint.
     checkpoint::restore(&f, &tmp(&t), &end.tree, &start.tree, &limits).unwrap();
     assert!(!r.join("__pycache__").exists() && !r.join("calc.py").exists() && !r.join("blob.dat").exists(), "undo removes the generated files too");
