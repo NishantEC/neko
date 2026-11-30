@@ -646,6 +646,8 @@ Generated from `apps/neko/qa/*.json` (the docs lint, `crates/neko-core/tests/doc
 | `subagents-own-copy` | Two kittens write in a copy of their own and the thread merges them | fake CLI |
 | `kittens-merge` | Neko merges two finished kittens into the thread's branch, and Undo merge | fake CLI |
 | `land-squash` | Land a thread's branch in main as one squashed commit | fake CLI |
+| `new-thread-chips` | New thread has Model, Effort and Access, says where the thread will work, and the first run uses the choices | fake CLI |
+| `row-after-land` | The sidebar row says "Landed in main" once Neko has landed the thread | fake CLI |
 | `commit-sheet` | Neko commits itself: Commit…, a suggested message, exactly the files listed, Undo | fake CLI |
 | `land-shown` | Landing is visible: a line in the thread and "Landed in main" in the Overview | fake CLI |
 | `land-undo` | Undo a landing: main goes back after a question naming main | fake CLI |
