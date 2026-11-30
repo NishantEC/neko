@@ -54,6 +54,9 @@ claude -p --input-format stream-json --output-format stream-json --verbose --inc
 - **`--strict-mcp-config` is passed** unless Settings ▸ Plugins has "Also give runs my own Claude Code MCP servers" on (`Settings.own_mcp`,
   off by default). Without it the CLI also loads the MCP servers in the person's own settings (measured: about 25 servers, 480 tools),
   which slows every run and gives it tools Neko did not choose. This changes the plugin host's first choice (`plugins.md`).
+- A thread's agent (not a kitten) is also told, in one short paragraph (`subagents::REVIEW_PARAGRAPH`), that Neko shows the person the
+  diff (Review), can undo each run and lands the branch (Merge or Squash), so it does not tell them to run `git diff` or `git commit`,
+  to edit `.gitignore`, or that "nothing is committed", and does not commit unless asked.
 - Every run's system text (`--append-system-prompt`) is the cat's block, then the kitten paragraph, then, for a kitten, three lines
   about itself (`subagents.md`): one argument, the same bytes on every run.
 - `NEKO_MCP_PORT` and `NEKO_MCP_SECRET` are in the CLI's environment on every run: how its `neko` server finds the daemon

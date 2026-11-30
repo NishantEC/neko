@@ -22,8 +22,11 @@ setting is `Settings.queue_first`; only the screen reads it (it chooses the mode
 `follow_up` steers, as it always did.
 
 The Send button is Stop while the box is empty and Send once there are words. A chip beside it (`send-mode`) names what Return does
-and opens a menu with the three ways and their keys; choosing one sends in that mode. Under the box a quiet line says what each key
-does ("Return steers · ⌥Return queues · ⌘Return sends now · ⇧⌘Return interrupts") while words are typed. The placeholder says
+and opens a menu with the three ways and their keys; choosing one sends in that mode. What each key does ("Return steers · ⌥Return
+queues · ⌘Return sends now · ⇧⌘Return interrupts") is that chip's tooltip: nothing is drawn under or inside the box for it (a line
+there was drawn over the chips, 2026-11-30). **Layout:** the box is the text, then one toolbar row: Model, Effort, Access (and the
+context ring and the send mode once there is something to say), then Send or Stop at the right. No two of these may overlap, in
+idle, typing, working and waiting, at 1280, 1100 and the 760 minimum (`tests/composer_layout.rs`). The placeholder says
 "Steer the agent (⌥↩ to queue)". Escape stops the agent only from an empty box; with words typed it stops nothing (⌘. stops from
 anywhere, `app-shell.md`, "Keyboard safety"). It never answers a request.
 

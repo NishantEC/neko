@@ -80,7 +80,14 @@ that is the thread's word on every surface, not "Failed". Counts agree with thei
 - **Groups:** one per project in the person's order (⌥⌘↑/↓ as before), removed ones that still have threads, No project last. View
   (the three lines at the Threads header's right) groups by Project (default) or None (one list; each row names its project at the
   right of line 2). The choice is kept in the prefs (`thread-grouping`). Show more appears after 8 rows in a group.
-- **With no thread at all** the section says "Threads you start appear here" and No project is not listed.
+- **With no thread at all** the section says "Threads you start appear here" and No project is not listed; a project shows only its
+  name. While the daemon's list is on its way the section says "Loading…" once and nothing else. "No threads yet" is only for a
+  project with none when other projects have some.
+- **A thread's title** is made when it starts, with no model call, by `neko_protocol::title::short_title`: the first line's first
+  clause (cut at `,` `;` `.` `?`, "then", "because", "where"… and a second job after "and"), leading politeness ("Can you", "Please")
+  dropped, the imperative verb kept, at most seven words, brackets and backticks kept whole (`multiply(a, b)`), no dangling "to" or
+  "the", no trailing punctuation. The words stay whole in the transcript. A title cut by the older rule (ending in "…") is made again
+  from the words in the app. There is no rename yet; when there is, the person's name wins.
 
 Kittens are not threads: no row, no group. Not here yet (later slices): drag a row onto a cat. `u` for Mark as unread (and `a` for Archive) was left out: in a list that jumps to a typed name it would swallow the letter.
 

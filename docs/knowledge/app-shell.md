@@ -168,7 +168,7 @@ before `main` runs, measured with `--list-scenes` on a fresh copy), not the daem
   words (a turn has no head: no portrait, name or "done" row) are Markdown on the page, no bubble, selectable; only a run's final answer has a copy button.
 - **Steps** are quiet single lines that fold, built on rune-ui's FoldLine, hung on a hairline rail in the margin with neutral marks (a tick in the third ink, a dash for denied). A shell step is its command, on one line, cut in its
   middle past 72 characters (the whole command is in the fold); other tools read as phrases ("Read src/app.rs", "Edited
-  ~/notes.md", "Searched for “Settings”"). Paths inside the task's folder are relative; under home they start `~/`. A duration
+  ~/notes.md", "Searched for “Settings”"). Paths inside the task's folder are relative (also when the CLI names it through `/private`: `/tmp` and `/private/tmp` are one folder); under home they start `~/`. The same rule words the step's expanded input, the request card, Needs you and notifications (`neko_protocol::paths`). A duration
   under a second is not shown. A command that exited non-zero keeps the finished mark with "exit 1" beside it; the red mark is
   only for a tool that could not run; a denied step says "Denied".
 - **Thinking**: a thought with no words shows nothing. While the agent thinks and nothing else arrives, one live line says
@@ -204,8 +204,12 @@ before `main` runs, measured with `--list-scenes` on a fresh copy), not the daem
   is bold while there is activity the person has not seen; opening the thread (and anything that arrives while it is in view and Neko
   is in front) reads it. Under the title: the thread's state as `describe` says it (`Needs you · …`, `Failed · …`, `Stopped · …`, `Waiting · …`), else the agent's last line. The band says the same after the title for a state that needs saying. The row's description says the state,
   the line and the age in words. When the run ended with a question the composer says "Answer the question. Claude is waiting for your answer", ahead of anything it rests on.
-- **The task's folder** is in the pane's Overview (the newest run's working folder, else the chosen one, shortened with `~` and cut in its
-  middle, the branch, Reveal in Finder and Copy branch), not in the band. The window title follows the task. Finishing, failing and
+- **The task's folder** is in the pane's Overview, not in the band. A thread working in its own copy reads "acme-calc · its own copy"
+  (the project, never the copy's temporary path), with the branch row below; Reveal in Finder opens the folder the work is in. A
+  thread in the person's own folder shows that folder, shortened with `~` and cut in its middle. Copy branch beside the branch.
+- **Copy** is in one place for every message, the person's, the agent's and a cat's: its top right corner, hanging over the top edge,
+  shown while the pointer is on the message or the keyboard is in it, out of the flow so it moves nothing (`turn::hover_copy`).
+- **A request card that arrives by itself** takes the keyboard with no focus ring; Tab, the arrows or ⌘2 show one. The window title follows the task. Finishing, failing and
   needing you are announced (`Tx::announce`).
 - **New thread's Project chip** is a pop-up menu in the chip row under the composer, with the other chips: No project, the projects, "Add folder…" (the Mac's open
   panel, Rune's `native-file-dialog`, rfd). The choice is kept in the prefs (`last-workspace`). See `workspaces.md`.
