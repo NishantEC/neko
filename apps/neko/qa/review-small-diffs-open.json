@@ -1,0 +1,188 @@
+{
+  "name": "review-small-diffs-open",
+  "title": "A small review opens readable",
+  "about": "A run (the fake's small script) edits one line of README.md and adds a six-line file. Review opens on exactly those two files with their lines already showing, the edit before the new file. A run that changed many files (the fake's many script) stays folded with its counts.",
+  "cli": [
+    "fake"
+  ],
+  "size": [
+    1280,
+    800
+  ],
+  "setup": {
+    "files": {
+      "acme-calc": {
+        "git": true,
+        "files": {
+          "README.md": "# Acme\nA small project.\n"
+        }
+      }
+    },
+    "daemon_env": {
+      "NEKO_FAKE_RECORD": "$work/fake-record.jsonl"
+    }
+  },
+  "steps": [
+    {
+      "do": "git-record",
+      "repo": "$files/acme-calc",
+      "as": "before"
+    },
+    {
+      "do": "choose-folder",
+      "path": "$files/acme-calc"
+    },
+    {
+      "do": "click",
+      "on": {
+        "key": "composer-input"
+      }
+    },
+    {
+      "do": "type",
+      "text": "Add multiply [fake:small]"
+    },
+    {
+      "do": "key",
+      "key": "return"
+    },
+    {
+      "do": "wait",
+      "until": {
+        "all": [
+          {
+            "see": {
+              "key": "band-title",
+              "text": "Add multiply"
+            }
+          },
+          {
+            "see": {
+              "name": "Worked for"
+            }
+          }
+        ]
+      },
+      "within": 15,
+      "expect": "The run finishes"
+    },
+    {
+      "do": "wait",
+      "until": {
+        "see": {
+          "key": "run-*-review"
+        }
+      },
+      "within": 15,
+      "expect": "The run card offers Review"
+    },
+    {
+      "do": "click",
+      "on": {
+        "key": "run-*-review"
+      }
+    },
+    {
+      "do": "wait",
+      "until": {
+        "all": [
+          {
+            "see": {
+              "name": "README.md",
+              "in": {
+                "key": "changes-files"
+              }
+            }
+          },
+          {
+            "see": {
+              "name": "calc.py",
+              "in": {
+                "key": "changes-files"
+              }
+            }
+          },
+          {
+            "see": {
+              "name": "A tidy project.",
+              "in": {
+                "key": "changes-files"
+              }
+            }
+          },
+          {
+            "see": {
+              "name": "return a * b",
+              "in": {
+                "key": "changes-files"
+              }
+            }
+          }
+        ]
+      },
+      "within": 10,
+      "expect": "Both small diffs are open: their lines show without a click"
+    },
+    {
+      "do": "snap",
+      "name": "review-small",
+      "expect": "Review with both files open"
+    },
+    {
+      "do": "click",
+      "on": {
+        "key": "reply-input"
+      }
+    },
+    {
+      "do": "type",
+      "text": "Now generate lots [fake:many:50]"
+    },
+    {
+      "do": "key",
+      "key": "return"
+    },
+    {
+      "do": "wait",
+      "until": {
+        "see": {
+          "key": "run-*-review",
+          "nth": 1
+        }
+      },
+      "within": 20,
+      "expect": "The second run finishes"
+    },
+    {
+      "do": "click",
+      "on": {
+        "key": "changes-source-1"
+      }
+    },
+    {
+      "do": "wait",
+      "until": {
+        "see": {
+          "name": "many/0.txt",
+          "in": {
+            "key": "changes-files"
+          }
+        }
+      },
+      "within": 10,
+      "expect": "The big review lists its files"
+    },
+    {
+      "do": "assert",
+      "that": {
+        "gone": {
+          "name": "A tidy project.",
+          "in": {
+            "key": "changes-files"
+          }
+        }
+      },
+      "expect": "and keeps them folded: even the small README diff stays closed once the review is big"
+    }
+  ]
+}
