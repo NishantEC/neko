@@ -461,9 +461,9 @@ fn threads_section(s: &App, t: &Theme, layer: &mut Vec<El>) -> El {
     }
     let mut section = col().key("threads-section").role("group").label("Threads").w_full().gap(row_gap).pt(t.space.at(GROUP_GAP_STEPS)).child(head);
     if none_at_all {
-        section = section.child(row().key("threads-none").h(row_1(t)).pl(t.metrics.gap).center_y().child(text("Threads you start appear here").font(t.ty.sm).color(t.ink_faint())));
+        section = section.child(row().key("threads-none").h(row_1(t)).pl(t.metrics.gap).center_y().child(text("Threads you start appear here").key("threads-none-line").font(t.ty.sm).color(t.ink_faint())));
     } else if !loaded {
-        section = section.child(row().key("threads-none").h(row_1(t)).pl(t.metrics.gap).center_y().child(text("Loading…").font(t.ty.sm).color(t.ink_faint())));
+        section = section.child(row().key("threads-none").h(row_1(t)).pl(t.metrics.gap).center_y().child(text("Loading…").key("threads-none-line").font(t.ty.sm).color(t.ink_faint())));
     }
     section = section.child(groups);
     let add: PressTx<App> = Rc::new(|s: &mut App, tx: &mut rune::Tx| crate::pick_folder(s, Pick::Add { select: false }, tx));
