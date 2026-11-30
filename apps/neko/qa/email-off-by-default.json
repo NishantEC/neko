@@ -42,6 +42,22 @@
       "do": "wait",
       "until": {
         "see": {
+          "key": "plugin-row-email"
+        }
+      },
+      "within": 20,
+      "expect": "Settings > Plugins lists Email"
+    },
+    {
+      "do": "click",
+      "on": {
+        "key": "plugin-row-email"
+      }
+    },
+    {
+      "do": "wait",
+      "until": {
+        "see": {
           "key": "email-card",
           "label": "Email: Off"
         }

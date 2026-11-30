@@ -19,6 +19,7 @@ fn settings(s: &mut App, i: EmailInfo) {
     s.email_changed(i);
     s.settings_open = true;
     s.settings_page = crate::plugins::SETTINGS_PAGE;
+    s.plugin_ui.view = crate::plugins::View::Detail(crate::plugins::Which::Email);
     s.tasks_loaded = true;
     // Searching for it leaves only its card on the page, so the picture shows all of it.
     s.settings_query = rune::TextEdit::new("email");

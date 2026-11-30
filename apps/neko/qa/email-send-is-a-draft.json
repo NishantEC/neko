@@ -55,6 +55,12 @@
       }
     },
     {
+      "do": "click",
+      "on": {
+        "key": "plugin-row-email"
+      }
+    },
+    {
       "do": "wait",
       "until": {
         "see": {

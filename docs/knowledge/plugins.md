@@ -318,7 +318,7 @@ Settings ▸ Plugins (⌘, then Plugins in the page list) is one compact page (`
 - **The list.** One row per plugin on a quiet surface, hairlines between: an icon, the name, one line of state (`Off`, `On · 2 cats`,
   `Waiting for your approval`, `Needs a bot token`, `Waiting for the code`, `On · paired with Asha`, `Off · safe mode`) and, for a
   plugin that can be switched, its switch. Two groups: "Added by you" (the pasted and folder plugins, oldest first) and "Comes
-  with Neko" (the Browser and Telegram, always listed, off until switched on). The switches keep their keys (`browser-switch`,
+  with Neko" (the Browser, Telegram and Email, always listed, off until switched on). The switches keep their keys (`browser-switch`,
   `telegram-switch`, `plugin-<id>-switch`) and are their own controls beside the row, never inside it. The row itself
   (`plugin-row-<id>`, `plugin-row-browser`, `plugin-row-telegram`) opens the plugin.
 - **The detail.** The plugin's whole card, in place, under a heading row with a back control (`plugins-back`: "‹ Plugins", or "‹ Catalog"
