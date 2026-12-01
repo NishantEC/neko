@@ -245,6 +245,42 @@ fn a_notification_that_comes_due_with_no_screen_waits_for_one_the_same_day() {
     assert_eq!(due_within(&mut back, Duration::from_millis(800)), None);
 }
 
+/// A Mac that slept for most of a day: work finishes, the morning notification is off, the clock moves `sleep` ahead (the Mac slept),
+/// the morning is set for three hours on from there and the clock moves just past it. Returns whether the notification came.
+/// The sleep is at least 23 hours and lands before 21:00 UTC, so "three hours on" is still the same day whatever hour this runs at.
+fn morning_after_a_long_sleep(name: &str, read_first: bool) -> Option<BriefingCounts> {
+    let d = daemon(name);
+    let mut c = screen(&d);
+    let off = BriefingSettings { morning_on: false, morning_at: "08:00".into() };
+    assert!(matches!(c.request(Request::SetBriefingSettings { settings: off }).unwrap(), Reply::BriefingSettings { .. }));
+    if read_first {
+        assert!(matches!(c.request(Request::MarkBriefingRead).unwrap(), Reply::Briefing { .. }));
+    }
+    finished_task(&mut c, "Check the docs [fake:plain]");
+    let day = 24 * HOUR;
+    let to_fifteen = (15 * HOUR - now_ms().rem_euclid(day)).rem_euclid(day);
+    let woke = if to_fifteen < 23 * HOUR { to_fifteen + day } else { to_fifteen };
+    clock(&mut c, woke);
+    let at = utc_in(woke + 3 * HOUR);
+    assert!(matches!(c.request(Request::SetBriefingSettings { settings: BriefingSettings { morning_on: true, morning_at: at } }).unwrap(), Reply::BriefingSettings { .. }));
+    clock(&mut c, woke + 3 * HOUR + 2 * MIN);
+    due_within(&mut c, Duration::from_secs(4))
+}
+
+#[test]
+fn a_morning_after_a_sleep_of_most_of_a_day_comes_when_the_work_is_in_the_window() {
+    // The person has read the Briefing before: the window runs from then, however long the Mac slept, and the morning comes.
+    let counts = morning_after_a_long_sleep("briefing-long-sleep-read", true).expect("the morning's notification after the sleep");
+    assert_eq!(counts.finished, 1);
+}
+
+#[test]
+fn a_morning_with_nothing_in_the_window_posts_nothing_even_after_a_long_sleep() {
+    // Nothing read yet: the window is the last 24 hours (docs/knowledge/briefing.md), and the work ended more than a day ago, so the
+    // morning has no news. It is the window that is empty, not the scheduler that missed the morning.
+    assert_eq!(morning_after_a_long_sleep("briefing-long-sleep-first", false), None);
+}
+
 #[test]
 fn the_briefing_never_asks_a_model_for_anything() {
     // A daemon whose CLI cannot run at all still derives a briefing from its records: it spawns nothing to write it.

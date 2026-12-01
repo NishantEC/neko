@@ -117,6 +117,12 @@ new briefing and pushes it to every screen.
 - **No screen.** With no screen connected when the time comes, the notification waits (no timer) and is posted when one connects,
   if it is still that day.
 
+- **A sleep of most of a day.** The scheduler does not miss that day's morning however far the clock jumped: it looks at the latest
+  morning time since the cursor and posts it if it is today's. What can leave it silent is the window: until the Briefing has been
+  read once, the window is the last 24 hours, so work that ended more than a day before the Mac woke is not news (the Briefing page
+  shows the same empty window). After a read, the window runs from it and the morning comes (both tested, with a sleep of 23 to 47
+  hours: `a_morning_after_a_sleep_of_most_of_a_day_…`, `a_morning_with_nothing_in_the_window_…`).
+
 Limits: nothing is posted while Neko is not running or the Mac is asleep (the daemon starts with the app); a notification waits for
 a screen only as long as the daemon runs; Neko cannot wake the Mac. These are Rounds' limits too (`rounds.md`).
 
