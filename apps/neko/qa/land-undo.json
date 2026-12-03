@@ -102,6 +102,16 @@
       "expect": "The line has its Undo"
     },
     {
+      "do": "wait",
+      "until": {
+        "gone": {
+          "key": "landed-*-why"
+        }
+      },
+      "within": 20,
+      "expect": "What Undo can do has arrived: no \"Checking\u2026\" reason, the button is on"
+    },
+    {
       "do": "click",
       "on": {
         "key": "landed-*-undo"
