@@ -58,7 +58,7 @@ fn running_now_lists_the_working_thread_with_its_line_and_the_cats_with_their_st
     let rt = runtime((1200.0, 800.0), false, scene("project-page"));
     assert_eq!(text_of(&rt, &format!("project-running-{}-line", working(&rt).id.0)), "Running the tests for retry.rs.");
     assert_eq!(text_of(&rt, "project-running-cat-cat_tofu-words"), "working");
-    assert_eq!(text_of(&rt, "project-running-cat-cat_mochi-words"), "napping until 18:00");
+    assert!(!exists(&rt, "project-running-cat-cat_mochi-words"), "a napping cat is under Cats here only");
     assert!(!exists(&rt, "project-running-empty"));
 }
 
@@ -155,4 +155,44 @@ fn command_k_lists_the_project_as_open_project_and_return_opens_its_page() {
     settle(&mut rt);
     assert_eq!(rt.state.project_open.as_deref(), Some("ws_acme"));
     assert!(has_text(&rt, "Running now"));
+}
+
+#[test]
+fn a_napping_cat_is_listed_under_cats_here_and_never_under_running_now() {
+    let rt = runtime((1200.0, 800.0), false, scene("project-page"));
+    assert!(!exists(&rt, "project-running-cat-cat_mochi"), "mochi naps until 18:00: not running");
+    assert_eq!(text_of(&rt, "project-cat-cat_mochi-words"), "napping until 18:00");
+    assert!(exists(&rt, "project-running-cat-cat_tofu"), "tofu's thread is working");
+}
+
+#[test]
+fn a_project_card_with_eight_servers_shows_its_answers_without_scrolling_and_folds_the_list() {
+    for size in SIZES {
+        let mut rt = runtime(size, false, scene("needs-you-project-mcp-many"));
+        let key = "need-project-mcp:ws_acme";
+        for button in ["approve", "review", "decline"] {
+            let k = format!("{key}-{button}");
+            let (_, y) = rt.find(&k).unwrap_or_else(|| panic!("no {k} at {size:?}"));
+            assert!(y > 0.0 && y < size.1 - 24.0, "{k} is at y={y}, below the fold of {size:?}");
+        }
+        let shown = (0..8).filter(|i| exists(&rt, &format!("{key}-server-{i}-runs"))).count();
+        assert_eq!(shown, 3, "three servers, then the rest behind a button, at {size:?}");
+        assert!(has_text(&rt, "and 5 more"));
+        // The button is a press at the wide size; in the small window it is below the fold with the servers (the page scrolls), so
+        // its action is taken directly.
+        if size.0 > 1000.0 {
+            click(&mut rt, &format!("{key}-more"));
+        } else {
+            rt.update(|s, _| s.flip("need-project-mcp:ws_acme-servers-all"));
+            settle(&mut rt);
+        }
+        assert!((0..8).all(|i| exists(&rt, &format!("{key}-server-{i}-runs"))), "all eight once opened");
+        assert!(has_text(&rt, "Show fewer"));
+    }
+}
+
+#[test]
+fn arriving_on_a_project_card_shows_no_focus_ring() {
+    let rt = runtime((1200.0, 800.0), false, scene("needs-you-project-mcp"));
+    assert!(rt.state.focus_quiet || rt.state.focus_next.is_none(), "a card answered only by a press has no arrival ring");
 }

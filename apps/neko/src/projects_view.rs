@@ -11,13 +11,19 @@ use crate::ui::agent::mono;
 use crate::ui::base::{Shape, Theme};
 use crate::view::well;
 
+/// Servers a card lists before "and N more".
+pub const SHOWN: usize = 3;
+
 /// The card's body: each server by name, its exact command in mono, the names it is handed (never a value) and, when its entry
 /// changed, what differs. Then the one plain line about where the servers run.
-pub fn ask_details(t: &Theme, key: &str, ask: &PluginAsk) -> El {
+pub fn ask_details(s: &crate::state::App, t: &Theme, key: &str, ask: &PluginAsk) -> El {
     let Some(p) = &ask.project else { return col() };
     let mut body = col().key(format!("{key}-ask")).w_full().gap(t.space.at(3.0));
     let mut list = col().key(format!("{key}-servers")).role("list").label("MCP servers").w_full().gap(t.space.at(3.0));
-    for (i, s) in p.servers.iter().enumerate() {
+    // The first few are shown; the rest are one press away ("and 4 more"), so a long file never pushes the answers off the screen.
+    let all_key = format!("{key}-servers-all");
+    let shown = if s.is_open(&all_key) { p.servers.len() } else { p.servers.len().min(SHOWN) };
+    for (i, s) in p.servers.iter().enumerate().take(shown) {
         let k = format!("{key}-server-{i}");
         let mut one = col().key(format!("srv-{k}")).role("listitem").label(format!("{}: {}", s.name, s.runs)).position_in_set(i + 1, p.servers.len()).w_full().gap(t.space.at(1.5));
         let mut head = row().w_full().gap(t.space.at(2.0)).items_end().child(text(s.name.clone()).font(weight(t.ty.base, t.ty.semibold)).color(t.ink()).truncate().min_w(0.0).shrink().a11y_hidden());
@@ -38,6 +44,10 @@ pub fn ask_details(t: &Theme, key: &str, ask: &PluginAsk) -> El {
         list = list.child(one);
     }
     body = body.child(list);
+    if p.servers.len() > shown || (p.servers.len() > SHOWN && shown == p.servers.len()) {
+        let (words, k) = if shown < p.servers.len() { (format!("and {} more", p.servers.len() - shown), all_key.clone()) } else { ("Show fewer".to_owned(), all_key.clone()) };
+        body = body.child(row().child(crate::ui::button::Button::<crate::state::App>::new(format!("{key}-more"), words).variant(rune_ui_style::ButtonVariant::Link).size(rune_ui_style::Size::Sm).on_press(move |s: &mut crate::state::App| s.flip(&k)).build(t)));
+    }
     body.child(
         text("They run only in threads in this project, started by Claude Code. Neko keeps no value from the file: it passes the file's own settings through, as Claude Code would.")
             .key(format!("{key}-scope"))

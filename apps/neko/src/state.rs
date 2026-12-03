@@ -854,7 +854,8 @@ impl App {
         self.follow_open();
         // With its ring: ⌘↩ acts on the item that has the keyboard, so it shows which one that is.
         self.focus_next = self.visible_needs().first().map(|i| need_key(&i.id));
-        self.focus_quiet = false;
+        // A project's servers card is answered only by a press, never by ⌘↩, so arriving on it shows no ring.
+        self.focus_quiet = self.visible_needs().first().is_some_and(|i| matches!(&i.need, Need::Plugin { ask } if ask.project.is_some()));
         self.needs_moved = Some(std::time::Instant::now());
     }
 

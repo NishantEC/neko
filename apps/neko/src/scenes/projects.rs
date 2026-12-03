@@ -100,6 +100,25 @@ pub fn needs_you_project_mcp(s: &mut App) {
     s.open_needs();
 }
 
+/// Eight servers wait: the card still shows its answers at the top and three servers, then "and 5 more".
+pub fn needs_you_project_mcp_many(s: &mut App) {
+    with_workspaces(s);
+    let a = |n: u32, name: &str, m| server(n, "ws_acme", "acme-api", name, m, Approval::Waiting, true);
+    let list = vec![
+        a(1, "github", mcp("npx", &["-y", "@acme/github-server"], &["GITHUB_TOKEN"])),
+        a(2, "docs", mcp("node", &["tools/docs-server.js", "--space", "engineering"], &[])),
+        a(3, "database", mcp("docker", &["run", "--rm", "-i", "acme/db-mcp"], &["DATABASE_URL", "READ_ONLY"])),
+        a(4, "notes", mcp("uvx", &["acme-notes-mcp"], &[])),
+        a(5, "search", mcp("npx", &["-y", "@acme/search-server"], &["SEARCH_KEY"])),
+        a(6, "logs", mcp("node", &["tools/logs-server.js"], &[])),
+        a(7, "metrics", mcp("uvx", &["acme-metrics-mcp"], &["METRICS_URL"])),
+        a(8, "deploys", mcp("npx", &["-y", "@acme/deploy-server"], &["DEPLOY_TOKEN"])),
+    ];
+    s.needs = vec![item(s, ask_of_project(&list, "acme-api", "ws_acme"), 3)];
+    s.plugins = list;
+    s.open_needs();
+}
+
 /// The same project after the file's entry for `docs` changed, and one new server.
 pub fn needs_you_project_mcp_changed(s: &mut App) {
     with_workspaces(s);

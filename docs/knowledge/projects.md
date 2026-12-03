@@ -15,7 +15,8 @@ cats work here, and what the folder brings to a run.
 
 1. **Running now.** Threads in this project that work or wait on the person, a timer or their kittens, each with the mark and the same
    status line the sidebar gives it ("Needs you · Run cargo test", the agent's latest words); then the cats that have work here, with their
-   face and "working", "needs you" or "napping until 18:00" (the next time of a round of theirs in this project). Empty: "Nothing is
+   face and "working" or "needs you". A napping cat is not running: it is listed only under Cats here, "napping until 18:00" (the next time of a
+   round of theirs in this project; another day keeps its day). Empty: "Nothing is
    running here."
 2. **Cats here.** Every cat with a thread, a clowder thread or a round in the project (or whose own project it is). Empty: "No cat has
    worked here yet."

@@ -485,3 +485,7 @@ None of this ran against the real thing: no test or scene starts the real `claud
    (an unsigned development build may be asked about every time).
 5. The real servers a person will add (`npx`, `uvx`, Docker): that the PATH the check gives them finds their runtime, and that the
    handshake and `tools/list` pages work with them.
+
+The project's Needs you card puts Allow all, Review each and Deny right under its title, so they are on screen at any window size; the servers
+follow, three of them, then "and N more" (and "Show fewer"). Arriving on that card shows no focus ring (only a press answers it, never
+⌘Return); a keyboard move onto it shows the ring as on any card.

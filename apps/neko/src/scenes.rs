@@ -328,6 +328,7 @@ pub const SCENES: &[Scene] = &[
     ("cattain-profile-no-plugins", |s| { plugins::cat_page_no_plugins(s); finish(s) }),
     ("cattain-profile-plugins-none-for-cat", |s| { plugins::cat_page_plugins_none_for_cat(s); finish(s) }),
     ("needs-you-project-mcp", |s| { projects::needs_you_project_mcp(s); finish(s) }),
+    ("needs-you-project-mcp-many", |s| { projects::needs_you_project_mcp_many(s); finish(s) }),
     ("needs-you-project-mcp-changed", |s| { projects::needs_you_project_mcp_changed(s); finish(s) }),
     ("plugins-from-projects", |s| { projects::plugins_from_projects(s); finish(s) }),
     ("project-page", |s| { projects::project_page(s); finish(s) }),

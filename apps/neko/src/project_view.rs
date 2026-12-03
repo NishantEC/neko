@@ -108,7 +108,8 @@ fn empty_line(t: &Theme, key: &str, words: &str) -> El {
 /// Running now: threads at work or waiting on the person here, each with its status line, and the cats that work here.
 fn running(s: &App, t: &Theme, ws: &str) -> El {
     let live: Vec<&Task> = threads_of(s, ws).into_iter().filter(|x| is_running(x)).collect();
-    let working: Vec<&Cat> = cats_here(s, ws).into_iter().filter(|c| cat_words(s, c, ws) != "napping" || s.rounds.iter().any(|r| r.cat.as_deref() == Some(c.id.as_str()) && r.workspace == ws && r.on)).collect();
+    // A napping cat is not running: it is listed under Cats here, with when it wakes.
+    let working: Vec<&Cat> = cats_here(s, ws).into_iter().filter(|c| matches!(cat_words(s, c, ws).as_str(), "working" | "needs you")).collect();
     let mut rows: Vec<El> = Vec::new();
     for task in &live {
         rows.push(thread_row(s, t, "project-running", task));

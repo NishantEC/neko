@@ -336,7 +336,8 @@ pub(crate) fn item_row(s: &App, t: &Theme, item: &NeedsItem, workspace: &str, po
         }
         Need::Plugin { ask } if ask.project.is_some() => {
             // A project's servers wait together: one card, the exact command of each and the names it is handed, and three answers.
-            body = body.child(crate::projects_view::ask_details(t, &key, ask));
+            // The answers come first, under the title: the servers (three, then "and N more") are read below them.
+            plugin_details = Some(crate::projects_view::ask_details(s, t, &key, ask));
             let (a, b, c) = (id.clone(), id.clone(), id.clone());
             let project = ask.name.clone();
             controls = controls.child(named(Control::new(format!("{key}-approve"), "Allow all").name(format!("Allow all of {project}'s servers")).size(Size::Sm), t, false, move |s: &mut App| s.approve_need(&a)));
