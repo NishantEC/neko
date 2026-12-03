@@ -504,6 +504,9 @@ const MIGRATIONS: &[Migration] = &[
     // 29 (core loop, deep slice 2; protocol 36, additive): what a run's undo says beyond its counts, as JSON (`undo_extra`): how many
     // generated files it added (`generated`) and its newest commit (`head`: short id and subject). NULL for a run recorded before.
     Migration::Sql("ALTER TABLE runs ADD COLUMN undo_extra TEXT;"),
+    // The row after something Neko did itself (docs/knowledge/threads.md): 1 while the newest thing in the thread is Neko's own commit, landing
+    // or undo, newer than the last run's state. A run's status or new agent words put it back to 0.
+    Migration::Sql("ALTER TABLE tasks ADD COLUMN neko_acted INTEGER NOT NULL DEFAULT 0;"),
 ];
 
 /// Migration 9's step: each task's `latest_line` from its newest agent words.
@@ -594,6 +597,7 @@ pub(crate) fn task_of(row: &rusqlite::Row<'_>) -> rusqlite::Result<Task> {
         cattain: row.get::<_, i64>(26)? != 0,
         started_by: row.get::<_, Option<String>>(27)?.filter(|c| !c.is_empty()),
         waits: Vec::new(),
+        neko_acted: row.get::<_, i64>(31)? != 0,
         choices: neko_protocol::Choices {
             model: row.get::<_, Option<String>>(28)?.filter(|m| !m.is_empty()),
             effort: row.get::<_, Option<String>>(29)?.and_then(|e| status_of(&e).ok()),
@@ -619,7 +623,7 @@ pub(crate) fn task_of(row: &rusqlite::Row<'_>) -> rusqlite::Result<Task> {
 /// What a new task row writes (the rest of the columns begin empty).
 const INSERT_COLUMNS: &str = "id, workspace_id, words, title, status, created_ms, folder, cat_id, round_id, round_due_ms, round_name, last_read_ms, activity_ms, latest_line, parent_id, sub_number, root_id, in_folder, from_branch, sub_placement, sub_draft, sub_after, sub_branch, cattain, started_by";
 /// What a task is read from, in the order [`task_of`] takes it.
-pub(crate) const TASK_COLUMNS: &str = "id, workspace_id, words, title, status, created_ms, folder, cat_id, round_id, round_due_ms, round_name, last_read_ms, activity_ms, latest_line, parent_id, sub_number, root_id, in_folder, from_branch, pinned_ms, settled_ms, archived_ms, sub_placement, sub_draft, sub_after, sub_branch, cattain, started_by, model, effort, access";
+pub(crate) const TASK_COLUMNS: &str = "id, workspace_id, words, title, status, created_ms, folder, cat_id, round_id, round_due_ms, round_name, last_read_ms, activity_ms, latest_line, parent_id, sub_number, root_id, in_folder, from_branch, pinned_ms, settled_ms, archived_ms, sub_placement, sub_draft, sub_after, sub_branch, cattain, started_by, model, effort, access, neko_acted";
 
 /// Writes a new task and its `task_created` event inside `tx`. Returns the event's sequence number.
 pub(crate) fn insert_task(tx: &rusqlite::Transaction<'_>, task: &Task) -> Result<u64, StoreError> {
@@ -711,7 +715,7 @@ impl Store {
     /// Stores a task (for `cat` when it has one) and its `task_created` event in one transaction. Returns the task and the event's
     /// sequence number.
     pub fn create_task(&mut self, id: &TaskId, workspace: &str, words: &str, folder: Option<&str>, cat: Option<&str>, how: &crate::workplace::Placement, now_ms: i64) -> Result<(Task, u64), StoreError> {
-        let task = Task { id: id.clone(), workspace: workspace.to_owned(), words: words.to_owned(), title: short_title(words), created_ms: now_ms, status: TaskStatus::New, folder: folder.map(str::to_owned), cat: cat.map(str::to_owned), in_folder: how.in_folder, from_branch: how.from_branch.clone(), round: None, last_read_ms: now_ms, activity_ms: now_ms, latest_line: String::new(), failure_line: String::new(), thread_status: neko_protocol::ThreadStatus::Idle, needs_you: false, subagent: None, pinned: false, settled: false, archived: false, cattain: false, started_by: None, waits: Vec::new(), choices: Default::default() };
+        let task = Task { id: id.clone(), workspace: workspace.to_owned(), words: words.to_owned(), title: short_title(words), created_ms: now_ms, status: TaskStatus::New, folder: folder.map(str::to_owned), cat: cat.map(str::to_owned), in_folder: how.in_folder, from_branch: how.from_branch.clone(), round: None, last_read_ms: now_ms, activity_ms: now_ms, latest_line: String::new(), failure_line: String::new(), thread_status: neko_protocol::ThreadStatus::Idle, needs_you: false, subagent: None, pinned: false, settled: false, archived: false, cattain: false, started_by: None, waits: Vec::new(), neko_acted: false, choices: Default::default() };
         let tx = self.conn.transaction()?;
         let seq = insert_task(&tx, &task)?;
         tx.commit()?;

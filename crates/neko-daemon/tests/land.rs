@@ -384,3 +384,135 @@ fn after_landing_the_overview_says_what_is_committed() {
     let done = o.committed.expect("Committed on neko/…: what the landing took into main");
     assert!(done.branch.starts_with("neko/") && done.changes.files == 2, "{done:?}");
 }
+
+// ---- A real clone (core loop, deep slice 5) -------------------------------------------------------------------------------------
+
+/// A clone of a bare "origin" that has history: main checked out in the clone, `origin/main` beside it, the person's identity set.
+fn clone_of_origin(name: &str) -> Repo {
+    let base = temp_dir(name).canonicalize().unwrap();
+    let seed = base.join("seed");
+    std::fs::create_dir_all(seed.join("scripts")).unwrap();
+    git(&seed, &["init", "-q", "-b", "main"]);
+    for i in 1..=6 {
+        std::fs::write(seed.join("scripts").join(format!("tool{i}.sh")), format!("echo {i}\n")).unwrap();
+        std::fs::write(seed.join("README.md"), format!("# Acme\nVersion {i}.\n")).unwrap();
+        commit_all(&seed, &format!("Change {i}"));
+    }
+    // For looking at a bigger, real history by hand: NEKO_LAND_SRC names a repository to clone instead.
+    if let Ok(src) = std::env::var("NEKO_LAND_SRC") {
+        let r = base.join("acme-api");
+        git(&base, &["clone", "-q", "--no-hardlinks", "-b", "main", &src, r.to_str().unwrap()]);
+        git(&r, &["config", "user.name", "Asha"]);
+        git(&r, &["config", "user.email", "asha@example.com"]);
+        return Repo(r);
+    }
+    let origin = base.join("origin.git");
+    git(&base, &["clone", "-q", "--bare", seed.to_str().unwrap(), origin.to_str().unwrap()]);
+    std::fs::remove_dir_all(&seed).unwrap();
+    let r = base.join("acme-api");
+    git(&base, &["clone", "-q", origin.to_str().unwrap(), r.to_str().unwrap()]);
+    git(&r, &["config", "user.name", "Asha"]);
+    git(&r, &["config", "user.email", "asha@example.com"]);
+    git(&r, &["config", "commit.gpgsign", "false"]);
+    Repo(r)
+}
+
+/// A thread whose run left uncommitted changes (the fake edits files); Neko commits them on the thread's branch, as in real work.
+fn committed_thread(c: &mut Client, repo: &Repo) -> Task {
+    let w = match c.request(Request::AddWorkspace { folder: repo.0.to_string_lossy().into_owned() }).unwrap() {
+        Reply::Workspace { workspace, .. } => workspace,
+        r => panic!("add: {r:?}"),
+    };
+    let words = "Add multiply\n[fake:small]".to_owned();
+    let task = match c.request(Request::CreateTask { crew: None, words, workspace: Some(w.id), in_folder: false, from_branch: None, choices: Default::default() }).unwrap() {
+        Reply::Task { task } => task,
+        r => panic!("create: {r:?}"),
+    };
+    wait_done(c, &task.id);
+    let plan = match c.request(Request::GetCommit { task: task.id.clone() }).unwrap() {
+        Reply::CommitPlan { plan: Some(p) } => p,
+        r => panic!("plan: {r:?}"),
+    };
+    let files = plan.files.iter().map(|f| f.path.clone()).collect();
+    assert_eq!(c.request(Request::Commit { task: task.id.clone(), message: "Add multiply".into(), files, branch: None }).unwrap(), Reply::Ok);
+    task
+}
+
+fn landed_as_it_should_be(c: &mut Client, repo: &Repo, t: &Task, how: LandHow) {
+    let first = git(&repo.0, &["rev-parse", "main"]);
+    let row = land_row(c, &t.id).expect("a row before landing");
+    assert!(row.ahead >= 1);
+    assert_eq!(land(c, &t.id, how, true), Reply::Ok);
+    let landed = git(&repo.0, &["rev-parse", "main"]);
+    assert_ne!(landed, first);
+    let part = landed_part(c, &t.id);
+    assert_eq!(landed_state(&part), LandedState::Landed);
+    let o = overview(c, &t.id);
+    assert!(o.land.is_none(), "the Land row is gone after landing: {:?}", o.land);
+    assert_eq!(o.landed.as_ref().map(|l| (l.base.as_str(), l.how, l.id.as_str())), Some(("main", how, landed.as_str())), "Landed in main");
+    let now = landed_now(c, &t.id);
+    assert_eq!((now.len(), now[0].kind, now[0].why.clone()), (1, Some(LandUndoKind::Reset), None), "Undo is on");
+    // The row says what Neko did last, whatever the latest run's state was (a stopped run included).
+    match c.request(Request::GetTask { task: t.id.clone() }).unwrap() {
+        Reply::Task { task } => assert!(task.neko_acted && task.latest_line == "Landed in main", "{:?} {}", task.latest_line, task.neko_acted),
+        r => panic!("{r:?}"),
+    }
+    // Undo puts main back.
+    assert_eq!(undo_land(c, &t.id, &part.id, LandUndoKind::Reset, true), Reply::Ok);
+    assert_eq!(git(&repo.0, &["rev-parse", "main"]), first);
+}
+
+#[test]
+fn landing_on_a_real_clone_is_seen_as_landed_squash() {
+    let repo = clone_of_origin("land-clone-squash");
+    let d = Daemon::start("land-clone-squash");
+    let mut c = watcher(&d);
+    let t = committed_thread(&mut c, &repo);
+    landed_as_it_should_be(&mut c, &repo, &t, LandHow::Squash);
+}
+
+#[test]
+fn landing_on_a_real_clone_is_seen_as_landed_merge() {
+    let repo = clone_of_origin("land-clone-merge");
+    let d = Daemon::start("land-clone-merge");
+    let mut c = watcher(&d);
+    let t = committed_thread(&mut c, &repo);
+    landed_as_it_should_be(&mut c, &repo, &t, LandHow::Merge);
+}
+
+#[test]
+fn landing_on_a_real_clone_after_a_stopped_run_is_seen_as_landed() {
+    let repo = clone_of_origin("land-clone-stopped");
+    let d = Daemon::start("land-clone-stopped");
+    let mut c = watcher(&d);
+    let w = match c.request(Request::AddWorkspace { folder: repo.0.to_string_lossy().into_owned() }).unwrap() {
+        Reply::Workspace { workspace, .. } => workspace,
+        r => panic!("add: {r:?}"),
+    };
+    let words = "scripts/failed-tests.py has no tests\n[fake:small]".to_owned();
+    let task = match c.request(Request::CreateTask { crew: None, words, workspace: Some(w.id), in_folder: false, from_branch: None, choices: Default::default() }).unwrap() {
+        Reply::Task { task } => task,
+        r => panic!("create: {r:?}"),
+    };
+    wait_done(&mut c, &task.id);
+    assert!(matches!(c.request(Request::FollowUp { task: task.id.clone(), words: "Count [fake:slow]".into(), answering: None, mode: None }).unwrap(), Reply::Sent { .. }));
+    std::thread::sleep(Duration::from_millis(800));
+    c.request(Request::StopTask { task: task.id.clone() }).unwrap();
+    let end = Instant::now() + T;
+    loop {
+        assert!(Instant::now() < end, "stop timed out");
+        if let Reply::Task { task: t } = c.request(Request::GetTask { task: task.id.clone() }).unwrap()
+            && t.status == TaskStatus::Stopped
+        {
+            break;
+        }
+        std::thread::sleep(Duration::from_millis(50));
+    }
+    let plan = match c.request(Request::GetCommit { task: task.id.clone() }).unwrap() {
+        Reply::CommitPlan { plan: Some(p) } => p,
+        r => panic!("plan: {r:?}"),
+    };
+    let files = plan.files.iter().map(|f| f.path.clone()).collect();
+    assert_eq!(c.request(Request::Commit { task: task.id.clone(), message: "Add x".into(), files, branch: None }).unwrap(), Reply::Ok);
+    landed_as_it_should_be(&mut c, &repo, &task, LandHow::Squash);
+}

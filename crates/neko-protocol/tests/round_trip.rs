@@ -30,6 +30,7 @@ fn task() -> Task {
         cattain: false,
         started_by: None,
         waits: Vec::new(),
+        neko_acted: false,
         choices: Default::default(),
     }
 }

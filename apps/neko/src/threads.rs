@@ -101,7 +101,9 @@ pub fn second_line(task: &Task, need: Option<&NeedsItem>, subagents: Option<&str
     let d = described(task, need, subagents);
     match d.state {
         State::NeedsYou => return Line::NeedsYou(d.line()),
+        State::Failed if task.neko_acted && !task.latest_line.is_empty() => return Line::Quiet(task.latest_line.clone()),
         State::Failed => return Line::Failed(d.line()),
+        State::Stopped | State::Interrupted if task.neko_acted && !task.latest_line.is_empty() => return Line::Quiet(task.latest_line.clone()),
         State::Stopped | State::Interrupted | State::Waiting => return Line::Quiet(d.line()),
         State::Working | State::Done | State::New => {}
     }
@@ -355,6 +357,19 @@ mod tests {
         // The work ends: it takes the time it ended.
         a.sort_hold.remove(&working.id);
         assert_eq!(order(&a), ["asks", "working", "newer", "older"]);
+    }
+
+    #[test]
+    fn what_neko_did_last_takes_the_row_even_after_a_stopped_failed_or_interrupted_run() {
+        for (status, thread) in [(TaskStatus::Stopped, ThreadStatus::Idle), (TaskStatus::Interrupted, ThreadStatus::Idle), (TaskStatus::Failed, ThreadStatus::Failed)] {
+            let mut task = t("a", 1);
+            task.status = status;
+            task.thread_status = thread;
+            task.latest_line = "Landed in main".into();
+            assert_ne!(second_line(&task, None, None).words(), "Landed in main", "the run's state shows until Neko acts");
+            task.neko_acted = true;
+            assert_eq!(second_line(&task, None, None), Line::Quiet("Landed in main".into()), "{status:?}");
+        }
     }
 
     #[test]

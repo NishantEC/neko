@@ -70,6 +70,7 @@ Three failure words, each with its own meaning:
 - **Failed**: an error ended the run. It always has its cause ("Claude Code is not signed in."); a run that left none says "Claude
   Code stopped before it finished."
 - **Stopped**: the person stopped it. "You stopped it."
+- **Neko's own action wins** (`Task.neko_acted`, a column added by the newest store migration): when the newest thing in a thread is Neko's own commit, landing or undo ("Committed a1cfcc7", "Landed in main", "Undone"), the row says that, even if the latest run was Stopped, Failed or Interrupted. A run's status change or new agent words clear it. Needs you and Working still come first.
 - **Interrupted**: Neko closed while it ran. "Neko closed while this was running. Its work so far is kept."
 
 What waits for the person leads with a verb phrase in sentence case, `need_leader`: "Wants to run cargo test", "Has a question",

@@ -100,7 +100,7 @@ fn note_words(tx: &Transaction<'_>, p: &Part, now_ms: i64) -> rusqlite::Result<(
         let line = crate::thread::latest_line(text);
         if !line.is_empty() {
             // New words bring a settled thread back.
-            tx.execute("UPDATE tasks SET latest_line = ?2, activity_ms = MAX(activity_ms, ?3), settled_ms = NULL WHERE id = ?1", params![p.task.0, line, now_ms])?;
+            tx.execute("UPDATE tasks SET latest_line = ?2, activity_ms = MAX(activity_ms, ?3), settled_ms = NULL, neko_acted = 0 WHERE id = ?1", params![p.task.0, line, now_ms])?;
         }
     }
     Ok(())
@@ -181,7 +181,7 @@ impl Store {
     /// A task's status, with its event.
     pub fn set_task_status(&mut self, id: &TaskId, status: TaskStatus, now_ms: i64) -> Result<(Task, u64), StoreError> {
         let tx = self.conn.transaction()?;
-        tx.execute("UPDATE tasks SET status = ?2 WHERE id = ?1", params![id.0, status_name(status)])?;
+        tx.execute("UPDATE tasks SET status = ?2, neko_acted = 0 WHERE id = ?1", params![id.0, status_name(status)])?;
         // A run that ended, a question or a request is something that happened in the thread; a stop is the person's own doing, and
         // a run starting is too.
         if matches!(status, TaskStatus::Done | TaskStatus::Failed | TaskStatus::Asked | TaskStatus::NeedsYou | TaskStatus::Interrupted) {
@@ -212,7 +212,7 @@ impl Store {
     pub fn set_note_line(&mut self, id: &TaskId, line: &str, now_ms: i64) -> Result<(Task, u64), StoreError> {
         let tx = self.conn.transaction()?;
         let line = crate::thread::latest_line(line);
-        tx.execute("UPDATE tasks SET latest_line = ?2, activity_ms = MAX(activity_ms, ?3) WHERE id = ?1", params![id.0, line, now_ms])?;
+        tx.execute("UPDATE tasks SET latest_line = ?2, activity_ms = MAX(activity_ms, ?3), neko_acted = 1 WHERE id = ?1", params![id.0, line, now_ms])?;
         let seq = log(&tx, now_ms, &id.0, "task_note_line", serde_json::json!({ "line": line }))?;
         tx.commit()?;
         let task = self.get_task(id)?.ok_or(StoreError::Sqlite(rusqlite::Error::QueryReturnedNoRows))?;

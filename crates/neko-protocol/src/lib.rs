@@ -286,6 +286,10 @@ pub struct Task {
     /// words are that Cattain's brief, not the person's. None for a thread the person started, in a crew or not.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub started_by: Option<String>,
+    /// The newest thing in the thread is something Neko did itself (its commit, a landing, an undo), newer than the last run's state: the
+    /// row says it, even after a run that was stopped, failed or interrupted. A run's status or new agent words clear it.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub neko_acted: bool,
     /// The timers and watches its agent set that still wait (version 24), oldest first. Derived by the daemon; a kitten has none.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub waits: Vec<Wait>,
@@ -397,6 +401,7 @@ impl Task {
             cattain: false,
             started_by: None,
             waits: Vec::new(),
+            neko_acted: false,
             choices: Default::default(),
         }
     }

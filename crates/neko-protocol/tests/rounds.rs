@@ -112,6 +112,7 @@ fn a_task_made_by_a_round_says_so_and_one_made_by_a_person_does_not() {
         cattain: false,
         started_by: None,
         waits: Vec::new(),
+        neko_acted: false,
         choices: Default::default(),
     };
     assert!(!serde_json::to_string(&t).unwrap().contains("round"));

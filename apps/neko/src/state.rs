@@ -1731,6 +1731,7 @@ impl App {
             Change::TaskLine { task, line, activity_ms } => {
                 if let Some(t) = self.tasks.iter_mut().find(|t| t.id == task) {
                     t.latest_line = line;
+                    t.neko_acted = false;
                     t.activity_ms = t.activity_ms.max(activity_ms);
                 }
             }
