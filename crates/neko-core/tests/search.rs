@@ -97,8 +97,11 @@ fn a_store_from_before_search_is_indexed_when_it_opens() {
     // A store of that time has none of the columns later migrations added, so its task is written as it was then.
     old.connection().execute("INSERT INTO tasks (id, workspace_id, words, title, status, created_ms) VALUES ('task_old', 'default', 'Plan the harvest', 'Plan the harvest', 'done', ?1)", [T0]).unwrap();
     let task = neko_protocol::Task::blank(TaskId("task_old".into()), "default", "Plan the harvest", "Plan the harvest", T0, None);
+    // Writing a part touches `neko_acted`, a column of version 30: it is there while the parts are written and gone before the store opens.
+    old.connection().execute("ALTER TABLE tasks ADD COLUMN neko_acted INTEGER NOT NULL DEFAULT 0", []).unwrap();
     old.insert_part(&part(&task.id, 1, PartBody::Agent { text: "Carrots first, then the turnips.".into(), done: true }), T0).unwrap();
     old.insert_part(&part(&task.id, 2, PartBody::Notice { tone: neko_protocol::Tone::Info, text: "turnips are a notice".into(), next: None, failure: None }), T0).unwrap();
+    old.connection().execute("ALTER TABLE tasks DROP COLUMN neko_acted", []).unwrap();
     assert_eq!(old.version().unwrap(), 13);
     drop(old);
     let s = Store::open(&path).unwrap();
