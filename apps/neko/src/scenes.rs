@@ -116,6 +116,7 @@ pub const SCENES: &[Scene] = &[
     ("pane-kitten-done", |s| { subagents::pane_kitten_done(s); finish(s) }),
     ("review", |s| { review(s); finish(s) }),
     ("review-open", |s| { review_open(s); finish(s) }),
+    ("review-long-line", |s| { review_long_line(s); finish(s) }),
     ("review-all", |s| { review_all(s); finish(s) }),
     ("review-undone", |s| { review_undone(s); finish(s) }),
     ("settings-undo", |s| { settings_undo(s); finish(s) }),
@@ -1208,6 +1209,17 @@ fn task_stopping_asking(s: &mut App) {
     task_needs_you(s);
     if let Some(task) = s.open.clone() {
         s.stop_task(&task);
+    }
+}
+
+/// Review with a changed line of two hundred characters: it wraps in rows of its own, a mark in the gutter on each continuation.
+fn review_long_line(s: &mut App) {
+    review_open(s);
+    let long = "+    let url = \"https://example.com/api/v1/things?include=owner,labels,milestones,comments,reviews,statuses,checks&per_page=100&sort=updated&direction=desc\"; // two hundred characters".to_owned();
+    if let Some(r) = s.review.as_mut()
+        && let Some(p) = r.patches.values_mut().next()
+    {
+        p.lines.insert(1, long);
     }
 }
 
