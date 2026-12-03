@@ -1,4 +1,4 @@
-# The Project page (2026-11-30, protocol 38)
+# The Project page (2026-12-03, protocol 40, store 31)
 
 A project is a folder the person added (`workspaces.md`). Its page answers three questions at a glance: what is running in it now, which
 cats work here, and what the folder brings to a run.

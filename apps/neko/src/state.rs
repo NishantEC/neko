@@ -1798,6 +1798,10 @@ impl App {
                 if !workspace.is_active() && self.workspace == workspace.id {
                     self.workspace = GENERAL.to_owned();
                 }
+                // A project taken off the list has no page to stay on.
+                if !workspace.is_active() && self.project_open.as_deref() == Some(workspace.id.as_str()) {
+                    self.go_new_thread();
+                }
                 self.upsert_workspace(workspace);
             }
             Change::RunChanged { run } => {
@@ -1877,7 +1881,13 @@ impl App {
             }
             Change::RoundsPaused { paused } => self.rounds_paused = paused,
             Change::PluginAdded { plugin } | Change::PluginUpdated { plugin } => self.upsert_plugin(plugin),
-            Change::PluginRemoved { plugin } => self.drop_plugin(&plugin),
+            Change::PluginRemoved { plugin } => {
+                self.drop_plugin(&plugin);
+                // A project's page counts its servers: a removed one is read again.
+                if let Some(ws) = self.project_open.clone() {
+                    self.ask_brings(&ws);
+                }
+            }
             Change::SafeMode { on } => self.safe_mode_changed(on),
             Change::BriefingChanged { briefing } => self.set_briefing(briefing),
             Change::BriefingSettingsChanged { settings } => self.set_briefing_settings(settings),

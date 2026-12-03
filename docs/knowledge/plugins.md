@@ -420,7 +420,7 @@ config did not give a server called SERVER there is no such tool and the call fa
   file changing is noticed by a watching screen; which cats; a run with no plugins has a config with `neko` alone; removing deletes the secrets;
   a killed daemon's config is swept.
 
-## From your projects (protocol 38, store 30)
+## From your projects (protocol 40, store 31)
 
 A project's own `.mcp.json` is read, and each server in it becomes a plugin **scoped to that project** (`crates/neko-core/src/projects.rs`,
 `crates/neko-daemon/src/projects.rs`). Neko still runs Claude Code with `--strict-mcp-config`; the project's approved servers are added to
@@ -431,7 +431,7 @@ Claude Code's own and load without Neko: `workspaces.md`, `projects.md` (the Pro
   when Settings ▸ Plugins asks for the list, and **when a run in the project starts**. Files are read with no lock held. A new server
   becomes a record that waits; an entry whose command, address, arguments or variable names differ is `changed`; an entry that is gone from
   the file is removed. A `.mcp.json` that cannot be read marks the servers it had as problems and keeps them.
-- **The records.** `plugins.project` (store 30, a nullable workspace id) marks them. The server's name is the file's own, so its tools are
+- **The records.** `plugins.project` (store 31, a nullable workspace id) marks them. The server's name is the file's own, so its tools are
   `mcp__<name>__<tool>` as in Claude Code; its record's name is unique only inside its project (`name_key` is `<workspace>/<name>`), and a
   project server never counts toward the 64-plugin limit or takes a plugin's name. `neko` is never offered. The digest is the manifest's
   with the project's folder, so moving the project asks again. A project server has no settings, no Test and no Remove: it is denied, or

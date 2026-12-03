@@ -257,6 +257,31 @@ fn claude_codes_own_disabled_list_hides_a_server_and_neko_is_never_offered() {
 }
 
 #[test]
+fn claude_codes_enabled_list_never_approves_for_neko_and_disabled_wins_in_either_settings_file() {
+    let mut r = rig("projmcp-enabled");
+    let mut c = r.client();
+    let folder = project(&r, "acme-api", json!({"github": server(&[], json!({})), "docs": server(&[], json!({})), "search": server(&[], json!({}))}));
+    std::fs::create_dir_all(folder.join(".claude")).unwrap();
+    // Enabled in the shared settings, disabled in the person's local ones: off wins. A server in neither list is still offered.
+    std::fs::write(folder.join(".claude/settings.json"), json!({"enabledMcpjsonServers": ["github", "docs"]}).to_string()).unwrap();
+    std::fs::write(folder.join(".claude/settings.local.json"), json!({"disabledMcpjsonServers": ["docs"]}).to_string()).unwrap();
+    let ws = add_project(&mut c, &folder);
+    let mut found = plugins(&mut c);
+    found.sort_by(|a, b| a.name.cmp(&b.name));
+    let names: Vec<&str> = found.iter().map(|p| p.name.as_str()).collect();
+    assert_eq!(names, vec!["github", "search"]);
+    assert!(found.iter().all(|p| p.approval == Approval::Waiting), "Claude Code's enabled list is not Neko's approval: {found:?}");
+    run_in(&mut c, Some(&ws), "before approval");
+    assert!(r.served()[0].is_empty());
+    // Turning a server off in Claude Code's settings takes an approved one out of the next run, and its card with it.
+    c.request(Request::ApproveProjectPlugins { workspace: ws.id.clone(), plugins: digests(&found) }).unwrap();
+    std::fs::write(folder.join(".claude/settings.local.json"), json!({"disabledMcpjsonServers": ["docs", "search"]}).to_string()).unwrap();
+    run_in(&mut c, Some(&ws), "after search was turned off");
+    assert_eq!(r.served()[1], vec!["github".to_owned()]);
+    assert_eq!(plugins(&mut c).len(), 1);
+}
+
+#[test]
 fn removing_the_project_removes_its_servers_and_a_project_server_is_not_tested_or_removed_alone() {
     let r = rig("projmcp-remove");
     let mut c = r.client();

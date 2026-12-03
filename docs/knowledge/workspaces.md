@@ -69,7 +69,7 @@ in a scratch folder, refuse the removal in plain words with Reveal in Finder: no
 - **Settings ▸ Projects:** each workspace with its folder and task count; Rename…, Reveal in Finder (or Locate…), Remove…;
   then "Storage used by undo" and "Clear undo history…" (`undo.md`).
 
-## What a project brings, and its page (protocol 38)
+## What a project brings, and its page (protocol 40)
 
 Clicking a project's name in the sidebar opens its **Project page** (`projects.md`): what runs in it now, its cats, threads and rounds,
 and **what it brings**, read from the folder and never scanned in the background:

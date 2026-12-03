@@ -56,7 +56,11 @@ pub fn cat_words(s: &App, c: &Cat, ws: &str) -> String {
     }
     let zone = s.zone();
     match s.rounds.iter().filter(|r| r.cat.as_deref() == Some(c.id.as_str()) && r.workspace == ws && r.on).filter_map(|r| r.next_due_ms).min() {
-        Some(ms) => format!("napping until {}", crate::rounds::when(ms, s.now_ms, &*zone)),
+        Some(ms) => {
+            // "napping until 18:00" for later today; another day keeps its day ("tomorrow 09:00").
+            let at = crate::rounds::when(ms, s.now_ms, &*zone);
+            format!("napping until {}", at.strip_prefix("today ").unwrap_or(&at))
+        }
         None => "napping".to_owned(),
     }
 }

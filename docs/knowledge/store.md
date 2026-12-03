@@ -4,7 +4,7 @@
 
 ## Records
 
-- Version 29 is reserved for the Plugins page and does nothing. Version 30 adds `plugins.project` (a workspace id, NULL for every plugin that is not from a project's `.mcp.json`: `plugins.md`).
+- Version 31 (project servers; protocol 40) adds `plugins.project` (a workspace id, NULL for every plugin that is not from a project's `.mcp.json`: `plugins.md`).
 
 - `workspaces (id, name, created_ms, folder, removed_ms, position)`. General is id `default` with no folder, made at first open.
   Version 4 (workspaces) adds the folder (unique, links resolved), when it was removed and its place in the sidebar. Its

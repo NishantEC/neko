@@ -1,22 +1,15 @@
-//! A project's MCP servers on screen: the Needs you card's body (every server with its exact command and the names it is handed) and
-//! Settings ▸ Plugins' "From your projects" group, one block per project. Flat, hairlines, no ring unless the keyboard asks for one.
+//! A project's MCP servers on the Needs you card: every server with its exact command and the names it is handed, never a value.
+//! (Settings ▸ Plugins' "From your projects" is in `plugins_view.rs`, in the page's own row style.) Flat, hairlines, no ring unless the
+//! keyboard asks for one.
 
-use neko_protocol::plugins::{Plugin, PluginAsk, PluginState};
+use neko_protocol::plugins::PluginAsk;
 use rune::{El, col, row, text};
-use rune_ui_style::{ButtonVariant, Size, weight};
+use rune_ui_style::weight;
 
-use crate::controls::Control;
-use crate::plugins::{passes_words, state_tone, state_words};
-use crate::state::App;
+use crate::plugins::passes_words;
 use crate::ui::agent::mono;
-use crate::ui::badge::Badge;
-use crate::ui::base::{Shape, Theme, paint};
-use crate::ui::switch::Switch;
+use crate::ui::base::{Shape, Theme};
 use crate::view::well;
-
-fn rule(t: &Theme) -> El {
-    row().w_full().h(1.0).fill(t.c.line)
-}
 
 /// The card's body: each server by name, its exact command in mono, the names it is handed (never a value) and, when its entry
 /// changed, what differs. Then the one plain line about where the servers run.
