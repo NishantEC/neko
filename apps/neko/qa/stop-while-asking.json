@@ -54,10 +54,8 @@
       "expect": "The request with its buttons"
     },
     {
-      "do": "click",
-      "on": {
-        "key": "reply-submit"
-      }
+      "do": "key",
+      "key": "cmd+."
     },
     {
       "do": "wait",
