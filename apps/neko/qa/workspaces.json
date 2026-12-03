@@ -235,8 +235,7 @@
     {
       "do": "click",
       "on": {
-        "role": "listitem",
-        "label_is": "acme-api"
+        "key": "ws-*-fold"
       }
     },
     {

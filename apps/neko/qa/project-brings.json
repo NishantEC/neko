@@ -147,14 +147,14 @@
     {
       "do": "click",
       "on": {
-        "key": "project-server-*-approve"
+        "key": "project-servers-*-allow-all"
       }
     },
     {
       "do": "wait",
       "until": {
         "see": {
-          "key": "project-server-*-switch"
+          "key": "plugin-*-switch"
         }
       },
       "expect": "The server is approved",

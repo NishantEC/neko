@@ -1,7 +1,7 @@
 {
   "name": "project-page",
   "title": "The Project page: what runs in a project, its cats, threads, rounds and what it brings, live",
-  "about": "acme-api is a project with a round of mochi's. A thread works in it. Clicking the project's name in the sidebar opens its page: the working thread is under Running now with its status line, mochi is under Running now napping until the round's next time, and under Cats here and Rounds here. When the run finishes the thread leaves Running now and stays under Threads. The page says it brings two skills. New thread in this project opens New thread in acme-api.",
+  "about": "acme-api is a project with a round of mochi's. A thread works in it. Clicking the project's name in the sidebar opens its page: the working thread is under Running now with its status line, mochi is not under Running now (a napping cat is not running); she is under Cats here, napping until the round's next time, and under Rounds here. When the run finishes the thread leaves Running now and stays under Threads. The page says it brings two skills. New thread in this project opens New thread in acme-api.",
   "cli": [
     "fake"
   ],
@@ -251,11 +251,11 @@
       "do": "assert",
       "that": {
         "see": {
-          "key": "project-running-cat-cat_*-words",
+          "key": "project-cat-cat_*-words",
           "text": "napping until"
         }
       },
-      "expect": "mochi, whose round is here, is under Running now, napping until its next time"
+      "expect": "mochi, whose round is here, is under Cats here, napping until its next time"
     },
     {
       "do": "assert",
@@ -303,7 +303,7 @@
       "do": "assert",
       "that": {
         "see": {
-          "key": "project-running-cat-cat_*-words",
+          "key": "project-cat-cat_*-words",
           "text": "napping until"
         }
       },
