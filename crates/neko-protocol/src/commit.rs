@@ -58,7 +58,7 @@ fn from_title(title: &str) -> Option<String> {
         t = t[p.len()..].trim().to_owned();
         lower = t.to_lowercase();
     }
-    if t.chars().count() < 3 || t.ends_with('?') || QUESTIONS.iter().any(|q| lower.starts_with(q)) {
+    if t.chars().count() < 3 || t.ends_with('?') || QUESTIONS.iter().any(|q| lower.starts_with(q)) || starts_with_path(&t) || states_a_problem(&lower) {
         return None;
     }
     let fits = |s: &str| s.chars().count() <= SUBJECT_MAX;
@@ -97,6 +97,25 @@ fn from_title(title: &str) -> Option<String> {
     Some(format!("{}{}", first.to_uppercase(), chars.as_str()))
 }
 
+/// A title that begins with a path or a file name ("scripts/failed-tests.py has no tests", "calc.py is broken"): it names a place, not a
+/// change, and a path is never capitalised.
+fn starts_with_path(title: &str) -> bool {
+    let first = title.split_whitespace().next().unwrap_or("").trim_matches(['`', '"', '\'', '(']);
+    if first.starts_with(['/', '~']) || first.starts_with("./") || first.starts_with("../") || first.contains('/') {
+        return true;
+    }
+    // "calc.py", "Cargo.toml": a dot with a short extension of letters or digits after it.
+    first.rsplit_once('.').is_some_and(|(stem, ext)| !stem.is_empty() && (1..=5).contains(&ext.len()) && ext.chars().all(|c| c.is_ascii_alphanumeric()))
+}
+
+/// A title that says what is wrong instead of what to do ("... has no tests", "login is broken", "upload fails", "doesn't work"). Only the
+/// first clause counts: "Fix the flaky test (it fails on slow disks)" is an instruction.
+fn states_a_problem(lower: &str) -> bool {
+    let first = lower.split([',', '(', ';']).next().unwrap_or(lower);
+    const SAYS: [&str; 16] = [" has no ", " have no ", " has not ", " is broken", " are broken", " is missing", " are missing", " fails", " failing", " doesn't", " does not", " don't", " isn't", " not working", " crashes", " keeps failing"];
+    SAYS.iter().any(|p| first.contains(p)) || first.starts_with("no ")
+}
+
 fn base(path: &str) -> &str {
     path.rsplit('/').next().unwrap_or(path)
 }
@@ -115,7 +134,7 @@ fn from_files(files: &[DiffFile]) -> String {
         "Update"
     };
     // A name alone, unless two files share one: then each with its folder.
-    let names: Vec<String> = real.iter().map(|f| if real.iter().filter(|g| base(&g.path) == base(&f.path)).count() > 1 { f.path.clone() } else { base(&f.path).to_owned() }).collect();
+    let names: Vec<String> = real.iter().map(|f| if real.len() == 1 || real.iter().filter(|g| base(&g.path) == base(&f.path)).count() > 1 { f.path.clone() } else { base(&f.path).to_owned() }).collect();
     let line = |shown: usize| {
         let list = &names[..shown];
         let rest = names.len() - shown;
@@ -139,7 +158,7 @@ mod tests {
     }
 
     #[test]
-    fn twelve_titles_each_give_a_first_line_of_at_most_sixty_characters() {
+    fn twenty_titles_each_give_a_first_line_of_at_most_sixty_characters() {
         let files = [f("calc.py", FileStatus::Modified), f("test_calc.py", FileStatus::Modified)];
         let cases = [
             ("Add multiply", "Add multiply"),
@@ -155,6 +174,15 @@ mod tests {
             ("How do I add a multiply function?", "Update calc.py and test_calc.py"),
             ("", "Update calc.py and test_calc.py"),
             ("Write the changelog\nand the release notes", "Write the changelog"),
+            // Real-looking titles that state a problem or begin with a path: the files say what changed, and a path is never capitalised.
+            ("scripts/failed-tests.py has no tests", "Update calc.py and test_calc.py"),
+            ("calc.py is broken", "Update calc.py and test_calc.py"),
+            ("crates/neko-core/src/lib.rs fails to compile on stable", "Update calc.py and test_calc.py"),
+            ("The login page doesn't redirect after sign in", "Update calc.py and test_calc.py"),
+            ("Upload keeps failing on large files", "Update calc.py and test_calc.py"),
+            ("~/notes/todo.md is missing a heading", "Update calc.py and test_calc.py"),
+            ("Is the retry logic correct", "Update calc.py and test_calc.py"),
+            ("Cargo.toml does not list the new crate", "Update calc.py and test_calc.py"),
         ];
         for (title, want) in cases {
             let got = suggest_message(title, &files);
@@ -165,9 +193,15 @@ mod tests {
     }
 
     #[test]
+    fn a_path_title_asks_the_files_and_names_an_added_file() {
+        let new = [f("scripts/test_failed_tests.py", FileStatus::Added)];
+        assert_eq!(suggest_message("scripts/failed-tests.py has no tests", &new), "Add scripts/test_failed_tests.py");
+    }
+
+    #[test]
     fn the_files_name_what_was_done_when_the_title_cannot() {
         let one = [f("src/calc.py", FileStatus::Modified)];
-        assert_eq!(suggest_message("", &one), "Update calc.py");
+        assert_eq!(suggest_message("", &one), "Update src/calc.py", "one file is named with its folder");
         assert_eq!(suggest_message("", &[f("a/mod.rs", FileStatus::Added), f("b/mod.rs", FileStatus::Added)]), "Add a/mod.rs and b/mod.rs");
         assert_eq!(suggest_message("", &[f("OLD.md", FileStatus::Deleted)]), "Remove OLD.md");
         let many: Vec<DiffFile> = (0..9).map(|i| f(&format!("module_number_{i}.py"), FileStatus::Modified)).collect();

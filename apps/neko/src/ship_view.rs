@@ -83,7 +83,7 @@ pub fn commit_sheet(s: &App, t: &Theme, layer: &mut Vec<El>) {
         format!("{} is your own branch, not one Neko made. Neko commits on it only after you say yes.", plan.branch)
     };
     let field = Input::new("commit-message", &sheet.edit, |s: &mut App| &mut s.ship.sheet.as_mut().expect("sheet").edit).name("Message").placeholder("What changed").on_submit(|s: &mut App| s.send_commit()).build(t);
-    let mut files = col().key("commit-files").role("list").label(format!("{} that go in", neko_protocol::words::plural(n, "file", "files"))).w_full().gap(0.0);
+    let mut files = col().key("commit-files").role("list").label(format!("{} that {} in", neko_protocol::words::plural(n, "file", "files"), if n == 1 { "goes" } else { "go" })).w_full().gap(0.0);
     for (i, f) in plan.files.iter().enumerate() {
         let mut line = row().key(format!("commit-file-{i}")).role("listitem").label(crate::review_view::file_label(f)).w_full().min_h(t.control.md - 4.0).gap(t.space.at(2.0)).center_y().child(
             text(crate::review_view::file_label(f)).font(mono(t, t.ty.sm)).color(t.ink()).truncate_middle().min_w(0.0).grow(1.0).a11y_hidden(),
@@ -93,7 +93,7 @@ pub fn commit_sheet(s: &App, t: &Theme, layer: &mut Vec<El>) {
         }
         files = files.child(line);
     }
-    let mut list = col().key("commit-files-box").w_full().gap(t.space.at(1.5)).child(text(format!("{} go in", neko_protocol::words::plural(n, "file", "files"))).font(t.ty.sm).color(t.ink_muted())).child(files);
+    let mut list = col().key("commit-files-box").w_full().gap(t.space.at(1.5)).child(text(format!("{} {} in", neko_protocol::words::plural(n, "file", "files"), if n == 1 { "goes" } else { "go" })).font(t.ty.sm).color(t.ink_muted())).child(files);
     if plan.generated > 0 {
         list = list.child(text(format!("{} stay out.", neko_protocol::words::plural(plan.generated as usize, "generated file", "generated files"))).key("commit-generated").role("note").font(t.ty.sm).color(t.ink_faint()));
     }
