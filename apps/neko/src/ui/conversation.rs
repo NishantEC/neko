@@ -1,4 +1,4 @@
-//! rune-ui registry: conversation 0.9.0 Copied into your app by `rune-ui add conversation`; yours to change.
+//! rune-ui registry: conversation 0.10.0 Copied into your app by `rune-ui add conversation`; yours to change.
 //!
 //! The scroll area a chat lives in. It stays pinned to the newest content while the reader is at the bottom (Rune's
 //! `ScrollSpec::stick_bottom`), lets go as soon as they scroll up, and then shows a raised "Jump to latest" pill over its bottom edge that
@@ -32,12 +32,20 @@ pub struct Conversation<S: 'static> {
     height: Option<f32>,
     column: f32,
     report: Option<Report<S>>,
+    live: bool,
 }
 
 impl<S: 'static> Conversation<S> {
     /// `at_bottom`: what the area last reported (true until it says otherwise).
     pub fn new(key: impl Into<String>, at_bottom: bool) -> Conversation<S> {
-        Conversation { key: key.into(), at_bottom, body: Vec::new(), empty: None, height: None, column: 720.0, report: None }
+        Conversation { key: key.into(), at_bottom, body: Vec::new(), empty: None, height: None, column: 720.0, report: None, live: true }
+    }
+
+    /// Whether new content is read out as it arrives (the `log` role's polite live region; on by default). Turn it off while an
+    /// agent streams, where every token would be spoken, and announce the turn once it ends (`Tx::announce`).
+    pub fn live(mut self, on: bool) -> Self {
+        self.live = on;
+        self
     }
 
     pub fn child(mut self, e: El) -> Self {
@@ -90,6 +98,9 @@ impl<S: 'static> Conversation<S> {
             col().key(format!("{}-content", self.key)).w_full().max_w(self.column).px(t.metrics.inset).py(t.space.at(6.0)).gap(t.space.at(TURN_GAP)).children(self.body)
         };
         let mut scroll = col().key(scroll_key.clone()).role("log").label("Conversation").w_full().h_full().items_center().scroll(rune::ScrollSpec { stick_bottom: true }).scroll_edge_fade(24.0).child(content);
+        if !self.live {
+            scroll = scroll.live_region(rune::LiveRegion::Off);
+        }
         if let Some(f) = self.report {
             scroll = scroll.on_at_bottom(move |s: &mut S, at: bool| f(s, at));
         }

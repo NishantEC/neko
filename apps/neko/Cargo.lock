@@ -3005,8 +3005,8 @@ dependencies = [
 
 [[package]]
 name = "rune-ui-style"
-version = "0.11.0"
-source = "git+https://github.com/NishantEC/rune-ui?tag=v0.11.0#c9e294e23085d8e4849d2c52bee37dade641fcc1"
+version = "0.12.0"
+source = "git+https://github.com/NishantEC/rune-ui?tag=v0.12.0#acca99b239dba048633b341010252f5433117f45"
 dependencies = [
  "rune",
  "rune-kit",
@@ -3015,8 +3015,8 @@ dependencies = [
 
 [[package]]
 name = "rune-ui-themes"
-version = "0.11.0"
-source = "git+https://github.com/NishantEC/rune-ui?tag=v0.11.0#c9e294e23085d8e4849d2c52bee37dade641fcc1"
+version = "0.12.0"
+source = "git+https://github.com/NishantEC/rune-ui?tag=v0.12.0#acca99b239dba048633b341010252f5433117f45"
 dependencies = [
  "rune-ui-style",
 ]

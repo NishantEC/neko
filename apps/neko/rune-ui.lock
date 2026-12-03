@@ -32,9 +32,9 @@ files = [
 
 [[item]]
 name = "button"
-version = "0.8.0"
+version = "0.9.0"
 files = [
-  { target = "src/ui/button.rs", sha256 = "fa2dbbe1a4fa452409afcae4049048d5fe73d3ad85617ae7e86dc83f11f8095c" },
+  { target = "src/ui/button.rs", sha256 = "decd1ed00683c3a1f69d5bd4bd0eaf4e2473acdad0afd9e76931178c89a382cc" },
 ]
 
 [[item]]
@@ -60,9 +60,9 @@ files = [
 
 [[item]]
 name = "conversation"
-version = "0.9.0"
+version = "0.10.0"
 files = [
-  { target = "src/ui/conversation.rs", sha256 = "180ec57734a8bdb0fd23f4cf848f4baa1d682f177d7319423f499ba786d43a07" },
+  { target = "src/ui/conversation.rs", sha256 = "b5c7ebc235f90551d916a8390d389c879ee1b7c6843fe8dbb6b320a8d7f91ebb" },
 ]
 
 [[item]]

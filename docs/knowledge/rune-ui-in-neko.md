@@ -1,6 +1,6 @@
-# rune-ui in Neko (S0, 2026-11-26; v0.11.0 since 2026-11-27)
+# rune-ui in Neko (S0, 2026-11-26; v0.12.0 since 2026-12-03)
 
-rune-ui v0.11.0, on Rune `53f6d36a96439d357a6f2a2560383d7b9e9ec9c2`. Its components are copied into `apps/neko/src/ui/` by its CLI
+rune-ui v0.12.0, on Rune `53f6d36a96439d357a6f2a2560383d7b9e9ec9c2`. Its components are copied into `apps/neko/src/ui/` by its CLI
 and recorded in `apps/neko/rune-ui.lock`.
 
 ## Installing
@@ -28,6 +28,15 @@ keeps what was last written), then `rune-ui add portrait receipt reorder`. Rune 
 (five copies merged: `dialog`, `icons`, `kbd`, `sidebar`, `textarea`; nothing of Neko's was in them), then `rune-ui add tabs split`.
 Nothing else broke: the 0.11 breaking changes are `CommandItem` (Neko has no Command yet) and the tab strip's one Tab stop. `command`
 was installed by S9 (below). `rune-ui diff --check` says "no drift". Toast was added by S8 (below).
+
+0.12.0 (2026-12-03): both git dependencies on `tag = "v0.12.0"`, the CLI built from the published tag into `$NEKO_TARGET/cli-build`,
+`rune-ui update` (two copies merged: `button` 0.9.0 and `conversation` 0.10.0; no hand edit of Neko's was in them), then
+`rune-ui diff --check`: "no drift", and every copy equals the 0.12.0 registry file. Before this release Neko's copies of `diff`
+(0.12.0, the fade and `Diff::wrap`), `response`, `context` (`Face::Words`) and the style crate's `control-shadow` came from
+three unreleased rune-ui branches; they are now all in the tag, so Neko no longer depends on anything that is not published.
+What came with it: `Button::name` and `Button::toggle` (set on the face, not the hit area), `Conversation::live(false)`,
+the diff's right-edge fade and wrapped long lines with an arrow in the gutter, the streaming caret on the last line,
+and the context share in words. Rune stays at `53f6d36a`.
 
 What 0.11 let Neko drop: the plug glyph it drew itself (`icons::PLUGIN`; `ui::icons::PLUG` is the kit's), the Add-server sheet's own
 150 point scroll for a long list of servers (`Dialog::scroll_body(true)`: the header and the buttons stay, the body scrolls), and

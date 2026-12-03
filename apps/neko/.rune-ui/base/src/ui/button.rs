@@ -1,4 +1,4 @@
-//! rune-ui registry: button 0.8.0 Copied into your app by `rune-ui add button`; yours to change.
+//! rune-ui registry: button 0.9.0 Copied into your app by `rune-ui add button`; yours to change.
 //!
 //! shadcn's six variants on the materials: **Default** (ink, a view's one primary action), **Secondary** (raised), **Outline**,
 //! **Ghost**, **Destructive** and **Link**. Three sizes. Words, an icon and words, a trailing icon, or an icon alone (the label is then
@@ -8,7 +8,14 @@
 //! ```ignore
 //! Button::new("save", "Save").icon(&icons::CHECK).on_press(|s: &mut App| s.save()).build(t)
 //! Button::new("add", "Add item").variant(ButtonVariant::Ghost).icon_only(&icons::PLUS).build(t)
+//! Button::new("allow", "Allow once").name("Allow cargo test once").build(t)
+//! Button::new("mon", "Mon").name("Monday").toggle(on).build(t)
 //! ```
+//!
+//! **Names and states go on the face.** `build` returns the 40 point hit area round the drawn control (role `none`, out of the
+//! accessibility tree), so a `.label(..)` or `.checked(..)` added to what `build` returns lands on that wrapper, not on the button.
+//! Use [`Button::name`] for a name that says more than the words ("Stop Kitten 1" on a button that reads "Stop") and
+//! [`Button::toggle`] for a button that is on or off; both are set on the face.
 
 use rune::{El, Icon, row, text};
 
@@ -25,6 +32,8 @@ pub struct Button<S: 'static> {
     loading: bool,
     disabled: bool,
     selected: Option<bool>,
+    name: Option<String>,
+    toggle: Option<bool>,
     pinned: Option<State>,
     full: bool,
     recipe: Option<Box<dyn Fn(Parts) -> Parts>>,
@@ -34,7 +43,7 @@ pub struct Button<S: 'static> {
 impl<S: 'static> Button<S> {
     /// A Default (ink) button. `label` is its words, or its name when it shows only an icon.
     pub fn new(key: impl Into<String>, label: impl Into<String>) -> Button<S> {
-        Button { key: key.into(), label: label.into(), variant: ButtonVariant::Default, size: Size::Md, icon: None, trailing: None, icon_only: false, loading: false, disabled: false, selected: None, pinned: None, full: false, recipe: None, press: None }
+        Button { key: key.into(), label: label.into(), variant: ButtonVariant::Default, size: Size::Md, icon: None, trailing: None, icon_only: false, loading: false, disabled: false, selected: None, name: None, toggle: None, pinned: None, full: false, recipe: None, press: None }
     }
 
     pub fn variant(mut self, v: ButtonVariant) -> Self {
@@ -82,6 +91,20 @@ impl<S: 'static> Button<S> {
         self
     }
 
+    /// The name assistive technology reads, when the words alone do not say what it acts on: "Stop Kitten 1" on a button that
+    /// reads "Stop". Keep the words in it (WCAG's label in name). Set on the face; an icon-only button's tooltip stays its label.
+    pub fn name(mut self, name: impl Into<String>) -> Self {
+        self.name = Some(name.into());
+        self
+    }
+
+    /// A toggle button: it says on or off (`checked`) to assistive technology, on the face, without the selected look (give it a
+    /// variant for that). [`Button::selected`] is the pressed look and the state together.
+    pub fn toggle(mut self, on: bool) -> Self {
+        self.toggle = Some(on);
+        self
+    }
+
     /// Pins a live state (galleries, tests).
     pub fn state(mut self, s: State) -> Self {
         self.pinned = Some(s);
@@ -116,8 +139,8 @@ impl<S: 'static> Button<S> {
         let ink = parts.label.resolve(st);
         let strong = !matches!(self.variant, ButtonVariant::Ghost | ButtonVariant::Link);
         let live = st.live();
-        let mut face = row().key(self.key.clone()).role(if self.variant == ButtonVariant::Link { "link" } else { "button" }).label(self.label.clone()).focusable(live).h(h).gap(if self.size == Size::Sm { t.metrics.gap - 2.0 } else { t.metrics.gap }).center().radius(self.size.radius(t)).round_as(t);
-        if let Some(v) = self.selected {
+        let mut face = row().key(self.key.clone()).role(if self.variant == ButtonVariant::Link { "link" } else { "button" }).label(self.name.clone().unwrap_or_else(|| self.label.clone())).focusable(live).h(h).gap(if self.size == Size::Sm { t.metrics.gap - 2.0 } else { t.metrics.gap }).center().radius(self.size.radius(t)).round_as(t);
+        if let Some(v) = self.toggle.or(self.selected) {
             face = face.checked(v);
         }
         if self.icon_only {
