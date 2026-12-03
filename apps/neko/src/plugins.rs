@@ -333,13 +333,24 @@ pub fn note_launch_keys() {
 
 #[cfg(target_os = "macos")]
 fn option_held() -> bool {
-    use objc2_app_kit::{NSEvent, NSEventModifierFlags};
-    NSEvent::modifierFlags_class().contains(NSEventModifierFlags::Option)
+    use objc2_app_kit::NSEvent;
+    option_in(NSEvent::modifierFlags_class())
+}
+
+/// Whether a set of modifier flags has Option in it (and nothing else decides: Shift or Command alone is not safe mode).
+#[cfg(target_os = "macos")]
+fn option_in(flags: objc2_app_kit::NSEventModifierFlags) -> bool {
+    flags.contains(objc2_app_kit::NSEventModifierFlags::Option)
 }
 
 #[cfg(not(target_os = "macos"))]
 fn option_held() -> bool {
     false
+}
+
+/// What the first request of a session is: safe mode on when Option was held at launch, else the question.
+fn connect_request(option_at_launch: bool) -> Request {
+    if option_at_launch { Request::SetSafeMode { on: true } } else { Request::GetSafeMode }
 }
 
 /// A setting's saved value as a field shows it: what was set, else its default.
@@ -418,7 +429,7 @@ impl App {
 
     /// On connecting: the daemon is told to start this session without plugins when Option was held at launch, else asked how it stands.
     pub fn ask_safe_mode(&mut self) {
-        let request = if LAUNCH_SAFE.swap(false, std::sync::atomic::Ordering::SeqCst) { Request::SetSafeMode { on: true } } else { Request::GetSafeMode };
+        let request = connect_request(LAUNCH_SAFE.swap(false, std::sync::atomic::Ordering::SeqCst));
         if let Some(id) = self.send(request) {
             self.asked.insert(id, Asked::PluginSafe);
         }
@@ -817,6 +828,26 @@ pub fn is_plugin_item(item: &NeedsItem) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn option_at_launch_asks_for_safe_mode_once() {
+        assert_eq!(connect_request(true), Request::SetSafeMode { on: true });
+        assert_eq!(connect_request(false), Request::GetSafeMode);
+        // The flag is read once: after one connection it is spent.
+        LAUNCH_SAFE.store(true, std::sync::atomic::Ordering::SeqCst);
+        assert!(LAUNCH_SAFE.swap(false, std::sync::atomic::Ordering::SeqCst));
+        assert!(!LAUNCH_SAFE.swap(false, std::sync::atomic::Ordering::SeqCst));
+    }
+
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn only_option_counts_as_the_safe_mode_key() {
+        use objc2_app_kit::NSEventModifierFlags as F;
+        assert!(option_in(F::Option));
+        assert!(option_in(F::Option | F::Shift));
+        assert!(!option_in(F::Shift | F::Command));
+        assert!(!option_in(F::empty()));
+    }
 
     fn plugin(json: &str) -> Plugin {
         serde_json::from_str(json).expect("a plugin")
