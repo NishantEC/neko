@@ -189,6 +189,27 @@ fn stop_is_quick_and_a_waiting_request_expires() {
 }
 
 #[test]
+fn stop_expires_a_waiting_request_at_once_before_the_run_ends() {
+    let d = Daemon::start("stop-asking");
+    let mut c = watcher(&d);
+    let ask = create(&mut c, "[fake:destructive]", None);
+    let p = pending(&events_until(&mut c, "a request", task_is(&ask.id, TaskStatus::NeedsYou)));
+    assert_eq!(c.request(Request::StopTask { task: ask.id.clone() }).unwrap(), Reply::Ok);
+    // The request expires first, then the run ends: the card has no buttons for the moment the run takes to wind down.
+    let changes = events_until(&mut c, "stopped", task_is(&ask.id, TaskStatus::Stopped));
+    let expired_at = changes.iter().position(|ch| matches!(ch, Change::PermissionChanged { permission } if permission.id == p.id && permission.state == PermissionState::Expired));
+    assert!(expired_at.is_some(), "{changes:#?}");
+    let ended_at = changes.iter().position(|ch| matches!(ch, Change::RunChanged { run } if run.task == ask.id && run.status == RunStatus::Stopped));
+    assert!(ended_at.is_none_or(|e| expired_at.unwrap() < e), "the request expires before the run's end is announced: {changes:#?}");
+    match c.request(Request::ListNeeds).unwrap() {
+        Reply::Needs { items } => assert!(items.iter().all(|i| i.task != ask.id), "Needs you drops it: {items:?}"),
+        r => panic!("needs: {r:?}"),
+    }
+    let late = c.request(Request::AnswerPermission { permission: p.id, decision: Decision::AllowOnce, answers: vec![], note: None }).unwrap();
+    assert!(matches!(late, Reply::Error { code: ErrorCode::AlreadyAnswered, .. }), "{late:?}");
+}
+
+#[test]
 fn a_follow_up_continues_the_same_conversation() {
     let d = Daemon::start("follow");
     let mut c = watcher(&d);

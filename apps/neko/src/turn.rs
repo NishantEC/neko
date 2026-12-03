@@ -207,6 +207,7 @@ pub fn request(s: &App, t: &Theme, p: &Permission, name: &str, typing: bool) -> 
             PermissionState::AlwaysAllowed => (mark_with(t, Status::Done, small, Marks::Neutral), "Always allowed"),
             PermissionState::Denied => (mark_with(t, Status::Denied, t.control.icon, Marks::Neutral), denied),
             _ if p.draft.is_some() => (glyph(&icons::CLOCK, small, t.ink_faint()), "Expired, not sent"),
+            _ if s.run_was_stopped(&p.run) => (glyph(&icons::CLOCK, small, t.ink_faint()), "Expired \u{b7} you stopped the run"),
             _ => (glyph(&icons::CLOCK, small, t.ink_faint()), "Expired"),
         };
         return row()

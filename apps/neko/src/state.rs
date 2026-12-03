@@ -803,7 +803,7 @@ impl App {
 
     /// The items the list shows: the daemon's, less those answered here and not yet gone from its list.
     pub fn visible_needs(&self) -> Vec<&NeedsItem> {
-        self.needs.iter().filter(|i| !self.needs_hidden.contains(&i.id)).collect()
+        self.needs.iter().filter(|i| !self.needs_hidden.contains(&i.id) && !matches!(&i.need, Need::Permission { permission } if self.stopping.contains(&permission.run))).collect()
     }
 
     /// The count on the Dock icon: everything waiting, while its switch is on.
@@ -1446,6 +1446,16 @@ impl App {
         }
     }
 
+    /// The person pressed Stop on this run (it may still be ending), or it ended stopped.
+    pub fn run_was_stopped(&self, run: &neko_protocol::RunId) -> bool {
+        self.stopping.contains(run) || self.books.values().any(|b| b.runs.iter().any(|r| &r.id == run && r.status == RunStatus::Stopped))
+    }
+
+    /// The thread's newest run is being stopped and has not ended yet: its band says "Stopping…" and nothing else about waiting.
+    pub fn is_stopping(&self, task: &TaskId) -> bool {
+        self.books.get(task).and_then(Book::running).is_some_and(|r| self.stopping.contains(&r.id))
+    }
+
     /// Stops a task's agent (the open thread's Stop, a kitten's), and remembers its running run until it ends ("Stopping…").
     pub fn stop_task(&mut self, id: &TaskId) {
         self.stops.push(id.clone());
@@ -1453,6 +1463,13 @@ impl App {
         self.stops.drain(..extra);
         if let Some(r) = self.books.get(id).and_then(Book::running) {
             self.stopping.insert(r.id.clone());
+            // What waited on the person expires at once (the daemon does the same): the card loses its buttons, Needs you drops it.
+            let run = r.id.clone();
+            if let Some(b) = self.books.get_mut(id) {
+                for p in b.permissions.values_mut().filter(|p| p.run == run && p.state == neko_protocol::PermissionState::Pending) {
+                    p.state = neko_protocol::PermissionState::Expired;
+                }
+            }
         }
         self.send(Request::StopTask { task: id.clone() });
     }

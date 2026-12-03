@@ -350,3 +350,29 @@ fn answering_from_the_list_and_from_notifications_against_a_real_daemon() {
         assert!(!alive(pid), "the daemon stopped cleanly");
     }
 }
+
+#[test]
+fn stop_while_a_request_waits_expires_it_at_once_and_the_header_says_only_stopping() {
+    // The same scene without Stop: the request waits, with its buttons, and Needs you lists it.
+    let mut rt = runtime((1280.0, 800.0), false, scene("task-needs-you"));
+    assert!(rt.elements().iter().any(|e| e.key.as_deref().is_some_and(|k| k.starts_with("perm-") && k.ends_with("-allow"))));
+    let (task, perm) = {
+        let b = rt.state.book().expect("a book");
+        (rt.state.open.clone().expect("a thread"), b.permissions.values().next().cloned().expect("a request"))
+    };
+    rt.update(|s, _| {
+        s.needs = vec![neko_protocol::NeedsItem { id: format!("perm:{}", perm.id.0), task: task.clone(), workspace: String::new(), title: "Fix labels".into(), cat: String::new(), cat_name: String::new(), since_ms: 0, need: Need::Permission { permission: perm.clone() }, subagent: None }];
+        assert_eq!(s.visible_needs().len(), 1);
+    });
+    // Stop.
+    rt.update(|s, _| s.stop_task(&task));
+    settle(&mut rt);
+    rt.frame(0.3);
+    settle(&mut rt);
+    let texts: Vec<String> = rt.elements().into_iter().filter(|e| e.opacity > 0.0).filter_map(|e| e.text).collect();
+    assert!(texts.iter().any(|t| t.contains("Expired \u{b7} you stopped the run")), "{texts:?}");
+    assert!(rt.elements().iter().all(|e| !e.key.as_deref().is_some_and(|k| k.starts_with("perm-") && (k.ends_with("-allow") || k.ends_with("-deny")))), "no buttons on an expired request");
+    assert!(texts.iter().any(|t| t == "Stopping\u{2026}"), "the header says Stopping: {texts:?}");
+    assert!(rt.elements().iter().all(|e| e.key.as_deref() != Some("band-state")), "and the band has no Needs you beside it");
+    rt.update(|s, _| assert!(s.visible_needs().is_empty(), "Needs you drops it at once"));
+}

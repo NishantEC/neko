@@ -824,6 +824,19 @@ pub fn stop(shared: &Arc<Shared>, task: &TaskId) -> Reply {
     Reply::Ok
 }
 
+/// Stop was pressed: the requests this task's run has waiting expire at once (`Book::expire_waiting`).
+pub fn expire_waiting(shared: &Shared, task: &TaskId) {
+    let Some(book) = lock(&shared.runs.active).get(task).and_then(|a| a.book.clone()) else { return };
+    let control = lock(&shared.runs.active).get(task).and_then(|a| a.control.clone());
+    let mut b = lock(&book);
+    let mut core = lock(&shared.core);
+    let now = core.now();
+    if let Ok(outs) = b.expire_waiting(&mut core, now) {
+        drop(core);
+        push(shared, task, outs, control.as_ref());
+    }
+}
+
 /// The person's answer to a request, with what they picked for Claude Code's `AskUserQuestion` (`answers`) or their note when they
 /// sent its plan back (`note`).
 pub fn answer_with(shared: &Shared, perm: &PermissionId, d: Decision, answers: &[neko_protocol::QuestionAnswer], note: Option<&str>) -> Reply {

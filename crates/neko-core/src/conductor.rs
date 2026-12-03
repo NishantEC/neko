@@ -45,6 +45,8 @@ pub const HOOK: &str = "hook:";
 
 /// Why a hook's step was denied, in words the agent reads.
 pub const DENIED: &str = "The person said no to this step in Neko. Do not try it another way; say what you would have done instead.";
+/// What a step waiting on the person hears when they press Stop.
+pub const STOPPED: &str = "The person stopped this run before answering in Neko, so the step did not run.";
 pub const RUN_ENDED: &str = "This run ended before the person answered in Neko, so the step did not run.";
 pub const EXPIRED: &str = "No one answered in Neko in time, so the step did not run.";
 
@@ -680,6 +682,31 @@ impl RunBook {
             }
         }
         if self.asked.is_empty() {
+            out.extend(self.task_status(core, TaskStatus::Working, now)?);
+        }
+        Ok(out)
+    }
+
+    /// The person pressed Stop: every request still waiting expires now, not when the run finally ends (a polite stop may take a few
+    /// seconds), so its card has no buttons, Needs you drops it and the thread no longer says it waits. A hook still waiting hears no.
+    pub fn expire_waiting(&mut self, core: &mut Core, now: i64) -> Result<Vec<Out>, StoreError> {
+        let mut out = Vec::new();
+        for p in core.store.pending_of_run(&self.run.id)? {
+            if let Some((p, rev)) = core.store.settle_permission(&p.id, PermissionState::Expired, now)? {
+                out.push(Out::Change(rev, Change::PermissionChanged { permission: p }));
+            }
+        }
+        let had = !self.asked.is_empty();
+        for (_, request) in self.asked.drain() {
+            let call = self.hook_calls.remove(&request);
+            if request.starts_with(HOOK) {
+                if let Some(t) = call {
+                    self.denied.insert(t);
+                }
+                out.push(answer_out(request, Answer::Deny, STOPPED));
+            }
+        }
+        if had {
             out.extend(self.task_status(core, TaskStatus::Working, now)?);
         }
         Ok(out)

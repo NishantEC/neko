@@ -651,7 +651,10 @@ pub fn stop_tree(shared: &Arc<Shared>, id: &TaskId) {
             a.control.clone()
         });
         match active {
-            Some(Some(c)) => c.stop(),
+            Some(Some(c)) => {
+                crate::runs::expire_waiting(shared, &t.id);
+                c.stop();
+            }
             Some(None) => {}
             // Nothing runs for it: a subagent not started yet, or a thread that waits. It is stopped here.
             None => {

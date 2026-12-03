@@ -35,6 +35,8 @@ Stop is polite first, as other agent tools are (`Control::stop`):
 A run already interrupted (⌘Return with new words, `composer.md`) skips step 1. SIGKILL comes at once (`Control::kill`) only when the
 daemon is stopping, and when a step ran that Neko's hook could not check. The band says "Stopping…" from the press until the run ends.
 
+**A request waiting when Stop is pressed expires at once** (`RunBook::expire_waiting`, called by `stop_tree` before the polite stop): its card reads "Expired · you stopped the run" with no buttons, Needs you drops it, a hook still waiting hears no, and the band shows only "Stopping…" until the run ends. The app does the same at the press (`App::stop_task`) so nothing can be answered in the gap. Tests: `crates/neko-daemon/tests/runs.rs` (`stop_expires_a_waiting_request_at_once_before_the_run_ends`), `apps/neko/tests/needs_you.rs`, scenario `stop-while-asking`.
+
 **A stale git lock.** A `git commit` ended mid-way leaves the folder's `index.lock` behind, and git, the end checkpoint and Undo then
 refuse to work there. When a run ends stopped (by the person or a limit), the daemon looks for the folder's lock
 (`git rev-parse --git-path index.lock`) and removes it only when no live process holds it open (`lsof`; when `lsof` cannot say, it is

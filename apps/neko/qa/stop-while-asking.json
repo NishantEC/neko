@@ -1,0 +1,112 @@
+{
+  "name": "stop-while-asking",
+  "title": "Stop while a request waits: it expires at once",
+  "about": "The agent asks to run a destructive command. The person presses Stop. The request's card reads \"Expired · you stopped the run\" with no buttons, Needs you has nothing, and the band says only \"Stopping…\" until the run ends.",
+  "cli": [
+    "fake"
+  ],
+  "size": [
+    1280,
+    800
+  ],
+  "setup": {
+    "files": {
+      "acme-calc": {
+        "git": true,
+        "files": {
+          "README.md": "# Acme\nA small project.\n"
+        }
+      }
+    }
+  },
+  "steps": [
+    {
+      "do": "choose-folder",
+      "path": "$files/acme-calc"
+    },
+    {
+      "do": "click",
+      "on": {
+        "key": "composer-input"
+      }
+    },
+    {
+      "do": "type",
+      "text": "Clean the build folder [fake:destructive]"
+    },
+    {
+      "do": "key",
+      "key": "return"
+    },
+    {
+      "do": "wait",
+      "until": {
+        "see": {
+          "key": "perm-*-allow"
+        }
+      },
+      "within": 20,
+      "expect": "The request waits for the person"
+    },
+    {
+      "do": "snap",
+      "name": "asking",
+      "expect": "The request with its buttons"
+    },
+    {
+      "do": "click",
+      "on": {
+        "key": "reply-submit"
+      }
+    },
+    {
+      "do": "wait",
+      "until": {
+        "see": {
+          "text": "Expired · you stopped the run"
+        }
+      },
+      "within": 3,
+      "expect": "The card expires at once"
+    },
+    {
+      "do": "assert",
+      "that": {
+        "all": [
+          {
+            "gone": {
+              "key": "perm-*-allow"
+            }
+          },
+          {
+            "gone": {
+              "key": "band-state"
+            }
+          }
+        ]
+      },
+      "soft": true,
+      "expect": "No buttons; the band does not say Needs you"
+    },
+    {
+      "do": "snap",
+      "name": "stopping",
+      "expect": "Expired, no buttons, nothing waits"
+    },
+    {
+      "do": "wait",
+      "until": {
+        "see": {
+          "name": "Stopped after"
+        }
+      },
+      "within": 10,
+      "expect": "The run ends"
+    },
+    {
+      "do": "snap",
+      "name": "stopped",
+      "expect": "Stopped, the card still says Expired · you stopped the run"
+    }
+  ]
+}

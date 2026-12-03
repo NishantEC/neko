@@ -36,6 +36,7 @@ pub const SCENES: &[Scene] = &[
     ("task-working", |s| { task_working(s); finish(s) }),
     ("task-working-live", |s| { task_working_live(s); finish(s) }),
     ("task-stopping", |s| { task_stopping(s); finish(s) }),
+    ("task-stopping-asking", |s| { task_stopping_asking(s); finish(s) }),
     ("task-needs-you", |s| { task_needs_you(s); finish(s) }),
     ("task-needs-you-destructive", |s| { task_needs_you_destructive(s); finish(s) }),
     ("task-needs-you-typing", |s| { task_needs_you(s); typing_over_request(s); finish(s) }),
@@ -1200,6 +1201,14 @@ fn task_working(s: &mut App) {
 fn task_stopping(s: &mut App) {
     task_working(s);
     s.stopping.insert(neko_protocol::RunId("run_1".into()));
+}
+
+/// Stop was pressed while a request waited: the request expires at once, Needs you drops it, and the band says only "Stopping\u{2026}".
+fn task_stopping_asking(s: &mut App) {
+    task_needs_you(s);
+    if let Some(task) = s.open.clone() {
+        s.stop_task(&task);
+    }
 }
 
 /// A run in progress, in the sidebar's company: a thought, three steps, the answer streaming.

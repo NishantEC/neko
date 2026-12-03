@@ -447,6 +447,10 @@ fn content_band(s: &App, t: &Theme, lights: f32, layer: &mut Vec<El>) -> El {
 /// states that need saying (Needs you, Failed, Stopped, Interrupted, Waiting); a narrow band keeps the word and drops the reason.
 fn state_line(s: &App, t: &Theme, task: &neko_protocol::Task, narrow: bool) -> Option<El> {
     use neko_protocol::status::State;
+    // While Stop is being honoured the band says "Stopping…" and nothing else: not "Needs you" for a request that already expired.
+    if s.is_stopping(&task.id) {
+        return None;
+    }
     let d = s.thread_described(task);
     let ink = match d.state {
         State::NeedsYou => t.c.warning.fg,
