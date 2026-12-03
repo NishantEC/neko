@@ -36,9 +36,10 @@ fn prose_lines_are_at_most_75_characters() {
     }
 }
 
-/// Review expanded (⌥⌘↩) takes the conversation's area: a 120 character diff line is shown whole, not cut at the pane's edge.
+/// A 120 character diff line is never cut at the pane's edge: it wraps in rows of its own (rune-ui's Diff::wrap), and Review expanded
+/// (⌥⌘↩), which takes the conversation's area, needs fewer rows for it.
 #[test]
-fn review_expanded_shows_a_long_diff_line_whole() {
+fn a_long_diff_line_wraps_and_review_expanded_needs_fewer_rows() {
     let line: String = format!("+    let message = format!(\"{{}} could not be saved because the folder {{}} is read-only; choose another folder\", a, b);");
     let line = format!("{line}{}", " ".repeat(121usize.saturating_sub(line.chars().count())));
     assert!(line.trim_end().chars().count() >= 110);
@@ -53,14 +54,17 @@ fn review_expanded_shows_a_long_diff_line_whole() {
     });
     settle(&mut rt);
     let words = line[1..].trim_end().to_owned();
-    let find = |rt: &Runtime<App>| rt.elements().into_iter().find(|e| e.text.as_deref().is_some_and(|t| t.trim_end() == words)).expect("the long line");
-    let docked = find(&rt);
-    assert!(docked.visible[2] + 1.0 < docked.rect[2], "docked, the pane cuts it (a fade shows where): {:?} of {:?}", docked.visible, docked.rect);
+    // The rows of the line: texts that are part of it (a piece is cut after a space or a mark, so each is found inside it).
+    let rows = |rt: &Runtime<App>| -> Vec<rune::ElementInfo> { rt.elements().into_iter().filter(|e| e.text.as_deref().is_some_and(|t| t.trim().chars().count() >= 12 && words.contains(t.trim()))).collect() };
+    let docked = rows(&rt);
+    assert!(docked.len() >= 2, "docked, the line wraps into rows: {} found", docked.len());
+    assert!(docked.iter().all(|e| e.visible[2] + 1.0 >= e.rect[2]), "no row is cut at the edge: {:?}", docked.iter().map(|e| (e.visible, e.rect)).collect::<Vec<_>>());
     press(&mut rt, rune::Key::Enter, rune::Mods { cmd: true, alt: true, ..rune::Mods::default() });
     assert!(rt.state.review_expanded(), "⌥⌘↩ expands Review while it shows");
     settle(&mut rt);
-    let wide = find(&rt);
-    assert!(wide.visible[2] + 1.0 >= wide.rect[2], "expanded, the whole line shows: {:?} of {:?}", wide.visible, wide.rect);
+    let wide = rows(&rt);
+    assert!(!wide.is_empty() && wide.len() < docked.len(), "expanded it needs fewer rows: {} against {}", wide.len(), docked.len());
+    assert!(wide.iter().all(|e| e.visible[2] + 1.0 >= e.rect[2]), "and none is cut");
     press(&mut rt, rune::Key::Enter, rune::Mods { cmd: true, alt: true, ..rune::Mods::default() });
     assert!(!rt.state.review_expanded(), "the same key gives the area back");
 }
