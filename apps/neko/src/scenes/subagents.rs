@@ -885,6 +885,15 @@ pub fn landed(s: &mut App) {
     landed_staged(s, LandedState::Landed, Some(LandUndoKind::Reset), LandHow::Squash);
 }
 
+/// Just landed: what Undo can do has not come back from the daemon yet. Undo is off and says "Checking…".
+pub fn landed_checking(s: &mut App) {
+    landed(s);
+    if let Some(task) = s.open.clone() {
+        s.ship.landed.remove(&task);
+        s.ship_changed(&task);
+    }
+}
+
 pub fn landed_merged(s: &mut App) {
     landed_staged(s, LandedState::Landed, Some(LandUndoKind::Reset), LandHow::Merge);
 }

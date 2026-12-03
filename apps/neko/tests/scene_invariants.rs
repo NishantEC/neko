@@ -59,3 +59,52 @@ fn the_changes_tab_badge_counts_the_files_the_card_and_overview_count() {
     assert!(checked >= 3, "scenes with Overview figures were checked ({checked})");
     assert!(wrong.is_empty(), "{}", wrong.join("\n"));
 }
+
+/// "6 files changed, 13 lines added, 24 removed" (the Changes list's summary) as (files, added, removed).
+fn list_figures(label: &str) -> Option<(usize, usize, usize)> {
+    let mut parts = label.split(", ").map(number_in);
+    Some((parts.next()??, parts.next()??, parts.next()??))
+}
+
+#[test]
+fn the_run_card_counts_the_files_the_changes_list_shows() {
+    let mut checked = 0;
+    let mut wrong = Vec::new();
+    for &(name, scene) in scenes() {
+        let rt = runtime((1200.0, 800.0), false, scene);
+        let els = rt.elements();
+        let label_of = |key: &str| els.iter().find(|e| !e.exiting && e.key.as_deref() == Some(key)).and_then(|e| e.label.clone());
+        let Some(list) = label_of("changes-summary").and_then(|l| list_figures(&l)) else { continue };
+        // The Uncommitted list is not what any run changed: it has no run card to agree with.
+        if rt.state.review.as_ref().is_some_and(|r| r.source == neko_protocol::DiffSource::Uncommitted) {
+            continue;
+        }
+        let wanted = rt.state.review.as_ref().and_then(|r| (r.source == neko_protocol::DiffSource::Run).then(|| r.run.clone()).flatten());
+        // Run cards: `run-<id>` with the words "Changed N files" and `run-<id>-facts` with "A lines added, R removed".
+        let cards: Vec<String> = els
+            .iter()
+            .filter(|e| !e.exiting)
+            .filter_map(|e| e.key.as_deref())
+            .filter(|k| k.starts_with("run-") && !k[4..].contains('-'))
+            .filter(|k| label_of(k).is_some_and(|l| l.starts_with("Changed ")))
+            .map(str::to_owned)
+            .collect();
+        let card = match &wanted {
+            Some(run) => cards.iter().find(|k| **k == format!("run-{}", run.0)),
+            None if cards.len() == 1 => cards.first(),
+            None => None,
+        };
+        let Some(card) = card else { continue };
+        let files = label_of(card).and_then(|l| l.strip_prefix("Changed ").and_then(number_in));
+        let facts = label_of(&format!("{card}-facts")).and_then(|l| {
+            let mut p = l.split(", ").map(number_in);
+            Some((p.next()??, p.next()??))
+        });
+        if files != Some(list.0) || facts != Some((list.1, list.2)) {
+            wrong.push(format!("{name}: the run card says {files:?} files {facts:?}, the Changes list says {list:?}"));
+        }
+        checked += 1;
+    }
+    assert!(checked >= 2, "scenes with a run card and a Changes list were checked ({checked})");
+    assert!(wrong.is_empty(), "{}", wrong.join("\n"));
+}

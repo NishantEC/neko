@@ -89,6 +89,13 @@ impl App {
         self.ship.landed.get(task)?.iter().find(|n| &n.part == part)
     }
 
+    /// A standing landing line whose undo offer has not arrived (just landed, just undone, or asked again): its Undo shows off, saying
+    /// "Checking\u{2026}", never a silent grey button.
+    pub fn landed_pending(&self, task: &TaskId, part: &PartId) -> bool {
+        self.landed_now(task, part).is_none()
+            && (!self.ship.landed.contains_key(task) || self.ship.stale_landed.contains(task) || self.ship.asked_landed.contains(task) || self.ship.landed_retry.contains_key(task))
+    }
+
     /// The newest landing line that still stands, with what it can do now: the Overview's Undo is this one while it is the newest action.
     pub fn newest_landing(&self, task: &TaskId) -> Option<(PartId, Option<LandUndoKind>, String)> {
         let part = self.books.get(task)?.parts.iter().rev().find(|p| matches!(&p.body, PartBody::Landed { state: neko_protocol::LandedState::Landed, .. }))?;

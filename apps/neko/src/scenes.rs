@@ -288,6 +288,7 @@ pub const SCENES: &[Scene] = &[
     ("commit-sheet-own-branch", |s| { subagents::commit_sheet_own_branch(s); finish(s) }),
     ("commit-done", |s| { subagents::commit_done(s); finish(s) }),
     ("landed", |s| { subagents::landed(s); finish(s) }),
+    ("landed-checking", |s| { subagents::landed_checking(s); finish(s) }),
     ("landed-merged", |s| { subagents::landed_merged(s); finish(s) }),
     ("landed-moved", |s| { subagents::landed_moved(s); finish(s) }),
     ("landed-blocked", |s| { subagents::landed_blocked(s); finish(s) }),
@@ -1713,6 +1714,25 @@ fn review_with(s: &mut App, run: Option<&str>, open: &[&str]) {
     s.pane.sheet = true;
     s.pane.tab.insert(root, crate::pane::Tab::Changes);
     s.review = Some(r);
+    one_diff(s, run);
+}
+
+/// One diff drives every count: the run card's line, the tab's badge, the Overview and the Changes list all come from the open
+/// review's summary (docs/knowledge/qa.md, "Scene invariants").
+fn one_diff(s: &mut App, run: Option<&str>) {
+    let Some(d) = s.review.as_ref().and_then(|r| r.summary.clone()) else { return };
+    let task = d.task.clone();
+    let changes = Changes { files: d.source_files().count() as u32, added: d.added, removed: d.removed, generated: d.generated() };
+    if let Some(o) = s.pane.overview.get_mut(&task) {
+        o.changes = Some(DiffSummary { run: None, source: neko_protocol::DiffSource::Thread, ..d });
+    }
+    if let Some(run) = run
+        && let Some(book) = s.books.get_mut(&task)
+    {
+        for u in book.runs.iter_mut().filter(|x| x.id.0 == run).filter_map(|x| x.undo.as_mut()) {
+            u.changes = Some(changes);
+        }
+    }
 }
 
 /// The pane open on a tab of the open thread.
@@ -1828,6 +1848,7 @@ fn review_small_open(s: &mut App) {
         let labels = ["@@ -0,0 +1,6 @@", "+use acme::toolbar;", "+", "+#[test]", "+fn the_toolbar_says_preferences() {", "+    assert_eq!(toolbar::first_label(), \"Preferences\");", "+}"];
         r.patches.insert("tests/labels.rs".into(), DiffPatch { path: "tests/labels.rs".into(), lines: labels.iter().map(|l| (*l).to_owned()).collect(), total: labels.len() as u32, cut: false });
     }
+    one_diff(s, Some("run_1"));
 }
 
 /// The thread's runs: the first changed four files, the second only committed them. The newest card says the commit and carries Undo;

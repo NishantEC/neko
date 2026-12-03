@@ -297,6 +297,7 @@ fn changes(s: &App, t: &Theme, root: &TaskId, o: Option<&Overview>) -> Option<El
     {
         body.push(text(line.clone()).key("pane-changes-note").role("note").font(t.ty.sm).color(t.ink_muted()).wrap().min_w(0.0));
     }
+    let landing_pending = landing.as_ref().is_some_and(|(part, _, _)| s.landed_pending(root, part));
     let mut actions = row().key("pane-changes-actions").w_full().gap(t.space.at(2.0)).center_y().flex_wrap();
     actions = actions.child(Button::<App>::new("overview-review", "Review").variant(ButtonVariant::Secondary).size(Size::Sm).icon(&icons::FILE_CODE).on_press(|s: &mut App| s.open_changes(None)).build(t));
     if let Some((part, kind, base)) = landing {
@@ -331,6 +332,9 @@ fn changes(s: &App, t: &Theme, root: &TaskId, o: Option<&Overview>) -> Option<El
         actions = actions.child(Button::<App>::new(key, words).variant(ButtonVariant::Secondary).size(Size::Sm).icon(icon).disabled(!enabled).on_press(move |s: &mut App| s.press_undo(&root, &run, action, &offer)).build(t));
     }
     actions = actions.children(crate::ship_view::commit_button(s, t, root, "overview-commit", ButtonVariant::Secondary));
+    if landing_pending {
+        body.push(text(crate::ship_view::CHECKING).key("pane-changes-checking").role("note").font(t.ty.sm).color(t.ink_muted()));
+    }
     body.push(actions);
     // The thread's own branch, when it is ahead of the one it began from; once it is in, "Landed in main".
     body.extend(crate::land_view::land_row(s, t, root, "overview"));

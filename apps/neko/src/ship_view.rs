@@ -21,6 +21,9 @@ pub fn commit_button(s: &App, t: &Theme, task: &neko_protocol::TaskId, key: &str
     Some(Button::<App>::new(key.to_owned(), "Commit\u{2026}").variant(variant).size(Size::Sm).on_press(move |s: &mut App| s.press_commit(&task)).build(t))
 }
 
+/// The reason an Undo shows while what it can do is being asked of the daemon.
+pub const CHECKING: &str = "Checking\u{2026}";
+
 /// The landing line: what Neko did to the base, in order in the thread, with its Undo (or "Revert on main" once the base has moved).
 pub fn landed_line(s: &App, t: &Theme, p: &Part) -> Option<El> {
     let PartBody::Landed { how, base, before, after, state, .. } = &p.body else { return None };
@@ -40,8 +43,15 @@ pub fn landed_line(s: &App, t: &Theme, p: &Part) -> Option<El> {
         let dot = text("\u{b7}").font(t.ty.sm).color(t.ink_faint()).mx(t.space.at(1.0)).a11y_hidden();
         line = line.child(dot).child(Button::<App>::new(format!("{key}-undo"), label).variant(ButtonVariant::Ghost).size(Size::Sm).disabled(busy).on_press(move |s: &mut App| s.press_undo_land(&task, &part, kind)).build(t));
     }
+    let pending = standing && s.landed_pending(&p.task, &p.id);
+    if pending {
+        let dot = text("\u{b7}").font(t.ty.sm).color(t.ink_faint()).mx(t.space.at(1.0)).a11y_hidden();
+        line = line.child(dot).child(Button::<App>::new(format!("{key}-undo"), "Undo").variant(ButtonVariant::Ghost).size(Size::Sm).disabled(true).build(t));
+    }
     let mut out = col().w_full().gap(0.0).child(line);
-    if standing && let Some(why) = now.and_then(|n| n.why.clone()) {
+    if pending {
+        out = out.child(text(CHECKING).key(format!("{key}-why")).role("note").font(t.ty.sm).color(t.ink_faint()).wrap().min_w(0.0));
+    } else if standing && let Some(why) = now.and_then(|n| n.why.clone()) {
         out = out.child(text(why).key(format!("{key}-why")).role("note").font(t.ty.sm).color(t.ink_faint()).wrap().min_w(0.0));
     }
     Some(crate::turn::settling(out).my(t.space.at(1.0)))

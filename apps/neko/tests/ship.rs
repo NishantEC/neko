@@ -184,3 +184,33 @@ fn once_main_moved_the_overview_offers_revert_on_main_too() {
     let undone = on("landed-undone");
     assert!(has_key(&undone, "overview-undo") && !has_key(&undone, "overview-undo-land"), "an undone landing hands Undo back to the commit");
 }
+
+fn is_off(rt: &Runtime<App>, key: &str) -> bool {
+    nodes(&rt.accessibility_json()).into_iter().map(|(_, n)| n).find(|n| str_of(n, "key") == key).unwrap_or_else(|| panic!("{key} is not in the tree")).get("states").and_then(|s| s.as_array()).is_some_and(|s| s.iter().any(|x| x == "disabled"))
+}
+
+/// Right after a landing the daemon's undo offers are seconds away: the Undo shows off with the reason "Checking…", never a silent
+/// grey button; once the offers arrive it is Undo, on.
+#[test]
+fn an_undo_whose_offers_are_not_known_yet_says_checking_and_turns_on_when_they_arrive() {
+    let mut rt = on("landed");
+    let root = rt.state.open.clone().expect("a thread");
+    let known = rt.state.ship.landed.get(&root).cloned().expect("offers in the scene");
+    assert!(!is_off(&rt, "landed-90-undo") && !is_off(&rt, "overview-undo-land"));
+    assert!(!says(&rt, "Checking\u{2026}"));
+    rt.update(|s, _| {
+        s.ship.landed.remove(&root);
+        s.ship_changed(&root);
+    });
+    arrive(&mut rt);
+    assert!(is_off(&rt, "landed-90-undo"), "the card's Undo is off while the offers are asked");
+    assert!(is_off(&rt, "overview-undo-land"), "and so is the Overview's");
+    assert!(says(&rt, "Checking\u{2026}"), "{:?}", texts(&rt));
+    assert!(has_key(&rt, "pane-changes-checking") && has_key(&rt, "landed-90-why"));
+    rt.update(|s, _| {
+        s.ship.landed.insert(root.clone(), known);
+    });
+    arrive(&mut rt);
+    assert!(!is_off(&rt, "landed-90-undo") && !is_off(&rt, "overview-undo-land"));
+    assert!(!says(&rt, "Checking\u{2026}"));
+}
