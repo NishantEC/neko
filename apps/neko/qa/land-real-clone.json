@@ -1,0 +1,298 @@
+{
+  "name": "land-real-clone",
+  "title": "Landing on a real clone: seen as landed, with Undo, and the row says it",
+  "about": "A clone of a bare origin with history, main checked out in it. A thread edits files, a follow-up is stopped, Neko commits, then Squash lands it in main. The thread says \"Squashed into main\" with Undo, the Overview says \"Landed in main\" and has no Land row, and the sidebar row says \"Landed in main\" and not \"Stopped\".",
+  "cli": [
+    "fake"
+  ],
+  "size": [
+    1280,
+    800
+  ],
+  "setup": {
+    "files": {
+      "acme-seed": {
+        "git": true,
+        "files": {
+          "README.md": "# Acme\nA small project.\n"
+        }
+      }
+    },
+    "daemon_env": {
+      "NEKO_FAKE_RECORD": "$work/fake-record.jsonl"
+    }
+  },
+  "steps": [
+    {
+      "do": "run",
+      "cmd": "cd files/acme-seed && mkdir -p scripts && echo 1 > scripts/tool1.sh; echo 'Version 1' > README.md; git add -A; git commit -q -m 'Change 1'; echo 2 > scripts/tool2.sh; echo 'Version 2' > README.md; git add -A; git commit -q -m 'Change 2'; echo 3 > scripts/tool3.sh; echo 'Version 3' > README.md; git add -A; git commit -q -m 'Change 3'; echo 4 > scripts/tool4.sh; echo 'Version 4' > README.md; git add -A; git commit -q -m 'Change 4'; echo 5 > scripts/tool5.sh; echo 'Version 5' > README.md; git add -A; git commit -q -m 'Change 5' && cd .. && git clone -q --bare acme-seed origin.git && git clone -q origin.git acme-api && cd acme-api && git config user.name Asha && git config user.email asha@example.com && git config commit.gpgsign false"
+    },
+    {
+      "do": "choose-folder",
+      "path": "$files/acme-api"
+    },
+    {
+      "do": "click",
+      "on": {
+        "key": "composer-input"
+      }
+    },
+    {
+      "do": "type",
+      "text": "scripts/failed-tests.py has no tests [fake:small]"
+    },
+    {
+      "do": "key",
+      "key": "return"
+    },
+    {
+      "do": "wait",
+      "until": {
+        "all": [
+          {
+            "see": {
+              "name": "Worked for"
+            }
+          },
+          {
+            "see": {
+              "key": "overview-commit"
+            }
+          }
+        ]
+      },
+      "within": 30,
+      "expect": "The run ends and offers Commit"
+    },
+    {
+      "do": "click",
+      "on": {
+        "key": "reply-input"
+      }
+    },
+    {
+      "do": "type",
+      "text": "Now count slowly [fake:slow]"
+    },
+    {
+      "do": "key",
+      "key": "return"
+    },
+    {
+      "do": "wait",
+      "until": {
+        "see": {
+          "text": "slow1"
+        }
+      },
+      "within": 15,
+      "expect": "The second run streams"
+    },
+    {
+      "do": "click",
+      "on": {
+        "key": "reply-submit"
+      }
+    },
+    {
+      "do": "wait",
+      "until": {
+        "see": {
+          "name": "Stopped after"
+        }
+      },
+      "within": 5,
+      "expect": "The second run is stopped"
+    },
+    {
+      "do": "wait",
+      "until": {
+        "see": {
+          "key": "overview-commit"
+        }
+      },
+      "within": 15,
+      "expect": "Commit is offered"
+    },
+    {
+      "do": "click",
+      "on": {
+        "key": "overview-commit"
+      }
+    },
+    {
+      "do": "wait",
+      "until": {
+        "see": {
+          "key": "commit-message"
+        }
+      },
+      "within": 10,
+      "expect": "The sheet opens"
+    },
+    {
+      "do": "assert",
+      "that": {
+        "all": [
+          {
+            "see": {
+              "text": "goes in"
+            }
+          },
+          {
+            "gone": {
+              "text": "Scripts/failed-tests.py has no tests"
+            }
+          }
+        ]
+      },
+      "expect": "The message is not the title with a capital on a path"
+    },
+    {
+      "do": "snap",
+      "name": "sheet",
+      "expect": "The suggested message is written from the files, never a capitalised path"
+    },
+    {
+      "do": "click",
+      "on": {
+        "key": "commit-go"
+      }
+    },
+    {
+      "do": "wait",
+      "until": {
+        "all": [
+          {
+            "gone": {
+              "key": "commit-go"
+            }
+          },
+          {
+            "see": {
+              "text": "Committed"
+            }
+          }
+        ]
+      },
+      "within": 30,
+      "expect": "Committed"
+    },
+    {
+      "do": "wait",
+      "until": {
+        "see": {
+          "key": "overview-land-squash"
+        }
+      },
+      "within": 30,
+      "expect": "The Land row shows"
+    },
+    {
+      "do": "click",
+      "on": {
+        "key": "overview-land-squash"
+      }
+    },
+    {
+      "do": "wait",
+      "until": {
+        "see": {
+          "key": "land-dialog"
+        }
+      },
+      "within": 10,
+      "expect": "Squash asks first"
+    },
+    {
+      "do": "click",
+      "on": {
+        "role": "button",
+        "label_is": "Squash",
+        "in": {
+          "key": "land-dialog"
+        }
+      }
+    },
+    {
+      "do": "wait",
+      "until": {
+        "see": {
+          "text": "Squashed into main as"
+        }
+      },
+      "within": 30,
+      "expect": "The thread says what it landed"
+    },
+    {
+      "do": "wait",
+      "until": {
+        "all": [
+          {
+            "see": {
+              "key": "overview-landed"
+            }
+          },
+          {
+            "see": {
+              "key": "landed-*-undo"
+            }
+          },
+          {
+            "gone": {
+              "key": "overview-land-squash"
+            }
+          }
+        ]
+      },
+      "within": 20,
+      "expect": "Landed in main, Undo on, and no Land row"
+    },
+    {
+      "do": "wait",
+      "until": {
+        "see": {
+          "text": "Landed in main",
+          "in": {
+            "key": "sidebar"
+          }
+        }
+      },
+      "within": 20,
+      "expect": "The sidebar row says Landed in main"
+    },
+    {
+      "do": "assert",
+      "that": {
+        "gone": {
+          "text": "You stopped it.",
+          "in": {
+            "key": "sidebar"
+          }
+        }
+      },
+      "expect": "The newest action wins over the stopped run"
+    },
+    {
+      "do": "snap",
+      "name": "landed",
+      "expect": "The landing, its Undo, Landed in main, and the row after it"
+    },
+    {
+      "do": "click",
+      "on": {
+        "key": "overview-undo-land"
+      }
+    },
+    {
+      "do": "wait",
+      "until": {
+        "see": {
+          "key": "undo-land-dialog"
+        }
+      },
+      "within": 10,
+      "expect": "Undo asks first"
+    }
+  ]
+}

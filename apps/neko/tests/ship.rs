@@ -108,6 +108,30 @@ fn a_landing_is_a_line_with_undo_and_the_overview_says_landed() {
     assert!(says(&merged, "Merged into main as 3f2c1ab"));
 }
 
+/// A landing on a big repository: the Overview the pane holds is from before it and the new one is seconds away. The landing line
+/// arriving is enough to stop offering the Land row and to say "Landed in main", with no round trip.
+#[test]
+fn a_landing_arriving_stops_the_stale_overview_offering_the_land_row_again() {
+    let mut rt = on("landed");
+    let (root, part) = {
+        let root = rt.state.open.clone().expect("a thread");
+        let part = rt.state.book().unwrap().parts.iter().find(|p| matches!(p.body, neko_protocol::PartBody::Landed { .. })).cloned().expect("the landing line");
+        (root, part)
+    };
+    // Back to what the pane held before the landing: a Land row, nothing landed, and nothing known of what Undo can do.
+    rt.update(|s, _| {
+        let o = s.pane.overview.get_mut(&root).expect("an overview");
+        o.landed = None;
+        o.land = Some(neko_protocol::Land { task: root.clone(), branch: "neko/4f2a".into(), base: "main".into(), ahead: 1, conflicts: vec![], why: None });
+    });
+    arrive(&mut rt);
+    assert!(has_key(&rt, "overview-land-squash"), "before the landing arrives the row is offered");
+    rt.update(|s, _| s.change(neko_protocol::Change::PartChanged { part: part.clone() }));
+    arrive(&mut rt);
+    assert!(!has_key(&rt, "overview-land-squash") && has_key(&rt, "overview-landed") && says(&rt, "Landed in main"), "{:?}", texts(&rt));
+    assert!(rt.state.pane.stale.contains(&root), "and the Overview is asked again");
+}
+
 #[test]
 fn once_main_has_moved_the_button_says_revert_on_main_and_when_it_cannot_there_is_none() {
     let mut rt = on("landed-moved");

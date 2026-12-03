@@ -76,6 +76,8 @@ A thread in a worktree works on `neko/<id>`; landing is how its work reaches the
 - When the base is checked out somewhere (the person's checkout, usually) and has no uncommitted tracked change: in that folder `git merge --no-ff --no-edit -m "Merge neko/4f2a into main"`, or `git merge --squash` and `git commit` (one new commit with the thread's whole diff, its message the thread's title). A failure runs `git merge --abort` and `git reset --merge`, which only undo Neko's own half step.
 - When the base is checked out nowhere: the commit is made in the object store (`git commit-tree` on the merge-tree's tree, parents the base and, for Merge, the branch) and the branch moves with `git update-ref refs/heads/<base> <new> <old>`, which fails if the branch moved meanwhile. No folder is touched.
 
+**On a real clone** (a bare origin with history, cloned, main checked out; `crates/neko-daemon/tests/land.rs`, the `landed_*real_clone*` tests, and scenario `land-real-clone`) the daemon already saw the landing as landed: the row hides, the line has Undo. What the audit's screenshot showed was the app's own state from before the landing: on a big repository the Overview and the Undo answers take seconds, and for that time the Land row was offered again and every Undo was off. The landing line arriving now updates the held Overview at once (no Land row, "Landed in main") and asks again (`App::change`, `PartChanged`); a failed Undo answer is asked again after a second, never taken for "nothing can be done" (`ship.rs`).
+
 Never forced, never a rebase, and the `neko/*` branch is kept. Nothing lands while the thread works. Open PR is not here yet.
 
 ## Reordering

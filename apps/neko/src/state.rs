@@ -1792,9 +1792,21 @@ impl App {
                 self.books.entry(run.task.clone()).or_default().run(run);
             }
             Change::PartChanged { part } => {
-                if matches!(part.body, PartBody::Landed { .. }) {
+                if let PartBody::Landed { how, base, after, state, .. } = &part.body {
                     let root = self.root_of(&part.task);
                     self.ship_changed(&root);
+                    // The Overview the pane holds is older than this landing, and asking again takes a round trip (seconds on a big
+                    // repository): until the answer comes it says what the landing line says, so the Land row is not offered again.
+                    if matches!(state, neko_protocol::LandedState::Landed)
+                        && let Some(o) = self.pane.overview.get_mut(&root)
+                    {
+                        o.land = None;
+                        o.landed = Some(neko_protocol::LandedIn { base: base.clone(), how: *how, id: after.clone() });
+                    }
+                    if matches!(state, neko_protocol::LandedState::Landed) {
+                        self.pane.stale.insert(root.clone());
+                        self.pane.asked.remove(&root);
+                    }
                 }
                 self.send_saw_part(&part);
                 self.books.entry(part.task.clone()).or_default().part(part);

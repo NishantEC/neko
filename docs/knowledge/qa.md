@@ -650,6 +650,9 @@ Generated from `apps/neko/qa/*.json` (the docs lint, `crates/neko-core/tests/doc
 | `row-after-land` | The sidebar row says "Landed in main" once Neko has landed the thread | fake CLI |
 | `commit-sheet` | Neko commits itself: Commit…, a suggested message, exactly the files listed, Undo | fake CLI |
 | `land-shown` | Landing is visible: a line in the thread and "Landed in main" in the Overview | fake CLI |
+| `land-real-clone` | Landing on a clone of a bare origin with history: a stopped run, Commit (a message written from the files, never a capitalised path), Squash; the line has Undo, the Overview says "Landed in main", the sidebar row says it and not "Stopped" | fake CLI |
+| `stop-while-asking` | Stop while a request waits: its card reads "Expired · you stopped the run" at once, no buttons, no Needs you in the band | fake CLI |
+| `review-long-lines` | Review wraps a line of over two hundred characters in rows of its own, each continuation led by a mark in the gutter | fake CLI |
 | `land-undo` | Undo a landing: main goes back after a question naming main | fake CLI |
 | `undo-committed` | Undo a run that committed twice on the thread's own branch, then Redo | fake CLI |
 | `subagents-poll` | The subagents tool never blocks | fake CLI |

@@ -23,6 +23,8 @@ pub struct Ship {
     /// To be asked again.
     stale_plan: HashSet<TaskId>,
     stale_landed: HashSet<TaskId>,
+    /// A landings answer that failed: asked again after a second, not every frame, and never taken for "nothing can be done".
+    landed_retry: std::collections::HashMap<TaskId, std::time::Instant>,
     /// The commit sheet, when it is open.
     pub sheet: Option<Sheet>,
 }
@@ -54,7 +56,8 @@ impl App {
         let has_landing = book.parts.iter().any(|p| matches!(&p.body, PartBody::Landed { state: neko_protocol::LandedState::Landed, .. }));
         let ship = &self.ship;
         let want_plan = has_runs && !working && (!ship.plans.contains_key(&root) || ship.stale_plan.contains(&root)) && !ship.asked_plan.contains(&root);
-        let want_landed = has_landing && (!ship.landed.contains_key(&root) || ship.stale_landed.contains(&root)) && !ship.asked_landed.contains(&root);
+        let waiting = ship.landed_retry.get(&root).is_some_and(|at| std::time::Instant::now() < *at);
+        let want_landed = has_landing && (!ship.landed.contains_key(&root) || ship.stale_landed.contains(&root)) && !ship.asked_landed.contains(&root) && !waiting;
         if want_plan && let Some(id) = self.send(Request::GetCommit { task: root.clone() }) {
             self.ship.stale_plan.remove(&root);
             self.ship.asked_plan.insert(root.clone());
@@ -151,12 +154,15 @@ impl App {
             }
             (Some(Asked::Landed(task)), Reply::Landings { items }) => {
                 self.ship.asked_landed.remove(task);
+                self.ship.landed_retry.remove(task);
                 self.ship.landed.insert(task.clone(), items.clone());
                 true
             }
             (Some(Asked::Landed(task)), Reply::Error { .. }) => {
+                // Not "nothing can be done": the line would lose its Undo with no reason. Ask again in a second.
                 self.ship.asked_landed.remove(task);
-                self.ship.landed.insert(task.clone(), Vec::new());
+                self.ship.landed.remove(task);
+                self.ship.landed_retry.insert(task.clone(), std::time::Instant::now() + std::time::Duration::from_secs(1));
                 true
             }
             (Some(Asked::Commit(task)), Reply::Ok) => {
