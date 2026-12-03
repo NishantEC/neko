@@ -211,7 +211,7 @@ pub fn changes_tab(s: &App, t: &Theme, root: &TaskId, layer: &mut Vec<El>) -> El
                 let lines = file_lines(f, open, patch);
                 let p = f.path.clone();
                 let file = FileDiff { path: file_label(f), lines };
-                Diff::<App>::new(key.clone(), &file, open).stats(f.added as usize, f.removed as usize).hide_zero(true).selectable(true).foot(foot(s, t, &key, &d.root, f, patch, layer)).on_toggle(move |s: &mut App| s.review_flip(&p)).build(t)
+                Diff::<App>::new(key.clone(), &file, open).wrap(crate::ui::diff::columns_for(s.review_width() - 40.0, crate::ui::agent::mono(t, t.ty.sm).size)).stats(f.added as usize, f.removed as usize).hide_zero(true).selectable(true).foot(foot(s, t, &key, &d.root, f, patch, layer)).on_toggle(move |s: &mut App| s.review_flip(&p)).build(t)
             };
             let mut list = col().key("changes-files").w_full().gap(t.space.at(2.0));
             for (i, f) in d.files.iter().enumerate().filter(|(_, f)| !f.generated) {

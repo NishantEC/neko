@@ -215,3 +215,13 @@ and chips a hairline rim instead. Until then Neko does the same in its own theme
 Upstream asks: tag the branch (then both git dependencies move to the tag and `view::flatten` gives way to `control-shadow: 0` in
 `themes/neko.json`); a FoldLine whose chevron leads (Neko passes an empty lead, `status_mark::no_lead`, so no dot shows); a
 scroll-driven left fade for Diff's lines.
+
+## Diff 0.12.0: wrapping (core loop, deep slice 5)
+
+Review clipped a line longer than the pane: the copy's line rows are as wide as the box, so the sideways scroll had nothing wider to
+scroll and the fade only hid the cut. Upstream (rune-ui branch `feat/diff-wrap`, not pushed or tagged) `Diff::wrap(columns)` cuts a
+long line after a space or a mark and carries it on in rows of its own, each led by a faint arrow in the gutter; `columns_for(width,
+size)` gives a safe count. Neko's copy was brought to it with the CLI built from that branch (`rune-ui update diff --registry
+<branch>/registry`, a clean three-way merge) and `review_view.rs` calls `.wrap(columns_for(App::review_width() - 40, mono size))`.
+Until the branch is tagged, the lock records diff 0.12.0 from it; a tag (v0.12.0) and the two `tag =` lines in `Cargo.toml` are the
+release step still to do. Scenario `review-long-lines`.

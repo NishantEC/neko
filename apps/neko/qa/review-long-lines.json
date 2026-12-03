@@ -1,0 +1,82 @@
+{
+  "name": "review-long-lines",
+  "title": "Review wraps long lines",
+  "about": "A run writes a file with a line of over two hundred characters. Review shows it wrapped in rows of its own, each continuation led by a faint mark in the gutter; nothing is cut at the right edge.",
+  "cli": [
+    "fake"
+  ],
+  "size": [
+    1280,
+    800
+  ],
+  "setup": {
+    "files": {
+      "acme-calc": {
+        "git": true,
+        "files": {
+          "README.md": "# Acme\nA small project.\n"
+        }
+      }
+    }
+  },
+  "steps": [
+    {
+      "do": "choose-folder",
+      "path": "$files/acme-calc"
+    },
+    {
+      "do": "click",
+      "on": {
+        "key": "composer-input"
+      }
+    },
+    {
+      "do": "type",
+      "text": "Add the config url [fake:mcp] write config.rs let url = \\\"https://example.com/api/v1/things?include=owner,labels,milestones,comments,reviews,statuses,checks&per_page=100&sort=updated\\\"; // a line of two hundred characters and more, to see it wrap in Review with a mark in the gutter"
+    },
+    {
+      "do": "key",
+      "key": "return"
+    },
+    {
+      "do": "wait",
+      "until": {
+        "all": [
+          {
+            "see": {
+              "name": "Worked for"
+            }
+          },
+          {
+            "see": {
+              "key": "run-*-review"
+            }
+          }
+        ]
+      },
+      "within": 30,
+      "expect": "The run ends and offers Review"
+    },
+    {
+      "do": "click",
+      "on": {
+        "key": "run-*-review"
+      }
+    },
+    {
+      "do": "wait",
+      "until": {
+        "see": {
+          "key": "diff-0-lines"
+        }
+      },
+      "within": 15,
+      "expect": "The file's lines show"
+    },
+    {
+      "do": "snap",
+      "name": "wrapped",
+      "expect": "The long line wraps, nothing is cut"
+    }
+  ]
+}

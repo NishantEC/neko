@@ -168,6 +168,11 @@ impl App {
         if self.reviewing() { MAX_WIDTH } else { self.pane.width }
     }
 
+    /// The width the Review's diffs have, in points: the pane's, or the window's less the sidebar when Review takes the conversation's area.
+    pub fn review_width(&self) -> f32 {
+        if self.review_expanded() { self.width.map_or(self.pane_width_shown(), |w| w - if self.sidebar_shown() { crate::sidebar::outer_width() + 1.0 } else { 0.0 }) } else { self.pane_width_shown() }
+    }
+
     /// Whether Review takes the conversation's area now.
     pub fn review_expanded(&self) -> bool {
         self.pane.expanded && self.reviewing()
