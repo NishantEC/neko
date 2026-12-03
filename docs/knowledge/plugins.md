@@ -338,7 +338,7 @@ Settings ▸ Plugins (⌘, then Plugins in the page list) is one compact page (`
 - A cat's Profile lists the plugins it may use (each opens that plugin's detail), and a plugin's tool step reads "acme-docs · search".
   Details and keys: `app-shell.md`, `design.md`.
 
-## Off, Remove, Go back, safe mode (protocol 37)
+## Off, Remove, Go back, safe mode (protocol 39)
 
 - **Off** stops a plugin and takes its tools out of runs (`Plugin::runs_for`, the Browser's and Telegram's switches). It keeps
   everything else: settings, secrets, profiles, the pairing. A run already going keeps the tools it was handed; the next one has none.

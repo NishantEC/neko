@@ -1383,7 +1383,7 @@ pub enum Request {
     /// Put a folder plugin's files back as they were when the person approved the version before this one (the daemon keeps the
     /// last two approved copies). The two copies swap, so going back twice is going forward. Only for an approved plugin that has one.
     GoBackPlugin { plugin: String },
-    /// Safe mode (version 36): with `on`, every plugin is off for this connection's session (nothing is deleted, the switches are
+    /// Safe mode (version 39): with `on`, every plugin is off for this connection's session (nothing is deleted, the switches are
     /// left as they were). It ends when the connection closes, or with `on: false`. Answered with [`Reply::SafeMode`].
     SetSafeMode { on: bool },
     /// Whether safe mode is on now.
@@ -1760,7 +1760,7 @@ pub enum Reply {
     /// Every round, and whether all are paused.
     Rounds { rounds: Vec<Round>, paused: bool },
     Plugins { plugins: Vec<Plugin> },
-    /// Whether safe mode is on (version 36).
+    /// Whether safe mode is on (version 39).
     SafeMode { on: bool },
     Plugin { plugin: Plugin },
     /// A chat channel (version 35).
@@ -1840,7 +1840,7 @@ pub enum Change {
     /// Approved, declined, changed, switched, set up, checked, left to other cats: the whole plugin as it is now.
     PluginUpdated { plugin: Plugin },
     PluginRemoved { plugin: String },
-    /// Safe mode began or ended (version 36): every plugin is off while it lasts, and the screens read the plugins and the bundled
+    /// Safe mode began or ended (version 39): every plugin is off while it lasts, and the screens read the plugins and the bundled
     /// cards again.
     SafeMode { on: bool },
     /// The messages waiting above a thread's composer changed: the whole list as it is now, oldest first (version 16).
