@@ -813,6 +813,17 @@ pub fn commit_sheet_own_branch(s: &mut App) {
 }
 
 /// After Commit: the commit is a card line of its own, in order, and the first card's Undo waits for it.
+/// The thread's whole diff when everything it changed is committed: two files, +13 −7 (what "Committed on …" says), and the two
+/// compiled files a run left, if `generated`. The tab's badge counts the two files.
+fn committed_diff(o: &mut neko_protocol::Overview, generated: bool) {
+    let Some(c) = &mut o.changes else { return };
+    c.files = vec![diff_file("docs/setup.md", neko_protocol::FileStatus::Modified, 1, 1), diff_file("src/auth.rs", neko_protocol::FileStatus::Modified, 12, 6)];
+    if generated {
+        c.files.extend([super::generated_file("__pycache__/auth.cpython-312.pyc"), super::generated_file("__pycache__/setup.cpython-312.pyc")]);
+    }
+    (c.added, c.removed) = (13, 7);
+}
+
 pub fn commit_done(s: &mut App) {
     let th = thread(TaskStatus::Done);
     stage(s, th.clone(), Vec::new());
@@ -829,6 +840,7 @@ pub fn commit_done(s: &mut App) {
     open_thread(s, &th, vec![first, second], vec![sc]);
     let mut o = overview(&th);
     o.uncommitted = Some(Changes::default());
+    committed_diff(&mut o, false);
     o.committed = Some(neko_protocol::undo::Committed { branch: "neko/4f2a".into(), changes: Changes { files: 2, added: 13, removed: 7, generated: 0 } });
     o.land = Some(Land { task: th.id.clone(), ..land(1, Vec::new(), None) });
     s.pane.choice = Some(true);
@@ -867,6 +879,8 @@ fn landed_staged(s: &mut App, state: LandedState, kind: Option<LandUndoKind>, ho
     book.parts.push(part);
     let mut o = overview(&th);
     o.uncommitted = Some(Changes { files: 0, added: 0, removed: 0, generated: 2 });
+    // The thread's whole diff is what is committed (2 files) and the 2 generated files left in the folder: the badge counts the 2.
+    committed_diff(&mut o, true);
     o.committed = Some(neko_protocol::undo::Committed { branch: "neko/4f2a".into(), changes: Changes { files: 2, added: 13, removed: 7, generated: 0 } });
     match state {
         LandedState::Landed => o.landed = Some(neko_protocol::LandedIn { base: "main".into(), how, id: "3f2c1ab0c9d8e7f6a5b4c3d2e1f00918273645ab".into() }),

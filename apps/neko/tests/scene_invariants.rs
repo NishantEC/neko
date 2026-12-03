@@ -48,10 +48,13 @@ fn the_changes_tab_badge_counts_the_files_the_card_and_overview_count() {
     for &(name, scene) in scenes() {
         let rt = runtime((1200.0, 800.0), false, scene);
         // Overview's figures say "N files" in their label; the tab says "Changes N" (generated files are in neither).
-        let figures = rt.elements().into_iter().find(|e| !e.exiting && e.key.as_deref() == Some("pane-changes-figures")).and_then(|e| e.label).and_then(|l| number_in(&l));
+        let els = rt.elements();
+        let files_of = |key: &str| els.iter().find(|e| !e.exiting && e.key.as_deref() == Some(key)).and_then(|e| e.label.clone()).and_then(|l| number_in(&l));
+        // Once the branch holds commits the Overview splits "Committed" and "Not committed": together they are the thread's files.
+        let figures = files_of("pane-changes-figures").or_else(|| files_of("pane-committed-figures").map(|c| c + files_of("pane-uncommitted-figures").unwrap_or(0)));
         let Some(figures) = figures else { continue };
-        let badge = rt.state.pane_root().and_then(|root| neko_app::pane_view::changes_count(&rt.state, &root));
-        if badge != Some(figures) {
+        let badge = rt.state.pane_root().and_then(|root| neko_app::pane_view::changes_count(&rt.state, &root)).unwrap_or(0);
+        if badge != figures {
             wrong.push(format!("{name}: Overview counts {figures} files, the tab says {badge:?}"));
         }
         checked += 1;
