@@ -7,7 +7,7 @@
 //! [`parse`] reads `git diff` output into files.
 //!
 //! **Wrap**: with `wrap(columns)` a line longer than `columns` characters is cut (after a space or a mark when one is near) and
-//! carries on in rows of its own, each led by a faint `\u{21aa}` in the gutter where the sign is; the lines then need no sideways
+//! carries on in rows of its own, each led by a faint `\u{2192}` in the gutter where the sign is; the lines then need no sideways
 //! scroll and no fade, and the text is also set to wrap should the width be less than `columns` thought. The app knows its width
 //! and the monospaced face's advance, so it gives the columns ([`columns_for`] helps). Without `wrap` the lines are as before.
 //!
@@ -157,7 +157,7 @@ impl<'a, S: 'static> Diff<'a, S> {
         self
     }
 
-    /// Wraps lines longer than `columns` characters (see the module docs): continuation rows with a faint `\u{21aa}` in the gutter.
+    /// Wraps lines longer than `columns` characters (see the module docs): continuation rows with a faint `\u{2192}` in the gutter.
     pub fn wrap(mut self, columns: usize) -> Self {
         self.wrap = Some(columns);
         self
@@ -217,7 +217,7 @@ impl<'a, S: 'static> Diff<'a, S> {
                     if wrapped {
                         body = body.wrap().min_w(0.0).shrink();
                     }
-                    let gutter = if n == 0 { text(sign.to_owned()).font(style).color(ink).w(10.0) } else { text("\u{21aa}".to_owned()).font(style).color(t.ink_faint()).w(10.0).a11y_hidden() };
+                    let gutter = if n == 0 { text(sign.to_owned()).font(style).color(ink).w(10.0) } else { text("\u{2192}".to_owned()).font(style).color(t.ink_faint()).w(10.0).a11y_hidden() };
                     r = r.child(gutter).child(body);
                     lines = lines.child(r);
                 }
