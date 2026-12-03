@@ -327,6 +327,13 @@ pub const SCENES: &[Scene] = &[
     ("cattain-profile-plugins", |s| { plugins::cat_page_plugins(s); finish(s) }),
     ("cattain-profile-no-plugins", |s| { plugins::cat_page_no_plugins(s); finish(s) }),
     ("cattain-profile-plugins-none-for-cat", |s| { plugins::cat_page_plugins_none_for_cat(s); finish(s) }),
+    ("needs-you-project-mcp", |s| { projects::needs_you_project_mcp(s); finish(s) }),
+    ("needs-you-project-mcp-changed", |s| { projects::needs_you_project_mcp_changed(s); finish(s) }),
+    ("plugins-from-projects", |s| { projects::plugins_from_projects(s); finish(s) }),
+    ("project-page", |s| { projects::project_page(s); finish(s) }),
+    ("project-page-empty", |s| { projects::project_page_empty(s); finish(s) }),
+    ("project-page-reading", |s| { projects::project_page_reading(s); finish(s) }),
+    ("project-page-waiting", |s| { projects::project_page_waiting(s); finish(s) }),
     ("search-empty", |s| { search::empty(s); finish(s) }),
     ("search-typing", |s| { search::typing(s); finish(s) }),
     ("search-message", |s| { search::message(s); finish(s) }),
@@ -349,6 +356,7 @@ mod email;
 mod make_cattain;
 mod outbox;
 mod plugins;
+mod projects;
 mod search;
 mod status;
 mod subagents;

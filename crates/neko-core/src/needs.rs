@@ -141,11 +141,16 @@ pub fn derive(store: &Store) -> Result<Vec<NeedsItem>, StoreError> {
     }
     // A plugin waiting to be approved (or approved again) belongs to no task or workspace: its group is the empty one.
     for p in store.plugins()? {
-        if !matches!(p.approval, Approval::Waiting | Approval::Changed) {
+        if !matches!(p.approval, Approval::Waiting | Approval::Changed) || p.project.is_some() {
             continue;
         }
         let since_ms = store.plugin_row(&p.id)?.map_or(p.created_ms, |r| r.manifest_ms);
         items.push(NeedsItem { id: format!("plugin:{}", p.id), task: TaskId(String::new()), workspace: String::new(), title: p.name.clone(), cat: String::new(), cat_name: String::new(), since_ms, need: Need::Plugin { ask: crate::plugins::ask_of(&p) }, subagent: None });
+    }
+    // A project's `.mcp.json` servers wait together: one card per project (docs/knowledge/plugins.md, "From your projects").
+    for (since_ms, ask) in crate::projects::project_asks(store)? {
+        let ws = ask.project.as_ref().map(|p| p.workspace.clone()).unwrap_or_default();
+        items.push(NeedsItem { id: format!("project-mcp:{ws}"), task: TaskId(String::new()), workspace: String::new(), title: ask.project.as_ref().map(|p| p.title()).unwrap_or_default(), cat: String::new(), cat_name: String::new(), since_ms, need: Need::Plugin { ask }, subagent: None });
     }
     // A Cattain's edit of its RULES.md or CREW.md waits for the person, in its own thread's project.
     let cats: HashMap<String, neko_protocol::cats::Cat> = store.list_cats()?.into_iter().map(|c| (c.id.clone(), c)).collect();

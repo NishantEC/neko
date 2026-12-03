@@ -225,12 +225,16 @@ pub fn ask_of(p: &Plugin) -> PluginAsk {
         description: p.description.clone(),
         folder: p.folder.clone(),
         card: p.manifest.card(),
+        project: None,
     }
 }
 
 /// An item's whole ask in one sentence, for assistive technology and the briefing: "Approve plugin: acme-docs. It will run node
 /// server.js with ACME_TOKEN".
 pub fn ask_sentence(a: &PluginAsk) -> String {
+    if a.project.is_some() {
+        return crate::projects::ask_sentence(a);
+    }
     if a.changed {
         let what = if a.changes.is_empty() { String::new() } else { format!(": {}", a.changes.join("; ")) };
         return format!("{} changed since you approved it{what}", a.name);
@@ -245,6 +249,9 @@ pub fn ask_sentence(a: &PluginAsk) -> String {
 
 /// What the notification says: never the command (the card does), only what is asked.
 pub fn note_words(a: &PluginAsk) -> String {
+    if let Some(p) = &a.project {
+        return p.title();
+    }
     if a.changed {
         let what = if a.changes.is_empty() { String::new() } else { format!(": {}", a.changes.join("; ")) };
         format!("{} changed{what}", a.name)
@@ -527,6 +534,9 @@ impl App {
 
     /// Approve, in the Needs you list: the digest the card showed. The card goes at once, as an answered request does.
     pub fn approve_need(&mut self, item: &str) {
+        if item.starts_with("project-mcp:") {
+            return self.approve_project_need(item);
+        }
         let Some(ask) = self.need_ask(item) else { return };
         if self.ask_plugin(&ask.plugin, Some(item.to_owned()), Did::Approve, Request::ApprovePlugin { plugin: ask.plugin.clone(), digest: ask.digest }) {
             self.answered(item);
@@ -534,6 +544,9 @@ impl App {
     }
 
     pub fn decline_need(&mut self, item: &str) {
+        if item.starts_with("project-mcp:") {
+            return self.decline_project_need(item);
+        }
         let Some(ask) = self.need_ask(item) else { return };
         if self.ask_plugin(&ask.plugin, Some(item.to_owned()), Did::Decline, Request::DeclinePlugin { plugin: ask.plugin.clone() }) {
             self.answered(item);
@@ -542,6 +555,9 @@ impl App {
 
     /// "Open in Settings" on a plugin's card in the list.
     pub fn open_need_in_settings(&mut self, item: &str) {
+        if item.starts_with("project-mcp:") {
+            return self.review_project_need(item);
+        }
         if let Some(ask) = self.need_ask(item) {
             self.open_plugins(Some(&ask.plugin));
         }
@@ -685,6 +701,7 @@ impl App {
         if p.access.mode != AccessMode::All {
             self.plugin_ui.only.remove(&id);
         }
+        self.project_servers_changed(&p);
         match self.plugins.iter_mut().find(|x| x.id == id) {
             Some(x) => *x = p,
             None => self.plugins.push(p),
@@ -792,6 +809,32 @@ impl App {
                         self.plugin_ui.notes.insert(plugin.clone(), message);
                     }
                 }
+                None
+            }
+            (Some(Asked::ProjectPlugins { did, .. }), Reply::Plugins { plugins }) => {
+                let n = plugins.len();
+                let project = plugins.first().and_then(|p| p.project.as_ref()).map(|p| p.name.clone()).unwrap_or_default();
+                for p in plugins {
+                    self.upsert_plugin(p);
+                }
+                match did {
+                    Did::Approve => self.say(format!("Approved {} from {project}.", neko_protocol::words::plural(n, "server", "servers")), false),
+                    Did::Decline => self.say(format!("Denied {} from {project}.", neko_protocol::words::plural(n, "server", "servers")), false),
+                    Did::Other | Did::GoBack => {}
+                }
+                None
+            }
+            (Some(Asked::ProjectPlugins { item, .. }), Reply::Error { message, .. }) => {
+                if let Some(item) = item {
+                    self.needs_hidden.remove(item);
+                    self.needs_notice = Some(message);
+                } else {
+                    self.refusal = Some(crate::state::Refusal { title: "Neko did not change those servers".into(), words: message, reveal: None });
+                }
+                None
+            }
+            (Some(Asked::ProjectBrings), Reply::ProjectBrings { brings }) => {
+                self.project_brings.insert(brings.workspace.clone(), brings);
                 None
             }
             (Some(Asked::PluginRemove(id)), Reply::Ok) => {
@@ -922,6 +965,7 @@ mod tests {
     #[test]
     fn a_plugins_ask_is_one_sentence_with_the_command_and_names_only() {
         let ask = PluginAsk {
+            project: None,
             plugin: "plugin_1".into(),
             name: "acme-docs".into(),
             version: "0.3.1".into(),

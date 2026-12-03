@@ -57,6 +57,7 @@ fn plugin(n: u32, m: Manifest, folder: Option<&str>, approval: Approval, enabled
         previous: None,
         created_ms: i64::from(n),
         changed_ms: i64::from(n),
+        project: None,
     }
 }
 

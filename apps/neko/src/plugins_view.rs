@@ -253,6 +253,44 @@ fn group(t: &Theme, key: &str, label: &str, rows: Vec<El>) -> El {
     g
 }
 
+/// "From your projects": the servers each project's `.mcp.json` lists, a block per project, one quiet group of rows each. None when
+/// there are none, so a person with no such servers sees nothing new.
+fn projects_group(s: &App, t: &Theme, f: &crate::settings_view::Found) -> Option<El> {
+    let projects = crate::projects::projects(&s.plugins);
+    if projects.is_empty() {
+        return None;
+    }
+    let mut all = col().key("plugins-projects").w_full().gap(t.space.at(2.0)).child(h3(t, "From your projects"));
+    for (ws, name) in projects {
+        let mine: Vec<&Plugin> = s.plugins.iter().filter(|p| p.project.as_ref().is_some_and(|x| x.workspace == ws)).collect();
+        let waiting = crate::projects::waiting(&s.plugins, &ws).len();
+        let mut head = row().w_full().px(t.space.at(1.0)).gap(t.space.at(2.0)).center_y().child(
+            text(format!("{name} · {}", neko_protocol::words::plural(mine.len(), "server", "servers"))).role("heading").level(4).font(t.ty.sm).color(t.ink_muted()).truncate().min_w(0.0).shrink().grow(1.0),
+        );
+        if waiting > 0 {
+            let (w, d) = (ws.clone(), ws.clone());
+            let key = format!("project-servers-{ws}");
+            head = head
+                .child(crate::controls::Control::<App>::new(format!("{key}-allow-all"), "Allow all").name(format!("Allow all of {name}'s servers")).size(Size::Sm).on_press(move |s: &mut App| s.approve_project_servers(&w)).build(t))
+                .child(crate::controls::Control::<App>::new(format!("{key}-deny"), "Deny").name(format!("Deny {name}'s servers")).variant(ButtonVariant::Secondary).size(Size::Sm).on_press(move |s: &mut App| s.decline_project_servers(&d)).build(t));
+        }
+        let n = mine.len();
+        let mut rows = Vec::new();
+        for (i, p) in mine.iter().enumerate() {
+            let (status, attention) = status_words(s, p);
+            let (id, key) = (p.id.clone(), format!("plugin-row-{}", p.id));
+            let sw = plugins::approved(p).then(|| {
+                let (on, busy) = (p.enabled, s.plugin_ui.busy.contains(&p.id));
+                let id = p.id.clone();
+                row_switch(t, &format!("plugin-{}-switch", p.id), format!("{} is {}", p.name, if on { "on" } else { "off" }), on, busy || s.plugin_ui.safe, move |s: &mut App| s.set_plugin_on(&id, !on))
+            });
+            rows.push(f.lit(t, &format!("plugin-{}", p.id), list_row(t, &key, &p.name, &status, attention, &ui::icons::PLUG, sw, (i + 1, n), move |s: &mut App| s.open_plugin_detail(Which::Plugin(id.clone())))));
+        }
+        all = all.child(f.lit(t, &format!("project-servers-{ws}"), col().key(format!("project-servers-{ws}")).w_full().gap(t.space.at(1.0)).child(head).child(group(t, &format!("project-servers-{ws}-list"), &format!("Servers of {name}"), rows))));
+    }
+    Some(all)
+}
+
 /// "On · 2 cats": the state and who it reaches.
 fn on_words(s: &App, on: bool, who: Option<&neko_protocol::plugins::Access>) -> String {
     if !on {
@@ -317,7 +355,7 @@ fn row_switch(t: &Theme, key: &str, label: String, on: bool, disabled: bool, pre
 
 fn list(s: &App, t: &Theme, f: &crate::settings_view::Found) -> El {
     let mut part = col().key("plugins-list-page").w_full().gap(t.space.at(6.0));
-    let added: Vec<&Plugin> = s.plugins.iter().collect();
+    let added: Vec<&Plugin> = s.plugins.iter().filter(|p| p.project.is_none()).collect();
     if !added.is_empty() {
         let n = added.len();
         let mut rows = Vec::new();
@@ -350,7 +388,11 @@ fn list(s: &App, t: &Theme, f: &crate::settings_view::Found) -> El {
         f.lit(t, "email", list_row(t, "plugin-row-email", "Email", &e_status, e_attention, &crate::email_view::ENVELOPE, Some(e_sw), (3, 3), |s: &mut App| s.open_plugin_detail(Which::Email))),
     ];
     part = part.child(col().key("plugins-bundled").w_full().gap(t.space.at(2.0)).child(h3(t, "Comes with Neko")).child(group(t, "plugins-bundled-list", "Plugins that come with Neko", bundled)));
-    if added.is_empty() {
+    // A project's own servers, a block per project, in the same rows (`projects_view.rs`).
+    if let Some(g) = projects_group(s, t, f) {
+        part = part.child(g);
+    }
+    if added.is_empty() && !s.plugins.iter().any(|p| p.project.is_some()) {
         part = part.child(
             Empty::new("plugins-empty", &ui::icons::PLUG, "No other plugins yet")
                 .description("A plugin gives your cats more tools, like searching your docs or filing a ticket. Apart from the Browser, Telegram and Email, none comes with Neko: you add each one with Add…, and it runs only after you approve exactly what it will run.")
@@ -883,8 +925,8 @@ pub fn cat_section(s: &App, t: &Theme, c: &Cat) -> El {
             .child(text("No plugins. A plugin gives every cat more tools; add one in Settings.").key("cat-no-plugins").font(t.ty.base).color(t.ink_muted()).wrap().min_w(0.0))
             .child(row().child(settings));
     }
-    let mine: Vec<&Plugin> = s.plugins.iter().filter(|p| p.runs_for(&c.id)).collect();
-    let on: Vec<&Plugin> = s.plugins.iter().filter(|p| p.state() == PluginState::On).collect();
+    let mine: Vec<&Plugin> = s.plugins.iter().filter(|p| p.project.is_none() && p.runs_for(&c.id)).collect();
+    let on: Vec<&Plugin> = s.plugins.iter().filter(|p| p.project.is_none() && p.state() == PluginState::On).collect();
     if mine.is_empty() {
         let why = if on.is_empty() { "No plugin is on. Turn one on, or approve one, in Settings.".to_owned() } else { format!("No plugin that is on is open to {}. You choose which cats can use each one in Settings.", c.name) };
         return part.child(text(why).key("cat-no-plugins").font(t.ty.base).color(t.ink_muted()).wrap().min_w(0.0)).child(row().child(settings));

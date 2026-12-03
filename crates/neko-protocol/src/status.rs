@@ -117,6 +117,8 @@ pub fn need_leader(item: &NeedsItem) -> String {
         Need::Question { kitten: Some(k), .. } => format!("Kitten {k} has a question"),
         Need::Question { .. } => "Has a question".to_owned(),
         Need::Failure { failure, .. } => failure_leader(*failure).to_owned(),
+        Need::Plugin { ask } if ask.project.is_some() && ask.changed => "A project's servers changed: wants approval again".to_owned(),
+        Need::Plugin { ask } if ask.project.is_some() => "A project's servers want approval".to_owned(),
         Need::Plugin { ask } if ask.changed => "Plugin changed: wants approval again".to_owned(),
         Need::Plugin { .. } => "Plugin wants approval".to_owned(),
         Need::Proposal { proposal } if proposal.file == crate::cats::RULES => "Wants to change its rules".to_owned(),

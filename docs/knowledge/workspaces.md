@@ -69,6 +69,18 @@ in a scratch folder, refuse the removal in plain words with Reveal in Finder: no
 - **Settings ▸ Projects:** each workspace with its folder and task count; Rename…, Reveal in Finder (or Locate…), Remove…;
   then "Storage used by undo" and "Clear undo history…" (`undo.md`).
 
+## What a project brings, and its page (protocol 38)
+
+Clicking a project's name in the sidebar opens its **Project page** (`projects.md`): what runs in it now, its cats, threads and rounds,
+and **what it brings**, read from the folder and never scanned in the background:
+
+- **Skills: N (from .claude/skills)**, **CLAUDE.md: yes**, **Project settings: yes (.claude/settings.json)**. They need no approval: Neko
+  runs Claude Code in the project's folder without `--setting-sources`, so Claude Code loads them itself (a real run's init listed 463
+  skills). Neko only counts them.
+- **MCP servers: N (A approved, W waiting)**. A project's `.mcp.json` servers are plugins scoped to the project and wait for approval
+  (`plugins.md`, "From your projects"): Neko passes `--strict-mcp-config`, so without that approval a project's `.mcp.json` never reaches a run.
+- Removing a project removes its servers; adding the folder again asks again.
+
 ## Landing (roast fix batch 8, protocol 29)
 
 A thread in a worktree works on `neko/<id>`; landing is how its work reaches the branch it began from. The Changes footer and the Overview show the **Land row** when the branch is ahead: "neko/4f2a · 3 commits ahead of main · Merge into main / Squash" (`Overview.land`, also `get_land`). The base is the thread's chosen branch (`from_branch`), else the branch the project's own checkout is on. The daemon (`land.rs`) first asks `git merge-tree --write-tree --name-only <base> <branch>`, which writes nothing to any folder: a conflict shows "Conflicts in 2 files" (named) and both buttons are off; a squash that landed it before (the merged tree equals the base's) hides the row. Merge or Squash asks first, naming both branches ("Squash neko/4f2a into main?"; `land {task, how, confirmed}` is refused without `confirmed`). Then:

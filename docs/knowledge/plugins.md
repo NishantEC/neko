@@ -420,6 +420,43 @@ config did not give a server called SERVER there is no such tool and the call fa
   file changing is noticed by a watching screen; which cats; a run with no plugins has a config with `neko` alone; removing deletes the secrets;
   a killed daemon's config is swept.
 
+## From your projects (protocol 38, store 30)
+
+A project's own `.mcp.json` is read, and each server in it becomes a plugin **scoped to that project** (`crates/neko-core/src/projects.rs`,
+`crates/neko-daemon/src/projects.rs`). Neko still runs Claude Code with `--strict-mcp-config`; the project's approved servers are added to
+`--mcp-config` for runs in that project only, so a run elsewhere never has them. (Skills, `CLAUDE.md` and `.claude/settings.json` are
+Claude Code's own and load without Neko: `workspaces.md`, `projects.md` (the Project page shows what a project brings).)
+
+- **When it is read.** When a project is added (or brought back), while a screen watches (the same few-second watcher as folder plugins),
+  when Settings ▸ Plugins asks for the list, and **when a run in the project starts**. Files are read with no lock held. A new server
+  becomes a record that waits; an entry whose command, address, arguments or variable names differ is `changed`; an entry that is gone from
+  the file is removed. A `.mcp.json` that cannot be read marks the servers it had as problems and keeps them.
+- **The records.** `plugins.project` (store 30, a nullable workspace id) marks them. The server's name is the file's own, so its tools are
+  `mcp__<name>__<tool>` as in Claude Code; its record's name is unique only inside its project (`name_key` is `<workspace>/<name>`), and a
+  project server never counts toward the 64-plugin limit or takes a plugin's name. `neko` is never offered. The digest is the manifest's
+  with the project's folder, so moving the project asks again. A project server has no settings, no Test and no Remove: it is denied, or
+  goes with its project (`test_plugin` and `remove_plugin` refuse it in words).
+- **Claude Code's own keys.** `disabledMcpjsonServers` in `.claude/settings.json` or `.claude/settings.local.json` keeps a server out (it is
+  counted as "off in Claude Code's settings"). `enabledMcpjsonServers` and `enableAllProjectMcpServers` do **not** stand for Neko's
+  approval: the person's approval in Neko is the trust root, as for every plugin.
+- **No value is kept.** For each `env` and `headers` entry that is not already a reference to the environment (`${REGION}` is kept as
+  written), the manifest holds only the marker `(set in .mcp.json)` and the name. When a run starts Neko reads the file again, checks the
+  server's manifest has the digest that was approved, and writes the file's values into that run's `mcp.json` (0600, removed when the run
+  ends), as Claude Code would have. So a changed *value* alone does not ask again; a changed name, command, argument or address does.
+  Arguments are shown and kept as written (a secret in an argument is in the digest, the store and the card: put it in `env`). Tests look
+  for the value in every file of the data folder and in the daemon's log.
+- **One card per project** in Needs you: `Need::Plugin` with `PluginAsk.project` (`ProjectAsk`), id `project-mcp:<workspace>`, titled "acme-api
+  brings 7 MCP servers" (or what changed), listing each server's exact command and the **names** it is handed, with **Allow all** (names each
+  digest shown, `approve_project_plugins`), **Review each** (Settings ▸ Plugins, "From your projects") and **Deny** (`decline_project_plugins`:
+  no more asking until the entry changes). Individual servers never appear as their own cards.
+- **Settings ▸ Plugins, "From your projects"**: a block per project, each server with its state, switch (once approved) or Approve and Deny,
+  its command and the names it is handed. Plugins from projects are not in the person's own list or in a cat's profile.
+- **Which runs.** Every run goes through `plugins::for_run(…, workspace, …)`, so a thread, a kitten and a clowder thread get the servers of
+  the project they work in. A project server whose name a plugin of the person's already gives the run is left out, said in the thread.
+- **Removing a project** deletes its server records (events `plugin_removed`); adding the folder again starts afresh, waiting.
+- Tests: `crates/neko-daemon/tests/project_mcp.rs` (scope, one card, no value anywhere, changed asks again, deny, disabled list, remove,
+  brings). QA: `project-mcp-approve`, `project-mcp-changed`; `real-project-mcp` (written, not run).
+
 ## What is not here yet
 
 Next in the foundation (ADR 0003; the private plan orders them): the public contract and

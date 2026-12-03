@@ -690,7 +690,16 @@ fn group(s: &App, t: &Theme, g: &threads::Group<'_>, layer: &mut Vec<El>) -> El 
     label.hover = Delta::new();
     label.pressed = Delta::new();
     head = paint_state(head, &label, States::default());
-    head = head.child(chevron).child(text(g.name.clone()).font(weight(t.ty.sm, t.ty.medium)).color(if w.is_active() { t.ink_muted() } else { t.ink_faint() }).grow(1.0).truncate().min_w(0.0).a11y_hidden());
+    let name = text(g.name.clone()).font(weight(t.ty.sm, t.ty.medium)).color(if w.is_active() { t.ink_muted() } else { t.ink_faint() }).grow(1.0).truncate().min_w(0.0).a11y_hidden();
+    if w.is_active() && !w.is_general() {
+        // The name opens the project's page; the chevron alone folds it (Return and the arrows on the header still fold).
+        let (fold, open) = (id.clone(), id.clone());
+        let chevron = row().key(format!("{key}-fold")).role("button").label(format!("{} {}", if folded { "Show the threads of" } else { "Hide the threads of" }, g.name)).size(t.control.sm, t.control.sm).center().child(chevron).on_press(move |s: &mut App| s.toggle_fold(&fold));
+        let name = row().key(format!("{key}-open")).role("button").label(format!("Open {}", g.name)).grow(1.0).min_w(0.0).h_full().center_y().child(name).on_press(move |s: &mut App| s.open_project(&open));
+        head = head.child(chevron).child(name);
+    } else {
+        head = head.child(chevron).child(name);
+    }
     if w.is_active() {
         let here = id.clone();
         let new: PressTx<App> = Rc::new(move |s: &mut App, _: &mut rune::Tx| s.new_thread_in(&here));
@@ -803,6 +812,13 @@ fn project_menu(s: &App, t: &Theme, w: &Workspace, layer: &mut Vec<El>) -> El {
         .open(open)
         .min_width(200.0)
         .on_close(|s: &mut App| s.menu_open = None)
+        .item(DropdownMenuItem::new("Open project").on_select({
+            let id = w.id.clone();
+            move |s: &mut App| {
+                s.menu_open = None;
+                s.open_project(&id);
+            }
+        }))
         .item(DropdownMenuItem::new("Rename…").on_select(move |s: &mut App| s.start_rename(&a)))
         .item(DropdownMenuItem::new("Reveal in Finder").disabled(w.missing).on_select(move |s: &mut App| {
             s.menu_open = None;

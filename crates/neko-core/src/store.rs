@@ -507,6 +507,9 @@ const MIGRATIONS: &[Migration] = &[
     // The row after something Neko did itself (docs/knowledge/threads.md): 1 while the newest thing in the thread is Neko's own commit, landing
     // or undo, newer than the last run's state. A run's status or new agent words put it back to 0.
     Migration::Sql("ALTER TABLE tasks ADD COLUMN neko_acted INTEGER NOT NULL DEFAULT 0;"),
+    // 31 (project MCP servers, docs/knowledge/plugins.md): a plugin may come from a project's `.mcp.json`. `project` is that
+    // workspace's id (NULL for every other plugin); such a plugin goes only to runs in that project.
+    Migration::Sql("ALTER TABLE plugins ADD COLUMN project TEXT;"),
 ];
 
 /// Migration 9's step: each task's `latest_line` from its newest agent words.

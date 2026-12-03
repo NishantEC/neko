@@ -1,0 +1,181 @@
+{
+  "name": "project-brings",
+  "title": "What a project brings is on its page: skills, CLAUDE.md, MCP servers with their approval, settings",
+  "about": "acme-api has two skills, a CLAUDE.md, a .claude/settings.json and a .mcp.json with one server. Opened from the palette, its page says Skills: 2 (from .claude/skills), CLAUDE.md: yes, MCP servers: 1 (0 approved, 1 waiting), Project settings: yes, and that skills and settings need no approval. Review goes to Settings > Plugins; approving the server there changes the page to 1 (1 approved).",
+  "cli": [
+    "fake"
+  ],
+  "setup": {
+    "daemon_env": {
+      "NEKO_SECRETS_FILE": "$work/secrets-test.json"
+    },
+    "files": {
+      "acme-api": {
+        "files": {
+          ".mcp.json": "{\"mcpServers\": {\"github\": {\"command\": \"$fake_mcp\", \"args\": [\"--name\", \"fake-github\"], \"env\": {\"GH_TOKEN\": \"example-token-4f9a\"}}}}",
+          "CLAUDE.md": "# Acme API\n",
+          "README.md": "# Acme\n",
+          ".claude/skills/review/SKILL.md": "---\nname: review\ndescription: Review a change\n---\nLook at the diff.\n",
+          ".claude/skills/deploy/SKILL.md": "---\nname: deploy\ndescription: Review a change\n---\nLook at the diff.\n",
+          ".claude/settings.json": "{}"
+        }
+      }
+    }
+  },
+  "steps": [
+    {
+      "do": "add-workspace",
+      "path": "$files/acme-api",
+      "window": false
+    },
+    {
+      "do": "wait",
+      "until": {
+        "see": {
+          "role": "listitem",
+          "label_is": "acme-api"
+        }
+      },
+      "expect": "acme-api is a project",
+      "within": 15
+    },
+    {
+      "do": "key",
+      "key": "cmd+k"
+    },
+    {
+      "do": "wait",
+      "until": {
+        "see": {
+          "key": "palette-input"
+        }
+      },
+      "expect": "The palette opens",
+      "within": 10
+    },
+    {
+      "do": "type",
+      "text": "acme-api"
+    },
+    {
+      "do": "key",
+      "key": "return"
+    },
+    {
+      "do": "wait",
+      "until": {
+        "see": {
+          "key": "project-title",
+          "text": "acme-api"
+        }
+      },
+      "expect": "The palette's project row opens the page",
+      "within": 10
+    },
+    {
+      "do": "wait",
+      "until": {
+        "see": {
+          "key": "project-brings-skills-value",
+          "text": "2 (from .claude/skills)"
+        }
+      },
+      "expect": "Skills: 2 (from .claude/skills)",
+      "within": 10
+    },
+    {
+      "do": "assert",
+      "that": {
+        "see": {
+          "key": "project-brings-claude-md-value",
+          "text": "yes"
+        }
+      },
+      "expect": "CLAUDE.md: yes"
+    },
+    {
+      "do": "assert",
+      "that": {
+        "see": {
+          "key": "project-brings-settings-value",
+          "text": "yes"
+        }
+      },
+      "expect": "Project settings: yes"
+    },
+    {
+      "do": "assert",
+      "that": {
+        "see": {
+          "key": "project-brings-mcp-value",
+          "text": "1 (0 approved, 1 waiting)"
+        }
+      },
+      "expect": "MCP servers: 1, none approved yet"
+    },
+    {
+      "do": "assert",
+      "that": {
+        "see": {
+          "key": "project-brings-note",
+          "text": "need no approval"
+        }
+      },
+      "expect": "Skills need no approval, said in one plain line"
+    },
+    {
+      "do": "snap",
+      "name": "brings",
+      "expect": "What it brings"
+    },
+    {
+      "do": "click",
+      "on": {
+        "key": "project-brings-review"
+      }
+    },
+    {
+      "do": "wait",
+      "until": {
+        "see": {
+          "key": "plugins-projects"
+        }
+      },
+      "expect": "Review goes to Settings > Plugins, From your projects",
+      "within": 10
+    },
+    {
+      "do": "click",
+      "on": {
+        "key": "project-server-*-approve"
+      }
+    },
+    {
+      "do": "wait",
+      "until": {
+        "see": {
+          "key": "project-server-*-switch"
+        }
+      },
+      "expect": "The server is approved",
+      "within": 10
+    },
+    {
+      "do": "click",
+      "on": {
+        "key": "ws-ws_*-open"
+      }
+    },
+    {
+      "do": "wait",
+      "until": {
+        "see": {
+          "key": "project-brings-mcp-value",
+          "text": "1 (1 approved)"
+        }
+      },
+      "expect": "The page now says one approved",
+      "within": 10
+    }
+  ]
+}

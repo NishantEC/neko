@@ -863,16 +863,26 @@ fn answer(text: &str, conn: u64, said_hello: &mut bool, shared: &Arc<Shared>) ->
         },
         Request::AddWorkspace { folder } => {
             let mut core = lock(&shared.core);
-            match core.add_workspace(&folder) {
+            let mut new_project = None;
+            let reply = match core.add_workspace(&folder) {
                 Ok(added) => {
                     if let Some(revision) = added.revision {
                         let change = if added.restored { Change::WorkspaceUpdated { workspace: added.workspace.clone() } } else { Change::WorkspaceAdded { workspace: added.workspace.clone() } };
                         shared.broadcast(&ServerMessage::Event { revision, change });
                     }
+                    if !added.existed {
+                        new_project = Some(added.workspace.id.clone());
+                    }
                     Reply::Workspace { workspace: added.workspace, existed: added.existed }
                 }
                 Err(e) => workspace_error(e),
+            };
+            drop(core);
+            // The project's `.mcp.json` is read now, with no lock held; its servers wait for approval.
+            if let Some(ws) = new_project {
+                crate::projects::added(shared, &ws);
             }
+            reply
         }
         Request::RenameWorkspace { workspace, name } => {
             let mut core = lock(&shared.core);
@@ -882,6 +892,9 @@ fn answer(text: &str, conn: u64, said_hello: &mut bool, shared: &Arc<Shared>) ->
         Request::RemoveWorkspace { workspace } => {
             let mut core = lock(&shared.core);
             let done = core.remove_workspace(&workspace);
+            if done.is_ok() {
+                crate::projects::forget(shared, &mut core, &workspace);
+            }
             one_workspace(shared, done)
         }
         Request::LocateWorkspace { workspace, folder } => {
@@ -1040,6 +1053,7 @@ fn answer(text: &str, conn: u64, said_hello: &mut bool, shared: &Arc<Shared>) ->
         | Request::DeclinePlugin { .. }
         | Request::SetPluginEnabled { .. }
         | Request::SetPluginAccess { .. }) => crate::plugins::quick(shared, &r).unwrap_or_else(|| Reply::error(ErrorCode::BadRequest, "Not a plugin request.")),
+        r @ (Request::ApproveProjectPlugins { .. } | Request::DeclineProjectPlugins { .. } | Request::GetProjectBrings { .. }) => crate::projects::quick(shared, &r).unwrap_or_else(|| Reply::error(ErrorCode::BadRequest, "Not a project request.")),
         // Answered on their own threads (`session`); never reached here.
         Request::ListBranches { .. } => Reply::error(ErrorCode::Internal, "A branch request reached the wrong place."),
         Request::Search { .. } => Reply::error(ErrorCode::Internal, "A search request reached the wrong place."),

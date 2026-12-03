@@ -209,7 +209,10 @@ pub(crate) fn item_row(s: &App, t: &Theme, item: &NeedsItem, workspace: &str, po
     let id = item.id.clone();
     let open = {
         let id = id.clone();
-        if matches!(item.need, Need::Plugin { .. }) {
+        if matches!(&item.need, Need::Plugin { ask } if ask.project.is_some()) {
+            // Review each is the project card's way to Settings.
+            el()
+        } else if matches!(item.need, Need::Plugin { .. }) {
             answer(t, format!("{key}-open"), "Open in Settings", ButtonVariant::Ghost, true, move |s: &mut App| s.open_need_in_settings(&id))
         } else {
             let words = if matches!(item.need, Need::Proposal { .. }) { item.cat_name.clone() } else { item.subagent.as_deref().map_or_else(|| "Open thread".to_owned(), crate::subagents::name) };
@@ -330,6 +333,15 @@ pub(crate) fn item_row(s: &App, t: &Theme, item: &NeedsItem, workspace: &str, po
             body = body.child(text(format!("{branch} is unchanged and so is this thread's branch. Open the thread to try again, or leave it.")).key(format!("{key}-next")).font(t.ty.sm).color(t.ink_faint()).wrap().min_w(0.0));
             let (task, part) = (item.task.clone(), part.clone());
             controls = controls.child(answer(t, format!("{key}-leave"), "Leave unmerged", ButtonVariant::Secondary, false, move |s: &mut App| s.press_merge(&task, &part, neko_protocol::MergeAction::Leave, Vec::new(), String::new())));
+        }
+        Need::Plugin { ask } if ask.project.is_some() => {
+            // A project's servers wait together: one card, the exact command of each and the names it is handed, and three answers.
+            body = body.child(crate::projects_view::ask_details(t, &key, ask));
+            let (a, b, c) = (id.clone(), id.clone(), id.clone());
+            let project = ask.name.clone();
+            controls = controls.child(named(Control::new(format!("{key}-approve"), "Allow all").name(format!("Allow all of {project}'s servers")).size(Size::Sm), t, false, move |s: &mut App| s.approve_need(&a)));
+            controls = controls.child(named(Control::new(format!("{key}-review"), "Review each").name(format!("Review each of {project}'s servers")).variant(ButtonVariant::Secondary).size(Size::Sm), t, false, move |s: &mut App| s.open_need_in_settings(&c)));
+            controls = controls.child(named(Control::new(format!("{key}-decline"), "Deny").name(format!("Deny {project}'s servers")).variant(ButtonVariant::Secondary).size(Size::Sm), t, false, move |s: &mut App| s.decline_need(&b)));
         }
         Need::Plugin { ask } => {
             // Allow and Deny sit under the name and the exact command, above the long list of what it can touch: the list is for reading

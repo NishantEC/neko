@@ -233,7 +233,7 @@ impl App {
                 }
             }
             Row::Cattain(id) => self.open_cattain(&id),
-            Row::Project(id) => self.new_thread_in(&id),
+            Row::Project(id) => self.open_project(&id),
             Row::Action(a) => self.run_action(a),
         }
     }

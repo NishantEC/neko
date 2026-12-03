@@ -57,6 +57,9 @@ claude -p --input-format stream-json --output-format stream-json --verbose --inc
 - A thread's agent (not a kitten) is also told, in one short paragraph (`subagents::REVIEW_PARAGRAPH`), that Neko shows the person the
   diff (Review), can undo each run and lands the branch (Merge or Squash), so it does not tell them to run `git diff` or `git commit`,
   to edit `.gitignore`, or that "nothing is committed", and does not commit unless asked.
+- **A project's `.mcp.json` servers** are in the same `--mcp-config` file, for runs in that project only and only the ones the person approved
+  (`plugins.md`, "From your projects"), so strict mode stays on. Skills (`.claude/skills`), `CLAUDE.md` and project settings are not
+  touched by strict mode: Neko runs Claude Code in the project's folder with no `--setting-sources`, so Claude Code loads them itself.
 - Every run's system text (`--append-system-prompt`) is the cat's block, then the kitten paragraph, then, for a kitten, three lines
   about itself (`subagents.md`): one argument, the same bytes on every run.
 - `NEKO_MCP_PORT` and `NEKO_MCP_SECRET` are in the CLI's environment on every run: how its `neko` server finds the daemon

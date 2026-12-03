@@ -925,6 +925,16 @@ pub struct Plugin {
     pub previous: Option<String>,
     pub created_ms: i64,
     pub changed_ms: i64,
+    /// Set for a server that comes from a project's `.mcp.json` (version 38): it is scoped to that project's runs.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub project: Option<PluginProject>,
+}
+
+/// The project a plugin is scoped to: its workspace id and, for a screen, its name.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PluginProject {
+    pub workspace: String,
+    pub name: String,
 }
 
 impl Plugin {
@@ -977,6 +987,76 @@ pub struct PluginAsk {
     /// What it can touch, do, spend and send, and its files, in plain words ([`Manifest::card`]).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub card: Vec<CardSection>,
+    /// A project's servers waiting together (version 38): one card per project, `plugin` and `digest` are empty then.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub project: Option<ProjectAsk>,
+}
+
+/// One card for everything a project's `.mcp.json` asks for.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ProjectAsk {
+    pub workspace: String,
+    pub project: String,
+    /// How many servers the file has, and how many of them wait for the person (new or changed).
+    pub total: u32,
+    pub servers: Vec<ProjectServerAsk>,
+}
+
+impl ProjectAsk {
+    /// The card's one line: "acme-api brings 7 MCP servers", or what changed.
+    pub fn title(&self) -> String {
+        let plural = |n: usize| if n == 1 { "an MCP server".to_owned() } else { format!("{n} MCP servers") };
+        let changed = self.servers.iter().filter(|s| s.changed).count();
+        let new = self.servers.len() - changed;
+        match (new, changed) {
+            (n, 0) => format!("{} brings {}", self.project, plural(n)),
+            (0, c) => format!("{} changed {}", self.project, plural(c)),
+            (n, c) => format!("{} brings {} and changed {}", self.project, plural(n), plural(c)),
+        }
+    }
+}
+
+/// One server of a project: what it would run and the names (never the values) of what it is handed.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ProjectServerAsk {
+    pub plugin: String,
+    pub name: String,
+    /// The digest this line is for; "Allow all" names each, so a file that changed under the card is never approved by mistake.
+    pub digest: String,
+    pub runs: String,
+    pub remote: bool,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub passes: Vec<String>,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub changed: bool,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub changes: Vec<String>,
+}
+
+/// A server and the digest the person was shown.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ProjectDigest {
+    pub plugin: String,
+    pub digest: String,
+}
+
+/// What a project brings, read from its folder (version 38). Skills and CLAUDE.md need no approval: Claude Code loads them itself.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ProjectBrings {
+    pub workspace: String,
+    /// Skills found in `.claude/skills`.
+    pub skills: u32,
+    pub claude_md: bool,
+    pub settings_file: bool,
+    /// MCP servers in `.mcp.json` that Neko offers, how many are approved now, and how many wait for the person.
+    pub mcp_total: u32,
+    pub mcp_approved: u32,
+    pub mcp_waiting: u32,
+    /// Servers Claude Code's own project settings turn off (`disabledMcpjsonServers`): not offered.
+    pub mcp_off: u32,
+    /// Why `.mcp.json` could not be read, in words.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub problem: Option<String>,
 }
 
 /// `mcp__<server>__<tool>` as `(server, tool)`: how Claude Code names an MCP server's tool. None for any other name.

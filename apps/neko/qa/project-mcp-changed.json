@@ -1,0 +1,345 @@
+{
+  "name": "project-mcp-changed",
+  "title": "Project MCP servers: a changed .mcp.json entry is left out and asks again",
+  "about": "acme-api's server is approved and used. Its .mcp.json entry is edited by hand: the next thread does not get the server, Needs you asks again showing what changed, and Allow all brings it back.",
+  "cli": [
+    "fake"
+  ],
+  "setup": {
+    "daemon_env": {
+      "NEKO_FAKE_RECORD": "$work/fake-record.jsonl",
+      "NEKO_SECRETS_FILE": "$work/secrets-test.json"
+    },
+    "files": {
+      "acme-api": {
+        "files": {
+          ".mcp.json": "{\"mcpServers\": {\"github\": {\"command\": \"$fake_mcp\", \"args\": [\"--name\", \"fake-github\"], \"env\": {\"GH_TOKEN\": \"example-token-4f9a\", \"REGION\": \"${REGION}\"}}}}",
+          "CLAUDE.md": "# Acme API\n",
+          "README.md": "# Acme\n"
+        }
+      },
+      "acme-web": {
+        "files": {
+          "README.md": "# Acme web\n"
+        }
+      }
+    }
+  },
+  "steps": [
+    {
+      "do": "add-workspace",
+      "path": "$files/acme-web",
+      "window": false
+    },
+    {
+      "do": "add-workspace",
+      "path": "$files/acme-api",
+      "window": false
+    },
+    {
+      "do": "wait",
+      "until": {
+        "see": {
+          "role": "listitem",
+          "label_is": "acme-api"
+        }
+      },
+      "expect": "Both folders are projects",
+      "within": 10
+    },
+    {
+      "do": "key",
+      "key": "cmd+2"
+    },
+    {
+      "do": "wait",
+      "until": {
+        "see": {
+          "key": "need-project-mcp:*-approve"
+        }
+      },
+      "expect": "One card waits for the project, led by a plug and not a cat",
+      "within": 15
+    },
+    {
+      "do": "assert",
+      "that": {
+        "see": {
+          "key": "need-project-mcp:*-server-0-runs",
+          "text": "neko-fake-mcp"
+        }
+      },
+      "expect": "The card shows the exact command"
+    },
+    {
+      "do": "assert",
+      "that": {
+        "see": {
+          "key": "need-project-mcp:*-server-0-passes",
+          "text": "GH_TOKEN"
+        }
+      },
+      "expect": "It names the variables it passes"
+    },
+    {
+      "do": "assert",
+      "that": {
+        "see": {
+          "key": "need-project-mcp:*-server-0-passes",
+          "text": "REGION"
+        }
+      },
+      "expect": "Both of them"
+    },
+    {
+      "do": "assert",
+      "that": {
+        "gone": {
+          "text": "example-token-4f9a"
+        }
+      },
+      "expect": "The value is nowhere on screen"
+    },
+    {
+      "do": "snap",
+      "name": "project-card",
+      "expect": "The project's card"
+    },
+    {
+      "do": "click",
+      "on": {
+        "key": "need-project-mcp:*-approve"
+      }
+    },
+    {
+      "do": "wait",
+      "until": {
+        "gone": {
+          "key": "need-project-mcp:*-approve"
+        }
+      },
+      "expect": "Allow all: the card leaves Needs you"
+    },
+    {
+      "do": "key",
+      "key": "cmd+n"
+    },
+    {
+      "do": "click",
+      "on": {
+        "key": "workspace-picker"
+      }
+    },
+    {
+      "do": "click",
+      "on": {
+        "role": "menuitemcheckbox",
+        "label": "acme-api"
+      }
+    },
+    {
+      "do": "click",
+      "on": {
+        "key": "composer-input"
+      }
+    },
+    {
+      "do": "type",
+      "text": "Use the project server [fake:plugin-tool:github:search]"
+    },
+    {
+      "do": "key",
+      "key": "return"
+    },
+    {
+      "do": "wait",
+      "until": {
+        "see": {
+          "key": "perm-*-allow"
+        }
+      },
+      "expect": "Approved: its tool asks",
+      "within": 20
+    },
+    {
+      "do": "click",
+      "on": {
+        "key": "perm-*-allow"
+      }
+    },
+    {
+      "do": "wait",
+      "until": {
+        "see": {
+          "text": "I used search from"
+        }
+      },
+      "expect": "It ran",
+      "within": 20
+    },
+    {
+      "do": "run",
+      "cmd": "sed -i '' 's/fake-github\\\"/fake-github\\\",\\\"--changed\\\"/' '$files/acme-api/.mcp.json'"
+    },
+    {
+      "do": "key",
+      "key": "cmd+n"
+    },
+    {
+      "do": "click",
+      "on": {
+        "key": "workspace-picker"
+      }
+    },
+    {
+      "do": "click",
+      "on": {
+        "role": "menuitemcheckbox",
+        "label": "acme-api"
+      }
+    },
+    {
+      "do": "click",
+      "on": {
+        "key": "composer-input"
+      }
+    },
+    {
+      "do": "type",
+      "text": "Use it again [fake:plugin-tool:github:search]"
+    },
+    {
+      "do": "key",
+      "key": "return"
+    },
+    {
+      "do": "wait",
+      "until": {
+        "see": {
+          "text": "was not available to me."
+        }
+      },
+      "expect": "The thread that starts after the file changed does not get the server",
+      "within": 20
+    },
+    {
+      "do": "assert",
+      "that": {
+        "gone": {
+          "key": "perm-*-allow"
+        }
+      },
+      "expect": "Nothing asked"
+    },
+    {
+      "do": "key",
+      "key": "cmd+2"
+    },
+    {
+      "do": "wait",
+      "until": {
+        "see": {
+          "key": "need-project-mcp:*-approve"
+        }
+      },
+      "expect": "Needs you asks again about the project",
+      "within": 20
+    },
+    {
+      "do": "assert",
+      "that": {
+        "see": {
+          "text": "--changed"
+        }
+      },
+      "expect": "It shows what changed"
+    },
+    {
+      "do": "snap",
+      "name": "changed-card",
+      "expect": "The changed card"
+    },
+    {
+      "do": "click",
+      "on": {
+        "key": "need-project-mcp:*-approve"
+      }
+    },
+    {
+      "do": "wait",
+      "until": {
+        "gone": {
+          "key": "need-project-mcp:*-approve"
+        }
+      },
+      "expect": "Allowed again"
+    },
+    {
+      "do": "key",
+      "key": "cmd+n"
+    },
+    {
+      "do": "click",
+      "on": {
+        "key": "workspace-picker"
+      }
+    },
+    {
+      "do": "click",
+      "on": {
+        "role": "menuitemcheckbox",
+        "label": "acme-api"
+      }
+    },
+    {
+      "do": "click",
+      "on": {
+        "key": "composer-input"
+      }
+    },
+    {
+      "do": "type",
+      "text": "And once more [fake:plugin-tool:github:search]"
+    },
+    {
+      "do": "key",
+      "key": "return"
+    },
+    {
+      "do": "wait",
+      "until": {
+        "see": {
+          "key": "perm-*-allow"
+        }
+      },
+      "expect": "Approved again, the server is back",
+      "within": 20
+    },
+    {
+      "do": "click",
+      "on": {
+        "key": "perm-*-allow"
+      }
+    },
+    {
+      "do": "wait",
+      "until": {
+        "see": {
+          "text": "I used search from"
+        }
+      },
+      "expect": "The third thread used it",
+      "within": 20
+    },
+    {
+      "do": "assert",
+      "that": {
+        "file": {
+          "path": "$work/fake-record.jsonl",
+          "has": "--changed"
+        }
+      },
+      "expect": "The server it got has the changed argument"
+    }
+  ]
+}

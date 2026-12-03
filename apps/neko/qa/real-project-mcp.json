@@ -1,0 +1,115 @@
+{
+  "name": "real-project-mcp",
+  "title": "A real run in a project with a .mcp.json is given its approved server and no other",
+  "about": "Real model calls (the cheapest model). A temp project has a .mcp.json with one server, projfake, which is neko-fake-mcp. The project's card is allowed in Needs you; a thread in the project is asked to name the MCP servers it was given and does not call any. The reply names projfake, which the real CLI can only know if its init listed it in mcp_servers: --mcp-config carried the project server and --strict-mcp-config stayed on. With all.sh --real the run's streams/ folder also holds the init line; check there that mcp_servers has projfake as connected and lists no server from the person's own settings. Written, not yet run (real model calls need the owner's OK).",
+  "cli": [
+    "real"
+  ],
+  "spend": {
+    "usd": 0.02,
+    "minutes": 4
+  },
+  "setup": {
+    "files": {
+      "acme-api": {
+        "files": {
+          ".mcp.json": "{\"mcpServers\": {\"projfake\": {\"command\": \"$fake_mcp\", \"args\": [\"--name\", \"fake-proj\"], \"env\": {\"PROJ_TOKEN\": \"example-token-4f9a\"}}}}",
+          "README.md": "# Acme\n"
+        }
+      }
+    }
+  },
+  "steps": [
+    {
+      "do": "add-workspace",
+      "path": "$files/acme-api",
+      "window": false
+    },
+    {
+      "do": "wait",
+      "until": {
+        "see": {
+          "role": "listitem",
+          "label_is": "acme-api"
+        }
+      },
+      "within": 10,
+      "expect": "The folder is a project"
+    },
+    {
+      "do": "key",
+      "key": "cmd+2"
+    },
+    {
+      "do": "wait",
+      "until": {
+        "see": {
+          "key": "need-project-mcp:*-approve"
+        }
+      },
+      "within": 15,
+      "expect": "The project's .mcp.json waits in one card"
+    },
+    {
+      "do": "click",
+      "on": {
+        "key": "need-project-mcp:*-approve"
+      }
+    },
+    {
+      "do": "wait",
+      "until": {
+        "gone": {
+          "key": "need-project-mcp:*-approve"
+        }
+      },
+      "expect": "Allow all"
+    },
+    {
+      "do": "key",
+      "key": "cmd+n"
+    },
+    {
+      "do": "click",
+      "on": {
+        "key": "workspace-picker"
+      }
+    },
+    {
+      "do": "click",
+      "on": {
+        "role": "menuitemcheckbox",
+        "label": "acme-api"
+      }
+    },
+    {
+      "do": "click",
+      "on": {
+        "key": "composer-input"
+      }
+    },
+    {
+      "do": "type",
+      "text": "List the names of the MCP servers you were given in this session, one per line. Do not call any tool. Then stop."
+    },
+    {
+      "do": "key",
+      "key": "return"
+    },
+    {
+      "do": "wait",
+      "until": {
+        "see": {
+          "text_i": "projfake"
+        }
+      },
+      "within": 120,
+      "expect": "The real Claude Code's init listed the approved project server, so --mcp-config reached it with --strict-mcp-config on"
+    },
+    {
+      "do": "snap",
+      "name": "listed",
+      "expect": "The thread names the project's server"
+    }
+  ]
+}

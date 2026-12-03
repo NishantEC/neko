@@ -24,6 +24,7 @@ mod land;
 mod mcp_server;
 mod outbox;
 mod plugins;
+mod projects;
 mod power;
 mod queue;
 mod removal;

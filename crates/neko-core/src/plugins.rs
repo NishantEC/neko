@@ -64,9 +64,19 @@ pub struct Row {
     pub changed_ms: i64,
     /// When the manifest became the one it is now (added, or changed): how long the plugin has waited to be approved.
     pub manifest_ms: i64,
+    /// The workspace whose `.mcp.json` this server comes from (store 30); None for every other plugin.
+    pub project: Option<String>,
 }
 
 impl Row {
+    /// What makes the name unique: a project's server only has to be unique inside its project.
+    pub fn name_key(&self) -> String {
+        match &self.project {
+            Some(w) => format!("{w}/{}", self.manifest.name.to_lowercase()),
+            None => self.manifest.name.to_lowercase(),
+        }
+    }
+
     pub fn approval(&self) -> Approval {
         if self.approved_digest.as_deref() == Some(self.digest.as_str()) {
             Approval::Approved
@@ -80,7 +90,7 @@ impl Row {
     }
 }
 
-const COLUMNS: &str = "id, kind, folder, manifest, digest, approved_digest, approved_manifest, approved_ms, declined_digest, enabled, access_mode, access_cats, last_check, problem, created_ms, changed_ms, manifest_ms";
+const COLUMNS: &str = "id, kind, folder, manifest, digest, approved_digest, approved_manifest, approved_ms, declined_digest, enabled, access_mode, access_cats, last_check, problem, created_ms, changed_ms, manifest_ms, project";
 
 fn json_err(i: usize, e: serde_json::Error) -> rusqlite::Error {
     rusqlite::Error::FromSqlConversionFailure(i, rusqlite::types::Type::Text, Box::new(e))
@@ -109,6 +119,7 @@ fn row_of(r: &SqlRow<'_>) -> rusqlite::Result<Row> {
         created_ms: r.get(14)?,
         changed_ms: r.get(15)?,
         manifest_ms: r.get(16)?,
+        project: r.get(17)?,
     })
 }
 
@@ -151,8 +162,13 @@ impl Store {
 
     fn wire(&self, r: Row) -> Result<Plugin, StoreError> {
         let stored = self.plugin_values(&r.id)?;
+        let project = match &r.project {
+            Some(w) => Some(neko_protocol::plugins::PluginProject { workspace: w.clone(), name: self.get_workspace(w)?.map(|x| x.name).unwrap_or_default() }),
+            None => None,
+        };
         let kept = self.data_dir.as_deref().filter(|_| r.folder.is_some() && r.approval() == Approval::Approved).and_then(|d| crate::kept::previous(d, &r.id)).filter(|(_, digest)| Some(digest) != r.approved_digest.as_ref());
         let mut p = to_wire(r, &stored);
+        p.project = project;
         p.previous = kept.map(|(version, _)| version);
         // In safe mode every plugin reads as off: nothing runs, whatever its switch says.
         if self.safe_mode {
@@ -162,12 +178,12 @@ impl Store {
     }
 
     /// Writes new plugins (and which of their secrets have values) in one transaction, one event each.
-    fn insert_plugins(&mut self, rows: &[(Row, Vec<String>)], now: i64) -> Result<Vec<u64>, StoreError> {
+    pub(crate) fn insert_plugins(&mut self, rows: &[(Row, Vec<String>)], now: i64) -> Result<Vec<u64>, StoreError> {
         let tx = self.conn.transaction()?;
         let mut seqs = Vec::new();
         for (r, secret_keys) in rows {
             tx.execute(
-                "INSERT INTO plugins (id, kind, folder, manifest, digest, enabled, access_mode, access_cats, created_ms, changed_ms, name, name_key, manifest_ms) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?9)",
+                "INSERT INTO plugins (id, kind, folder, manifest, digest, enabled, access_mode, access_cats, created_ms, changed_ms, name, name_key, manifest_ms, project) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?9, ?13)",
                 params![
                     r.id,
                     crate::store::status_name(r.kind),
@@ -180,7 +196,8 @@ impl Store {
                     r.created_ms,
                     r.changed_ms,
                     r.manifest.name,
-                    r.manifest.name.to_lowercase()
+                    r.name_key(),
+                    r.project
                 ],
             )?;
             for k in secret_keys {
@@ -193,7 +210,7 @@ impl Store {
     }
 
     /// Writes the row's changeable columns and one event.
-    fn write_plugin(&mut self, r: &Row, kind: &str, data: serde_json::Value, now: i64) -> Result<u64, StoreError> {
+    pub(crate) fn write_plugin(&mut self, r: &Row, kind: &str, data: serde_json::Value, now: i64) -> Result<u64, StoreError> {
         let tx = self.conn.transaction()?;
         tx.execute(
             "UPDATE plugins SET name = ?2, name_key = ?3, manifest = ?4, digest = ?5, approved_digest = ?6, approved_manifest = ?7, approved_ms = ?8, declined_digest = ?9, enabled = ?10,
@@ -201,7 +218,7 @@ impl Store {
             params![
                 r.id,
                 r.manifest.name,
-                r.manifest.name.to_lowercase(),
+                r.name_key(),
                 serde_json::to_string(&r.manifest).unwrap_or_default(),
                 r.digest,
                 r.approved_digest,
@@ -242,7 +259,7 @@ impl Store {
         Ok(seq)
     }
 
-    fn delete_plugin(&mut self, id: &str, name: &str, now: i64) -> Result<u64, StoreError> {
+    pub(crate) fn delete_plugin(&mut self, id: &str, name: &str, now: i64) -> Result<u64, StoreError> {
         let tx = self.conn.transaction()?;
         tx.execute("DELETE FROM plugins WHERE id = ?1", [id])?;
         let seq = event(&tx, now, id, "plugin_removed", serde_json::json!({ "name": name }))?;
@@ -291,6 +308,7 @@ pub fn to_wire(r: Row, stored: &BTreeMap<String, Stored>) -> Plugin {
         previous: None,
         created_ms: r.created_ms,
         changed_ms: r.changed_ms,
+        project: None,
     }
 }
 
@@ -309,6 +327,7 @@ pub fn ask_of(p: &Plugin) -> PluginAsk {
         description: p.description.clone(),
         folder: p.folder.clone(),
         card: p.manifest.card(),
+        project: None,
     }
 }
 
@@ -380,23 +399,23 @@ impl Core {
         self.store.plugins()
     }
 
-    fn plugin_row(&self, id: &str) -> Result<Row, PluginError> {
+    pub(crate) fn plugin_row(&self, id: &str) -> Result<Row, PluginError> {
         self.store.plugin_row(id)?.ok_or(PluginError::NotFound)
     }
 
-    fn done(&self, id: &str, seq: u64) -> Result<(Plugin, u64), PluginError> {
+    pub(crate) fn done(&self, id: &str, seq: u64) -> Result<(Plugin, u64), PluginError> {
         Ok((self.store.plugin(id)?.ok_or(PluginError::NotFound)?, seq))
     }
 
     fn name_taken(&self, name: &str, except: Option<&str>) -> Result<bool, PluginError> {
         // `neko` is Neko's own server in every run (docs/knowledge/subagents.md): no plugin takes it.
-        Ok(name.eq_ignore_ascii_case(crate::subagents::SERVER) || self.store.plugin_rows()?.iter().any(|r| r.manifest.name.eq_ignore_ascii_case(name) && Some(r.id.as_str()) != except))
+        Ok(name.eq_ignore_ascii_case(crate::subagents::SERVER) || self.store.plugin_rows()?.iter().any(|r| r.project.is_none() && r.manifest.name.eq_ignore_ascii_case(name) && Some(r.id.as_str()) != except))
     }
 
     /// Adds the servers of a paste, or a folder's manifest, all or none. Each waits for approval; nothing runs. A paste's secrets are
     /// marked set here, and the caller keeps them in the Keychain under the new plugin's id (and removes the plugins again if it cannot).
     pub fn add_plugins(&mut self, found: Vec<Parsed>, folder: Option<&str>) -> Result<Vec<(Plugin, u64)>, PluginError> {
-        if self.store.plugin_rows()?.len() + found.len() > MAX_PLUGINS {
+        if self.store.plugin_rows()?.iter().filter(|r| r.project.is_none()).count() + found.len() > MAX_PLUGINS {
             return Err(PluginError::Refused(format!("Neko keeps at most {MAX_PLUGINS} plugins. Remove one first.")));
         }
         let mut names = Vec::new();
@@ -418,7 +437,7 @@ impl Core {
                 let digest = p.manifest.digest(folder);
                 let secrets = p.secrets.iter().map(|(k, _)| k.clone()).collect();
                 (
-                    Row { id, kind: p.manifest.kind, folder: folder.map(str::to_owned), digest, manifest: p.manifest, approved_digest: None, approved_manifest: None, approved_ms: None, declined_digest: None, enabled: true, access: Access::default(), last_check: None, problem: None, created_ms: now, changed_ms: now, manifest_ms: now },
+                    Row { id, kind: p.manifest.kind, folder: folder.map(str::to_owned), digest, manifest: p.manifest, approved_digest: None, approved_manifest: None, approved_ms: None, declined_digest: None, enabled: true, access: Access::default(), last_check: None, problem: None, created_ms: now, changed_ms: now, manifest_ms: now, project: None },
                     secrets,
                 )
             })
@@ -430,6 +449,9 @@ impl Core {
     /// Replaces a pasted plugin's manifest. The approval no longer matches it, so the plugin is `changed` until approved again.
     pub fn update_plugin_manifest(&mut self, id: &str, manifest: Manifest) -> Result<(Plugin, u64), PluginError> {
         let mut r = self.plugin_row(id)?;
+        if r.project.is_some() {
+            return Err(PluginError::Refused("This server comes from a project's .mcp.json: edit that file.".into()));
+        }
         if r.folder.is_some() {
             return Err(PluginError::Refused("This plugin comes from a folder: edit the neko-plugin.json there.".into()));
         }
@@ -634,7 +656,7 @@ impl Core {
 
     /// The plugins whose servers go to a run of `cat`: approved as they are now, on, set up and open to the cat.
     pub fn plugins_for(&self, cat: &str) -> Result<Vec<Plugin>, StoreError> {
-        Ok(self.store.plugins()?.into_iter().filter(|p| p.runs_for(cat)).collect())
+        Ok(self.store.plugins()?.into_iter().filter(|p| p.project.is_none() && p.runs_for(cat)).collect())
     }
 }
 

@@ -253,6 +253,8 @@ pub fn view(s: &App, cx: &mut Cx<App>) -> El {
     }
     let page = if s.settings_open {
         crate::settings_view::settings_view(s, &t, &mut layer)
+    } else if let Some(w) = s.project_open.as_ref().and_then(|id| s.workspace_of(id)) {
+        crate::project_view::project_view(s, &t, w)
     } else if s.needs_open {
         crate::needs_view::needs_view(s, &t)
     } else if s.rounds_open {
@@ -319,6 +321,9 @@ pub fn page_swap(page: El) -> El {
 }
 
 fn main_label(s: &App) -> String {
+    if let Some(w) = s.project_open.as_ref().and_then(|id| s.workspace_of(id)) {
+        return format!("Project {}", w.name);
+    }
     if s.settings_open {
         return "Settings".to_owned();
     }

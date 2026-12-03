@@ -311,6 +311,10 @@ pub struct App {
     pub rounds_loaded: bool,
     /// The Rounds page shows instead of the content (⌘3).
     pub rounds_open: bool,
+    /// The Project page shows instead of the content: the project's id (`projects.rs`).
+    pub project_open: Option<String>,
+    /// What each project brings, as the daemon last said.
+    pub project_brings: std::collections::HashMap<String, neko_protocol::ProjectBrings>,
     /// The New round / Edit panel, while it is open.
     pub round_form: Option<crate::rounds::RoundForm>,
     /// Every plugin, oldest first, as the daemon last said (docs/knowledge/plugins.md).
@@ -423,6 +427,10 @@ pub enum Asked {
     PluginRemove(String),
     /// Safe mode asked for or left (`plugins.rs`).
     PluginSafe,
+    /// Allow all or Deny on a project's servers (the card, or Settings).
+    ProjectPlugins { item: Option<String>, did: crate::plugins::Did },
+    /// What a project brings, for its page.
+    ProjectBrings,
     /// "Mark as read" in the Briefing.
     BriefingRead,
     /// A change to the briefing's settings (the morning time, its switch).
@@ -607,6 +615,8 @@ impl Default for App {
             rounds_paused: false,
             rounds_loaded: false,
             rounds_open: false,
+            project_open: None,
+            project_brings: std::collections::HashMap::new(),
             round_form: None,
             plugins: Vec::new(),
             plugin_ui: crate::plugins::Ui::default(),
@@ -650,6 +660,9 @@ impl App {
 
     /// What the window's title says: the open task's title and its workspace's name, Settings, Needs you, else "Neko".
     pub fn window_title(&self) -> String {
+        if let Some(w) = self.project_open.as_ref().and_then(|id| self.workspace_of(id)) {
+            return format!("{} — project", w.name);
+        }
         if self.settings_open {
             return "Settings".to_owned();
         }
@@ -835,6 +848,7 @@ impl App {
         self.settings_open = false;
         self.rounds_open = false;
         self.briefing_open = false;
+        self.project_open = None;
         self.needs_open = true;
         self.needs_notice = None;
         self.follow_open();
@@ -1495,6 +1509,7 @@ impl App {
     /// Settings (⌘,).
     pub fn open_settings(&mut self) {
         self.settings_open = true;
+        self.project_open = None;
         self.settings_query = TextEdit::default();
         if self.settings_page == crate::settings_view::Page::Notifications {
             self.read_allowed_soon();
@@ -1551,6 +1566,7 @@ impl App {
     }
 
     pub fn go_new_thread(&mut self) {
+        self.project_open = None;
         self.open = None;
         self.review = None;
         self.context_open = false;
@@ -1573,6 +1589,7 @@ impl App {
             self.review = None;
         }
         self.open = Some(id.clone());
+        self.project_open = None;
         self.context_open = false;
         self.settings_open = false;
         self.needs_open = false;

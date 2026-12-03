@@ -40,7 +40,7 @@ pub use channel::{ChannelInfo, ChannelState};
 pub use email::{EmailCheck, EmailInfo};
 pub use commit::CommitPlan;
 pub use land::{Land, LandHow, LandUndoKind, LandedIn, LandedNow, LandedState, MergeAction, MergeKitten, MergeState};
-pub use plugins::{Access, AccessMode, Approval, Check, FieldKind, FieldValue, Manifest, Plugin, PluginAsk, PluginKind, PluginState, SettingField};
+pub use plugins::{ProjectBrings, ProjectDigest, PluginProject, ProjectAsk, ProjectServerAsk, Access, AccessMode, Approval, Check, FieldKind, FieldValue, Manifest, Plugin, PluginAsk, PluginKind, PluginState, SettingField};
 pub use rounds::{Round, RoundRun, RoundStatus, TaskRound};
 pub use schedule::Schedule;
 pub use search::{Found, FoundBy};
@@ -123,7 +123,9 @@ pub use waits::{EventKind, Wait, WaitKind};
 /// 38 (core loop, deep slice 4): `create_task` takes `choices`, the model, effort and access the first run uses.
 /// 39 (Lane A2, docs/knowledge/plugins.md, "Off, Remove, Go back, safe mode"): `go_back_plugin`, `set_safe_mode`, `get_safe_mode` (reply `safe_mode`),
 /// the push `safe_mode`, and `previous` on a plugin.
-pub const PROTOCOL_VERSION: u32 = 39;
+/// 40 (project MCP servers and the Project page): `Plugin.project` and `PluginAsk.project` (one Needs you card per
+/// project), `approve_project_plugins`, `decline_project_plugins` and `get_project_brings` (reply `project_brings`).
+pub const PROTOCOL_VERSION: u32 = 40;
 
 /// The WebSocket path, versioned with the contract.
 pub const WS_PATH: &str = "/v1/ws";
@@ -1365,6 +1367,12 @@ pub enum Request {
     ApprovePlugin { plugin: String, digest: String },
     /// Say no to the manifest the plugin has now: it does not run and does not ask again until the manifest changes.
     DeclinePlugin { plugin: String },
+    /// Approve every server of a project named with the digest shown (version 38). Answers with the plugins.
+    ApproveProjectPlugins { workspace: String, plugins: Vec<plugins::ProjectDigest> },
+    /// Say no to every server of a project that waits (version 38). Answers with the plugins.
+    DeclineProjectPlugins { workspace: String },
+    /// What a project brings, read from its folder now (version 38). Answers with `project_brings`.
+    GetProjectBrings { workspace: String },
     SetPluginEnabled { plugin: String, on: bool },
     /// Set (or, with no value, clear) one declared setting. A secret goes to the Keychain and is never sent back.
     SetPluginSetting {
@@ -1763,6 +1771,8 @@ pub enum Reply {
     /// Whether safe mode is on (version 39).
     SafeMode { on: bool },
     Plugin { plugin: Plugin },
+    /// What a project brings (version 38).
+    ProjectBrings { brings: ProjectBrings },
     /// A chat channel (version 35).
     Channel { channel: ChannelInfo },
     /// The Email plugin (version 36).

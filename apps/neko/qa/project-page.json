@@ -1,0 +1,345 @@
+{
+  "name": "project-page",
+  "title": "The Project page: what runs in a project, its cats, threads, rounds and what it brings, live",
+  "about": "acme-api is a project with a round of mochi's. A thread works in it. Clicking the project's name in the sidebar opens its page: the working thread is under Running now with its status line, mochi is under Running now napping until the round's next time, and under Cats here and Rounds here. When the run finishes the thread leaves Running now and stays under Threads. The page says it brings two skills. New thread in this project opens New thread in acme-api.",
+  "cli": [
+    "fake"
+  ],
+  "setup": {
+    "daemon_env": {
+      "NEKO_SECRETS_FILE": "$work/secrets-test.json"
+    },
+    "files": {
+      "acme-api": {
+        "files": {
+          ".mcp.json": "{\"mcpServers\": {\"github\": {\"command\": \"$fake_mcp\", \"args\": [\"--name\", \"fake-github\"], \"env\": {\"GH_TOKEN\": \"example-token-4f9a\"}}}}",
+          "CLAUDE.md": "# Acme API\n",
+          "README.md": "# Acme\n",
+          ".claude/skills/review/SKILL.md": "---\nname: review\ndescription: Review a change\n---\nLook at the diff.\n",
+          ".claude/skills/deploy/SKILL.md": "---\nname: deploy\ndescription: Review a change\n---\nLook at the diff.\n",
+          ".claude/settings.json": "{}"
+        }
+      }
+    }
+  },
+  "steps": [
+    {
+      "do": "add-workspace",
+      "path": "$files/acme-api",
+      "window": false
+    },
+    {
+      "do": "wait",
+      "until": {
+        "see": {
+          "role": "listitem",
+          "label_is": "acme-api"
+        }
+      },
+      "expect": "acme-api is a project",
+      "within": 15
+    },
+    {
+      "do": "key",
+      "key": "cmd+3"
+    },
+    {
+      "do": "wait",
+      "until": {
+        "see": {
+          "key": "rounds-new-empty"
+        }
+      },
+      "expect": "Rounds offers New round",
+      "within": 15
+    },
+    {
+      "do": "click",
+      "on": {
+        "key": "rounds-new-empty"
+      }
+    },
+    {
+      "do": "wait",
+      "until": {
+        "see": {
+          "key": "round-name-input"
+        }
+      },
+      "expect": "The panel opens",
+      "within": 15
+    },
+    {
+      "do": "click",
+      "on": {
+        "key": "round-cat"
+      }
+    },
+    {
+      "do": "wait",
+      "until": {
+        "see": {
+          "key": "round-cat-menu-item*",
+          "label": "mochi"
+        }
+      },
+      "expect": "The cat menu opens",
+      "within": 15
+    },
+    {
+      "do": "click",
+      "on": {
+        "key": "round-cat-menu-item*",
+        "label": "mochi"
+      }
+    },
+    {
+      "do": "click",
+      "on": {
+        "key": "round-name-input"
+      }
+    },
+    {
+      "do": "type",
+      "text": "Docs check"
+    },
+    {
+      "do": "click",
+      "on": {
+        "key": "round-words-input"
+      }
+    },
+    {
+      "do": "type",
+      "text": "Check the docs [fake:plain]"
+    },
+    {
+      "do": "click",
+      "on": {
+        "key": "round-workspace"
+      }
+    },
+    {
+      "do": "wait",
+      "until": {
+        "see": {
+          "key": "round-workspace-menu-item*",
+          "label": "acme-api"
+        }
+      },
+      "expect": "The project menu opens",
+      "within": 15
+    },
+    {
+      "do": "click",
+      "on": {
+        "key": "round-workspace-menu-item*",
+        "label": "acme-api"
+      }
+    },
+    {
+      "do": "click",
+      "on": {
+        "key": "round-kind-2"
+      }
+    },
+    {
+      "do": "wait",
+      "until": {
+        "see": {
+          "key": "round-first",
+          "text": "then every 6 hours"
+        }
+      },
+      "expect": "It says when the first run will be",
+      "within": 15
+    },
+    {
+      "do": "click",
+      "on": {
+        "key": "round-save"
+      }
+    },
+    {
+      "do": "wait",
+      "until": {
+        "see": {
+          "key": "round-*-run"
+        }
+      },
+      "expect": "The round is on the Rounds page",
+      "within": 15
+    },
+    {
+      "do": "key",
+      "key": "cmd+n"
+    },
+    {
+      "do": "click",
+      "on": {
+        "key": "workspace-picker"
+      }
+    },
+    {
+      "do": "click",
+      "on": {
+        "role": "menuitemcheckbox",
+        "label": "acme-api"
+      }
+    },
+    {
+      "do": "click",
+      "on": {
+        "key": "composer-input"
+      }
+    },
+    {
+      "do": "type",
+      "text": "Do the work [fake:work:8:step=2500]"
+    },
+    {
+      "do": "key",
+      "key": "return"
+    },
+    {
+      "do": "wait",
+      "until": {
+        "see": {
+          "text": "Step 1 of the work"
+        }
+      },
+      "expect": "The thread works",
+      "within": 30
+    },
+    {
+      "do": "click",
+      "on": {
+        "key": "ws-ws_*-open"
+      }
+    },
+    {
+      "do": "wait",
+      "until": {
+        "see": {
+          "key": "project-title",
+          "text": "acme-api"
+        }
+      },
+      "expect": "The name in the sidebar opens the project's page",
+      "within": 10
+    },
+    {
+      "do": "assert",
+      "that": {
+        "see": {
+          "key": "project-folder"
+        }
+      },
+      "expect": "Its folder is in the header"
+    },
+    {
+      "do": "wait",
+      "until": {
+        "see": {
+          "key": "project-running-task_*-line"
+        }
+      },
+      "expect": "The working thread is under Running now with its status line",
+      "within": 10
+    },
+    {
+      "do": "assert",
+      "that": {
+        "see": {
+          "key": "project-running-cat-cat_*-words",
+          "text": "napping until"
+        }
+      },
+      "expect": "mochi, whose round is here, is under Running now, napping until its next time"
+    },
+    {
+      "do": "assert",
+      "that": {
+        "see": {
+          "key": "project-cat-cat_*"
+        }
+      },
+      "expect": "mochi is under Cats here"
+    },
+    {
+      "do": "assert",
+      "that": {
+        "see": {
+          "key": "project-round-round_*"
+        }
+      },
+      "expect": "The round is under Rounds here"
+    },
+    {
+      "do": "snap",
+      "name": "running",
+      "expect": "The page with a working thread and a napping cat under Running now"
+    },
+    {
+      "do": "wait",
+      "until": {
+        "gone": {
+          "key": "project-running-task_*-line"
+        }
+      },
+      "expect": "When the run finishes the thread leaves Running now",
+      "within": 90
+    },
+    {
+      "do": "assert",
+      "that": {
+        "see": {
+          "key": "project-thread-task_*"
+        }
+      },
+      "expect": "It is still under Threads"
+    },
+    {
+      "do": "assert",
+      "that": {
+        "see": {
+          "key": "project-running-cat-cat_*-words",
+          "text": "napping until"
+        }
+      },
+      "expect": "The napping cat stays"
+    },
+    {
+      "do": "snap",
+      "name": "finished",
+      "expect": "The page after the run finished"
+    },
+    {
+      "do": "assert",
+      "that": {
+        "see": {
+          "key": "project-brings-skills-value",
+          "text": "2 (from .claude/skills)"
+        }
+      },
+      "expect": "It brings two skills"
+    },
+    {
+      "do": "click",
+      "on": {
+        "key": "project-new-thread"
+      }
+    },
+    {
+      "do": "wait",
+      "until": {
+        "see": {
+          "key": "new-thread-headline",
+          "text": "acme-api"
+        }
+      },
+      "expect": "New thread in this project starts in acme-api",
+      "within": 10
+    }
+  ]
+}

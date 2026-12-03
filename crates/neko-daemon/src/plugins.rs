@@ -45,7 +45,7 @@ impl Hub {
     }
 }
 
-fn error(e: PluginError) -> Reply {
+pub(crate) fn error(e: PluginError) -> Reply {
     let code = match &e {
         PluginError::NotFound => ErrorCode::NotFound,
         PluginError::Invalid(_) => ErrorCode::InvalidPlugin,
@@ -164,7 +164,11 @@ fn slow(shared: &Arc<Shared>, request: Request) -> Reply {
 /// The requests answered at once, from the store alone. None: not one of them.
 pub fn quick(shared: &Arc<Shared>, request: &Request) -> Option<Reply> {
     Some(match request {
-        Request::ListPlugins => match lock(&shared.core).plugins() {
+        Request::ListPlugins => match {
+            // The projects' `.mcp.json` files are looked at first (no lock held while they are read).
+            crate::projects::sync_all(shared);
+            lock(&shared.core).plugins()
+        } {
             Ok(plugins) => Reply::Plugins { plugins },
             Err(e) => Reply::error(ErrorCode::Internal, e.to_string()),
         },
@@ -284,6 +288,9 @@ pub(crate) fn accounts_of(p: &Plugin) -> Vec<String> {
 /// its row and settings, the copies kept of its files and the journal's mark (`removal.rs`).
 pub(crate) fn remove(shared: &Arc<Shared>, id: &str) -> Reply {
     let Some(p) = lock(&shared.core).plugins().ok().and_then(|l| l.into_iter().find(|p| p.id == id)) else { return Reply::error(ErrorCode::NotFound, "There is no such plugin.") };
+    if p.project.is_some() {
+        return Reply::error(ErrorCode::Refused, "This server comes from a project's .mcp.json. Deny it, or remove the project.");
+    }
     for account in accounts_of(&p) {
         if let Err(e) = keychain_delete(shared, account) {
             return Reply::error(ErrorCode::Internal, format!("{} was kept, because its secrets could not be removed from the Keychain. {e}", p.name));
@@ -359,6 +366,9 @@ fn test(shared: &Arc<Shared>, id: &str) -> Reply {
         Err(e) => return Reply::error(ErrorCode::Internal, e.to_string()),
     };
     let Some(p) = p else { return Reply::error(ErrorCode::NotFound, "There is no such plugin.") };
+    if p.project.is_some() {
+        return Reply::error(ErrorCode::Refused, "Neko starts a project's servers only inside a thread in that project, so there is no test here.");
+    }
     if p.approval != Approval::Approved {
         return Reply::error(ErrorCode::Refused, "Neko runs only what you approved. Approve this plugin first.");
     }
@@ -425,7 +435,7 @@ fn refresh_all(shared: &Arc<Shared>) -> usize {
             updated(shared, &p, rev);
         }
     }
-    folders.len()
+    folders.len() + crate::projects::sync_all(shared)
 }
 
 static THREAD: OnceLock<std::thread::Thread> = OnceLock::new();
@@ -491,7 +501,7 @@ impl Drop for RunFiles {
 /// The plugins a run of `cat` gets: approved exactly as they are now (a folder's file is read again first), on, set up and open to the
 /// cat. Their servers, with their settings put in (secrets read from the Keychain now and written only here), go into one file made
 /// for this run alone: its folder 0700, the file 0600.
-pub fn for_run(shared: &Arc<Shared>, data_dir: &Path, cat: &str, run: &str, own_server: &Path, link: &neko_core::runtime::McpLink) -> RunFiles {
+pub fn for_run(shared: &Arc<Shared>, data_dir: &Path, cat: &str, workspace: &str, run: &str, own_server: &Path, link: &neko_core::runtime::McpLink) -> RunFiles {
     let mut files = RunFiles { dir: None, config: None, names: Vec::new(), left_out: Vec::new(), outbox: Vec::new() };
     refresh_all(shared);
     let candidates = lock(&shared.core).plugins_for(cat).unwrap_or_default();
@@ -514,6 +524,11 @@ pub fn for_run(shared: &Arc<Shared>, data_dir: &Path, cat: &str, run: &str, own_
     }
     // Email's send is held by the Outbox whenever the plugin is on (docs/knowledge/email.md).
     files.outbox.extend(crate::email::outbox_rule(shared));
+    // A project's own servers go only to runs in that project (its `.mcp.json`, approved as it is now).
+    let taken: Vec<String> = servers.iter().map(|(n, _)| n.clone()).collect();
+    let (project_servers, left) = crate::projects::for_run(shared, cat, workspace, &taken);
+    servers.extend(project_servers);
+    files.left_out.extend(left);
     let root = data_dir.join(RUN_FILES);
     let dir = root.join(run);
     let written = (|| -> std::io::Result<PathBuf> {

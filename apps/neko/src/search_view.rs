@@ -88,7 +88,7 @@ pub fn items(s: &App, t: &Theme) -> (Vec<CommandItem>, Vec<String>) {
         .workspaces
         .iter()
         .filter(|w| !w.is_general() && w.is_active())
-        .map(|w| CommandItem::new(Row::Project(w.id.clone()).key(), w.name.clone(), "Projects").icon(&crate::ui::icons::FOLDER).hint("New thread").keywords("project folder"))
+        .map(|w| CommandItem::new(Row::Project(w.id.clone()).key(), w.name.clone(), "Projects").icon(&crate::ui::icons::FOLDER).hint("Open project").keywords("project folder"))
         .collect();
     let actions: Vec<CommandItem> = ACTIONS
         .iter()

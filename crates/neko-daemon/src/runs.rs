@@ -576,7 +576,7 @@ fn run(shared: &Arc<Shared>, task: &Task, words: Option<String>, wake: Option<Ve
     // The plugins this cat may use, approved as they are now, in a config for this run alone; it goes when this function returns, which
     // is when the run ends (docs/knowledge/plugins.md). A plugin's tool asks through the same route as every other tool.
     let link = neko_core::runtime::McpLink { port: shared.port, secret: mcp_secret };
-    let plugin_files = crate::plugins::for_run(shared, &shared.runs.data_dir, &handed.as_ref().map_or_else(|| task.cat.clone().unwrap_or_default(), |h| h.cat.id.clone()), &run_id.0, &mcp_helper, &link);
+    let plugin_files = crate::plugins::for_run(shared, &shared.runs.data_dir, &handed.as_ref().map_or_else(|| task.cat.clone().unwrap_or_default(), |h| h.cat.id.clone()), &task.workspace, &run_id.0, &mcp_helper, &link);
 
     {
         let mut b = lock(&book);

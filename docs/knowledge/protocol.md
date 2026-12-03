@@ -64,6 +64,9 @@
 | `add_plugin_folder {folder}` | `plugin {plugin}` from the folder's `neko-plugin.json`, or `invalid_plugin`, `refused`. Answered on its own thread |
 | `update_plugin_manifest {plugin, manifest}` | `plugin {plugin}`, now `changed` until approved again; `refused` for a plugin from a folder |
 | `approve_plugin {plugin, digest}` | `plugin {plugin}`; `refused` when the manifest is not the one with that digest any more |
+| `approve_project_plugins {workspace, plugins: [{plugin, digest}]}` | `plugins {plugins}`: each named server of that project approved with the digest shown; `refused` for a server of another project or a digest that is not current (version 38) |
+| `decline_project_plugins {workspace}` | `plugins {plugins}`: every server of the project that waits is declined (version 38) |
+| `get_project_brings {workspace}` | `project_brings {brings}`: skills counted in `.claude/skills`, `CLAUDE.md`, `.claude/settings.json`, the project's MCP servers (total, approved, waiting, off) read now (version 38) |
 | `decline_plugin {plugin}` | `plugin {plugin}` (declined: no more asking until the manifest changes); `refused` for an approved one |
 | `set_plugin_enabled {plugin, on}`, `set_plugin_access {plugin, access}` | `plugin {plugin}`, or `refused` (a cat that is not there; "only" with no cats) |
 | `set_plugin_setting {plugin, key, value?}` | `plugin {plugin}`; no value clears it; a secret goes to the Keychain and comes back only as `set`; `invalid_plugin` for a value that does not fit the field. Answered on its own thread (the Keychain) |

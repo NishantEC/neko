@@ -1,0 +1,45 @@
+# The Project page (2026-11-30, protocol 38)
+
+A project is a folder the person added (`workspaces.md`). Its page answers three questions at a glance: what is running in it now, which
+cats work here, and what the folder brings to a run.
+
+## Opening it
+
+- **Click the project's name** in the sidebar (its group header). The chevron beside it folds the group, as the header's Return and arrow
+  keys still do; the project's menu has **Open project** for the keyboard; ⌘K lists each project and Return opens its page. "No project"
+  (General) has no folder and no page.
+- A page is a main view like Rounds or Briefing: opening a thread, Settings, Needs you, Rounds or New thread leaves it
+  (`App.project_open`). The window's title is "acme-api — project".
+
+## The sections, in this order
+
+1. **Running now.** Threads in this project that work or wait on the person, a timer or their kittens, each with the mark and the same
+   status line the sidebar gives it ("Needs you · Run cargo test", the agent's latest words); then the cats that have work here, with their
+   face and "working", "needs you" or "napping until 18:00" (the next time of a round of theirs in this project). Empty: "Nothing is
+   running here."
+2. **Cats here.** Every cat with a thread, a clowder thread or a round in the project (or whose own project it is). Empty: "No cat has
+   worked here yet."
+3. **Threads.** Recent threads (eight, then "Show N more"), newest activity first, and **New thread in this project**. Empty: "No threads in
+   this project yet."
+4. **Rounds here.** The rounds whose project this is, with their next time. Empty: "No rounds here. A round starts work by itself at the
+   times you choose."
+5. **What it brings.** Skills: N (from .claude/skills); CLAUDE.md: yes or no; MCP servers: N (A approved, W waiting) with **Review and
+   approve** (Settings ▸ Plugins, "From your projects"); Project settings: yes (.claude/settings.json) or no. One plain line: skills,
+   CLAUDE.md and settings need no approval, Claude Code loads them itself from the folder; MCP servers run only after approval
+   (`plugins.md`, "From your projects").
+
+## Live, with no polling
+
+Everything above the last section is derived from what the app already holds (its threads, cats, rounds and plugins), which the daemon
+keeps current with its events, so a run that starts or ends moves its row at once (`project-page` scenario). Only what the folder holds is
+asked for (`get_project_brings`): when the page opens and when one of the project's servers changes.
+
+## Where
+
+`apps/neko/src/project_view.rs` (the page), `apps/neko/src/projects.rs` (opening, asking), `crates/neko-core/src/projects.rs` (reading
+the folder: `.claude/skills/*/SKILL.md` counted, `CLAUDE.md` or `.claude/CLAUDE.md`, `.claude/settings.json`, `.mcp.json`).
+Scenes: `project-page-*`. QA: `project-page`, `project-brings`.
+
+## Not here yet
+
+Editing any of it (CLAUDE.md, skills), a project's own rules or permissions, a count of cost per project.
