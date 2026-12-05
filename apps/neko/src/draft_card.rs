@@ -244,23 +244,25 @@ fn sent_row(s: &App, t: &Theme, i: usize, e: &SentEntry) -> El {
     c
 }
 
-/// The end of Needs you: a quiet "Sent from Neko" that opens the list of everything Neko sent for the person, newest first.
-pub fn sent_section(s: &App, t: &Theme) -> El {
+/// The end of Needs you: a quiet "Sent from Neko" that opens the list of everything Neko sent for the person, newest first. Nothing at
+/// all while nothing has been sent (the list is asked for when the page opens): a heading over an empty list is a thing to open for
+/// nothing.
+pub fn sent_section(s: &App, t: &Theme) -> Option<El> {
+    if s.sent.is_empty() {
+        return None;
+    }
     let open = s.sent_open;
     let label = if open { "Hide what Neko sent" } else { "Sent from Neko" };
     let toggle = Button::<App>::new("sent-toggle", label).variant(ButtonVariant::Ghost).size(Size::Sm).selected(open).on_press(|s: &mut App| s.toggle_sent()).build(t);
     let mut c = col().key("sent").w_full().gap(t.space.at(2.0)).child(row().w_full().child(toggle));
     if open {
         let mut list = col().key("sent-list").role("list").label("What Neko sent").w_full();
-        if s.sent.is_empty() {
-            list = list.child(text("Nothing has been sent from Neko yet.").key("sent-empty").font(t.ty.base).color(t.ink_muted()).wrap().min_w(0.0));
-        }
         for (i, e) in s.sent.iter().enumerate() {
             list = list.child(sent_row(s, t, i, e));
         }
         c = c.child(list);
     }
-    c
+    Some(c)
 }
 
 #[cfg(test)]

@@ -852,6 +852,8 @@ impl App {
         self.needs_open = true;
         self.needs_notice = None;
         self.follow_open();
+        // What Neko sent, asked for now so the end of the page says "Sent from Neko" only once there is something sent (`draft_card::sent_section`).
+        self.send(Request::ListLedger { limit: Some(50) });
         // With its ring: ⌘↩ acts on the item that has the keyboard, so it shows which one that is.
         self.focus_next = self.visible_needs().first().map(|i| need_key(&i.id));
         // A project's servers card is answered only by a press, never by ⌘↩, so arriving on it shows no ring.

@@ -422,7 +422,7 @@ pub fn needs_view(s: &App, t: &Theme) -> El {
         let words = if waiting { "Loading…" } else { "Nothing needs you right now." };
         // It fades in once the last item has faded out, never over it (and over its "1 waiting").
         page = page.child(text(words).key("needs-empty").role("status").font(t.ty.base).color(t.ink_muted()).wrap().min_w(0.0).transition(rune::Transition::opacity()).enter_delay(EMPTY_AFTER));
-        return wrap(t, page.child(crate::draft_card::sent_section(s, t)));
+        return wrap(t, page.children(crate::draft_card::sent_section(s, t)));
     }
     // The daemon's order: groups by workspace, in the order of their oldest item.
     let keys: Vec<String> = items.iter().map(|i| need_key(&i.id)).collect();
@@ -446,7 +446,7 @@ pub fn needs_view(s: &App, t: &Theme) -> El {
         let head = text(name.clone()).key(format!("needs-group-{ws}")).role("heading").level(2).font(weight(t.ty.sm, t.ty.medium)).color(t.ink_muted()).truncate().min_w(0.0).px(t.metrics.inset);
         page = page.child(col().key(format!("needs-section-{ws}")).role("group").label(name).w_full().gap(t.space.at(2.0)).child(head).child(rows));
     }
-    wrap(t, page.child(crate::draft_card::sent_section(s, t)))
+    wrap(t, page.children(crate::draft_card::sent_section(s, t)))
 }
 
 /// The heading of a group: its workspace's name, or "Plugins" for the items that belong to no workspace.

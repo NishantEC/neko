@@ -376,3 +376,17 @@ fn stop_while_a_request_waits_expires_it_at_once_and_the_header_says_only_stoppi
     assert!(rt.elements().iter().all(|e| e.key.as_deref() != Some("band-state")), "and the band has no Needs you beside it");
     rt.update(|s, _| assert!(s.visible_needs().is_empty(), "Needs you drops it at once"));
 }
+
+#[test]
+fn sent_from_neko_is_there_only_once_something_was_sent() {
+    // Nothing sent: the page ends on what needs the person, with no heading to open for nothing, on the empty page too.
+    for name in ["needs-you", "needs-you-empty"] {
+        let rt = runtime((1200.0, 800.0), false, scene(name));
+        assert!(rt.state.sent.is_empty());
+        assert!(el(&rt, "sent-toggle").is_none() && el(&rt, "sent").is_none(), "{name}: a Sent from Neko with nothing sent");
+    }
+    // Something sent: the heading is there, and its list.
+    let rt = runtime((1200.0, 800.0), false, scene("needs-you-sent"));
+    assert!(!rt.state.sent.is_empty());
+    assert!(el(&rt, "sent-toggle").is_some() && el(&rt, "sent-0").is_some(), "the ledger shows once it has entries");
+}

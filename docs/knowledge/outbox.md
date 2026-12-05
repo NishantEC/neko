@@ -72,7 +72,7 @@ Later, a paired chat (Telegram) may answer too; it will be the owner's own chat 
 
 On Send, **Neko** writes a row in `sent` (store 26) before the tool is let go; the model never does: when, the thread and its cat, the
 plugin and tool, a line saying what, the input exactly as sent, whether the person edited it and, if so, what the cat drafted.
-Triggers refuse any change or delete. It is viewable at **Needs you ▸ Sent from Neko** (⌘2, at the end of the page): newest first,
+Triggers refuse any change or delete. It is viewable at **Needs you ▸ Sent from Neko** (⌘2, at the end of the page; the heading is there only once something was sent: the page asks for the ledger when it opens): newest first,
 "Edited by you" or "As drafted" on each row. `list_ledger` replies `ledger`. It is the record a cat can later read to avoid double
 replies (that reading is not built).
 
