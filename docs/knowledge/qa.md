@@ -699,3 +699,11 @@ Read the flake log before each round of fixes.
 ## The changes scenarios (core loop, deep slice 2)
 
 `changes-generated` runs the fake's `[fake:pycache]` script (two source files and two `.pyc` files nothing ignores, and a new binary `logo.png`): the run card and Overview say 3 files (the logo is a normal file) and a quiet "2 generated files", Review lists the source first and folds the compiled files into one line until it is opened, and Undo removes all four. `review-small-diffs-open` (`[fake:small]`): both short diffs show their lines without a click; after a 50-file run the review stays folded. `changes-after-commit` (`[fake:small]`, then `[fake:commit-all]`, which commits what is there and writes no file): the second run has its own "Committed a1b2c3d · Add multiply" line, Overview says "Committed on neko/…" and "Not committed · nothing", and Overview's Undo asks the same commit question as the card. The rig cannot yet select a disabled button, so which card's Undo is enabled is proved by `neko_protocol::undo` (`after_a_commit_only_run_…`) and the daemon test, not by the scenario.
+
+## The long-thread scenario
+
+`long-thread` writes a thread of 600 runs into the store with sqlite3 while the daemon is stopped (as `cattain-migrate` does), then opens
+it: the newest turn is on screen at once and fewer than 60 rows are built; the `scroll` step (the wheel over an element, `by` points,
+`times`, `pause`; the log names the slowest frame, in a debug build) takes it to the first words and back; ⌘K finds "walnut", said in
+run 120, Return jumps to it; the run's steps open there with the answer still in view; Jump to latest returns. A selector may say
+`"on_screen": true` to require that some of the element is in view, not only built.

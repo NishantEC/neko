@@ -138,6 +138,29 @@ pub fn theme(dark: bool, reduced_motion: bool) -> Theme {
     t
 }
 
+thread_local! {
+    /// The theme of the last view, for a row built later than the view that made its list (`theme_now`).
+    static THEME_NOW: std::cell::RefCell<Option<((bool, bool, bool), Rc<Theme>)>> = const { std::cell::RefCell::new(None) };
+}
+
+/// The theme the last view used, kept: a long conversation builds a row when it comes near the viewport, not in the view, and parsing
+/// the theme file again for each would cost more than the row.
+pub fn theme_now() -> Rc<Theme> {
+    let (dark, reduced) = LOOK.with(std::cell::Cell::get);
+    let look = (dark, reduced, flat());
+    THEME_NOW.with(|c| {
+        let mut c = c.borrow_mut();
+        match &*c {
+            Some((l, t)) if *l == look => t.clone(),
+            _ => {
+                let t = Rc::new(theme(dark, reduced));
+                *c = Some((look, t.clone()));
+                t
+            }
+        }
+    })
+}
+
 /// A's controls: no drop shadow (only what floats casts one), no gradient fill; the lit top edge stays, and a raised control or chip
 /// that lost its shadow gets a hairline rim so it still reads on the paper.
 fn flatten(t: &mut Theme) {

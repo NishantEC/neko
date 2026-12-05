@@ -1,0 +1,430 @@
+{
+  "name": "long-thread",
+  "title": "A thread of 600 runs draws only what is near",
+  "about": "A thread of 600 runs (written into the store with sqlite3 while the daemon is stopped, as the daemon writes them) is opened: the newest turns are there at once and the thread is at its end, and only the turns near the window are built. Scrolled from the end to the first words and back, the window follows and the end is followed again. The palette finds a message that was said far up (\"walnut\"), Return jumps to it, a run's steps open there without the page moving, and Jump to latest goes back to the end.",
+  "cli": [
+    "fake"
+  ],
+  "size": [
+    1200,
+    800
+  ],
+  "window": false,
+  "steps": [
+    {
+      "do": "wait",
+      "until": {
+        "see": {
+          "key": "composer-input"
+        }
+      },
+      "within": 10
+    },
+    {
+      "do": "quit-app"
+    },
+    {
+      "do": "stop-daemon"
+    },
+    {
+      "do": "run",
+      "cmd": "NOWMS=$(( $(date +%s) * 1000 )) && /usr/bin/sqlite3 \"$data/neko.sqlite3\" \"INSERT INTO tasks (id, workspace_id, words, title, status, created_ms, activity_ms, last_read_ms) VALUES ('task_long', 'default', 'Tidy the notes, one step at a time', 'Tidy the notes, one step at a time', 'done', $NOWMS - 3700000, $NOWMS, $NOWMS); WITH RECURSIVE n(i) AS (SELECT 0 UNION ALL SELECT i + 1 FROM n WHERE i < 599) INSERT INTO runs (id, task_id, runtime, model, status, started_ms, ended_ms, workdir) SELECT 'run_long_' || i, 'task_long', 'claude', 'claude-fake-1', 'done', $NOWMS - 3600000 + i * 5000, $NOWMS - 3600000 + i * 5000 + 3000, '/tmp' FROM n; WITH RECURSIVE n(i) AS (SELECT 0 UNION ALL SELECT i + 1 FROM n WHERE i < 599) INSERT INTO parts (id, task_id, run_id, seq, kind, body, at_ms, ended_ms) SELECT 'part_long_' || i || '_0', 'task_long', 'run_long_' || i, i * 3 + 1, 'person', json_object('kind', 'person', 'text', 'Step ' || i || ': tidy the notes.'), $NOWMS - 3600000 + i * 5000, $NOWMS - 3600000 + i * 5000 + 100 FROM n UNION ALL SELECT 'part_long_' || i || '_1', 'task_long', 'run_long_' || i, i * 3 + 2, 'tool', json_object('kind', 'tool', 'call', 'call_' || i, 'name', 'Read', 'summary', 'notes.md', 'input', '{}', 'output', '# Notes', 'state', 'done'), $NOWMS - 3600000 + i * 5000 + 1000, $NOWMS - 3600000 + i * 5000 + 1500 FROM n UNION ALL SELECT 'part_long_' || i || '_2', 'task_long', 'run_long_' || i, i * 3 + 3, 'agent', json_object('kind', 'agent', 'text', CASE WHEN i = 120 THEN 'Tidied step 120: the walnut cabinet notes are sorted by room.' ELSE 'Tidied the notes of step ' || i || '.' END, 'done', json('true')), $NOWMS - 3600000 + i * 5000 + 2000, $NOWMS - 3600000 + i * 5000 + 2500 FROM n;\""
+    },
+    {
+      "do": "assert",
+      "that": {
+        "sh": {
+          "run": "/usr/bin/sqlite3 \"$data/neko.sqlite3\" \"SELECT COUNT(*) FROM parts WHERE task_id = 'task_long'\"",
+          "is": "1800"
+        }
+      },
+      "expect": "The thread of 600 runs is in the store, written as the daemon writes them"
+    },
+    {
+      "do": "start-daemon"
+    },
+    {
+      "do": "start-app"
+    },
+    {
+      "do": "wait",
+      "until": {
+        "see": {
+          "role": "option",
+          "label": "Tidy the notes, one step at a time"
+        }
+      },
+      "within": 20,
+      "expect": "The long thread is in the sidebar"
+    },
+    {
+      "do": "click",
+      "on": {
+        "role": "option",
+        "label": "Tidy the notes, one step at a time"
+      }
+    },
+    {
+      "do": "wait",
+      "until": {
+        "all": [
+          {
+            "see": {
+              "key": "row-run-run_long_599",
+              "on_screen": true
+            }
+          },
+          {
+            "gone": {
+              "key": "transcript-jump"
+            }
+          }
+        ]
+      },
+      "within": 20,
+      "expect": "Opening it shows the newest turn at once, and the thread is at its end"
+    },
+    {
+      "do": "snap",
+      "name": "opened-at-the-end",
+      "expect": "The newest runs, as a short thread would show them"
+    },
+    {
+      "do": "assert",
+      "that": {
+        "all": [
+          {
+            "gone": {
+              "key": "row-run-run_long_0"
+            }
+          },
+          {
+            "gone": {
+              "key": "row-run-run_long_300"
+            }
+          },
+          {
+            "count": {
+              "of": {
+                "key": "row-run-*"
+              },
+              "min": 2,
+              "max": 60
+            }
+          }
+        ]
+      },
+      "expect": "Only the turns near the window are built: not the first, not the middle, fewer than 60 of 600"
+    },
+    {
+      "do": "scroll",
+      "on": {
+        "key": "transcript-scroll"
+      },
+      "by": -2400,
+      "times": 20,
+      "pause": 0.2
+    },
+    {
+      "do": "assert",
+      "that": {
+        "all": [
+          {
+            "see": {
+              "key": "transcript-jump"
+            }
+          },
+          {
+            "gone": {
+              "key": "row-run-run_long_599"
+            }
+          },
+          {
+            "count": {
+              "of": {
+                "key": "row-run-*"
+              },
+              "min": 2,
+              "max": 60
+            }
+          }
+        ]
+      },
+      "expect": "Scrolling up lets go of the end (Jump to latest shows) and the window moves with it"
+    },
+    {
+      "do": "snap",
+      "name": "scrolled-up",
+      "expect": "Older turns, a few screens up"
+    },
+    {
+      "do": "scroll",
+      "on": {
+        "key": "transcript-scroll"
+      },
+      "by": -2400,
+      "times": 70,
+      "pause": 0.15
+    },
+    {
+      "do": "wait",
+      "until": {
+        "see": {
+          "key": "task-words",
+          "on_screen": true
+        }
+      },
+      "within": 20,
+      "expect": "The first words of the thread are reached at the top"
+    },
+    {
+      "do": "snap",
+      "name": "at-the-top",
+      "expect": "The top of the thread: the person's own words"
+    },
+    {
+      "do": "assert",
+      "that": {
+        "all": [
+          {
+            "see": {
+              "key": "row-run-run_long_0",
+              "on_screen": true
+            }
+          },
+          {
+            "gone": {
+              "key": "row-run-run_long_599"
+            }
+          }
+        ]
+      },
+      "expect": "The first run is built and the last is not"
+    },
+    {
+      "do": "scroll",
+      "on": {
+        "key": "transcript-scroll"
+      },
+      "by": 2400,
+      "times": 95,
+      "pause": 0.15
+    },
+    {
+      "do": "wait",
+      "until": {
+        "all": [
+          {
+            "see": {
+              "key": "row-run-run_long_599",
+              "on_screen": true
+            }
+          },
+          {
+            "gone": {
+              "key": "transcript-jump"
+            }
+          }
+        ]
+      },
+      "within": 20,
+      "expect": "Scrolled back down, the thread follows its end again"
+    },
+    {
+      "do": "snap",
+      "name": "back-at-the-end",
+      "expect": "The end again"
+    },
+    {
+      "do": "key",
+      "key": "cmd+k"
+    },
+    {
+      "do": "wait",
+      "until": {
+        "see": {
+          "key": "palette-input"
+        }
+      },
+      "within": 10
+    },
+    {
+      "do": "type",
+      "text": "walnut"
+    },
+    {
+      "do": "wait",
+      "until": {
+        "see": {
+          "role": "option",
+          "label": "Tidy the notes, one step at a time",
+          "name": "walnut",
+          "in": {
+            "key": "palette"
+          }
+        }
+      },
+      "within": 15,
+      "expect": "The palette finds the message by what was said"
+    },
+    {
+      "do": "key",
+      "key": "return"
+    },
+    {
+      "do": "wait",
+      "until": {
+        "all": [
+          {
+            "gone": {
+              "key": "palette"
+            }
+          },
+          {
+            "see": {
+              "key": "part-363-answer",
+              "on_screen": true
+            }
+          },
+          {
+            "see": {
+              "text": "walnut cabinet",
+              "on_screen": true
+            }
+          }
+        ]
+      },
+      "within": 20,
+      "expect": "Return jumped to the message, far up, and showed it"
+    },
+    {
+      "do": "sleep",
+      "secs": 0.8
+    },
+    {
+      "do": "snap",
+      "name": "jumped-to-the-message",
+      "expect": "The answer that said walnut, in view, far from the end"
+    },
+    {
+      "do": "assert",
+      "that": {
+        "all": [
+          {
+            "see": {
+              "key": "transcript-jump"
+            }
+          },
+          {
+            "gone": {
+              "key": "row-run-run_long_599"
+            }
+          },
+          {
+            "count": {
+              "of": {
+                "key": "row-run-*"
+              },
+              "min": 2,
+              "max": 60
+            }
+          }
+        ]
+      },
+      "expect": "Still a window: the end is far and not built"
+    },
+    {
+      "do": "click",
+      "on": {
+        "key": "worked-run_long_120-trigger"
+      }
+    },
+    {
+      "do": "wait",
+      "until": {
+        "see": {
+          "key": "worked-run_long_120-steps",
+          "on_screen": true
+        }
+      },
+      "within": 10,
+      "expect": "The run's steps open where they are"
+    },
+    {
+      "do": "sleep",
+      "secs": 0.6
+    },
+    {
+      "do": "snap",
+      "name": "steps-open-far-up",
+      "expect": "A run's steps, opened far up the thread"
+    },
+    {
+      "do": "assert",
+      "that": {
+        "all": [
+          {
+            "see": {
+              "key": "part-363-answer",
+              "on_screen": true
+            }
+          },
+          {
+            "see": {
+              "key": "row-run-run_long_120",
+              "on_screen": true
+            }
+          }
+        ]
+      },
+      "expect": "The page did not jump: the answer under the steps is still in view"
+    },
+    {
+      "do": "click",
+      "on": {
+        "key": "worked-run_long_120-trigger"
+      }
+    },
+    {
+      "do": "wait",
+      "until": {
+        "gone": {
+          "key": "worked-run_long_120-steps"
+        }
+      },
+      "within": 10,
+      "expect": "Shut again"
+    },
+    {
+      "do": "click",
+      "on": {
+        "key": "transcript-jump"
+      }
+    },
+    {
+      "do": "wait",
+      "until": {
+        "all": [
+          {
+            "see": {
+              "key": "row-run-run_long_599",
+              "on_screen": true
+            }
+          },
+          {
+            "gone": {
+              "key": "transcript-jump"
+            }
+          }
+        ]
+      },
+      "within": 20,
+      "expect": "Jump to latest goes to the end"
+    },
+    {
+      "do": "snap",
+      "name": "latest",
+      "expect": "The newest turn again"
+    }
+  ]
+}

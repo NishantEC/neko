@@ -659,6 +659,29 @@ impl Headless<'_> {
                 }
             }
             "sleep" => self.sleep(v["secs"].as_f64().unwrap_or(1.0)),
+            "scroll" => {
+                // The wheel over an element, `times` times by `by` points each (negative is up, as a person's wheel reads), a pause between
+                // for the area to settle. The slowest frame of the scroll goes in the log: a long thread draws what is near.
+                let on = v["on"].clone();
+                let (by, times) = (v["by"].as_f64().unwrap_or(-600.0) as f32, v["times"].as_u64().unwrap_or(1));
+                let mut slowest = Duration::ZERO;
+                for _ in 0..times {
+                    let all = self.rt()?.elements();
+                    let e = pick(&all, &on)?;
+                    let r = if e.visible[2] > 0.0 && e.visible[3] > 0.0 { e.visible } else { e.rect };
+                    let (x, y) = (r[0] + r[2] / 2.0, r[1] + r[3] / 2.0);
+                    // Rune's wheel reads a positive delta as scrolling down.
+                    self.rt()?.wheel(x, y, -by);
+                    let end = Instant::now() + Duration::from_secs_f64(v["pause"].as_f64().unwrap_or(0.25));
+                    while Instant::now() < end {
+                        let from = Instant::now();
+                        self.pump();
+                        slowest = slowest.max(from.elapsed());
+                        std::thread::sleep(Duration::from_millis(8));
+                    }
+                }
+                self.r.say(&format!("scrolled {times} times by {by}: the slowest frame took {slowest:?}"));
+            }
             "menu" => {
                 // A menu item of the app's menu bar, as choosing it would run it (the headless window has no native menu).
                 let id = v["item"].as_str().unwrap_or("").to_owned();
@@ -1058,6 +1081,10 @@ fn matches(all: &[ElementInfo], e: &ElementInfo, sel: &Value) -> bool {
         return false;
     }
     let has = |field: &Option<String>, want: &str| field.as_deref().is_some_and(|t| t.contains(want));
+    // `"on_screen": true`: some of it is in view (not clipped away by the area it scrolls in), as well as built.
+    if sel["on_screen"].as_bool() == Some(true) && !(e.visible[2] > 0.0 && e.visible[3] > 0.0) {
+        return false;
+    }
     if let Some(k) = sel["key"].as_str()
         && !e.key.as_deref().is_some_and(|key| glob(k, key))
     {

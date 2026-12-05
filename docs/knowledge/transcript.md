@@ -61,3 +61,7 @@ description (not visible text), so a scenario can read it per run. Which model n
 called (`modelUsage`), including a small one for side jobs, which on a one-word reply can write more than the main model did; so
 the session's own model (from `init`) names the run whenever it is in that list, and only otherwise the model that wrote the most. The fake CLI reports the `--model` it was given (opus, sonnet
 and haiku as the ids above, else `claude-fake-1`). Code: `friendly_model` in `apps/neko/src/pane_view.rs`.
+
+## Long threads
+
+A thread of more than 40 turns draws only those near the viewport; see `long-threads.md`.

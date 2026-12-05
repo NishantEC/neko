@@ -234,3 +234,14 @@ size)` gives a safe count. Neko's copy was brought to it with the CLI built from
 <branch>/registry`, a clean three-way merge) and `review_view.rs` calls `.wrap(columns_for(App::review_width() - 40, mono size))`.
 Until the branch is tagged, the lock records diff 0.12.0 from it; a tag (v0.12.0) and the two `tag =` lines in `Cargo.toml` are the
 release step still to do. Scenario `review-long-lines`.
+
+## Long threads: conversation 0.11.0 (2026-12-05)
+
+`conversation` is at 0.11.0, from the rune-ui branch `feat/conversation-rows` (not pushed or tagged; Neko's two git dependencies stay on
+`v0.12.0`, whose style and themes crates it does not touch). The CLI was built from that branch and `rune-ui update conversation` merged it;
+`rune-ui diff --check` says "no drift". It adds `Conversation::rows`, `grouped` and `overscan` (see `long-threads.md`). When the branch is
+published and tagged, move the dependencies to the new tag and `rune-ui update`: the copy is then the registry's file.
+
+Upstream asks for Rune: none needed. Rune's `virtual_rows` already measures rows, keeps the reader's row in place and follows the end. Two
+things would make it better, not required: `Tx::scroll_into_view` for a key inside an unbuilt row (Neko maps a message to its row itself),
+and the accessibility tree saying how many rows a `log` has without a row's own `position_in_set` (Neko sets it on each row).

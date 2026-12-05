@@ -256,12 +256,6 @@ fn rules_changed(t: &Theme, p: &Part) -> Option<El> {
     )
 }
 
-/// What undo offers for each run (docs/knowledge/undo.md), from all of its task's runs: worked out once for a frame, so drawing the
-/// runs one after another is linear in their number (asking for one run's offer worked all of them out each time).
-fn offers_by_run(book: &Book) -> HashMap<&RunId, Offer> {
-    book.runs.iter().map(|r| &r.id).zip(undo::offers_after(&book.runs, &undo::landed_ms(&book.parts))).collect()
-}
-
 /// "From the round Docs check, due 09:00": a task a round made says so, with the round's name as a link to the Rounds page.
 fn from_round(s: &App, t: &Theme, task: &Task) -> Option<El> {
     let r = task.round.as_ref()?;
@@ -728,11 +722,58 @@ pub fn kk(key: String) -> String {
     if IN_PANE.with(std::cell::Cell::get) { format!("pane-{key}") } else { key }
 }
 
-/// A task's conversation as the blocks of one column: the person's words, then each run, note and card in order, and what the thread
-/// waits on at the end.
-fn items_of(s: &App, t: &Theme, task: &Task, book: &Book) -> Vec<El> {
+/// A thread with more blocks than this draws only the turns near the viewport (`Conversation::rows`); a shorter one builds all of them
+/// (`Conversation::grouped`, the same rows laid out the same way). Under it the whole conversation is on screen anyway, and every key of it
+/// can be found by a test or a screen reader at once.
+pub const WINDOWED_FROM: usize = 40;
+
+/// What a turn is likely to measure before it has been seen: a person's line is about half this, a run with its steps and card about twice.
+const ESTIMATE: f32 = 150.0;
+
+/// One row of the main conversation: what to build, by where it sits in the book (not what it holds, so a plan is cheap).
+enum Row {
+    /// The task's own words, and the line a thread that has not begun shows.
+    Head,
+    /// A part of the person's, standing alone (its index in `book.parts`).
+    Person(usize),
+    /// A note, a card or a line that stands alone between runs.
+    Loose(usize),
+    /// A run (its index in `book.runs`) with its parts (their indexes in `book.parts`).
+    Run(usize, Vec<usize>),
+    /// What the thread waits on, at the end.
+    Tail,
+}
+
+/// The place of `item` in `all` (both from the same slice).
+fn place<T>(all: &[T], item: &T) -> usize {
+    let at = (std::ptr::from_ref(item) as usize).wrapping_sub(all.as_ptr() as usize) / std::mem::size_of::<T>().max(1);
+    debug_assert!(at < all.len(), "an item of the slice");
+    at
+}
+
+/// The key a block's row has. Never a key an element inside has, so a turn that is far away is reached by its row.
+fn row_key(b: &Block) -> String {
+    match b {
+        Block::Person(p) | Block::Loose(p) => format!("row-part-{}", p.seq),
+        Block::Run(r, _) => format!("row-run-{}", r.id.0),
+    }
+}
+
+/// The conversation of a thread as the rows it is drawn in. Cheap: nothing here builds an element but the head and the tail (a few).
+struct Plan {
+    rows: Vec<Row>,
+    keys: Vec<String>,
+    /// How many of the rows are blocks of the book (the head and the tail are not).
+    blocks: usize,
+    head: Vec<El>,
+    tail: Vec<El>,
+    /// What each run's card offers, by the run's place in `book.runs`.
+    offers: Vec<Offer>,
+}
+
+fn plan_of(s: &App, t: &Theme, task: &Task, book: &Book) -> Plan {
     // The task's own words first (their text keyed "task-words", as in S0). A Cattain's own thread has none: it opens on who it is.
-    let mut items = match s.cattain_of(&task.id) {
+    let mut head = match s.cattain_of(&task.id) {
         // A brief another thread's agent left is not a run: it opens on who it is too, then the brief.
         Some(c) if task.words.is_empty() && book.runs.is_empty() && book.parts.iter().all(|p| matches!(p.body, PartBody::Brief { .. })) => vec![crate::cattain_view::intro(t, c)],
         Some(_) if task.words.is_empty() => Vec::new(),
@@ -745,30 +786,94 @@ fn items_of(s: &App, t: &Theme, task: &Task, book: &Book) -> Vec<El> {
         },
     };
     if !task.cattain && book.loaded && book.runs.is_empty() && book.parts.is_empty() && task.status == neko_protocol::TaskStatus::New && task.subagent.is_none() {
-        items.push(status_line(s, t, task));
+        head.push(status_line(s, t, task));
     }
-    let mut offers = offers_by_run(book);
-    for b in blocks(book) {
-        match b {
-            // In a kitten's conversation every message after its brief is its parent's (an answer, or more to do).
-            Block::Person(p) if task.subagent.is_some() => items.push(turn::person_from(s, t, &format!("part-{}", p.seq), &format!("part-{}-words", p.seq), p.body.text(), &crate::subagents::asked_whom(s.parent_of(task)))),
-            // Words its Cattain sent it (`message_crew`) are the Cattain's, led by its face.
-            Block::Person(p) => items.push(match crate::crew_view::not_the_persons(s, task, p.body.text(), false) {
-                Some((c, said)) => turn::person_from_cat(s, t, &format!("part-{}", p.seq), &format!("part-{}-words", p.seq), said, c),
-                None => turn::person(s, t, &format!("part-{}", p.seq), &format!("part-{}-words", p.seq), p.body.text()),
-            }),
-            Block::Loose(p) => items.extend(
-                notice(t, p).or_else(|| crate::cattain_view::brief(s, t, book, p)).or_else(|| rules_changed(t, p)).or_else(|| crate::subagents_view::wake_note(s, t, p)).or_else(|| crate::crew_view::wake_note(s, t, p)).or_else(|| crate::waits::wake_note(s, t, p)).or_else(|| crate::waits::round_message(s, t, p)).or_else(|| crate::land_view::merge_card(s, t, p)).or_else(|| crate::ship_view::landed_line(s, t, p)).or_else(|| crate::subagents_view::card_stack(s, t, &[p])),
-            ),
-            Block::Run(r, parts) => items.extend(run_block(s, t, book, r, &parts, task, offers.remove(&r.id).unwrap_or_default())),
-        }
+    let mut rows = vec![Row::Head];
+    let mut keys = vec!["row-head".to_owned()];
+    let all = blocks(book);
+    let blocks = all.len();
+    for b in &all {
+        keys.push(row_key(b));
+        rows.push(match b {
+            Block::Person(p) => Row::Person(place(&book.parts, p)),
+            Block::Loose(p) => Row::Loose(place(&book.parts, p)),
+            Block::Run(r, parts) => Row::Run(place(&book.runs, r), parts.iter().map(|p| place(&book.parts, p)).collect()),
+        });
     }
+    rows.push(Row::Tail);
+    keys.push("row-tail".to_owned());
     // Words on their way stand at the end until their fate is on screen.
-    items.extend(crate::composer::sending(s, t, task));
+    let mut tail: Vec<El> = crate::composer::sending(s, t, task).into_iter().collect();
     // A thread resting on its subagents ends on what it waits for (a Cattain, on its crew); one that asked, on its question.
-    items.extend(crate::crew_view::waiting_line(s, t, task).or_else(|| crate::subagents_view::waiting_line(s, t, task)).or_else(|| crate::waits::waiting_line(s, t, task)));
-    items.extend(crate::subagents_view::question_block(s, t, task, book.runs.last()));
-    items
+    tail.extend(crate::crew_view::waiting_line(s, t, task).or_else(|| crate::subagents_view::waiting_line(s, t, task)).or_else(|| crate::waits::waiting_line(s, t, task)));
+    tail.extend(crate::subagents_view::question_block(s, t, task, book.runs.last()));
+    Plan { rows, keys, blocks, head, tail, offers: undo::offers_after(&book.runs, &undo::landed_ms(&book.parts)) }
+}
+
+/// The elements of row `i` of the plan.
+fn build_row(s: &App, t: &Theme, task: &Task, book: &Book, plan: &Plan, i: usize) -> Vec<El> {
+    let part = |at: &usize| book.parts.get(*at);
+    match plan.rows.get(i) {
+        Some(Row::Head) => plan.head.clone(),
+        Some(Row::Tail) => plan.tail.clone(),
+        Some(Row::Person(at)) => part(at).map(|p| vec![person_turn(s, t, task, p)]).unwrap_or_default(),
+        Some(Row::Loose(at)) => part(at)
+            .and_then(|p| {
+                notice(t, p).or_else(|| crate::cattain_view::brief(s, t, book, p)).or_else(|| rules_changed(t, p)).or_else(|| crate::subagents_view::wake_note(s, t, p)).or_else(|| crate::crew_view::wake_note(s, t, p)).or_else(|| crate::waits::wake_note(s, t, p)).or_else(|| crate::waits::round_message(s, t, p)).or_else(|| crate::land_view::merge_card(s, t, p)).or_else(|| crate::ship_view::landed_line(s, t, p)).or_else(|| crate::subagents_view::card_stack(s, t, &[p]))
+            })
+            .into_iter()
+            .collect(),
+        Some(Row::Run(at, parts)) => match book.runs.get(*at) {
+            Some(r) => {
+                let parts: Vec<&Part> = parts.iter().filter_map(part).collect();
+                run_block(s, t, book, r, &parts, task, plan.offers.get(*at).cloned().unwrap_or_default())
+            }
+            None => Vec::new(),
+        },
+        None => Vec::new(),
+    }
+}
+
+/// A part of the person's as a turn: in a kitten's conversation it is its parent's (an answer, or more to do); words its Cattain sent
+/// (`message_crew`) are the Cattain's, led by its face.
+fn person_turn(s: &App, t: &Theme, task: &Task, p: &Part) -> El {
+    let (key, words_key) = (format!("part-{}", p.seq), format!("part-{}-words", p.seq));
+    if task.subagent.is_some() {
+        return turn::person_from(s, t, &key, &words_key, p.body.text(), &crate::subagents::asked_whom(s.parent_of(task)));
+    }
+    match crate::crew_view::not_the_persons(s, task, p.body.text(), false) {
+        Some((c, said)) => turn::person_from_cat(s, t, &key, &words_key, said, c),
+        None => turn::person(s, t, &key, &words_key, p.body.text()),
+    }
+}
+
+/// A task's conversation as the elements of one column, all built (the right pane's kitten tab): the person's words, then each run, note
+/// and card in order, and what the thread waits on at the end.
+fn items_of(s: &App, t: &Theme, task: &Task, book: &Book) -> Vec<El> {
+    let plan = plan_of(s, t, task, book);
+    (0..plan.rows.len()).flat_map(|i| build_row(s, t, task, book, &plan, i)).collect()
+}
+
+/// Where a part the person asked to see sits when the main conversation draws only the turns near the viewport: the key of its row, which
+/// `tx.scroll_into_view` reaches wherever it is. The key as given when the thread is short, since all of it is built.
+pub fn reveal_key(s: &App, key: &str) -> String {
+    let Some(book) = s.book() else { return key.to_owned() };
+    let all = blocks(book);
+    if all.len() <= WINDOWED_FROM {
+        return key.to_owned();
+    }
+    if key == "task-words" {
+        return "row-head".to_owned();
+    }
+    let seq = key.strip_prefix("part-").and_then(|k| k.strip_suffix("-words").or_else(|| k.strip_suffix("-answer"))).and_then(|n| n.parse::<u64>().ok());
+    let Some(seq) = seq else { return key.to_owned() };
+    all.iter()
+        .find(|b| match b {
+            Block::Person(p) | Block::Loose(p) => p.seq == seq,
+            Block::Run(_, parts) => parts.iter().any(|p| p.seq == seq),
+        })
+        .map(row_key)
+        .unwrap_or_else(|| key.to_owned())
 }
 
 /// A kitten's conversation for its tab in the right pane: the same blocks as the main view, with keys of their own.
@@ -788,10 +893,26 @@ pub fn task_view(s: &App, t: &Theme, layer: &mut Vec<El>) -> El {
     let Some(task) = s.open_task() else { return el() };
     let empty = Book::default();
     let book = s.book().unwrap_or(&empty);
-    let items = items_of(s, t, task, book);
+    let plan = Rc::new(plan_of(s, t, task, book));
     // One reading column: the conversation's content and the composer have the same width and left edge.
     let inset = t.metrics.inset;
-    let conversation = Conversation::<App>::new("transcript", s.at_bottom).column(COLUMN + 2.0 * inset).children(items).on_at_bottom(|s: &mut App, at| s.at_bottom = at).build(t);
+    let conversation = Conversation::<App>::new("transcript", s.at_bottom).column(COLUMN + 2.0 * inset);
+    let conversation = if plan.blocks > WINDOWED_FROM {
+        // A long thread builds only the turns near the viewport, each when it comes near, from the plan.
+        let (keys, rows) = (plan.clone(), plan.clone());
+        conversation.rows(
+            plan.rows.len(),
+            ESTIMATE,
+            move |_: &App, i| std::borrow::Cow::Owned(keys.keys.get(i).cloned().unwrap_or_default()),
+            move |s: &App, i| match (s.open_task(), s.book()) {
+                (Some(task), Some(book)) => build_row(s, &crate::view::theme_now(), task, book, &rows, i),
+                _ => Vec::new(),
+            },
+        )
+    } else {
+        conversation.grouped((0..plan.rows.len()).map(|i| (plan.keys[i].clone(), build_row(s, t, task, book, &plan, i))).filter(|(_, els)| !els.is_empty()))
+    };
+    let conversation = conversation.on_at_bottom(|s: &mut App, at| s.at_bottom = at).build(t);
     let working = s.open_is_working();
     // While a request waits, Escape answers it no (`lib.rs`), so the composer does not take Escape as Stop then: the answer comes
     // first, and Stop comes back as soon as the request is answered.

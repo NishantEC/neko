@@ -434,7 +434,7 @@ pub fn poll(s: &mut App, t: f64, tx: &mut Tx) -> bool {
             }
             state::Effect::Copy(words) => tx.copy(words),
             state::Effect::PickFolder(pick) => pick_folder(s, pick, tx),
-            state::Effect::ScrollTo(key) => tx.scroll_into_view(key),
+            state::Effect::ScrollTo(key) => tx.scroll_into_view(task_view::reveal_key(s, &key)),
             state::Effect::OpenTerminal => open_terminal(s),
             state::Effect::Front => {
                 if s.persist {

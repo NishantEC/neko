@@ -60,9 +60,9 @@ files = [
 
 [[item]]
 name = "conversation"
-version = "0.10.0"
+version = "0.11.0"
 files = [
-  { target = "src/ui/conversation.rs", sha256 = "b5c7ebc235f90551d916a8390d389c879ee1b7c6843fe8dbb6b320a8d7f91ebb" },
+  { target = "src/ui/conversation.rs", sha256 = "099f751325b6ed169495a6953182931a4a445c95e00bd69d47d3925d2fa66815" },
 ]
 
 [[item]]

@@ -1,18 +1,26 @@
-//! rune-ui registry: conversation 0.10.0 Copied into your app by `rune-ui add conversation`; yours to change.
+//! rune-ui registry: conversation 0.11.0 Copied into your app by `rune-ui add conversation`; yours to change.
 //!
 //! The scroll area a chat lives in. It stays pinned to the newest content while the reader is at the bottom (Rune's
 //! `ScrollSpec::stick_bottom`), lets go as soon as they scroll up, and then shows a raised "Jump to latest" pill over its bottom edge that
 //! scrolls back down. The messages sit in a reading column (720 points at most) centred in the area. With no messages it shows an empty
 //! state. The app keeps whether the area is at its bottom (`on_at_bottom` reports it, only when it changes).
 //!
+//! A long conversation draws only what is near the viewport: `rows(count, estimate, key, build)` hands Rune's virtual rows one row
+//! for each turn (the elements of one turn, or of a few that belong together), each built only while it is near the viewport and its
+//! height measured once seen. The newest turns show at once, the area keeps following the bottom while words stream in, and
+//! `Tx::scroll_into_view` reaches any row by its key. A row says where it is in the set (`position_in_set`), so a screen reader
+//! knows how many there are though only the near ones exist. `grouped(rows)` is the same rows all built, laid out exactly as `rows`
+//! lays them, for a conversation that is short.
+//!
 //! ```ignore
 //! Conversation::new("chat", s.at_bottom).children(messages).empty("Ask anything", "Answers, tool calls and files appear here.")
 //!     .on_at_bottom(|s: &mut App, at| s.at_bottom = at).build(t)
 //! ```
 
+use std::borrow::Cow;
 use std::rc::Rc;
 
-use rune::{El, Tx, col, el, row, text};
+use rune::{El, GrowthSpec, Tx, col, el, row, text};
 use rune_ui_style::weight;
 
 use super::base::{Shape, Theme, glyph, hit_area, paint_state};
@@ -24,10 +32,35 @@ pub const TURN_GAP: f32 = 5.0;
 /// What a report of being at the bottom does.
 pub type Report<S> = Rc<dyn Fn(&mut S, bool)>;
 
+/// A row's key, from the state and the row's place.
+pub type RowKey<S> = Rc<dyn for<'a> Fn(&'a S, usize) -> Cow<'a, str>>;
+
+/// The elements of the row at a place: none when it has nothing to show (it then takes no room and adds no gap).
+pub type RowBuild<S> = Rc<dyn Fn(&S, usize) -> Vec<El>>;
+
+/// What the conversation is made of.
+enum Body<S: 'static> {
+    /// Turns one after another with the turn gap between them, all built.
+    Plain(Vec<El>),
+    /// Rows (a key and their elements), all built, laid out as `Rows` lays them.
+    Grouped(Vec<(String, Vec<El>)>),
+    /// Rows built when they come near the viewport.
+    Rows { count: usize, estimate: f32, key: RowKey<S>, build: RowBuild<S>, overscan: Option<(f32, f32)> },
+}
+
+/// One row: its elements a turn gap apart, half a gap above and below (two rows then stand a whole gap apart, and Rune measures a
+/// row's height with its padding, which a stack gap would not give it). No elements, no room.
+fn padded(t: &Theme, key: String, els: Vec<El>, at: usize, total: usize) -> El {
+    if els.is_empty() {
+        return el().key(key).h(0.0).w_full().a11y_hidden();
+    }
+    col().key(key).w_full().py(t.space.at(TURN_GAP / 2.0)).gap(t.space.at(TURN_GAP)).position_in_set(at + 1, total).children(els)
+}
+
 pub struct Conversation<S: 'static> {
     key: String,
     at_bottom: bool,
-    body: Vec<El>,
+    body: Body<S>,
     empty: Option<(String, String)>,
     height: Option<f32>,
     column: f32,
@@ -38,7 +71,7 @@ pub struct Conversation<S: 'static> {
 impl<S: 'static> Conversation<S> {
     /// `at_bottom`: what the area last reported (true until it says otherwise).
     pub fn new(key: impl Into<String>, at_bottom: bool) -> Conversation<S> {
-        Conversation { key: key.into(), at_bottom, body: Vec::new(), empty: None, height: None, column: 720.0, report: None, live: true }
+        Conversation { key: key.into(), at_bottom, body: Body::Plain(Vec::new()), empty: None, height: None, column: 720.0, report: None, live: true }
     }
 
     /// Whether new content is read out as it arrives (the `log` role's polite live region; on by default). Turn it off while an
@@ -49,12 +82,46 @@ impl<S: 'static> Conversation<S> {
     }
 
     pub fn child(mut self, e: El) -> Self {
-        self.body.push(e);
+        if let Body::Plain(v) = &mut self.body {
+            v.push(e);
+        }
         self
     }
 
     pub fn children(mut self, es: impl IntoIterator<Item = El>) -> Self {
-        self.body.extend(es);
+        if let Body::Plain(v) = &mut self.body {
+            v.extend(es);
+        }
+        self
+    }
+
+    /// The conversation as rows, each a key and the elements of one turn (or a few that belong together), all built now. The rows
+    /// are padded and spaced as `rows` pads and spaces its own, so a conversation that grows from `grouped` to `rows` looks the same.
+    pub fn grouped(mut self, rows: impl IntoIterator<Item = (String, Vec<El>)>) -> Self {
+        self.body = Body::Grouped(rows.into_iter().collect());
+        self
+    }
+
+    /// A long conversation: `count` rows, row `i` keyed `key(s, i)` and built by `build(s, i)` only while it is near the viewport
+    /// (Rune's `virtual_rows`; `estimate` is a row's height in points until it has been seen). Keys are unique and stay with their
+    /// row. A row with nothing to show returns no elements. A row's elements keep their own keys, but only while the row is built:
+    /// to reach one that is far away, scroll to its row's key (`Tx::scroll_into_view`).
+    pub fn rows(
+        mut self,
+        count: usize,
+        estimate: f32,
+        key: impl for<'a> Fn(&'a S, usize) -> Cow<'a, str> + 'static,
+        build: impl Fn(&S, usize) -> Vec<El> + 'static,
+    ) -> Self {
+        self.body = Body::Rows { count, estimate, key: Rc::new(key), build: Rc::new(build), overscan: None };
+        self
+    }
+
+    /// How far a `rows` list keeps rows built beyond the viewport, in viewports (Rune's `virtual_overscan`).
+    pub fn overscan(mut self, overscan: f32, edge: f32) -> Self {
+        if let Body::Rows { overscan: o, .. } = &mut self.body {
+            *o = Some((overscan, edge));
+        }
         self
     }
 
@@ -84,7 +151,11 @@ impl<S: 'static> Conversation<S> {
 
     pub fn build(self, t: &Theme) -> El {
         let scroll_key = format!("{}-scroll", self.key);
-        let empty = self.body.is_empty();
+        let empty = match &self.body {
+            Body::Plain(v) => v.is_empty(),
+            Body::Grouped(v) => v.is_empty(),
+            Body::Rows { count, .. } => *count == 0,
+        };
         let content = if empty {
             let (title, words) = self.empty.clone().unwrap_or_else(|| ("No messages yet".to_owned(), String::new()));
             let mut e = col().key(format!("{}-empty", self.key)).role("status").label(title.clone()).w_full().min_h(240.0).gap(t.space.at(2.0)).center().px(t.metrics.inset)
@@ -95,7 +166,39 @@ impl<S: 'static> Conversation<S> {
             }
             e
         } else {
-            col().key(format!("{}-content", self.key)).w_full().max_w(self.column).px(t.metrics.inset).py(t.space.at(6.0)).gap(t.space.at(TURN_GAP)).children(self.body)
+            let content = col().key(format!("{}-content", self.key)).w_full().max_w(self.column).px(t.metrics.inset);
+            // Rows carry the gap themselves (half above, half below), so the list has none of its own and its top and bottom
+            // padding is the page's less that half.
+            let edge = t.space.at(6.0 - TURN_GAP / 2.0);
+            match self.body {
+                Body::Plain(v) => content.py(t.space.at(6.0)).gap(t.space.at(TURN_GAP)).children(v),
+                Body::Grouped(rows) => {
+                    let total = rows.len();
+                    content.py(edge).children(rows.into_iter().enumerate().map(|(i, (key, els))| padded(t, key, els, i, total)))
+                }
+                Body::Rows { count, estimate, key, build, overscan } => {
+                    // The theme is not 'static: a row is padded with what it measured.
+                    let (half, gap) = (t.space.at(TURN_GAP / 2.0), t.space.at(TURN_GAP));
+                    let at_key = key.clone();
+                    let mut list = content.py(edge).growth(GrowthSpec::default()).virtual_rows(
+                        count,
+                        estimate,
+                        move |s: &S, i| key(s, i),
+                        move |s: &S, i| {
+                            let els = build(s, i);
+                            let key = at_key(s, i).into_owned();
+                            if els.is_empty() {
+                                return el().key(key).h(0.0).w_full().a11y_hidden();
+                            }
+                            col().key(key).w_full().py(half).gap(gap).position_in_set(i + 1, count).children(els)
+                        },
+                    );
+                    if let Some((o, e)) = overscan {
+                        list = list.virtual_overscan(o, e);
+                    }
+                    list
+                }
+            }
         };
         let mut scroll = col().key(scroll_key.clone()).role("log").label("Conversation").w_full().h_full().items_center().scroll(rune::ScrollSpec { stick_bottom: true }).scroll_edge_fade(24.0).child(content);
         if !self.live {

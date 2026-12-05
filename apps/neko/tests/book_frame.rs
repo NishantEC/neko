@@ -1,55 +1,16 @@
-//! A long conversation draws in time that grows with its runs (docs/knowledge/app-shell.md): a thread with five hundred runs is drawn with work that grows
-//! with the runs, not with their square (what undo offers each run was worked out for all of them, once per run drawn, and each part
-//! searched every run for its own).
+//! How long a frame of a long thread takes (docs/knowledge/long-threads.md). A thread draws only the turns near the viewport, so a frame of
+//! 2,000 runs costs about what a frame of 100 does; `long_thread.rs` counts the work (elements and layout nodes), which holds on a busy
+//! machine. This one times it, to see that the work is also quick: a release build measures about 1.5 ms for 500 runs and 5 ms for 2,000
+//! (before the window: 46 ms and 270 ms), against the 16 ms of a frame at sixty to the second.
 
 mod support;
 use std::time::{Duration, Instant};
 
-use neko_app::state::App;
-use neko_protocol::{Changes, Part, PartBody, PartId, RunId, RunUndo, ToolState, UndoState};
 use support::*;
 
-const RUNS: i64 = 500;
-
-/// The longest a frame of five hundred runs may take here. The goal is sixteen milliseconds (a frame at sixty to the second); it is not
-/// met: the whole conversation is built, laid out and painted every frame (nothing of it is left out for being off screen), which
-/// measured about 65 ms in a release build and 0.4 to 0.6 s in a debug one (the tests), on a busy machine. The bounds are about twice
-/// and three times those. What this holds is that a long thread is drawn in time that grows with its runs, not with their square
-/// (`a_book_five_times_as_long_does_not_draw_twenty_five_times_slower`), and does not get worse than measured.
-const FRAME: Duration = if cfg!(debug_assertions) { Duration::from_millis(1500) } else { Duration::from_millis(150) };
-
-fn long_book(s: &mut App, runs: i64) {
-    let id = s.open.clone().expect("a scene with a thread open");
-    let now = s.now_ms;
-    let book = s.books.get_mut(&id).expect("its book");
-    let template = book.runs[0].clone();
-    book.runs.clear();
-    book.parts.clear();
-    let t0 = now - runs * 120_000;
-    let mut seq = 0;
-    for i in 0..runs {
-        let at = t0 + i * 120_000;
-        let run_id = RunId(format!("run_{i}"));
-        let mut run = template.clone();
-        run.id = run_id.clone();
-        run.started_ms = at;
-        run.ended_ms = Some(at + 60_000);
-        run.undo = Some(RunUndo { state: UndoState::Applied, why: None, changes: Some(Changes { files: 2, added: 9, removed: 3, generated: 0 }), commits: 0, committed: false, head: None });
-        run.changes = Some(Changes { files: 2, added: 9, removed: 3, generated: 0 });
-        book.runs.push(run);
-        let bodies = [
-            PartBody::Person { text: format!("Step {i}: tidy the notes.") },
-            PartBody::Thinking { text: "Looking at the notes first.".into(), done: true },
-            PartBody::Tool { call: format!("call_{i}"), name: "Read".into(), summary: "notes.md".into(), input: "{}".into(), output: Some("# Notes".into()), state: ToolState::Done, exit: None },
-            PartBody::Agent { text: format!("Tidied the notes of step {i}."), done: true },
-        ];
-        for (k, body) in bodies.into_iter().enumerate() {
-            seq += 1;
-            let at_ms = at + k as i64 * 10_000;
-            book.parts.push(Part { id: PartId(format!("part_{i}_{k}")), task: id.clone(), run: Some(run_id.clone()), seq, at_ms, ended_ms: Some(at_ms + 1000), body });
-        }
-    }
-}
+/// The longest a frame may take here: 16 ms in a release build, as a frame at sixty to the second; a debug build (the tests) is about
+/// twenty times slower than that and is held to ten times the measure instead, so only a real loss of the window fails it.
+const FRAME: Duration = if cfg!(debug_assertions) { Duration::from_millis(250) } else { Duration::from_millis(16) };
 
 /// The time of one frame of a thread with `runs` runs: the median of several, after a warm-up.
 fn frame_of(runs: i64) -> Duration {
@@ -73,16 +34,42 @@ fn frame_of(runs: i64) -> Duration {
 }
 
 #[test]
-fn a_thread_with_five_hundred_runs_draws_within_the_bound_measured() {
-    let took = frame_of(RUNS);
-    eprintln!("a frame of {RUNS} runs: {took:?}");
-    assert!(took < FRAME, "a frame of {RUNS} runs took {took:?}");
+fn a_frame_of_a_long_thread_fits_in_a_frame() {
+    for runs in [500, 2000] {
+        let took = frame_of(runs);
+        eprintln!("a frame of {runs} runs: {took:?}");
+        assert!(took < FRAME, "a frame of {runs} runs took {took:?}");
+    }
 }
 
 #[test]
-fn a_book_five_times_as_long_does_not_draw_twenty_five_times_slower() {
-    let (short, long) = (frame_of(100), frame_of(500));
-    eprintln!("a frame of 100 runs: {short:?}; of 500: {long:?}");
-    // Linear is five times; quadratic is twenty-five. Twelve leaves room for a busy machine and for what is not linear on purpose.
-    assert!(long < short * 12 + Duration::from_millis(2), "100 runs took {short:?} and 500 took {long:?}");
+fn a_book_twenty_times_as_long_does_not_draw_twenty_times_slower() {
+    let (short, long) = (frame_of(100), frame_of(2000));
+    eprintln!("a frame of 100 runs: {short:?}; of 2000: {long:?}");
+    // The window is what is near: what grows is the plan (a cheap pass over the book), a few times at most, never twenty.
+    assert!(long < short * 8 + Duration::from_millis(2), "100 runs took {short:?} and 2000 took {long:?}");
+}
+
+/// Every frame of a scroll from the newest turn of 2,000 runs towards the first, timed. The window moves as the reader scrolls (rows come
+/// near and are built, rows go far and are let go), which is the most a frame of a long thread does; the median must fit a frame, and
+/// the slowest is shown (a frame that moves the window builds a few rows).
+#[test]
+fn a_scroll_through_a_long_thread_fits_every_frame() {
+    let talked = scenes().iter().find(|s| s.0 == "task-talked").expect("the task-talked scene").1;
+    let mut rt = runtime((1200.0, 800.0), false, talked);
+    rt.update(|s, _| long_book(s, 2000));
+    settle(&mut rt);
+    let mut times = Vec::new();
+    for _ in 0..300 {
+        rt.wheel(600.0, 400.0, 900.0);
+        for _ in 0..2 {
+            let from = Instant::now();
+            rt.frame(1.0 / 60.0);
+            times.push(from.elapsed());
+        }
+    }
+    times.sort();
+    let (median, p99, slowest) = (times[times.len() / 2], times[times.len() * 99 / 100], *times.last().unwrap());
+    eprintln!("{} frames of a scroll through 2000 runs: median {median:?}, 99th {p99:?}, slowest {slowest:?}", times.len());
+    assert!(median < FRAME, "the median frame of a scroll took {median:?}");
 }

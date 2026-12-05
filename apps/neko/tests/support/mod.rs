@@ -5,6 +5,7 @@
 pub mod scratch;
 
 use neko_app::state::App;
+use neko_protocol::{Changes, Part, PartBody, PartId, RunId, RunUndo, ToolState, UndoState};
 use rune::{Env, Key, KeyEvent, Mods, Runtime};
 
 /// The window shapes every scene is checked at: wide, and the smallest (where the sidebar has folded).
@@ -70,4 +71,38 @@ pub fn str_of<'a>(v: &'a serde_json::Value, k: &str) -> &'a str {
 
 pub fn has(v: &serde_json::Value, list: &str, item: &str) -> bool {
     v.get(list).and_then(|a| a.as_array()).is_some_and(|a| a.iter().any(|x| x.as_str() == Some(item)))
+}
+
+/// The thread of the scene open now made `runs` runs long: each a line of the person's, a thought, a step and an answer.
+pub fn long_book(s: &mut App, runs: i64) {
+    let id = s.open.clone().expect("a scene with a thread open");
+    let now = s.now_ms;
+    let book = s.books.get_mut(&id).expect("its book");
+    let template = book.runs[0].clone();
+    book.runs.clear();
+    book.parts.clear();
+    let t0 = now - runs * 120_000;
+    let mut seq = 0;
+    for i in 0..runs {
+        let at = t0 + i * 120_000;
+        let run_id = RunId(format!("run_{i}"));
+        let mut run = template.clone();
+        run.id = run_id.clone();
+        run.started_ms = at;
+        run.ended_ms = Some(at + 60_000);
+        run.undo = Some(RunUndo { state: UndoState::Applied, why: None, changes: Some(Changes { files: 2, added: 9, removed: 3, generated: 0 }), commits: 0, committed: false, head: None });
+        run.changes = Some(Changes { files: 2, added: 9, removed: 3, generated: 0 });
+        book.runs.push(run);
+        let bodies = [
+            PartBody::Person { text: format!("Step {i}: tidy the notes.") },
+            PartBody::Thinking { text: "Looking at the notes first.".into(), done: true },
+            PartBody::Tool { call: format!("call_{i}"), name: "Read".into(), summary: "notes.md".into(), input: "{}".into(), output: Some("# Notes".into()), state: ToolState::Done, exit: None },
+            PartBody::Agent { text: format!("Tidied the notes of step {i}."), done: true },
+        ];
+        for (k, body) in bodies.into_iter().enumerate() {
+            seq += 1;
+            let at_ms = at + k as i64 * 10_000;
+            book.parts.push(Part { id: PartId(format!("part_{i}_{k}")), task: id.clone(), run: Some(run_id.clone()), seq, at_ms, ended_ms: Some(at_ms + 1000), body });
+        }
+    }
 }
