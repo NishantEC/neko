@@ -211,20 +211,31 @@
       "key": "cmd+2"
     },
     {
-      "do": "click",
-      "on": {
-        "key": "sent-toggle"
-      }
-    },
-    {
       "do": "wait",
       "until": {
         "see": {
-          "text": "Nothing has been sent from Neko yet."
+          "text": "Nothing needs you right now."
         }
       },
-      "within": 10,
-      "expect": "The ledger is empty"
+      "within": 10
+    },
+    {
+      "do": "assert",
+      "that": {
+        "all": [
+          {
+            "gone": {
+              "key": "sent-toggle"
+            }
+          },
+          {
+            "gone": {
+              "text": "Sent from Neko"
+            }
+          }
+        ]
+      },
+      "expect": "Nothing was sent, so Needs you has no Sent from Neko heading to open"
     }
   ]
 }
