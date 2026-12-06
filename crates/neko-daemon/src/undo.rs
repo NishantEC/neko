@@ -174,7 +174,7 @@ fn real_folder(f: &Folder) -> Folder {
     if f.kind == Kind::Shadow { Folder { kind: Kind::Repo, work: f.work.clone(), shadow: None } } else { f.clone() }
 }
 
-fn folder_of(c: &Checkpoint) -> Folder {
+pub(crate) fn folder_of(c: &Checkpoint) -> Folder {
     Folder { kind: c.place, work: PathBuf::from(&c.work), shadow: c.shadow.as_ref().map(PathBuf::from) }
 }
 

@@ -136,6 +136,7 @@ pub fn failure_leader(f: FailureKind) -> &'static str {
         FailureKind::FolderMissing => "Cannot find its folder",
         FailureKind::Crashed | FailureKind::Stalled | FailureKind::TimedOut => "Stopped unexpectedly",
         FailureKind::Busy => "Anthropic is busy right now",
+        FailureKind::ChecksFailing => "Checks still failing after 3 tries",
     }
 }
 

@@ -39,6 +39,7 @@
 //! | `plugin-tool:SERVER:TOOL` | Calls the tool `mcp__SERVER__TOOL` (asking, as Claude Code would about an MCP tool), then says whether it ran. When `--mcp-config` did not give a server called SERVER there is no such tool: the call fails at once, asking nothing. |
 //! | `mcp` (or `delegate`, or `steps`) | Plays the lines after the tag through the MCP servers `--mcp-config` gave, really started (stdio, with this process's environment): `mcp SERVER TOOL {json}` calls `mcp__SERVER__TOOL` (asking first, as Claude Code does) and reads the server's answer, `poll N` calls `mcp__neko__subagents` N times, `stay N` keeps streaming N seconds, `write NAME TEXT` writes a file in its folder (`\n` in TEXT is a new line), `sh COMMAND` runs a shell command there, `tools LABEL` records the tools Neko's server offered (`{"neko_tools": "a,b", "label": LABEL}` in the record). Steps are one per line, or several on one line apart by ` ; ` (what stands before the tag is the person's words). `steps` is the same script for a prompt that sits inside another script's step (a subagent's), where a second `mcp` tag would cut that step: its steps must be on lines of their own. Then it ends its turn. A message that begins `<neko-wake` is answered by saying which reports it read; with `NEKO_FAKE_WAKE_SH` set it first runs that shell command in its folder for each report that names a branch (`{branch}` is replaced), as a thread that merges would. A `kind="question"` wake (a kitten asks) is handled as `NEKO_FAKE_ON_QUESTION` says, rules apart by `|`, by the kitten's number: `1=answer:TEXT` answers it with `message_subagent`, `1=up` passes it up (`ask_person` in a thread, `ask_parent` in a kitten); with no rule it is read and left. A `kind="clowder"` wake (a cat hears its clowder) is read, then the cat calls `mcp__neko__crew` and rewrites DIGEST.md (Needs you, New, In progress) and NOTES.md in its folder, recording `{"digest": ...}`; `NEKO_FAKE_ON_CREW` adds script steps apart by ` ; ` that it plays next (`mcp neko message_crew {...}`). A `kind="timer"`, `kind="watch"` or `kind="round"` wake is read and named in the answer ("Timer wait_…: its note", "Watch wait_… changed: build.log", "Round Docs check: its first line"). |
 //! | `cattain-notes` | Writes NOTES.md and DIGEST.md in its folder, as a Cattain keeps them, then answers. |
+//! | `checks-break` | Writes `app.txt` holding "broken" (a project whose `test` check wants "fixed" in it), tells so, ends. Given Neko's follow-up that checks failed (`Neko ran this project's checks`), whatever script the first words named, it plays `checks-fix` instead: writes "fixed" into `app.txt` and says it fixed it; with `NEKO_FAKE_CHECKS_NEVER` set it changes nothing and says it tried (for the three-tries limit). |
 //! | `hook-no-verdict` | Says a hook gave no usable answer for `cargo test`, then runs it anyway, as Claude Code does (it fails open). |
 //!
 //! A minute in the scripts measured in minutes is `NEKO_FAKE_MINUTE_MS` (default 60000), so tests play six minutes in a few seconds.
@@ -608,6 +609,8 @@ impl Fake {
         // A wake is answered by `woken`, unless `NEKO_FAKE_ON_WAKE` names another script for it (`usage-limit`: a wake run that fails).
         let on_wake = std::env::var("NEKO_FAKE_ON_WAKE").ok().filter(|s| !s.is_empty());
         let (script, arg) = match on_wake {
+            // Neko's own follow-up after failing checks (docs/knowledge/checks.md): the agent fixes what it was told, or tries and fails.
+            _ if words.contains("Neko ran this project's checks after your last turn") => ("checks-fix".to_owned(), String::new()),
             _ if !words.trim_start().starts_with("<neko-wake") => pick(words),
             Some(s) => pick(&format!("[fake:{s}]")),
             None => ("woken".to_owned(), String::new()),
@@ -752,6 +755,24 @@ impl Fake {
                 }
                 self.tool("Bash", json!({"command":"git commit -m 'Add a changelog'"}), false, &format!("{n} commit(s)"));
                 self.say("I committed a changelog.", 2, Duration::from_millis(10));
+                self.result("Done.", false);
+            }
+            "checks-break" => {
+                let p = |rel: &str| format!("{cwd}/{rel}");
+                let _ = std::fs::write(p("app.txt"), "broken\n");
+                self.tool("Write", json!({"file_path": p("app.txt")}), false, "Wrote the file.");
+                self.say("I changed app.txt.", 2, Duration::from_millis(10));
+                self.result("Done.", false);
+            }
+            "checks-fix" => {
+                let p = |rel: &str| format!("{cwd}/{rel}");
+                if std::env::var("NEKO_FAKE_CHECKS_NEVER").is_ok() {
+                    self.say("I looked at it and tried, but I did not change anything.", 2, Duration::from_millis(10));
+                } else {
+                    let _ = std::fs::write(p("app.txt"), "fixed\n");
+                    self.tool("Edit", json!({"file_path": p("app.txt"), "old_string":"broken","new_string":"fixed"}), false, "The file was edited.");
+                    self.say("I fixed app.txt.", 2, Duration::from_millis(10));
+                }
                 self.result("Done.", false);
             }
             "pycache" => {

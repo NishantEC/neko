@@ -143,6 +143,8 @@ pub struct Runs {
     pub undoing: Mutex<std::collections::HashSet<TaskId>>,
     /// What one checkpoint may take (docs/knowledge/undo.md).
     pub undo_limits: neko_core::checkpoint::Limits,
+    /// What checks owe a thread between runs (docs/knowledge/checks.md).
+    pub checks: crate::checks::Hub,
 }
 
 impl Runs {
@@ -157,6 +159,7 @@ impl Runs {
             threads: Arc::new(AtomicU64::new(0)),
             undoing: Mutex::new(Default::default()),
             undo_limits: neko_core::checkpoint::Limits::from_env(),
+            checks: Default::default(),
         }
     }
 
@@ -330,7 +333,9 @@ fn start_with(shared: &Arc<Shared>, task: Task, words: Option<String>, wake: Opt
         // Words that waited for this run to end start the next one (docs/knowledge/composer.md); then the run is not the last one yet.
         // Otherwise a subagent that ended leaves its report, and the kittens a question came up from hear who has it
         // (docs/knowledge/subagents.md). The thread's status was decided once, before the run let go of its slot.
-        if !crate::queue::after_run(&s, &task.id) {
+        // The checks of the run that just ended, when they failed and the agent may try again, send what they said first
+        // (docs/knowledge/checks.md): words the person queued come before, and end that chain.
+        if !crate::queue::after_run(&s, &task.id) && !crate::checks::followup(&s, &task.id) {
             crate::subagents::ended(&s, &task.id);
         }
         s.runs.threads.fetch_sub(1, Ordering::SeqCst);
@@ -361,6 +366,8 @@ pub fn started_by_neko(task: &Task, words: Option<&str>, wake: bool) -> bool {
 
 #[allow(clippy::too_many_arguments)]
 fn run(shared: &Arc<Shared>, task: &Task, words: Option<String>, wake: Option<Vec<neko_core::subagents::WakeRow>>, carried: Vec<neko_core::subagents::WakeRow>, shown: bool, run_id: &neko_protocol::RunId, cancelled: &Arc<AtomicBool>) {
+    // How many tries of checks this run's chain used before it (docs/knowledge/checks.md): none for a run nobody's checks started.
+    let used = crate::checks::begin(shared, &task.id);
     // The person's words reach the transcript even when the run cannot start, so nothing they sent is lost.
     let keep_words = |w: &Option<String>| {
         if let Some(w) = w.as_ref().filter(|_| shown) {
@@ -478,6 +485,30 @@ fn run(shared: &Arc<Shared>, task: &Task, words: Option<String>, wake: Option<Ve
     let finish = |outcome: Outcome| {
         // The agent has ended: its config (and the secrets in it) goes now, before the run can be seen as done.
         drop(plugin_slot.lock().ok().and_then(|mut g| g.take()));
+        // The project's own checks, when the run ended well and changed files (docs/knowledge/checks.md): before the changes are counted
+        // and the end checkpoint is taken, so what a formatter wrote belongs to the run.
+        let mut outcome = outcome;
+        let (mut checks_rest, mut checks_gave_up) = (false, false);
+        if outcome == Outcome::Done && lock(&book).run.ask.is_none() && !cancelled.load(Ordering::SeqCst) {
+            if let Some(c) = crate::checks::after_agent(shared, task, &owner, &place, &run_id, used, cancelled) {
+                if c.quitting {
+                    // The daemon is stopping: what was said is written and the run is left for the quit to mark interrupted.
+                    let mut b = lock(&book);
+                    let mut core = lock(&shared.core);
+                    let now = core.now();
+                    if let Ok(outs) = b.save_words(&mut core, now) {
+                        push(shared, &task.id, outs, None);
+                    }
+                    drop(core);
+                    drop(b);
+                    return release(shared, &task.id, cancelled);
+                }
+                if c.stopped {
+                    outcome = Outcome::Stopped;
+                }
+                (checks_rest, checks_gave_up) = (c.rests, c.gave_up);
+            }
+        }
         let changes = workplace::changes(&place);
         // The end checkpoint, before anything can be tidied away or a follow-up start (docs/knowledge/undo.md).
         crate::undo::at_end(shared, &task.id, &run_id);
@@ -498,7 +529,7 @@ fn run(shared: &Arc<Shared>, task: &Task, words: Option<String>, wake: Option<Ve
         // own (docs/knowledge/subagents.md).
         let ended_well = outcome == Outcome::Done;
         let passed_up = if ended_well { crate::subagents::unanswered_question(shared, task) } else { None };
-        let rests = ended_well && crate::subagents::waits_on_anything(shared, task);
+        let rests = ended_well && (checks_rest || crate::subagents::waits_on_anything(shared, task));
         let mut b = lock(&book);
         if b.run.ask.is_none()
             && let Some(ask) = passed_up
@@ -509,6 +540,10 @@ fn run(shared: &Arc<Shared>, task: &Task, words: Option<String>, wake: Option<Ve
         let now = core.now();
         if let Ok(outs) = b.finish(&mut core, outcome, changes, now, rests) {
             push(shared, &task.id, outs, None);
+        }
+        // Checks that failed a third time: the thread did not finish, and Needs you says so.
+        if checks_gave_up && let Ok((t, rev)) = core.store.set_task_status(&task.id, TaskStatus::Failed, now) {
+            shared.broadcast(&ServerMessage::Event { revision: rev, change: Change::TaskUpdated { task: t } });
         }
         drop(core);
         drop(b);

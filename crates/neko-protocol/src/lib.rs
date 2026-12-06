@@ -18,6 +18,7 @@ pub mod briefing;
 pub mod browser;
 pub mod cats;
 pub mod channel;
+pub mod checks;
 pub mod commit;
 pub mod email;
 pub mod land;
@@ -133,7 +134,10 @@ pub use waits::{EventKind, Wait, WaitKind};
 /// `Settings.settle_after_done` ("Settle threads a day after they're done", off by default).
 /// 44 (approvals in words, docs/knowledge/permissions.md): `Permission.never` (why no "Always" is offered) and `Permission.removed`
 /// (an "always" rule the person took away), `get_rules` (reply `rules`) and `remove_rule`.
-pub const PROTOCOL_VERSION: u32 = 44;
+/// 45 (checks, docs/knowledge/checks.md): `get_checks`, `set_checks_on`, `set_check_enabled`, `save_check`, `remove_check`,
+/// `reset_checks`, `set_checks_timeout` (reply `checks`) for a project's checks; `PartBody::Checks` (the Proof card, or the one quiet
+/// offer); `FailureKind::ChecksFailing` and `answer_checks` (Try again, Leave it) for a thread whose checks failed three times.
+pub const PROTOCOL_VERSION: u32 = 45;
 
 /// The WebSocket path, versioned with the contract.
 pub const WS_PATH: &str = "/v1/ws";
@@ -791,6 +795,8 @@ pub enum PartBody {
     /// The thread's branch was landed in its base (version 37): the line "Squashed into main as 3f2c1ab" with Undo. `before` and `after`
     /// are the base's tips (full ids) around the landing.
     Landed { how: LandHow, branch: String, base: String, before: String, after: String, state: LandedState },
+    /// The card a run that had checks ends with, or the one quiet offer to turn them on (version 46, `checks.md`).
+    Checks { proof: checks::Proof },
     /// The agent made a Cattain with Neko's `make_cattain` (version 22): the quiet note in the thread that asked, "Made a Cattain: yuzu
     /// · iOS work · Open". `cat` is its id; `name` and `purpose` are as it was made (the cat itself says how it is now).
     CattainMade {
@@ -856,6 +862,8 @@ pub enum FailureKind {
     /// The model provider was busy or overloaded and Claude Code's own retries ran out (version 42, `transcript.md`, "When the provider
     /// is busy"): the person can try again, or with another model.
     Busy,
+    /// The project's checks still failed after the agent's three tries (version 46, `checks.md`): Needs you offers Try again and Leave it.
+    ChecksFailing,
 }
 
 impl FailureKind {
@@ -872,6 +880,11 @@ impl FailureKind {
     /// The provider was busy: Needs you offers Try again (and the thread's card, with another model).
     pub fn is_busy(&self) -> bool {
         matches!(self, FailureKind::Busy)
+    }
+
+    /// The thread's checks kept failing (version 46): Needs you offers Try again and Leave it.
+    pub fn is_checks(&self) -> bool {
+        matches!(self, FailureKind::ChecksFailing)
     }
 }
 
@@ -1477,6 +1490,22 @@ pub enum Request {
     DeclineProjectPlugins { workspace: String },
     /// What a project brings, read from its folder now (version 38). Answers with `project_brings`.
     GetProjectBrings { workspace: String },
+    /// A project's checks as they stand, with what Neko reads from the folder (version 46). Answers with `checks`.
+    GetChecks { workspace: String },
+    /// Turn a project's checks on or off (version 46). Answers with `checks`.
+    SetChecksOn { workspace: String, on: bool },
+    /// One check's switch (version 46). Answers with `checks`.
+    SetCheckEnabled { workspace: String, check: String, enabled: bool },
+    /// (The field is `check`, not `id`: a request's own `id` is the message's.) Add a command of the person's own (no `check`) or change one (version 46). The list becomes the person's. Answers with `checks`.
+    SaveCheck { workspace: String, #[serde(default, skip_serializing_if = "Option::is_none")] check: Option<String>, name: String, command: String },
+    /// Take a command off the list (version 46). Answers with `checks`.
+    RemoveCheck { workspace: String, check: String },
+    /// Go back to what Neko reads from the folder (version 46). Answers with `checks`.
+    ResetChecks { workspace: String },
+    /// How long one check may run, in seconds (version 46). Answers with `checks`.
+    SetChecksTimeout { workspace: String, secs: u64 },
+    /// What the person picks on a thread whose checks failed three times (version 46).
+    AnswerChecks { task: TaskId, answer: checks::ChecksAnswer },
     SetPluginEnabled { plugin: String, on: bool },
     /// Set (or, with no value, clear) one declared setting. A secret goes to the Keychain and is never sent back.
     SetPluginSetting {
@@ -1888,6 +1917,8 @@ pub enum Reply {
     Plugin { plugin: Plugin },
     /// What a project brings (version 38).
     ProjectBrings { brings: ProjectBrings },
+    /// A project's checks (version 46).
+    Checks { checks: checks::ProjectChecks },
     /// A chat channel (version 35).
     Channel { channel: ChannelInfo },
     /// The Email plugin (version 36).
@@ -2059,7 +2090,7 @@ impl PartBody {
             PartBody::Subagent { title, .. } => title,
             PartBody::ToSubagent { text, .. } | PartBody::Brief { text, .. } => text,
             PartBody::CattainMade { name, .. } => name,
-            PartBody::Permission { .. } | PartBody::RulesChanged { .. } | PartBody::KittenMerge { .. } | PartBody::Landed { .. } => "",
+            PartBody::Permission { .. } | PartBody::RulesChanged { .. } | PartBody::KittenMerge { .. } | PartBody::Landed { .. } | PartBody::Checks { .. } => "",
         }
     }
 }
