@@ -1114,6 +1114,7 @@ fn answer(text: &str, conn: u64, said_hello: &mut bool, shared: &Arc<Shared>) ->
             Reply::Ok
         }
         Request::ListRuntimes => {
+            crate::account::recheck(shared);
             // The newest task's chosen folder: its own Claude Code settings count in the line Settings shows.
             let folder = lock(&shared.core).store.all_tasks().ok().and_then(|t| t.into_iter().find_map(|t| t.folder));
             let runtimes = shared.runs.infos(Duration::from_secs(10), folder.as_deref().map(std::path::Path::new));

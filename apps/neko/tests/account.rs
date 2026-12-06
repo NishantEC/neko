@@ -53,6 +53,25 @@ fn the_band_is_above_the_composer_of_every_thread_and_of_new_thread() {
 }
 
 #[test]
+fn the_not_installed_card_says_it_once_and_has_room_at_every_width() {
+    for width in [760.0, 1280.0] {
+        let rt = runtime((width, 800.0), false, scene("new-thread-not-installed"));
+        let find = |k: &str| rt.elements().into_iter().find(|e| e.key.as_deref() == Some(k)).unwrap_or_else(|| panic!("{k} at {width}"));
+        // One title, one sentence that does not repeat the command, the command once, a Check again button.
+        assert_eq!(text_of(&rt, "account-band-text"), "Claude Code is not installed on this Mac.");
+        assert!(!text_of(&rt, "account-band-next").contains("curl"), "the sentence leaves the command to its own line");
+        assert!(has_key(&rt, "account-band-check") && has_key(&rt, "account-band-copy"));
+        assert!(!has_key(&rt, "notice"), "the refusal is not told a second time under the card at {width}");
+        let card = find("account-band").rect;
+        let title = find("account-band-text").rect;
+        // The title is not squeezed into a narrow column beside the command: it has most of the card's width.
+        assert!(title[2] > card[2] * 0.5, "title width {} of card {} at {width}", title[2], card[2]);
+        assert!(title[1] + title[3] <= find("account-band-command").rect[1], "stacked, not side by side");
+        assert!(find("account-band-command").rect[0] >= card[0] && find("account-band-check").rect[1] + find("account-band-check").rect[3] <= card[1] + card[3], "inside the card at {width}");
+    }
+}
+
+#[test]
 fn opening_terminal_is_an_effect_the_window_runs() {
     let mut rt = runtime((1200.0, 800.0), false, scene("task-account-band"));
     click(&mut rt, "account-band-terminal");

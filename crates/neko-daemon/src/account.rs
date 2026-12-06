@@ -66,3 +66,12 @@ pub fn hold(shared: &Shared) -> Option<Reply> {
     let (_, text, next, _) = fresh?;
     Some(Reply::error(ErrorCode::Account, format!("{text} {next} Nothing was sent; your words are kept.")))
 }
+
+/// "Check again" on the band: while the account is in trouble, detection is read afresh (not from a minute ago) and every screen is
+/// told, so a fix made just now shows at once. Nothing when it is fine.
+pub fn recheck(shared: &Shared) {
+    if trouble(shared, FRESH).is_some() {
+        let _ = trouble(shared, Duration::ZERO);
+        shared.needs_changed();
+    }
+}

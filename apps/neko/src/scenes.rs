@@ -278,6 +278,7 @@ pub const SCENES: &[Scene] = &[
     ("briefing-digest-asks", |s| { briefing::briefing_digest_asks(s); finish(s) }),
     ("task-account-band", |s| { status::task_account_band(s); finish(s) }),
     ("new-thread-account-band", |s| { status::new_thread_account_band(s); finish(s) }),
+    ("new-thread-not-installed", |s| { status::new_thread_not_installed(s); finish(s) }),
     ("briefing-many", |s| { briefing::briefing_many(s); finish(s) }),
     ("briefing-morning-off", |s| { briefing::briefing_morning_off(s); finish(s) }),
     ("briefing-cattains", |s| { briefing::briefing_cattains(s); finish(s) }),

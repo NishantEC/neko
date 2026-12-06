@@ -85,7 +85,7 @@ A row under New thread in the sidebar, with the count. ‚åò1 is New thread and ‚å
 - Anthropic is busy right now (`FailureKind::Busy`, protocol 42): Try again, the same follow-up as Retry; the thread's own card also offers the other model (`transcript.md`, "When the provider is busy").
 - Stopped unexpectedly: what happened and Retry (a follow-up, "Try again."). Kittens ready to start: Start sends `start_draft` for each of the
   thread's draft kittens. The account (Claude Code not installed, signed out, at its limit): one card for Neko in a group headed "Neko",
-  with the line to copy, Open Terminal, and "Resets at 15:00" when it is known; no thread to open. A plugin's card says Allow and Deny.
+  with the line to copy, Check again (the daemon reads detection afresh on a Settings read while the account is in trouble), Open Terminal, and "Resets at 15:00" when it is known; no thread to open. A plugin's card says Allow and Deny.
 - A failure: what happened, what to do next, and the sign-in or install line with Copy.
 - The question and plan cards are drawn the same way in the card above the composer (`ask_card.rs`, `pager.rs`), with the same keys, so what is
   picked or typed in one is there in the other. Their answers are numbered rows here too (the digits act only in the card).

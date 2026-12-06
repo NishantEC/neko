@@ -36,3 +36,24 @@ pub fn task_account_band(s: &mut App) {
 pub fn new_thread_account_band(s: &mut App) {
     s.needs = vec![account_item(s)];
 }
+
+/// The item Needs you has while Claude Code is not installed, as the daemon words it.
+pub fn not_installed_item(s: &App) -> NeedsItem {
+    let mut i = account_item(s);
+    i.id = "account:not_installed".into();
+    i.need = Need::Account {
+        failure: FailureKind::NotInstalled,
+        text: "Claude Code is not installed on this Mac.".into(),
+        next: Some("Install it with `curl -fsSL https://claude.ai/install.sh | bash`, sign in, then send again.".into()),
+        command: Some("curl -fsSL https://claude.ai/install.sh | bash".into()),
+        resets: None,
+    };
+    i
+}
+
+/// New thread, Claude Code not installed, a send just refused: the band says it once and the words stay in the box.
+pub fn new_thread_not_installed(s: &mut App) {
+    s.needs = vec![not_installed_item(s)];
+    s.draft = rune::TextEdit::new("Say hello");
+    s.notice = Some("Claude Code is not installed on this Mac. Install it with `curl -fsSL https://claude.ai/install.sh | bash`, sign in, then send again. Nothing was sent; your words are kept.".into());
+}

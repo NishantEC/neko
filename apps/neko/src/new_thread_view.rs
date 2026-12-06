@@ -204,7 +204,8 @@ pub fn new_thread(s: &App, t: &Theme, layer: &mut Vec<El>) -> El {
     if let Some(line) = crate::view::slow_line(s, t) {
         page = page.child(line);
     }
-    if let Some(n) = &s.notice {
+    // The account band says what the daemon's refusal says (and keeps the words in the box), so the notice would be a second telling.
+    if let Some(n) = s.notice.as_ref().filter(|_| crate::account_band::account(s).is_none()) {
         page = page.child(text(n.clone()).key("notice").role("status").font(t.ty.sm).color(t.ink_muted()).wrap().min_w(0.0));
     }
     if let Some(line) = briefing_line(s, t) {
