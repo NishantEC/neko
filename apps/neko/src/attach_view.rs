@@ -12,6 +12,9 @@ use crate::ui::base::{Shape, Theme, glyph, paint, paint_state, states};
 use crate::ui::icons;
 use crate::ui::prompt_input::Kind;
 
+/// The menu's width: room for a name and two lines of description.
+pub const MENU_W: f32 = 460.0;
+
 /// The box's own key: menus and previews are placed against it.
 const BOX: &str = "reply";
 const THUMB_CHIP: f32 = 22.0;
@@ -119,7 +122,7 @@ pub fn menu(s: &App, t: &Theme, layer: &mut Vec<El>) {
         }
         rows = rows.child(option(s, t, key, (i, open.items.len()), item, i == highlight, radius, inset));
     }
-    let panel = paint(col().key(key).w(380.0).padding(inset).radius(t.radius.lg).round_as(t), &t.mat.floating.base).child(rows);
+    let panel = paint(col().key(key).w(MENU_W).padding(inset).radius(t.radius.lg).round_as(t), &t.mat.floating.base).child(rows);
     let from = Vec2 { x: 0.0, y: 1.0 };
     let placed = panel.anchored_fit((if s.open_task().is_some() { BOX } else { "composer" }).to_owned(), Side::Top, Align::Start, t.space.at(1.5));
     layer.push(if t.reduced_motion { placed } else { placed.transition(Transition::scale_anchor(0.97, from).springs(SpringPair::new(Spring::new(0.14, 0.0), Spring::new(0.09, 0.0)))) });
@@ -137,10 +140,13 @@ fn option(_s: &App, t: &Theme, key: &str, (i, n): (usize, usize), item: &Item, o
     };
     let mut r = row().key(format!("{key}-{i}")).role("option").label(name).position_in_set(i + 1, n).focusable(true).tab_index(-1).preserve_focus_on_press(true).focus_selected(on).min_h(t.metrics.row).px(t.metrics.pad_md - inset).gap(t.metrics.gap).center_y().radius(radius).round_as(t);
     r = if on { r.fill(t.c.selected) } else { r.hover(t.c.hover) };
-    r = r.child(glyph(section_icon(item.kind), t.control.icon, t.ink_muted())).child(text(said).font(t.ty.base).color(t.ink()).truncate().shrink().min_w(0.0).a11y_hidden());
+    // The name is never cut: it wraps if it must. The description sits under it, wrapped, two lines at most (a long one ends in an
+    // ellipsis only after the second line, never in the middle of the first).
+    let mut words = col().grow(1.0).min_w(0.0).py(t.space.at(0.5)).child(text(said).key(format!("{key}-{i}-name")).font(t.ty.base).color(t.ink()).wrap().min_w(0.0).a11y_hidden());
     if let Some(d) = &item.detail {
-        r = r.child(row().grow(1.0).min_w(0.0)).child(text(d.clone()).font(t.ty.sm).color(t.ink_faint()).truncate().max_w(190.0).shrink().min_w(0.0).a11y_hidden());
+        words = words.child(text(d.clone()).key(format!("{key}-{i}-detail")).font(t.ty.sm).color(t.ink_faint()).wrap().max_lines(2).min_w(0.0).a11y_hidden());
     }
+    r = r.child(glyph(section_icon(item.kind), t.control.icon, t.ink_muted())).child(words);
     r.on_press(move |s: &mut App| s.attach_pick_row(i))
 }
 

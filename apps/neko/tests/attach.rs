@@ -156,6 +156,23 @@ fn the_slash_menu_lists_neko_commands_and_skills_and_picking_types_the_command()
 }
 
 #[test]
+fn menu_rows_keep_their_whole_name_and_wrap_a_long_description_to_two_lines() {
+    for width in [760.0, 1200.0] {
+        let rt = runtime((width, 800.0), false, scene("slash-menu"));
+        let open = rt.state.attach_open().expect("open");
+        let at = open.items.iter().position(|i| i.label == "compare-versions").expect("the long skill");
+        let find = |k: String| rt.elements().into_iter().find(|e| e.key.as_deref() == Some(k.as_str())).unwrap_or_else(|| panic!("{k}"));
+        let name = find(format!("reply-commands-{at}-name"));
+        let detail = find(format!("reply-commands-{at}-detail"));
+        // Not cut to one line: the description is two lines tall (about 2 x 18) and the name is one line, whole.
+        assert!(detail.rect[3] > 30.0 && detail.rect[3] < 40.0, "two lines at {width}: height {}", detail.rect[3]);
+        assert!(name.rect[3] < 26.0, "the name stays on one line at {width}: {}", name.rect[3]);
+        assert!(name.text.as_deref() == Some("/compare-versions"), "the name is whole: {:?}", name.text);
+        assert!(detail.rect[2] > 250.0, "the description has room: {}", detail.rect[2]);
+    }
+}
+
+#[test]
 fn an_unknown_slash_word_has_no_menu_so_return_sends_it_as_typed() {
     let mut rt = runtime((1200.0, 800.0), false, scene("slash-menu"));
     rt.update(|s, _| {

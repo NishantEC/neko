@@ -161,7 +161,7 @@ fn mentions(project: bool) -> Mentions {
         project,
         files: if project { vec!["src/composer.rs".into(), "docs/knowledge/composer.md".into(), "tests/composer_layout.rs".into(), "src/compose_menu.rs".into()] } else { Vec::new() },
         file_count: if project { 1_240 } else { 0 },
-        skills: vec![d("compare-versions", "Compare two versions of a file and list what changed", "project"), d("deploy", "Deploy the app to staging", "project")],
+        skills: vec![d("compare-versions", "Compare two versions of a file and list what changed: renames, moved blocks and whitespace-only edits, then say how risky each is", "project"), d("deploy", "Deploy the app to staging", "project")],
         commands: vec![d("review", "Review the diff like a careful colleague", "project"), d("ship", "Ship the branch", "project"), d("standup", "Write my standup from yesterday's work", "yours")],
     }
 }
