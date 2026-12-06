@@ -81,7 +81,7 @@ fn a_folder_sent_to_at_once_a_repositorys_chips_in_the_folder_and_command_return
     git(&repo, &["-c", "user.name=Asha", "-c", "user.email=asha@example.com", "commit", "-q", "-m", "first"]);
     git(&repo, &["branch", "release-2"]);
 
-    let mut rt = runtime((1200.0, 800.0), false, |_| {});
+    let mut rt = runtime((1200.0, 800.0), false, |s| s.pane.choice = Some(false));
     let conn = neko_app::link::Conn::start(data.clone(), Some(bin), || {});
     rt.update(move |s, _| {
         s.daemon = Daemon::Starting;
