@@ -50,6 +50,11 @@ fn answer(t: &Theme, key: &str, words: &str, streaming: bool, last: bool, muted:
     body
 }
 
+/// Words of an earlier turn as Markdown, dimmed (a fork's "Carried from" card): the same renderer as an answer, without a copy button.
+pub fn carried_prose(t: &Theme, key: &str, words: &str) -> El {
+    Response::new(format!("{key}-answer"), words).selectable(true).muted(true).column(MEASURE).build(t)
+}
+
 /// `s` with its middle cut to fit `max` characters.
 pub fn cut_middle(s: &str, max: usize) -> String {
     let chars: Vec<char> = s.chars().collect();

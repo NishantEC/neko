@@ -163,6 +163,11 @@ fn a_fork_shows_what_it_carries_and_no_made_up_person_bubble() {
     let rt = runtime((1200.0, 800.0), false, scene("fork-from-open"));
     assert!(!has_key(&rt, "task-message"), "the title is not a message");
     assert!(rt.elements().iter().any(|e| e.text.as_deref().is_some_and(|t| t.contains("I renamed the button"))), "the source's answer is drawn, open");
+    // The carried turns are Markdown like any answer: no `**`, backticks or "- " bullets drawn as they were typed.
+    let raw: Vec<String> = rt.elements().iter().filter_map(|e| e.text.clone()).filter(|t| t.contains("**") || t.contains('`') || t.starts_with("- ")).collect();
+    assert!(raw.is_empty(), "raw Markdown in the carried card: {raw:?}");
     let rt = runtime((1200.0, 800.0), false, scene("fork-from-summary-open"));
-    assert!(rt.elements().iter().any(|e| e.key.as_deref() == Some("carried-summary")), "a summary fork shows the summary it sent");
+    assert!(rt.elements().iter().any(|e| e.key.as_deref().is_some_and(|k| k.starts_with("carried-summary"))), "a summary fork shows the summary it sent");
+    let raw: Vec<String> = rt.elements().iter().filter_map(|e| e.text.clone()).filter(|t| t.starts_with("- ") || t.contains("\n- ")).collect();
+    assert!(raw.is_empty(), "raw Markdown bullets in the summary: {raw:?}");
 }

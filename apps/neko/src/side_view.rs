@@ -228,7 +228,7 @@ pub fn carried(s: &App, t: &Theme, thread: &neko_protocol::TaskId, title: &str, 
         label = format!("Summary from {name}");
         meta = Some("sent as the first message".to_owned());
         if let Some(w) = sent {
-            body.push(text(w.to_owned()).key(format!("{key}-summary")).font(t.ty.sm).color(t.ink_muted()).wrap().min_w(0.0).selectable(true));
+            body.push(crate::task_view::carried_prose(t, &format!("{key}-summary"), w));
         }
     } else {
         let book = s.books.get(thread)?;
@@ -246,7 +246,7 @@ pub fn carried(s: &App, t: &Theme, thread: &neko_protocol::TaskId, title: &str, 
                     turns += 1;
                     body.push(text(format!("You: {w}")).font(t.ty.sm).color(t.ink_muted()).wrap().min_w(0.0).selectable(true));
                 }
-                PartBody::Agent { text: w, done: true } if !w.trim().is_empty() => body.push(text(w.clone()).font(t.ty.sm).color(t.ink_faint()).wrap().min_w(0.0).selectable(true)),
+                PartBody::Agent { text: w, done: true } if !w.trim().is_empty() => body.push(crate::task_view::carried_prose(t, &format!("{key}-{}", p.id.0), w)),
                 _ => {}
             }
         }
