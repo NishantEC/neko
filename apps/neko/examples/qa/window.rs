@@ -469,7 +469,12 @@ pub fn run(r: &mut Run) -> Result<(), String> {
     };
 
     // Follow the script: act on each mark as it passes.
-    let deadline = Instant::now() + Duration::from_secs_f64(end_t + 60.0);
+    // The script runs on the app's own clock, but its marks are acted on one at a time here (a press, a capture and a read of the
+    // window's tree each take seconds), so this side falls behind and the `end` mark waits in the queue. A fixed deadline from the
+    // start then gave up with `end` already in the log ("the script did not reach its end"). The deadline is now the script's
+    // length plus a minute of quiet: it moves on whenever a line is read, so only a script that goes silent runs out.
+    let started_following = Instant::now();
+    let mut deadline = started_following + Duration::from_secs_f64(end_t + 60.0);
     let mut first_frame = None;
     let mut script_errors = Vec::new();
     let mut finished = false;
@@ -483,6 +488,7 @@ pub fn run(r: &mut Run) -> Result<(), String> {
         };
         use std::io::Write;
         let _ = writeln!(log, "{line}");
+        deadline = deadline.max(Instant::now() + Duration::from_secs(60));
         if let Some(ms) = line.strip_prefix("rune: first frame took ").and_then(|s| s.split(' ').next()) {
             first_frame = Some(ms.to_owned());
         }
@@ -492,6 +498,10 @@ pub fn run(r: &mut Run) -> Result<(), String> {
         let Some(name) = line.strip_prefix("rune-mark ").and_then(|s| s.split(' ').next()) else { continue };
         if name == "end" {
             finished = true;
+            let late = started_following.elapsed().as_secs_f64() - end_t;
+            if late > 10.0 {
+                r.notes_info.push(format!("The script's end mark was read {late:.0} s after the script's own end: acting on the marks (presses, captures, reading the tree) ran behind the script's clock."));
+            }
             continue;
         }
         let (kind, i) = name.split_once(':').unwrap_or((name, "0"));

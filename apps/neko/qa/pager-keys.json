@@ -166,6 +166,11 @@
       "window": false
     },
     {
+      "do": "sleep",
+      "secs": 1.5,
+      "why": "not a transition: the third ask (the request) is still arriving from the daemon and the pager reorders when it does"
+    },
+    {
       "do": "snap",
       "name": "the-request",
       "expect": "The request to run cargo test, with Allow once and its keys"
