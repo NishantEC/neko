@@ -21,15 +21,18 @@ pub fn spoken(keys: &str) -> String {
     keys.chars().filter(|c| !c.is_whitespace()).map(|c| key_glyph(c).map_or_else(|| c.to_string(), |(_, n)| n.to_owned())).collect::<Vec<_>>().join(" ")
 }
 
-/// A chord as small raised caps, one glyph each, in rune-ui's Kbd look (its caps draw ⌘ and ↩ but not ⌫, and set any other key in
-/// the keycap face; a chord here is glyphs only). Out of the accessibility tree: the control says the chord as its description.
+/// A chord as small raised caps, one key each, in rune-ui's Kbd look (a glyph for ⌘ ⌥ ⇧ ⌃ ↩ ⌫, the letter for any other key). Out of the accessibility tree: the control says the chord as its description.
 pub fn keycaps(t: &Theme, key: &str, keys: &str) -> El {
     let mut r = row().key(key.to_owned()).gap(t.space.at(0.75)).center_y().a11y_hidden();
     for c in keys.chars().filter(|c| !c.is_whitespace()) {
-        let Some((icon, _)) = key_glyph(c) else { continue };
         let cap = row().h(18.0).min_w(18.0).px(t.space.at(1.0)).center().radius(t.radius.sm).round_as(t);
         let recipe = t.mat.raised.base.clone().shadow_none().shadow(rune::Shadow { y: 1.0, color: t.c.line, ..rune::Shadow::default() });
-        r = r.child(paint(cap, &recipe).child(glyph(icon, t.control.icon_sm, t.ink_muted())));
+        // A modifier or ↩ or ⌫ is a glyph; any other key (J in ⌘J) is its letter in the same cap.
+        let face = match key_glyph(c) {
+            Some((icon, _)) => glyph(icon, t.control.icon_sm, t.ink_muted()),
+            None => text(c.to_uppercase().to_string()).font(t.ty.xs).color(t.ink_muted()).a11y_hidden(),
+        };
+        r = r.child(paint(cap, &recipe).child(face));
     }
     r
 }

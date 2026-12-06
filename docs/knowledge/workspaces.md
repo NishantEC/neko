@@ -129,3 +129,8 @@ By keyboard (⌥⌘↑ / ⌥⌘↓ on a header) and the menu's Move up / Move do
 ## Not here yet, on purpose
 
 Per-workspace rules and instructions, per-workspace permissions, connections, a dashboard on New thread, dragging to reorder.
+
+## Landing and pull requests
+
+While the thread has an open or draft pull request (`pull-requests.md`), Land is not offered and the daemon refuses it: the pull request is
+merged on GitHub. A merged one leaves nothing to land; one closed without merging brings Land back.

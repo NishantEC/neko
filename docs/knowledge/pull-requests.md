@@ -72,6 +72,17 @@ forced; a rejection is shown with git's words. Pushing then makes the next look 
 automatically"** is a Project setting, **off**, because pushing is outward (`permissions.md`); with it on, Neko pushes after a run that
 ended with commits, never while the thread works.
 
+## Land while a pull request is open
+
+A thread with an open (or draft) pull request is merged **on GitHub**, so the Overview's Land row (Merge into main, Squash) and the Changes
+footer's are replaced by one line, "This thread has a pull request: merge it on GitHub", with Open on GitHub. The daemon refuses a landing
+too ("This thread has a pull request (acme/web#12): merge it on GitHub. Nothing was changed."), so no other door lands the branch behind
+the pull request's back. Once it is **merged** the line says "Merged acme/web#12" and there is nothing to land; if it was **closed without
+merging**, Land comes back (and so does Open pull request…). Tested (`landing_is_refused_while_the_pull_request_is_open…`).
+
+One commit, one line: a wake's centred note is stored a moment after its run began, between the run's parts. The transcript draws such a note
+before its run and keeps the run one block, so the commit line ("Committed 860ceac · Fix multiply") shows once (`task_view::blocks`, tested).
+
 ## Neko never merges
 
 The only verbs Neko runs are in `pr::GH_VERBS` (`auth token`, `pr create`, `pr view`, `pr checks`, `run view`) and `gh api` reads; a test

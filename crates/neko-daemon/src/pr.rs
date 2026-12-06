@@ -146,6 +146,11 @@ fn plainly(p: &Printed) -> String {
 
 // ---- The plan ---------------------------------------------------------------------------------------------------------------------
 
+/// The name of the thread's pull request while it is open or a draft: landing the branch locally would go behind its back.
+pub fn open_pr_name(shared: &Shared, task: &TaskId) -> Option<String> {
+    lock(&shared.core).store.pr_watches().ok()?.into_iter().find(|w| &w.task == task && !w.pr.state.over()).map(|w| w.pr.name())
+}
+
 fn is_over(shared: &Shared, task: &TaskId) -> bool {
     lock(&shared.core).store.pr_watches().unwrap_or_default().into_iter().filter(|w| &w.task == task).all(|w| w.pr.state.over())
 }

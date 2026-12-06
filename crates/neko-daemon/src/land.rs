@@ -433,6 +433,9 @@ pub fn land(shared: &Arc<Shared>, task: &TaskId, how: LandHow, confirmed: bool) 
 }
 
 fn land_inner(shared: &Shared, task: &TaskId, how: LandHow, confirmed: bool) -> Reply {
+    if let Some(name) = crate::pr::open_pr_name(shared, task) {
+        return refused(format!("This thread has a pull request ({name}): merge it on GitHub. Nothing was changed."));
+    }
     let Some(p) = plan(shared, task) else { return refused("There is nothing to land: this thread has no commits its base lacks.") };
     if !confirmed {
         return refused(format!("{} Neko lands it only after you say yes.", land::land_question(how, &p.own.branch, &p.base)));

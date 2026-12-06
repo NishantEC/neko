@@ -341,18 +341,19 @@ pub fn overview_section(s: &App, t: &Theme, root: &TaskId) -> El {
     let mut sect = col().key("pane-terminal").role("group").label("Terminal and dev server").w_full().gap(t.space.at(2.0));
     sect = sect.child(text("Terminal").role("heading").level(3).font(weight(t.ty.base, t.ty.semibold)).color(t.ink()));
     let mut buttons = row().w_full().gap(t.space.at(2.0)).flex_wrap();
-    buttons = buttons.child(
-        crate::controls::Control::<App>::new("pane-terminal-open", if shells == 0 { "Open terminal" } else { "Terminal" }.to_owned())
-            .name("Open a terminal in this thread's folder")
-            .variant(ButtonVariant::Secondary)
-            .size(Size::Sm)
-            .icon(&icons::TERMINAL)
-            .keys("\u{2318}J")
-            .on_press(move |s: &mut App| {
-                s.select_or_open_terminal(&r1);
-            })
-            .build(t),
-    );
+    // The key comes from the one table (`keymap.rs`), whatever the person changed it to.
+    let mut open = crate::controls::Control::<App>::new("pane-terminal-open", if shells == 0 { "Open terminal" } else { "Terminal" }.to_owned())
+        .name("Open a terminal in this thread's folder")
+        .variant(ButtonVariant::Secondary)
+        .size(Size::Sm)
+        .icon(&icons::TERMINAL)
+        .on_press(move |s: &mut App| {
+            s.select_or_open_terminal(&r1);
+        });
+    if let Some(keys) = s.keymap.label("neko-terminal") {
+        open = open.keys(keys);
+    }
+    buttons = buttons.child(open.build(t));
     if let Some(i) = terminals.iter().find(|i| is_dev(i)) {
         let id = i.id.clone();
         buttons = buttons.child(button(t, "pane-dev-output", "Dev server output", "Show the dev server's output".to_owned(), &icons::TERMINAL, ButtonVariant::Ghost, move |s: &mut App| s.select_terminal(&r2, id.clone())));
@@ -362,12 +363,29 @@ pub fn overview_section(s: &App, t: &Theme, root: &TaskId) -> El {
         Some(d) if running => format!("Dev server running{}", d.command.as_ref().map(|c| format!(": {c}")).unwrap_or_default()),
         Some(d) => match &d.command {
             Some(c) => format!("Dev server: {c}"),
-            None => "No dev server found. Set one on the Project page.".to_owned(),
+            None => String::new(),
         },
         None => String::new(),
     };
     if !line.is_empty() {
-        sect = sect.child(text(line).key("pane-dev-line").font(mono(t, t.ty.sm)).color(t.ink_muted()).truncate().min_w(0.0));
+        sect = sect.child(text(line).key("pane-dev-line").font(t.ty.sm).color(t.ink_muted()).wrap().min_w(0.0));
+    } else if dev.is_some_and(|d| d.command.is_none()) {
+        // Nothing found: say where to set one, and "Project page" opens it.
+        let ws = s.tasks.iter().find(|x| &x.id == root).map(|x| x.workspace.clone()).unwrap_or_default();
+        let words = "No dev server found. Set one on the Project page.";
+        sect = sect.child(
+            row()
+                .key("pane-dev-line")
+                .role("group")
+                .label(words)
+                .w_full()
+                .gap(0.0)
+                .center_y()
+                .flex_wrap()
+                .child(text("No dev server found. Set one on the ").font(t.ty.sm).color(t.ink_muted()).a11y_hidden())
+                .child(crate::controls::Control::<App>::new("pane-dev-project", "Project page".to_owned()).name("Open this project's page").variant(ButtonVariant::Link).size(Size::Sm).on_press(move |s: &mut App| s.open_project(&ws)).build(t))
+                .child(text(".").font(t.ty.sm).color(t.ink_muted()).a11y_hidden()),
+        );
     }
     if !running && dev.is_some_and(|d| d.command.is_some()) {
         sect = sect.child(row().w_full().child(button(t, "pane-dev-start", "Start dev server", "Start the dev server".to_owned(), &icons::RETRY, ButtonVariant::Secondary, move |s: &mut App| s.start_dev(&r3, false))));

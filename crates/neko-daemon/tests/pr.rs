@@ -322,6 +322,18 @@ fn looking_backs_off_while_nothing_changes_and_stops_when_it_is_merged() {
 }
 
 #[test]
+fn landing_is_refused_while_the_pull_request_is_open_and_comes_back_if_it_was_closed_unmerged() {
+    let (mut f, t) = opened("pr-land");
+    let Reply::Error { code: ErrorCode::Refused, message } = f.c.request(Request::Land { task: t.id.clone(), how: LandHow::Squash, confirmed: true }).unwrap() else { panic!("refused") };
+    assert!(message.contains("merge it on GitHub") && message.contains("acme/web#12"), "{message}");
+    assert_eq!(git(&f.repo, &["rev-list", "--count", "main"]), "1", "main did not move");
+    f.script(|pr| pr["state"] = json!("CLOSED"));
+    f.clock(0, 61_000);
+    until("the card to say closed", || f.card(&t.id).is_some_and(|c| c.state == PrState::Closed));
+    assert_eq!(f.c.request(Request::Land { task: t.id.clone(), how: LandHow::Squash, confirmed: true }).unwrap(), Reply::Ok, "closed without merging: Land is back");
+}
+
+#[test]
 fn stop_watching_stops_the_looks_and_watching_again_looks_at_once() {
     let (mut f, t) = opened("pr-stop");
     let card = f.card(&t.id).unwrap();

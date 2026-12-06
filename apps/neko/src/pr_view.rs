@@ -29,6 +29,23 @@ fn open_on_github(t: &Theme, key: String, url: String) -> El {
     })
 }
 
+/// What stands where Merge into main and Squash would be while a pull request is open.
+pub fn land_line(t: &Theme, prefix: &str, pr: &PullRequest) -> El {
+    let key = format!("{prefix}-land-pr");
+    let words = "This thread has a pull request: merge it on GitHub";
+    row()
+        .key(key.clone())
+        .role("group")
+        .label(words)
+        .w_full()
+        .min_h(t.control.md)
+        .gap(t.space.at(2.0))
+        .center_y()
+        .flex_wrap()
+        .child(text(words).font(t.ty.sm).color(t.ink_muted()).wrap().min_w(0.0).shrink().a11y_hidden())
+        .child(open_on_github(t, format!("{key}-open"), pr.url.clone()))
+}
+
 /// "Watching acme/web#12" with Stop watching, or "Not watching" with Watch again.
 fn watching_line(t: &Theme, key: &str, task: &TaskId, pr: &PullRequest) -> Option<El> {
     if pr.state.over() {

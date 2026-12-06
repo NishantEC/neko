@@ -114,6 +114,14 @@ fn review_only(s: &App, t: &Theme, p: &Part, key: &str, kittens: &[MergeKitten])
 /// conflicts if there are any, why it cannot land now, and Merge into main / Squash (each asks first). `prefix` names its keys.
 pub fn land_row(s: &App, t: &Theme, root: &TaskId, prefix: &str) -> Option<El> {
     let land: &Land = s.pane.overview.get(root)?.land.as_ref()?;
+    // A thread with a pull request is merged on GitHub: Land would go behind its back (`pull-requests.md`). Closed without merging, Land is back.
+    if let Some(pr) = s.newest_pr(root) {
+        match pr.state {
+            neko_protocol::pr::PrState::Open | neko_protocol::pr::PrState::Draft => return Some(crate::pr_view::land_line(t, prefix, pr)),
+            neko_protocol::pr::PrState::Merged => return None,
+            neko_protocol::pr::PrState::Closed => {}
+        }
+    }
     let busy = s.busy_words(root);
     let blocked = !land.conflicts.is_empty() || land.why.is_some() || busy.is_some();
     let words = land.words();

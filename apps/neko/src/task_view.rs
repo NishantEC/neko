@@ -362,7 +362,15 @@ fn blocks<'a>(book: &'a Book) -> Vec<Block<'a>> {
         }
         // The rules line and the note that a report woke the thread stand before their run, outside its fold.
         if let PartBody::RulesChanged { .. } | PartBody::Wake { .. } | PartBody::CrewWake { .. } | PartBody::EventWake { .. } | PartBody::Checks { .. } = p.body {
-            out.push(Block::Loose(p));
+            // A note stored after its run had already said something (the agent reads the wake a moment after it starts) still stands
+            // before that run: the run stays one block, so its change line and its commit are drawn once.
+            match out.last() {
+                Some(Block::Run(..)) if same_run => {
+                    let at = out.len() - 1;
+                    out.insert(at, Block::Loose(p));
+                }
+                _ => out.push(Block::Loose(p)),
+            }
             continue;
         }
         let Some(run) = p.run.as_ref().and_then(|id| by_id.get(id).copied()) else {
@@ -1066,6 +1074,39 @@ pub fn command_line(t: &Theme, key: &str, words: &str) -> El {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_wake_note_stored_inside_its_run_stands_before_it_and_the_run_is_one_block() {
+        let part = |seq: u64, run: Option<&str>, body: PartBody| Part { id: neko_protocol::PartId(format!("p{seq}")), task: neko_protocol::TaskId("t".into()), run: run.map(|r| RunId(r.into())), seq, at_ms: seq as i64, ended_ms: None, body };
+        let run = Run {
+            id: RunId("r2".into()),
+            task: neko_protocol::TaskId("t".into()),
+            runtime: "claude".into(),
+            model: None,
+            status: RunStatus::Done,
+            started_ms: 0,
+            ended_ms: Some(10),
+            session: None,
+            workdir: "/w".into(),
+            branch: None,
+            reason: None,
+            usage: None,
+            changes: None,
+            undo: None,
+            cat: None,
+            rules_hash: None,
+            ask: None,
+        };
+        let mut book = Book::default();
+        book.runs.push(run);
+        book.parts.push(part(1, Some("r2"), PartBody::Thinking { text: "Looking at the log.".into(), done: true }));
+        book.parts.push(part(2, Some("r2"), PartBody::EventWake { event: neko_protocol::EventKind::PullRequest, note: "CI failing on #12 at 3e9b07c".into(), detail: String::new(), at_ms: None, from: String::new() }));
+        book.parts.push(part(3, Some("r2"), PartBody::Agent { text: "Fixed.".into(), done: true }));
+        let b = blocks(&book);
+        let runs = b.iter().filter(|x| matches!(x, Block::Run(..))).count();
+        assert_eq!(runs, 1, "one run, one block: its commit line is drawn once");
+        assert!(matches!(b.first(), Some(Block::Loose(_))) && matches!(b.last(), Some(Block::Run(_, parts)) if parts.len() == 2));
+    }
 
     #[test]
     fn claude_codes_own_questions_and_plan_read_in_neko_words() {
