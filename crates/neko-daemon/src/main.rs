@@ -21,6 +21,7 @@ mod fsevents;
 mod gitlock;
 mod heat;
 mod hook;
+mod import;
 mod http;
 mod land;
 mod mcp_server;

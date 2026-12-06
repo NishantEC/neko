@@ -22,6 +22,7 @@ pub mod channel;
 pub mod checks;
 pub mod commit;
 pub mod email;
+pub mod import;
 pub mod land;
 pub mod outbox;
 pub mod paths;
@@ -43,6 +44,7 @@ pub use browser::{BrowserInfo, BrowserShot, BrowserState};
 pub use cats::{Cat, CattainFile};
 pub use channel::{ChannelInfo, ChannelState};
 pub use email::{EmailCheck, EmailInfo};
+pub use import::{ClaudeSession, ClaudeSessions, ImportPick, ImportResult, ImportedOne, SessionState};
 pub use commit::CommitPlan;
 pub use land::{Land, LandHow, LandUndoKind, LandedIn, LandedNow, LandedState, MergeAction, MergeKitten, MergeState};
 pub use plugins::{ProjectBrings, ProjectDigest, PluginProject, ProjectAsk, ProjectServerAsk, Access, AccessMode, Approval, Check, FieldKind, FieldValue, Manifest, Plugin, PluginAsk, PluginKind, PluginState, SettingField};
@@ -152,7 +154,10 @@ pub use waits::{EventKind, Wait, WaitKind};
 /// 48 (attachments, @ and /; 47 is the terminal's): `follow_up_attached` is `follow_up` with `attachments` (`AttachmentIn {name, path? | data?}`: the daemon copies
 /// each under the thread's `.neko/attachments/` and ends the words with a line for each, `neko_protocol::attach`), and `get_mentions`
 /// (reply `mentions`) lists a thread's files, skills and commands for the menus. Neko's own MCP server gained `read_thread`.
-pub const PROTOCOL_VERSION: u32 = 48;
+/// 49 (bringing in Claude Code sessions, docs/knowledge/import.md; 48 is the composer's, 50 the pull-request lane's): `list_claude_sessions` (reply `claude_sessions`:
+/// the sessions of one project's folder, or of the one folder the person picked) and `import_claude_sessions` (reply `claude_imported`): each
+/// session the person ticked becomes a thread. Nothing is read until one of them is asked.
+pub const PROTOCOL_VERSION: u32 = 49;
 
 /// The WebSocket path, versioned with the contract.
 pub const WS_PATH: &str = "/v1/ws";
@@ -1552,6 +1557,11 @@ pub enum Request {
     GetDevCommand { workspace: String },
     /// The person's own dev command for a project (the Project page), or none to read it from the project again (version 47). Answers `ok`.
     SetDevCommand { workspace: String, #[serde(default, skip_serializing_if = "Option::is_none")] command: Option<String> },
+    /// The sessions Claude Code kept for a project's folder (version 50), or for the one folder the person picked (`folder`). Read only
+    /// when asked, and only that folder. Answers `claude_sessions`.
+    ListClaudeSessions { workspace: String, #[serde(default, skip_serializing_if = "Option::is_none")] folder: Option<String> },
+    /// Bring the ticked sessions into a project as threads (version 50). A session already in Neko is not made twice. Answers `claude_imported`.
+    ImportClaudeSessions { workspace: String, sessions: Vec<import::ImportPick> },
     SetPluginEnabled { plugin: String, on: bool },
     /// Set (or, with no value, clear) one declared setting. A secret goes to the Keychain and is never sent back.
     SetPluginSetting {
@@ -2014,6 +2024,10 @@ pub enum Reply {
     Checks { checks: checks::ProjectChecks },
     /// A terminal that was opened (version 47).
     Terminal { terminal: TerminalInfo },
+    /// The sessions of a folder, listed (version 50).
+    ClaudeSessions { sessions: import::ClaudeSessions },
+    /// What an import made (version 50).
+    ClaudeImported { result: import::ImportResult },
     /// A thread's terminals (version 47).
     Terminals { task: TaskId, terminals: Vec<TerminalInfo> },
     /// What a terminal shows (version 47): no `screen` when it is still the one at `since`.

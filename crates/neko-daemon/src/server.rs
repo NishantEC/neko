@@ -1063,6 +1063,8 @@ fn answer(text: &str, conn: u64, said_hello: &mut bool, shared: &Arc<Shared>) ->
         Request::SettleTask { task, settled } => shelve(shared, &task, Shelf::Settle, settled),
         Request::ArchiveTask { task, archived } => shelve(shared, &task, Shelf::Archive, archived),
         Request::SnoozeTask { task, until } => snooze(shared, &task, until.as_ref()),
+        Request::ListClaudeSessions { workspace, folder } => crate::import::list(shared, &workspace, folder.as_deref()),
+        Request::ImportClaudeSessions { workspace, sessions } => crate::import::import(shared, &workspace, &sessions),
         Request::SetChoices { task, model, effort, access } => crate::choices::set(shared, &task, model, effort, access),
         Request::StopWaiting { task, wait } => crate::waits::stop_request(shared, &task, &wait),
         r @ (Request::GetChannel { .. } | Request::SetChannelOn { .. } | Request::SetChannelToken { .. } | Request::NewPairingCode { .. } | Request::UnpairChannel { .. } | Request::RemoveChannel { .. }) => crate::channels::handle(shared, r),

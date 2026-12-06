@@ -83,7 +83,7 @@ fn git(dir: &Path) -> Command {
 }
 
 /// Runs git and returns its trimmed output when it succeeds.
-fn git_out(dir: &Path, args: &[&str]) -> Option<String> {
+pub(crate) fn git_out(dir: &Path, args: &[&str]) -> Option<String> {
     let mut c = git(dir);
     c.args(args);
     let out = find::run_for(c, Duration::from_secs(60))?;
