@@ -1544,6 +1544,8 @@ pub enum Request {
     StopDevServer { task: TaskId },
     /// Stop it and start it again (version 48). Answers `dev_server`.
     RestartDevServer { task: TaskId },
+    /// What a project's dev server would run: the person's own command, and what its folder names (version 48). Answers `dev_command`.
+    GetDevCommand { workspace: String },
     /// The person's own dev command for a project (the Project page), or none to read it from the project again (version 48). Answers `ok`.
     SetDevCommand { workspace: String, #[serde(default, skip_serializing_if = "Option::is_none")] command: Option<String> },
     SetPluginEnabled { plugin: String, on: bool },
@@ -1978,6 +1980,8 @@ pub enum Reply {
     TerminalText { id: TerminalId, text: String },
     /// A thread's dev server (version 48).
     DevServer { dev: DevServer },
+    /// A project's dev command: the person's own, and what the folder names (version 48).
+    DevCommand { workspace: String, #[serde(default, skip_serializing_if = "Option::is_none")] custom: Option<String>, #[serde(default, skip_serializing_if = "Option::is_none")] found: Option<String>, #[serde(default, skip_serializing_if = "Option::is_none")] source: Option<DevSource> },
     /// A chat channel (version 35).
     Channel { channel: ChannelInfo },
     /// The Email plugin (version 36).

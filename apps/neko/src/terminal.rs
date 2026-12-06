@@ -38,6 +38,7 @@ enum Pending {
     Text(TaskId),
     /// Keys, a resize, a setting: nothing to do with the answer.
     Quiet,
+    DevCommand(String),
 }
 
 #[derive(Default)]
@@ -75,6 +76,18 @@ pub struct State {
     pub focused: bool,
     /// What is selected in the grid now.
     pub selection: Option<String>,
+    /// Each project's dev command as the daemon last said: the person's own, and what its folder names.
+    pub commands: HashMap<String, DevCommand>,
+    /// The field on the Project page, for each project being edited.
+    pub command_edit: HashMap<String, rune::TextEdit>,
+}
+
+/// A project's dev command as the Project page shows it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct DevCommand {
+    pub custom: Option<String>,
+    pub found: Option<String>,
+    pub source: Option<neko_protocol::DevSource>,
 }
 
 /// "Terminal 1" tabs are Shell, "Dev server" is the one Dev.
@@ -283,6 +296,26 @@ impl App {
         if let Some(id) = self.send(Request::GetDevServer { task: root.clone() }) {
             self.term.pending.insert(id, Pending::Dev(root.clone()));
         }
+    }
+
+    // ---- A project's dev command (the Project page) ----------------------------------------------------------------------------
+
+    pub fn ask_dev_command(&mut self, ws: &str) {
+        if let Some(id) = self.send(Request::GetDevCommand { workspace: ws.to_owned() }) {
+            self.term.pending.insert(id, Pending::DevCommand(ws.to_owned()));
+        }
+    }
+
+    /// Save on the Project page: the person's command for this project, or (empty) read the folder again.
+    pub fn save_dev_command(&mut self, ws: &str) {
+        let words = self.term.command_edit.get(ws).map(|e| e.text.trim().to_owned()).unwrap_or_default();
+        let command = (!words.is_empty()).then_some(words);
+        if let Some(id) = self.send(Request::SetDevCommand { workspace: ws.to_owned(), command }) {
+            self.term.pending.insert(id, Pending::Quiet);
+        }
+        // Whatever a thread of this project had read is read again.
+        self.term.dev.clear();
+        self.ask_dev_command(ws);
     }
 
     // ---- The dev server ----------------------------------------------------------------------------------------------------------
@@ -507,7 +540,7 @@ impl App {
             tx.wake_after(std::time::Duration::from_millis(60));
             return false;
         }
-        if t - self.term.screen_asked >= every || self.term.screens.get(&id).is_none() {
+        if t - self.term.screen_asked >= every || !self.term.screens.contains_key(&id) {
             let scroll = self.term.scroll.get(&id).copied().unwrap_or(0);
             let since = self.term.screens.get(&id).filter(|s| scroll == 0 && s.offset == 0).map(|s| s.rev);
             if let Some(rid) = self.send(Request::TerminalScreen { terminal: id.clone(), since, scroll }) {
@@ -579,6 +612,12 @@ impl App {
                     self.select_terminal(&root, tid.clone());
                 }
             }
+            (Pending::DevCommand(_), Reply::DevCommand { workspace, custom, found, source }) => {
+                if !self.term.command_edit.contains_key(workspace) || self.term.commands.get(workspace).is_none_or(|c| c.custom != *custom) {
+                    self.term.command_edit.insert(workspace.clone(), rune::TextEdit::new(custom.as_deref().unwrap_or("")));
+                }
+                self.term.commands.insert(workspace.clone(), DevCommand { custom: custom.clone(), found: found.clone(), source: *source });
+            }
             (Pending::Text(root), Reply::TerminalText { text, .. }) => {
                 if text.trim().is_empty() {
                     self.toasts.push(ToastSpec::new("Nothing to send").description("The terminal shows no output yet."));
@@ -618,7 +657,7 @@ impl App {
                 Pending::Open(root) | Pending::Text(root) | Pending::Close(root) | Pending::List(root) => {
                     self.term.notice.insert(root, message.clone());
                 }
-                Pending::Quiet => {}
+                Pending::Quiet | Pending::DevCommand(_) => {}
             },
             _ => {}
         }
@@ -636,6 +675,7 @@ impl App {
         self.term.sized.clear();
         self.term.list_asked.clear();
         self.term.scroll.clear();
+        self.term.commands.clear();
     }
 
     /// A thread is gone: what the window kept of its terminals goes.

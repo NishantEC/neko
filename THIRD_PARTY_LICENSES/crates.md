@@ -245,18 +245,15 @@ Written by `scripts/licenses.py`. Each crate's own licence files go into the bun
 | unicase | 2.10.0 | MIT OR Apache-2.0 |
 | unicode-ident | 1.0.27 | (MIT OR Apache-2.0) AND Unicode-3.0 |
 | unicode-segmentation | 1.13.3 | MIT OR Apache-2.0 |
-| unicode-width | 0.1.14 | MIT OR Apache-2.0 |
 | unicode-width | 0.2.3 | MIT OR Apache-2.0 |
 | usvg | 0.45.1 | Apache-2.0 OR MIT |
 | utf8_iter | 1.1.0 | Apache-2.0 OR MIT |
-| utf8parse | 0.2.2 | Apache-2.0 OR MIT |
 | utf_types | 1.0.0 | Apache-2.0 OR MIT |
 | uuid | 1.29.3 | Apache-2.0 OR MIT |
 | vcpkg | 0.2.15 | MIT/Apache-2.0 |
 | version_check | 0.9.5 | MIT/Apache-2.0 |
-| vt100 | 0.15.2 | MIT |
-| vte | 0.11.1 | Apache-2.0 OR MIT |
-| vte_generate_state_changes | 0.1.2 | Apache-2.0 OR MIT |
+| vt100 | 0.16.2 | MIT |
+| vte | 0.15.0 | Apache-2.0 OR MIT |
 | wasmparser | 0.245.1 | Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT |
 | weezl | 0.1.12 | MIT OR Apache-2.0 |
 | wgpu | 30.0.2 | MIT OR Apache-2.0 |

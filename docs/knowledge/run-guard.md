@@ -75,6 +75,13 @@ clock, as the rounds do), so a Mac that sleeps past the reset finds the pause ov
 sets its timer no further than five minutes ahead and sets it again on each pass, because a timer on the monotonic clock fires late by
 the length of a sleep.
 
+## Terminals and dev servers
+
+The person's own shells and the thread's dev server follow the same rule (`terminal.md`): the daemon owns each by pid, records what it starts,
+and ends it, and everything in its session, when the tab is closed, the thread removed, the window gone or the daemon stopped. They are not
+runs: no limit of hours or silence, no stall, and no power assertion (a dev server does not keep the Mac awake; "Sleep" above is for runs and
+rounds only).
+
 ## A restart
 
 A restart (an install, a crash, a quit) interrupts every run that works; the thread says so and keeps every word. With "After Neko

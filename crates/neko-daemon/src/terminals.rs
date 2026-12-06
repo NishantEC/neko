@@ -180,7 +180,7 @@ fn row_runs(screen: &vt100::Screen, row: u16, cols: u16) -> Vec<TermRun> {
         if cell.is_wide_continuation() {
             continue;
         }
-        let text = if cell.has_contents() { cell.contents() } else { " ".to_owned() };
+        let text = if cell.has_contents() { cell.contents().to_owned() } else { " ".to_owned() };
         let look = TermRun { text: String::new(), fg: color(cell.fgcolor()), bg: color(cell.bgcolor()), bold: cell.bold(), italic: cell.italic(), underline: cell.underline(), inverse: cell.inverse() };
         match runs.last_mut() {
             Some(last) if (last.fg, last.bg, last.bold, last.italic, last.underline, last.inverse) == (look.fg, look.bg, look.bold, look.italic, look.underline, look.inverse) => last.text.push_str(&text),
@@ -204,9 +204,9 @@ fn row_runs(screen: &vt100::Screen, row: u16, cols: u16) -> Vec<TermRun> {
 
 /// The screen as the window draws it, `scroll` lines up from the live one.
 fn snapshot(t: &Term, g: &mut Inner, scroll: u32) -> TerminalScreen {
-    g.parser.set_scrollback(usize::MAX);
+    g.parser.screen_mut().set_scrollback(usize::MAX);
     let history = g.parser.screen().scrollback();
-    g.parser.set_scrollback(scroll as usize);
+    g.parser.screen_mut().set_scrollback(scroll as usize);
     let offset = g.parser.screen().scrollback();
     let screen = g.parser.screen();
     let (rows, cols) = screen.size();
@@ -224,20 +224,20 @@ fn snapshot(t: &Term, g: &mut Inner, scroll: u32) -> TerminalScreen {
         full_screen: screen.alternate_screen(),
         bracketed_paste: screen.bracketed_paste(),
         app_cursor: screen.application_cursor(),
-        title: screen.title().to_owned(),
+        title: String::new(),
     };
-    g.parser.set_scrollback(0);
+    g.parser.screen_mut().set_scrollback(0);
     out
 }
 
 /// The last `n` lines the terminal shows or kept, as plain text.
 fn text_of(g: &mut Inner, n: usize) -> String {
-    g.parser.set_scrollback(usize::MAX);
+    g.parser.screen_mut().set_scrollback(usize::MAX);
     let history = g.parser.screen().scrollback();
     let (rows, cols) = g.parser.screen().size();
     let rows_us = rows as usize;
     let window = |g: &mut Inner, offset: usize| -> Vec<String> {
-        g.parser.set_scrollback(offset);
+        g.parser.screen_mut().set_scrollback(offset);
         g.parser.screen().rows(0, cols).collect()
     };
     // Newest first: the live screen, then each page above it, then the part of the top page that is left.
@@ -255,7 +255,7 @@ fn text_of(g: &mut Inner, n: usize) -> String {
         let w = window(g, history);
         pieces.push(w.into_iter().take(left).collect());
     }
-    g.parser.set_scrollback(0);
+    g.parser.screen_mut().set_scrollback(0);
     let all: Vec<String> = pieces.into_iter().rev().flatten().collect();
     neko_core::terminal::last_lines(&all.join("\n"), n)
 }
@@ -567,7 +567,7 @@ pub fn handle(shared: &Arc<Shared>, conn: u64, request: Request) -> Reply {
             let (cols, rows) = (cols.clamp(10, 400), rows.clamp(2, 200));
             let mut g = lock(&t.inner);
             if g.parser.screen().size() != (rows, cols) {
-                g.parser.set_size(rows, cols);
+                g.parser.screen_mut().set_size(rows, cols);
                 g.rev += 1;
                 let ws = winsize(cols, rows);
                 // SAFETY: the master side of a pty this terminal owns, and a winsize that lives through the call.
@@ -595,6 +595,13 @@ pub fn handle(shared: &Arc<Shared>, conn: u64, request: Request) -> Reply {
             dev_reply(shared, &task)
         }
         Request::RestartDevServer { task } => start_dev(shared, conn, &task, true),
+        Request::GetDevCommand { workspace } => {
+            let core = lock(&shared.core);
+            let custom = core.store.dev_command(&workspace).ok().flatten();
+            let folder = core.store.get_workspace(&workspace).ok().flatten().and_then(|w| w.folder);
+            let found = folder.and_then(|f| neko_core::terminal::detect_dev(Path::new(&f)));
+            Reply::DevCommand { workspace, custom, source: found.as_ref().map(|f| f.1), found: found.map(|f| f.0) }
+        }
         Request::SetDevCommand { workspace, command } => {
             let done = lock(&shared.core).store.set_dev_command(&workspace, command.as_deref());
             match done {
@@ -673,16 +680,16 @@ mod tests {
 
     #[test]
     fn colours_and_looks_become_runs_and_blanks_at_the_end_are_dropped() {
-        let mut g = inner(3, 20);
+        let mut g = inner(3, 40);
         g.parser.process(b"plain \x1b[1;32mgreen bold\x1b[0m end   \r\n\x1b[41m red \x1b[0m");
         let s = g.parser.screen();
-        let r0 = row_runs(s, 0, 20);
+        let r0 = row_runs(s, 0, 40);
         assert_eq!(r0.iter().map(|r| r.text.as_str()).collect::<Vec<_>>(), ["plain ", "green bold", " end"]);
         assert_eq!(r0[1].fg, TermColor::Idx(2));
         assert!(r0[1].bold && !r0[0].bold);
-        let r1 = row_runs(s, 1, 20);
+        let r1 = row_runs(s, 1, 40);
         assert_eq!(r1, vec![TermRun { bg: TermColor::Idx(1), ..TermRun::plain(" red ") }]);
-        assert!(row_runs(s, 2, 20).is_empty());
+        assert!(row_runs(s, 2, 40).is_empty());
     }
 
     #[test]

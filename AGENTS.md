@@ -84,6 +84,7 @@ behaviour may inspire, never their code, text or art). Dependencies are MIT, Apa
 - [Email](docs/knowledge/email.md) — a bundled plugin, off until switched on: Gmail with an app password (or any IMAP/SMTP host), the password in the Keychain, a tick for each cat (none at first), read-only `email_*` tools, every send an Outbox draft card, the fake mail server, Remove.
 - [The browser](docs/knowledge/browser.md) — a bundled plugin, off until switched on: a Chrome profile for each cat over CDP, `browser_*` tools, the Browser tab, Take over and I'm done, sites ask, no passwords typed by the model, Remove deletes the profiles, the fake CDP for tests.
 - [The QA rig](docs/knowledge/qa.md) — `scripts/qa/run.sh`: scripted journeys of the real app on a real daemon, recorded, with a verdict; honest checks, every send's fate, the real-CLI gate (`all.sh --real`, `real-gate.sh`), replay fixtures, temporary folders.
+- [The terminal and the dev server](docs/knowledge/terminal.md) — a real PTY shell in the thread's folder and one dev server per thread in the right pane (⌘J, ⌥⌘R): vt100 in the daemon, ended by pid with its session, found without a model, never the agent, Send to Claude.
 - [The keyboard checklist](docs/knowledge/keyboard-checklist.md) — what every keyboard slice checks in a real window, and `keys-real`.
 - [VoiceOver](docs/knowledge/voiceover.md) — the real accessibility tree goes stale in Rune: the report ready to file (not filed), and the `ax-request` window check.
 

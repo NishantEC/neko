@@ -312,6 +312,10 @@ fn the_dev_server_is_read_from_the_project_and_never_run_to_find_out() {
     let s = dev(c.request(Request::GetDevServer { task: t.id.clone() }).unwrap());
     assert_eq!((s.state, s.command.as_deref(), s.source), (DevState::Off, Some("pnpm run dev"), Some(DevSource::Dev)));
     assert!(list(&mut c, &t.id).is_empty(), "reading the project started something");
+    match c.request(Request::GetDevCommand { workspace: ws.id.clone() }).unwrap() {
+        Reply::DevCommand { custom, found, source, .. } => assert_eq!((custom, found.as_deref(), source), (None, Some("pnpm run dev"), Some(DevSource::Dev))),
+        r => panic!("{r:?}"),
+    }
     // The person's own command wins, and clearing it reads the project again.
     assert_eq!(c.request(Request::SetDevCommand { workspace: ws.id.clone(), command: Some("make serve".into()) }).unwrap(), Reply::Ok);
     let s = dev(c.request(Request::GetDevServer { task: t.id.clone() }).unwrap());

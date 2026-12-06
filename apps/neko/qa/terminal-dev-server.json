@@ -1,0 +1,326 @@
+{
+  "name": "terminal-dev-server",
+  "title": "A terminal in the thread's folder, and a dev server in the right pane",
+  "about": "acme-api has a dev.sh that prints what Vite prints and sleeps. A thread is started in it. The person presses cmd+j: a shell opens in the project's folder; echo hello is typed and seen. The Project page's Dev server section gets the command sh dev.sh; alt+cmd+r starts it in a tab of its own, its address shows as a link with Open in browser, Restart and Stop; Stop ends it and nothing it started is left (checked with sh). Closing the shell leaves no process either.",
+  "cli": [
+    "fake"
+  ],
+  "window": true,
+  "setup": {
+    "files": {
+      "acme-api": {
+        "git": false,
+        "files": {
+          "README.md": "# Acme\nA small project.\n",
+          "dev.sh": "echo $$ > ../dev.pid\nprintf '\\n  VITE ready\\n\\n  Local:   http://localhost:\\033[1m5173\\033[22m/\\n'\nsleep 4242 &\nwait\n"
+        }
+      }
+    },
+    "daemon_env": {
+      "SHELL": "/bin/sh"
+    }
+  },
+  "steps": [
+    {
+      "do": "add-workspace",
+      "path": "$files/acme-api",
+      "window": false
+    },
+    {
+      "do": "wait",
+      "until": {
+        "see": {
+          "role": "listitem",
+          "label_is": "acme-api"
+        }
+      },
+      "expect": "acme-api is a project",
+      "within": 15
+    },
+    {
+      "do": "key",
+      "key": "cmd+k"
+    },
+    {
+      "do": "wait",
+      "until": {
+        "see": {
+          "key": "palette-input"
+        }
+      },
+      "expect": "The palette opens",
+      "within": 10
+    },
+    {
+      "do": "type",
+      "text": "acme-api"
+    },
+    {
+      "do": "key",
+      "key": "return"
+    },
+    {
+      "do": "wait",
+      "until": {
+        "see": {
+          "key": "project-dev-command"
+        }
+      },
+      "expect": "The project's page has a Dev server section",
+      "within": 10
+    },
+    {
+      "do": "assert",
+      "that": {
+        "see": {
+          "key": "project-dev-found",
+          "text": "package.json names no dev or start script"
+        }
+      },
+      "expect": "With no package.json the page says Neko finds no dev server"
+    },
+    {
+      "do": "scroll",
+      "on": {
+        "key": "project-scroll"
+      },
+      "by": 3000,
+      "times": 1,
+      "pause": 0.4
+    },
+    {
+      "do": "click",
+      "on": {
+        "key": "project-dev-command-input"
+      }
+    },
+    {
+      "do": "type",
+      "text": "sh dev.sh"
+    },
+    {
+      "do": "click",
+      "on": {
+        "key": "project-dev-save"
+      }
+    },
+    {
+      "do": "wait",
+      "until": {
+        "see": {
+          "key": "project-dev-why",
+          "text": "Your command is used instead"
+        }
+      },
+      "expect": "The command is kept and wins over what Neko reads",
+      "within": 10
+    },
+    {
+      "do": "snap",
+      "name": "project-dev",
+      "expect": "The Project page's Dev server section with the person's command"
+    },
+    {
+      "do": "key",
+      "key": "cmd+n"
+    },
+    {
+      "do": "choose-folder",
+      "path": "$files/acme-api"
+    },
+    {
+      "do": "click",
+      "on": {
+        "key": "composer-input"
+      }
+    },
+    {
+      "do": "type",
+      "text": "Look around"
+    },
+    {
+      "do": "key",
+      "key": "return"
+    },
+    {
+      "do": "wait",
+      "until": {
+        "see": {
+          "key": "band-title",
+          "text": "Look around"
+        }
+      },
+      "within": 30,
+      "expect": "The thread is started in the project's folder"
+    },
+    {
+      "do": "sleep",
+      "secs": 2
+    },
+    {
+      "do": "key",
+      "key": "cmd+j"
+    },
+    {
+      "do": "wait",
+      "until": {
+        "see": {
+          "key": "term-grid-*"
+        }
+      },
+      "within": 15,
+      "expect": "cmd+j opens a shell in the pane"
+    },
+    {
+      "do": "type",
+      "text": "echo hello; pwd"
+    },
+    {
+      "do": "key",
+      "key": "return"
+    },
+    {
+      "do": "wait",
+      "until": {
+        "see": {
+          "text": "hello"
+        }
+      },
+      "within": 15,
+      "expect": "What the shell printed is on screen"
+    },
+    {
+      "do": "assert",
+      "that": {
+        "all": [
+          {
+            "see": {
+              "key": "term-new"
+            }
+          },
+          {
+            "see": {
+              "key": "term-send"
+            }
+          },
+          {
+            "see": {
+              "key": "term-open-app"
+            }
+          }
+        ]
+      },
+      "expect": "The tab offers New, Terminal.app and Send to Claude"
+    },
+    {
+      "do": "snap",
+      "name": "terminal",
+      "expect": "A shell in the right pane, with what echo printed"
+    },
+    {
+      "do": "key",
+      "key": "alt+cmd+r"
+    },
+    {
+      "do": "wait",
+      "until": {
+        "see": {
+          "key": "dev-open"
+        }
+      },
+      "within": 20,
+      "expect": "The dev server runs in a tab of its own and its address shows as Open in browser"
+    },
+    {
+      "do": "wait",
+      "until": {
+        "see": {
+          "text": "VITE ready"
+        }
+      },
+      "within": 15,
+      "expect": "Its output is shown"
+    },
+    {
+      "do": "assert",
+      "that": {
+        "all": [
+          {
+            "see": {
+              "key": "dev-restart"
+            }
+          },
+          {
+            "see": {
+              "key": "dev-stop"
+            }
+          },
+          {
+            "see": {
+              "key": "dev-command",
+              "text": "sh dev.sh"
+            }
+          },
+          {
+            "sh": {
+              "run": "kill -0 $(cat files/dev.pid) && echo alive",
+              "is": "alive"
+            }
+          }
+        ]
+      },
+      "expect": "Restart and Stop are offered, the command is shown, and the server process is alive"
+    },
+    {
+      "do": "snap",
+      "name": "dev-running",
+      "expect": "The dev server tab: its command, Open in browser, Restart, Stop and its output"
+    },
+    {
+      "do": "click",
+      "on": {
+        "key": "dev-stop"
+      }
+    },
+    {
+      "do": "wait",
+      "until": {
+        "see": {
+          "key": "dev-start"
+        }
+      },
+      "within": 20,
+      "expect": "Stop ends it and the tab offers Start again"
+    },
+    {
+      "do": "assert",
+      "that": {
+        "all": [
+          {
+            "see": {
+              "text": "VITE ready"
+            }
+          },
+          {
+            "sh": {
+              "run": "kill -0 $(cat files/dev.pid) 2>/dev/null && echo alive || echo gone",
+              "is": "gone"
+            }
+          },
+          {
+            "sh": {
+              "run": "pgrep -f 'sleep 4242' | wc -l | tr -d ' '",
+              "is": "0"
+            }
+          }
+        ]
+      },
+      "expect": "Its output stays, and no process it started is left (checked with sh: the server and its sleep are gone)"
+    },
+    {
+      "do": "snap",
+      "name": "dev-stopped",
+      "expect": "The dev server stopped, its output kept"
+    }
+  ]
+}

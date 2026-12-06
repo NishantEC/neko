@@ -13,7 +13,7 @@ use rune_ui_style::{ButtonVariant, Size, weight};
 use crate::state::App;
 use crate::terminal::{self, PAD, is_dev};
 use crate::ui::agent::mono;
-use crate::ui::base::{Theme, glyph};
+use crate::ui::base::{Shape, Theme, glyph};
 use crate::ui::icons;
 
 // ---- Colour -----------------------------------------------------------------------------------------------------------------------
@@ -176,11 +176,11 @@ fn grid(s: &App, t: &Theme, id: &TerminalId, screen: Option<&TerminalScreen>, al
                 };
                 let (content, spans) = row_text(runs, t.dark, ink, ground);
                 let content = if content.is_empty() { " ".to_owned() } else { content };
-                rows = rows.child(text(content).font(style).color(ink).nowrap().spans(spans).selectable(true).a11y_hidden());
+                rows = rows.child(text(content).font(style).color(ink).nowrap().spans(spans).selectable(true));
             }
         }
         None => {
-            rows = rows.child(text("Starting\u{2026}").font(style).color(t.ink_faint()).nowrap().a11y_hidden());
+            rows = rows.child(text("Starting\u{2026}").font(style).color(t.ink_faint()).nowrap());
         }
     }
     let (kid, kid2, kid3, kid4) = (id.clone(), id.clone(), id.clone(), id.clone());
@@ -194,6 +194,8 @@ fn grid(s: &App, t: &Theme, id: &TerminalId, screen: Option<&TerminalScreen>, al
         .min_h(0.0)
         .padding(PAD)
         .fill(ground)
+        .radius(t.radius.md)
+        .round_as(t)
         .focusable(true)
         .clip_rounded(0.0)
         .on_layout(|s: &mut App, [_, _, w, h]| s.term.area = Some((w, h)))
@@ -241,13 +243,14 @@ pub fn exit_words(exit: Option<i32>) -> String {
 }
 
 fn bar(s: &App, t: &Theme, root: &TaskId, info: &TerminalInfo) -> El {
-    let mut b = row().key("term-bar").role("group").label("Terminal actions").w_full().gap(t.space.at(2.0)).center_y().flex_wrap().px(t.space.at(4.0)).py(t.space.at(2.0));
+    let mut head = row().w_full().gap(t.space.at(2.0)).center_y();
+    let mut b = row().w_full().gap(t.space.at(1.0)).center_y().flex_wrap();
     let (r1, r2, r3) = (root.clone(), root.clone(), root.clone());
     let id = info.id.clone();
     if is_dev(info) {
         let state = if info.alive { ("Running", t.c.success.fg) } else { ("Stopped", t.ink_faint()) };
-        b = b.child(el().size(8.0, 8.0).radius(4.0).fill(state.1).a11y_hidden());
-        b = b.child(text(info.command.clone().unwrap_or_else(|| "Dev server".to_owned())).key("dev-command").font(mono(t, t.ty.sm)).color(t.ink()).truncate().min_w(0.0).grow(1.0).help(format!("{}: {}", state.0, info.command.clone().unwrap_or_default())));
+        head = head.child(el().size(8.0, 8.0).radius(4.0).fill(state.1).a11y_hidden());
+        head = head.child(text(info.command.clone().unwrap_or_else(|| "Dev server".to_owned())).key("dev-command").font(mono(t, t.ty.sm)).color(t.ink()).truncate().min_w(0.0).grow(1.0).help(format!("{}: {}", state.0, info.command.clone().unwrap_or_default())));
         if let Some(url) = info.url.clone() {
             let u = url.clone();
             b = b.child(button(t, "dev-open", "Open in browser", format!("Open {url} in your browser"), &icons::LINK, ButtonVariant::Secondary, move |s: &mut App| s.effects.push(crate::state::Effect::OpenUrl(u.clone()))));
@@ -262,11 +265,12 @@ fn bar(s: &App, t: &Theme, root: &TaskId, info: &TerminalInfo) -> El {
         let _ = busy;
     } else {
         let folder = info.folder.clone();
-        b = b.child(text(info.title.clone()).key("term-title").font(weight(t.ty.sm, t.ty.medium)).color(t.ink()).truncate().min_w(0.0).grow(1.0));
+        head = head.child(text(info.title.clone()).key("term-title").font(weight(t.ty.sm, t.ty.medium)).color(t.ink()).truncate().min_w(0.0).grow(1.0));
         b = b.child(button(t, "term-new", "New", "New terminal".to_owned(), &icons::PLUS, ButtonVariant::Ghost, move |s: &mut App| s.open_terminal_tab(&r1)));
         b = b.child(button(t, "term-open-app", "Terminal.app", format!("Open Terminal.app at {}", folder_name(&folder)), &icons::TERMINAL, ButtonVariant::Ghost, move |s: &mut App| s.open_in_terminal_app(&folder)));
     }
-    b.child(button(t, "term-send", "Send to Claude", "Send the selection, or the last lines, to Claude's message box".to_owned(), &icons::ARROW_UP, ButtonVariant::Ghost, move |s: &mut App| s.send_output_to_claude(&r3, &id)))
+    let b = b.child(button(t, "term-send", "Send to Claude", "Send the selection, or the last lines, to Claude's message box".to_owned(), &icons::ARROW_UP, ButtonVariant::Ghost, move |s: &mut App| s.send_output_to_claude(&r3, &id)));
+    col().key("term-bar").role("group").label("Terminal actions").w_full().gap(t.space.at(1.0)).px(t.space.at(4.0)).py(t.space.at(2.0)).child(head).child(b)
 }
 
 /// A folder's last part, for a button's name.
@@ -307,7 +311,8 @@ pub fn tab(s: &App, t: &Theme, root: &TaskId, id: &TerminalId) -> El {
     if let Some(why) = s.term.notice.get(root) {
         page = page.child(row().w_full().px(t.space.at(4.0)).child(note(t, "term-notice", why, true)));
     }
-    page = page.child(grid(s, t, id, s.term.screens.get(id), info.alive));
+    // The grid sits a little in from the pane's edges, clear of its resize handle.
+    page = page.child(col().w_full().grow(1.0).min_h(0.0).px(t.space.at(2.0)).pb(t.space.at(2.0)).child(grid(s, t, id, s.term.screens.get(id), info.alive)));
     if !info.alive {
         let mut words = exit_words(info.exit);
         if is_dev(&info) {
@@ -365,6 +370,39 @@ pub fn overview_section(s: &App, t: &Theme, root: &TaskId) -> El {
         sect = sect.child(note(t, "pane-terminal-notice", why, true));
     }
     sect
+}
+
+// ---- The Project page's section ---------------------------------------------------------------------------------------------------
+
+/// The Project page's "Dev server": what Neko reads from the folder, and a command of the person's own that wins over it.
+pub fn project_section(s: &App, t: &Theme, w: &neko_protocol::Workspace) -> El {
+    let key = "project-dev";
+    let Some(c) = s.term.commands.get(&w.id) else {
+        return crate::pane_view::section(t, key, "Dev server", None, vec![text(if w.missing { "The folder is not there, so there is nothing to read." } else { "Reading the folder\u{2026}" }).key("project-dev-loading").font(t.ty.sm).color(t.ink_faint()).wrap().min_w(0.0)]);
+    };
+    let ws = w.id.clone();
+    let found = match (&c.found, c.source) {
+        (Some(cmd), Some(neko_protocol::DevSource::Start)) => format!("Neko reads \"{cmd}\" from package.json (its start script)."),
+        (Some(cmd), _) => format!("Neko reads \"{cmd}\" from package.json (its dev script)."),
+        (None, _) => "package.json names no dev or start script, so Neko finds none.".to_owned(),
+    };
+    let why = if c.custom.is_some() { "Your command is used instead of what Neko reads." } else { "Type a command to use another. Leave it empty to read the folder." };
+    let edit = s.term.command_edit.get(&w.id).cloned().unwrap_or_default();
+    let ws2 = ws.clone();
+    let ws3 = ws.clone();
+    let field = crate::ui::input::Input::new("project-dev-command", &edit, move |s: &mut App| s.term.command_edit.entry(ws2.clone()).or_default()).name("Dev server command").placeholder(c.found.clone().unwrap_or_else(|| "npm run dev".to_owned())).on_submit(move |s: &mut App| s.save_dev_command(&ws3)).build(t);
+    let save = crate::ui::button::Button::<App>::new("project-dev-save", "Save").variant(ButtonVariant::Secondary).size(Size::Sm).on_press(move |s: &mut App| s.save_dev_command(&ws)).build(t);
+    crate::pane_view::section(
+        t,
+        key,
+        "Dev server",
+        None,
+        vec![
+            text(found).key("project-dev-found").font(t.ty.sm).color(t.ink_muted()).wrap().min_w(0.0),
+            row().w_full().gap(t.space.at(2.0)).center_y().child(row().grow(1.0).min_w(0.0).child(field)).child(save),
+            text(why).key("project-dev-why").font(t.ty.sm).color(t.ink_faint()).wrap().min_w(0.0),
+        ],
+    )
 }
 
 #[cfg(test)]

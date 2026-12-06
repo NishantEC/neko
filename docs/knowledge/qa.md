@@ -613,6 +613,7 @@ Generated from `apps/neko/qa/*.json` (the docs lint, `crates/neko-core/tests/doc
 | `notifications` | Notifications, the Dock badge and links, from a real bundle | fake CLI, window only |
 | `notify-words` | Notifications name no cat but a Cattain's own question; a crew thread finishing posts nothing | fake CLI |
 | `pane-narrow` | The right pane as a sheet in a 1000 point window | fake CLI |
+| `terminal-dev-server` | ⌘J opens a shell (echo seen); the Project page's dev command; ⌥⌘R runs a fake dev server, its link, Stop leaves no process | fake CLI |
 | `pane-overview` | The right pane: Overview, Changes, and the change line | fake CLI |
 | `pane-subagent-tab` | A kitten's tab in the right pane: live, answerable, then its report | fake CLI |
 | `pane-undo` | Undo and Redo from the right pane's Overview | fake CLI |

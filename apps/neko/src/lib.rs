@@ -311,6 +311,36 @@ pub fn on_key(s: &mut App, ev: &KeyEvent, tx: &mut Tx) -> bool {
         tx.instant();
         return true;
     }
+    // The terminal and the dev server (docs/knowledge/terminal.md): ⌘J, ⌥⌘R, ⌥⇧⌘O, ⌥⇧⌘W (the menu has the same items).
+    if m.cmd && !m.ctrl {
+        if !(m.shift || m.alt) && chord(ev, tx, 'j', rune::PhysicalKeyCode::KeyJ) {
+            if !tx.key_repeat() {
+                s.toggle_terminal();
+                tx.instant();
+            }
+            return true;
+        }
+        if m.alt && !m.shift && chord(ev, tx, 'r', rune::PhysicalKeyCode::KeyR) {
+            if !tx.key_repeat() {
+                s.start_dev_in_view();
+                tx.instant();
+            }
+            return true;
+        }
+        if m.alt && m.shift && chord(ev, tx, 'o', rune::PhysicalKeyCode::KeyO) {
+            if !tx.key_repeat() {
+                s.show_dev_output();
+                tx.instant();
+            }
+            return true;
+        }
+        if m.alt && m.shift && chord(ev, tx, 'w', rune::PhysicalKeyCode::KeyW) {
+            if !tx.key_repeat() {
+                s.open_dev_in_browser();
+            }
+            return true;
+        }
+    }
     // The right pane: ⌘⌥B shows or hides it, ⌘⌥1 … ⌘⌥9 its tabs in order, ⌘⇧G and ⌘D the Changes tab, ⌥⌘↩ expands Review.
     if m.cmd && m.alt && !(m.shift || m.ctrl) {
         if ev.key == Key::Enter && s.toggle_review_expanded() {

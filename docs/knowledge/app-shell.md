@@ -17,6 +17,7 @@
 | `task_view.rs`, `turn.rs` | The task view: the conversation, turns with no head, steps on a rail, requests led by a small dot, the receipt, the composer and its context ring. |
 | `faces.rs` | The cats' portraits: a drawn face per face id on its own ground, the working ring and state dots (`design.md`). |
 | `cattain.rs`, `cattain_view.rs` | A cat (`cats.md`): opening its own thread, its files and the words being edited in them, its Profile's changes; its band lead, the head of its turns, its intro, and the pane's Overview, Digest, Files and Profile. |
+| `terminal.rs`, `terminal_view.rs` | A thread's terminals and dev server: what the daemon last said, keys as a terminal's bytes, scrolling, Send to Claude, the polling; the grid of mono rows with colour spans, the bar, Overview's Terminal section and the Project page's Dev server (`terminal.md`). |
 | `pane.rs`, `pane_view.rs`, `review_view.rs` | The right pane: its state and words (open or shut, width, the tabs, each thread's overview), its drawing (header with tabs, Overview, a kitten's tab, the sheet), and the Changes tab (the files as rune-ui's Diff, the source switch, Undo, Redo, Copy diff). |
 | `settings_view/` | Settings (⌘,): the page list and its search (`mod.rs`: `Page`, the search's entries, `Found`, the marks) and one file per page (`general.rs` … `storage.rs`; Plugins' page is `plugins_view::page`). |
 | `rounds.rs`, `rounds_view.rs` | Rounds (⌘3): the words for schedules and times, the New round / Edit panel's form; the page of cards and the panel (`rounds.md`). |
@@ -330,7 +331,7 @@ view shows its thread's pane) and to no other page: New thread, Settings, Needs 
 - **The header** is on the band's 52 point line: rune-ui's Tabs in the Pane variant (the chosen tab semibold with a 2 point underline;
   tabs that do not fit fold into "More tabs", the chosen one staying), then the pane button (`pane-hide`, ⌥⌘B). While the pane is shut
   the same button (`pane-show`) is the band's last control, after the thread's menu.
-- **Tabs, in this order:** Overview (always first), Changes (with its file count), then a tab for each kitten opened, in the order they were
+- **Tabs, in this order:** Overview (always first), Changes (with its file count), the Browser tab when that plugin is on, a tab for each terminal of the thread (its shells, and its "Dev server": ⌘J, ⌥⌘R, `terminal.md`; each has its ×, and ⌘W on it ends the process), then a tab for each kitten opened, in the order they were
   opened (`pane-tabs-0`, `-1`, `-2` …). Overview and Changes cannot be closed; a kitten's tab has its ×, and ⌘W on a focused tab closes it
   (the tab's own key, which the File menu's Close Window ⌘W lets through first: the window closes only when no tab has focus). The
   tab shown is kept per thread while the app is open. ⌘⌥1 … ⌘⌥9 choose a tab by its place (and open the pane), ⌘⇧G and ⌘D the Changes tab, ⌘⌥B shows or hides the pane

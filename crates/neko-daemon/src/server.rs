@@ -1045,7 +1045,7 @@ fn answer(text: &str, conn: u64, said_hello: &mut bool, shared: &Arc<Shared>) ->
         r @ (Request::GetEmail | Request::SetEmailOn { .. } | Request::SaveEmail { .. } | Request::CheckEmail | Request::SetEmailCats { .. } | Request::RemoveEmail) => crate::email::handle(shared, r),
         Request::SetSafeMode { on } => crate::plugins::set_safe(shared, conn, on),
         Request::GetSafeMode => Reply::SafeMode { on: crate::plugins::safe_mode(shared) },
-        r @ (Request::OpenTerminal { .. } | Request::ListTerminals { .. } | Request::TerminalScreen { .. } | Request::TerminalInput { .. } | Request::ResizeTerminal { .. } | Request::CloseTerminal { .. } | Request::TerminalText { .. } | Request::GetDevServer { .. } | Request::StartDevServer { .. } | Request::StopDevServer { .. } | Request::RestartDevServer { .. } | Request::SetDevCommand { .. }) => crate::terminals::handle(shared, conn, r),
+        r @ (Request::OpenTerminal { .. } | Request::ListTerminals { .. } | Request::TerminalScreen { .. } | Request::TerminalInput { .. } | Request::ResizeTerminal { .. } | Request::CloseTerminal { .. } | Request::TerminalText { .. } | Request::GetDevServer { .. } | Request::StartDevServer { .. } | Request::StopDevServer { .. } | Request::RestartDevServer { .. } | Request::SetDevCommand { .. } | Request::GetDevCommand { .. }) => crate::terminals::handle(shared, conn, r),
         Request::GetBrowser => crate::browser::get(shared),
         Request::SetBrowserOn { on } => crate::browser::set_on(shared, on),
         Request::RemoveBrowser => crate::browser::remove(shared),

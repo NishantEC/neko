@@ -22,7 +22,7 @@ rusqlite = { version = "0.37", features = ["bundled"] }
 tungstenite = { version = "0.30", default-features = false, features = ["handshake"] }
 httparse = "1"
 libc = "0.2"
-vt100 = "0.15"
+vt100 = "0.16"
 security-framework = "3"
 
 [profile.dev]

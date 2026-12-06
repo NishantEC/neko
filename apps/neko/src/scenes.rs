@@ -378,6 +378,11 @@ pub const SCENES: &[Scene] = &[
     ("search-settings-empty", |s| { search::settings_empty(s); finish(s) }),
     ("search-threads-tab", |s| { search::threads_tab(s); finish(s) }),
     ("search-none-tab", |s| { search::none_tab(s); finish(s) }),
+    ("terminal-shell", |s| { terminal::shell(s); finish(s) }),
+    ("terminal-dev-running", |s| { terminal::dev_running(s); finish(s) }),
+    ("terminal-dev-stopped", |s| { terminal::dev_stopped(s); finish(s) }),
+    ("terminal-dev-replace", |s| { terminal::dev_replace(s); finish(s) }),
+    ("terminal-overview", |s| { terminal::overview(s); finish(s) }),
 ];
 
 mod asks;
@@ -396,6 +401,7 @@ mod search;
 mod status;
 mod subagents;
 mod telegram;
+mod terminal;
 mod usage;
 mod waits;
 
