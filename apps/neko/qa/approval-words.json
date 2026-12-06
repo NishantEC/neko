@@ -1,7 +1,7 @@
 {
   "name": "approval-words",
   "title": "An approval says what it allows, and each answer leaves a line",
-  "about": "Settings is in ask mode. A thread asks to run cargo test and cargo build: the first is allowed once, the second denied, and each leaves a line saying so. A follow-up asks again; Always allow names its rule (cargo commands in this thread) and the line says Always allowing. Overview lists the rule under Rules in this thread; Remove takes it away, and the next request asks again.",
+  "about": "Settings is in ask mode. A thread asks to run cargo test and cargo build: the first is allowed once, the second denied, and each leaves a line saying so. A follow-up asks again; Always allow names its rule (cargo commands in this thread) and the line says Always allowing. Overview lists the rule under Rules in this thread; Remove takes it away, and the next request asks again. The window run covers the answers up to Always allow; Overview and Remove are headless only (the pane opens by itself there).",
   "cli": [
     "fake"
   ],
@@ -71,7 +71,7 @@
       "do": "wait",
       "until": {
         "see": {
-          "key": "perm-*-always"
+          "key": "perm-*-allow"
         }
       },
       "within": 10,
@@ -146,6 +146,28 @@
       "window": false
     },
     {
+      "do": "wait",
+      "until": {
+        "see": {
+          "name": "Worked for",
+          "role": "button"
+        }
+      },
+      "within": 10,
+      "expect": "The first run folds when it finishes"
+    },
+    {
+      "do": "click",
+      "on": {
+        "name": "Worked for",
+        "role": "button"
+      }
+    },
+    {
+      "do": "sleep",
+      "secs": 0.5
+    },
+    {
       "do": "click",
       "on": {
         "key": "reply-input"
@@ -163,7 +185,7 @@
       "do": "wait",
       "until": {
         "see": {
-          "key": "perm-*-always"
+          "key": "perm-*-allow"
         }
       },
       "within": 10,
@@ -225,7 +247,8 @@
         }
       },
       "within": 10,
-      "expect": "Overview lists Rules in this thread"
+      "expect": "Overview lists Rules in this thread",
+      "window": false
     },
     {
       "do": "assert",
@@ -234,19 +257,22 @@
           "key": "pane-rule-0-remove"
         }
       },
-      "expect": "The rule has its Remove"
+      "expect": "The rule has its Remove",
+      "window": false
     },
     {
       "do": "snap",
       "name": "rules",
-      "expect": "Overview: Rules in this thread, Always allow cargo commands, Remove"
+      "expect": "Overview: Rules in this thread, Always allow cargo commands, Remove",
+      "window": false
     },
     {
       "do": "click",
       "on": {
         "role": "button",
         "name": "Remove the rule: always allow cargo test"
-      }
+      },
+      "window": false
     },
     {
       "do": "wait",
@@ -256,21 +282,25 @@
         }
       },
       "within": 10,
-      "expect": "The rule leaves the list"
+      "expect": "The rule leaves the list",
+      "window": false
     },
     {
       "do": "click",
       "on": {
         "key": "reply-input"
-      }
+      },
+      "window": false
     },
     {
       "do": "type",
-      "text": "And once more [fake:hook-twice]"
+      "text": "And once more [fake:hook-twice]",
+      "window": false
     },
     {
       "do": "key",
-      "key": "return"
+      "key": "return",
+      "window": false
     },
     {
       "do": "wait",
@@ -280,12 +310,14 @@
         }
       },
       "within": 10,
-      "expect": "With the rule removed the same command asks again"
+      "expect": "With the rule removed the same command asks again",
+      "window": false
     },
     {
       "do": "snap",
       "name": "asks-again",
-      "expect": "The request is back: removing the rule worked"
+      "expect": "The request is back: removing the rule worked",
+      "window": false
     }
   ]
 }
