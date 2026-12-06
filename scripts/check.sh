@@ -84,6 +84,8 @@ else
   step app-clippy app clippy --all-targets --quiet -- "${lints[@]}"
   step app-test app test --quiet
   step privacy bash "$root/scripts/privacy-check.sh"
+  # Nothing a test started may outlive it (docs/knowledge/run-guard.md, "Test daemons").
+  step stray-daemons bash "$root/scripts/stray-daemons.sh"
 fi
 
 if (( ${#failed[@]} )); then

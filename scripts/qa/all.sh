@@ -205,4 +205,5 @@ print(("GREEN" if verdict["passed"] else "RED") + f": real QA for {sha[:7]}" + (
 PY
 fi
 printf 'Summary: %s\n' "$summary_dir/summary.md"
+if ! bash "$root/scripts/stray-daemons.sh"; then code=1; fi
 exit $code

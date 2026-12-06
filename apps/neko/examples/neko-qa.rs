@@ -161,7 +161,7 @@ impl Run {
     /// environment (their login), the cheapest model, and nothing of the Claude Code session this rig may run inside.
     fn daemon_command(&self, extra: &BTreeMap<String, String>) -> Command {
         let mut c = Command::new(&self.o.daemon);
-        c.arg("--data-dir").arg(&self.places.data);
+        c.arg("--data-dir").arg(&self.places.data).arg("--exit-with-parent").arg(std::process::id().to_string());
         if self.o.real {
             for (k, _) in std::env::vars_os() {
                 let k = k.to_string_lossy().into_owned();

@@ -352,9 +352,34 @@ fn block_signals() -> libc::sigset_t {
     }
 }
 
+/// The process whose end stops this daemon (`--exit-with-parent`, debug builds only: tests and the QA rig).
+pub static EXIT_WITH_PARENT: std::sync::OnceLock<i32> = std::sync::OnceLock::new();
+
+/// Watches `pid` and, once it is gone, sends this process SIGTERM (the clean stop); if that has not ended it in 15 s, exits.
+/// Started after the signals are blocked, so the signal reaches the signal thread.
+fn watch_parent(pid: i32) {
+    let _ = std::thread::Builder::new().name("neko-parent-watch".into()).spawn(move || {
+        loop {
+            std::thread::sleep(Duration::from_secs(2));
+            // SAFETY: signal 0 only asks whether the process exists.
+            let gone = unsafe { libc::kill(pid, 0) } != 0 && std::io::Error::last_os_error().raw_os_error() == Some(libc::ESRCH);
+            if gone {
+                eprintln!("neko-daemon: process {pid} (its owner) is gone; stopping");
+                // SAFETY: asks this process to stop, as `kill` would.
+                unsafe { libc::kill(std::process::id() as i32, libc::SIGTERM) };
+                std::thread::sleep(Duration::from_secs(15));
+                std::process::exit(0);
+            }
+        }
+    });
+}
+
 /// Runs the daemon for `dir` until a signal asks it to stop.
 pub fn run(dir: &Path, port: u16) -> Result<(), StartError> {
     let signals = block_signals();
+    if let Some(&pid) = EXIT_WITH_PARENT.get() {
+        watch_parent(pid);
+    }
     dfiles::ensure_dir(dir)?;
     let lock_file = OpenOptions::new().read(true).write(true).create(true).truncate(false).mode(0o600).open(dir.join(files::LOCK))?;
     match lock_file.try_lock() {

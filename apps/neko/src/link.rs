@@ -71,7 +71,14 @@ fn start_daemon(bin: &Path, dir: &Path) -> std::io::Result<()> {
     use std::os::unix::process::CommandExt;
     std::fs::create_dir_all(dir)?;
     let log = std::fs::OpenOptions::new().create(true).append(true).open(dir.join("daemon.log"))?;
-    let mut child = Command::new(bin).arg("--data-dir").arg(dir).stdin(Stdio::null()).stdout(log.try_clone()?).stderr(log).process_group(0).spawn()?;
+    let mut cmd = Command::new(bin);
+    cmd.arg("--data-dir").arg(dir);
+    // A daemon a test or the QA rig has the app start (a debug build with `NEKO_DAEMON_BIN`) ends with the app, so a test that dies
+    // leaves none behind. The real daemon outlives the app on purpose: a release build never passes this.
+    if cfg!(debug_assertions) && std::env::var_os("NEKO_DAEMON_BIN").is_some_and(|p| !p.is_empty()) {
+        cmd.arg("--exit-with-parent").arg(std::process::id().to_string());
+    }
+    let mut child = cmd.stdin(Stdio::null()).stdout(log.try_clone()?).stderr(log).process_group(0).spawn()?;
     std::thread::Builder::new().name("neko-daemon-reaper".into()).spawn(move || {
         let _ = child.wait();
     })?;

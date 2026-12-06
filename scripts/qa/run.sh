@@ -87,31 +87,42 @@ if [[ "$cli" == real && "${NEKO_QA_RECORD:-}" == 1 ]]; then
     printf 'No claude on PATH to record; the run goes on without recording its streams.\n'
   fi
 fi
-NEKO_QA_SCRIPTS="$root/scripts/qa" "$driver" "${args[@]}"
-code=$?
-
+# The driver runs in the background and this script waits for it, so a Ctrl-C or a TERM is handled at once: the driver is stopped,
+# then the cleanup below runs. It runs on every way out (EXIT, INT, TERM), never twice.
+driver_pid=""
+code=2
+cleaned=0
+finish() {
+  (( cleaned )) && return
+  cleaned=1
+  trap - EXIT INT TERM
+  if [[ -n "$driver_pid" ]] && kill -0 "$driver_pid" 2>/dev/null; then
+    kill -TERM "$driver_pid" 2>/dev/null
+    for _ in 1 2 3 4 5 6 7 8 9 10; do kill -0 "$driver_pid" 2>/dev/null || break; sleep 1; done
+    kill -KILL "$driver_pid" 2>/dev/null
+  fi
 # Nothing this run started may be left: every PID it recorded, and anything still running from its folder.
-leaks=()
-if [[ -f "$out/.pids" ]]; then
-  while read -r pid what; do
+  leaks=()
+  if [[ -f "$out/.pids" ]]; then
+    while read -r pid what; do
+      [[ -n "$pid" ]] || continue
+      if kill -0 "$pid" 2>/dev/null; then
+        leaks+=("$pid $what")
+        kill -KILL "$pid" 2>/dev/null
+      fi
+    done < "$out/.pids"
+  fi
+  while read -r pid cmd; do
     [[ -n "$pid" ]] || continue
-    if kill -0 "$pid" 2>/dev/null; then
-      leaks+=("$pid $what")
-      kill -KILL "$pid" 2>/dev/null
-    fi
-  done < "$out/.pids"
-fi
-while read -r pid cmd; do
-  [[ -n "$pid" ]] || continue
-  leaks+=("$pid ${cmd%% *}")
-  kill -KILL "$pid" 2>/dev/null
-done < <(ps -axo pid=,command= | awk -v w="$work" 'index($0, w) && !/awk/ {print $1, $2}')
-rm -f "$out/.pids"
-rm -rf "$work"
-[[ -e "$work" ]] && leaks+=("folder $work")
-if (( ${#leaks[@]} )); then
-  printf 'LEFT BEHIND (now stopped): %s\n' "${leaks[*]}"
-  python3 - "$out/result.json" "${leaks[@]}" <<'PY'
+    leaks+=("$pid ${cmd%% *}")
+    kill -KILL "$pid" 2>/dev/null
+  done < <(ps -axo pid=,command= | awk -v w="$work" 'index($0, w) && !/awk/ {print $1, $2}')
+  rm -f "$out/.pids"
+  rm -rf "$work"
+  [[ -e "$work" ]] && leaks+=("folder $work")
+  if (( ${#leaks[@]} )); then
+    printf 'LEFT BEHIND (now stopped): %s\n' "${leaks[*]}"
+    python3 - "$out/result.json" "${leaks[@]}" <<'PY'
 import json, sys
 path, leaks = sys.argv[1], sys.argv[2:]
 try:
@@ -122,7 +133,16 @@ r["passed"] = False
 r.setdefault("notes", []).append("Left behind after the run (stopped by run.sh): " + ", ".join(leaks))
 json.dump(r, open(path, "w"), indent=2)
 PY
-  (( code == 0 )) && code=1
-fi
+    (( code == 0 )) && code=1
+  fi
+}
+trap 'finish; exit 130' INT
+trap 'finish; exit 143' TERM
+trap 'finish' EXIT
+NEKO_QA_SCRIPTS="$root/scripts/qa" "$driver" "${args[@]}" &
+driver_pid=$!
+wait "$driver_pid"
+code=$?
+finish
 printf 'Result: %s\n' "$out"
 exit $code

@@ -79,6 +79,7 @@ fn main() -> ExitCode {
     let mut data_dir = None;
     let mut port = 0u16;
     let mut make_store_at: Option<i64> = None;
+    let mut exit_with: Option<i32> = None;
     let mut args = std::env::args().skip(1);
     while let Some(a) = args.next() {
         match a.as_str() {
@@ -93,6 +94,16 @@ fn main() -> ExitCode {
             // Debug builds only: make the data folder's store as an older Neko left it (migrated no further than N) and stop. The QA rig
             // uses it to try a migration end to end (docs/knowledge/qa.md, `cattain-migrate`); a release build refuses it.
             "--make-store-at" if cfg!(debug_assertions) => make_store_at = args.next().and_then(|n| n.parse().ok()),
+            // Debug builds only, for a daemon a test or the QA rig started: stop (as on SIGTERM) once process N is gone, so a test
+            // that died without stopping it leaves nothing behind (docs/knowledge/run-guard.md, "Test daemons"). A release build
+            // refuses it: the installed daemon outlives the app on purpose.
+            "--exit-with-parent" if cfg!(debug_assertions) => match args.next().and_then(|p| p.parse::<i32>().ok()) {
+                Some(p) => exit_with = Some(p),
+                None => {
+                    eprintln!("{USAGE}");
+                    return ExitCode::from(2);
+                }
+            },
             "--version" => {
                 println!("neko-daemon {} (protocol {})", env!("CARGO_PKG_VERSION"), neko_protocol::PROTOCOL_VERSION);
                 return ExitCode::SUCCESS;
@@ -120,6 +131,9 @@ fn main() -> ExitCode {
                 ExitCode::FAILURE
             }
         };
+    }
+    if let Some(p) = exit_with {
+        let _ = server::EXIT_WITH_PARENT.set(p);
     }
     match server::run(&data_dir, port) {
         Ok(()) => ExitCode::SUCCESS,

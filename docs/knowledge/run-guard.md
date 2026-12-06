@@ -132,6 +132,20 @@ process holds is left; the assertion is listed by `pmset` while a run works and 
 setting on and leaves it with it off; `wait-idle.sh` waits while a run works. The fake's minutes are `NEKO_FAKE_MINUTE_MS`. Waits have
 deadlines; no fixed sleeps but the ones a test is about.
 
+## Test daemons
+
+Nothing a test or the QA rig starts outlives it, the same rule as for a run. A daemon a test starts is stopped by its PID when the
+test ends (a `Drop` guard, so a panic too), and a daemon whose owner died without doing that stops by itself: debug builds of
+`neko-daemon` take `--exit-with-parent PID` and, every two seconds, check that process; once it is gone the daemon stops as on
+SIGTERM (and exits after 15 s if that hangs). The daemon tests' `spawn_with`, the QA rig (`neko-qa`) and the app's link pass it, the
+link only in a debug build with `NEKO_DAEMON_BIN` set (a test or the rig; the dev copy made by `show.sh` is left alone). A release
+build refuses the flag: the installed daemon outlives the app on purpose, for rounds and waits. What leaked before (2026-12-07): a
+daemon the app starts is detached on purpose (its own process group), so a test process that ended before its folder guard knew the
+PID (a panic or timeout before connecting) or was killed left it running, for hours.
+`crates/neko-daemon/tests/leaks.rs`: a test that panics leaves no daemon; a daemon stops when its owner is gone.
+`scripts/stray-daemons.sh` (the last step of `scripts/check.sh` and of `scripts/qa/all.sh`) reports, and never stops, neko-daemon
+processes with a `--data-dir` under /var/folders or /tmp whose parent is gone: "2 test daemons were left running (PIDs: ...)".
+
 ## On the real CLI: not sure yet
 
 - That Claude Code prints nothing at all while a foreground `Bash` runs (Neko assumes silence and allows it), and that a kitten's

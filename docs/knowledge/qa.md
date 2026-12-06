@@ -146,6 +146,12 @@ their paths printed ("kept the test folder …"); `NEKO_KEEP_TEST_DIRS=1` keeps 
 held 1,308 `neko*` folders (5.7 GB): a fake HOME per core test binary, daemon test folders kept for a second daemon and never
 removed, and the startup tests' shared HOME. The rig's work folder is removed by `run.sh`, which fails a run that leaves anything.
 
+Processes follow the same rule (`run-guard.md`, "Test daemons"). `run.sh` runs the driver in the background and waits, with a trap on
+EXIT, INT and TERM: the driver gets SIGTERM (SIGKILL after ten seconds), then every PID in `.pids` and anything still running from
+the work folder is stopped and reported ("LEFT BEHIND"). The rig starts its daemon with `--exit-with-parent <rig pid>`, so even a
+rig killed by SIGKILL leaves none, and a window run's app passes its own PID to the daemon it starts. `all.sh` ends by running
+`scripts/stray-daemons.sh`, which fails the run naming any test daemon left with no parent.
+
 `checks-fix` (checks, `checks.md`): acme-api's page lists `make test` read from its Makefile with checks off and why; the person turns them on; a thread's check fails (card "1 of 1 failed"), Neko sends the failure back (a note, never as the person's words), the agent fixes it and the second card says "Check passed · Try 2 of 3".
 
 ## The rounds scenarios
