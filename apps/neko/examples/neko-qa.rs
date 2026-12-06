@@ -42,6 +42,8 @@ use scenario::{Places, Scenario, Step};
 const FPS: f64 = 8.0;
 /// A step's wait when the scenario gives none, in seconds.
 const WAIT: f64 = 15.0;
+/// How long a picture waits for the app to stop moving before it is taken anyway (and the report says so).
+const SETTLE_CAP: f64 = 2.0;
 /// How long a send may take to show its fate (a thread, a run, a queued row, or the app's words), in seconds.
 const SEND_FATE: f64 = 5.0;
 
@@ -448,7 +450,40 @@ impl Headless<'_> {
         }
     }
 
+    /// Pumps frames until nothing is animating: no element moving, revealing, scrolling or growing, and the picture the same for
+    /// two frames in a row. Gives up after `SETTLE_CAP` seconds; returns whether it settled. No fixed sleep stands in for this.
+    fn settle(&mut self) -> bool {
+        use std::hash::{Hash, Hasher};
+        let end = Instant::now() + Duration::from_secs_f64(SETTLE_CAP);
+        let mut last: Option<u64> = None;
+        let mut same = 0;
+        loop {
+            self.pump();
+            let Some(rt) = self.rt.as_mut() else { return true };
+            let busy = rt.elements().iter().any(|e| e.moving || e.revealing || e.scrolling || e.in_growing_row);
+            let px = self.rec.pixels(rt);
+            let mut h = std::collections::hash_map::DefaultHasher::new();
+            px.hash(&mut h);
+            let h = h.finish();
+            same = if !busy && last == Some(h) { same + 1 } else { 0 };
+            last = Some(h);
+            if same >= 2 {
+                return true;
+            }
+            if Instant::now() > end {
+                return false;
+            }
+            std::thread::sleep(Duration::from_millis(15));
+        }
+    }
+
     fn snap(&mut self, stem: &str) -> Result<String, String> {
+        if !self.settle() {
+            // Never hidden: the picture is taken anyway and the report says it.
+            let line = format!("Picture {stem} was taken while still moving (nothing settled within {SETTLE_CAP} s).");
+            self.r.say(&line);
+            self.r.notes_info.push(line);
+        }
         let rel = format!("steps/{stem}.png");
         let path = self.r.o.out.join(&rel);
         let rt = self.rt.as_mut().ok_or("the app is not running")?;
@@ -1059,7 +1094,6 @@ fn headless(r: &mut Run) -> Result<(), String> {
         }
     }
     if h.rt.is_some() {
-        h.sleep(0.5);
         let _ = h.snap(&format!("{:02}-end", steps.len() + 1));
     }
     h.r.s.steps = steps;

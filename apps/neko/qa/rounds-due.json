@@ -131,10 +131,6 @@
       }
     },
     {
-      "do": "sleep",
-      "secs": 0.4
-    },
-    {
       "do": "snap",
       "name": "new-round",
       "expect": "Every 6 hours, from the moment of saving, in words"

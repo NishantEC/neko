@@ -298,10 +298,6 @@
       "expect": "Return jumped to the message, far up, and showed it"
     },
     {
-      "do": "sleep",
-      "secs": 0.8
-    },
-    {
       "do": "snap",
       "name": "jumped-to-the-message",
       "expect": "The answer that said walnut, in view, far from the end"
@@ -349,10 +345,6 @@
       },
       "within": 10,
       "expect": "The run's steps open where they are"
-    },
-    {
-      "do": "sleep",
-      "secs": 0.6
     },
     {
       "do": "snap",

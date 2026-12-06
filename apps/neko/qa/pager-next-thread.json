@@ -109,10 +109,6 @@
       "window": false
     },
     {
-      "do": "sleep",
-      "secs": 1.5
-    },
-    {
       "do": "snap",
       "name": "second-thread",
       "expect": "The question, numbered, in the second thread"
@@ -131,10 +127,6 @@
       "within": 10,
       "expect": "Shift-command-period opened the other thread, on its plan",
       "window": false
-    },
-    {
-      "do": "sleep",
-      "secs": 1.5
     },
     {
       "do": "snap",
@@ -193,10 +185,6 @@
       "within": 20,
       "expect": "A digit answered it",
       "window": false
-    },
-    {
-      "do": "sleep",
-      "secs": 1.5
     },
     {
       "do": "snap",

@@ -344,10 +344,6 @@
       "within": 10
     },
     {
-      "do": "sleep",
-      "secs": 2
-    },
-    {
       "do": "snap",
       "name": "ten-tasks",
       "expect": "Ten finished threads in acme-api"

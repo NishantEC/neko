@@ -23,7 +23,6 @@
     {"do": "click", "on": {"key": "reply-input"}},
     {"do": "type", "text": "abc"},
     {"do": "key", "key": "escape"},
-    {"do": "sleep", "secs": 0.5},
     {"do": "snap", "name": "escape-while-typing", "expect": "After Escape with words in the box"},
     {"do": "assert", "that": {"all": [{"see": {"matches": "(?i)^allow .*once$"}}, {"gone": {"name": "Denied"}}, {"see": {"text": "abc"}}]}, "expect": "Escape while typing keeps the request waiting and the words in the box"},
 
@@ -37,7 +36,6 @@
     {"do": "assert", "that": {"all": [{"see": {"text": "typing while a request arrives one two three four five six seven eight nine ten"}}, {"see": {"name": "2 waiting"}}]}, "expect": "Every keystroke reached the box, and both requests still wait"},
 
     {"do": "key", "key": "ctrl+2"},
-    {"do": "sleep", "secs": 0.5},
     {"do": "snap", "name": "ctrl-2", "expect": "⌃2 with the composer focused"},
     {"do": "assert", "that": {"see": {"text": "Second thread"}}, "expect": "⌃2 opens the second thread"},
     {"do": "key", "key": "cmd+n"},

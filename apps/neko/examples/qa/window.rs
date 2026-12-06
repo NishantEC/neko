@@ -29,6 +29,10 @@ const PAUSE: f64 = 3.0;
 const PRESS_PAUSE: f64 = 6.0;
 /// The pause after a check (reading the window's tree).
 const CHECK_PAUSE: f64 = 2.5;
+/// How much script time a snap reserves: room for `SETTLE_CAPTURES` settling captures after the first.
+const SNAP_PAUSE: f64 = 2.0;
+/// The most extra captures a window snap takes to see two in a row the same.
+const SETTLE_CAPTURES: usize = 5;
 
 fn scripts() -> PathBuf {
     std::env::var_os("NEKO_QA_SCRIPTS").map(PathBuf::from).unwrap_or_else(|| PathBuf::from("scripts/qa"))
@@ -66,6 +70,26 @@ fn window_of(pid: u32) -> Option<(u64, f64, f64, f64, f64, bool, String)> {
 fn capture(id: u64, path: &Path) -> Result<(), String> {
     let st = Command::new("screencapture").args(["-x", "-o", "-l"]).arg(id.to_string()).arg(path).status().map_err(|e| e.to_string())?;
     if st.success() && path.is_file() { Ok(()) } else { Err(format!("screencapture -l {id} failed")) }
+}
+
+/// A capture that waits for the window to stop changing: it captures again every 150 ms until two in a row are the same bytes
+/// (the last one is kept), at most `SETTLE_CAPTURES` more times. Returns whether it settled. The window script's own clock runs
+/// on meanwhile, so this cannot wait longer than the `SNAP_PAUSE` the script gives a snap.
+fn capture_settled(id: u64, path: &Path) -> Result<bool, String> {
+    capture(id, path)?;
+    let next = path.with_extension("next.png");
+    let mut settled = false;
+    for _ in 0..SETTLE_CAPTURES {
+        std::thread::sleep(Duration::from_millis(150));
+        capture(id, &next)?;
+        let same = std::fs::read(path).map_err(|e| e.to_string())? == std::fs::read(&next).map_err(|e| e.to_string())?;
+        std::fs::rename(&next, path).map_err(|e| e.to_string())?;
+        if same {
+            settled = true;
+            break;
+        }
+    }
+    Ok(settled)
 }
 
 /// One planned event in the window script, or a mark this side acts on.
@@ -202,7 +226,7 @@ fn script(plan: &[Plan]) -> (Vec<Value>, f64) {
                 t += match a {
                     Action::Press(_) => PRESS_PAUSE,
                     Action::Check => CHECK_PAUSE,
-                    Action::Snap => 0.8,
+                    Action::Snap => SNAP_PAUSE,
                 };
             }
         }
@@ -480,8 +504,16 @@ pub fn run(r: &mut Run) -> Result<(), String> {
         match kind {
             "snap" => {
                 let rel = format!("steps/{}.png", step.stem());
-                match capture(id, &r.o.out.join(&rel)) {
-                    Ok(()) => r.outcome(step, Some(true), String::new(), 0.0, Some(rel)),
+                match capture_settled(id, &r.o.out.join(&rel)) {
+                    Ok(settled) => {
+                        if !settled {
+                            // Never hidden: the picture stays, and the report says the window was still changing.
+                            let line = format!("Picture {} was taken while still moving (two captures in a row never matched).", step.stem());
+                            r.say(&line);
+                            r.notes_info.push(line);
+                        }
+                        r.outcome(step, Some(true), String::new(), 0.0, Some(rel))
+                    }
                     Err(e) => r.outcome(step, Some(false), e, 0.0, None),
                 }
             }

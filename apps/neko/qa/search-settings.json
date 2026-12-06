@@ -113,10 +113,6 @@
       "expect": "Four more presses reach the Settings tab, where the option is listed again"
     },
     {
-      "do": "sleep",
-      "secs": 1.0
-    },
-    {
       "do": "snap",
       "name": "settings-tab",
       "expect": "The Settings tab with the option and its page"
@@ -143,10 +139,6 @@
       },
       "within": 15,
       "expect": "Return opened Settings at Storage with the Undo history row marked"
-    },
-    {
-      "do": "sleep",
-      "secs": 1.0
     },
     {
       "do": "snap",

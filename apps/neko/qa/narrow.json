@@ -88,10 +88,6 @@
       "expect": "Show sidebar shows it, with the thread"
     },
     {
-      "do": "sleep",
-      "secs": 0.6
-    },
-    {
       "do": "snap",
       "name": "narrow-sidebar",
       "expect": "The sidebar shown in the narrow window"

@@ -195,10 +195,6 @@
       "expect": "Return opened the older thread and closed the palette"
     },
     {
-      "do": "sleep",
-      "secs": 0.6
-    },
-    {
       "do": "snap",
       "name": "opened",
       "expect": "The thread open, at what was found"

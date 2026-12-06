@@ -136,10 +136,6 @@
       }
     },
     {
-      "do": "sleep",
-      "secs": 0.4
-    },
-    {
       "do": "snap",
       "name": "new-round",
       "expect": "The panel: name, words, mochi, acme-api, every 6 hours, and what that means"

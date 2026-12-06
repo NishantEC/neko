@@ -42,10 +42,6 @@
       }
     },
     {
-      "do": "sleep",
-      "secs": 0.5
-    },
-    {
       "do": "snap",
       "name": "ask-mode-chosen",
       "expect": "\"Ask before risky steps\" is chosen"
@@ -155,10 +151,6 @@
         "name": "Worked for",
         "role": "button"
       }
-    },
-    {
-      "do": "sleep",
-      "secs": 0.5
     },
     {
       "do": "snap",

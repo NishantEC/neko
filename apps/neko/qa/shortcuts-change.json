@@ -128,10 +128,6 @@
       "expect": "The row waits for the next chord"
     },
     {
-      "do": "sleep",
-      "secs": 1.5
-    },
-    {
       "do": "snap",
       "name": "recording",
       "expect": "Edit waits: the row says Press the new key and offers Cancel"
@@ -158,10 +154,6 @@
       },
       "within": 10,
       "expect": "The row shows the new key, is marked changed and can be reset"
-    },
-    {
-      "do": "sleep",
-      "secs": 1.5
     },
     {
       "do": "snap",
@@ -263,10 +255,6 @@
       },
       "within": 10,
       "expect": "The old key works again: it says Nothing unread (Beta was read)"
-    },
-    {
-      "do": "sleep",
-      "secs": 1.5
     },
     {
       "do": "snap",

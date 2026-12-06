@@ -166,10 +166,6 @@
       "window": false
     },
     {
-      "do": "sleep",
-      "secs": 1.5
-    },
-    {
       "do": "snap",
       "name": "the-request",
       "expect": "The request to run cargo test, with Allow once and its keys"
@@ -222,10 +218,6 @@
       "within": 20,
       "expect": "The agent's words say each answer went back, together",
       "window": false
-    },
-    {
-      "do": "sleep",
-      "secs": 1.5
     },
     {
       "do": "snap",

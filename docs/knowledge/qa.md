@@ -380,6 +380,23 @@ cat, which they never relied on).
 - **Needs you.** `stale-answer` sends a second answer to an answered question straight to the daemon (`follow_up` naming the run)
   and expects it refused.
 
+## Pictures wait until the app has settled
+
+A picture is never taken while something moves. Every `snap` step, the picture a `wait` or `assert` with `"snap": true` takes, the
+`-FAILED` picture and the closing `-end` picture all wait first (`Headless::settle` in `neko-qa.rs`): the rig pumps frames until
+no element is `moving`, `revealing`, `scrolling` or inside a growing row (Rune's own flags) and the rendered frame has been
+byte-identical for two frames in a row. The cap is 2 s (`SETTLE_CAP`). If the cap is hit the picture is still taken and the
+report says "Picture NN-name was taken while still moving" under its notes (also in `result.json` `info`); it never fails a run
+and is never hidden. Read those lines: a blinking caret or a looping spinner on screen can cause one, and so can a real
+animation that never ends.
+
+So a scenario does not `sleep` to let a transition finish. A `sleep` stays only where it waits for something else (a run's
+events from the daemon, a timer, a negative check that nothing happens); give it a reason in the step's `why` when it is not obvious.
+
+In a window (`--window`) the same rule uses screen captures (`capture_settled` in `qa/window.rs`): after the first capture it
+captures again every 150 ms until two in a row are the same bytes, at most five more times, inside the 2 s the window script gives a
+snap (the script's own clock runs on, so it cannot wait longer). A window that never settles is reported the same way.
+
 ## Scenarios
 
 `apps/neko/qa/*.json`, one per journey: `name`, `title`, `about`, `cli`, `window`, `size`, `setup` (folders, optionally git; the
@@ -400,7 +417,7 @@ folder line, which is quieter and drops its branch under 900 points. The rig fou
 picker's stack underflowed with no cats yet); the picker is gone now.
 
 Defect 10 (opening Review cross-faded the conversation and Review, both drawn at once) is checked by `apps/neko/tests/page_swap.rs`,
-which takes frames while the swap moves, not by a rig step: the rig's pictures are taken after things settle, so they cannot see it.
+which takes frames while the swap moves, not by a rig step: the rig's pictures are taken after things settle (above), so they cannot see it.
 
 ## What it cannot do (and why)
 

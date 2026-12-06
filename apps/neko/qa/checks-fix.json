@@ -109,10 +109,6 @@
       "within": 10
     },
     {
-      "do": "sleep",
-      "secs": 0.8
-    },
-    {
       "do": "snap",
       "name": "checks-on",
       "expect": "Checks, on"
