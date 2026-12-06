@@ -27,6 +27,11 @@ pub fn settling(e: El) -> El {
 /// The person's words: rune-ui's `Message` with the well bubble at the right. Copy shows under them while the pointer is over them or
 /// the keyboard is in them, and takes no room while hidden (it stays in the Tab order).
 pub fn person(s: &App, t: &Theme, key: &str, words_key: &str, words: &str) -> El {
+    person_with(s, t, key, words_key, words, None)
+}
+
+/// [`person`] with a second action in the corner beside Copy (Fork from here: `side_view.rs`).
+pub fn person_with(s: &App, t: &Theme, key: &str, words_key: &str, words: &str, extra: Option<El>) -> El {
     let (key, words_key) = (crate::task_view::kk(key.to_owned()), crate::task_view::kk(words_key.to_owned()));
     let (key, words_key) = (key.as_str(), words_key.as_str());
     // What a message ended with (pictures, files: `attach.rs`) is drawn under the words, not read in them.
@@ -40,7 +45,7 @@ pub fn person(s: &App, t: &Theme, key: &str, words_key: &str, words: &str) -> El
     if !attached.is_empty() {
         message = message.child(crate::attach_view::sent(t, key, &attached));
     }
-    hover_copy(t, key, &clean, COLUMN, message.build(t))
+    hover_with(t, key, &clean, COLUMN, message.build(t), extra)
 }
 
 /// Words a kitten was sent by the agent that started it (an answer, or more to do), in its own conversation: on the left like any
@@ -93,11 +98,22 @@ pub fn person_from_cat(s: &App, t: &Theme, key: &str, words_key: &str, words: &s
 /// A message with its Copy button in the one place every message has it: the top right corner, shown while the pointer is on the
 /// message or the keyboard is in it, and out of the flow, so it takes no room and moves nothing (it stays in the Tab order).
 pub fn hover_copy(t: &Theme, key: &str, words: &str, width: f32, message: El) -> El {
+    hover_with(t, key, words, width, message, None)
+}
+
+/// [`hover_copy`] with another action in the same corner, before Copy.
+pub fn hover_with(t: &Theme, key: &str, words: &str, width: f32, message: El, extra: Option<El>) -> El {
     let w = words.to_owned();
     let press: PressTx<App> = Rc::new(move |_: &mut App, tx: &mut Tx| tx.copy(w.clone()));
     let copy = icon_button(t, &format!("copy-{key}"), "Copy", &icons::COPY, None, false, Some(press));
     let corner = row().key(format!("{key}-copy-corner")).pin(None, Some(-t.control.sm / 2.0), Some(0.0), None).group_opacity(0.0, 1.0).child(copy);
-    col().key(format!("{key}-hover")).w_full().max_w(width).hover_group().child(message).child(corner)
+    // The second action (Fork from here) sits just under Copy, on the message itself, so neither covers what stands above it.
+    let under = extra.map(|x| row().key(format!("{key}-extra-corner")).pin(None, Some(t.control.sm / 2.0 + 2.0), Some(0.0), None).group_opacity(0.0, 1.0).child(x));
+    let mut out = col().key(format!("{key}-hover")).w_full().max_w(width).hover_group().child(message).child(corner);
+    if let Some(u) = under {
+        out = out.child(u);
+    }
+    out
 }
 
 /// A step's mark, from the one mark per state (`status_mark`): the turning teal ring while it runs, a tick once done, a red dot for a

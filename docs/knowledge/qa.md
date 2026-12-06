@@ -626,6 +626,7 @@ Generated from `apps/neko/qa/*.json` (the docs lint, `crates/neko-core/tests/doc
 | `plugins` | Plugins: paste a server, approve it, test it, set a secret, let a cat use it | fake CLI |
 | `question-answered-by-parent` | A kitten asks the agent, the agent answers, and the kitten goes on; nothing reaches Needs you | fake CLI |
 | `question-to-person` | The agent passes a kitten's question to the person; their answer goes back down | fake CLI |
+| `side-and-fork` | a side question answered in a read-only fork of the thread's session (the thread unchanged, closing asks once), Fork into a new thread whose own copy has the run's files and that continues a fork of the conversation; the overlays' checks are headless only | fake CLI, headless and window |
 | `attach-mention` | + attaches a screenshot (Image #1 chip), @ mentions a file and a thread, the CLI gets an image block, the echo names all three; then a new thread starts with a screenshot (the picker step, the second thread and New thread are headless only) | fake CLI, headless and window |
 | `real-attach` | A red square with the word ACME is attached with +; the real CLI is asked which word Image #1 shows and must say ACME (the image block shape on the real CLI) | real CLI, headless (about $0.01, needs the owner's OK) |
 | `queue` | Option-Return queues; both run in order after the turn; Discard drops one | fake CLI |

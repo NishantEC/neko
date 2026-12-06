@@ -171,6 +171,12 @@ fn totals(s: &App, t: &Theme, r: &UsageReport) -> El {
         parts.extend(cost_words(k));
         body = body.child(text(format!("Of which kittens: {}", parts.join(" \u{b7} "))).key("usage-kittens").font(t.ty.sm).color(t.ink_muted()).wrap().min_w(0.0));
     }
+    if r.side.runs > 0 {
+        let k = &r.side;
+        let mut parts = vec![tokens_words(k)];
+        parts.extend(cost_words(k));
+        body = body.child(text(format!("Of which side questions: {}", parts.join(" \u{b7} "))).key("usage-side").font(t.ty.sm).color(t.ink_muted()).wrap().min_w(0.0));
+    }
     sec.child(body)
 }
 
@@ -203,10 +209,10 @@ fn thread_rows(s: &App, t: &Theme, project: &str, th: &ThreadUsage, rows: &mut V
     let id = th.task.clone();
     rows.push(if known { line.on_press(move |s: &mut App| s.open_task_id(&id)).on_key(move |_: &mut App, _: &KeyEvent, _: &mut Tx| false) } else { line });
     let _ = project;
-    if th.kittens.is_empty() {
+    if th.kittens.is_empty() && th.side.is_empty() {
         return;
     }
-    // The thread's own runs apart, when it has kittens: what they add is then plain.
+    // The thread's own runs apart, when it has kittens or side questions: what they add is then plain.
     if !th.own.is_empty() {
         rows.push(
             row()
@@ -232,6 +238,22 @@ fn thread_rows(s: &App, t: &Theme, project: &str, th: &ThreadUsage, rows: &mut V
         let mut r = row().key(format!("usage-kitten-{}", k.task.0)).role("listitem").label(label).w_full().h(t.control.md).pl(t.space.at(7.0)).pr(t.space.at(1.5)).gap(t.space.at(2.0)).center_y();
         r = r.child(text(who).font(weight(t.ty.xs, t.ty.medium)).color(t.ink_muted()).a11y_hidden()).child(text(k.title.clone()).font(t.ty.xs).color(t.ink_faint()).truncate().grow(1.0).min_w(0.0).a11y_hidden());
         rows.push(r.child(figures(t, &k.sum, true)));
+    }
+    if !th.side.is_empty() {
+        rows.push(
+            row()
+                .key(format!("usage-side-{}", th.task.0))
+                .role("listitem")
+                .label(format!("Of which side questions, {}", figures_name(&th.side)))
+                .w_full()
+                .h(t.control.md)
+                .pl(t.space.at(7.0))
+                .pr(t.space.at(1.5))
+                .gap(t.space.at(2.0))
+                .center_y()
+                .child(text("Of which side questions").font(t.ty.xs).color(t.ink_faint()).grow(1.0).a11y_hidden())
+                .child(figures(t, &th.side, true)),
+        );
     }
 }
 

@@ -285,7 +285,13 @@ while a menu is open **with a row to pick**; closed, or with only the No project
 the send keys of this page are unchanged ("Answer the request above" still holds; typing and attaching stay possible then). The menus
 are `listbox`es of `option`s (a row's name is its words and its line); a chip is a named group.
 
-### Not here yet
+### Side questions and quotes (protocol 51)
+
+`/side question` (it is in the `/` menu) and ⌥⌘S ask a quick question in a read-only fork of the thread's conversation, in a panel, and send
+nothing to the thread; "Add to thread" puts the question and answer in the box as a quote (not sent). Words selected in a message offer
+Comment (⌥⌘C), which puts them in the box as a quote with the caret after it. `side-and-fork.md`.
+
+## Not here yet
 
 - Thumbnails are made for PNG and JPEG only (a GIF or WebP chip shows a picture icon); the picture itself still goes to the CLI.
 - `@` finds threads by title only (⌘K's search of what was said could back it), and Pull requests and People (Capy's `+` menu) are not here.

@@ -1,0 +1,269 @@
+{
+  "name": "side-and-fork",
+  "title": "A side question, a fork from a run into a copy with its files, and a comment on selected words",
+  "about": "In a git project a thread runs and edits two files in its own worktree. Option-Command-S opens the side panel: the question is answered in a fork of the thread's conversation (`--resume ID --fork-session`, read only) and the thread does not change; closing the panel asks once, because it holds an answer. Option-Command-F opens the fork menu and Fork makes a new thread in the same project whose own copy holds the run's files, with a quiet \"Forked from\" line in it. Selecting words and pressing Comment puts them in the composer as a quote.",
+  "cli": [
+    "fake"
+  ],
+  "window": true,
+  "setup": {
+    "files": {
+      "acme-api": {
+        "git": true,
+        "files": {
+          "README.md": "# Acme\nA small project.\n",
+          "src/main.rs": "fn main() {}\n"
+        }
+      }
+    },
+    "daemon_env": {
+      "NEKO_FAKE_RECORD": "$work/fake-record.jsonl"
+    }
+  },
+  "steps": [
+    {
+      "do": "choose-folder",
+      "path": "$files/acme-api"
+    },
+    {
+      "do": "wait",
+      "until": {
+        "see": {
+          "key": "workspace-picker",
+          "label": "acme-api"
+        }
+      },
+      "expect": "The repository is the project of the new thread"
+    },
+    {
+      "do": "click",
+      "on": {
+        "key": "composer-input"
+      }
+    },
+    {
+      "do": "type",
+      "text": "Tidy the project [fake:edit]"
+    },
+    {
+      "do": "key",
+      "key": "return"
+    },
+    {
+      "do": "wait",
+      "until": {
+        "see": {
+          "name": "Worked for"
+        }
+      },
+      "within": 30,
+      "expect": "The run edits README.md and adds src/retry/mod.rs in its own worktree, and finishes"
+    },
+    {
+      "do": "key",
+      "key": "alt+cmd+s",
+      "fate": false,
+      "why": "Option-Command-S opens the side panel: it sends nothing to the thread"
+    },
+    {
+      "do": "wait",
+      "until": {
+        "see": {
+          "key": "side-panel",
+          "label": "Side question"
+        }
+      },
+      "within": 10,
+      "window": false,
+      "expect": "The side panel is on screen, a region named Side question (the real accessibility tree goes stale in Rune, voiceover.md: the window's own check is the picture after the answer)"
+    },
+    {
+      "do": "click",
+      "on": {
+        "key": "side-input"
+      }
+    },
+    {
+      "do": "type",
+      "text": "Which file did you add?"
+    },
+    {
+      "do": "key",
+      "key": "return",
+      "fate": false,
+      "why": "Return in the side panel asks the side question: nothing is sent to the thread"
+    },
+    {
+      "do": "wait",
+      "until": {
+        "see": {
+          "text": "I remember our conversation"
+        }
+      },
+      "within": 40,
+      "expect": "The answer comes in the panel, from a fork of the thread's conversation",
+      "window_pause": 4,
+      "window": false
+    },
+    {
+      "do": "snap",
+      "name": "side-answered",
+      "expect": "The panel over the composer holds the question and the answer; the thread behind it is as it was"
+    },
+    {
+      "do": "assert",
+      "that": {
+        "all": [
+          {
+            "see": {
+              "text": "Changed "
+            }
+          },
+          {
+            "sh": {
+              "run": "grep -c -- '--fork-session' fake-record.jsonl || true",
+              "is": "1"
+            }
+          },
+          {
+            "sh": {
+              "run": "grep -c 'disallowedTools' fake-record.jsonl || true",
+              "is": "1"
+            }
+          }
+        ]
+      },
+      "expect": "The thread still shows its one run's changes; the side question was the only start with --fork-session, and it had the tools that change things taken away",
+      "window": false
+    },
+    {
+      "do": "key",
+      "key": "escape",
+      "fate": false,
+      "why": "Escape closes the panel: it holds an answer, so one line asks first"
+    },
+    {
+      "do": "wait",
+      "until": {
+        "see": {
+          "key": "side-confirm"
+        }
+      },
+      "within": 5,
+      "expect": "Closing a panel with an answer asks once: Discard this answer?",
+      "window": false
+    },
+    {
+      "do": "click",
+      "on": {
+        "key": "side-discard"
+      }
+    },
+    {
+      "do": "wait",
+      "until": {
+        "gone": {
+          "key": "side-panel"
+        }
+      },
+      "within": 5,
+      "expect": "Discard closes the panel and nothing of it stays in the thread",
+      "window": false
+    },
+    {
+      "do": "key",
+      "key": "alt+cmd+f",
+      "fate": false,
+      "why": "Option-Command-F opens the fork menu: it sends nothing"
+    },
+    {
+      "do": "wait",
+      "until": {
+        "see": {
+          "key": "fork-full"
+        }
+      },
+      "within": 10,
+      "expect": "The fork menu offers Fork and Fork with a summary",
+      "window": false
+    },
+    {
+      "do": "snap",
+      "name": "fork-menu",
+      "expect": "The menu over the composer: Fork, and Fork with a summary, each with a line that says what it makes"
+    },
+    {
+      "do": "click",
+      "on": {
+        "key": "fork-full"
+      },
+      "fate": false
+    },
+    {
+      "do": "wait",
+      "until": {
+        "see": {
+          "text": "Forked from"
+        }
+      },
+      "within": 30,
+      "expect": "The new thread opens with its quiet line: Forked from the first thread"
+    },
+    {
+      "do": "snap",
+      "name": "forked",
+      "expect": "The forked thread, with its line and a link back; nothing has run in it yet"
+    },
+    {
+      "do": "assert",
+      "that": {
+        "sh": {
+          "run": "git -C files/acme-api worktree list --porcelain | sed -n 's/^worktree //p' | while read d; do test -f \"$d/src/retry/mod.rs\" && grep -q tidy \"$d/README.md\" && echo has; done | wc -l | tr -d ' '",
+          "is": "2"
+        }
+      },
+      "expect": "Two worktrees hold the run's files (README.md changed, src/retry/mod.rs added): the thread's and the fork's own copy",
+      "window": false
+    },
+    {
+      "do": "click",
+      "on": {
+        "key": "reply-input"
+      }
+    },
+    {
+      "do": "type",
+      "text": "Carry on here [fake:plain]"
+    },
+    {
+      "do": "key",
+      "key": "return"
+    },
+    {
+      "do": "wait",
+      "until": {
+        "see": {
+          "text": "as a fork"
+        }
+      },
+      "within": 40,
+      "expect": "The fork's first message continues a fork of the conversation: the fake says it remembers the first thread's session",
+      "window": false
+    },
+    {
+      "do": "wait",
+      "until": {
+        "see": {
+          "text": "Forked from"
+        }
+      },
+      "within": 5,
+      "expect": "The line is still there"
+    },
+    {
+      "do": "snap",
+      "name": "fork-answered",
+      "expect": "The fork answered from the conversation it was forked from"
+    }
+  ]
+}

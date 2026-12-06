@@ -42,16 +42,17 @@ fn a_report_and_a_threads_totals() {
         from_ms: 7,
         total: sum.clone(),
         kittens: UsageSum::default(),
+        side: UsageSum::default(),
         projects: vec![ProjectUsage {
             workspace: "default".into(),
             name: "General".into(),
-            threads: vec![ThreadUsage { task: TaskId("task_a".into()), title: "T".into(), own: sum.clone(), kittens: vec![KittenUsage { task: TaskId("task_b".into()), title: "K".into(), number: Some("1".into()), sum: UsageSum::default() }] }],
+            threads: vec![ThreadUsage { task: TaskId("task_a".into()), title: "T".into(), own: sum.clone(), kittens: vec![KittenUsage { task: TaskId("task_b".into()), title: "K".into(), number: Some("1".into()), sum: UsageSum::default() }], side: UsageSum::default() }],
         }],
         limits: vec![],
     };
     let json = serde_json::to_string(&Reply::Usage { report: report.clone() }).unwrap();
     assert!(json.starts_with(r#"{"type":"usage","report":{"from_ms":7,"total":{"runs":2,"input_tokens":100,"output_tokens":50,"cache_read_tokens":900,"cache_write_tokens":10,"cost_usd":0.5,"api_equivalent":true}"#), "{json}");
     assert_eq!(serde_json::from_str::<Reply>(&json).unwrap(), Reply::Usage { report });
-    let totals = ThreadTotals { task: TaskId("task_a".into()), sum, kittens: UsageSum::default() };
+    let totals = ThreadTotals { task: TaskId("task_a".into()), sum, kittens: UsageSum::default(), side: UsageSum::default() };
     assert_eq!(serde_json::from_str::<Reply>(&serde_json::to_string(&Reply::ThreadUsage { totals: totals.clone() }).unwrap()).unwrap(), Reply::ThreadUsage { totals });
 }

@@ -878,6 +878,9 @@ fn answer(text: &str, conn: u64, said_hello: &mut bool, shared: &Arc<Shared>) ->
         Request::CreateTask { words, workspace, in_folder, from_branch, crew, choices } => create_task(shared, words, workspace, in_folder, from_branch, crew, choices, Vec::new()),
         Request::CreateTaskAttached { words, workspace, in_folder, from_branch, crew, choices, attachments } => create_task(shared, words, workspace, in_folder, from_branch, crew, choices, attachments),
         Request::RemoveTask { task } => runs::remove_task(shared, &task),
+        Request::AskSide { task, side, question } => crate::side::ask(shared, &task, &side, &question),
+        Request::CloseSide { task, side } => crate::side::close(shared, &task, &side),
+        Request::ForkThread { task, run, summary } => crate::fork::fork(shared, &task, run, summary),
         Request::ListCats => match lock(&shared.core).cats() {
             Ok(cats) => Reply::Cats { cats },
             Err(e) => internal(e),

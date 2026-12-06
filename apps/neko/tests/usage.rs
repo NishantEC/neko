@@ -41,15 +41,18 @@ fn the_page_reads_at_a_glance_in_light_dark_and_narrow() {
 fn tokens_cache_cost_and_the_split_show_kittens_under_their_thread() {
     let rt = runtime((1200.0, 1400.0), false, scene("usage"));
     let t = texts(&rt);
-    assert!(t.iter().any(|x| x == "35.5M tokens"), "{t:?}");
+    assert!(t.iter().any(|x| x == "36.3M tokens"), "{t:?}");
     assert!(t.iter().any(|x| x == "93% cache hit"), "{t:?}");
-    assert!(t.iter().any(|x| x == "$12.15"), "the cost as reported: {t:?}");
+    assert!(t.iter().any(|x| x == "$12.27"), "the cost as reported: {t:?}");
     assert!(t.iter().any(|x| x.starts_with("API-equivalent, as Claude Code reports it")), "{t:?}");
     assert!(t.iter().any(|x| x.starts_with("Of which kittens: ")), "{t:?}");
+    assert!(t.iter().any(|x| x.starts_with("Of which side questions: ")), "side questions are in the total and shown apart: {t:?}");
+    assert!(has_key(&rt, "usage-side"), "the page's line");
+    assert!(rt.elements().iter().any(|e| e.key.as_deref().is_some_and(|k| k.starts_with("usage-side-task_"))), "and a row under its thread");
     for k in ["usage-kind-0", "usage-kind-1", "usage-kind-2", "usage-kind-3"] {
         assert!(has_key(&rt, k), "{k}");
     }
-    assert!(label_of(&rt, "usage-kind-0").unwrap().starts_with("Cached: 33M tokens"));
+    assert!(label_of(&rt, "usage-kind-0").unwrap().starts_with("Cached: 33.8M tokens"));
     let kitten = rt.elements().into_iter().filter(|e| e.key.as_deref().is_some_and(|k| k.starts_with("usage-kitten-"))).count();
     assert_eq!(kitten, 2, "both kittens, each under the thread that started them");
     assert!(rt.elements().iter().any(|e| e.label.as_deref().is_some_and(|l| l.starts_with("Kitten 1, Profile the cargo build"))));

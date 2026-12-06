@@ -62,7 +62,9 @@
 //! When stdin closes it exits, as the real CLI does; with `NEKO_FAKE_LINGER_MS` set it first keeps running that many milliseconds (a
 //! CLI slow to exit after its last `result`), and records `{"linger_ms": N, "pid": PID}`.
 //!
-//! With `--resume ID` it continues conversation ID and says so. `--version` and `auth status --json` answer like the real CLI
+//! With `--resume ID` it continues conversation ID and says so. With `--resume ID --fork-session` it starts a new conversation of its
+//! own (`fake-fork-…`, printed in its init as Claude Code does) that begins as ID was; ID itself is not continued. A run that was
+//! forked says "(a fork of ID)" in its answer. `--version` and `auth status --json` answer like the real CLI
 //! (`NEKO_FAKE_AUTH=out` makes it signed out). It also serves as the run guard in tests (`--neko-run-guard`). With `--model NAME`
 //! it reports NAME as its model (opus, sonnet and haiku as `claude-opus-5-5`, `claude-sonnet-5-5`, `claude-haiku-5-5`; else `claude-fake-1`).
 //!
@@ -295,6 +297,8 @@ struct Fake {
     allowed: Vec<String>,
     session: String,
     resumed: bool,
+    /// The session this one was forked from (`--resume ID --fork-session`).
+    fork_of: Option<String>,
     cwd: String,
     input: Receiver<Value>,
     /// Lines that arrived while a script waited for something else.
@@ -1255,7 +1259,9 @@ impl Fake {
                 self.result(text, false);
             }
             _ => {
-                let text = if self.resumed {
+                let text = if let Some(from) = &self.fork_of {
+                    format!("I remember our conversation {from}, as a fork ({}). You said: {}", self.session, words.trim())
+                } else if self.resumed {
                     format!("I remember our conversation {}. You said: {}", self.session, words.trim())
                 } else {
                     "Hello from the fake **Claude Code**. Nothing was changed.".to_owned()
@@ -1368,8 +1374,13 @@ fn main() {
         }
     });
     let cwd = std::env::current_dir().map(|d| d.to_string_lossy().into_owned()).unwrap_or_default();
-    let session = resume.clone().unwrap_or_else(|| format!("fake-{}-{}", std::process::id(), now_s()));
-    let mut fake = Fake { hooks: hooks_from(settings.as_deref()), allowed: allowed_by_settings(), session: session.clone(), resumed: resume.is_some(), cwd: cwd.clone(), input: rx, queued: Vec::new(), steered: Vec::new(), replay: args.iter().any(|a| a == "--replay-user-messages"), n: 0, mcp, mcp_specs, servers: Default::default(), cache_read: 15_200, images: Vec::new() };
+    let forked = resume.is_some() && args.iter().any(|a| a == "--fork-session");
+    let session = match (&resume, forked) {
+        (Some(_), true) => format!("fake-fork-{}-{}", std::process::id(), now_s()),
+        (Some(id), false) => id.clone(),
+        (None, _) => format!("fake-{}-{}", std::process::id(), now_s()),
+    };
+    let mut fake = Fake { hooks: hooks_from(settings.as_deref()), allowed: allowed_by_settings(), session: session.clone(), resumed: resume.is_some(), fork_of: resume.clone().filter(|_| forked), cwd: cwd.clone(), input: rx, queued: Vec::new(), steered: Vec::new(), replay: args.iter().any(|a| a == "--replay-user-messages"), n: 0, mcp, mcp_specs, servers: Default::default(), cache_read: 15_200, images: Vec::new() };
     let mut started = false;
     loop {
         let v = if fake.queued.is_empty() {

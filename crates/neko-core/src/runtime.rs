@@ -99,6 +99,9 @@ pub struct StartSpec {
     pub effort: Option<String>,
     /// This one message runs in plan mode (`/plan`): `--permission-mode plan` in place of the thread's mode, for this run only.
     pub plan: bool,
+    /// Resume `resume` as a new session of its own (`--fork-session`, protocol 51): the conversation up to now is the new session's
+    /// start, and the first one is left as it was. Only with `resume`; a side question and the first run of a forked thread.
+    pub fork: bool,
     /// The plugins whose sending steps the Outbox holds (docs/knowledge/outbox.md). When there are any, the run has its hook in every
     /// mode, for those tools at least.
     pub outbox: Vec<crate::outbox::Rule>,

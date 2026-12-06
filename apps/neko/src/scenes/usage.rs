@@ -36,24 +36,28 @@ fn report(s: &App) -> UsageReport {
             kitten(21, "1", "Profile the cargo build", sum(3, 9_000, 21_000, 6_900_000, 410_000, Some(2.31))),
             kitten(22, "2", "Compare the cache settings", sum(2, 4_000, 9_500, 2_100_000, 150_000, Some(0.74))),
         ],
+        side: sum(1, 2_000, 3_500, 800_000, 40_000, Some(0.12)),
     };
-    let rename = ThreadUsage { task: id(3), title: "Rename the Settings button to Preferences across the app".into(), own: sum(4, 12_000, 28_000, 5_200_000, 380_000, Some(1.92)), kittens: vec![] };
-    let notes = ThreadUsage { task: id(4), title: "Draft the release notes for 0.2 and send them to Lee for a read".into(), own: sum(2, 3_000, 9_000, 410_000, 90_000, Some(0.28)), kittens: vec![] };
-    let tidy = ThreadUsage { task: id(1), title: "Tidy the Downloads folder into Archive and Screenshots".into(), own: sum(1, 800, 2_100, 0, 21_000, Some(0.06)), kittens: vec![] };
+    let rename = ThreadUsage { task: id(3), title: "Rename the Settings button to Preferences across the app".into(), own: sum(4, 12_000, 28_000, 5_200_000, 380_000, Some(1.92)), kittens: vec![], side: UsageSum::default() };
+    let notes = ThreadUsage { task: id(4), title: "Draft the release notes for 0.2 and send them to Lee for a read".into(), own: sum(2, 3_000, 9_000, 410_000, 90_000, Some(0.28)), kittens: vec![], side: UsageSum::default() };
+    let tidy = ThreadUsage { task: id(1), title: "Tidy the Downloads folder into Archive and Screenshots".into(), own: sum(1, 800, 2_100, 0, 21_000, Some(0.06)), kittens: vec![], side: UsageSum::default() };
     let acme = ProjectUsage { workspace: "ws_acme".into(), name: "acme-api".into(), threads: vec![nightly.clone(), rename.clone()] };
     let general = ProjectUsage { workspace: "default".into(), name: "No project".into(), threads: vec![notes.clone(), tidy.clone()] };
     let mut total = UsageSum::default();
     let mut kittens = UsageSum::default();
+    let mut side = UsageSum::default();
     for p in [&acme, &general] {
         total.add(&p.whole());
         for t in &p.threads {
             kittens.add(&t.kittens_sum());
+            side.add(&t.side);
         }
     }
     UsageReport {
         from_ms: s.now_ms - 7 * DAY,
         total,
         kittens,
+        side,
         projects: vec![acme, general],
         limits: s.limits.clone(),
     }
@@ -97,9 +101,9 @@ pub fn today(s: &mut App) {
     open_page(s);
     s.usage_range = Range::Today;
     s.limits = vec![window(s, "five_hour", Some(0.12), "allowed", 4 * HOUR), window(s, "seven_day", Some(0.08), "allowed", 5 * DAY)];
-    let notes = ThreadUsage { task: id(4), title: "Draft the release notes for 0.2 and send them to Lee for a read".into(), own: sum(2, 3_000, 9_000, 410_000, 90_000, Some(0.28)), kittens: vec![] };
+    let notes = ThreadUsage { task: id(4), title: "Draft the release notes for 0.2 and send them to Lee for a read".into(), own: sum(2, 3_000, 9_000, 410_000, 90_000, Some(0.28)), kittens: vec![], side: UsageSum::default() };
     let p = ProjectUsage { workspace: "default".into(), name: "No project".into(), threads: vec![notes] };
-    s.usage = Some(UsageReport { from_ms: s.now_ms - 3 * HOUR, total: p.whole(), kittens: UsageSum::default(), projects: vec![p], limits: s.limits.clone() });
+    s.usage = Some(UsageReport { from_ms: s.now_ms - 3 * HOUR, total: p.whole(), kittens: UsageSum::default(), side: UsageSum::default(), projects: vec![p], limits: s.limits.clone() });
 }
 
 /// The sidebar's foot with the meter: the five-hour limit is past half. The thread list behind it is the usual one.
@@ -120,6 +124,6 @@ pub fn meter_limited(s: &mut App) {
 pub fn overview(s: &mut App) {
     super::task_undo(s);
     let root = s.open.clone().expect("a thread is open");
-    s.thread_usage.insert(root.clone(), ThreadTotals { task: root, sum: sum(5, 21_000, 37_000, 9_800_000, 610_000, Some(3.4)), kittens: sum(2, 4_000, 9_500, 2_100_000, 150_000, Some(0.74)) });
+    s.thread_usage.insert(root.clone(), ThreadTotals { task: root, sum: sum(5, 21_000, 37_000, 9_800_000, 610_000, Some(3.4)), kittens: sum(2, 4_000, 9_500, 2_100_000, 150_000, Some(0.74)), side: UsageSum::default() });
     super::open_pane(s, crate::pane::Tab::Overview);
 }

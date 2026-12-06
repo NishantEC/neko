@@ -458,6 +458,9 @@ impl App {
                     let _ = rank;
                     items.push(Item { section: "Neko", label: "plan".to_owned(), detail: Some("Plan first: the agent proposes, you approve".to_owned()), insert: Insert::Words("/plan ".to_owned()), kind: "command" });
                 }
+                if let Some(_rank) = matches_query("side", &q) {
+                    items.push(Item { section: "Neko", label: "side".to_owned(), detail: Some("A quick question in a copy of this conversation, kept out of the thread".to_owned()), insert: Insert::Words("/side ".to_owned()), kind: "command" });
+                }
                 if let Some(f) = fetched {
                     let mut commands: Vec<_> = f.mentions.commands.iter().filter_map(|c| matches_query(&c.name, &q).map(|r| (r, c))).collect();
                     commands.sort_by_key(|(r, _)| *r);

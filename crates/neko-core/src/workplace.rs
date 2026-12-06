@@ -101,6 +101,17 @@ pub fn folder_branch(dir: &Path) -> Option<String> {
 
 /// Makes (or finds again) the place a task works in.
 pub fn prepare(data_dir: &Path, task: &TaskId, folder: Option<&str>, how: &Placement) -> Result<Place, PlaceError> {
+    prepare_at(data_dir, task, folder, how, None)
+}
+
+/// A forked thread's own copy (docs/knowledge/side-and-fork.md): a worktree on a branch of its own that starts from `commit`, a
+/// checkpoint commit of the thread it was forked from (`docs/knowledge/undo.md`), so its files are the source's at the end of that run.
+/// `repo` is the person's repository (where the checkpoint's objects are); `folder` the project's folder, as for any thread.
+pub fn prepare_from_commit(data_dir: &Path, task: &TaskId, folder: &str, commit: &str) -> Result<Place, PlaceError> {
+    prepare_at(data_dir, task, Some(folder), &Placement::default(), Some(commit))
+}
+
+fn prepare_at(data_dir: &Path, task: &TaskId, folder: Option<&str>, how: &Placement, from_commit: Option<&str>) -> Result<Place, PlaceError> {
     let short = short_id(task);
     let Some(folder) = folder else {
         let dir = data_dir.join(files::SCRATCH).join(&short);
@@ -117,7 +128,10 @@ pub fn prepare(data_dir: &Path, task: &TaskId, folder: Option<&str>, how: &Place
     }
     let root = git_out(chosen, &["rev-parse", "--show-toplevel"]).map(PathBuf::from);
     // The commit the worktree starts from: the chosen branch's tip, else the commit the checkout is on.
-    let start = how.from_branch.as_deref().filter(|b| branch_name_ok(b)).map_or_else(|| "HEAD".to_owned(), |b| format!("refs/heads/{b}^{{commit}}"));
+    let start = match from_commit {
+        Some(c) => format!("{c}^{{commit}}"),
+        None => how.from_branch.as_deref().filter(|b| branch_name_ok(b)).map_or_else(|| "HEAD".to_owned(), |b| format!("refs/heads/{b}^{{commit}}")),
+    };
     let base = root.as_ref().and_then(|_| git_out(chosen, &["rev-parse", "--verify", &start]));
     if root.is_some() && base.is_none() && how.from_branch.is_some() && git_out(chosen, &["rev-parse", "--verify", "HEAD"]).is_some() {
         return Err(PlaceError::Other(format!("Neko could not find the branch {} in {folder}.", how.from_branch.as_deref().unwrap_or_default())));

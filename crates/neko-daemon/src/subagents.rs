@@ -378,7 +378,7 @@ fn deliver_wakes(shared: &Arc<Shared>) {
                     }
                     due
                 };
-                if due > Instant::now() || paused(shared) || lock(&shared.runs.active).len() >= max_runs() || heat::level() == Heat::Wait {
+                if due > Instant::now() || paused(shared) || crate::side::running(shared) >= max_runs() || heat::level() == Heat::Wait {
                     if heat::level() == Heat::Wait {
                         let at = Instant::now() + heat::recheck();
                         let mut st = lock(&shared.subagents.state);

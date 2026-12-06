@@ -138,6 +138,17 @@ pub const SCENES: &[Scene] = &[
     ("cattain-thread", |s| { cattains::thread(s); finish(s) }),
     ("cattain-thread-new", |s| { cattains::thread_new(s); finish(s) }),
     ("cattain-digest", |s| { cattains::digest(s); finish(s) }),
+    ("side-thinking", |s| { side_fork::thinking(s); finish(s) }),
+    ("side-answered", |s| { side_fork::answered(s); finish(s) }),
+    ("side-confirm", |s| { side_fork::confirm(s); finish(s) }),
+    ("side-refused", |s| { side_fork::refused(s); finish(s) }),
+    ("side-about-selection", |s| { side_fork::about(s); finish(s) }),
+    ("selection-bar", |s| { side_fork::selection(s); finish(s) }),
+    ("fork-menu", |s| { side_fork::menu(s); finish(s) }),
+    ("fork-menu-kitten", |s| { side_fork::kitten_menu(s); finish(s) }),
+    ("fork-into", |s| { side_fork::into(s); finish(s) }),
+    ("fork-from", |s| { side_fork::from(s); finish(s) }),
+    ("fork-from-summary", |s| { side_fork::from_summary(s); finish(s) }),
     ("cattain-files", |s| { cattains::files(s); finish(s) }),
     ("cattain-files-editing", |s| { cattains::files_editing(s); finish(s) }),
     ("cattain-files-notes", |s| { cattains::files_notes(s); finish(s) }),
@@ -425,6 +436,7 @@ mod email;
 mod import;
 mod make_cattain;
 mod outbox;
+mod side_fork;
 mod plugins;
 mod projects;
 mod search;

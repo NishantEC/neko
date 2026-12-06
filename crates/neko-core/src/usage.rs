@@ -29,12 +29,17 @@ const ROWS: &str = "SELECT t.id, t.title, t.sub_number, t.root_id, COALESCE(rt.t
     FROM usage u JOIN runs r ON r.id = u.run_id JOIN tasks t ON t.id = r.task_id \
     LEFT JOIN tasks rt ON rt.id = t.root_id LEFT JOIN workspaces w ON w.id = COALESCE(rt.workspace_id, t.workspace_id)";
 
+/// A side question's usage row with its thread and project, the columns `ROWS` has after the ids.
+const SIDE_ROWS: &str = "SELECT t.id, t.title, t.workspace_id, COALESCE(w.name, ''), s.input_tokens, s.output_tokens, s.cached_tokens, s.cache_write_tokens, s.cost_usd, s.pricing \
+    FROM side_usage s JOIN tasks t ON t.id = s.task_id LEFT JOIN workspaces w ON w.id = t.workspace_id";
+
 impl Store {
     /// What the runs that started at or after `from_ms` used, split by project, thread and kitten, with the limits as last reported.
     pub fn usage_report(&self, from_ms: i64) -> Result<UsageReport, StoreError> {
         let mut st = self.conn.prepare_cached(&format!("{ROWS} WHERE r.started_ms >= ?1"))?;
         let mut rows = st.query([from_ms])?;
         let mut report = UsageReport { from_ms, ..Default::default() };
+        let mut side_rows: Vec<(String, String, String, String, String, UsageSum)> = Vec::new();
         // workspace -> (name, thread -> usage)
         let mut projects: HashMap<String, (String, HashMap<String, ThreadUsage>)> = HashMap::new();
         while let Some(r) = rows.next()? {
@@ -44,7 +49,7 @@ impl Store {
             report.total.add(&sum);
             let thread = root.clone().unwrap_or_else(|| task.clone());
             let entry = projects.entry(workspace).or_insert_with(|| (ws_name, HashMap::new()));
-            let t = entry.1.entry(thread.clone()).or_insert_with(|| ThreadUsage { task: TaskId(thread.clone()), title: thread_title, own: UsageSum::default(), kittens: Vec::new() });
+            let t = entry.1.entry(thread.clone()).or_insert_with(|| ThreadUsage { task: TaskId(thread.clone()), title: thread_title, own: UsageSum::default(), kittens: Vec::new(), side: UsageSum::default() });
             if root.is_some() {
                 report.kittens.add(&sum);
                 match t.kittens.iter_mut().find(|k| k.task.0 == task) {
@@ -54,6 +59,23 @@ impl Store {
             } else {
                 t.own.add(&sum);
             }
+        }
+        drop(rows);
+        drop(st);
+        // Side questions (`side-and-fork.md`): no run of their own, so each is under the thread it was asked in.
+        let mut side = self.conn.prepare_cached(&format!("{SIDE_ROWS} WHERE s.at_ms >= ?1"))?;
+        let mut rows = side.query([from_ms])?;
+        while let Some(r) = rows.next()? {
+            let (thread, title, workspace, ws_name): (String, String, String, String) = (r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?);
+            let sum = sum_of(r.get(4)?, r.get(5)?, r.get(6)?, r.get(7)?, r.get(8)?, &r.get::<_, String>(9)?);
+            side_rows.push((thread, title, workspace, ws_name, String::new(), sum));
+        }
+        for (thread, title, workspace, ws_name, _, sum) in side_rows {
+            report.total.add(&sum);
+            report.side.add(&sum);
+            let entry = projects.entry(workspace).or_insert_with(|| (ws_name, HashMap::new()));
+            let t = entry.1.entry(thread.clone()).or_insert_with(|| ThreadUsage { task: TaskId(thread.clone()), title, own: UsageSum::default(), kittens: Vec::new(), side: UsageSum::default() });
+            t.side.add(&sum);
         }
         for (workspace, (name, threads)) in projects {
             let mut threads: Vec<ThreadUsage> = threads.into_values().collect();
@@ -72,7 +94,7 @@ impl Store {
     pub fn thread_totals(&self, thread: &TaskId) -> Result<ThreadTotals, StoreError> {
         let mut st = self.conn.prepare_cached(&format!("{ROWS} WHERE t.id = ?1 OR t.root_id = ?1"))?;
         let mut rows = st.query(params![thread.0])?;
-        let mut totals = ThreadTotals { task: thread.clone(), sum: UsageSum::default(), kittens: UsageSum::default() };
+        let mut totals = ThreadTotals { task: thread.clone(), sum: UsageSum::default(), kittens: UsageSum::default(), side: UsageSum::default() };
         while let Some(r) = rows.next()? {
             let kitten = r.get::<_, Option<String>>(3)?.is_some();
             let sum = sum_of(r.get(7)?, r.get(8)?, r.get(9)?, r.get(10)?, r.get(11)?, &r.get::<_, String>(12)?);
@@ -81,7 +103,27 @@ impl Store {
                 totals.kittens.add(&sum);
             }
         }
+        drop(rows);
+        drop(st);
+        let mut side = self.conn.prepare_cached(&format!("{SIDE_ROWS} WHERE s.task_id = ?1"))?;
+        let mut rows = side.query(params![thread.0])?;
+        while let Some(r) = rows.next()? {
+            let sum = sum_of(r.get(4)?, r.get(5)?, r.get(6)?, r.get(7)?, r.get(8)?, &r.get::<_, String>(9)?);
+            totals.sum.add(&sum);
+            totals.side.add(&sum);
+        }
         Ok(totals)
+    }
+
+    /// Keeps what a side question used, under its thread: the figures Claude Code reported, as a run's are kept (`input_tokens` counts
+    /// the cache write too).
+    #[allow(clippy::too_many_arguments)]
+    pub fn record_side_usage(&mut self, id: &str, task: &TaskId, at_ms: i64, input: u64, output: u64, cached: u64, write: Option<u64>, cost: Option<f64>, pricing: neko_protocol::Pricing) -> Result<(), StoreError> {
+        self.conn.execute(
+            "INSERT OR REPLACE INTO side_usage (id, task_id, at_ms, input_tokens, output_tokens, cached_tokens, cache_write_tokens, cost_usd, pricing) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)",
+            params![id, task.0, at_ms, input as i64, output as i64, cached as i64, write.map(|w| w as i64), cost, crate::store::status_name(pricing)],
+        )?;
+        Ok(())
     }
 
     /// The newest report of each limit window, the short window first.

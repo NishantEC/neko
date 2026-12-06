@@ -532,6 +532,30 @@ const MIGRATIONS: &[Migration] = &[
         resets_at_ms INTEGER,
         seen_ms INTEGER NOT NULL
     );"),
+    // 35 (side questions and forks, docs/knowledge/side-and-fork.md; protocol 51): `forks` holds what a forked thread keeps until its first run: the
+    // thread and run it was made from, the conversation that run forks (`session`), the summary or note put before the person's first words
+    // (`context`), and whether it began from a summary. `side_usage` holds what each side question used, as Claude Code reported it, under the
+    // thread it was asked in (a side question has no run of its own).
+    Migration::Sql("CREATE TABLE forks (
+        task_id TEXT PRIMARY KEY,
+        source_id TEXT NOT NULL,
+        run_id TEXT,
+        session TEXT,
+        context TEXT,
+        summary INTEGER NOT NULL DEFAULT 0,
+        made_ms INTEGER NOT NULL
+    );
+    CREATE TABLE side_usage (
+        id TEXT PRIMARY KEY,
+        task_id TEXT NOT NULL,
+        at_ms INTEGER NOT NULL,
+        input_tokens INTEGER NOT NULL,
+        output_tokens INTEGER NOT NULL,
+        cached_tokens INTEGER NOT NULL,
+        cache_write_tokens INTEGER,
+        cost_usd REAL,
+        pricing TEXT NOT NULL
+    );"),
 ];
 
 /// Migration 9's step: each task's `latest_line` from its newest agent words.

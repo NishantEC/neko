@@ -220,6 +220,8 @@ impl Store {
         tx.execute("DELETE FROM usage WHERE run_id IN (SELECT id FROM runs WHERE task_id = ?1)", [&id.0])?;
         tx.execute("DELETE FROM permissions WHERE task_id = ?1", [&id.0])?;
         tx.execute("DELETE FROM checkpoints WHERE task_id = ?1", [&id.0])?;
+        tx.execute("DELETE FROM forks WHERE task_id = ?1", [&id.0])?;
+        tx.execute("DELETE FROM side_usage WHERE task_id = ?1", [&id.0])?;
         tx.execute("DELETE FROM parts WHERE task_id = ?1", [&id.0])?;
         tx.execute("DELETE FROM runs WHERE task_id = ?1", [&id.0])?;
         tx.execute("DELETE FROM tasks WHERE id = ?1", [&id.0])?;

@@ -50,7 +50,7 @@ fn stopped(shared: &Shared, run: &McpRun) -> bool {
 
 /// Whether Neko may start one more run by itself now: under the runs across Neko, the account's limit not reached, the Mac not warm.
 fn room(shared: &Shared) -> bool {
-    lock(&shared.runs.active).len() < crate::subagents::max_runs() && !crate::subagents::paused(shared) && heat::level() == Heat::Ok
+    crate::side::running(shared) < crate::subagents::max_runs() && !crate::subagents::paused(shared) && heat::level() == Heat::Ok
 }
 
 fn project_of(shared: &Shared, t: &Task) -> Option<String> {
@@ -334,7 +334,7 @@ fn start_queued(shared: &Arc<Shared>) -> bool {
         if lock(&shared.runs.active).contains_key(&t.id) {
             continue;
         }
-        if lock(&shared.runs.active).len() >= crate::subagents::max_runs() || crate::subagents::paused(shared) {
+        if crate::side::running(shared) >= crate::subagents::max_runs() || crate::subagents::paused(shared) {
             return false;
         }
         if heat::level() != Heat::Ok {

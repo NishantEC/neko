@@ -103,6 +103,9 @@ fn build() -> Vec<Command> {
         c("neko-pin", "Pin or unpin the thread", "Threads", "A thread is open", Thread, Window, Some("shift+cmd+p"), "pinned"),
         c("neko-settle", "Settle the thread", "Threads", "A thread is open", Thread, Window, Some("shift+cmd+s"), "settled put away"),
         c("neko-archive", "Archive the thread", "Threads", "A thread is open", Thread, Window, Some("ctrl+cmd+a"), "archived restore"),
+        c("neko-side", "Ask a side question", "Threads", "A thread is open, also while typing", Thread, Typing, Some("alt+cmd+s"), "side btw quick question copy conversation"),
+        c("neko-fork", "Fork the thread from here", "Threads", "A thread is open, also while typing", Thread, Typing, Some("alt+cmd+f"), "branch copy new thread summary"),
+        c("neko-comment", "Comment on the selected text", "Threads", "Words are selected in the conversation", Thread, Typing, Some("alt+cmd+c"), "quote selection reply"),
         c("neko-unread", "Mark the thread unread", "Threads", "A thread is open", Thread, Window, Some("shift+cmd+u"), "unread read"),
         c("neko-snooze", "Snooze the thread", "Threads", "A thread is open", Thread, Typing, Some("alt+cmd+z"), "snoozed later tomorrow next week remind"),
         Command { repeat: true, ..c("neko-previous", "Previous thread", "Threads", "Anywhere", Anywhere, Window, Some("cmd+["), "up before") },
@@ -653,6 +656,28 @@ pub fn run(id: &str, s: &mut App, tx: &mut Tx) -> bool {
         "step-down" => step(s, tx, 1),
         "neko-previous" => step(s, tx, -1),
         "neko-next" => step(s, tx, 1),
+        // The side question's panel, the fork menu and the comment (docs/knowledge/side-and-fork.md): each applies only where it can.
+        "neko-side" => {
+            if !thread || !s.side_open(None) {
+                return false;
+            }
+            tx.instant();
+            true
+        }
+        "neko-fork" => {
+            if !thread || !s.fork_menu_here() {
+                return false;
+            }
+            tx.instant();
+            true
+        }
+        "neko-comment" => {
+            if !thread || !s.comment_selection() {
+                return false;
+            }
+            tx.focus("reply-input", true);
+            true
+        }
         "neko-pin" | "neko-settle" | "neko-archive" | "neko-unread" | "neko-snooze" => {
             if !thread {
                 return false;

@@ -231,6 +231,15 @@ pub fn plan_mode(args: &mut Vec<String>) {
     }
 }
 
+/// Adds `--fork-session` when a run is to continue its conversation as a new session (docs/knowledge/side-and-fork.md). Claude Code
+/// documents it as "When resuming, create a new session ID instead of reusing the original (use with --resume or --continue)", so it
+/// is added only where `--resume ID` is: without one there is nothing to fork.
+pub fn fork_session(args: &mut Vec<String>, fork: bool) {
+    if fork && args.iter().any(|a| a == "--resume") {
+        args.push("--fork-session".to_owned());
+    }
+}
+
 /// Reads `claude auth status --json`: whether it is signed in and with which login. Never its account details.
 pub fn read_auth(out: &[u8]) -> (Option<bool>, Option<Login>) {
     let Ok(v) = serde_json::from_slice::<Value>(out) else { return (None, None) };
@@ -314,6 +323,7 @@ impl Runtime for ClaudeRuntime {
         if spec.plan {
             plan_mode(&mut args);
         }
+        fork_session(&mut args, spec.fork);
         let guarded = guard::spawn(&self.guard, &path, &args, &spec.workdir, &env, |c| {
             c.stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::piped());
         })
@@ -744,6 +754,21 @@ mod tests {
         }
         assert!(effort_arguments(None).is_empty() && effort_arguments(Some(" ")).is_empty());
         assert_eq!(effort_arguments(Some("high")), ["--effort", "high"]);
+    }
+
+    #[test]
+    fn a_fork_is_a_resume_with_fork_session_and_never_alone() {
+        // From `claude --help` (2.1.333): "--fork-session  When resuming, create a new session ID instead of reusing the original
+        // (use with --resume or --continue)". Neko forks only a resume.
+        let mut with = arguments(Some("s1"), PermissionMode::Follow, None, None, None, true, &[]);
+        fork_session(&mut with, true);
+        assert!(with.ends_with(&["--resume".to_owned(), "s1".to_owned(), "--fork-session".to_owned()]), "{with:?}");
+        let mut plain = arguments(Some("s1"), PermissionMode::Follow, None, None, None, true, &[]);
+        fork_session(&mut plain, false);
+        assert!(!plain.iter().any(|a| a == "--fork-session"), "no fork unless asked");
+        let mut none = arguments(None, PermissionMode::Follow, None, None, None, true, &[]);
+        fork_session(&mut none, true);
+        assert!(!none.iter().any(|a| a == "--fork-session"), "nothing to fork without a session");
     }
 
     #[test]

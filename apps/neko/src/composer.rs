@@ -127,6 +127,16 @@ impl App {
         let Some(task) = self.open.clone() else { return };
         // Tokens (files, threads, skills) said in the words the agent reads (`attach.rs`).
         let (edit, words) = self.reply_box().map(|r| (r.clone(), crate::attach::expand(r))).unwrap_or_default();
+        // `/side question`: asked in a side panel, not sent to the thread (docs/knowledge/side-and-fork.md).
+        if let Some(q) = words.trim().strip_prefix("/side").filter(|rest| rest.is_empty() || rest.starts_with(char::is_whitespace)).map(str::trim)
+            && self.thread_in_view().is_some()
+        {
+            let q = q.to_owned();
+            if self.side_open(Some(q).filter(|q| !q.is_empty())) {
+                self.replies.insert(task, rune::TextEdit::default());
+                return;
+            }
+        }
         let drafts: Vec<crate::attach::Draft> = self.drafts().to_vec();
         // A request waits for its answer: words are not sent past it.
         if (words.trim().is_empty() && drafts.is_empty()) || self.pending_request().is_some() {

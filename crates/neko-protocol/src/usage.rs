@@ -209,6 +209,9 @@ pub struct ThreadUsage {
     /// Its kittens' runs, one line each (the ones that ran in the range).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub kittens: Vec<KittenUsage>,
+    /// What side questions asked in this thread used (`side-and-fork.md`), apart.
+    #[serde(default, skip_serializing_if = "UsageSum::is_empty")]
+    pub side: UsageSum,
 }
 
 impl ThreadUsage {
@@ -224,6 +227,7 @@ impl ThreadUsage {
     pub fn whole(&self) -> UsageSum {
         let mut s = self.own.clone();
         s.add(&self.kittens_sum());
+        s.add(&self.side);
         s
     }
 }
@@ -256,6 +260,9 @@ pub struct UsageReport {
     pub total: UsageSum,
     /// Of which kittens' runs.
     pub kittens: UsageSum,
+    /// Of which side questions.
+    #[serde(default, skip_serializing_if = "UsageSum::is_empty")]
+    pub side: UsageSum,
     /// Biggest project first.
     pub projects: Vec<ProjectUsage>,
     /// The limits Claude Code last reported (whatever their age: a window that has reset is dropped by the screen).
@@ -270,6 +277,9 @@ pub struct ThreadTotals {
     pub sum: UsageSum,
     /// Of which kittens.
     pub kittens: UsageSum,
+    /// Of which side questions.
+    #[serde(default, skip_serializing_if = "UsageSum::is_empty")]
+    pub side: UsageSum,
 }
 
 impl From<&UsageSum> for UsageTotal {

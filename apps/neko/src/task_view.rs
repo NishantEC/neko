@@ -41,10 +41,11 @@ fn copy(t: &Theme, key: &str, words: String) -> El {
 /// The agent's words as Markdown on the page: rune-ui's `Response` at the prose measure, selectable once whole. Interim words
 /// (`muted`) are in the second ink, quieter than the answer. Only a run's final answer (`last`) has a copy button, right under it,
 /// shown while the pointer is on the answer or focus is in it.
-fn answer(t: &Theme, key: &str, words: &str, streaming: bool, last: bool, muted: bool) -> El {
+fn answer(t: &Theme, key: &str, words: &str, streaming: bool, last: bool, muted: bool, fork: Option<(neko_protocol::TaskId, Option<RunId>)>) -> El {
     let body = Response::new(format!("{key}-answer"), words).streaming(streaming).selectable(!streaming).muted(muted).column(MEASURE).build(t);
     if last && !streaming {
-        return col().key(key.to_owned()).w_full().child(turn::hover_copy(t, key, words, MEASURE, body));
+        let extra = fork.map(|(task, run)| crate::side_view::fork_button(t, key, &task, run));
+        return col().key(key.to_owned()).w_full().child(turn::hover_with(t, key, words, MEASURE, body, extra));
     }
     body
 }
@@ -448,10 +449,16 @@ fn part_el(s: &App, t: &Theme, book: &Book, r: &Run, w: &Who, p: &Part, streamin
         // A request still waiting is the card above the composer (`pager.rs`); the transcript keeps the line of its answer.
         PartBody::Permission { permission } => book.permissions.get(permission).filter(|perm| perm.state != neko_protocol::PermissionState::Pending).map(|perm| turn::request(s, t, perm, &w.subject(), false)),
         PartBody::Agent { text: words, .. } if words.trim().is_empty() => None,
-        PartBody::Agent { text: words, .. } => Some(answer(t, &key, words, streaming, last, muted)),
+        PartBody::Agent { text: words, .. } => {
+            // Fork from here, on a run that has ended: in a kitten's conversation the menu says it cannot be.
+            let kitten = s.open_task().is_none_or(|t| t.subagent.is_some());
+            let fork = s.open.clone().filter(|_| r.status != RunStatus::Running && !kk(String::new()).starts_with("pane-")).map(|id| (id, if kitten { None } else { Some(r.id.clone()) }));
+            Some(answer(t, &key, words, streaming, last, muted, fork))
+        }
         PartBody::Notice { .. } => crate::busy_card::card(s, t, book, p).or_else(|| notice(t, p)),
         PartBody::ToSubagent { .. } => crate::subagents_view::to_kitten_note(s, t, p, &w.subject()),
         PartBody::CattainMade { .. } => crate::cattain_view::made_note(s, t, p),
+        PartBody::Forked { .. } => crate::side_view::forked_note(s, t, p),
         PartBody::Person { .. } | PartBody::RulesChanged { .. } | PartBody::Subagent { .. } | PartBody::Wake { .. } | PartBody::CrewWake { .. } | PartBody::EventWake { .. } | PartBody::Brief { .. } | PartBody::KittenMerge { .. } | PartBody::Landed { .. } | PartBody::Checks { .. } | PartBody::PullRequest { .. } => None,
     }
 }
@@ -870,7 +877,7 @@ fn build_row(s: &App, t: &Theme, task: &Task, book: &Book, plan: &Plan, i: usize
         Some(Row::Person(at)) => part(at).map(|p| vec![person_turn(s, t, task, p)]).unwrap_or_default(),
         Some(Row::Loose(at)) => part(at)
             .and_then(|p| {
-                notice(t, p).or_else(|| crate::cattain_view::brief(s, t, book, p)).or_else(|| rules_changed(t, p)).or_else(|| crate::subagents_view::wake_note(s, t, p)).or_else(|| crate::crew_view::wake_note(s, t, p)).or_else(|| crate::waits::wake_note(s, t, p)).or_else(|| crate::waits::round_message(s, t, p)).or_else(|| crate::land_view::merge_card(s, t, p)).or_else(|| crate::ship_view::landed_line(s, t, p)).or_else(|| crate::pr_view::card(s, t, p)).or_else(|| crate::checks_view::card(s, t, p)).or_else(|| crate::subagents_view::card_stack(s, t, &[p]))
+                notice(t, p).or_else(|| crate::side_view::forked_note(s, t, p)).or_else(|| crate::cattain_view::brief(s, t, book, p)).or_else(|| rules_changed(t, p)).or_else(|| crate::subagents_view::wake_note(s, t, p)).or_else(|| crate::crew_view::wake_note(s, t, p)).or_else(|| crate::waits::wake_note(s, t, p)).or_else(|| crate::waits::round_message(s, t, p)).or_else(|| crate::land_view::merge_card(s, t, p)).or_else(|| crate::ship_view::landed_line(s, t, p)).or_else(|| crate::pr_view::card(s, t, p)).or_else(|| crate::checks_view::card(s, t, p)).or_else(|| crate::subagents_view::card_stack(s, t, &[p]))
             })
             .into_iter()
             .collect(),
@@ -894,8 +901,17 @@ fn person_turn(s: &App, t: &Theme, task: &Task, p: &Part) -> El {
     }
     match crate::crew_view::not_the_persons(s, task, p.body.text(), false) {
         Some((c, said)) => turn::person_from_cat(s, t, &key, &words_key, said, c),
-        None => turn::person(s, t, &key, &words_key, p.body.text()),
+        None => {
+            // Fork from here: at the end of the run this message began (a message with no run has no end to fork at).
+            let extra = p.run.as_ref().filter(|r| book_run_ended(s, task, r)).map(|run| crate::side_view::fork_button(t, &key, &task.id, Some(run.clone())));
+            turn::person_with(s, t, &key, &words_key, p.body.text(), extra)
+        }
     }
+}
+
+/// Whether a run of the thread has ended (a run still working cannot be forked at).
+fn book_run_ended(s: &App, task: &Task, run: &RunId) -> bool {
+    s.books.get(&task.id).is_some_and(|b| b.runs.iter().any(|r| &r.id == run && r.status != RunStatus::Running))
 }
 
 /// A task's conversation as the elements of one column, all built (the right pane's kitten tab): the person's words, then each run, note
@@ -964,6 +980,20 @@ pub fn task_view(s: &App, t: &Theme, layer: &mut Vec<El>) -> El {
         conversation.grouped((0..plan.rows.len()).map(|i| (plan.keys[i].clone(), build_row(s, t, task, book, &plan, i))).filter(|(_, els)| !els.is_empty()))
     };
     let conversation = conversation.on_at_bottom(|s: &mut App, at| s.at_bottom = at).build(t);
+    // The words selected in it (a comment, a side question or a fork can start from them): which run they are in is read from the
+    // part their text belongs to (`part-N-…`).
+    let conversation = col()
+        .key("transcript-select")
+        .w_full()
+        .grow(1.0)
+        .min_h(0.0)
+        .selection_group(true)
+        .on_selection_change(|s: &mut App, c: &rune::SelectionChange, _: &mut rune::Tx| {
+            let text = c.selection().map(|x| x.text().to_owned());
+            let run = c.selection().and_then(|x| x.texts().iter().find_map(|t| t.key().and_then(crate::side_view::seq_of))).and_then(|seq| s.book().and_then(|b| b.parts.iter().find(|p| p.seq == seq).and_then(|p| p.run.clone())));
+            s.selection_changed(text, run);
+        })
+        .child(conversation);
     let working = s.open_is_working();
     // While a request waits, Escape answers it no (`lib.rs`), so the composer does not take Escape as Stop then: the answer comes
     // first, and Stop comes back as soon as the request is answered.
@@ -1029,6 +1059,9 @@ pub fn task_view(s: &App, t: &Theme, layer: &mut Vec<El>) -> El {
     }
     // Where the task came from stays in sight above the conversation (which scrolls to its newest words), not in it.
     // It has the page's own ground and a hairline under it, and is drawn above the conversation, so nothing shows through it.
+    crate::side_view::panel(s, t, layer);
+    crate::side_view::fork_menu(s, t, layer);
+    crate::side_view::selection_bar(s, t, layer);
     let from = from_round(s, t, task).or_else(|| crate::crew_view::started_by(s, t, task)).map(|line| {
         row().key("task-round-strip").w_full().justify_center().px(inset).pt(t.space.at(2.0)).pb(t.space.at(2.0)).fill(t.c.page.bg).border_sides([0.0, 0.0, 1.0, 0.0], t.c.line).paint_order(1).child(col().w_full().max_w(COLUMN).child(line))
     });

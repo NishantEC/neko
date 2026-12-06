@@ -81,3 +81,9 @@ scenario `usage`; scenes `usage`, `usage-limited`, `usage-empty`, `usage-today`,
 
 The pace idea (a tick for steady use, a forecast from the current rate) also appears in Synara (MIT) and Pogon (closed); this was
 written fresh from the SDK's own window lengths, and no code was taken, so no licence text or NOTICE line is needed.
+
+## Side questions (protocol 51, store 35)
+
+A side question (`side-and-fork.md`) has no run of its own, so what it used, as Claude Code reported it, is kept in `side_usage` under the thread it was
+asked in. It counts in every total (the page's, the thread's "In all"), and is shown apart so the totals stay true: "Of which side questions" under the
+kittens' line, a row under its thread, and "side questions N tokens" in the thread's Overview line.

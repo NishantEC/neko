@@ -144,10 +144,11 @@ fn the_slash_menu_lists_neko_commands_and_skills_and_picking_types_the_command()
     let mut rt = runtime((1200.0, 800.0), false, scene("slash-menu"));
     let open = rt.state.attach_open().expect("open");
     let labels: Vec<String> = open.items.iter().map(|i| i.label.clone()).collect();
-    assert_eq!(labels[0], "plan", "Neko's own first: {labels:?}");
+    assert_eq!(&labels[..2], ["plan", "side"], "Neko's own first: {labels:?}");
     assert!(labels.contains(&"review".to_owned()) && labels.contains(&"deploy".to_owned()), "{labels:?}");
     assert!(open.items.iter().all(|i| matches!(i.insert, Insert::Words(_))));
     assert!(open.items.iter().filter(|i| i.label == "review").all(|i| i.detail.as_deref() == Some("Review the diff like a careful colleague")), "each shows its line");
+    press(&mut rt, Key::Down, plain());
     press(&mut rt, Key::Down, plain());
     press(&mut rt, Key::Enter, plain());
     assert_eq!(rt.state.reply_box().unwrap().text, "/review ");

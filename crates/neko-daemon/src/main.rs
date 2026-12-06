@@ -20,6 +20,8 @@ mod folders;
 mod fsevents;
 mod gitlock;
 mod heat;
+mod side;
+mod fork;
 mod hook;
 mod import;
 mod http;

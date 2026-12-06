@@ -150,7 +150,7 @@ pub fn spawn(shared: Arc<Shared>) -> std::io::Result<()> {
                 return;
             }
             let may_sleep = lock(&shared.core).store.settings().is_ok_and(|s| s.mac_may_sleep);
-            let runs = lock(&shared.runs.active).len();
+            let runs = crate::side::running(&shared);
             let next_round = lock(&shared.power.state).next_round_ms;
             let now = SystemClock.now_ms();
             let want = wanted(may_sleep, runs, next_round, now);

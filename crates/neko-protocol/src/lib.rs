@@ -162,7 +162,11 @@ pub use waits::{EventKind, Wait, WaitKind};
 /// 50 (pull requests, docs/knowledge/pull-requests.md; 48 and 49 are other lanes'): `get_pr_plan` (reply `pr_plan`), `open_pr`, `push_pr`,
 /// `watch_pr`, `get_pr_settings` and `set_pr_settings` (reply `pr_settings`); `PartBody::PullRequest` (the card, changed in place at
 /// each look at GitHub through the person's own `gh`) and `EventKind::PullRequest` (the centred note when CI, a review or a conflict woke the thread).
-pub const PROTOCOL_VERSION: u32 = 50;
+/// 51 (side questions and forks, docs/knowledge/side-and-fork.md; 49 and 50 are other lanes'): `ask_side` runs a read-only question in a fork of the
+/// thread's session and streams `side_answer` to the screens watching the thread (never stored, never in the thread); `close_side` stops it;
+/// `fork_thread` makes a new thread from a finished run (`summary: false` forks the conversation, true starts a fresh one from a summary) and
+/// replies `task`; `PartBody::Forked` is the quiet line on both threads ("Forked from", "Forked into").
+pub const PROTOCOL_VERSION: u32 = 51;
 
 /// The WebSocket path, versioned with the contract.
 pub const WS_PATH: &str = "/v1/ws";
@@ -828,6 +832,22 @@ pub enum PartBody {
     PullRequest { pr: pr::PullRequest },
     /// The card a run that had checks ends with, or the one quiet offer to turn them on (version 46, `checks.md`).
     Checks { proof: checks::Proof },
+    /// A fork's quiet line (version 51): in the new thread "Forked from <thread> at <time>" (`into: false`), in the source "Forked into
+    /// <thread>" (`into: true`), each with a link to the other. `run` is the run the fork was made from; `summary` says the new thread
+    /// began from a summary and not from the conversation; `note` is a sentence that says what is not exact (a fork from an earlier run
+    /// carries the whole conversation).
+    Forked {
+        into: bool,
+        thread: TaskId,
+        title: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        run: Option<RunId>,
+        at_ms: i64,
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        summary: bool,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        note: Option<String>,
+    },
     /// The agent made a Cattain with Neko's `make_cattain` (version 22): the quiet note in the thread that asked, "Made a Cattain: yuzu
     /// · iOS work · Open". `cat` is its id; `name` and `purpose` are as it was made (the cat itself says how it is now).
     CattainMade {
@@ -1770,6 +1790,22 @@ pub enum Request {
     },
     /// The "always" rules of a thread and its kittens that still apply (version 44). Replies `rules`.
     GetRules { task: TaskId },
+    /// A quick question in a fork of the thread's conversation (version 51): read-only, and never in the thread. `side` is an id the
+    /// screen made; the answer streams as `side_answer` changes to screens watching the thread. Replies `ok`; refused (`refused`) with
+    /// words when the thread has no conversation yet, the machine is too busy or too warm, or the thread is a kitten.
+    AskSide { task: TaskId, side: String, question: String },
+    /// Stop a side question and forget it (version 51). Replies `ok`.
+    CloseSide { task: TaskId, side: String },
+    /// Fork the thread at the end of `run` (None: its newest run that ended; version 51): a new thread in the same project with its own
+    /// copy of the files as that run left them. `summary`: its conversation starts from a summary Neko writes, with no model; else it
+    /// continues a fork of the whole conversation. Replies `task` (the new thread) or `refused` with words.
+    ForkThread {
+        task: TaskId,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        run: Option<RunId>,
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        summary: bool,
+    },
     /// Take away the rule an "Always allow" answer made (version 44). It stops applying at the next request. Replies `ok`;
     /// `not_found` for an answer that made none or whose rule is gone already.
     RemoveRule { permission: PermissionId },
@@ -2079,6 +2115,18 @@ pub enum Reply {
     Error { code: ErrorCode, message: String },
 }
 
+/// Where a side question stands (version 51).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum SideState {
+    Working,
+    Done,
+    /// It could not be answered (`note` says why).
+    Failed,
+    /// Stopped by the person.
+    Stopped,
+}
+
 /// A change, pushed to subscribed screens.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "type", rename_all = "snake_case")]
@@ -2113,6 +2161,9 @@ pub enum Change {
     /// Claude Code is trying a busy provider again (version 42): which retry this is and the most it will make; `retry: None` once it
     /// is over (the run goes on, or ends). Sent only to screens watching the task, never stored.
     Retrying { task: TaskId, retry: Option<RetryNote> },
+    /// A side question's answer so far (version 51), the whole of it each time; sent only to screens watching the task, never stored and
+    /// never part of the thread. `state` says whether it is still being written.
+    SideAnswer { task: TaskId, side: String, text: String, state: SideState, #[serde(default, skip_serializing_if = "Option::is_none")] note: Option<String> },
     /// What waits for the person changed: the whole list as it is now (it is derived, never stored; `revision` is the change that
     /// caused it).
     NeedsChanged { items: Vec<NeedsItem> },
@@ -2236,6 +2287,7 @@ impl PartBody {
             PartBody::Subagent { title, .. } => title,
             PartBody::ToSubagent { text, .. } | PartBody::Brief { text, .. } => text,
             PartBody::CattainMade { name, .. } => name,
+            PartBody::Forked { title, .. } => title,
             PartBody::Permission { .. } | PartBody::RulesChanged { .. } | PartBody::KittenMerge { .. } | PartBody::Landed { .. } | PartBody::Checks { .. } | PartBody::PullRequest { .. } => "",
         }
     }

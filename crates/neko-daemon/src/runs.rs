@@ -132,6 +132,8 @@ pub fn next_hook() -> u64 {
 pub struct Runs {
     pub runtimes: Vec<Arc<dyn Runtime>>,
     pub active: Mutex<HashMap<TaskId, Active>>,
+    /// Side questions being answered (`side.rs`): they count with `active` for how many agents run and for heat, and are not a thread's run.
+    pub sides: crate::side::Sides,
     found: Mutex<Option<(Instant, HashMap<String, Detection>)>>,
     pub data_dir: PathBuf,
     pub limits: Limits,
@@ -150,6 +152,7 @@ impl Runs {
         Runs {
             runtimes,
             active: Mutex::new(HashMap::new()),
+            sides: Mutex::new(HashMap::new()),
             found: Mutex::new(None),
             data_dir,
             limits: Limits::from_env(),
@@ -428,6 +431,12 @@ fn run(shared: &Arc<Shared>, task: &Task, words: Option<String>, wake: Option<Ve
     // Only a session the CLI itself said it was in at a run's start is resumed: a run's session is written from its CLI's own start,
     // never before (docs/knowledge/runtimes.md, "A lost session").
     let resume = lock(&shared.core).store.runs_of(&task.id).ok().and_then(|runs| runs.iter().rev().find_map(|r| r.session.clone()));
+    // A forked thread's first run (docs/knowledge/side-and-fork.md): until one of its runs has a conversation of its own, it forks the
+    // conversation it was made from (`--resume <that session> --fork-session`) or, from a summary, starts fresh; what the fork wants the
+    // agent to know goes before the person's first words.
+    let pending_fork = if resume.is_none() { lock(&shared.core).store.fork_of(&task.id).ok().flatten() } else { None };
+    let forking = pending_fork.as_ref().is_some_and(|f| f.session.is_some());
+    let resume = resume.or_else(|| pending_fork.as_ref().and_then(|f| f.session.clone()));
     // What the task's cat hands this run, read from its folder now (docs/knowledge/cats.md): RULES.md to a Cattain's own thread,
     // CREW.md to its crew. The run records the version. A Cattain's own thread runs with its access and model, and may read its project.
     let handed = match crate::cattains::handed(shared, task) {
@@ -591,6 +600,10 @@ fn run(shared: &Arc<Shared>, task: &Task, words: Option<String>, wake: Option<Ve
         Some(line) => format!("{line}\n\n{said}"),
         None => said,
     };
+    let said = match pending_fork.as_ref().and_then(|f| f.context.as_deref()) {
+        Some(context) => neko_core::forks::first_words(Some(context), &said),
+        None => said,
+    };
     // The cat's block is text for the agent only: the mode and the hook above come from Settings and the Cattain's Profile, never from
     // the words. After it, what Neko tells every agent about subagents, and a subagent's own few lines (docs/knowledge/subagents.md).
     let cat_block = handed.as_ref().map(|h| lock(&shared.core).block_for(h));
@@ -624,7 +637,7 @@ fn run(shared: &Arc<Shared>, task: &Task, words: Option<String>, wake: Option<Ve
         }
     }
     let disallowed: Vec<String> = if task.subagent.as_ref().is_some_and(|s| s.placement == neko_protocol::SubPlace::Shared) { neko_core::subagents::SHARED_READ_ONLY.iter().map(|s| (*s).to_owned()).collect() } else { Vec::new() };
-    let spec = StartSpec { words: said, workdir: PathBuf::from(&place.workdir), resume, mode, hook, instructions, mcp_config: plugin_files.config.clone(), own_mcp: settings.own_mcp, model, add_dirs: read_too, disallowed, effort, plan, outbox: plugin_files.outbox.clone() };
+    let spec = StartSpec { words: said, workdir: PathBuf::from(&place.workdir), resume, mode, hook, instructions, mcp_config: plugin_files.config.clone(), own_mcp: settings.own_mcp, model, add_dirs: read_too, disallowed, effort, plan, fork: forking, outbox: plugin_files.outbox.clone() };
     // From here the run owns its plugin config; `finish` drops it, and so does leaving this function by any other road.
     if let Ok(mut slot) = plugin_slot.lock() {
         *slot = Some(plugin_files);
@@ -1016,6 +1029,7 @@ fn interrupt(core: &mut Core, words: &str) -> Vec<TaskId> {
 /// The daemon is stopping: every running agent is ended through its run guard, and requests waiting for the person expire (the
 /// hook helpers see `stopping`). Returns at once; the run threads write their words and end (`run`'s `quit`).
 pub fn stop_all(shared: &Shared) {
+    crate::side::kill_all(shared);
     // At once, with SIGKILL: a polite stop's seconds would hold the quit up (docs/knowledge/run-guard.md).
     for a in lock(&shared.runs.active).values() {
         if let Some(c) = &a.control {

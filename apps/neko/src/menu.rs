@@ -99,6 +99,9 @@ pub fn model(keys: &Keymap, sidebar: bool, pane: bool, full_screen: bool, safe: 
         item("neko-settle", "Settle", Some("Thread")),
         item("neko-archive", "Archive", Some("Thread")),
         item("neko-unread", "Mark as Unread", Some("Thread")),
+        item("neko-side", "Side Question…", Some("Thread")),
+        item("neko-fork", "Fork from Here…", Some("Thread")),
+        item("neko-comment", "Comment on Selection", Some("Thread")),
         item("neko-snooze", "Snooze…", Some("Thread")),
         Item { separator: true, ..item("neko-thread-sep-2", "", Some("Thread")) },
         item("neko-previous", "Previous Thread", Some("Thread")),
@@ -204,6 +207,21 @@ pub fn action(id: &str) -> fn(&mut App, &mut Tx) {
         "neko-unread" => |s, _| {
             if let Some(id) = s.thread_in_view() {
                 s.toggle_unread(&id);
+            }
+        },
+        "neko-side" => |s, tx| {
+            if s.side_open(None) {
+                tx.instant();
+            }
+        },
+        "neko-fork" => |s, tx| {
+            if s.fork_menu_here() {
+                tx.instant();
+            }
+        },
+        "neko-comment" => |s, tx| {
+            if s.comment_selection() {
+                tx.focus("reply-input", true);
             }
         },
         "neko-snooze" => |s, _| {
@@ -365,7 +383,7 @@ mod tests {
         let lines: Vec<String> = default_model().iter().filter(|i| !i.separator).map(|i| format!("{} / {} / {}", i.menu.unwrap_or("Neko"), i.title, i.key.as_deref().unwrap_or("-"))).collect();
         assert_eq!(
             lines,
-            ["Neko / About Neko / -", "Neko / Settings… / cmd+,", "Neko / Start Without Plugins / -", "File / New Thread / cmd+n", "File / Search… / cmd+k", "File / Import from Claude Code… / -", "File / Close Window / cmd+w", "View / Home / cmd+1", "View / Needs You / cmd+2", "View / Rounds / cmd+3", "View / Briefing / cmd+4", "View / Usage / cmd+5", "View / Hide Sidebar / ctrl+cmd+s", "View / Show Pane / alt+cmd+b", "View / Changes / shift+cmd+g", "View / Terminal / cmd+j", "View / Start Dev Server / alt+cmd+r", "View / Dev Server Output / alt+shift+cmd+o", "View / Open Dev Server in Browser / alt+shift+cmd+w", "View / Enter Full Screen / ctrl+cmd+f", "Thread / Stop / cmd+.", "Thread / Pin / shift+cmd+p", "Thread / Settle / shift+cmd+s", "Thread / Archive / ctrl+cmd+a", "Thread / Mark as Unread / shift+cmd+u", "Thread / Snooze… / alt+cmd+z", "Thread / Previous Thread / cmd+[", "Thread / Next Thread / cmd+]", "Thread / Next Unread Thread / alt+shift+cmd+down", "Thread / Previous Unread Thread / alt+shift+cmd+up", "Thread / Next That Needs You / shift+cmd+.", "Help / Neko Help / -"]
+            ["Neko / About Neko / -", "Neko / Settings… / cmd+,", "Neko / Start Without Plugins / -", "File / New Thread / cmd+n", "File / Search… / cmd+k", "File / Import from Claude Code… / -", "File / Close Window / cmd+w", "View / Home / cmd+1", "View / Needs You / cmd+2", "View / Rounds / cmd+3", "View / Briefing / cmd+4", "View / Usage / cmd+5", "View / Hide Sidebar / ctrl+cmd+s", "View / Show Pane / alt+cmd+b", "View / Changes / shift+cmd+g", "View / Terminal / cmd+j", "View / Start Dev Server / alt+cmd+r", "View / Dev Server Output / alt+shift+cmd+o", "View / Open Dev Server in Browser / alt+shift+cmd+w", "View / Enter Full Screen / ctrl+cmd+f", "Thread / Stop / cmd+.", "Thread / Pin / shift+cmd+p", "Thread / Settle / shift+cmd+s", "Thread / Archive / ctrl+cmd+a", "Thread / Mark as Unread / shift+cmd+u", "Thread / Side Question… / alt+cmd+s", "Thread / Fork from Here… / alt+cmd+f", "Thread / Comment on Selection / alt+cmd+c", "Thread / Snooze… / alt+cmd+z", "Thread / Previous Thread / cmd+[", "Thread / Next Thread / cmd+]", "Thread / Next Unread Thread / alt+shift+cmd+down", "Thread / Previous Unread Thread / alt+shift+cmd+up", "Thread / Next That Needs You / shift+cmd+.", "Help / Neko Help / -"]
         );
         let folded = model(&Keymap::default(), false, true, true, false);
         assert!(folded.iter().any(|i| i.title == "Show Sidebar") && folded.iter().any(|i| i.title == "Hide Pane") && folded.iter().any(|i| i.title == "Exit Full Screen"), "titles follow the window");

@@ -331,6 +331,14 @@ pub(crate) fn base_of(shared: &Shared, task: &TaskId, own: &Own) -> Option<Strin
     from.filter(|b| workplace::branch_exists(&own.repo, b)).or_else(|| repo.branch()).filter(|b| *b != own.branch)
 }
 
+/// Where a forked thread's own work begins: the checkpoint commit its branch was started from (docs/knowledge/side-and-fork.md). The
+/// source's work at that run is already in the branch, so what the fork has to land, and what it shows as its changes, counts from here.
+fn fork_point(shared: &Shared, task: &TaskId) -> Option<String> {
+    let core = lock(&shared.core);
+    core.store.fork_of(task).ok().flatten()?;
+    core.store.place(task).ok().flatten().and_then(|p| p.base_commit)
+}
+
 fn plan(shared: &Shared, task: &TaskId) -> Option<Plan> {
     let own = own(shared, task).ok()?;
     plan_with(shared, task, own)
@@ -359,7 +367,7 @@ fn plan_with(shared: &Shared, task: &TaskId, own: Own) -> Option<Plan> {
     if !workplace::branch_exists(&own.repo, &own.branch) {
         return None;
     }
-    let range = format!("{base}..{}", own.branch);
+    let range = format!("{}..{}", fork_point(shared, task).unwrap_or_else(|| base.clone()), own.branch);
     let ahead = repo.count(&range);
     if ahead == 0 {
         return None;
@@ -390,7 +398,10 @@ fn plan_with(shared: &Shared, task: &TaskId, own: Own) -> Option<Plan> {
 pub fn committed(shared: &Shared, task: &TaskId) -> Option<neko_protocol::undo::Committed> {
     let p = plan(shared, task)?;
     let repo = Git(p.own.repo.clone());
-    let mb = repo.out(&["merge-base", &p.base, &p.own.branch])?;
+    let mb = match fork_point(shared, task) {
+        Some(fp) => fp,
+        None => repo.out(&["merge-base", &p.base, &p.own.branch])?,
+    };
     let folder = neko_core::checkpoint::Folder { kind: neko_core::checkpoint::Kind::Repo, work: p.own.repo.clone(), shadow: None };
     let files = neko_core::checkpoint::files(&folder, &mb, &p.own.branch).ok()?;
     Some(neko_protocol::undo::Committed { branch: p.own.branch, changes: neko_core::checkpoint::count(&files) })

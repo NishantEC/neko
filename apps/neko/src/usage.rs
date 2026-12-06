@@ -215,6 +215,9 @@ pub fn thread_line(t: &ThreadTotals) -> Option<String> {
     if !t.kittens.is_empty() {
         said = format!("{said} \u{b7} kittens {}", tokens(t.kittens.total_tokens()));
     }
+    if !t.side.is_empty() {
+        said = format!("{said} \u{b7} side questions {}", tokens(t.side.total_tokens()));
+    }
     Some(said)
 }
 
@@ -373,11 +376,11 @@ mod tests {
     fn a_threads_line_says_tokens_cache_and_cost() {
         let sum = UsageSum { runs: 3, input_tokens: 100_000, output_tokens: 20_000, cache_read_tokens: 1_000_000, cache_write_tokens: 80_000, cost_usd: Some(0.42), api_equivalent: true };
         let kittens = UsageSum { runs: 1, output_tokens: 5_000, ..Default::default() };
-        let t = ThreadTotals { task: neko_protocol::TaskId("task_a".into()), sum: sum.clone(), kittens };
+        let t = ThreadTotals { task: neko_protocol::TaskId("task_a".into()), sum: sum.clone(), kittens, side: UsageSum::default() };
         assert_eq!(thread_line(&t).unwrap(), "1.2M tokens \u{b7} 85% cache hit \u{b7} $0.42 \u{b7} kittens 5k");
-        let no_cost = ThreadTotals { task: neko_protocol::TaskId("task_a".into()), sum: UsageSum { cost_usd: None, ..sum }, kittens: UsageSum::default() };
+        let no_cost = ThreadTotals { task: neko_protocol::TaskId("task_a".into()), sum: UsageSum { cost_usd: None, ..sum }, kittens: UsageSum::default(), side: UsageSum::default() };
         assert!(!thread_line(&no_cost).unwrap().contains('$'), "no cost reported: none shown");
-        let empty = ThreadTotals { task: neko_protocol::TaskId("task_a".into()), sum: UsageSum::default(), kittens: UsageSum::default() };
+        let empty = ThreadTotals { task: neko_protocol::TaskId("task_a".into()), sum: UsageSum::default(), kittens: UsageSum::default(), side: UsageSum::default() };
         assert_eq!(thread_line(&empty), None);
     }
 }

@@ -235,6 +235,12 @@ Tests: `crates/neko-protocol/src/snooze.rs` (the four times, DST both ways, a sk
 `crates/neko-daemon/tests/snooze.rs` (the requests, the debug clock, an early wake by a message, Needs you, the setting),
 `apps/neko/tests/snooze.rs` (fold, mark, menu and letters, panel, keys, disclosure, Overview). QA scenario `snooze-settle-unread`.
 
+## Forked threads (protocol 51, store 39)
+
+A thread forked from a run (`side-and-fork.md`) is an ordinary thread in the same project, titled "Fork of <title>", with no run until the
+person writes. It opens on a quiet line, "Forked from <thread> · <time>", with Open; the source gets "Forked into <thread>". Neither line is a
+message, a run or unread activity.
+
 ## Sidebar width
 
 Fixed at 256 points. A resizable split (drag the edge between 208 and 360) is an upstream ask to rune-ui, listed in
