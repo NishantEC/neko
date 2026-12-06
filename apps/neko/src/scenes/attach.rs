@@ -136,6 +136,20 @@ pub fn chips(s: &mut App) {
     say(s, &id, "What is wrong in Image #1? Image #2 is how it should look.");
 }
 
+/// An element pointed at in the Browser tab, waiting in the message with the words written beside it; hovered, its crop of the page.
+pub fn element_chip(s: &mut App, hover: bool) {
+    let id = open_thread(s);
+    let (pick, rgba) = super::browser::sample_pick(&id);
+    let el = pick.elements[2].clone();
+    let thumb = crate::browser::crop_thumb(&rgba, &pick, &el);
+    let picked = crate::attach::Picked { url: pick.url.clone(), el };
+    s.add_element_chip(picked, thumb);
+    say(s, &id, "Make this one say Save changes.");
+    if hover {
+        s.attach.hover = s.drafts().first().map(|d| d.id);
+    }
+}
+
 pub fn chip_hover(s: &mut App) {
     chips(s);
     s.attach.hover = Some(1);

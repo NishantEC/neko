@@ -224,7 +224,7 @@ nothing is launched and no profile folder exists; the switch turns it on and the
 `browser-take-over`: with the plugin on and Full access, the fake CLI opens example.com and reads it; the thread's Browser tab shows the
 title and a picture; Take over logs `launch headed` and the tab says You have it with I'm done; I'm done logs `stop headed`, Take over
 is offered again and the profile's sign-in file is still there. `browser-remove`: after a run made one profile, Remove names "the
-profile of 1 cat", and Remove and delete leaves no `data/browser` and the plugin Off. `real-browser` (real CLI and real Chrome, written,
+profile of 1 cat", and Remove and delete leaves no `data/browser` and the plugin Off. `browser-pick` (pointing: the frozen page, arrow keys to the Sign in link, Return makes the chip `Element: a#signin`, Escape adds none, the sent message shows the quoted block). `scripts/qa/browser-real.sh` is **not a scenario and not in the gate**: it runs `browser_real.rs` against the machine's shared headless Chrome (a debug daemon with `NEKO_BROWSER_CDP_URL`, a placeholder server by PID, the lease released after; `browser.md`, "Proved against a real Chrome"). `real-browser` (real CLI and real Chrome, written,
 not run, waits for the owner's OK) opens example.com for real and checks the tab and a profile folder.
 
 ## The Telegram scenarios

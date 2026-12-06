@@ -65,7 +65,7 @@ from there), `--use-mock-keychain` (no prompt from the login Keychain; the cooki
 listens on loopback only and no `--remote-allow-origins` is given, so no web page can reach it. Quitting is `Browser.close` first
 (cookies are written), then the process this launcher started, by its pid.
 
-No test or scenario starts a real browser. `Launcher` is a trait; the crate's tests run the real launcher against a stand-in shell
+No test or scenario in the gate starts a real browser (`browser-real.sh` borrows the shared one, above). `Launcher` is a trait; the crate's tests run the real launcher against a stand-in shell
 script that writes `DevToolsActivePort` pointing at a fake CDP server. A debug daemon with `NEKO_BROWSER_FAKE=1` starts a fake server
 in-process for each launch (`FakeLauncher`, which logs each `launch headed|headless` and `stop` to `<data>/browser-fake.log` and
 leaves a `Default/Cookies` file in the profile); `NEKO_BROWSER_FAKE=none` says there is no Chrome. A release build reads neither.
@@ -74,16 +74,54 @@ leaves a `Default/Cookies` file in the profile); `NEKO_BROWSER_FAKE=none` says t
 
 `neko-plugin-browser` (CDP client, scripts, launcher, fake), `crates/neko-daemon/tests/browser.rs` (off by default; open, read and
 picture; a new site asks; password and leaving-site guards; Take over and I'm done; Remove; no Chrome), `neko-protocol/tests/browser.rs`.
-Scenarios (fake CLI, headless): `browser-off-by-default`, `browser-take-over`, `browser-remove`. `real-browser` is written and not run:
+Scenarios (fake CLI, headless): `browser-off-by-default`, `browser-take-over`, `browser-remove`, `browser-pick`. `real-browser` is written and not run:
 it starts the real Chrome and makes real model calls.
+
+## Proved against a real Chrome (2026-12-06)
+
+`scripts/qa/browser-real.sh` (not in `check.sh` or `qa/all.sh`: the gate never needs Chrome) runs `crates/neko-daemon/tests/browser_real.rs`
+(`#[ignore]`d) against the machine's **shared headless Chrome** (`shared-chrome acquire neko-browser-proof`, released at the end). A tiny
+Python server, started and stopped by PID, serves placeholder pages from `scripts/qa/browser-real/`. The daemon is a debug build with the
+fake CLI as `claude`; the fake CLI calls Neko's own MCP server, so the cat's `browser_*` tools are reached for real. Pictures the run keeps
+go to `$NEKO_PROOF_OUT`.
+
+**The switch.** `NEKO_BROWSER_CDP_URL=http://127.0.0.1:9333` (debug builds only, `neko_core::dev`; a release build never reads it) makes the
+daemon use `ExistingChrome` instead of `ChromeLauncher`: each launch makes a browser context and one page of its own (`Target.*`), stopping
+closes that page and drops that context, and nothing else of that Chrome is touched. **The product path (a Chrome profile for each cat,
+`ChromeLauncher`, `--user-data-dir`, `DevToolsActivePort`, a visible Take-over window, sign-ins surviving) was not exercised by this run**; it
+is proved only by its own tests against a stand-in script and by reading. With the switch Take over reopens the same headless page: no window.
+
+**What real Chrome showed** (all fixed): the debugging port's HTTP client read to the end of the socket, and Chrome ignores
+`Connection: close`, so every call waited out its whole deadline (it stops at `Content-Length` now); `browser_read` and `browser_click` gave a
+field's typed value as its label (only a button's own value is words now: `js::WORDS`); a browser just opened on an address was read before it
+loaded (empty title and text after Take over / I'm done, and after a click that follows a link): the launch and `after_click` wait for
+`readyState`. Proved: open, read, click, type with Return, the password refusal, a click or a redirect to another site undone, a new site
+asking under Ask, Take over and I'm done keeping the page, a 640 wide picture, and pointing at an element.
+
+**What the fake had not modelled** (it does now): an HTTP answer with no `Connection: close` and the socket left open, `Content-Length:N` with
+no space; a page still loading (empty title and text, `readyState` not `complete`); `Target.createBrowserContext`, `createTarget`,
+`closeTarget`, `disposeBrowserContext`; a viewport that is not the picture's size. Still unmodelled: `clip.scale` rounding, real pixels,
+focus and hover, frames, dialogs, crashes.
+
+## Point at an element (protocol 54, no store change)
+
+The Browser tab's **Point at an element** (or **⌘⌥⇧P**, `browser-pick`, also while typing) shows the tab and sends `browser_pick {task}`. The
+daemon, under the cat's browser lock, asks the page for every visible element (`js::pick`: up to 800, outer before inner: a selector that matches it
+alone (shortest of `#id`, `tag.class`, `:nth-of-type` up to an id ancestor), its text, role, accessible name and visible box) and takes a
+picture of the same moment; reply `browser_picked {pick}`. It opens nothing: with no page open it answers "No page is open". No field's value
+is ever in it (a password's name is empty too). The tab freezes on that picture (the 1.5 s poll pauses) and the **screen** finds what is under the
+pointer, so nothing is asked of the browser while it moves. The smallest element under the pointer is outlined and labelled with its short name
+(`button.save`); below the picture a line gives role and name. A press adds the chip and ends it. Keys: arrows step through the elements in
+page order (said by the screen reader), Return picks, **Escape** or Cancel stops with nothing added. Leaving the tab, the thread or the pane ends it too.
+
+The idea and the key come from Pogon's `browser-pick.ts` (Apache-2.0); **no code was taken**: the script, the protocol and the screens are written here.
 
 ## What is not verified
 
-- Not run against a real Chrome: the page scripts (`js.rs`) against real pages, `Page.captureScreenshot` with `clip.scale`, the
-  headless profile's cookies surviving a restart (session cookies without an expiry do not), and that Take over brings the window
-  in front (`Page.bringToFront` is sent; macOS may leave the new window behind other apps).
+- Not run against a real Chrome: the product's own launch (`ChromeLauncher`), cookies surviving a restart, and that Take over brings a real
+  window in front.
 - A click is `element.click()`, not a real mouse event; some pages ignore it. Typing is `Input.insertText`.
-- Neither shared Chrome nor any other was used to try the scripts, by the machine rule.
+- Pointing is proved on one small placeholder page; iframes, shadow DOM and pages that scroll are not covered (only what is in view is offered).
 
 ## Not here yet
 

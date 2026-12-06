@@ -1,0 +1,271 @@
+{
+  "name": "browser-pick",
+  "title": "Point at an element in the Browser tab: it becomes a chip, and its quoted block reaches the agent",
+  "about": "With the plugin on (Full access) the fake CLI opens example.com through Neko's own MCP server, with a fake CDP server in place of Chrome. In the Browser tab, Point at an element freezes the page; the arrow keys step to the Sign in link, Return adds the chip 'Element: a#signin' to the composer. Another pick then Escape adds nothing. Sending puts a quoted block (page, selector, text, role, box) in the person's message, which the thread then shows.",
+  "cli": [
+    "fake"
+  ],
+  "size": [
+    1300,
+    860
+  ],
+  "window": false,
+  "setup": {
+    "daemon_env": {
+      "NEKO_BROWSER_FAKE": "1",
+      "NEKO_FAKE_RECORD": "$work/fake-record.jsonl"
+    }
+  },
+  "steps": [
+    {
+      "do": "daemon",
+      "request": {
+        "type": "set_browser_on",
+        "on": true
+      },
+      "expect": "The browser plugin is on"
+    },
+    {
+      "do": "daemon",
+      "request": {
+        "type": "set_settings",
+        "settings": {
+          "runtime": "claude",
+          "permission_mode": "full"
+        }
+      },
+      "expect": "Full access, so no site asks"
+    },
+    {
+      "do": "daemon",
+      "request": {
+        "type": "create_task",
+        "words": "Look at a page [fake:mcp]\nmcp neko browser_open {\"url\":\"https://example.com/\"}\nmcp neko browser_read {}"
+      },
+      "save_as": "t"
+    },
+    {
+      "do": "wait",
+      "until": {
+        "see": {
+          "role": "option",
+          "label": "Look at a page"
+        }
+      },
+      "within": 25,
+      "expect": "The thread is in the sidebar"
+    },
+    {
+      "do": "click",
+      "on": {
+        "role": "option",
+        "label": "Look at a page"
+      }
+    },
+    {
+      "do": "wait",
+      "until": {
+        "see": {
+          "key": "pane-tabs-2"
+        }
+      },
+      "within": 20,
+      "expect": "The pane has a third tab, Browser, now the plugin is on"
+    },
+    {
+      "do": "click",
+      "on": {
+        "key": "pane-tabs-2"
+      }
+    },
+    {
+      "do": "wait",
+      "until": {
+        "all": [
+          {
+            "see": {
+              "key": "browser-picture"
+            }
+          },
+          {
+            "see": {
+              "key": "browser-title",
+              "text": "Example Domain"
+            }
+          }
+        ]
+      },
+      "within": 30,
+      "expect": "The Browser tab shows the page's title and the latest picture"
+    },
+    {
+      "do": "snap",
+      "name": "open",
+      "expect": "The cat's browser open on Example Domain, with its picture and Take over"
+    },
+    {
+      "do": "click",
+      "on": {
+        "key": "browser-point"
+      }
+    },
+    {
+      "do": "wait",
+      "until": {
+        "see": {
+          "key": "browser-pick-picture"
+        }
+      },
+      "within": 20,
+      "expect": "Pointing: the page is frozen with its picture"
+    },
+    {
+      "do": "key",
+      "key": "down"
+    },
+    {
+      "do": "key",
+      "key": "down"
+    },
+    {
+      "do": "key",
+      "key": "down"
+    },
+    {
+      "do": "key",
+      "key": "down"
+    },
+    {
+      "do": "key",
+      "key": "down"
+    },
+    {
+      "do": "key",
+      "key": "down"
+    },
+    {
+      "do": "wait",
+      "until": {
+        "see": {
+          "key": "browser-pick-readout",
+          "text": "a#signin · link \"Sign in\""
+        }
+      },
+      "within": 10,
+      "expect": "Six steps down: the Sign in link is highlighted and named"
+    },
+    {
+      "do": "snap",
+      "name": "pointing",
+      "expect": "The frozen page with the Sign in link outlined and labelled a#signin"
+    },
+    {
+      "do": "key",
+      "key": "return"
+    },
+    {
+      "do": "wait",
+      "until": {
+        "see": {
+          "key": "attach-chip-1",
+          "name": "Element: a#signin"
+        }
+      },
+      "within": 10,
+      "expect": "The chip Element: a#signin is in the composer"
+    },
+    {
+      "do": "wait",
+      "until": {
+        "see": {
+          "key": "browser-point"
+        }
+      },
+      "within": 10,
+      "expect": "Pointing ended: the tab offers Point at an element again"
+    },
+    {
+      "do": "click",
+      "on": {
+        "key": "browser-point"
+      }
+    },
+    {
+      "do": "wait",
+      "until": {
+        "see": {
+          "key": "browser-pick-picture"
+        }
+      },
+      "within": 20,
+      "expect": "Pointing again"
+    },
+    {
+      "do": "key",
+      "key": "down"
+    },
+    {
+      "do": "key",
+      "key": "escape"
+    },
+    {
+      "do": "wait",
+      "until": {
+        "see": {
+          "key": "browser-point"
+        }
+      },
+      "within": 10,
+      "expect": "Escape cancelled pointing"
+    },
+    {
+      "do": "click",
+      "on": {
+        "key": "reply-input"
+      }
+    },
+    {
+      "do": "type",
+      "text": "Where does this go?"
+    },
+    {
+      "do": "snap",
+      "name": "chip",
+      "expect": "The chip waits in the composer beside the words"
+    },
+    {
+      "do": "key",
+      "key": "return"
+    },
+    {
+      "do": "wait",
+      "until": {
+        "see": {
+          "text": "Where does this go?"
+        }
+      },
+      "within": 30,
+      "expect": "The message was sent"
+    },
+    {
+      "do": "wait",
+      "until": {
+        "see": {
+          "matches": "Selector: .*a#signin"
+        }
+      },
+      "within": 20,
+      "expect": "The sent message shows the quoted block with the selector"
+    },
+    {
+      "do": "wait",
+      "until": {
+        "see": {
+          "matches": "Page: https://example.com/"
+        }
+      },
+      "within": 10,
+      "expect": "and the page address"
+    }
+  ]
+}

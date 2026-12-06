@@ -326,3 +326,22 @@ Comment (⌥⌘C), which puts them in the box as a quote with the caret after it
    unconsumed gets a turn of its own, so stdin stays open for that turn's `result`. Details and the probe: `runtimes.md`, "When a run
    ends". The fake folds by default and has `work:SECS:separate` for a CLI that does not.
 3. That a `message_start` follows a step the CLI took after reading a steered message (the "read" guess above).
+
+## Pointing at an element (protocol 54, no store change)
+
+Pointing at an element in the Browser tab (`browser.md`) leaves a chip above the box, **Element: button.save**, beside any picture or file chips:
+the pointer mark, the short name, a ✕, and on hover a small crop of the page around the element (cut from the same picture the pointing was
+done on). Pointing at the same element of the same page twice adds one chip. It is a `Src::Element` draft (`attach.rs`): not an attachment, and
+nothing is copied to the thread's folder. On send the words are followed by a quoted block for each element, written by `attach::with_elements`:
+
+```text
+> Element: button.save
+> Page: https://example.com/docs
+> Selector: `form > button.save` (browser_click and browser_type take it)
+> Text: Save
+> Role: button, name "Save"
+> Box: x 28, y 206.5, 88 × 30 (CSS pixels, in the visible part of the page)
+```
+
+so the agent can act on the selector with `browser_click` and `browser_type`. A chip alone (no words) sends. The chip counts toward the ten a
+message may carry. In a narrow window the pane is a sheet; it closes when the element is picked so the chip shows.

@@ -138,6 +138,8 @@ impl App {
             }
         }
         let drafts: Vec<crate::attach::Draft> = self.drafts().to_vec();
+        // An element pointed at in the Browser tab goes as a quoted block after the words (`attach::with_elements`).
+        let words = crate::attach::with_elements(words, &drafts);
         // A request waits for its answer: words are not sent past it.
         if (words.trim().is_empty() && drafts.is_empty()) || self.pending_request().is_some() {
             return;

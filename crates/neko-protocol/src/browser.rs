@@ -55,6 +55,51 @@ pub struct BrowserShot {
     pub notice: Option<String>,
 }
 
+/// One element of the page the person can point at (protocol 54, docs/knowledge/browser.md, "Point at an element").
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct PickElement {
+    /// A CSS selector that matches this element and no other on the page, for `browser_click` and `browser_type`.
+    pub selector: String,
+    /// What the chip and the hover label say: the tag and its id or first class (`button.save`, `a#signin`, `h1`).
+    pub short: String,
+    pub tag: String,
+    /// What the element shows, trimmed and cut (never a field's value; empty for a field).
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub text: String,
+    /// Its ARIA role, written or implied (`button`, `link`, `heading`), when it has one.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub role: String,
+    /// Its accessible name, when it has one (never a field's value).
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub name: String,
+    /// Its box in the page's visible area, in CSS pixels from the top left.
+    pub x: f64,
+    pub y: f64,
+    pub w: f64,
+    pub h: f64,
+}
+
+/// A frozen look at the page for picking (protocol 54): the picture, the page's visible size, and every element in view with its box, so
+/// the screen finds what is under the pointer itself and nothing is asked of the browser while the pointer moves.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct BrowserPick {
+    pub task: TaskId,
+    pub url: String,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub title: String,
+    /// The page's visible size in CSS pixels: what `x`, `y`, `w` and `h` are measured in.
+    pub width: f64,
+    pub height: f64,
+    /// The picture of the same moment, base64 PNG (its size is at most the visible size; the screen scales between the two).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub png: Option<String>,
+    /// Elements in document order (outer before inner), at most [`PICK_MAX`].
+    pub elements: Vec<PickElement>,
+}
+
+/// The most elements one pick carries.
+pub const PICK_MAX: usize = 800;
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -106,4 +106,6 @@ keeps everything by id, so nothing doubles.
 - `pump::run` drives one connection from one thread, blocking in `poll(2)` on the socket and a wake pipe. Both ends use it.
 
 
+**54:** `browser_pick {task}` (reply `browser_picked {pick}`): a frozen look at a cat's page for pointing at an element, `BrowserPick` (the picture, the visible size, every visible element as a `PickElement` with a unique selector, text, role, name and box). See `browser.md`, `composer.md`.
+
 **53:** `get_model_costs {from_ms}` (reply `model_costs {from_ms, models}`) and `UsageReport.by_model`: each model's runs, tokens and reported cost (`ModelUsage`, with `costed_runs`, the runs that reported a cost). See `composer.md`, `usage.md`.

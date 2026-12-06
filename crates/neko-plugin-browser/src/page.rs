@@ -79,6 +79,30 @@ impl Read {
     }
 }
 
+/// One element the person can point at: see [`js::pick`].
+#[derive(Clone, Debug, PartialEq, Default)]
+pub struct Pickable {
+    pub selector: String,
+    pub short: String,
+    pub tag: String,
+    pub text: String,
+    pub role: String,
+    pub name: String,
+    pub x: f64,
+    pub y: f64,
+    pub w: f64,
+    pub h: f64,
+}
+
+/// The page as pointing at an element sees it: its visible size and every element in view.
+#[derive(Clone, Debug, PartialEq, Default)]
+pub struct Pick {
+    pub at: Where,
+    pub width: f64,
+    pub height: f64,
+    pub elements: Vec<Pickable>,
+}
+
 /// Why a page call did not do what was asked.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum PageError {
@@ -177,6 +201,17 @@ impl<'a> Page<'a> {
             })
             .unwrap_or_default();
         Ok(Read { at: Where { url: string(&v, "url"), title: string(&v, "title") }, text: string(&v, "text"), truncated: v["truncated"].as_bool().unwrap_or(false), elements })
+    }
+
+    /// Every element in view, with what pointing at one needs: a selector that matches it alone, its text, role, name and visible box.
+    pub fn pick(&mut self, max: usize) -> Result<Pick, PageError> {
+        let v = self.evaluate(js::pick(max))?;
+        let num = |e: &Value, k: &str| e[k].as_f64().unwrap_or(0.0);
+        let elements = v["elements"]
+            .as_array()
+            .map(|a| a.iter().map(|e| Pickable { selector: string(e, "selector"), short: string(e, "short"), tag: string(e, "tag"), text: string(e, "text"), role: string(e, "role"), name: string(e, "name"), x: num(e, "x"), y: num(e, "y"), w: num(e, "w"), h: num(e, "h") }).collect())
+            .unwrap_or_default();
+        Ok(Pick { at: Where { url: string(&v, "url"), title: string(&v, "title") }, width: num(&v, "width"), height: num(&v, "height"), elements })
     }
 
     /// Clicks the element named by `selector` or by the words on it. Returns what was clicked.

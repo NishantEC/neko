@@ -6,7 +6,7 @@
 //! browser the tab says so and the one button is I'm done.
 
 use neko_protocol::{BrowserShot, BrowserState, TaskId};
-use rune::{El, col, el, row, text};
+use rune::{Cursor, El, col, el, row, text};
 use rune_ui_style::{ButtonVariant, Size, weight};
 
 use crate::state::App;
@@ -50,8 +50,107 @@ fn note_line(t: &Theme, key: &str, icon: &'static rune::Icon, ink: rune::Color, 
 
 // ---- The Browser tab ------------------------------------------------------------------------------------------------------------
 
+/// Pick mode: the page's frozen picture with the element under the pointer outlined and named, and what the person can do.
+fn pick_body(s: &App, t: &Theme, root: &TaskId) -> El {
+    let who = whose(s.browser_seen(root).map(|x| &x.shot));
+    let mut page = col().key("browser-tab").w_full().gap(t.space.at(3.0));
+    page = page.child(
+        row()
+            .key("browser-pick-head")
+            .role("group")
+            .label("Pointing at an element")
+            .w_full()
+            .gap(t.space.at(2.0))
+            .center_y()
+            .child(glyph(&crate::icons::POINT, t.control.icon, t.c.accent.fg))
+            .child(text("Point at an element").role("heading").level(3).font(weight(t.ty.base, t.ty.semibold)).color(t.ink()).truncate().min_w(0.0).grow(1.0))
+            .child(
+                crate::controls::Control::<App>::new("browser-pick-cancel", "Cancel")
+                    .name("Stop pointing (Escape)")
+                    .variant(ButtonVariant::Secondary)
+                    .size(Size::Sm)
+                    .on_press(|s: &mut App| {
+                        s.browser_pick_cancel();
+                    })
+                    .build(t),
+            ),
+    );
+    let look = s.browser.pick.as_ref().filter(|p| &p.task == root).and_then(|p| p.look.as_ref());
+    match look.and_then(|l| l.pixels.as_ref().map(|px| (l, px))) {
+        Some((look, px)) => {
+            let [_, _, bw, bh] = s.browser.pick_box;
+            let (kx, ky) = if look.pick.width > 0.0 && look.pick.height > 0.0 && bw > 0.0 { (bw / look.pick.width as f32, bh / look.pick.height as f32) } else { (0.0, 0.0) };
+            let mut picture = el()
+                .key("browser-pick-picture")
+                .role("group")
+                .label(format!("The frozen page of {}: point at an element", possessive(&who)))
+                .w_full()
+                .radius(t.radius.md)
+                .round_as(t)
+                .clip_rounded(t.radius.md)
+                .border(1.0, t.c.line)
+                .pixels(px)
+                .hit()
+                .cursor(Cursor::Crosshair)
+                .on_layout(|s: &mut App, r: [f32; 4]| {
+                    if s.browser.pick_box != r {
+                        s.browser.pick_box = r;
+                    }
+                })
+                .on_pointer_move_local(|s: &mut App, p, _tx| s.browser_pick_hover(p.x, p.y))
+                .on_any_press(|s: &mut App, _b, p, _tx| s.browser_pick_press(p.x, p.y));
+            if let Some(e) = look.hover.and_then(|i| look.pick.elements.get(i)) {
+                let (x, y, w, h) = (e.x as f32 * kx, e.y as f32 * ky, (e.w as f32 * kx).max(2.0), (e.h as f32 * ky).max(2.0));
+                let ink = t.c.accent.fg;
+                picture = picture.child(el().key("browser-pick-box").absolute(x, y).size(w, h).radius(2.0).border(2.0, ink).fill(ink.alpha(0.14)).a11y_hidden());
+                let label_h = 20.0;
+                let above = y >= label_h + 2.0;
+                let top = if above { y - label_h - 2.0 } else { (y + h + 2.0).min((bh - label_h).max(0.0)) };
+                picture = picture.child(
+                    row()
+                        .key("browser-pick-label")
+                        .absolute(x.min((bw - 40.0).max(0.0)), top)
+                        .h(label_h)
+                        .px(t.space.at(1.5))
+                        .center_y()
+                        .radius(4.0)
+                        .fill(t.c.primary.bg)
+                        .a11y_hidden()
+                        .child(text(e.short.clone()).font(weight(t.ty.xs, t.ty.medium)).color(t.c.primary.fg)),
+                );
+            }
+            page = page.child(picture);
+            let readout = match look.hover.and_then(|i| look.pick.elements.get(i)) {
+                Some(e) => {
+                    let mut words = e.short.clone();
+                    if !e.role.is_empty() {
+                        words.push_str(&format!(" · {}", e.role));
+                    }
+                    if !e.name.is_empty() {
+                        words.push_str(&format!(" \"{}\"", e.name));
+                    }
+                    words
+                }
+                None => "Move over the page, or use the arrow keys".to_owned(),
+            };
+            page = page.child(text(readout).key("browser-pick-readout").role("status").font(weight(t.ty.sm, t.ty.medium)).color(t.ink()).truncate_middle().min_w(0.0));
+        }
+        None => {
+            page = page.child(
+                paint(col().key("browser-pick-loading").role("status").label("Looking at the page").w_full().padding(t.space.at(4.0)).gap(t.space.at(1.0)).radius(t.radius.md).round_as(t), &t.mat.well.base)
+                    .child(text("Looking at the page…").font(weight(t.ty.sm, t.ty.medium)).color(t.ink()).wrap().min_w(0.0)),
+            );
+        }
+    }
+    page = page.child(text("Click an element to put it in your message. The arrow keys step through them and Return picks. Escape stops.").key("browser-pick-hint").font(t.ty.sm).color(t.ink_faint()).wrap().min_w(0.0));
+    col().key("browser-tab-scroll").w_full().grow(1.0).min_h(0.0).px(t.space.at(4.0)).pt(t.space.at(3.0)).pb(t.space.at(8.0)).scroll(rune::ScrollSpec { stick_bottom: false }).child(page)
+}
+
 /// The Browser tab's body for the thread the pane is about.
 pub fn tab(s: &App, t: &Theme, root: &TaskId) -> El {
+    if s.browser.pick.as_ref().is_some_and(|p| &p.task == root) {
+        return pick_body(s, t, root);
+    }
     let seen = s.browser_seen(root);
     let shot = seen.map(|x| &x.shot);
     let state = shot.map_or(BrowserState::Idle, |x| x.state);
@@ -123,7 +222,24 @@ pub fn tab(s: &App, t: &Theme, root: &TaskId) -> El {
         }
         _ => {
             page = page
-                .child(row().w_full().child(crate::controls::Control::<App>::new("browser-take-over", "Take over").name(format!("Take over {}", possessive(&who))).variant(ButtonVariant::Secondary).size(Size::Sm).icon(&icons::GLOBE).disabled(busy).on_press(move |s: &mut App| s.browser_take_over(&id)).build(t)))
+                .child(
+                    row()
+                        .w_full()
+                        .gap(t.space.at(2.0))
+                        .child(crate::controls::Control::<App>::new("browser-take-over", "Take over").name(format!("Take over {}", possessive(&who))).variant(ButtonVariant::Secondary).size(Size::Sm).icon(&icons::GLOBE).disabled(busy).on_press(move |s: &mut App| s.browser_take_over(&id)).build(t))
+                        .child(
+                            crate::controls::Control::<App>::new("browser-point", "Point at an element")
+                                .name("Point at an element (⌘⌥⇧P)")
+                                .variant(ButtonVariant::Secondary)
+                                .size(Size::Sm)
+                                .icon(&crate::icons::POINT)
+                                .disabled(busy || state != BrowserState::Open || !s.attach_ready())
+                                .on_press(|s: &mut App| {
+                                    s.browser_pick_start();
+                                })
+                                .build(t),
+                        ),
+                )
                 .child(text(format!("Sign-ins stay with {who}. Take over opens its browser in a window so you can sign in yourself: {who} never types a password.")).key("browser-explain").font(t.ty.sm).color(t.ink_faint()).wrap().min_w(0.0));
         }
     }

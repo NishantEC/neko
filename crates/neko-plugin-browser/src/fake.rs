@@ -68,6 +68,34 @@ fn page(url: &str) -> FakePage {
     }
 }
 
+/// The fake's page size, which is also the size of its picture, so a box here is a box in the picture.
+const VIEW: (u32, u32) = (480, 300);
+
+/// What pointing at an element finds on a fake page: (selector, short, tag, text, role, name, x, y, w, h), outer before inner. The boxes
+/// sit where [`screenshot_png`] draws a heading and lines of text, so a highlight lands on something in the picture.
+#[allow(clippy::type_complexity)]
+fn pickables(url: &str) -> Vec<(&'static str, &'static str, &'static str, &'static str, &'static str, &'static str, f64, f64, f64, f64)> {
+    let host = crate::host_of(url).unwrap_or_default();
+    let path = url.split_once("://").map(|(_, r)| r.split_once('/').map_or("", |(_, p)| p)).unwrap_or("").split(['?', '#']).next().unwrap_or("").to_owned();
+    match (host.as_str(), path.as_str()) {
+        ("example.com", "" | "index.html") => vec![
+            ("body > div", "div", "div", "", "", "", 20.0, 40.0, 440.0, 220.0),
+            ("h1", "h1", "h1", "Example Domain", "heading", "Example Domain", 28.0, 48.0, 168.0, 20.0),
+            ("body > div > p:nth-of-type(1)", "p", "p", "This domain is for use in illustrative examples in documents.", "", "", 28.0, 80.0, 330.0, 70.0),
+            ("body > div > p:nth-of-type(2)", "p", "p", "More information...", "", "", 28.0, 122.0, 160.0, 22.0),
+            ("body > div > p:nth-of-type(2) > a", "a", "a", "More information...", "link", "More information...", 28.0, 124.0, 150.0, 18.0),
+            ("a#signin", "a#signin", "a", "Sign in", "link", "Sign in", 28.0, 168.0, 70.0, 18.0),
+            ("a#elsewhere", "a#elsewhere", "a", "Example Org", "link", "Example Org", 28.0, 190.0, 100.0, 18.0),
+        ],
+        ("example.com", "login") => vec![
+            ("#email", "input#email", "input", "", "textbox", "Email", 28.0, 60.0, 220.0, 28.0),
+            ("#password", "input#password", "input", "", "textbox", "", 28.0, 100.0, 220.0, 28.0),
+            ("button#continue", "button#continue", "button", "Continue", "button", "Continue", 28.0, 144.0, 90.0, 30.0),
+        ],
+        _ => vec![],
+    }
+}
+
 fn resolve(url: &str) -> Result<String, String> {
     let host = crate::host_of(url).unwrap_or_default();
     if host.ends_with(".invalid") || host.is_empty() {
@@ -156,6 +184,11 @@ impl FakeCdp {
     /// What was made and closed over the browser's own link, in order (see [`State::targets`]).
     pub fn targets(&self) -> Vec<String> {
         lock(&self.state).targets.clone()
+    }
+
+    /// How many times a page was looked over for pointing at an element.
+    pub fn picks(&self) -> u32 {
+        lock(&self.state).picks
     }
 
     /// How many pictures were taken.
@@ -341,7 +374,16 @@ fn call(state: &Arc<Mutex<State>>, method: &str, params: &Value) -> (Value, bool
                     }
                 }
                 "where" => json!({"url": s.url, "title": p.title}),
-                "size" => json!({"w": 1280, "h": 800}),
+                "size" => json!({"w": VIEW.0, "h": VIEW.1}),
+                "pick" => {
+                    s.picks += 1;
+                    let els: Vec<Value> = pickables(&s.url)
+                        .into_iter()
+                        .filter(|_| !loading)
+                        .map(|(selector, short, tag, text, role, name, x, y, w, h)| json!({"selector": selector, "short": short, "tag": tag, "text": text, "role": role, "name": name, "x": x, "y": y, "w": w, "h": h}))
+                        .collect();
+                    json!({"url": s.url, "title": p.title, "width": VIEW.0, "height": VIEW.1, "elements": els})
+                }
                 "focused" => json!({"password": s.focused.is_some_and(|f| f.1)}),
                 "read" => {
                     let els: Vec<Value> = p
@@ -470,7 +512,7 @@ pub fn png(w: u32, h: u32, palette: &[[u8; 3]], px: impl Fn(u32, u32) -> u8) -> 
 pub fn screenshot_png(url: &str, title: &str) -> Vec<u8> {
     const PALETTE: [[u8; 3]; 5] = [[250, 250, 248], [236, 236, 232], [214, 214, 208], [60, 60, 56], [190, 190, 184]];
     let seed = url.bytes().fold(7u32, |a, b| a.wrapping_mul(31).wrapping_add(u32::from(b)));
-    let (w, h) = (480u32, 300u32);
+    let (w, h) = VIEW;
     let width_of = |i: u32| 120 + (seed.rotate_left(i * 5) % 280);
     let heading = 40 + (title.len() as u32 * 9).min(240);
     png(w, h, &PALETTE, |x, y| {

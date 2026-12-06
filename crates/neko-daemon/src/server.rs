@@ -1084,6 +1084,7 @@ fn answer(text: &str, conn: u64, said_hello: &mut bool, shared: &Arc<Shared>) ->
         Request::SetBrowserOn { on } => crate::browser::set_on(shared, on),
         Request::RemoveBrowser => crate::browser::remove(shared),
         Request::BrowserShot { task } => crate::browser::shot(shared, &task),
+        Request::BrowserPick { task } => crate::browser::pick(shared, &task),
         Request::BrowserTakeOver { task } => crate::browser::take_over(shared, &task),
         Request::BrowserHandBack { task } => crate::browser::hand_back(shared, &task),
         Request::StartDraft { task } => crate::subagents::start_draft(shared, &task),

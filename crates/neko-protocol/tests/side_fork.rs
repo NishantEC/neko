@@ -28,5 +28,5 @@ fn side_questions_and_forks_round_trip() {
         PartBody::Forked { into: true, thread: TaskId("task_2".into()), title: "Fix login".into(), run: None, at_ms: 5, summary: true, note: Some("n".into()), carried: None },
         r#"{"kind":"forked","into":true,"thread":"task_2","title":"Fix login","at_ms":5,"summary":true,"note":"n"}"#,
     );
-    assert_eq!(PROTOCOL_VERSION, 53);
+    assert_eq!(PROTOCOL_VERSION, 54);
 }

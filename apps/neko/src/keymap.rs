@@ -136,6 +136,7 @@ fn build() -> Vec<Command> {
         c("neko-changes", "Changes", "Panes", "Anywhere", Anywhere, Window, Some("shift+cmd+g"), "diff review"),
         c("changes-2", "Changes, a second key", "Panes", "Anywhere", Anywhere, Window, Some("cmd+d"), "diff review"),
         c("review-expand", "Expand or fold Review", "Panes", "A thread is open", Thread, Window, Some("alt+cmd+return"), "changes diff wide"),
+        c("browser-pick", "Point at an element in the Browser tab", "Panes", "A thread is open and the Browser plugin is on; also while typing", Thread, Typing, Some("alt+shift+cmd+p"), "browser pick element select inspect chip selector"),
         // Terminal and dev server (docs/knowledge/terminal.md). Every one holds ⌘, which a terminal never sends to its shell, so all of
         // them work while a terminal tab has the keyboard.
         c("neko-terminal", "Show or hide the terminal", "Terminal", "Anywhere, also inside a terminal", Anywhere, Window, Some("cmd+j"), "shell console"),
@@ -615,6 +616,13 @@ pub fn run(id: &str, s: &mut App, tx: &mut Tx) -> bool {
         true
     };
     match id {
+        "browser-pick" => {
+            if !s.browser_pick_start() {
+                return false;
+            }
+            tx.instant();
+            true
+        }
         "attach-files" => {
             if !s.attach_ready() {
                 return false;

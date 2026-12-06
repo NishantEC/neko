@@ -82,6 +82,88 @@ pub fn read(max_chars: usize) -> String {
     )
 }
 
+/// The pick script's body: every element in view with a selector that matches it alone, its text, role, name and visible box. It has
+/// two holes to be filled, `__PASSWORD__` and `__WORDS__`, and takes the most elements to return. No value is read out of a field.
+const PICK: &str = r#"(function(max) {
+  __PASSWORD__
+  __WORDS__
+  const vw = innerWidth, vh = innerHeight;
+  const esc = (s) => CSS.escape(s);
+  const clean = (s, n) => ((s || '') + '').replace(/\s+/g, ' ').trim().slice(0, n);
+  const goodClass = (k) => /^[A-Za-z_][\w-]{0,30}$/.test(k);
+  const unique = (sel, e) => { try { const l = document.querySelectorAll(sel); return l.length === 1 && l[0] === e; } catch (x) { return false; } };
+  const selector = (e) => {
+    if (e.id && unique('#' + esc(e.id), e)) return '#' + esc(e.id);
+    const parts = []; let c = e;
+    while (c && c.nodeType === 1 && c !== document.documentElement) {
+      if (c !== e && c.id && unique('#' + esc(c.id), c)) { parts.unshift('#' + esc(c.id)); break; }
+      let seg = c.tagName.toLowerCase();
+      const cls = Array.from(c.classList).filter(goodClass).slice(0, 2);
+      seg += cls.map((k) => '.' + esc(k)).join('');
+      const p = c.parentElement;
+      if (p) {
+        const byTag = Array.from(p.children).filter((s) => s.tagName === c.tagName);
+        const alike = byTag.filter((s) => cls.every((k) => s.classList.contains(k)));
+        if (alike.length > 1) seg += ':nth-of-type(' + (byTag.indexOf(c) + 1) + ')';
+      }
+      parts.unshift(seg);
+      const sel = parts.join(' > ');
+      if (unique(sel, e)) return sel;
+      c = p;
+    }
+    return parts.join(' > ');
+  };
+  const short = (e) => {
+    const t = e.tagName.toLowerCase();
+    if (e.id) return t + '#' + e.id;
+    const k = Array.from(e.classList).find(goodClass);
+    if (k) return t + '.' + k;
+    const n = e.getAttribute('name');
+    return n ? t + '[name=' + n + ']' : t;
+  };
+  const implied = { button: 'button', select: 'combobox', textarea: 'textbox', img: 'img', nav: 'navigation', main: 'main', header: 'banner', footer: 'contentinfo', form: 'form', ul: 'list', ol: 'list', li: 'listitem', table: 'table', summary: 'button', dialog: 'dialog', aside: 'complementary', section: 'region', article: 'article' };
+  const inputRoles = { button: 'button', submit: 'button', reset: 'button', checkbox: 'checkbox', radio: 'radio', range: 'slider', search: 'searchbox', email: 'textbox', tel: 'textbox', url: 'textbox', text: 'textbox', number: 'spinbutton', password: 'textbox' };
+  const roleOf = (e) => {
+    const r = e.getAttribute('role');
+    if (r) return r.split(/\s+/)[0];
+    const t = e.tagName.toLowerCase();
+    if (t === 'a') return e.hasAttribute('href') ? 'link' : '';
+    if (t === 'input') return inputRoles[(e.type || 'text').toLowerCase()] || '';
+    if (/^h[1-6]$/.test(t)) return 'heading';
+    return implied[t] || '';
+  };
+  const isField = (e) => /^(input|textarea|select)$/i.test(e.tagName);
+  const nameOf = (e, role) => {
+    if (isPassword(e)) return '';
+    const a = e.getAttribute('aria-label');
+    if (a) return clean(a, 100);
+    if (!/^(button|link|heading|menuitem|tab|option|checkbox|radio|switch|listitem|cell|img|textbox|searchbox|combobox|slider|spinbutton)$/.test(role)) return '';
+    const by = (e.getAttribute('aria-labelledby') || '').split(/\s+/).map((i) => document.getElementById(i)).filter(Boolean).map((n) => n.innerText).join(' ');
+    if (by.trim()) return clean(by, 100);
+    return clean(words(e) || e.alt || e.title, 100);
+  };
+  const textOf = (e) => (isField(e) || e.getElementsByTagName('*').length > 60) ? '' : clean(e.innerText, 200);
+  const out = [];
+  const all = document.body ? document.body.getElementsByTagName('*') : [];
+  for (let i = 0; i < all.length && out.length < max; i++) {
+    const e = all[i];
+    if (/^(script|style|noscript|meta|link|title|template|br|wbr|source|track|param|path|g|defs|use|stop|clippath|lineargradient|circle|rect|line|polyline|polygon|ellipse)$/i.test(e.tagName)) continue;
+    const r = e.getBoundingClientRect();
+    if (r.width < 1 || r.height < 1 || r.bottom <= 0 || r.right <= 0 || r.top >= vh || r.left >= vw) continue;
+    const s = getComputedStyle(e);
+    if (s.visibility === 'hidden' || s.display === 'none' || parseFloat(s.opacity) === 0 || s.pointerEvents === 'none') continue;
+    const x = Math.max(0, r.left), y = Math.max(0, r.top), x2 = Math.min(vw, r.right), y2 = Math.min(vh, r.bottom);
+    const role = roleOf(e);
+    out.push({ selector: selector(e), short: short(e), tag: e.tagName.toLowerCase(), text: textOf(e), role: role, name: nameOf(e, role), x: Math.round(x * 10) / 10, y: Math.round(y * 10) / 10, w: Math.round((x2 - x) * 10) / 10, h: Math.round((y2 - y) * 10) / 10 });
+  }
+  return { url: location.href, title: document.title, width: vw, height: vh, elements: out };
+})(__MAX__)"#;
+
+/// A look at the page for pointing at an element: see [`PICK`].
+pub fn pick(max: usize) -> String {
+    format!("{} {}", marker("pick", &json!({"max": max})), PICK.replace("__PASSWORD__", IS_PASSWORD).replace("__WORDS__", WORDS).replace("__MAX__", &max.to_string()))
+}
+
 /// A click on the element named by `selector`, or by the `text` on it.
 pub fn click(selector: Option<&str>, text: Option<&str>) -> String {
     let args = json!({"selector": selector, "text": text});

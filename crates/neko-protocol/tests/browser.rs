@@ -26,5 +26,21 @@ fn the_browser_requests_and_replies_round_trip() {
         },
         r#"{"type":"browser_shot","shot":{"task":"task_1","state":"taken","cat":"miso","url":"https://example.com/","title":"Example Domain","png":"iVBOR","at_ms":9}}"#,
     );
-    assert_eq!(PROTOCOL_VERSION, 53);
+    // Point at an element (54).
+    pinned(ClientMessage { id: 7, request: Request::BrowserPick { task: t() } }, r#"{"id":7,"type":"browser_pick","task":"task_1"}"#);
+    pinned(
+        Reply::BrowserPicked {
+            pick: BrowserPick {
+                task: t(),
+                url: "https://example.com/".into(),
+                title: String::new(),
+                width: 1280.0,
+                height: 720.0,
+                png: None,
+                elements: vec![PickElement { selector: "button.save".into(), short: "button.save".into(), tag: "button".into(), text: "Save".into(), role: "button".into(), name: "Save".into(), x: 24.0, y: 120.5, w: 88.0, h: 36.0 }],
+            },
+        },
+        r#"{"type":"browser_picked","pick":{"task":"task_1","url":"https://example.com/","width":1280.0,"height":720.0,"elements":[{"selector":"button.save","short":"button.save","tag":"button","text":"Save","role":"button","name":"Save","x":24.0,"y":120.5,"w":88.0,"h":36.0}]}}"#,
+    );
+    assert_eq!(PROTOCOL_VERSION, 54);
 }

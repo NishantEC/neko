@@ -235,6 +235,10 @@ pub fn global_keys(s: &mut App, ev: &KeyEvent, tx: &mut Tx) -> bool {
     if s.record_key(ev, tx) {
         return true;
     }
+    // Pointing at an element in the Browser tab: Escape cancels, the arrows step, Return picks (before any field takes the key).
+    if s.browser_pick_key(ev) {
+        return true;
+    }
     if keymap::dispatch(s, ev, tx, keymap::Via::Typing) {
         return true;
     }

@@ -44,14 +44,21 @@ pub fn chip(t: &Theme, drafts: &[Draft], d: &Draft) -> El {
     };
     let id = d.id;
     let h = t.control.sm + 2.0;
-    let lead = match (&d.thumb, d.image) {
-        (Some(th), _) => thumb_el(th, THUMB_CHIP, THUMB_CHIP).radius(t.radius.sm).round_as(t).clip_rounded(t.radius.sm),
-        (None, true) => glyph(&icons::IMAGE, t.control.icon, t.ink_muted()),
-        (None, false) => glyph(&icons::FILE, t.control.icon, t.ink_muted()),
+    let element = matches!(&d.src, crate::attach::Src::Element(_));
+    // An element pointed at keeps its mark; its crop of the page is the hover preview.
+    let lead = match (&d.thumb, d.image, element) {
+        (_, _, true) => glyph(&crate::icons::POINT, t.control.icon, t.ink_muted()),
+        (Some(th), _, _) => thumb_el(th, THUMB_CHIP, THUMB_CHIP).radius(t.radius.sm).round_as(t).clip_rounded(t.radius.sm),
+        (None, true, _) => glyph(&icons::IMAGE, t.control.icon, t.ink_muted()),
+        (None, false, _) => glyph(&icons::FILE, t.control.icon, t.ink_muted()),
+    };
+    let help = match &d.src {
+        crate::attach::Src::Element(p) => format!("{} · {}", p.el.selector, p.url),
+        _ => format!("{} · {}", d.name, size_words(d.size)),
     };
     let remove: PressTx<App> = std::rc::Rc::new(move |s: &mut App, _: &mut rune::Tx| s.remove_draft(id));
     let x = icon_button(t, &format!("attach-remove-{id}"), &format!("{name}, remove"), &icons::CLOSE, None, false, Some(remove));
-    let face = row().key(format!("attach-chip-{id}")).role("group").label(name.clone()).help(format!("{} · {}", d.name, size_words(d.size))).h(h).pl(t.space.at(1.5)).pr(t.space.at(0.5)).gap(t.space.at(1.5)).center_y().radius(h / 2.0).round_as(t);
+    let face = row().key(format!("attach-chip-{id}")).role("group").label(name.clone()).help(help).h(h).pl(t.space.at(1.5)).pr(t.space.at(0.5)).gap(t.space.at(1.5)).center_y().radius(h / 2.0).round_as(t);
     paint_state(face, &t.mat.chip, states(None, false, false))
         .on_hover_change(move |s: &mut App, over: bool, _: &mut rune::Tx| {
             if over {

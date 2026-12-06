@@ -307,3 +307,42 @@ fn with_no_chrome_the_plugin_says_so_plainly_and_a_call_says_why_it_failed() {
     assert!(last.error && last.text.contains("No Chrome was found"), "{last:?}");
     assert_eq!(shot(&mut c, &t.id).notice.as_deref().map(|n| n.contains("No Chrome")), Some(true));
 }
+
+#[test]
+fn pointing_at_an_element_gives_a_frozen_look_at_the_cats_page_and_opens_nothing() {
+    let r = rig("browser-pick", "1");
+    let mut c = r.client();
+    set_mode(&mut c, PermissionMode::Full);
+    let cat = miso(&mut c);
+    let t = run(&mut c, &cat, &[("browser_read", json!({}))]);
+    // Off: refused, and nothing was started.
+    match c.request(Request::BrowserPick { task: t.id.clone() }).unwrap() {
+        Reply::Error { message, .. } => assert!(message.contains("plugin is off"), "{message}"),
+        r => panic!("pick while off: {r:?}"),
+    }
+    turn_on(&mut c);
+    // On, but no page is open for this cat: said in words, and still nothing is started by looking.
+    match c.request(Request::BrowserPick { task: t.id.clone() }).unwrap() {
+        Reply::Error { message, .. } => assert!(message.contains("No page is open"), "{message}"),
+        r => panic!("pick with no page: {r:?}"),
+    }
+    assert_eq!(r.launches(), "", "pointing never starts a browser");
+    let open = run(&mut c, &cat, &[("browser_open", json!({"url": "https://example.com/"}))]);
+    ended(&mut c, &open.id);
+    let pick = match c.request(Request::BrowserPick { task: open.id.clone() }).unwrap() {
+        Reply::BrowserPicked { pick } => pick,
+        r => panic!("pick: {r:?}"),
+    };
+    assert_eq!((pick.url.as_str(), pick.title.as_str(), pick.width, pick.height), ("https://example.com/", "Example Domain", 480.0, 300.0));
+    assert!(pick.png.as_deref().is_some_and(|p| p.starts_with("iVBOR")), "the picture of the same moment");
+    let more = pick.elements.iter().find(|e| e.text == "More information..." && e.tag == "a").expect("the link is in the look");
+    assert_eq!((more.selector.as_str(), more.role.as_str(), more.name.as_str(), more.short.as_str()), ("body > div > p:nth-of-type(2) > a", "link", "More information...", "a"));
+    assert!(more.w > 0.0 && more.h > 0.0 && more.x + more.w <= pick.width && more.y + more.h <= pick.height, "a box inside the page: {more:?}");
+    assert!(pick.elements.iter().all(|e| !e.selector.is_empty()), "every element has a selector to act on");
+    assert_eq!(r.launches().matches("launch").count(), 1, "{}", r.launches());
+    // The selector it gives is one the cat's own tool can use.
+    let click = run(&mut c, &cat, &[("browser_click", json!({"selector": more.selector}))]);
+    ended(&mut c, &click.id);
+    let last = r.calls().pop().unwrap();
+    assert!(!last.error && last.text.contains("More Information"), "{last:?}");
+}

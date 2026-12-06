@@ -367,7 +367,11 @@ fn open(h: &Host, key: &str, p: &mut Profile, url: &str) -> Result<(String, Opti
 /// After a click or typing: if the page now sits on a site the person was not asked about, go back and say so.
 fn after_click(h: &Host, key: &str, p: &mut Profile, what: String) -> Result<String, String> {
     std::thread::sleep(Duration::from_millis(150));
-    let at = with_page(h, key, p, |pg| pg.whereabouts())?;
+    // A click that follows a link is still loading the next page: wait for it, so the title said is the new page's.
+    let at = with_page(h, key, p, |pg| {
+        pg.wait_ready(Duration::from_secs(4));
+        pg.whereabouts()
+    })?;
     let now = neko_plugin_browser::host_of(&at.url).unwrap_or_default();
     let known = p.url.clone();
     if !now.is_empty() && !p.allowed.iter().any(|a| same_site(a, &now)) {
@@ -499,6 +503,51 @@ pub fn shot(shared: &Shared, task: &TaskId) -> Reply {
     Reply::BrowserShot { shot: shot_of(task, name, state, &c) }
 }
 
+/// `browser_pick`: a frozen look at the page the cat's browser is on, for pointing at an element in the Browser tab. The picture and the
+/// elements are taken one after the other under the browser's lock, so they are of the same moment. Nothing is opened for it: with no
+/// page open there is nothing to point at, and the answer says so.
+pub fn pick(shared: &Shared, task: &TaskId) -> Reply {
+    if !on(shared) {
+        return Reply::error(ErrorCode::Refused, "The browser plugin is off. Turn it on in Settings first.");
+    }
+    let h = host(shared);
+    let (key, _) = key_of(shared, task);
+    let e = h.entry(&key);
+    let Some(mut p) = lock_for(&e, BUSY_WAIT) else {
+        return Reply::error(ErrorCode::Busy, "The cat is in the middle of a step in its browser. Try again in a moment.");
+    };
+    if !p.running.as_mut().is_some_and(|r| r.alive()) || p.cdp.is_none() {
+        return Reply::error(ErrorCode::Refused, "No page is open in this cat's browser yet. Ask the cat to open one, then point at it.");
+    }
+    let looked = {
+        let cdp = p.cdp.as_mut().expect("checked above");
+        let mut page = Page::new(cdp as &mut dyn Cdp);
+        page.pick(neko_protocol::PICK_MAX).and_then(|pick| page.screenshot().map(|png| (pick, png)))
+    };
+    match looked {
+        Ok((pick, png)) => {
+            p.last_used = Instant::now();
+            Reply::BrowserPicked {
+                pick: neko_protocol::BrowserPick {
+                    task: task.clone(),
+                    url: pick.at.url,
+                    title: pick.at.title,
+                    width: pick.width,
+                    height: pick.height,
+                    png: Some(png),
+                    elements: pick
+                        .elements
+                        .into_iter()
+                        .map(|e| neko_protocol::PickElement { selector: e.selector, short: e.short, tag: e.tag, text: e.text, role: e.role, name: e.name, x: e.x, y: e.y, w: e.w, h: e.h })
+                        .collect(),
+                },
+            }
+        }
+        Err(PageError::Said(m)) => Reply::error(ErrorCode::Refused, m),
+        Err(_) => Reply::error(ErrorCode::Refused, "The browser could not be looked at just now. Try again."),
+    }
+}
+
 /// `browser_take_over`: the headless browser is closed and the same profile opens in a window for the person.
 pub fn take_over(shared: &Shared, task: &TaskId) -> Reply {
     if !on(shared) {
@@ -561,7 +610,7 @@ pub fn hand_back(shared: &Shared, task: &TaskId) -> Reply {
 /// A request that may wait on a browser (starting, a step in flight): answered on a thread of its own, so a connection never waits for it.
 pub fn is_slow(r: &neko_protocol::Request) -> bool {
     use neko_protocol::Request as R;
-    matches!(r, R::GetBrowser | R::SetBrowserOn { .. } | R::RemoveBrowser | R::BrowserShot { .. } | R::BrowserTakeOver { .. } | R::BrowserHandBack { .. })
+    matches!(r, R::GetBrowser | R::SetBrowserOn { .. } | R::RemoveBrowser | R::BrowserShot { .. } | R::BrowserPick { .. } | R::BrowserTakeOver { .. } | R::BrowserHandBack { .. })
 }
 
 /// Answers a browser request on a thread of its own and sends the reply to its connection.
@@ -574,6 +623,7 @@ pub fn spawn(shared: &Arc<Shared>, conn: u64, reply_id: u64, request: neko_proto
             R::SetBrowserOn { on } => set_on(&s, on),
             R::RemoveBrowser => remove(&s),
             R::BrowserShot { task } => shot(&s, &task),
+            R::BrowserPick { task } => pick(&s, &task),
             R::BrowserTakeOver { task } => take_over(&s, &task),
             R::BrowserHandBack { task } => hand_back(&s, &task),
             _ => Reply::error(ErrorCode::BadRequest, "That is not a browser request."),

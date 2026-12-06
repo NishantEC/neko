@@ -36,6 +36,61 @@ pub enum Src {
     Path(PathBuf),
     /// A picture the window holds (pasted).
     Bytes(Arc<Vec<u8>>),
+    /// Not a file: an element pointed at in the Browser tab (docs/knowledge/composer.md, "Pointing at an element"). It goes to the agent as
+    /// a quoted block at the end of the words ([`with_elements`]), never as an attachment.
+    Element(Box<Picked>),
+}
+
+/// An element pointed at in the Browser tab, with the page it was on.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Picked {
+    pub url: String,
+    pub el: neko_protocol::PickElement,
+}
+
+impl Picked {
+    /// The chip's name: "Element: button.save".
+    pub fn chip_name(&self) -> String {
+        format!("Element: {}", self.el.short)
+    }
+
+    /// The quoted block the agent reads: the page, a selector that matches the element alone, its words, role and name, and its box.
+    pub fn block(&self) -> String {
+        let e = &self.el;
+        let mut lines = vec![format!("Element: {}", e.short), format!("Page: {}", self.url), format!("Selector: `{}` (browser_click and browser_type take it)", e.selector.replace('`', "'"))];
+        if !e.text.is_empty() {
+            lines.push(format!("Text: {}", e.text));
+        }
+        match (e.role.is_empty(), e.name.is_empty()) {
+            (false, false) => lines.push(format!("Role: {}, name \"{}\"", e.role, e.name)),
+            (false, true) => lines.push(format!("Role: {}", e.role)),
+            (true, false) => lines.push(format!("Name: \"{}\"", e.name)),
+            (true, true) => {}
+        }
+        let n = |v: f64| if v.fract() == 0.0 { format!("{v:.0}") } else { format!("{v:.1}") };
+        lines.push(format!("Box: x {}, y {}, {} × {} (CSS pixels, in the visible part of the page)", n(e.x), n(e.y), n(e.w), n(e.h)));
+        lines.iter().map(|l| format!("> {l}")).collect::<Vec<_>>().join("\n")
+    }
+}
+
+/// The words with a quoted block after them for each element pointed at (none when there are none).
+pub fn with_elements(words: String, drafts: &[Draft]) -> String {
+    let blocks: Vec<String> = drafts
+        .iter()
+        .filter_map(|d| match &d.src {
+            Src::Element(p) => Some(p.block()),
+            _ => None,
+        })
+        .collect();
+    if blocks.is_empty() {
+        return words;
+    }
+    let mut out = words.trim_end().to_owned();
+    if !out.is_empty() {
+        out.push_str("\n\n");
+    }
+    out.push_str(&blocks.join("\n\n"));
+    out
 }
 
 /// A picture made small enough to draw, with its size in points.
@@ -180,10 +235,14 @@ pub fn size_words(bytes: u64) -> String {
 pub fn thumb_of(bytes: &[u8]) -> Option<Thumb> {
     let img = if bytes.starts_with(&[0x89, b'P', b'N', b'G']) { rune::image::png_rgba8(bytes).ok()? } else { image::load_from_memory_with_format(bytes, image::ImageFormat::Jpeg).ok()?.into_rgba8() };
     let (w, h) = img.dimensions();
-    if w == 0 || h == 0 {
+    thumb_from_rgba(w, h, img.into_raw())
+}
+
+/// [`thumb_of`] for pixels already decoded: `w` by `h`, RGBA.
+pub fn thumb_from_rgba(w: u32, h: u32, raw: Vec<u8>) -> Option<Thumb> {
+    if w == 0 || h == 0 || raw.len() < (w * h * 4) as usize {
         return None;
     }
-    let raw = img.into_raw();
     let k = w.max(h).div_ceil(THUMB_PX).max(1);
     let (tw, th) = (w.div_ceil(k), h.div_ceil(k));
     let mut out = Vec::with_capacity((tw * th * 4) as usize);
@@ -249,16 +308,18 @@ pub fn expand(edit: &TextEdit) -> String {
 
 /// A request that sends words and what goes with them.
 pub fn request(task: TaskId, words: String, mode: Option<SendMode>, drafts: &[Draft]) -> Request {
-    if drafts.is_empty() {
-        return Request::FollowUp { task, words, answering: None, mode };
-    }
-    let attachments = drafts
+    // An element pointed at is words (a quoted block `with_elements` put at the end of them), not an attachment.
+    let attachments: Vec<AttachmentIn> = drafts
         .iter()
-        .map(|d| match &d.src {
-            Src::Path(p) => AttachmentIn { name: d.name.clone(), path: Some(p.to_string_lossy().into_owned()), data: None },
-            Src::Bytes(b) => AttachmentIn { name: d.name.clone(), path: None, data: Some(attach::encode(b)) },
+        .filter_map(|d| match &d.src {
+            Src::Path(p) => Some(AttachmentIn { name: d.name.clone(), path: Some(p.to_string_lossy().into_owned()), data: None }),
+            Src::Bytes(b) => Some(AttachmentIn { name: d.name.clone(), path: None, data: Some(attach::encode(b)) }),
+            Src::Element(_) => None,
         })
         .collect();
+    if attachments.is_empty() {
+        return Request::FollowUp { task, words, answering: None, mode };
+    }
     Request::FollowUpAttached { task, words, mode, attachments }
 }
 
@@ -349,6 +410,31 @@ impl App {
         let n = list.iter().filter(|d| d.image).count();
         let said = if image { format!("Image {n} added") } else { "File added".to_owned() };
         self.say(said, false);
+        true
+    }
+
+    /// An element pointed at in the Browser tab becomes a chip of the open thread's message (docs/knowledge/composer.md, "Pointing at an
+    /// element"). Pointing at the same element of the same page twice adds it once. False when it was not added.
+    pub fn add_element_chip(&mut self, picked: Picked, thumb: Option<Thumb>) -> bool {
+        if !self.attach_ready() {
+            return false;
+        }
+        let Some(task) = self.draft_key() else { return false };
+        let list = self.attach.drafts.entry(task).or_default();
+        if list.iter().any(|d| matches!(&d.src, Src::Element(p) if p.url == picked.url && p.el.selector == picked.el.selector)) {
+            self.say("Already in the message", false);
+            return true;
+        }
+        if list.len() >= attach::MAX_PER_MESSAGE {
+            self.notice = Some(format!("A message can carry {} attachments. Send these first.", attach::MAX_PER_MESSAGE));
+            return false;
+        }
+        self.attach.next += 1;
+        let id = self.attach.next;
+        let name = picked.chip_name();
+        list.push(Draft { id, name: name.clone(), image: false, size: 0, src: Src::Element(Box::new(picked)), thumb });
+        self.notice = None;
+        self.say(format!("{name} added"), false);
         true
     }
 
@@ -656,6 +742,20 @@ mod tests {
         assert_eq!(image_number(&list, 2), None);
         assert_eq!(chip_name(&list, &list[2]), "Image 2, b.png");
         assert_eq!(chip_name(&list, &list[1]), "brief.pdf");
+    }
+
+    #[test]
+    fn an_element_goes_as_a_quoted_block_after_the_words_and_never_as_an_attachment() {
+        let el = neko_protocol::PickElement { selector: "form > button.save".into(), short: "button.save".into(), tag: "button".into(), text: "Save".into(), role: "button".into(), name: "Save".into(), x: 28.0, y: 206.5, w: 88.0, h: 30.0 };
+        let p = Picked { url: "https://example.com/docs".into(), el };
+        let d = Draft { id: 1, name: p.chip_name(), image: false, size: 0, src: Src::Element(Box::new(p)), thumb: None };
+        let said = with_elements("Make it blue.".into(), std::slice::from_ref(&d));
+        assert_eq!(
+            said,
+            "Make it blue.\n\n> Element: button.save\n> Page: https://example.com/docs\n> Selector: `form > button.save` (browser_click and browser_type take it)\n> Text: Save\n> Role: button, name \"Save\"\n> Box: x 28, y 206.5, 88 × 30 (CSS pixels, in the visible part of the page)"
+        );
+        assert!(with_elements("Plain.".into(), &[]) == "Plain.");
+        assert!(matches!(request(TaskId("t".into()), said, None, &[d]), Request::FollowUp { .. }), "no attachment is sent for an element");
     }
 
     #[test]

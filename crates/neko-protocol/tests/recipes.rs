@@ -5,7 +5,7 @@ use neko_protocol::{Choices, PROTOCOL_VERSION, Reply, Request};
 
 #[test]
 fn recipes_have_their_words_and_their_json() {
-    assert_eq!(PROTOCOL_VERSION, 53);
+    assert_eq!(PROTOCOL_VERSION, 54);
     assert_eq!(serde_json::to_string(&Recipe::PlanBuildReview).unwrap(), "\"plan_build_review\"");
     assert_eq!(Recipe::default(), Recipe::JustBuild);
     assert!(Recipe::BuildReview.reviews() && !Recipe::JustBuild.reviews() && Recipe::PlanBuildReview.plans() && !Recipe::BuildReview.plans());

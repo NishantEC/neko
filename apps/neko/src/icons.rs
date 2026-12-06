@@ -16,6 +16,13 @@ pub static ROUNDS: Icon = Icon {
     body: r#"<path d="M2.75 7.25V7A3 3 0 0 1 5.75 4h6.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/><path d="m10.25 1.75 2.25 2.25-2.25 2.25" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M13.25 8.75V9a3 3 0 0 1-3 3h-6.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/><path d="m5.75 14.25-2.25-2.25 2.25-2.25" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>"#,
 };
 
+/// A dashed box with a pointer arrow: Point at an element in the Browser tab, and the chip it leaves in the composer.
+pub static POINT: Icon = Icon {
+    name: "neko-point",
+    view: 16.0,
+    body: r#"<path d="M2.75 6.5V4.5a1.75 1.75 0 0 1 1.75-1.75h2M9.5 2.75h2a1.75 1.75 0 0 1 1.75 1.75v2M2.75 9.5v2A1.75 1.75 0 0 0 4.5 13.25h1.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M8 7.25 13 9.4 10.7 10.5 9.6 12.8Z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/>"#,
+};
+
 /// An open eye: a watch, files a thread waits to see change.
 pub static EYE: Icon = Icon {
     name: "neko-eye",

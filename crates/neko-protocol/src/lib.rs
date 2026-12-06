@@ -42,7 +42,7 @@ pub mod status;
 pub mod words;
 
 pub use briefing::{Briefing, BriefingCounts, BriefingSettings};
-pub use browser::{BrowserInfo, BrowserShot, BrowserState};
+pub use browser::{BrowserInfo, BrowserPick, BrowserShot, BrowserState, PICK_MAX, PickElement};
 pub use cats::{Cat, CattainFile};
 pub use channel::{ChannelInfo, ChannelState};
 pub use email::{EmailCheck, EmailInfo};
@@ -173,7 +173,10 @@ pub use waits::{EventKind, Wait, WaitKind};
 /// 53 (what each model has cost, docs/knowledge/composer.md and usage.md; 52 is another lane's): `get_model_costs {from_ms}` (reply
 /// `model_costs`) gives the Model chip's menu each model's runs and reported cost since `from_ms`; `UsageReport.by_model` gives the Usage
 /// page the same split. Costs are what Claude Code reported; no price list exists.
-pub const PROTOCOL_VERSION: u32 = 53;
+/// 54 (point at an element, docs/knowledge/browser.md; store unchanged): `browser_pick {task}` (reply `browser_picked {pick}`) gives the
+/// Browser tab a frozen look at the cat's page (a picture, the visible size and every visible element with a unique selector, its text,
+/// role, name and box), so the screen finds what the pointer is over itself.
+pub const PROTOCOL_VERSION: u32 = 54;
 
 /// The WebSocket path, versioned with the contract.
 pub const WS_PATH: &str = "/v1/ws";
@@ -1794,6 +1797,9 @@ pub enum Request {
     BrowserTakeOver { task: TaskId },
     /// The person is done (version 31): the window closes, the sign-ins are kept, the cat has its browser again. Replies `browser_shot`.
     BrowserHandBack { task: TaskId },
+    /// The person points at an element in the Browser tab (version 54): a frozen look at this cat's page, with every element in view.
+    /// Refused when no page is open. Replies `browser_picked`.
+    BrowserPick { task: TaskId },
     /// Find threads and kittens (version 18) by their titles and by what was said in them. `query` holds the words and any filters
     /// (`project:`, `status:`, `cat:`, `since:`: `docs/knowledge/search.md`); an empty query asks for the most recent threads. At most
     /// `limit` results (12 when none; never more than 50). Replies `found`.
@@ -2139,6 +2145,8 @@ pub enum Reply {
     Browser { browser: BrowserInfo },
     /// A cat's browser as the Browser tab shows it (version 31).
     BrowserShot { shot: BrowserShot },
+    /// A frozen look at a cat's page for pointing at an element (version 54).
+    BrowserPicked { pick: BrowserPick },
     Round { round: Round },
     /// A round's history, newest first.
     RoundRuns { runs: Vec<RoundRun> },

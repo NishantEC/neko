@@ -208,6 +208,55 @@ fn a_cats_tools_open_read_click_type_and_see_a_page_in_real_chrome() {
 
 #[test]
 #[ignore = "needs the shared Chrome: scripts/qa/browser-real.sh"]
+fn pointing_at_an_element_finds_every_visible_element_with_a_selector_that_matches_it_alone_in_real_chrome() {
+    let r = rig("browser-real-pick");
+    let mut c = r.client();
+    turn_on(&mut c);
+    set_mode(&mut c, PermissionMode::Full);
+    let cat = miso(&mut c);
+    let t = run(&mut c, &cat, &[("browser_open", json!({"url": proof_url()})), ("browser_type", json!({"selector": "#q", "text": "secret-looking words"}))]);
+    ended(&mut c, &t.id);
+    let pick = match c.request(Request::BrowserPick { task: t.id.clone() }).unwrap() {
+        Reply::BrowserPicked { pick } => pick,
+        r => panic!("pick: {r:?}"),
+    };
+    for e in &pick.elements {
+        eprintln!("{:<28} {:<40} role={:<8} name={:<14} text={:<22} box=({}, {}, {}, {})", e.short, e.selector, e.role, e.name, e.text.chars().take(20).collect::<String>(), e.x, e.y, e.w, e.h);
+    }
+    eprintln!("viewport {}x{}, {} elements", pick.width, pick.height, pick.elements.len());
+    assert!(pick.width >= 600.0 && pick.height >= 300.0 && pick.elements.len() >= 12, "{}x{} {}", pick.width, pick.height, pick.elements.len());
+    let find = |short: &str| pick.elements.iter().find(|e| e.short == short).unwrap_or_else(|| panic!("no {short} in the look"));
+    let save = find("button#save");
+    assert_eq!((save.selector.as_str(), save.role.as_str(), save.name.as_str(), save.text.as_str()), ("#save", "button", "Save", "Save"));
+    assert!(save.w > 40.0 && save.h > 20.0 && save.x >= 0.0 && save.y >= 0.0 && save.x + save.w <= pick.width && save.y + save.h <= pick.height, "{save:?}");
+    let cancel = find("button.cancel");
+    assert_eq!(cancel.selector, "button.cancel");
+    let close = find("button.icon-close");
+    assert_eq!((close.role.as_str(), close.name.as_str()), ("button", "Close dialog"), "the accessible name is the aria-label, not the letter on it");
+    let second = pick.elements.iter().find(|e| e.tag == "li" && e.text == "Mochi").expect("the second list item");
+    assert_eq!(second.selector, "li:nth-of-type(2)", "the shortest selector that matches it alone (these are the page's only list items)");
+    let nav = pick.elements.iter().find(|e| e.tag == "nav").expect("the nav");
+    assert_eq!((nav.role.as_str(), nav.name.as_str()), ("navigation", ""), "a container's name is not all the words inside it");
+    // A field's value is never in the look, as a text or a name, nor is a password's label.
+    assert!(!pick.elements.iter().any(|e| e.text.contains("secret-looking") || e.name.contains("secret-looking")), "a typed value must not appear");
+    let pw = pick.elements.iter().find(|e| e.selector == "#pw").expect("the password field");
+    assert!(pw.name.is_empty() && pw.text.is_empty(), "{pw:?}");
+    let mut sel: Vec<&str> = pick.elements.iter().map(|e| e.selector.as_str()).collect();
+    let n = sel.len();
+    sel.sort();
+    sel.dedup();
+    assert_eq!(sel.len(), n, "no two elements share a selector");
+    keep("pick-picture.png", &pick.png.clone().expect("a picture of the same moment"));
+    // The selectors are ones the cat's own tools can use: click the Cancel button by the selector the look gave.
+    let use_it = run(&mut c, &cat, &[("browser_click", json!({"selector": cancel.selector})), ("browser_read", json!({}))]);
+    ended(&mut c, &use_it.id);
+    let calls = r.calls();
+    let last = calls.last().unwrap();
+    assert!(!calls[calls.len() - 2].error && last.text.contains("Cancelled"), "the selector reached the right element: {last:?}");
+}
+
+#[test]
+#[ignore = "needs the shared Chrome: scripts/qa/browser-real.sh"]
 fn a_click_that_leaves_for_another_site_is_undone_and_a_redirect_is_not_followed_in_real_chrome() {
     let r = rig("browser-real-leave");
     let mut c = r.client();

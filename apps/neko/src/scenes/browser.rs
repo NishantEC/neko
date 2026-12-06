@@ -10,14 +10,15 @@ use crate::browser::Seen;
 use crate::pane::Tab;
 use crate::state::App;
 
-/// A flat page, as a browser's picture of one: an address bar, a heading and lines of text.
-fn picture() -> Pixels {
+/// A flat page, as a browser's picture of one: an address bar, a heading, lines of text and two buttons.
+fn raw() -> (u32, u32, Vec<u8>) {
     let (w, h) = (480u32, 300u32);
     let paper = [250u8, 250, 248, 255];
     let bar = [236u8, 236, 232, 255];
     let pill = [214u8, 214, 208, 255];
     let ink = [60u8, 60, 56, 255];
     let grey = [190u8, 190, 184, 255];
+    let blue = [59u8, 110, 245, 255];
     let mut raw = Vec::with_capacity((w * h * 4) as usize);
     for y in 0..h {
         for x in 0..w {
@@ -27,7 +28,11 @@ fn picture() -> Pixels {
                 pill
             } else if (52..64).contains(&y) && (28..180).contains(&x) {
                 ink
-            } else if y >= 84 && (y - 84) % 22 < 8 && (y - 84) / 22 < 6 && (28..(180 + ((y - 84) / 22 * 53) % 240)).contains(&x) {
+            } else if (206..236).contains(&y) && (28..116).contains(&x) {
+                blue
+            } else if (206..236).contains(&y) && (126..206).contains(&x) {
+                pill
+            } else if y >= 84 && (y - 84) % 22 < 8 && (y - 84) / 22 < 5 && (28..(180 + ((y - 84) / 22 * 53) % 240)).contains(&x) {
                 grey
             } else {
                 paper
@@ -35,9 +40,29 @@ fn picture() -> Pixels {
             raw.extend(px);
         }
     }
+    (w, h, raw)
+}
+
+fn picture() -> Pixels {
+    let (w, h, raw) = raw();
     let p = Pixels::new();
     p.set(w, h, raw);
     p
+}
+
+/// What pointing at an element finds on that page: the heading, a paragraph, two buttons. Boxes are in the picture's own pixels.
+pub fn sample_pick(task: &neko_protocol::TaskId) -> (neko_protocol::BrowserPick, std::rc::Rc<(u32, u32, Vec<u8>)>) {
+    use neko_protocol::PickElement;
+    let el = |short: &str, selector: &str, tag: &str, text: &str, role: &str, name: &str, x: f64, y: f64, w: f64, h: f64| PickElement { selector: selector.into(), short: short.into(), tag: tag.into(), text: text.into(), role: role.into(), name: name.into(), x, y, w, h };
+    let elements = vec![
+        el("h1", "h1", "h1", "Getting started", "heading", "Getting started", 28.0, 48.0, 160.0, 20.0),
+        el("p.lead", "p.lead", "p", "Install the tool and make your first project.", "", "", 28.0, 84.0, 330.0, 100.0),
+        el("button.save", "form > button.save", "button", "Save", "button", "Save", 28.0, 206.0, 88.0, 30.0),
+        el("button.cancel", "form > button.cancel", "button", "Cancel", "button", "Cancel", 126.0, 206.0, 80.0, 30.0),
+    ];
+    let (w, h, bytes) = raw();
+    let pick = neko_protocol::BrowserPick { task: task.clone(), url: "https://example.com/docs/getting-started".into(), title: "Getting started".into(), width: 480.0, height: 300.0, png: None, elements };
+    (pick, std::rc::Rc::new((w, h, bytes)))
 }
 
 fn info(on: bool, chrome: bool, profiles: u32) -> BrowserInfo {
@@ -55,6 +80,16 @@ fn tab(s: &mut App, state: BrowserState, pic: bool, notice: Option<&str>) {
     s.pane.choice = Some(true);
     s.pane.sheet = true;
     s.pane.tab.insert(own, Tab::Browser);
+}
+
+/// Pointing at an element: the page's frozen picture, and the button under the pointer outlined and named.
+pub fn pick_hover(s: &mut App, hover: Option<usize>) {
+    tab(s, BrowserState::Open, true, None);
+    let own = s.open.clone().unwrap_or_else(|| neko_protocol::TaskId(String::new()));
+    let (pick, rgba) = sample_pick(&own);
+    let pixels = Pixels::new();
+    pixels.set(rgba.0, rgba.1, rgba.2.clone());
+    s.browser.pick = Some(crate::browser::PickMode { task: own, look: Some(crate::browser::Look { pick, pixels: Some(pixels), rgba: Some(rgba), hover }) });
 }
 
 /// The cat's browser open on a page, the picture following its steps.
