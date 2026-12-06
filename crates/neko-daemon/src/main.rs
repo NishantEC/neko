@@ -10,6 +10,7 @@ mod briefing;
 mod browser;
 mod channels;
 mod checks;
+mod recipes;
 mod commit;
 mod email;
 mod cattains;

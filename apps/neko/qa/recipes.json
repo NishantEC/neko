@@ -1,0 +1,173 @@
+{
+  "name": "recipes",
+  "title": "Recipes: Build, then review runs a review pass after a change and says Reviewed: nothing to fix",
+  "about": "New thread in acme-api. The Recipe chip says Just build; its menu lists the three recipes, each with its sentence. The person chooses Build, then review and sends a task that edits files (the fake CLI's edit script). The first run ends with changes, so Neko starts one more run in the same thread: a quiet note says Review pass, the review run reads the diff and the agent says Reviewed: nothing to fix. The review prompt is never shown as the person's words, and the thread ends done.",
+  "cli": [
+    "fake"
+  ],
+  "window": true,
+  "setup": {
+    "files": {
+      "acme-api": {
+        "git": true,
+        "files": {
+          "README.md": "# Acme\nA small project.\n"
+        }
+      }
+    }
+  },
+  "steps": [
+    {
+      "do": "add-workspace",
+      "path": "$files/acme-api",
+      "window": false
+    },
+    {
+      "do": "wait",
+      "until": {
+        "see": {
+          "role": "listitem",
+          "label_is": "acme-api"
+        }
+      },
+      "expect": "acme-api is a project",
+      "within": 15
+    },
+    {
+      "do": "key",
+      "key": "cmd+n"
+    },
+    {
+      "do": "choose-folder",
+      "path": "$files/acme-api"
+    },
+    {
+      "do": "wait",
+      "until": {
+        "see": {
+          "key": "workspace-picker",
+          "label": "acme-api"
+        }
+      },
+      "expect": "The project is chosen in the composer's picker"
+    },
+    {
+      "do": "assert",
+      "that": {
+        "see": {
+          "key": "chip-recipe",
+          "label": "Recipe: Just build"
+        }
+      },
+      "expect": "The Recipe chip is there and says Just build"
+    },
+    {
+      "do": "click",
+      "on": {
+        "key": "chip-recipe"
+      }
+    },
+    {
+      "do": "wait",
+      "until": {
+        "see": {
+          "key": "chip-recipe-plan-build-review"
+        }
+      },
+      "expect": "The menu lists the three recipes",
+      "within": 10
+    },
+    {
+      "do": "assert",
+      "that": {
+        "all": [
+          {
+            "see": {
+              "text": "Claude works on it and stops."
+            }
+          },
+          {
+            "see": {
+              "text": "Claude plans first and waits for your yes, then builds and reviews."
+            }
+          }
+        ]
+      },
+      "expect": "Each recipe has its one sentence"
+    },
+    {
+      "do": "snap",
+      "name": "recipe-menu",
+      "expect": "The Recipe menu with its three recipes"
+    },
+    {
+      "do": "click",
+      "on": {
+        "key": "chip-recipe-build-review"
+      }
+    },
+    {
+      "do": "wait",
+      "until": {
+        "see": {
+          "key": "chip-recipe",
+          "label": "Recipe: Build, then review"
+        }
+      },
+      "expect": "The chip says Build, then review",
+      "within": 10
+    },
+    {
+      "do": "click",
+      "on": {
+        "key": "composer-input"
+      }
+    },
+    {
+      "do": "type",
+      "text": "Tidy the README [fake:edit]"
+    },
+    {
+      "do": "key",
+      "key": "return"
+    },
+    {
+      "do": "wait",
+      "until": {
+        "see": {
+          "text": "Reviewed: nothing to fix"
+        }
+      },
+      "within": 60,
+      "expect": "The review run ran and the agent says Reviewed: nothing to fix"
+    },
+    {
+      "do": "assert",
+      "that": {
+        "all": [
+          {
+            "see": {
+              "text": "Review pass: a second look at what changed."
+            }
+          },
+          {
+            "gone": {
+              "text": "Review pass. Read the diff"
+            }
+          },
+          {
+            "gone": {
+              "text": "Working"
+            }
+          }
+        ]
+      },
+      "expect": "The note says a review pass began; the review prompt is not shown as the person's words; nothing is still working"
+    },
+    {
+      "do": "snap",
+      "name": "reviewed",
+      "expect": "The thread: the first run, the Review pass note and Reviewed: nothing to fix"
+    }
+  ]
+}

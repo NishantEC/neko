@@ -114,7 +114,7 @@ fn the_other_model_goes_through_the_models_choice() {
     let mut c = d.client();
     let t = create(&mut c, "Summarise the notes [fake:busy:1:20]");
     until("the busy end", || task(&mut c, &t.id).status == TaskStatus::Failed);
-    let Reply::Task { task: after } = c.request(Request::SetChoices { task: t.id.clone(), model: Some("sonnet".into()), effort: None, access: None }).unwrap() else { panic!("set_choices") };
+    let Reply::Task { task: after } = c.request(Request::SetChoices { task: t.id.clone(), model: Some("sonnet".into()), effort: None, access: None, recipe: None }).unwrap() else { panic!("set_choices") };
     assert_eq!(after.choices.model.as_deref(), Some("sonnet"));
     assert!(matches!(c.request(Request::FollowUp { task: t.id.clone(), words: "Try again.".into(), answering: None, mode: None }).unwrap(), Reply::Sent { .. }));
     until("the second run to finish", || task(&mut c, &t.id).status == TaskStatus::Done);

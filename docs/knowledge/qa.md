@@ -23,6 +23,8 @@ Own copy scenario: `copy-ready-to-run` (a placeholder JS project, acme-web, with
 
 `usage` plays the fake CLI's `usage:` script (limit windows and cache figures as Claude Code reports them, and a kitten): the meter, the Usage page's bars, tokens, cache-hit rate, cost and the kitten under its thread (`usage.md`).
 
+`recipes` (the Recipe chip, its menu with the three recipes, Build, then review chosen, a task that edits files, then the review run: the Review pass note and "Reviewed: nothing to fix"; `recipes.md`).
+
 `busy-provider` plays the fake CLI's `busy` script: the retrying line, the card, Needs you, and Try again ending in a finished run.
 
 Card scenarios (`needs-you.md`, "The card above the composer"): `pager-keys` (the fake CLI's `askmany` asks three things at once, two questions of Claude Code's own and a request; they are one card, "1 of 3", answered with keys only: digits, ⇧⌘., ⌘↩ twice; the agent's last words say what each answer was) and `pager-next-thread` (⇧⌘. from one thread to the next that needs the person, a plan approved with ⌘↩, a question answered with a digit).

@@ -86,5 +86,5 @@ pub fn page(s: &App, t: &Theme, f: &Found) -> El {
         "settings-model-words",
         format!("New threads use the model {name} is set to. Change it there and every new run follows. A thread\u{2019}s own Model and Effort chips, under its composer, choose for that thread alone."),
     ));
-    col().w_full().gap(t.space.at(8.0)).child(agents.child(f.lit(t, "settings-runtime", uses))).child(f.lit(t, "settings-model", model))
+    col().w_full().gap(t.space.at(8.0)).child(agents.child(f.lit(t, "settings-runtime", uses))).child(f.lit(t, "settings-model", model)).child(f.lit(t, "settings-house-rules", crate::recipes_view::house_rules(s, t)))
 }

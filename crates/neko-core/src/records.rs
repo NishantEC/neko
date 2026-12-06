@@ -250,8 +250,8 @@ impl Store {
     pub fn set_choices(&mut self, id: &TaskId, c: &neko_protocol::Choices, now_ms: i64) -> Result<(Task, u64), StoreError> {
         let tx = self.conn.transaction()?;
         let model = c.model.as_deref().map(str::trim).filter(|m| !m.is_empty());
-        tx.execute("UPDATE tasks SET model = ?2, effort = ?3, access = ?4 WHERE id = ?1", params![id.0, model, c.effort.map(status_name), c.access.map(status_name)])?;
-        let seq = log(&tx, now_ms, &id.0, "task_choices", serde_json::json!({ "model": model, "effort": c.effort.map(status_name), "access": c.access.map(status_name) }))?;
+        tx.execute("UPDATE tasks SET model = ?2, effort = ?3, access = ?4, recipe = ?5 WHERE id = ?1", params![id.0, model, c.effort.map(status_name), c.access.map(status_name), c.recipe.map(status_name)])?;
+        let seq = log(&tx, now_ms, &id.0, "task_choices", serde_json::json!({ "model": model, "effort": c.effort.map(status_name), "access": c.access.map(status_name), "recipe": c.recipe.map(status_name) }))?;
         tx.commit()?;
         let task = self.get_task(id)?.ok_or(StoreError::Sqlite(rusqlite::Error::QueryReturnedNoRows))?;
         Ok((task, seq))

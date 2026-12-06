@@ -28,6 +28,7 @@ pub mod outbox;
 pub mod paths;
 pub mod plugins;
 pub mod pr;
+pub mod recipes;
 pub mod rounds;
 pub mod schedule;
 pub mod snooze;
@@ -166,7 +167,10 @@ pub use waits::{EventKind, Wait, WaitKind};
 /// thread's session and streams `side_answer` to the screens watching the thread (never stored, never in the thread); `close_side` stops it;
 /// `fork_thread` makes a new thread from a finished run (`summary: false` forks the conversation, true starts a fresh one from a summary) and
 /// replies `task`; `PartBody::Forked` is the quiet line on both threads ("Forked from", "Forked into").
-pub const PROTOCOL_VERSION: u32 = 51;
+/// 52 (recipes and house rules, docs/knowledge/recipes.md; store 36): `Choices.recipe` (`just_build`, `build_review`, `plan_build_review`) is a thread's recipe,
+/// set with `set_choices` or at `create_task`; `get_project_recipe` and `set_project_recipe` (reply `project_recipe`) are a project's default for new
+/// threads; `get_house_rules` and `set_house_rules` (reply `house_rules`) are the sentences added to every run's system prompt.
+pub const PROTOCOL_VERSION: u32 = 52;
 
 /// The WebSocket path, versioned with the contract.
 pub const WS_PATH: &str = "/v1/ws";
@@ -382,11 +386,14 @@ pub struct Choices {
     pub effort: Option<Effort>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub access: Option<PermissionMode>,
+    /// How its work is run (version 52): none is Just build, or the project's default for a thread made by a person.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub recipe: Option<recipes::Recipe>,
 }
 
 impl Choices {
     pub fn is_empty(&self) -> bool {
-        self.model.is_none() && self.effort.is_none() && self.access.is_none()
+        self.model.is_none() && self.effort.is_none() && self.access.is_none() && self.recipe.is_none()
     }
 }
 
@@ -1558,6 +1565,14 @@ pub enum Request {
     ResetChecks { workspace: String },
     /// How long one check may run, in seconds (version 46). Answers with `checks`.
     SetChecksTimeout { workspace: String, secs: u64 },
+    /// A project's recipe for new threads (version 52). Answers with `project_recipe`.
+    GetProjectRecipe { workspace: String },
+    /// Set it; none is Just build (version 52). Answers with `project_recipe`.
+    SetProjectRecipe { workspace: String, #[serde(default, skip_serializing_if = "Option::is_none")] recipe: Option<recipes::Recipe> },
+    /// The house rules added to every run (version 52). Answers with `house_rules`.
+    GetHouseRules,
+    /// Switch the house rules and say their text; a `text` of none puts Neko's own text back (version 52). Answers with `house_rules`.
+    SetHouseRules { on: bool, #[serde(default, skip_serializing_if = "Option::is_none")] text: Option<String> },
     /// What the person picks on a thread whose checks failed three times (version 46).
     AnswerChecks { task: TaskId, answer: checks::ChecksAnswer },
     /// Open a shell (`$SHELL -l`) in the thread's folder (version 47). `cols` and `rows` are the window's measure. Answers with `terminal`.
@@ -1700,6 +1715,9 @@ pub enum Request {
         effort: Option<Effort>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         access: Option<PermissionMode>,
+        /// The thread's recipe (version 52); none leaves it as it is (a recipe is never cleared, Just build is a choice too).
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        recipe: Option<recipes::Recipe>,
     },
     /// Stop the task's running agent.
     StopTask { task: TaskId },
@@ -2086,6 +2104,10 @@ pub enum Reply {
     Mentions { mentions: attach::Mentions },
     /// A project's checks (version 46).
     Checks { checks: checks::ProjectChecks },
+    /// A project's recipe for new threads (version 52).
+    ProjectRecipe { workspace: String, recipe: recipes::Recipe },
+    /// The house rules (version 52).
+    HouseRules { rules: recipes::HouseRules },
     /// A terminal that was opened (version 47).
     Terminal { terminal: TerminalInfo },
     /// The sessions of a folder, listed (version 49).

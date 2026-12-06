@@ -27,7 +27,7 @@ With no mode named, `follow_up` steers, as it always did.
 The Send button is Stop while the box is empty and Send once there are words. A chip beside it (`send-mode`) names what Return does
 and opens a menu with the three ways and their keys; choosing one sends in that mode. What each key does ("Return steers · ⌥Return
 queues · ⌘Return sends now · ⇧⌘Return interrupts") is that chip's tooltip: nothing is drawn under or inside the box for it (a line
-there was drawn over the chips, 2026-11-30). **Layout:** the box is the text, then one toolbar row: Model, Effort, Access (and the
+there was drawn over the chips, 2026-11-30). **Layout:** the box is the text, then one toolbar row: Recipe (before a thread's first run), Model, Effort, Access (and the
 context ring and the send mode once there is something to say), then Send or Stop at the right. No two of these may overlap, in
 idle, typing, working and waiting, at 1280, 1100 and the 760 minimum (`tests/composer_layout.rs`). The placeholder says
 "Steer the agent (⌥↩ to queue)". Escape stops the agent only from an empty box; with words typed it stops nothing (⌘. stops from
@@ -204,6 +204,7 @@ from every menu's and the system's; the person can change them in Settings ▸ S
   "acme-calc · in your folder" (a plain folder) or "No project · a scratch folder of its own".
   Tests: `tests/new_thread_chips.rs`, `tests/new_thread.rs` (the first run's argv), `crates/neko-daemon/tests/choices.rs`; scenes
   `new-thread-chips`, `new-thread-chips-access-open`, `new-thread-crew-capped`; rig scenario `new-thread-chips`.
+- **The Recipe chip (protocol 52, store 36):** a fourth chip, first in the row (⌘⇧R), on New thread and in a thread before its first run: Just build, Build, then review, Plan, build, review, each with a sentence. It is `Choices.recipe`, sent like the others. `recipes.md`.
 - **Not here yet:** `+` attachments, and the `@` and `/` menus (S15b).
 
 A busy provider's card (`transcript.md`, "When the provider is busy") sends "Try again." as a follow-up, and with another model sets the model chip first.

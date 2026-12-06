@@ -803,10 +803,14 @@ fn create_task(shared: &Arc<Shared>, words: String, workspace: Option<String>, i
     match made {
         Ok((task, _)) => {
             // Its choices are stored before the first run reads them.
+            let mut choices = choices;
+            if choices.recipe.is_none() {
+                choices.recipe = crate::recipes::default_for_new(shared, &task.workspace);
+            }
             let task = if choices.is_empty() {
                 task
             } else {
-                match crate::choices::set(shared, &task.id, choices.model, choices.effort, choices.access) {
+                match crate::choices::set(shared, &task.id, choices.model, choices.effort, choices.access, choices.recipe) {
                     Reply::Task { task } => task,
                     _ => task,
                 }
@@ -1068,7 +1072,7 @@ fn answer(text: &str, conn: u64, said_hello: &mut bool, shared: &Arc<Shared>) ->
         Request::SnoozeTask { task, until } => snooze(shared, &task, until.as_ref()),
         Request::ListClaudeSessions { workspace, folder } => crate::import::list(shared, &workspace, folder.as_deref()),
         Request::ImportClaudeSessions { workspace, sessions } => crate::import::import(shared, &workspace, &sessions),
-        Request::SetChoices { task, model, effort, access } => crate::choices::set(shared, &task, model, effort, access),
+        Request::SetChoices { task, model, effort, access, recipe } => crate::choices::set(shared, &task, model, effort, access, recipe),
         Request::StopWaiting { task, wait } => crate::waits::stop_request(shared, &task, &wait),
         r @ (Request::GetChannel { .. } | Request::SetChannelOn { .. } | Request::SetChannelToken { .. } | Request::NewPairingCode { .. } | Request::UnpairChannel { .. } | Request::RemoveChannel { .. }) => crate::channels::handle(shared, r),
         r @ (Request::GetEmail | Request::SetEmailOn { .. } | Request::SaveEmail { .. } | Request::CheckEmail | Request::SetEmailCats { .. } | Request::RemoveEmail) => crate::email::handle(shared, r),
@@ -1139,6 +1143,7 @@ fn answer(text: &str, conn: u64, said_hello: &mut bool, shared: &Arc<Shared>) ->
         | Request::DeclinePlugin { .. }
         | Request::SetPluginEnabled { .. }
         | Request::SetPluginAccess { .. }) => crate::plugins::quick(shared, &r).unwrap_or_else(|| Reply::error(ErrorCode::BadRequest, "Not a plugin request.")),
+        r @ (Request::GetProjectRecipe { .. } | Request::SetProjectRecipe { .. } | Request::GetHouseRules | Request::SetHouseRules { .. }) => crate::recipes::quick(shared, &r).unwrap_or_else(|| Reply::error(ErrorCode::BadRequest, "Not a recipes request.")),
         r @ (Request::GetChecks { .. } | Request::SetChecksOn { .. } | Request::SetCheckEnabled { .. } | Request::SaveCheck { .. } | Request::RemoveCheck { .. } | Request::ResetChecks { .. } | Request::SetChecksTimeout { .. } | Request::AnswerChecks { .. }) => crate::checks::quick(shared, &r).unwrap_or_else(|| Reply::error(ErrorCode::BadRequest, "Not a checks request.")),
         r @ (Request::ApproveProjectPlugins { .. } | Request::DeclineProjectPlugins { .. } | Request::GetProjectBrings { .. }) => crate::projects::quick(shared, &r).unwrap_or_else(|| Reply::error(ErrorCode::BadRequest, "Not a project request.")),
         // Answered on their own threads (`session`); never reached here.

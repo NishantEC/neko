@@ -392,6 +392,13 @@ pub const SCENES: &[Scene] = &[
     ("project-checks-off", |s| { checks::project_off_custom(s); finish(s) }),
     ("project-checks-empty", |s| { checks::project_empty(s); finish(s) }),
     ("project-checks-form", |s| { checks::project_form(s); finish(s) }),
+    ("recipe-menu-new-thread", |s| { recipes::menu_new_thread(s); finish(s) }),
+    ("recipe-chip-new-thread", |s| { recipes::chip_new_thread(s); finish(s) }),
+    ("recipe-menu-thread", |s| { recipes::menu_thread(s); finish(s) }),
+    ("recipe-project", |s| { recipes::project(s); finish(s) }),
+    ("recipe-overview", |s| { recipes::overview(s); finish(s) }),
+    ("recipe-house-rules", |s| { recipes::house_rules(s); finish(s) }),
+    ("recipe-house-rules-edited", |s| { recipes::house_rules_edited(s); finish(s) }),
     ("project-page", |s| { projects::project_page(s); finish(s) }),
     ("project-page-empty", |s| { projects::project_page_empty(s); finish(s) }),
     ("project-page-reading", |s| { projects::project_page_reading(s); finish(s) }),
@@ -443,6 +450,7 @@ mod outbox;
 mod side_fork;
 mod plugins;
 mod projects;
+mod recipes;
 mod search;
 mod status;
 mod subagents;
@@ -598,7 +606,7 @@ fn rows_after_neko_acted(s: &mut App) {
 fn new_thread_chips(s: &mut App) {
     new_thread_folder(s);
     s.runtimes = Some(agents(true, neko_protocol::PermissionMode::Follow));
-    s.new_thread.choices = neko_protocol::Choices { model: Some("sonnet".into()), effort: Some(neko_protocol::Effort::High), access: Some(neko_protocol::PermissionMode::Ask) };
+    s.new_thread.choices = neko_protocol::Choices { model: Some("sonnet".into()), effort: Some(neko_protocol::Effort::High), access: Some(neko_protocol::PermissionMode::Ask), ..Default::default() };
 }
 
 /// New thread in a cat's clowder whose cat has "Ask before risky steps": the wider rows are faint.

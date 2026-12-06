@@ -106,6 +106,7 @@ impl App {
     /// Asks the daemon where a thread in the chosen project can start from. A project with no folder has nothing to ask.
     pub fn ask_branches(&mut self) {
         let Some(w) = self.chosen().filter(|w| w.folder.is_some() && !w.missing).map(|w| w.id.clone()) else { return };
+        self.ask_project_recipe(&w);
         if let Some(id) = self.send(Request::ListBranches { workspace: w.clone() }) {
             self.new_thread.branches_asked.insert(w, id);
         }

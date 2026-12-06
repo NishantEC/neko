@@ -93,7 +93,7 @@ fn follow_up(c: &mut Client, t: &TaskId, words: &str) {
 }
 
 fn set(c: &mut Client, t: &TaskId, model: Option<&str>, effort: Option<Effort>, access: Option<PermissionMode>) -> Reply {
-    c.request(Request::SetChoices { task: t.clone(), model: model.map(str::to_owned), effort, access }).unwrap()
+    c.request(Request::SetChoices { task: t.clone(), model: model.map(str::to_owned), effort, access, recipe: None }).unwrap()
 }
 
 fn flag<'a>(argv: &'a [String], name: &str) -> Option<&'a str> {
@@ -115,7 +115,7 @@ fn a_threads_choices_reach_its_next_run_stick_to_it_and_a_new_thread_starts_from
     assert!(flag(&first, "--model").is_none() && flag(&first, "--effort").is_none() && flag(&first, "--permission-mode").is_none(), "a thread with no choice passes none: {first:?}");
 
     let Reply::Task { task: t } = set(&mut c, &a.id, Some("sonnet"), Some(Effort::High), Some(PermissionMode::Ask)) else { panic!("set_choices") };
-    assert_eq!(t.choices, Choices { model: Some("sonnet".into()), effort: Some(Effort::High), access: Some(PermissionMode::Ask) });
+    assert_eq!(t.choices, Choices { model: Some("sonnet".into()), effort: Some(Effort::High), access: Some(PermissionMode::Ask), recipe: None });
     follow_up(&mut c, &a.id, "Again [fake:plain]");
     done_runs(&mut c, &a.id, 2);
     let second = r.starts().remove(1);
@@ -227,7 +227,7 @@ fn a_kitten_or_a_clowder_thread_never_has_more_access_than_who_started_it() {
 fn a_new_threads_choices_reach_its_first_run_and_a_clowder_thread_is_not_made_wider_than_its_cat() {
     let r = rig("choices-create");
     let mut c = r.client();
-    let want = Choices { model: Some("opus".into()), effort: Some(Effort::Low), access: Some(PermissionMode::Ask) };
+    let want = Choices { model: Some("opus".into()), effort: Some(Effort::Low), access: Some(PermissionMode::Ask), recipe: None };
     let Reply::Task { task: t } = c.request(Request::CreateTask { crew: None, words: "Hello [fake:plain]".into(), workspace: None, in_folder: false, from_branch: None, choices: want.clone() }).unwrap() else { panic!("create") };
     done_runs(&mut c, &t.id, 1);
     assert_eq!(task(&mut c, &t.id).choices, want, "stored with the thread");

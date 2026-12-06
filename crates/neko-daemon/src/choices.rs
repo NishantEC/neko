@@ -80,7 +80,7 @@ pub fn check_new(shared: &Arc<Shared>, crew: Option<&str>, c: &Choices) -> Optio
 }
 
 /// `set_choices`: stores the three choices of a thread and tells every screen. Refuses a widening (`escalation_denied`).
-pub fn set(shared: &Arc<Shared>, task: &TaskId, model: Option<String>, effort: Option<Effort>, access: Option<PermissionMode>) -> Reply {
+pub fn set(shared: &Arc<Shared>, task: &TaskId, model: Option<String>, effort: Option<Effort>, access: Option<PermissionMode>, recipe: Option<neko_protocol::recipes::Recipe>) -> Reply {
     let t = match lock(&shared.core).store.get_task(task) {
         Ok(Some(t)) => t,
         Ok(None) => return Reply::error(ErrorCode::NotFound, "There is no such thread."),
@@ -95,7 +95,8 @@ pub fn set(shared: &Arc<Shared>, task: &TaskId, model: Option<String>, effort: O
     if model.as_deref().is_some_and(|m| m.len() > 80 || m.chars().any(|c| c.is_control() || c.is_whitespace())) {
         return Reply::error(ErrorCode::InvalidName, "A model name is one word, as Claude Code takes it (sonnet, opus, haiku).");
     }
-    let choices = Choices { model, effort, access };
+    // A recipe is never cleared: none here leaves it as it was.
+    let choices = Choices { model, effort, access, recipe: recipe.or(t.choices.recipe) };
     if t.choices == choices {
         return Reply::Task { task: t };
     }

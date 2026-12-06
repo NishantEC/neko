@@ -183,6 +183,7 @@ const OPTIONS: &[(Page, &str, &str, &str)] = &[
     (Page::Agents, "settings-agents", "Agent CLIs", "installed signed in version login terminal api key"),
     (Page::Agents, "settings-runtime", "New threads use", "default agent runtime"),
     (Page::Agents, "settings-model", "Model", "model effort default"),
+    (Page::Agents, "settings-house-rules", "House rules", "rules system prompt commit push tests secrets claude.md agents.md instructions recipe"),
     (Page::Permissions, "settings-permissions", "How much Claude may do without asking", "follow claude code rules ask before risky steps full access mode"),
     (Page::Permissions, "settings-kitten-access", "Kittens' access", "kittens same access never more"),
     (Page::Projects, "settings-add-workspace", "Add project…", "folder add new"),

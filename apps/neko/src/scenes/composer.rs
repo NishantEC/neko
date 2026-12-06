@@ -36,7 +36,7 @@ pub fn chips_chosen(s: &mut App) {
     super::task_done(s);
     s.runtimes = Some(super::agents(true, neko_protocol::PermissionMode::Follow));
     if let Some(t) = s.open.clone().and_then(|id| s.tasks.iter_mut().find(|t| t.id == id)) {
-        t.choices = neko_protocol::Choices { model: Some("sonnet".into()), effort: Some(neko_protocol::Effort::High), access: Some(neko_protocol::PermissionMode::Ask) };
+        t.choices = neko_protocol::Choices { model: Some("sonnet".into()), effort: Some(neko_protocol::Effort::High), access: Some(neko_protocol::PermissionMode::Ask), ..Default::default() };
     }
 }
 

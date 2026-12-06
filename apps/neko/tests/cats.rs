@@ -49,7 +49,7 @@ fn type_in(rt: &mut Runtime<App>, input: &str, words: &str) {
     press(rt, Key::Text(words.into()), Mods::default());
 }
 
-/// The blocks the fake CLI was given with `--append-system-prompt`, one per run.
+/// The blocks the fake CLI was given with `--append-system-prompt`, one per run (Neko's house rules, which come first, taken off).
 fn blocks(record: &std::path::Path) -> Vec<String> {
     std::fs::read_to_string(record)
         .unwrap_or_default()
@@ -57,7 +57,7 @@ fn blocks(record: &std::path::Path) -> Vec<String> {
         .filter_map(|l| serde_json::from_str::<serde_json::Value>(l).ok())
         .filter_map(|v| {
             let a: Vec<String> = v["argv"].as_array()?.iter().filter_map(|x| x.as_str().map(str::to_owned)).collect();
-            a.iter().any(|x| x == "-p").then(|| a.windows(2).filter(|w| w[0] == "--append-system-prompt").map(|w| w[1].clone()).collect::<Vec<_>>().join("|"))
+            a.iter().any(|x| x == "-p").then(|| a.windows(2).filter(|w| w[0] == "--append-system-prompt").map(|w| w[1].strip_prefix(&format!("{}\n\n", neko_protocol::recipes::HOUSE_RULES)).unwrap_or(&w[1]).to_owned()).collect::<Vec<_>>().join("|"))
         })
         .collect()
 }

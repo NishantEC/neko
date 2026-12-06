@@ -13,7 +13,7 @@ fn scene(name: &str) -> fn(&mut App) {
 /// Every control of the composer that is on screen: the text, the three chips, the context ring, the send mode, Send/Stop, and the
 /// rows above the box.
 fn controls(rt: &Runtime<App>) -> Vec<(String, [f32; 4])> {
-    let keys = ["reply-input", "chip-model", "chip-effort", "chip-access", "ctx", "send-mode", "reply-submit", "waiting", "activity-bar"];
+    let keys = ["reply-input", "chip-recipe", "chip-model", "chip-effort", "chip-access", "ctx", "send-mode", "reply-submit", "waiting", "activity-bar"];
     rt.elements().into_iter().filter(|e| e.opacity > 0.0 && e.rect[2] > 0.0 && e.rect[3] > 0.0).filter_map(|e| e.key.filter(|k| keys.contains(&k.as_str())).map(|k| (k, e.rect))).collect()
 }
 

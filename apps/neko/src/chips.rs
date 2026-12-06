@@ -22,6 +22,8 @@ pub enum Chip {
     Model,
     Effort,
     Access,
+    /// How the thread's work is run (`recipes.rs`, docs/knowledge/recipes.md).
+    Recipe,
 }
 
 /// The words for an access mode, as Settings and `permissions.md` have them.
@@ -111,6 +113,18 @@ impl App {
         self.on_new_thread() || (self.open_task().is_some_and(|t| t.subagent.is_none()) && !self.settings_open && !self.needs_open && !self.rounds_open && !self.briefing_open && !self.usage_open)
     }
 
+    /// Whether the Recipe chip is there: on New thread, and in a thread before its first run (or one that has a recipe, so it can be
+    /// changed for the next run). Never for a kitten.
+    pub fn recipe_chip_shown(&self) -> bool {
+        if !self.chips_shown() {
+            return false;
+        }
+        match self.open_task() {
+            Some(t) => t.status == neko_protocol::TaskStatus::New || t.choices.recipe.is_some_and(|r| r != neko_protocol::recipes::Recipe::JustBuild),
+            None => true,
+        }
+    }
+
     /// Whether the installed Claude Code takes an effort flag (its help lists one).
     pub fn effort_supported(&self) -> bool {
         self.runtimes.as_ref().is_some_and(|(list, s)| list.iter().find(|r| r.id == s.runtime).is_some_and(|r| r.effort))
@@ -170,7 +184,7 @@ impl App {
 
     /// Opens (or closes) a chip's menu. False when there is nothing to open (no composer, or no effort flag).
     pub fn open_chip(&mut self, chip: Chip) -> bool {
-        if !self.chips_shown() || (chip == Chip::Effort && !self.effort_supported()) {
+        if !self.chips_shown() || (chip == Chip::Effort && !self.effort_supported()) || (chip == Chip::Recipe && !self.recipe_chip_shown()) {
             return false;
         }
         self.composer.mode_open = false;
@@ -189,7 +203,7 @@ impl App {
         let mut c = task.choices.clone();
         change(&mut c);
         let id = task.id.clone();
-        if let Some(req) = self.send(Request::SetChoices { task: id, model: c.model, effort: c.effort, access: c.access }) {
+        if let Some(req) = self.send(Request::SetChoices { task: id, model: c.model, effort: c.effort, access: c.access, recipe: c.recipe }) {
             self.asked.insert(req, Asked::Choices);
         }
     }
@@ -225,6 +239,7 @@ fn open_press(key: &str) -> impl Fn(&mut App) + 'static {
     let chip = match key {
         "chip-model-menu" => Chip::Model,
         "chip-effort-menu" => Chip::Effort,
+        "chip-recipe-menu" => Chip::Recipe,
         _ => Chip::Access,
     };
     move |s: &mut App| {
@@ -241,6 +256,22 @@ pub fn chips(s: &App, t: &Theme, layer: &mut Vec<El>) -> Option<El> {
     let subject = s.subject()?;
     let open = s.composer.chip_open;
     let mut group = row().key("thread-choices").gap(t.space.at(0.5)).center_y();
+
+    // Recipe: how the work is run, before the model it runs on.
+    if s.recipe_chip_shown() {
+        let shown = s.recipe_shown();
+        let chosen = subject.choices.recipe.is_some();
+        let help = format!("How this thread's work is run: {} (\u{2318}\u{21e7}R)", shown.sentence());
+        let face_r = face(t, "chip-recipe", "Recipe", shown.name(), chosen, help, open == Some(Chip::Recipe));
+        let rows: Vec<DropdownMenuItem<App>> = neko_protocol::recipes::Recipe::ALL
+            .iter()
+            .map(|r| {
+                let r = *r;
+                row_of(&format!("chip-recipe-{}", r.key()), r.name(), shown == r, std::rc::Rc::new(move |s: &mut App| s.choose_recipe(r))).description(r.sentence())
+            })
+            .collect();
+        group = group.child(menu(t, layer, "chip-recipe-menu", "Recipe", face_r, open == Some(Chip::Recipe), 560.0, rows));
+    }
 
     // Model.
     let own_default = subject.cat.filter(|_| subject.own).and_then(|c| c.model.clone());

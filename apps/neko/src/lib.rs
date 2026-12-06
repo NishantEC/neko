@@ -49,6 +49,8 @@ pub mod pane_view;
 pub mod plugins;
 pub mod plugins_view;
 pub mod projects;
+pub mod recipes;
+pub mod recipes_view;
 pub mod project_view;
 pub mod projects_view;
 pub mod review_view;

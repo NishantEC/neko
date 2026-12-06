@@ -345,6 +345,8 @@ pub struct App {
     pub project_brings: std::collections::HashMap<String, neko_protocol::ProjectBrings>,
     /// What each project's checks are, as the daemon says (protocol 45).
     pub project_checks: std::collections::HashMap<String, neko_protocol::checks::ProjectChecks>,
+    /// Projects' recipes for new threads and the house rules (protocol 52).
+    pub recipes: crate::recipes::Recipes,
     /// The add or edit form on the Project page's Checks.
     pub checks_form: Option<crate::checks::CheckForm>,
     /// Offer cards the person answered here.
@@ -502,6 +504,7 @@ pub enum Asked {
     ProjectBrings,
     /// A project's checks: the list, a switch, the form (protocol 45).
     Checks,
+    Recipe,
     /// "Mark as read" in the Briefing.
     BriefingRead,
     /// A change to the briefing's settings (the morning time, its switch).
@@ -701,6 +704,7 @@ impl Default for App {
             project_open: None,
             project_brings: std::collections::HashMap::new(),
             project_checks: std::collections::HashMap::new(),
+            recipes: Default::default(),
             checks_form: None,
             checks_answered: std::collections::HashSet::new(),
             round_form: None,
@@ -1622,6 +1626,7 @@ impl App {
         self.briefing_open = false;
         self.usage_open = false;
         self.send(Request::ListRuntimes);
+        self.ask_house_rules();
         self.ask_undo_storage();
     }
 
@@ -2089,7 +2094,7 @@ impl App {
         if self.import_reply(&asked, &reply) {
             return;
         }
-        if self.ship_reply(&asked, &reply) || self.checks_reply(&asked, &reply) {
+        if self.ship_reply(&asked, &reply) || self.checks_reply(&asked, &reply) || self.recipes_reply(&asked, &reply) {
             return;
         }
         let Some(reply) = self.plugin_reply(&asked, reply) else { return };

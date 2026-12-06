@@ -76,7 +76,7 @@ impl App {
                 self.choose(move |c| c.model = Some(pick));
             } else if let Some(t) = self.tasks.iter().find(|x| &x.id == task) {
                 let c = t.choices.clone();
-                if let Some(req) = self.send(neko_protocol::Request::SetChoices { task: task.clone(), model: Some(pick), effort: c.effort, access: c.access }) {
+                if let Some(req) = self.send(neko_protocol::Request::SetChoices { task: task.clone(), model: Some(pick), effort: c.effort, access: c.access, recipe: c.recipe }) {
                     self.asked.insert(req, Asked::Choices);
                 }
             }

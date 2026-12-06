@@ -127,6 +127,7 @@ fn build() -> Vec<Command> {
         // Composer
         c("chip-model", "Choose the model", "Composer", "A thread is open", Thread, Window, Some("shift+cmd+m"), "chip"),
         c("chip-effort", "Choose the effort", "Composer", "A thread is open", Thread, Window, Some("shift+cmd+e"), "chip thinking"),
+        c("chip-recipe", "Choose the recipe", "Composer", "A thread is open, before its first run, or New thread", Thread, Window, Some("shift+cmd+r"), "chip recipe review plan build"),
         c("chip-access", "Choose the access", "Composer", "A thread is open", Thread, Window, Some("shift+cmd+a"), "chip permissions"),
         c("attach-files", "Attach files or pictures", "Composer", "A thread is open, or New thread; also while typing", Anywhere, Typing, Some("cmd+u"), "upload attachment image screenshot paperclip plus"),
         // Panes
@@ -628,10 +629,11 @@ pub fn run(id: &str, s: &mut App, tx: &mut Tx) -> bool {
             tx.focus("settings-search", true);
             true
         }
-        "chip-model" | "chip-effort" | "chip-access" => {
+        "chip-model" | "chip-effort" | "chip-access" | "chip-recipe" => {
             let chip = match id {
                 "chip-model" => Chip::Model,
                 "chip-effort" => Chip::Effort,
+                "chip-recipe" => Chip::Recipe,
                 _ => Chip::Access,
             };
             if s.open_chip(chip) {

@@ -95,6 +95,16 @@ fn tree_now(shared: &Shared, f: &neko_core::checkpoint::Folder) -> Option<String
     neko_core::checkpoint::tree_now(f, &neko_core::checkpoint::tmp_dir(&shared.runs.data_dir), &shared.runs.undo_limits).ok()
 }
 
+/// Whether the run changed files: its tree now differs from its start checkpoint's (with no start checkpoint, the branch's own changes decide).
+pub fn run_changed(shared: &Shared, owner: &TaskId, place: &Place, run: &RunId) -> bool {
+    let folder = neko_core::checkpoint::folder_for(&shared.runs.data_dir, owner, place).ok();
+    let start = lock(&shared.core).store.checkpoint_of_run(run, neko_core::history::START).ok().flatten();
+    match (folder.as_ref().and_then(|f| tree_now(shared, f)), &start) {
+        (Some(now), Some(s)) => now != s.tree,
+        _ => neko_core::workplace::changes(place).is_some_and(|c| c.files > 0),
+    }
+}
+
 /// After a run's agent ended well: runs the project's checks when they are on and the run changed files, writes the Proof card, and
 /// decides what comes next. `owner` is the task whose folder `place` is. Returns None when no check ran (no card, nothing said). When
 /// the checks failed and the agent may try again, the follow-up waits in the hub (`take_followup`); `Some(.., rests: true)` says so.

@@ -556,6 +556,8 @@ const MIGRATIONS: &[Migration] = &[
         cost_usd REAL,
         pricing TEXT NOT NULL
     );"),
+    // 36 (recipes, docs/knowledge/recipes.md; protocol 52): a thread's recipe (`just_build`, `build_review`, `plan_build_review`); NULL is Just build.
+    Migration::Sql("ALTER TABLE tasks ADD COLUMN recipe TEXT;"),
 ];
 
 /// Migration 9's step: each task's `latest_line` from its newest agent words.
@@ -657,6 +659,7 @@ pub(crate) fn task_of(row: &rusqlite::Row<'_>) -> rusqlite::Result<Task> {
             model: row.get::<_, Option<String>>(28)?.filter(|m| !m.is_empty()),
             effort: row.get::<_, Option<String>>(29)?.and_then(|e| status_of(&e).ok()),
             access: row.get::<_, Option<String>>(30)?.and_then(|a| status_of(&a).ok()),
+            recipe: row.get::<_, Option<String>>(34)?.and_then(|a| status_of(&a).ok()),
         },
         subagent: match (row.get::<_, Option<String>>(14)?, row.get::<_, Option<String>>(15)?, row.get::<_, Option<String>>(16)?) {
             (Some(parent), Some(number), Some(root)) => {
@@ -678,7 +681,7 @@ pub(crate) fn task_of(row: &rusqlite::Row<'_>) -> rusqlite::Result<Task> {
 /// What a new task row writes (the rest of the columns begin empty).
 const INSERT_COLUMNS: &str = "id, workspace_id, words, title, status, created_ms, folder, cat_id, round_id, round_due_ms, round_name, last_read_ms, activity_ms, latest_line, parent_id, sub_number, root_id, in_folder, from_branch, sub_placement, sub_draft, sub_after, sub_branch, cattain, started_by";
 /// What a task is read from, in the order [`task_of`] takes it.
-pub(crate) const TASK_COLUMNS: &str = "id, workspace_id, words, title, status, created_ms, folder, cat_id, round_id, round_due_ms, round_name, last_read_ms, activity_ms, latest_line, parent_id, sub_number, root_id, in_folder, from_branch, pinned_ms, settled_ms, archived_ms, sub_placement, sub_draft, sub_after, sub_branch, cattain, started_by, model, effort, access, neko_acted, snoozed_until_ms, snooze_back";
+pub(crate) const TASK_COLUMNS: &str = "id, workspace_id, words, title, status, created_ms, folder, cat_id, round_id, round_due_ms, round_name, last_read_ms, activity_ms, latest_line, parent_id, sub_number, root_id, in_folder, from_branch, pinned_ms, settled_ms, archived_ms, sub_placement, sub_draft, sub_after, sub_branch, cattain, started_by, model, effort, access, neko_acted, snoozed_until_ms, snooze_back, recipe";
 
 /// Writes a new task and its `task_created` event inside `tx`. Returns the event's sequence number.
 pub(crate) fn insert_task(tx: &rusqlite::Transaction<'_>, task: &Task) -> Result<u64, StoreError> {

@@ -252,6 +252,7 @@ pub fn project_view(s: &App, t: &Theme, w: &Workspace) -> El {
         .child(threads_section(s, t, w))
         .child(rounds_section(s, t, &w.id))
         .child(brings(s, t, w))
+        .child(crate::recipes_view::project_section(s, t, w))
         .child(crate::checks_view::project_section(s, t, w))
         .child(crate::pr_view::project_section(s, t, w))
         .child(crate::terminal_view::project_section(s, t, w));

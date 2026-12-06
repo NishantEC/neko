@@ -143,6 +143,8 @@ pub struct Runs {
     pub threads: Arc<AtomicU64>,
     /// Tasks whose run is being undone or redone: no run starts meanwhile.
     pub undoing: Mutex<std::collections::HashSet<TaskId>>,
+    /// Threads that owe a review pass, and the one whose next run is it (`recipes.rs`).
+    pub owing: crate::recipes::Owing,
     /// What one checkpoint may take (docs/knowledge/undo.md).
     pub undo_limits: neko_core::checkpoint::Limits,
 }
@@ -159,6 +161,7 @@ impl Runs {
             hooks: Mutex::new(HashMap::new()),
             threads: Arc::new(AtomicU64::new(0)),
             undoing: Mutex::new(Default::default()),
+            owing: Default::default(),
             undo_limits: neko_core::checkpoint::Limits::from_env(),
         }
     }
@@ -337,7 +340,7 @@ fn start_with(shared: &Arc<Shared>, task: Task, words: Option<String>, wake: Opt
         // (docs/knowledge/checks.md): words the person queued come before, and end that chain.
         // Commits the run made are counted against its pull request (docs/knowledge/pull-requests.md).
         crate::pr::after_run(&s, &task.id);
-        if !crate::queue::after_run(&s, &task.id) && !crate::checks::followup(&s, &task.id) {
+        if !crate::queue::after_run(&s, &task.id) && !crate::checks::followup(&s, &task.id) && !crate::recipes::after_run(&s, &task.id) {
             crate::subagents::ended(&s, &task.id);
         }
         s.runs.threads.fetch_sub(1, Ordering::SeqCst);
@@ -370,6 +373,12 @@ pub fn started_by_neko(task: &Task, words: Option<&str>, wake: bool) -> bool {
 fn run(shared: &Arc<Shared>, task: &Task, words: Option<String>, wake: Option<Vec<neko_core::subagents::WakeRow>>, carried: Vec<neko_core::subagents::WakeRow>, shown: bool, run_id: &neko_protocol::RunId, cancelled: &Arc<AtomicBool>) {
     // How many tries of checks this run's chain used before it (docs/knowledge/checks.md): none for a run nobody's checks started.
     let used = crate::checks::begin(shared, &task.id);
+    // The recipe (docs/knowledge/recipes.md): whether this run is the review pass, and whether it is one the person began (only those are reviewed).
+    let is_review = crate::recipes::take_review_mark(shared, &task.id);
+    // A review owed by an earlier run that a queued message pre-empted is not owed any more: this run decides afresh.
+    crate::recipes::clear(shared, &task.id);
+    let build_run = !is_review && crate::recipes::is_build_run(task, words.as_deref(), wake.is_some(), shown);
+    let first_run = lock(&shared.core).store.runs_of(&task.id).map(|r| r.is_empty()).unwrap_or(false);
     // The person's words reach the transcript even when the run cannot start, so nothing they sent is lost.
     let keep_words = |w: &Option<String>| {
         if let Some(w) = w.as_ref().filter(|_| shown) {
@@ -517,6 +526,8 @@ fn run(shared: &Arc<Shared>, task: &Task, words: Option<String>, wake: Option<Ve
                 (checks_rest, checks_gave_up) = (c.rests, c.gave_up);
             }
         }
+        // Build, then review: a run the person began that ended well with changes owes one review pass; the thread rests until it starts.
+        let review_owed = build_run && outcome == Outcome::Done && !checks_rest && !checks_gave_up && lock(&book).run.ask.is_none() && !cancelled.load(Ordering::SeqCst) && crate::recipes::owe(shared, task, &owner, &place, &run_id);
         let changes = workplace::changes(&place);
         // The end checkpoint, before anything can be tidied away or a follow-up start (docs/knowledge/undo.md).
         crate::undo::at_end(shared, &task.id, &run_id);
@@ -537,7 +548,7 @@ fn run(shared: &Arc<Shared>, task: &Task, words: Option<String>, wake: Option<Ve
         // own (docs/knowledge/subagents.md).
         let ended_well = outcome == Outcome::Done;
         let passed_up = if ended_well { crate::subagents::unanswered_question(shared, task) } else { None };
-        let rests = ended_well && (checks_rest || crate::subagents::waits_on_anything(shared, task));
+        let rests = ended_well && (checks_rest || review_owed || crate::subagents::waits_on_anything(shared, task));
         let mut b = lock(&book);
         if b.run.ask.is_none()
             && let Some(ask) = passed_up
@@ -591,6 +602,8 @@ fn run(shared: &Arc<Shared>, task: &Task, words: Option<String>, wake: Option<Ve
     };
     // `/plan <message>`: the person's own words run once in plan mode, the message without the command; the transcript keeps what was typed.
     let (said, plan) = if wake.is_none() && !started_by_neko(task, words.as_deref(), false) { crate::choices::split_plan(&said) } else { (said, false) };
+    // Plan, build, review: the thread's first run is a plan the person approves (the same run builds after the approval).
+    let plan = plan || crate::recipes::plans_first(shared, task, build_run, first_run);
     // Reports that waited for the person's words go with them, after them.
     let said = match (&wake, carried.is_empty()) {
         (None, false) => format!("{said}\n\n{}", neko_core::subagents::wake_message(&carried, task.subagent.is_some())),
@@ -608,7 +621,7 @@ fn run(shared: &Arc<Shared>, task: &Task, words: Option<String>, wake: Option<Ve
     // the words. After it, what Neko tells every agent about subagents, and a subagent's own few lines (docs/knowledge/subagents.md).
     let cat_block = handed.as_ref().map(|h| lock(&shared.core).block_for(h));
     let thread_title = task.subagent.as_ref().and_then(|s| lock(&shared.core).store.get_task(&s.root).ok().flatten()).map(|t| t.title);
-    let instructions = Some(neko_core::subagents::instructions(cat_block.as_deref(), task.subagent.as_ref().zip(thread_title.as_deref()).map(|(s, t)| (s.number.as_str(), t, s.branch.as_deref())), !settings.cattains_by_hand));
+    let instructions = crate::recipes::instructions(shared, Some(neko_core::subagents::instructions(cat_block.as_deref(), task.subagent.as_ref().zip(thread_title.as_deref()).map(|(s, t)| (s.number.as_str(), t, s.branch.as_deref())), !settings.cattains_by_hand)));
     // This run's own MCP server finds the daemon with a secret made for this run alone.
     let mcp_helper = neko_core::dev::var_os("NEKO_MCP_HELPER").map(PathBuf::from).or_else(|| std::env::current_exe().ok()).unwrap_or_default();
     let Some(mcp_secret) = crate::files::random_hex(32).ok() else {
