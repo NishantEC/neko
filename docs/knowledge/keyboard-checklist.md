@@ -22,6 +22,8 @@ approves", "⌃2 switches threads") and passes only once that lands: run it afte
 | 8 | A thread with three asks waiting (the fake CLI's `[fake:askmany]`): press 2, 1, 3, then ⇧⌘. , 2, ⇧⌘. , ⌘↩, ⌘↩ | One card, "1 of 3" to "3 of 3"; the request is allowed by the first ⌘↩ and both questions go back together by the second | `pager-keys` |
 | 9 | Type `abc` in the reply box while a question waits; press 1 | The box says `abc1`; nothing was picked | `pager` tests |
 | 10 | With two threads waiting, press ⇧⌘. | The other thread opens on its first ask; pressing it again comes back | `pager-next-thread` |
+| 11 | Settings ▸ Shortcuts: Edit on Next unread, press ⌃⌘J; use it; press the old key; Reset | The row shows ⌃⌘J and "Changed"; ⌃⌘J opens the next unread thread, the old key does nothing; Reset brings the old key back; the Thread menu showed ⌃⌘J while it was changed | `shortcuts-change` |
+| 12 | Edit on any row, press ⌘Q; then ⌘N; then Escape | ⌘Q is refused ("kept for Neko ▸ Quit Neko"), ⌘N says "Also used by New thread" with Replace and Cancel, Escape cancels; Neko did not quit and no thread opened | by hand (⌘Q would quit the rig) |
 
 ## How to run it
 
@@ -33,3 +35,8 @@ approves", "⌃2 switches threads") and passes only once that lands: run it afte
    happened.
 4. Items 5 to 7 by hand, in the same window, until they have journeys of their own. Write down what you saw in the slice's notes,
    whatever it was.
+
+A slice that **adds a key** adds it to the key table (`keymap.rs`) and nowhere else: a command with an id, a name, a "when", a context and a
+default chord, and a handler in `keymap::run` (or a menu item with the same id). Then the table's tests, the Shortcuts page and the menu
+bar all know it, and the person can change it. A key that must never move (it means one thing by where the keyboard is) goes in as a
+fixed command, so conflicts see it.

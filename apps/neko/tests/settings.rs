@@ -68,7 +68,7 @@ fn pressing_a_row_shows_its_page_alone() {
 fn every_setting_there_was_is_on_its_page() {
     let mut rt = settings();
     let homes: &[(Page, &[&str])] = &[
-        (Page::General, &["settings-send", "settings-grouping", "settings-show-settled", "settings-show-archived", "settings-auto-settle", "settings-keep-awake", "settings-resume-after-restart"]),
+        (Page::General, &["settings-sending", "settings-grouping", "settings-show-settled", "settings-show-archived", "settings-auto-settle", "settings-keep-awake", "settings-resume-after-restart"]),
         (Page::Agents, &["agent-claude", "settings-runtime", "settings-model"]),
         (Page::Permissions, &["settings-mode", "settings-rules", "settings-kitten-access"]),
         (Page::Projects, &["settings-add-workspace", "settings-branches"]),
@@ -77,7 +77,7 @@ fn every_setting_there_was_is_on_its_page() {
         (Page::Rounds, &["settings-rounds-pause", "settings-waits", "briefing-morning-on", "briefing-morning-time"]),
         (Page::Notifications, &["notify-needs", "notify-finished", "notify-badge", "settings-notify-test"]),
         (Page::Plugins, &["own-mcp", "plugins-add", "plugin-row-browser", "plugin-row-telegram"]),
-        (Page::Shortcuts, &["shortcut-0", "shortcuts-threads"]),
+        (Page::Shortcuts, &["shortcut-neko-new-task", "shortcuts-threads", "send-keys", "shortcuts-reset-all"]),
         (Page::Storage, &["settings-clear-undo", "settings-worktrees", "settings-archived-count"]),
     ];
     for (page, keys) in homes {

@@ -17,9 +17,12 @@ At rest (no run going, or a thread that only waits on its kittens) every mode ju
 words. ⌘Return means "send now" everywhere: while the agent works it steers (whatever Return does), and it sends at rest; ⌥Return at
 rest stays a new line, as it is in every text field, so it never sends by surprise.
 
-Settings ▸ General ▸ "While the agent works" swaps the first two (Return queues, ⌥Return steers). Interrupt is always ⇧⌘Return (it was ⌘Return until roast batch 5, which made ⌘Return "send now" in every composer). The
-setting is `Settings.queue_first`; only the screen reads it (it chooses the mode it sends), the daemon never does. With no mode named,
-`follow_up` steers, as it always did.
+Settings ▸ Shortcuts ▸ "Send keys while Claude works" gives Return, ⌥Return and ⌘Return each a job, in any order (steer, queue or
+interrupt), with a preview line; today's order is the default. Interrupt is also always ⇧⌘Return (it was ⌘Return until roast batch 5,
+which made ⌘Return "send now" in every composer, and ⌘Return still steers by default). The roles are in the app's prefs with the other
+keys (`app-shell.md`, "Shortcuts"; `composer::mode_of` reads `App::send_keys()`); an install that had chosen "Return queues" in the old
+General choice (`Settings.queue_first`, still in the protocol, which only the screen reads) starts with Return and ⌥Return swapped.
+With no mode named, `follow_up` steers, as it always did.
 
 The Send button is Stop while the box is empty and Send once there are words. A chip beside it (`send-mode`) names what Return does
 and opens a menu with the three ways and their keys; choosing one sends in that mode. What each key does ("Return steers · ⌥Return
@@ -168,8 +171,8 @@ person still cannot write to a kitten (`follow_up` on one is refused): what they
 Under the box, left of Send, three quiet chips for the thread: **Model** ("Default model", Opus, Sonnet, Haiku), **Effort** ("Default
 effort", Low, Medium, High) and **Access** (the three modes of `permissions.md`, in their words: "Ask before risky steps", "Follow
 Claude Code's own rules", "Full access", and "As in Settings" to go back). Each is text and a small chevron, flat, no outline until its
-menu is open (a hairline then), no focus ring until a key moves focus. ⌘⇧M, ⌘⇧E and ⌘⇧A open them (window keys, listed in `menu.rs`'s
-`WINDOW_KEYS`, which a test holds apart from every menu's and the system's). The code is `apps/neko/src/chips.rs`; the daemon's is
+menu is open (a hairline then), no focus ring until a key moves focus. ⌘⇧M, ⌘⇧E and ⌘⇧A open them (commands of the key table, `keymap.rs`, which a test holds apart
+from every menu's and the system's; the person can change them in Settings ▸ Shortcuts). The code is `apps/neko/src/chips.rs`; the daemon's is
 `crates/neko-daemon/src/choices.rs`.
 
 - **A choice sticks to its thread** (`Task.choices`, `set_choices {task, model?, effort?, access?}`, columns `tasks.model`, `effort`,

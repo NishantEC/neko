@@ -120,7 +120,7 @@ pub fn built(s: &App, t: &Theme) -> Built {
         .map(|a| {
             let mut i = CommandItem::new(Row::Action(a.id).key(), a.label, "Actions").icon(action_icon(a.id)).keywords(a.keywords);
             // The key is the menu bar's own (`menu::key_of`), so the two cannot disagree.
-            if let Some(k) = a.menu.and_then(crate::menu::key_of) {
+            if let Some(k) = a.menu.and_then(|m| crate::menu::key_of(&s.keymap, m)) {
                 i = i.shortcut(k);
             }
             i

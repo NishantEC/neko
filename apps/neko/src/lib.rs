@@ -31,6 +31,7 @@ pub mod dock;
 pub mod faces;
 pub mod icons;
 pub mod keyboard;
+pub mod keymap;
 pub mod land_view;
 pub mod link;
 pub mod menu;
@@ -147,8 +148,9 @@ fn init() -> App {
     // The real window posts real notifications; everything else keeps the recorder `App::default` gives.
     let mut notifier = notify::Notifier::new(Box::new(notify::System));
     notifier.switches = prefs.get::<notify::Switches>(notify::SWITCHES_KEY).unwrap_or_default();
+    let keymap = prefs.get::<keymap::Keymap>(keymap::KEY).unwrap_or_default().sanitized();
     trace::mark("init: prefs read");
-    App { daemon: Daemon::Starting, now_ms, utc_offset_s, clock: state::system_clock, window: window_place::Keeper::new(saved), persist: true, width, pane, workspace, folded, grouping, show_settled, show_archived, home: std::env::var("HOME").ok(), notifier, ..App::default() }
+    App { daemon: Daemon::Starting, now_ms, utc_offset_s, clock: state::system_clock, window: window_place::Keeper::new(saved), persist: true, width, pane, workspace, folded, grouping, show_settled, show_archived, home: std::env::var("HOME").ok(), notifier, keymap, ..App::default() }
 }
 
 /// New Task (⌘N): Home with the keyboard in the composer, in the workspace of the task in view.
@@ -179,11 +181,6 @@ pub fn pick_folder(s: &App, pick: state::Pick, tx: &mut Tx) {
     });
 }
 
-/// Cmd with `ch`, by the letter or, whatever the layout and the Option key make it type, by the key's place.
-fn chord(ev: &KeyEvent, tx: &Tx, ch: char, code: rune::PhysicalKeyCode) -> bool {
-    ev.is_command(ch) || tx.physical_key() == Some(code)
-}
-
 /// The digit 1 to 9 a key is: by where it sits (whatever the layout and the modifiers make it type) or, from a script, by its text.
 fn digit(ev: &KeyEvent, tx: &Tx) -> Option<usize> {
     const DIGITS: [rune::PhysicalKeyCode; 9] = [
@@ -207,26 +204,17 @@ fn digit(ev: &KeyEvent, tx: &Tx) -> Option<usize> {
 /// The keys that act from anywhere, a field with the keyboard included. The window's preview (`view.rs`) runs them before a focused
 /// field types anything, and [`on_key`] runs them when nothing has focus (a preview runs only along the focus).
 ///
-/// * ⌃1 … ⌃9 open the nth thread of the sidebar (⌥digit types a character on a Mac, so it is not used).
-/// * ⌘. stops the thread in view (Thread ▸ Stop), asking first when it would end kittens too.
+/// * While Settings ▸ Shortcuts waits for a row's new key, every key is that row's (`keymap.rs`).
+/// * The commands of the key table that work while typing (⌃1 … ⌃9, ⌘. Stop, ⌥⌘Z Snooze, ⌥⇧⌘↓ and ⌥⇧⌘↑ the unread threads, ⇧⌘.
+///   the next ask), by whatever key the table gives them now.
 /// * With asks waiting in the thread in view (`pager.rs`): ⌘↩ answers the one on show (allows a request once, not a destructive
-///   one: that takes a press of its own button; approves a plan; submits questions), ⌘⌫ denies a request, digits pick an answer,
-///   ⇧⌘. goes to the next ask.
+///   one: that takes a press of its own button; approves a plan; submits questions), ⌘⌫ denies a request, digits pick an answer.
 pub fn global_keys(s: &mut App, ev: &KeyEvent, tx: &mut Tx) -> bool {
     let m = ev.mods;
-    if m.ctrl
-        && !(m.cmd || m.alt || m.shift)
-        && let Some(i) = digit(ev, tx)
-    {
-        if s.open_nth_thread(i) {
-            tx.instant();
-        }
+    if s.record_key(ev, tx) {
         return true;
     }
-    if ev.is_command('.') && !(m.shift || m.alt || m.ctrl) {
-        if !tx.key_repeat() {
-            s.ask_stop();
-        }
+    if keymap::dispatch(s, ev, tx, keymap::Via::Typing) {
         return true;
     }
     // A thread's row menu is open: its letters act (P, S, U, A, Z). Before the menu's typeahead, which would only move.
@@ -238,20 +226,7 @@ pub fn global_keys(s: &mut App, ev: &KeyEvent, tx: &mut Tx) -> bool {
     {
         return true;
     }
-    // ⌥⌘Z snoozes the thread in view (Thread ▸ Snooze…), or ends its snooze; ⌥⇧⌘↓ and ⌥⇧⌘↑ jump to the next and previous unread thread.
-    if m.cmd && m.alt && !(m.shift || m.ctrl) && chord(ev, tx, 'z', rune::PhysicalKeyCode::KeyZ) {
-        if !tx.key_repeat() && let Some(id) = s.thread_in_view() {
-            s.toggle_snooze(&id);
-        }
-        return true;
-    }
-    if m.cmd && m.alt && m.shift && !m.ctrl && matches!(ev.key, Key::Up | Key::Down) {
-        if !tx.key_repeat() && s.jump_unread(if ev.key == Key::Down { 1 } else { -1 }) {
-            tx.instant();
-        }
-        return true;
-    }
-    // The card above the composer (`pager.rs`): ⌘↩ and ⌘⌫ answer it, digits pick, ⇧⌘. goes to the next ask.
+    // The card above the composer (`pager.rs`): ⌘↩ and ⌘⌫ answer it, digits pick an answer.
     if pager::keys(s, ev, tx, digit(ev, tx)) {
         return true;
     }
@@ -266,29 +241,11 @@ pub fn key_preview(s: &mut App, ev: &KeyEvent, tx: &mut Tx) -> bool {
 /// Keys no control took.
 pub fn on_key(s: &mut App, ev: &KeyEvent, tx: &mut Tx) -> bool {
     let m = ev.mods;
-    // Search: ⌘K opens it, and closes it again. (Tab, with it open, is taken by the palette itself: `search_view`.)
-    if ev.is_command('k') && !(m.shift || m.alt || m.ctrl) {
-        s.toggle_palette();
-        tx.instant();
+    if s.record_key(ev, tx) {
         return true;
     }
-    if ev.is_command('n') && !(m.shift || m.alt || m.ctrl) {
-        new_thread(s, tx);
-        return true;
-    }
-    if (ev.is_command('1') || ev.is_command('2') || ev.is_command('3') || ev.is_command('4') || ev.is_command('5')) && !(m.shift || m.alt || m.ctrl) {
-        if ev.is_command('5') {
-            s.open_usage();
-        } else if ev.is_command('1') {
-            s.go_new_thread();
-        } else if ev.is_command('2') {
-            s.open_needs();
-        } else if ev.is_command('3') {
-            s.open_rounds();
-        } else {
-            s.open_briefing();
-        }
-        tx.instant();
+    // The commands of the key table, by the keys it gives them now: Search, New thread, the pages, the panes, the thread in view.
+    if keymap::dispatch(s, ev, tx, keymap::Via::Window) {
         return true;
     }
     // ⌘↩ on the Briefing: mark it read.
@@ -296,137 +253,13 @@ pub fn on_key(s: &mut App, ev: &KeyEvent, tx: &mut Tx) -> bool {
         s.mark_briefing_read();
         return true;
     }
-    if ev.is_command(',') && !(m.shift || m.alt || m.ctrl) {
-        s.open_settings();
-        tx.instant();
-        return true;
-    }
-    // ⌘F in Settings: its search field, as in System Settings.
-    if s.settings_open && ev.is_command('f') && !(m.shift || m.alt || m.ctrl) {
-        tx.focus("settings-search", true);
-        return true;
-    }
-    if rune_kit::shell::is_sidebar_toggle(ev) || (ev.is_command('s') && m.ctrl && !(m.shift || m.alt)) {
+    if rune_kit::shell::is_sidebar_toggle(ev) {
         s.toggle_sidebar();
         tx.instant();
         return true;
     }
-    // The terminal and the dev server (docs/knowledge/terminal.md): ⌘J, ⌥⌘R, ⌥⇧⌘O, ⌥⇧⌘W (the menu has the same items).
-    if m.cmd && !m.ctrl {
-        if !(m.shift || m.alt) && chord(ev, tx, 'j', rune::PhysicalKeyCode::KeyJ) {
-            if !tx.key_repeat() {
-                s.toggle_terminal();
-                tx.instant();
-            }
-            return true;
-        }
-        if m.alt && !m.shift && chord(ev, tx, 'r', rune::PhysicalKeyCode::KeyR) {
-            if !tx.key_repeat() {
-                s.start_dev_in_view();
-                tx.instant();
-            }
-            return true;
-        }
-        if m.alt && m.shift && chord(ev, tx, 'o', rune::PhysicalKeyCode::KeyO) {
-            if !tx.key_repeat() {
-                s.show_dev_output();
-                tx.instant();
-            }
-            return true;
-        }
-        if m.alt && m.shift && chord(ev, tx, 'w', rune::PhysicalKeyCode::KeyW) {
-            if !tx.key_repeat() {
-                s.open_dev_in_browser();
-            }
-            return true;
-        }
-    }
-    // The right pane: ⌘⌥B shows or hides it, ⌘⌥1 … ⌘⌥9 its tabs in order, ⌘⇧G and ⌘D the Changes tab, ⌥⌘↩ expands Review.
-    if m.cmd && m.alt && !(m.shift || m.ctrl) {
-        if ev.key == Key::Enter && s.toggle_review_expanded() {
-            tx.instant();
-            return true;
-        }
-        if chord(ev, tx, 'b', rune::PhysicalKeyCode::KeyB) {
-            s.toggle_pane();
-            tx.instant();
-            return true;
-        }
-        const DIGITS: [(char, rune::PhysicalKeyCode); 9] = [
-            ('1', rune::PhysicalKeyCode::Digit1),
-            ('2', rune::PhysicalKeyCode::Digit2),
-            ('3', rune::PhysicalKeyCode::Digit3),
-            ('4', rune::PhysicalKeyCode::Digit4),
-            ('5', rune::PhysicalKeyCode::Digit5),
-            ('6', rune::PhysicalKeyCode::Digit6),
-            ('7', rune::PhysicalKeyCode::Digit7),
-            ('8', rune::PhysicalKeyCode::Digit8),
-            ('9', rune::PhysicalKeyCode::Digit9),
-        ];
-        if let Some(i) = DIGITS.iter().position(|(c, code)| chord(ev, tx, *c, *code)) {
-            s.select_tab_shown(i);
-            tx.instant();
-            return true;
-        }
-    }
-    if (ev.is_command('g') && m.shift && !(m.alt || m.ctrl)) || (ev.is_command('d') && !(m.shift || m.alt || m.ctrl)) {
-        s.open_changes(None);
-        tx.instant();
-        return true;
-    }
-    // The composer's chips (`chips.rs`): ⌘⇧M the model, ⌘⇧E the effort, ⌘⇧A the access of the thread in view.
-    if m.cmd && m.shift && !(m.alt || m.ctrl) {
-        let chip = if ev.is_command('m') {
-            Some(chips::Chip::Model)
-        } else if ev.is_command('e') {
-            Some(chips::Chip::Effort)
-        } else if ev.is_command('a') {
-            Some(chips::Chip::Access)
-        } else {
-            None
-        };
-        if let Some(chip) = chip
-            && s.open_chip(chip)
-        {
-            tx.instant();
-            return true;
-        }
-    }
-    // Pin and settle the thread in view (⌘⇧P, ⌘⇧S), whatever has focus: the focus moves when a row leaves the list, so it must not
-    // decide which thread a key acts on. Another thread is pinned or settled from its row's menu.
-    if m.cmd && m.shift && !(m.alt || m.ctrl) && (ev.is_command('p') || ev.is_command('s')) && let Some(id) = s.thread_in_view() {
-        if ev.is_command('p') {
-            s.toggle_pin(&id);
-        } else {
-            s.toggle_settle(&id);
-        }
-        return true;
-    }
     // ⌘Z after a toast with Undo takes the settle, archive or unpin back.
     if ev.is_command('z') && !(m.shift || m.alt || m.ctrl) && s.undo_toast() {
-        return true;
-    }
-    // ⌘[ and ⌘] (Thread ▸ Previous and Next Thread), and ⌘⌥↑ and ⌘⌥↓, the thread before and after in the sidebar.
-    let step = if m.cmd && !(m.shift || m.alt || m.ctrl) && (ev.is_command('[') || ev.is_command(']')) {
-        Some(if ev.is_command('[') { -1 } else { 1 })
-    } else if m.cmd && m.alt && !(m.shift || m.ctrl) && matches!(ev.key, Key::Up | Key::Down) {
-        Some(if ev.key == Key::Up { -1 } else { 1 })
-    } else {
-        None
-    };
-    if let Some(by) = step {
-        if s.step_thread(by) {
-            tx.instant();
-        }
-        return true;
-    }
-    // Thread ▸ Archive (⌃⌘A) and Mark as Unread (⇧⌘U), on the thread in view.
-    if m.cmd && m.ctrl && !(m.shift || m.alt) && ev.is_command('a') && let Some(id) = s.thread_in_view() {
-        s.toggle_archive(&id);
-        return true;
-    }
-    if m.cmd && m.shift && !(m.alt || m.ctrl) && ev.is_command('u') && let Some(id) = s.thread_in_view() {
-        s.toggle_unread(&id);
         return true;
     }
     if global_keys(s, ev, tx) {
@@ -581,11 +414,11 @@ pub fn poll(s: &mut App, t: f64, tx: &mut Tx) -> bool {
         if let Some(at) = again {
             tx.wake_after(std::time::Duration::from_secs_f64((at - t).max(0.05)));
         }
-        let shown = (s.sidebar_shown(), s.pane_visible(), s.full_screen, s.plugin_ui.safe);
+        let shown = (s.sidebar_shown(), s.pane_visible(), s.full_screen, s.plugin_ui.safe, s.keymap.rev);
         if s.menu_shown != Some(shown)
             && let Some(h) = &s.handle
         {
-            let _ = h.set_menu(menu::items(&menu::model(shown.0, shown.1, shown.2, shown.3)));
+            let _ = h.set_menu(menu::items(&menu::model(&s.keymap, shown.0, shown.1, shown.2, shown.3)));
             s.menu_shown = Some(shown);
             s.menu_fix_until = t + 2.0;
         }
@@ -644,7 +477,7 @@ pub fn spec() -> rune::AppSpec<App> {
 pub fn app() -> rune::App<App> {
     // Tab reaches every control, not only fields and lists, whatever the Mac's own Keyboard Navigation setting says.
     let mut app = rune::App::new(spec()).standard_menus().tab_visits_controls(true).titlebar(rune::Titlebar::new(view::BAND)).on_open_url(open_url);
-    for item in menu::items(&menu::model(true, false, false, false)) {
+    for item in menu::items(&menu::model(&keymap::Keymap::default(), true, false, false, false)) {
         app = app.menu_item(item);
     }
     app

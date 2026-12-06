@@ -297,7 +297,7 @@ list and still open, the group ending in a Settled fold that says 1 thread; ⌘Z
 settled again the toast goes by itself after the kit's 8 seconds and the fold stays; pressing the fold opens it in place; ⌘⇧S brings the thread
 back with no toast. `auto-settle` starts the daemon with `NEKO_DEBUG_CLOCK=1`: an idle thread, a pinned one and one that ends with a
 question; the clock moves on eight days (`clock`, 11520 minutes): the idle one is settled (fold of 1), the pinned one stays in Pinned, the
-asking one stays listed and still needs you. `snooze-settle-unread` (debug clock): Alpha is snoozed until later today (a `snooze_task` request), leaves the list and a Snoozed fold of 1 appears; 200 minutes on it is back, first in its group, "back from snooze", no fold; Beta is opened and settled with ⇧⌘S (Settled fold of 1); ⌥⇧⌘↓ opens Alpha, then Gamma, then says Nothing unread. `archive-wake`: Archive from a row's menu (toast, the row leaves, no fold of either kind);
+asking one stays listed and still needs you. `snooze-settle-unread` (debug clock): Alpha is snoozed until later today (a `snooze_task` request), leaves the list and a Snoozed fold of 1 appears; 200 minutes on it is back, first in its group, "back from snooze", no fold; Beta is opened and settled with ⇧⌘S (Settled fold of 1); ⌥⇧⌘↓ opens Alpha, then Gamma, then says Nothing unread. `shortcuts-change`: Settings ▸ Shortcuts is narrowed to "next unread", Edit on Next unread waits ("Press the new key"), ⌃⌘J becomes its key (the row is marked changed, with Reset); ⌥⇧⌘↓ then opens nothing and ⌃⌘J opens an unread thread; back in Settings, Reset clears the mark, ⌃⌘J does nothing and ⌥⇧⌘↓ opens an unread thread again. `archive-wake`: Archive from a row's menu (toast, the row leaves, no fold of either kind);
 View ▸ Show archived adds the Archived fold; it holds the thread; opening it and sending a message runs it again (a second "Worked for"),
 the fold goes and the thread is a row of its group. Two driver facts: a checked menu item has the role `menuitemcheckbox`, and a
 `create_task` thread's title includes its `[fake:…]` tag.
@@ -572,6 +572,7 @@ Generated from `apps/neko/qa/*.json` (the docs lint, `crates/neko-core/tests/doc
 | --- | --- | --- |
 | `archive-wake` | Archive takes a thread out of the lists; a message wakes it and it runs and is back in its group | fake CLI |
 | `snooze-settle-unread` | A snoozed thread leaves the list and comes back unread; a done thread is settled; one key walks the unread threads | fake CLI |
+| `shortcuts-change` | Settings ▸ Shortcuts: Next unread is given another key, the new key works and the old one does not, Reset brings it back | fake CLI, headless and window |
 | `ask-mode` | Ask before risky steps | fake CLI, headless and window |
 | `auto-settle` | A week idle settles a thread by itself, never a pinned one or one that needs the person | fake CLI |
 | `briefing-digest` | The Briefing reads the digests: only the one that changed since it was read | fake CLI |

@@ -87,6 +87,8 @@ pub enum Confirm {
     RemovePlugin(String),
     /// Stop a thread whose kittens would stop with it (Thread ▸ Stop asks first).
     StopWithKittens { task: TaskId, kittens: usize },
+    /// Put every key back to what it was (Settings ▸ Shortcuts ▸ Reset all).
+    ResetKeys,
 }
 
 /// What a cat is doing, as the sidebar and its page say it.
@@ -214,7 +216,10 @@ pub struct App {
     /// The title the window was last given.
     pub title_set: String,
     /// What the menu bar last showed (sidebar shown, full screen), so it is replaced only when that changes.
-    pub menu_shown: Option<(bool, bool, bool, bool)>,
+    pub menu_shown: Option<(bool, bool, bool, bool, u32)>,
+    /// The keys the person changed (`keymap.rs`), kept in the prefs, and what Settings ▸ Shortcuts is doing.
+    pub keymap: crate::keymap::Keymap,
+    pub keys_ui: crate::keymap::Ui,
     pub full_screen: bool,
     /// Until when (seconds of the window's clock) the raw menu fix-ups keep running after a menu change.
     pub menu_fix_until: f64,
@@ -605,6 +610,8 @@ impl Default for App {
             persist: false,
             title_set: String::new(),
             menu_shown: None,
+            keymap: crate::keymap::Keymap::default(),
+            keys_ui: crate::keymap::Ui::default(),
             full_screen: false,
             menu_fix_until: 0.0,
             handle: None,
@@ -1310,6 +1317,7 @@ impl App {
                 self.cat_request(Request::RetireCat { cat: id }, false);
             }
             Some(Confirm::StopWithKittens { task, .. }) => self.stop_task(&task),
+            Some(Confirm::ResetKeys) => self.reset_all_keys(),
             Some(Confirm::ClearUndo) => {
                 if let Some(id) = self.send(Request::ClearUndo) {
                     self.asked.insert(id, Asked::ClearUndo);

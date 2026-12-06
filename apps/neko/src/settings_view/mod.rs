@@ -171,7 +171,8 @@ pub struct Entry {
 /// The options on every page, with the words that find them. The names of cats, projects, plugins and agents are added from
 /// what Neko knows ([`entries`]).
 const OPTIONS: &[(Page, &str, &str, &str)] = &[
-    (Page::General, "settings-sending", "While Claude works", "steer queue return option send follow-up"),
+    (Page::General, "settings-sending", "While Claude works", "steer queue return option send follow-up keys"),
+    (Page::Shortcuts, "settings-send-keys", "Send keys while Claude works", "steer queue interrupt return option command send keys follow-up swap"),
     (Page::General, "settings-grouping", "Group threads by", "project none list view sidebar"),
     (Page::General, "settings-show-settled", "Show settled threads", "settle put away view sidebar"),
     (Page::General, "settings-show-archived", "Show archived threads", "archive sleeping restore view sidebar"),
@@ -229,8 +230,9 @@ pub fn entries(s: &App) -> Vec<Entry> {
         add(Page::Plugins, format!("plugin-{}", p.id), &p.name, &format!("plugin {}", p.description.as_deref().unwrap_or("")));
     }
 
-    for (i, sc) in shortcuts::rows(s).iter().enumerate() {
-        add(Page::Shortcuts, format!("shortcut-{i}"), &sc.what, &format!("{} {}", sc.keys.join(" "), sc.keywords));
+    for cmd in crate::keymap::commands() {
+        let keys = cmd.shown.map(str::to_owned).or_else(|| if cmd.fixed() { cmd.default.map(crate::keymap::glyphs) } else { s.keymap.label(cmd.id) }).unwrap_or_default();
+        add(Page::Shortcuts, format!("shortcut-{}", cmd.id), cmd.name, &format!("{keys} {} {} {}", cmd.group, cmd.when, cmd.keywords));
     }
     v
 }

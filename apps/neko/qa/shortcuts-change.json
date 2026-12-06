@@ -1,0 +1,265 @@
+{
+  "name": "shortcuts-change",
+  "title": "Settings ▸ Shortcuts: change Next unread to another key, use it, reset it",
+  "about": "Two threads; Beta finishes unread while Alpha is open. In Settings ▸ Shortcuts the list is narrowed to Next unread and its Edit is pressed; the next chord, ⌃⌘J, becomes its key and the row is marked changed with a Reset. The old key, ⌥⇧⌘↓, opens nothing now; ⌃⌘J opens Beta. Back in Settings, Reset clears the mark; ⌃⌘J does nothing and ⌥⇧⌘↓ answers Nothing unread again.",
+  "window": true,
+  "cli": [
+    "fake"
+  ],
+  "steps": [
+    {
+      "do": "click",
+      "on": {
+        "key": "composer-input"
+      }
+    },
+    {
+      "do": "type",
+      "text": "Alpha thread [fake:plain]"
+    },
+    {
+      "do": "key",
+      "key": "return"
+    },
+    {
+      "do": "sleep",
+      "secs": 4
+    },
+    {
+      "do": "sleep",
+      "secs": 3
+    },
+    {
+      "do": "key",
+      "key": "cmd+n"
+    },
+    {
+      "do": "type",
+      "text": "Beta thread [fake:long:5]"
+    },
+    {
+      "do": "key",
+      "key": "return"
+    },
+    {
+      "do": "sleep",
+      "secs": 2
+    },
+    {
+      "do": "key",
+      "key": "ctrl+2"
+    },
+    {
+      "do": "sleep",
+      "secs": 2
+    },
+    {
+      "do": "sleep",
+      "secs": 9
+    },
+    {
+      "do": "key",
+      "key": "cmd+,"
+    },
+    {
+      "do": "click",
+      "on": {
+        "key": "settings-page-shortcuts"
+      }
+    },
+    {
+      "do": "wait",
+      "until": {
+        "see": {
+          "key": "shortcuts-filter"
+        }
+      },
+      "within": 10,
+      "expect": "Settings ▸ Shortcuts is open"
+    },
+    {
+      "do": "snap",
+      "name": "page",
+      "expect": "Every command with its key and when it works, grouped, and the send keys on top"
+    },
+    {
+      "do": "click",
+      "on": {
+        "key": "shortcuts-filter"
+      }
+    },
+    {
+      "do": "type",
+      "text": "next unread"
+    },
+    {
+      "do": "wait",
+      "until": {
+        "all": [
+          {
+            "see": {
+              "key": "shortcut-neko-next-unread-edit"
+            }
+          },
+          {
+            "gone": {
+              "key": "shortcut-neko-new-task-edit"
+            }
+          }
+        ]
+      },
+      "within": 10,
+      "expect": "The filter keeps Next unread (and Previous unread)"
+    },
+    {
+      "do": "click",
+      "on": {
+        "key": "shortcut-neko-next-unread-edit"
+      }
+    },
+    {
+      "do": "wait",
+      "until": {
+        "see": {
+          "text": "Press the new key"
+        }
+      },
+      "within": 10,
+      "expect": "The row waits for the next chord"
+    },
+    {
+      "do": "snap",
+      "name": "recording",
+      "expect": "Edit waits: the row says Press the new key and offers Cancel"
+    },
+    {
+      "do": "key",
+      "key": "ctrl+cmd+j"
+    },
+    {
+      "do": "wait",
+      "until": {
+        "all": [
+          {
+            "see": {
+              "key": "shortcut-neko-next-unread-changed"
+            }
+          },
+          {
+            "see": {
+              "key": "shortcut-neko-next-unread-reset"
+            }
+          }
+        ]
+      },
+      "within": 10,
+      "expect": "The row shows the new key, is marked changed and can be reset"
+    },
+    {
+      "do": "snap",
+      "name": "changed",
+      "expect": "Next unread is ⌃⌘J, marked changed, with Reset"
+    },
+    {
+      "do": "key",
+      "key": "alt+shift+cmd+down"
+    },
+    {
+      "do": "sleep",
+      "secs": 1
+    },
+    {
+      "do": "assert",
+      "that": {
+        "gone": {
+          "role": "option",
+          "label": "Beta thread",
+          "selected": true
+        }
+      },
+      "expect": "The old key opens nothing"
+    },
+    {
+      "do": "key",
+      "key": "ctrl+cmd+j"
+    },
+    {
+      "do": "wait",
+      "until": {
+        "see": {
+          "role": "option",
+          "label": "Beta thread",
+          "selected": true
+        }
+      },
+      "within": 10,
+      "expect": "The new key opens the next unread thread: Beta"
+    },
+    {
+      "do": "key",
+      "key": "cmd+,"
+    },
+    {
+      "do": "wait",
+      "until": {
+        "see": {
+          "key": "shortcut-neko-next-unread-reset"
+        }
+      },
+      "within": 10,
+      "expect": "Settings comes back on Shortcuts with the change still marked"
+    },
+    {
+      "do": "click",
+      "on": {
+        "key": "shortcut-neko-next-unread-reset"
+      }
+    },
+    {
+      "do": "wait",
+      "until": {
+        "gone": {
+          "key": "shortcut-neko-next-unread-changed"
+        }
+      },
+      "within": 10,
+      "expect": "Reset puts the row back: no mark, no Reset"
+    },
+    {
+      "do": "key",
+      "key": "ctrl+cmd+j"
+    },
+    {
+      "do": "sleep",
+      "secs": 1
+    },
+    {
+      "do": "assert",
+      "that": {
+        "gone": {
+          "text": "Nothing unread"
+        }
+      },
+      "expect": "The new key does nothing now"
+    },
+    {
+      "do": "key",
+      "key": "alt+shift+cmd+down"
+    },
+    {
+      "do": "wait",
+      "until": {
+        "see": {
+          "text": "Nothing unread"
+        }
+      },
+      "within": 10,
+      "expect": "The old key works again: it says Nothing unread (Beta was read)"
+    },
+    {
+      "do": "snap",
+      "name": "reset",
+      "expect": "Back to the key Neko came with"
+    }
+  ]
+}

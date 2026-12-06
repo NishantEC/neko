@@ -9,6 +9,8 @@
 //! * Window: Minimize ⌘M, Zoom, Bring All to Front, the window list
 //! * Help: **Neko Help** (the public README), registered as the help menu so macOS adds its search field
 //!
+//! Every key here is the key table's (`keymap.rs`); the person can change any of them in Settings ▸ Shortcuts, and the bar is rebuilt.
+//!
 //! Neko's items are in bold. The app menu's Hide, Hide Others, Show All and Quit are winit's; Edit and Window are Rune's
 //! `standard_menus`. Three things Rune does not do at this rev go through raw AppKit ([`native::fix_up`], run again for a moment after
 //! every menu change, since Rune rebuilds its items then): registering the Help menu, removing Rune's own Window ▸ Close (File ▸
@@ -17,6 +19,7 @@
 
 use rune::{MenuItem, Shortcut, Tx};
 
+use crate::keymap::Keymap;
 use crate::state::App;
 
 /// What Help ▸ Neko Help opens.
@@ -29,7 +32,7 @@ pub struct Item {
     pub title: &'static str,
     /// None is the application menu.
     pub menu: Option<&'static str>,
-    pub key: Option<&'static str>,
+    pub key: Option<String>,
     pub keys_first: bool,
     pub separator: bool,
 }
@@ -55,104 +58,62 @@ pub const NATIVE: [(&str, &str, Option<&str>); 16] = [
     ("Window", "Bring All to Front", None),
 ];
 
-/// The chords the window reads in `lib.rs` that no menu item shows, listed so a test proves none takes a menu's or the system's.
-/// (⌘↩ and ⌘⌫ are not here: they answer a waiting request, send, or edit text, by where the keyboard is, as in any Mac app.)
-pub const WINDOW_KEYS: [(&str, &str); 24] = [
-    ("ctrl+1", "thread 1"),
-    ("ctrl+2", "thread 2"),
-    ("ctrl+3", "thread 3"),
-    ("ctrl+4", "thread 4"),
-    ("ctrl+5", "thread 5"),
-    ("ctrl+6", "thread 6"),
-    ("ctrl+7", "thread 7"),
-    ("ctrl+8", "thread 8"),
-    ("ctrl+9", "thread 9"),
-    ("alt+cmd+up", "the thread before"),
-    ("alt+cmd+down", "the thread after"),
-    ("cmd+d", "the Changes tab"),
-    ("shift+cmd+m", "the model chip"),
-    ("shift+cmd+e", "the effort chip"),
-    ("shift+cmd+a", "the access chip"),
-    ("alt+cmd+1", "pane tab 1"),
-    ("alt+cmd+2", "pane tab 2"),
-    ("alt+cmd+3", "pane tab 3"),
-    ("alt+cmd+4", "pane tab 4"),
-    ("alt+cmd+5", "pane tab 5"),
-    ("alt+cmd+6", "pane tab 6"),
-    ("alt+cmd+7", "pane tab 7"),
-    ("alt+cmd+8", "pane tab 8"),
-    ("alt+cmd+9", "pane tab 9"),
-];
-
-fn item(id: &'static str, title: &'static str, menu: Option<&'static str>, key: Option<&'static str>) -> Item {
-    Item { id, title, menu, key, keys_first: true, separator: false }
+/// One of Neko's items, with no key yet: [`model`] gives each the key the key table says (`keymap.rs`), so a key is written once.
+fn item(id: &'static str, title: &'static str, menu: Option<&'static str>) -> Item {
+    Item { id, title, menu, key: None, keys_first: true, separator: false }
 }
 
 /// Every item Neko adds, in menu order, for a window whose sidebar shows or not, whose right pane shows or not, and which is full screen or not.
-pub fn model(sidebar: bool, pane: bool, full_screen: bool, safe: bool) -> Vec<Item> {
-    vec![
-        Item { keys_first: false, ..item("neko-about", "About Neko", None, None) },
+pub fn model(keys: &Keymap, sidebar: bool, pane: bool, full_screen: bool, safe: bool) -> Vec<Item> {
+    let items = vec![
+        Item { keys_first: false, ..item("neko-about", "About Neko", None) },
         // After About in the app menu, where Mac apps keep it.
-        item("neko-settings", "Settings…", None, Some("cmd+,")),
+        item("neko-settings", "Settings…", None),
         // Safe mode (docs/knowledge/plugins.md): every plugin off for this session, nothing deleted.
-        item("neko-safe-mode", if safe { "Start With Plugins" } else { "Start Without Plugins" }, None, None),
-        item("neko-new-task", "New Thread", Some("File"), Some("cmd+n")),
-        item("neko-search", "Search…", Some("File"), Some("cmd+k")),
-        Item { separator: true, ..item("neko-file-sep", "", Some("File"), None) },
-        item("neko-close-window", "Close Window", Some("File"), Some("cmd+w")),
-        item("neko-home", "Home", Some("View"), Some("cmd+1")),
-        item("neko-needs", "Needs You", Some("View"), Some("cmd+2")),
-        item("neko-rounds", "Rounds", Some("View"), Some("cmd+3")),
-        item("neko-briefing", "Briefing", Some("View"), Some("cmd+4")),
-        item("neko-usage", "Usage", Some("View"), Some("cmd+5")),
-        Item { separator: true, ..item("neko-view-sep", "", Some("View"), None) },
-        item("neko-sidebar", if sidebar { "Hide Sidebar" } else { "Show Sidebar" }, Some("View"), Some("ctrl+cmd+s")),
-        item("neko-pane", if pane { "Hide Pane" } else { "Show Pane" }, Some("View"), Some("alt+cmd+b")),
-        item("neko-changes", "Changes", Some("View"), Some("shift+cmd+g")),
+        item("neko-safe-mode", if safe { "Start With Plugins" } else { "Start Without Plugins" }, None),
+        item("neko-new-task", "New Thread", Some("File")),
+        item("neko-search", "Search…", Some("File")),
+        Item { separator: true, ..item("neko-file-sep", "", Some("File")) },
+        item("neko-close-window", "Close Window", Some("File")),
+        item("neko-home", "Home", Some("View")),
+        item("neko-needs", "Needs You", Some("View")),
+        item("neko-rounds", "Rounds", Some("View")),
+        item("neko-briefing", "Briefing", Some("View")),
+        item("neko-usage", "Usage", Some("View")),
+        Item { separator: true, ..item("neko-view-sep", "", Some("View")) },
+        item("neko-sidebar", if sidebar { "Hide Sidebar" } else { "Show Sidebar" }, Some("View")),
+        item("neko-pane", if pane { "Hide Pane" } else { "Show Pane" }, Some("View")),
+        item("neko-changes", "Changes", Some("View")),
         // The terminal and the dev server (docs/knowledge/terminal.md). ⌥⌘D, the key Pogon uses, is macOS's own Dock hiding, so Start is ⌥⌘R.
-        item("neko-terminal", "Terminal", Some("View"), Some("cmd+j")),
-        item("neko-dev-start", "Start Dev Server", Some("View"), Some("alt+cmd+r")),
-        item("neko-dev-output", "Dev Server Output", Some("View"), Some("alt+shift+cmd+o")),
-        item("neko-dev-browser", "Open Dev Server in Browser", Some("View"), Some("alt+shift+cmd+w")),
-        Item { keys_first: false, ..item("neko-full-screen", if full_screen { "Exit Full Screen" } else { "Enter Full Screen" }, Some("View"), Some("ctrl+cmd+f")) },
+        item("neko-terminal", "Terminal", Some("View")),
+        item("neko-dev-start", "Start Dev Server", Some("View")),
+        item("neko-dev-output", "Dev Server Output", Some("View")),
+        item("neko-dev-browser", "Open Dev Server in Browser", Some("View")),
+        Item { keys_first: false, ..item("neko-full-screen", if full_screen { "Exit Full Screen" } else { "Enter Full Screen" }, Some("View")) },
         // Stop is ⌘., as in Terminal and Xcode: Escape never stops a run from here (docs/knowledge/app-shell.md, "Keyboard").
-        item("neko-stop", "Stop", Some("Thread"), Some("cmd+.")),
-        Item { separator: true, ..item("neko-thread-sep", "", Some("Thread"), None) },
-        item("neko-pin", "Pin", Some("Thread"), Some("shift+cmd+p")),
-        item("neko-settle", "Settle", Some("Thread"), Some("shift+cmd+s")),
-        item("neko-archive", "Archive", Some("Thread"), Some("ctrl+cmd+a")),
-        item("neko-unread", "Mark as Unread", Some("Thread"), Some("shift+cmd+u")),
-        item("neko-snooze", "Snooze…", Some("Thread"), Some("alt+cmd+z")),
-        Item { separator: true, ..item("neko-thread-sep-2", "", Some("Thread"), None) },
-        item("neko-previous", "Previous Thread", Some("Thread"), Some("cmd+[")),
-        item("neko-next", "Next Thread", Some("Thread"), Some("cmd+]")),
-        item("neko-next-unread", "Next Unread Thread", Some("Thread"), Some("alt+shift+cmd+down")),
-        item("neko-previous-unread", "Previous Unread Thread", Some("Thread"), Some("alt+shift+cmd+up")),
+        item("neko-stop", "Stop", Some("Thread")),
+        Item { separator: true, ..item("neko-thread-sep", "", Some("Thread")) },
+        item("neko-pin", "Pin", Some("Thread")),
+        item("neko-settle", "Settle", Some("Thread")),
+        item("neko-archive", "Archive", Some("Thread")),
+        item("neko-unread", "Mark as Unread", Some("Thread")),
+        item("neko-snooze", "Snooze…", Some("Thread")),
+        Item { separator: true, ..item("neko-thread-sep-2", "", Some("Thread")) },
+        item("neko-previous", "Previous Thread", Some("Thread")),
+        item("neko-next", "Next Thread", Some("Thread")),
+        item("neko-next-unread", "Next Unread Thread", Some("Thread")),
+        item("neko-previous-unread", "Previous Unread Thread", Some("Thread")),
         // The next ask waiting for the person (docs/knowledge/needs-you.md, "The card above the composer"): the next page of the card,
         // then the next thread that needs the person.
-        item("neko-next-ask", "Next That Needs You", Some("Thread"), Some("shift+cmd+.")),
-        Item { keys_first: false, ..item("neko-help", "Neko Help", Some("Help"), None) },
-    ]
+        item("neko-next-ask", "Next That Needs You", Some("Thread")),
+        Item { keys_first: false, ..item("neko-help", "Neko Help", Some("Help")) },
+    ];
+    items.into_iter().map(|i| Item { key: keys.chord(i.id), ..i }).collect()
 }
 
-/// A chord as the keys are written for people ("shift+cmd+g" is "⇧ ⌘ G"): control, option, shift, command, then the key.
-pub fn glyphs(chord: &str) -> String {
-    let parts: Vec<&str> = chord.split('+').collect();
-    let mut out: Vec<String> = Vec::new();
-    for (name, mark) in [("ctrl", "⌃"), ("alt", "⌥"), ("shift", "⇧"), ("cmd", "⌘")] {
-        if parts.contains(&name) {
-            out.push(mark.to_owned());
-        }
-    }
-    if let Some(key) = parts.last() {
-        out.push(key.to_uppercase());
-    }
-    out.join(" ")
-}
-
-/// The key a menu item has, as it is written for people, from the same table the menu bar is built from (Search's actions show it).
-pub fn key_of(id: &str) -> Option<String> {
-    model(true, false, false, false).iter().find(|i| i.id == id).and_then(|i| i.key).map(glyphs)
+/// The key a menu item has now, as it is written for people, from the key table the menu bar is built from (Search's actions show it).
+pub fn key_of(keys: &Keymap, id: &str) -> Option<String> {
+    keys.label(id)
 }
 
 pub fn action(id: &str) -> fn(&mut App, &mut Tx) {
@@ -290,7 +251,7 @@ pub fn items(model: &[Item]) -> Vec<MenuItem<App>> {
             if let Some(menu) = i.menu {
                 m = m.menu(menu);
             }
-            if let Some(key) = i.key.and_then(|k| k.parse::<Shortcut>().ok()) {
+            if let Some(key) = i.key.as_deref().and_then(|k| k.parse::<Shortcut>().ok()) {
                 m = m.key_equivalent(key);
             }
             if i.keys_first {
@@ -389,19 +350,78 @@ pub mod native {
 mod tests {
     use super::*;
 
+    fn default_model() -> Vec<Item> {
+        model(&Keymap::default(), true, false, false, false)
+    }
+
     #[test]
     fn the_menus_hold_what_a_mac_user_expects() {
-        let lines: Vec<String> = model(true, false, false, false).iter().filter(|i| !i.separator).map(|i| format!("{} / {} / {}", i.menu.unwrap_or("Neko"), i.title, i.key.unwrap_or("-"))).collect();
+        let lines: Vec<String> = default_model().iter().filter(|i| !i.separator).map(|i| format!("{} / {} / {}", i.menu.unwrap_or("Neko"), i.title, i.key.as_deref().unwrap_or("-"))).collect();
         assert_eq!(
             lines,
             ["Neko / About Neko / -", "Neko / Settings… / cmd+,", "Neko / Start Without Plugins / -", "File / New Thread / cmd+n", "File / Search… / cmd+k", "File / Close Window / cmd+w", "View / Home / cmd+1", "View / Needs You / cmd+2", "View / Rounds / cmd+3", "View / Briefing / cmd+4", "View / Usage / cmd+5", "View / Hide Sidebar / ctrl+cmd+s", "View / Show Pane / alt+cmd+b", "View / Changes / shift+cmd+g", "View / Terminal / cmd+j", "View / Start Dev Server / alt+cmd+r", "View / Dev Server Output / alt+shift+cmd+o", "View / Open Dev Server in Browser / alt+shift+cmd+w", "View / Enter Full Screen / ctrl+cmd+f", "Thread / Stop / cmd+.", "Thread / Pin / shift+cmd+p", "Thread / Settle / shift+cmd+s", "Thread / Archive / ctrl+cmd+a", "Thread / Mark as Unread / shift+cmd+u", "Thread / Snooze… / alt+cmd+z", "Thread / Previous Thread / cmd+[", "Thread / Next Thread / cmd+]", "Thread / Next Unread Thread / alt+shift+cmd+down", "Thread / Previous Unread Thread / alt+shift+cmd+up", "Thread / Next That Needs You / shift+cmd+.", "Help / Neko Help / -"]
         );
-        let folded = model(false, true, true, false);
+        let folded = model(&Keymap::default(), false, true, true, false);
         assert!(folded.iter().any(|i| i.title == "Show Sidebar") && folded.iter().any(|i| i.title == "Hide Pane") && folded.iter().any(|i| i.title == "Exit Full Screen"), "titles follow the window");
     }
 
+    /// Every menu item with a key is a command of the key table, and shows the key the table (with the person's changes) says.
+    #[test]
+    fn a_menu_shows_only_keys_from_the_table_changed_ones_included() {
+        let mut changed = Keymap::default();
+        changed.set("neko-next-unread", Some("ctrl+cmd+j".into()));
+        changed.set("neko-pin", None);
+        for map in [Keymap::default(), changed.clone()] {
+            for i in model(&map, true, false, false, false) {
+                if i.separator {
+                    continue;
+                }
+                assert!(crate::keymap::find(i.id).is_some(), "{} is a command of the table", i.id);
+                assert_eq!(i.key, map.chord(i.id), "{} shows the table's key", i.id);
+            }
+        }
+        let m = model(&changed, true, false, false, false);
+        assert_eq!(m.iter().find(|i| i.id == "neko-next-unread").and_then(|i| i.key.as_deref()), Some("ctrl+cmd+j"));
+        assert_eq!(m.iter().find(|i| i.id == "neko-pin").and_then(|i| i.key.as_deref()), None, "a cleared key leaves the item with none");
+        assert_eq!(key_of(&changed, "neko-next-unread").as_deref(), Some("⌃ ⌘ J"));
+        assert_eq!(key_of(&Keymap::default(), "neko-next-unread").as_deref(), Some("⌥ ⇧ ⌘ ↓"));
+    }
+
+    /// No file writes a key chord by itself: the table is the one place (the native items and tests excepted).
+    #[test]
+    fn no_chord_is_written_outside_the_table() {
+        let mut found = Vec::new();
+        let mut stack = vec![std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src")];
+        while let Some(d) = stack.pop() {
+            for e in std::fs::read_dir(&d).unwrap().flatten() {
+                let p = e.path();
+                if p.is_dir() {
+                    stack.push(p);
+                    continue;
+                }
+                let name = p.file_name().unwrap().to_string_lossy().into_owned();
+                if !name.ends_with(".rs") || name == "keymap.rs" || name == "scenes.rs" {
+                    continue;
+                }
+                let text = std::fs::read_to_string(&p).unwrap();
+                let live = text.split("#[cfg(test)]").next().unwrap_or("");
+                for (n, line) in live.lines().enumerate() {
+                    if line.trim_start().starts_with("//") || line.trim_start().starts_with("(\"") {
+                        continue;
+                    }
+                    for word in ["\"ctrl+", "\"alt+", "\"shift+", "\"cmd+"] {
+                        if line.contains(word) {
+                            found.push(format!("{name}:{}: {}", n + 1, line.trim()));
+                        }
+                    }
+                }
+            }
+        }
+        assert!(found.is_empty(), "a chord is written outside the key table:\n{}", found.join("\n"));
+    }
+
     /// The first chord two of these share, by what each is called.
-    fn duplicate(all: impl IntoIterator<Item = (&'static str, String)>) -> Option<String> {
+    fn duplicate(all: impl IntoIterator<Item = (String, String)>) -> Option<String> {
         let mut seen: Vec<(Shortcut, String)> = Vec::new();
         for (key, name) in all {
             let parsed = key.parse::<Shortcut>().unwrap_or_else(|_| panic!("{key} parses"));
@@ -413,28 +433,27 @@ mod tests {
         None
     }
 
-    /// Every chord in the menu bar and every chord the window reads by itself.
-    fn every_chord(model: Vec<Item>) -> Vec<(&'static str, String)> {
-        let native = NATIVE.iter().filter_map(|(menu, title, key)| key.map(|k| (k, format!("{menu} ▸ {title}"))));
+    /// Every chord of the menu bar, with the system's and AppKit's own.
+    fn menu_and_native(model: Vec<Item>) -> Vec<(String, String)> {
+        let native = NATIVE.iter().filter_map(|(menu, title, key)| key.map(|k| (k.to_owned(), format!("{menu} ▸ {title}"))));
         let ours = model.into_iter().filter_map(|i| i.key.map(|k| (k, format!("{:?} ▸ {}", i.menu, i.title))));
-        let window = WINDOW_KEYS.iter().map(|(k, what)| (*k, (*what).to_owned()));
-        native.chain(ours).chain(window).collect()
+        native.chain(ours).collect()
     }
 
     #[test]
-    fn no_two_items_share_a_key_neither_neko_s_nor_the_system_s() {
-        if let Some(clash) = duplicate(every_chord(model(true, false, false, false))) {
+    fn no_two_menu_items_share_a_key_neither_neko_s_nor_the_system_s() {
+        if let Some(clash) = duplicate(menu_and_native(default_model())) {
             panic!("{clash}");
         }
         // The check itself catches a chord bound twice: ⌘⇧G once more.
-        let mut twice = model(true, false, false, false);
-        twice.push(item("neko-changes-again", "Changes again", Some("View"), Some("shift+cmd+g")));
-        assert!(duplicate(every_chord(twice)).is_some_and(|c| c.contains("shift+cmd+g")), "a chord bound twice fails");
+        let mut twice = default_model();
+        twice.push(Item { key: Some("shift+cmd+g".into()), ..item("neko-changes-again", "Changes again", Some("View")) });
+        assert!(duplicate(menu_and_native(twice)).is_some_and(|c| c.contains("shift+cmd+g")), "a chord bound twice fails");
     }
 
     #[test]
     fn ids_are_unique() {
-        let m = model(true, false, false, false);
+        let m = default_model();
         let mut ids: Vec<&str> = m.iter().map(|i| i.id).collect();
         ids.sort_unstable();
         ids.dedup();

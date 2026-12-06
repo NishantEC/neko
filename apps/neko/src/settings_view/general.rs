@@ -12,9 +12,9 @@ use crate::ui::switch::Switch;
 
 pub fn page(s: &App, t: &Theme, f: &Found) -> El {
     let mut p = col().w_full().gap(t.space.at(8.0));
-    if let Some(sending) = crate::composer::settings_choice(s, t) {
-        p = p.child(f.lit(t, "settings-sending", sending));
-    }
+    // What Return, ⌥Return and ⌘Return do while Claude works is given out with the other keys.
+    let sending = section(t, "settings-sending", "While Claude works", Some("What Return, \u{2325}Return and \u{2318}Return do with words typed while Claude works is chosen with the other keys.")).child(super::page_link(t, "settings-sending-link", super::Page::Shortcuts));
+    p = p.child(f.lit(t, "settings-sending", sending));
     p = p.child(threads(s, t, f));
     if let Some((_, settings)) = &s.runtimes {
         p = p.child(while_working(t, f, settings));

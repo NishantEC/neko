@@ -179,9 +179,9 @@ fn an_answer_is_used_only_for_the_text_it_was_asked_for() {
 
 #[test]
 fn search_names_what_it_finds_in_the_menu_bar_and_its_key_is_free() {
-    let m = neko_app::menu::model(true, false, false, false);
+    let m = neko_app::menu::model(&neko_app::keymap::Keymap::default(), true, false, false, false);
     let search = m.iter().find(|i| i.id == "neko-search").expect("a Search item");
-    assert_eq!((search.title, search.key, search.menu), ("Search…", Some("cmd+k"), Some("File")));
+    assert_eq!((search.title, search.key.as_deref(), search.menu), ("Search…", Some("cmd+k"), Some("File")));
 }
 
 // ---- Categories (the tabs across the top) ----
@@ -390,17 +390,17 @@ fn return_on_a_settings_row_goes_through_the_keys_too() {
 
 #[test]
 fn an_action_shows_the_key_the_menu_bar_has_for_it() {
-    let model = neko_app::menu::model(true, true, false, false);
+    let model = neko_app::menu::model(&neko_app::keymap::Keymap::default(), true, true, false, false);
     for (action, item) in [("new-thread", "neko-new-task"), ("needs-you", "neko-needs"), ("briefing", "neko-briefing"), ("rounds", "neko-rounds"), ("pane", "neko-pane"), ("sidebar", "neko-sidebar"), ("settings", "neko-settings")] {
         let a = neko_app::search::ACTIONS.iter().find(|a| a.id == action).unwrap_or_else(|| panic!("action {action}"));
         assert_eq!(a.menu, Some(item), "{action} is the menu's {item}");
-        let chord = model.iter().find(|i| i.id == item).and_then(|i| i.key).expect("the menu has a key for it");
-        assert_eq!(neko_app::menu::key_of(item).as_deref(), Some(neko_app::menu::glyphs(chord).as_str()));
+        let chord = model.iter().find(|i| i.id == item).and_then(|i| i.key.clone()).expect("the menu has a key for it");
+        assert_eq!(neko_app::menu::key_of(&neko_app::keymap::Keymap::default(), item).as_deref(), Some(neko_app::keymap::glyphs(&chord).as_str()));
     }
-    assert_eq!(neko_app::menu::glyphs("shift+cmd+g"), "⇧ ⌘ G");
-    assert_eq!(neko_app::menu::glyphs("ctrl+cmd+s"), "⌃ ⌘ S");
-    assert_eq!(neko_app::menu::glyphs("alt+cmd+b"), "⌥ ⌘ B");
-    assert_eq!(neko_app::menu::glyphs("cmd+,"), "⌘ ,");
+    assert_eq!(neko_app::keymap::glyphs("shift+cmd+g"), "⇧ ⌘ G");
+    assert_eq!(neko_app::keymap::glyphs("ctrl+cmd+s"), "⌃ ⌘ S");
+    assert_eq!(neko_app::keymap::glyphs("alt+cmd+b"), "⌥ ⌘ B");
+    assert_eq!(neko_app::keymap::glyphs("cmd+,"), "⌘ ,");
     // And the rows draw it.
     let rt = runtime((1200.0, 800.0), false, scene("search-empty"));
     let texts: Vec<String> = rt.elements().into_iter().filter(|e| e.key.as_deref().is_some_and(|k| k.contains("-keys"))).filter_map(|e| e.key).collect();

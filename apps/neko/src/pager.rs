@@ -456,13 +456,7 @@ impl App {
 /// (0 for "1") when the key is one.
 pub fn keys(s: &mut App, ev: &KeyEvent, tx: &mut Tx, digit: Option<usize>) -> bool {
     let m = ev.mods;
-    // ⇧⌘. : the next ask, wherever the person is.
-    if m.cmd && m.shift && !(m.alt || m.ctrl) && (ev.is_command('.') || ev.is_command('>') || tx.physical_key() == Some(rune::PhysicalKeyCode::Period)) {
-        if !tx.key_repeat() && s.wait_next() {
-            tx.instant();
-        }
-        return true;
-    }
+    // ⇧⌘. (the next ask, wherever the person is) is a command of the key table (`keymap.rs`, `neko-next-ask`).
     if m.cmd && !(m.shift || m.alt || m.ctrl) && matches!(ev.key, Key::Enter | Key::Backspace) {
         let Some((w, _, _)) = s.wait_now() else { return false };
         if tx.key_repeat() {

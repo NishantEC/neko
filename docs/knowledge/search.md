@@ -56,8 +56,8 @@ only things with words in the store); the app's own lists answer for the rest.
 - **Choosing a Settings row** opens Settings at the page. An option is marked like a found one (`App::settings_mark`, lit by
   `settings_view::find` while Settings' own field is empty, so the page list is not narrowed), and the page scrolls to it a couple of frames
   after (`settings_reveal`, `<key>-found`). The mark goes when the person changes page or reopens Settings.
-- **Actions show their key** at the right, read from the menu bar's own table (`Action::menu` names the menu item; `menu::key_of` and
-  `menu::glyphs` write the chord), never typed twice. Only actions that are menu items have one.
+- **Actions show their key** at the right, read from the key table (`Action::menu` names the menu item; `menu::key_of(&Keymap, id)` and
+  `keymap::glyphs` write the chord), never typed twice, so a key changed in Settings ▸ Shortcuts shows here at once. Only actions that are menu items have one.
 - **Nothing found:** one line saying what was searched: "Nothing found for “zzzz”." under All, "No cats found for “zzzz”." under a tab; an empty
   tab with nothing typed says "No cats yet.", "No threads yet.", "No projects yet." A filter's problem still comes first.
 

@@ -7,7 +7,8 @@
 
 | File | What it does |
 | --- | --- |
-| `lib.rs` | `run()`: headless runs return first; then the menu prep, the saved frame, the Dock registration, `rune::run_windows`. `poll` drains the link, follows the width, sets the title, keeps the frame, replaces the menu. `on_key`: ⌘N, ⌃⌘S, Escape; `key_preview`/`global_keys` (the root's preview, before a field types): ⌃1 … ⌃9, ⌘., a request's ⌘↩ and ⌘⌫. |
+| `lib.rs` | `run()`: headless runs return first; then the menu prep, the saved frame, the Dock registration, `rune::run_windows`. `poll` drains the link, follows the width, sets the title, keeps the frame, replaces the menu (again when a key changed: `Keymap::rev`). `on_key`: the key table's `Via::Window` commands, then Escape; `key_preview`/`global_keys` (the root's preview, before a field types): the key table's `Via::Typing` commands (⌃1 … ⌃9, ⌘., ⌥⌘Z, ⌥⇧⌘↑↓ by default), a request's ⌘↩ and ⌘⌫. |
+| `keymap.rs` | The key table: every command's id, name, group, when it works and default key; the person's changes (prefs); matching a key event; conflicts and reserved keys; recording a new key; running a command by id. |
 | `keyboard.rs`, `announce.rs`, `controls.rs` | Keyboard safety: what Stop and a waiting request act on, a request's names and words; the announcement queue; a button named by its target (until rune-ui's Button 0.9). |
 | `state.rs` | `App` and what each event changes. No drawing, no I/O. |
 | `view.rs` | The window: the warm ground, the theme and its type scale, the content band, the panels that ask (rename, remove, retire, undo anyway, new cat). |
@@ -56,7 +57,7 @@ Screen ⌃⌘F), Thread (Stop ⌘., Pin ⇧⌘P, Settle ⇧⌘S, Archive ⌃⌘A
 thread in view), Window (Minimize, Zoom, Bring All to Front), Help (Neko Help, registered as the help menu). Where Rune places
 Thread among the top-level menus is seen only in a launched app (`menu.rs` gives it after View). Raw AppKit does three
 things Rune does not: register the Help menu, remove Rune's Window ▸ Close (File has it), keep AppKit's own Enter Full Screen out.
-The model is pure and tested (`menu.rs`): no key is taken twice.
+The model is pure and tested (`menu.rs`): every key in it is the key table's (`keymap.rs`), so no key is taken twice.
 
 ## Keyboard
 
@@ -98,9 +99,9 @@ No key that comes by reflex loses work or answers for the person (`keyboard.rs`,
 - **The answers are named by what they act on**: "Allow cargo test once", "Always allow cargo test", "Deny cargo test"; the card is
   "The agent asks to run cargo test".
 - **Thread menu** (`menu.rs`): Stop ⌘., Pin ⇧⌘P, Settle ⇧⌘S, Archive ⌃⌘A, Mark as Unread ⇧⌘U, Snooze… ⌥⌘Z, Previous Thread ⌘[, Next Thread ⌘], Next Unread Thread ⌥⇧⌘↓, Previous Unread Thread ⌥⇧⌘↑ (`threads.md`, "Snooze"). With a row's menu open its letters act: P S U A Z.
-  `menu.rs`'s test fails on any chord taken twice among the menu bar, the system's items and the chords the window reads by itself
-  (`WINDOW_KEYS`), and proves it does by binding ⇧⌘G a second time.
-- Settings ▸ Shortcuts (`settings_view/shortcuts.rs`) lists all of these; it changes with them.
+  `menu.rs`'s test fails on any chord taken twice among the menu bar and the system's items, and proves it does by binding ⇧⌘G a
+  second time; `keymap.rs`'s fails on two commands that share a default where both can apply.
+- Settings ▸ Shortcuts (`settings_view/shortcuts.rs`) lists all of these and changes them: see "Shortcuts" below.
 
 ## Accessibility
 
@@ -314,7 +315,7 @@ one display and after unplugging a second, the Dock menu, Help's search field, o
   `-stop`, `activity-command-N`); the toolbar has the `send-mode` chip and its menu; under the box `reply-hints`. The keyboard stays in the
   box after a send. A message the person steered into a run is stored with no run, at a time the run was going; the conversation
   draws it after that run's block (one run is one block, with one fold and one key), not inside it.
-- **Settings ▸ General** has "While Claude works": Return steers (default) or queues.
+- **Settings ▸ General** has "While Claude works", a line and a link to Settings ▸ Shortcuts, where Return, ⌥Return and ⌘Return are given their jobs.
 
 ## The right pane (S3, 2026-11-27)
 
@@ -412,7 +413,7 @@ and well-made Mac apps do. The segmented control is gone.
 
   | Page (`slug`) | On it |
   | --- | --- |
-  | General (`general`) | While Claude works (Steer or Queue first); Threads in the sidebar: Group threads (By project, One list), Show settled threads, Show archived threads (the View menu's choices, kept in step); the auto-settle week said as a fact |
+  | General (`general`) | While Claude works (a link to Shortcuts); Threads in the sidebar: Group threads (By project, One list), Show settled threads, Show archived threads (the View menu's choices, kept in step); the auto-settle week said as a fact |
   | Agents & models (`agents`) | The agent CLIs found, with install and sign-in lines; New threads use; Model (Neko chooses none: the CLI's own applies) |
   | Permissions (`permissions`) | The three modes, the line on what the person's Claude Code rules allow (in Follow), the full-access warning; Kittens: never more access than their thread (said, not a switch) |
   | Projects (`projects`) | Each project with its folder and thread count, Rename…, Reveal in Finder or Locate…, Remove…; Add project…; Worktree branches (`neko/…`) |
@@ -421,7 +422,7 @@ and well-made Mac apps do. The segmented control is gone.
   | Rounds & wakes (`rounds`) | Automatic work: Pause automatic work (the Rounds page's brake: rounds, timers and watches); Morning Briefing: what it shows, its switch and time (moved from the old Briefing page); Timers and watches: their limits, said (`waits.md`) |
   | Notifications (`notifications`) | As before: the system's permission in words, three switches, Send a test notification |
   | Plugins (`plugins`) | As before (below) |
-  | Shortcuts (`shortcuts`) | Every key, by where it works, read-only (`settings_view::shortcuts::rows`; Return and ⌥Return follow General's choice) |
+  | Shortcuts (`shortcuts`) | Every command with its key and when it works, a filter, Edit and Reset on each row, Reset all, and the send keys' jobs (see "Shortcuts") |
   | Storage (`storage`) | Undo history with Clear undo history… (moved from Workspaces); Worktrees (what is kept and tidied); Archived threads (how many, where to find them) |
 
 - **The page** (`settings-scroll`, `settings-<slug>-page`) starts with its name (level 2, xl, `settings-page-title`); its sections are
@@ -439,3 +440,41 @@ and well-made Mac apps do. The segmented control is gone.
   page and marks the option (`App::settings_mark`, `search.md`).
 - **Not yet:** the auto-settle week as a choice, the right pane's default and Open at login need settings the daemon does not keep, so
   General says the week as a fact and has neither of the others; remapping a key.
+
+## Shortcuts
+
+One table is the source of every key (`keymap.rs`): each command has an id, a name, a group, a plain "when" ("Anywhere", "A thread is
+open", "Settings is open"), a context that decides what can share a key, and a default chord. The menu bar (`menu::model(&Keymap, …)`),
+⌘K's key hints (`menu::key_of(&Keymap, id)`), the window's own key handling (`keymap::dispatch`) and Settings ▸ Shortcuts all read it,
+so changing a key changes it everywhere at once; the menu bar is rebuilt when `Keymap::rev` moves. A menu item's command id is its menu
+id (`neko-pin`); the window-only ones have words of their own (`step-up`, `thread-3`, `pane-tab-2`, `chip-model`). A test
+(`menu::tests::no_chord_is_written_outside_the_table`) fails when a source file writes a chord of its own.
+
+* **What is kept.** Only the person's changes: a map from a command id to a chord ("" is None), and the roles of the send keys when
+  they differ from today's. They are in the app's prefs (`prefs.json`, key `keymap`, with the window frame and the notification
+  switches), not in the daemon's store: nothing in the protocol or the store changed. A chord that is the default again is no change.
+  What is read back is dropped when it names a command that is gone, a fixed one, or a chord that does not parse.
+* **The page.** A filter, Reset all (asks first), "Send keys while Claude works", then a list per group (Threads, Navigation, Composer,
+  Panes, Window, Fixed keys), each row Command | Key | When with Edit (and Reset on a changed row). Under 1000 points wide the "when"
+  moves under the name. A changed row has a dot and says "Changed" to VoiceOver.
+* **Edit** takes the next chord pressed (`App::record_key`, before anything else sees a key, in the window's preview and in `on_key`).
+  Escape cancels; Backspace clears to None; a chord with no ⌘ or ⌃ is refused (a bare key or ⌥ or ⇧ would be taken from typing; F-keys
+  are fine). A chord the system or the app's own menus keep (⌘Q, ⌘H, ⌘Tab, ⌘Space, ⌘C, ⌘V, the screenshots…) cannot be taken: the row
+  says whose it is and goes on waiting. A chord a **fixed** command has (Escape, ⌘↩ and ⌘⌫ on a request, Send, New line…) is refused the
+  same way. A chord another editable command has where both can apply (`Ctx::overlaps`: Anywhere meets everything, a thread meets its
+  composer, the other contexts meet only themselves) says "Also used by Next thread." under the row with Replace (the other command is
+  left with no key) or Cancel.
+* **Fixed keys** are listed in their own group, with a "Fixed" in place of Edit, so the page tells the whole truth and conflicts see
+  them: Escape's jobs, ⌘↩ and ⌘⌫ on a waiting request, ⌘Z after a toast, Send, New line, ↑ in an empty composer, ⌥⌘↩ on New thread,
+  Needs you's and the Briefing's ⌘↩, a thread menu's letters.
+* **Send keys.** Return, ⌥Return and ⌘Return each have a job while Claude works: steer, queue or interrupt (a segmented control each,
+  with a preview line). Today's order is the default (Return steers, ⌥Return queues, ⌘Return sends now, which steers); ⇧⌘Return always
+  interrupts, and ⇧Return is always a new line. At rest ⌘Return sends and nothing else changes. They replace Settings' old "Return
+  steers or queues" choice (`Settings.queue_first` stays in the protocol, and an install that had chosen "queues" starts with Return
+  and ⌥Return swapped until the person changes them here). `composer::mode_of` reads `App::send_keys()`.
+* **Search.** Settings' search and ⌘K's Settings tab find the page and each command by its name, group, when, key and other words
+  (`settings_view::entries`).
+* **Checking.** `tests/shortcuts.rs` (the page, Edit, Escape and Backspace, conflict with Replace and Cancel, reserved and fixed keys,
+  Reset and Reset all, the changed key working at once in the window, in the menu model and in ⌘K, the send keys), the unit tests in
+  `keymap.rs` and `menu.rs`, and the QA scenario `shortcuts-change` (`scripts/qa/run.sh shortcuts-change --window`). The keyboard
+  checklist (`keyboard-checklist.md`) says what to try in a real window.

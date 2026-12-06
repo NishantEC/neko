@@ -1,117 +1,203 @@
-//! Settings ▸ Shortcuts: every key Neko answers, by where it works. Read-only for now: the keys cannot be changed yet
-//! (docs/knowledge/app-shell.md, "Keyboard", says where each is handled).
+//! Settings ▸ Shortcuts: every command Neko answers to by a key, with its key and when it works (the key table, `keymap.rs`), and a
+//! way to change any key (docs/knowledge/app-shell.md, "Shortcuts"). A row's Edit takes the next chord pressed; Escape cancels and
+//! Backspace clears. A key another command has is said under the row, with Replace or Cancel; the system's keys cannot be taken.
+//! The three keys that send while Claude works (Return, ⌥Return, ⌘Return) have their jobs given out here too.
 
-use rune::{El, col, row, text};
+use neko_protocol::SendMode;
+use rune::{El, col, el, row, text};
 
 use super::Found;
-use crate::state::App;
-use crate::ui::base::Theme;
+use crate::keymap::{self, Command, GROUPS, SEND_SLOTS};
+use crate::state::{App, Confirm};
+use crate::ui::base::{ButtonVariant, Size, Theme};
+use crate::ui::button::Button;
+use crate::ui::input::Input;
 use crate::ui::kbd::Kbd;
+use crate::ui::segmented_control::SegmentedControl;
 
-/// One shortcut: where it works, what it does, its keys (any one of them), and other words that find it.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Shortcut {
-    pub group: &'static str,
-    pub what: String,
-    pub keys: Vec<&'static str>,
-    pub keywords: &'static str,
-}
+/// The three jobs, in the order the control lists them.
+const ROLES: [SendMode; 3] = [SendMode::Steer, SendMode::Queue, SendMode::Interrupt];
+const ROLE_NAMES: [&str; 3] = ["Steer", "Queue", "Interrupt"];
+/// The three keys as caps.
+const SEND_CAPS: [&str; 3] = ["↩", "⌥ ↩", "⌘ ↩"];
 
-fn sc(group: &'static str, what: &str, keys: &[&'static str], keywords: &'static str) -> Shortcut {
-    Shortcut { group, what: what.to_owned(), keys: keys.to_vec(), keywords }
-}
+/// The width of the key and when columns, and of the actions' (points).
+const KEY_W: f32 = 112.0;
+const WHEN_W: f32 = 132.0;
+const ACT_W: f32 = 116.0;
 
-/// Every shortcut, in the order the page lists them. What Return and ⌥Return do while the agent works follows the choice in
-/// General.
-pub fn rows(s: &App) -> Vec<Shortcut> {
-    let (first, second) = if s.queue_first() { ("Queue the words for after this run", "Steer: Claude reads them at its next step") } else { ("Steer: Claude reads them at its next step", "Queue the words for after this run") };
-    vec![
-        sc("Go to", "New thread", &["⌘ N", "⌘ 1"], "compose start"),
-        sc("Go to", "Search", &["⌘ K"], "find palette"),
-        sc("Go to", "Needs you", &["⌘ 2"], "waiting inbox"),
-        sc("Go to", "Rounds", &["⌘ 3"], "schedule"),
-        sc("Go to", "Briefing", &["⌘ 4"], "away summary"),
-        sc("Go to", "Settings", &["⌘ ,"], "preferences"),
-        sc("Window", "Hide or show the sidebar", &["⌃ ⌘ S"], "toggle"),
-        sc("Window", "Hide or show the right pane", &["⌥ ⌘ B"], "toggle details"),
-        sc("Window", "The right pane's tabs, in order", &["⌥ ⌘ 1–9"], "overview changes kittens"),
-        sc("Window", "Changes", &["⇧ ⌘ G", "⌘ D"], "diff review"),
-        sc("Window", "Enter or exit full screen", &["⌃ ⌘ F"], ""),
-        sc("Window", "Close the window (Neko keeps running)", &["⌘ W"], "quit"),
-        sc("Threads", "Open thread 1 to 9 of the sidebar (even while typing)", &["⌃ 1–9"], "jump control"),
-        sc("Threads", "The thread before or after", &["⌘ [", "⌘ ]"], "previous next up down option arrow"),
-        sc("Threads", "Pin or unpin the thread in view", &["⇧ ⌘ P"], "pinned"),
-        sc("Threads", "Settle the thread in view", &["⇧ ⌘ S"], "settled put away"),
-        sc("Threads", "Archive the thread in view", &["⌃ ⌘ A"], "archived restore"),
-        sc("Threads", "Mark the thread in view unread", &["⇧ ⌘ U"], "unread read"),
-        sc("Threads", "Snooze the thread in view (or end its snooze)", &["⌥ ⌘ Z"], "snoozed later tomorrow next week remind"),
-        sc("Threads", "Jump to the next or previous unread thread, wrapping", &["⌥ ⇧ ⌘ ↓", "⌥ ⇧ ⌘ ↑"], "unread next previous inbox"),
-        sc("Threads", "With a thread's menu open: P pin, S settle, U unread, A archive, Z snooze", &["P", "S", "U", "A", "Z"], "menu letters row"),
-        sc("Threads", "Take back what the newest toast offers", &["⌘ Z"], "undo"),
-        sc("Threads", "Stop the thread in view (asks first when kittens would stop too)", &["⌘ ."], "stop cancel period interrupt"),
-        sc("Threads", "Allow the waiting request once, from anywhere in its thread", &["⌘ ↩"], "permission approve allow return"),
-        sc("Threads", "Deny the waiting request, from anywhere in its thread", &["⌘ Delete"], "permission deny no backspace"),
-        sc("Threads", "Close, go back or give focus back (on a request's own card: deny it)", &["Esc"], "escape back deny"),
-        sc("Composer", "Send", &["↩"], "return enter"),
-        sc("Composer", "New line", &["⇧ ↩"], "shift return"),
-        sc("Composer", &format!("While Claude works: {}", lower_first(first)), &["↩"], "steer queue return"),
-        sc("Composer", &format!("While Claude works: {}", lower_first(second)), &["⌥ ↩"], "steer queue option return"),
-        sc("Composer", "Send now (while Claude works: steer)", &["⌘ ↩"], "send now command return"),
-        sc("Composer", "While Claude works: interrupt and send", &["⇧ ⌘ ↩"], "interrupt shift command return"),
-        sc("Composer", "Stop the run, from an empty composer", &["Esc"], "escape stop"),
-        sc("Composer", "The last message, or the newest queued one, in an empty composer", &["↑"], "recall edit"),
-        sc("Composer", "Start a new thread without opening it (New thread)", &["⌥ ⌘ ↩"], "background option command return"),
-        sc("Pages", "Open a Needs you item (never answers it)", &["↩"], "needs you return"),
-        sc("Pages", "Allow the Needs you request that has the keyboard, once", &["⌘ ↩"], "needs you approve allow"),
-        sc("Pages", "Mark the Briefing read", &["⌘ ↩"], "briefing"),
-        sc("Pages", "Search settings (in Settings)", &["⌘ F"], "find"),
-    ]
-}
-
-fn lower_first(s: &str) -> String {
-    let mut c = s.chars();
-    c.next().map(|f| f.to_lowercase().collect::<String>() + c.as_str()).unwrap_or_default()
-}
-
-/// A shortcut's row: what it does at the left, its keys at the right ("or" between two).
-fn line(t: &Theme, i: usize, r: &Shortcut) -> El {
-    let key = format!("shortcut-{i}");
-    let mut keys = row().gap(t.space.at(1.5)).center_y();
-    for (n, k) in r.keys.iter().enumerate() {
-        if n > 0 {
-            keys = keys.child(text("or").font(t.ty.sm).color(t.ink_faint()).a11y_hidden());
-        }
-        keys = keys.child(Kbd::new(format!("{key}-keys-{n}"), *k).build(t));
+/// Whether a row shows for what the page's filter says: every word in its name, group, key, when or other words.
+fn shown(s: &App, cmd: &Command, words: &[String]) -> bool {
+    if words.is_empty() {
+        return true;
     }
-    let spoken: Vec<String> = r.keys.iter().map(|k| crate::ui::kbd::spoken(k)).collect();
-    row()
-        .key(key)
-        .role("listitem")
-        .label(format!("{}: {}", r.what, spoken.join(" or ")))
+    let keys = cmd.shown.map(str::to_owned).or_else(|| if cmd.fixed() { cmd.default.map(keymap::glyphs) } else { s.keymap.label(cmd.id) }).unwrap_or_default();
+    let hay = format!("{} {} {} {} {}", cmd.name, cmd.group, cmd.when, cmd.keywords, keys).to_lowercase();
+    words.iter().all(|w| hay.contains(w.as_str()))
+}
+
+/// A key's caps, or "None".
+fn caps(t: &Theme, key: String, chord: Option<String>) -> El {
+    match chord {
+        Some(c) => Kbd::new(key, keymap::glyphs(&c)).build(t),
+        None => text("None").key(key).font(t.ty.sm).color(t.ink_faint()).a11y_hidden(),
+    }
+}
+
+/// One command's row.
+fn line(s: &App, t: &Theme, cmd: &Command, narrow: bool) -> El {
+    let key = format!("shortcut-{}", cmd.id);
+    let changed = s.keymap.changed(cmd.id);
+    let recording = s.keys_ui.recording.as_deref() == Some(cmd.id);
+    let clash = s.keys_ui.clash.as_ref().filter(|c| c.id == cmd.id);
+    let chord = if cmd.fixed() { cmd.default.map(str::to_owned) } else { s.keymap.chord(cmd.id) };
+
+    // The key cell: the keys, "None", the prompt while it waits, or the chord that clashes.
+    let cell: El = if recording {
+        text("Press the new key").key(format!("{key}-prompt")).font(t.ty.sm).color(t.c.accent.fg).wrap().min_w(0.0)
+    } else if let Some(c) = clash {
+        caps(t, format!("{key}-keys"), Some(c.chord.clone()))
+    } else if let Some(shown) = cmd.shown {
+        text(shown).key(format!("{key}-keys")).font(t.ty.sm).color(t.ink_muted()).a11y_hidden()
+    } else {
+        caps(t, format!("{key}-keys"), chord.clone())
+    };
+
+    // The actions.
+    let mut acts = row().gap(t.space.at(1.0)).center_y().justify_end();
+    if cmd.fixed() {
+        acts = acts.child(text("Fixed").key(format!("{key}-fixed")).font(t.ty.sm).color(t.ink_faint()).a11y_hidden());
+    } else if let Some(c) = clash {
+        let _ = c;
+        acts = acts
+            .child(Button::<App>::new(format!("{key}-replace"), "Replace").variant(ButtonVariant::Secondary).size(Size::Sm).on_press(|s: &mut App| s.replace_clash()).build(t))
+            .child(Button::<App>::new(format!("{key}-cancel"), "Cancel").variant(ButtonVariant::Ghost).size(Size::Sm).on_press(|s: &mut App| s.stop_recording()).build(t));
+    } else if recording {
+        acts = acts.child(Button::<App>::new(format!("{key}-cancel"), "Cancel").variant(ButtonVariant::Ghost).size(Size::Sm).on_press(|s: &mut App| s.stop_recording()).build(t));
+    } else {
+        let id = cmd.id;
+        acts = acts.child(Button::<App>::new(format!("{key}-edit"), "Edit").name(format!("Edit the key for {}", cmd.name)).variant(ButtonVariant::Ghost).size(Size::Sm).on_press(move |s: &mut App| s.start_recording(id)).build(t));
+        if changed {
+            acts = acts.child(Button::<App>::new(format!("{key}-reset"), "Reset").name(format!("Put the key for {} back", cmd.name)).variant(ButtonVariant::Ghost).size(Size::Sm).on_press(move |s: &mut App| s.reset_key(id)).build(t));
+        }
+    }
+
+    // A dot before a changed row's name, so a change is seen at a glance.
+    let mark = if changed { el().key(format!("{key}-changed")).w(6.0).h(6.0).radius(3.0).fill(t.c.accent.fg).a11y_hidden() } else { el().w(6.0).h(6.0).a11y_hidden() };
+    let name = text(cmd.name).font(t.ty.base).color(t.ink()).wrap().grow(1.0).shrink().min_w(0.0).a11y_hidden();
+    let when = text(cmd.when).key(format!("{key}-when")).font(t.ty.sm).color(t.ink_faint()).wrap().min_w(0.0).a11y_hidden();
+
+    let spoken = match (&chord, cmd.shown) {
+        (_, Some(shown)) => shown.to_owned(),
+        (Some(c), None) => keymap::spoken(c),
+        (None, None) => "no key".to_owned(),
+    };
+    let said = format!("{}: {}. {}{}", cmd.name, spoken, cmd.when, if changed { ". Changed" } else { "" });
+    let mut top = row().w_full().gap(t.space.at(3.0)).center_y().child(mark).child(name);
+    top = top.child(col().w(KEY_W).child(cell));
+    if !narrow {
+        top = top.child(col().w(WHEN_W).child(when.clone()));
+    }
+    top = top.child(col().w(ACT_W).child(acts));
+
+    let mut r = col().key(key.clone()).role("listitem").label(said).w_full().min_h(t.metrics.row).py(t.space.at(1.0)).child(top);
+    if narrow {
+        r = r.child(row().w_full().pl(t.space.at(3.0) + 6.0).child(when));
+    }
+    // Why a key was not taken, or what it clashes with, under the row.
+    if let Some(c) = clash {
+        let names: Vec<&str> = c.with.iter().map(|(_, n)| n.as_str()).collect();
+        r = r.child(row().w_full().pl(t.space.at(3.0) + 6.0).child(text(format!("Also used by {}.", names.join(" and "))).key(format!("{key}-clash")).role("status").font(t.ty.sm).color(t.c.danger.fg).wrap().min_w(0.0)));
+    }
+    if let Some((id, words)) = &s.keys_ui.note
+        && id == cmd.id
+    {
+        r = r.child(row().w_full().pl(t.space.at(3.0) + 6.0).child(text(words.clone()).key(format!("{key}-note")).role("status").font(t.ty.sm).color(t.c.danger.fg).wrap().min_w(0.0)));
+    }
+    r
+}
+
+/// "While Claude works": which of Return, ⌥Return and ⌘Return steers, queues or interrupts.
+fn send_keys(s: &App, t: &Theme, f: &Found) -> El {
+    let roles = s.send_keys();
+    let mut list = col().key("send-keys").role("list").label("Send keys while Claude works").w_full().gap(t.space.at(1.0));
+    for (slot, name) in SEND_SLOTS.iter().enumerate() {
+        let at = ROLES.iter().position(|r| *r == roles[slot]).unwrap_or(0);
+        let control = SegmentedControl::<App>::new(format!("send-role-{slot}"), format!("What {name} does while Claude works"), &ROLE_NAMES, at)
+            .size(Size::Sm)
+            .on_change(move |s: &mut App, i| s.set_send_role(slot, ROLES[i.min(2)]))
+            .build(t);
+        list = list.child(
+            row()
+                .key(format!("send-key-{slot}"))
+                .role("listitem")
+                .w_full()
+                .min_h(t.metrics.row)
+                .gap(t.space.at(4.0))
+                .center_y()
+                .child(row().grow(1.0).child(Kbd::new(format!("send-key-{slot}-cap"), SEND_CAPS[slot]).build(t)).a11y_hidden())
+                .child(control),
+        );
+    }
+    let mut head = row().w_full().center_y().gap(t.space.at(3.0)).child(super::h3(t, "Send keys while Claude works").grow(1.0));
+    if s.keymap.send_changed() {
+        head = head.child(Button::<App>::new("send-keys-reset", "Reset").name("Put the send keys back").variant(ButtonVariant::Ghost).size(Size::Sm).on_press(|s: &mut App| s.reset_send_roles()).build(t));
+    }
+    let body = col()
         .w_full()
-        .min_h(t.metrics.row)
-        .gap(t.space.at(4.0))
-        .center_y()
-        .child(text(r.what.clone()).font(t.ty.base).color(t.ink()).wrap().grow(1.0).shrink().min_w(0.0).a11y_hidden())
-        .child(keys.a11y_hidden())
+        .gap(t.space.at(1.0))
+        .child(head)
+        .child(text("Words typed while Claude works reach it by the key you press. Nothing running: ⌘Return sends, and ⇧Return is a new line.").font(t.ty.base).color(t.ink_muted()).wrap().min_w(0.0))
+        .child(list)
+        .child(text(crate::composer::keys_line_of(roles)).key("send-keys-preview").font(t.ty.sm).color(t.ink_faint()).wrap().min_w(0.0))
+        .child(text("Interrupt is always on ⇧⌘Return too.").font(t.ty.sm).color(t.ink_faint()));
+    f.lit(t, "settings-send-keys", body)
 }
 
 pub fn page(s: &App, t: &Theme, f: &Found) -> El {
-    let all = rows(s);
-    let mut page = super::lead(t, "settings-shortcuts", "Every key Neko answers, by where it works. They cannot be changed yet.");
-    let mut groups: Vec<&'static str> = Vec::new();
-    for r in &all {
-        if !groups.contains(&r.group) {
-            groups.push(r.group);
-        }
+    let mut page = super::lead(t, "settings-shortcuts", "Every key Neko answers, and when it works. Edit a row, then press the new key: Escape cancels, Delete clears it.");
+    let words: Vec<String> = s.keys_ui.filter.text.split_whitespace().map(str::to_lowercase).collect();
+    let narrow = s.width.is_some_and(|w| w < 1000.0);
+
+    let filter = Input::search("shortcuts-filter", &s.keys_ui.filter, |s: &mut App| &mut s.keys_ui.filter).name("Filter shortcuts").placeholder("Filter shortcuts").size(Size::Sm).build(t);
+    let reset_all = Button::<App>::new("shortcuts-reset-all", "Reset all").variant(ButtonVariant::Secondary).size(Size::Sm).disabled(!s.keymap.any_changed()).on_press(|s: &mut App| s.confirm = Some(Confirm::ResetKeys)).build(t);
+    let mut body = col().w_full().gap(t.space.at(6.0)).pt(t.space.at(3.0)).child(row().w_full().gap(t.space.at(3.0)).center_y().child(col().grow(1.0).min_w(0.0).child(filter)).child(reset_all));
+
+    const SEND_WORDS: &str = "while claude works steer queue interrupt return option command send keys";
+    if words.iter().all(|w| SEND_WORDS.contains(w.as_str())) {
+        body = body.child(send_keys(s, t, f));
     }
-    let mut body = col().w_full().gap(t.space.at(6.0)).pt(t.space.at(3.0));
-    for g in groups {
-        let mut list = col().key(format!("shortcuts-{}", g.to_lowercase())).role("list").label(g).w_full();
-        for (i, r) in all.iter().enumerate().filter(|(_, r)| r.group == g) {
-            list = list.child(f.lit(t, &format!("shortcut-{i}"), line(t, i, r)));
+
+    let all = keymap::commands();
+    let mut any = false;
+    for g in GROUPS {
+        let rows: Vec<&Command> = all.iter().filter(|c| c.group == g && shown(s, c, &words)).collect();
+        if rows.is_empty() {
+            continue;
+        }
+        any = true;
+        let slug = g.to_lowercase().replace(' ', "-");
+        let mut list = col().key(format!("shortcuts-{slug}")).role("list").label(g).w_full();
+        if !narrow {
+            list = list.child(
+                row()
+                    .w_full()
+                    .gap(t.space.at(3.0))
+                    .pb(t.space.at(1.0))
+                    .child(el().w(6.0))
+                    .child(text("Command").font(t.ty.sm).color(t.ink_faint()).grow(1.0).a11y_hidden())
+                    .child(text("Key").font(t.ty.sm).color(t.ink_faint()).w(KEY_W).a11y_hidden())
+                    .child(text("When").font(t.ty.sm).color(t.ink_faint()).w(WHEN_W).a11y_hidden())
+                    .child(el().w(ACT_W)),
+            );
+        }
+        for cmd in rows {
+            list = list.child(f.lit(t, &format!("shortcut-{}", cmd.id), line(s, t, cmd, narrow)));
         }
         body = body.child(col().w_full().gap(t.space.at(1.0)).child(super::h3(t, g)).child(list));
+    }
+    if !any && !words.is_empty() {
+        body = body.child(text(format!("No shortcut matches \u{201c}{}\u{201d}", s.keys_ui.filter.text.trim())).key("shortcuts-none").role("status").font(t.ty.sm).color(t.ink_faint()));
     }
     page = page.child(body);
     page

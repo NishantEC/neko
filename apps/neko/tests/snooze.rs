@@ -282,8 +282,8 @@ fn the_overview_has_settle_and_snooze_buttons_for_a_done_thread() {
 
 #[test]
 fn the_menu_and_the_shortcuts_page_list_the_new_keys() {
-    let model = neko_app::menu::model(true, false, false, false);
-    let line = |title: &str| model.iter().find(|i| i.title == title).map(|i| i.key.unwrap_or("-")).unwrap_or_else(|| panic!("no menu item {title}"));
+    let model = neko_app::menu::model(&neko_app::keymap::Keymap::default(), true, false, false, false);
+    let line = |title: &str| model.iter().find(|i| i.title == title).map(|i| i.key.clone().unwrap_or_else(|| "-".to_owned())).unwrap_or_else(|| panic!("no menu item {title}"));
     assert_eq!(line("Snooze…"), "alt+cmd+z");
     assert_eq!(line("Next Unread Thread"), "alt+shift+cmd+down");
     assert_eq!(line("Previous Unread Thread"), "alt+shift+cmd+up");

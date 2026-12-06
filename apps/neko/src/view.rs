@@ -651,6 +651,16 @@ fn dialogs(s: &App, t: &Theme, layer: &mut Vec<El>) {
                 .return_focus(format!("plugin-{id}-remove"))
                 .build(t, layer);
         }
+        Some(Confirm::ResetKeys) => {
+            AlertDialog::new("reset-keys", "Put every key back?")
+                .description("Every shortcut goes back to the key Neko came with, and Return, \u{2325}Return and \u{2318}Return get their first jobs again. Nothing else changes.")
+                .destructive()
+                .cancel("Cancel", |s: &mut App| s.confirm = None)
+                .action("Reset all", |s: &mut App| s.confirmed())
+                .open(true)
+                .return_focus("shortcuts-reset-all")
+                .build(t, layer);
+        }
         Some(Confirm::StopWithKittens { task, kittens }) => {
             let who = if s.tasks.iter().any(|x| &x.id == task && x.subagent.is_some()) { "this kitten" } else { "the agent" };
             let them = if *kittens == 1 { "1 kitten".to_owned() } else { format!("{kittens} kittens") };
