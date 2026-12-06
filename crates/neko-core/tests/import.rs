@@ -173,7 +173,7 @@ fn a_session_becomes_a_thread_with_runs_steps_usage_and_the_mark() {
             _ => "other",
         })
         .collect();
-    assert_eq!(kinds, ["notice", "person", "agent", "tool", "agent", "person", "agent", "tool", "agent"]);
+    assert_eq!(kinds, ["notice", "agent", "tool", "agent", "person", "agent", "tool", "agent"]);
     let PartBody::Notice { text, .. } = &parts[0].body else { panic!() };
     assert_eq!(text, "Imported from Claude Code · 2 Dec 2026", "the date is the day it was brought in, in the person's zone");
     assert!(parts.windows(2).all(|w| w[0].seq < w[1].seq));

@@ -143,6 +143,9 @@ fn threads_section(s: &App, t: &Theme, w: &Workspace) -> El {
     }
     if all.is_empty() {
         rows.push(empty_line(t, "project-threads-empty", "No threads in this project yet."));
+        if w.is_active() && !w.missing && s.import_offer_in(&w.id) {
+            rows.push(crate::import_view::offer(s, t, true, Some(&w.id)));
+        }
     }
     if w.is_active() {
         let id = w.id.clone();

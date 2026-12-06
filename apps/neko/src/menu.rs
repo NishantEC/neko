@@ -73,6 +73,8 @@ pub fn model(keys: &Keymap, sidebar: bool, pane: bool, full_screen: bool, safe: 
         item("neko-safe-mode", if safe { "Start With Plugins" } else { "Start Without Plugins" }, None),
         item("neko-new-task", "New Thread", Some("File")),
         item("neko-search", "Search…", Some("File")),
+        // Nothing is read until this is chosen (docs/knowledge/import.md). No key by default: it is used once; Settings ▸ Shortcuts can give it one.
+        item("neko-import", "Import from Claude Code…", Some("File")),
         Item { separator: true, ..item("neko-file-sep", "", Some("File")) },
         item("neko-close-window", "Close Window", Some("File")),
         item("neko-home", "Home", Some("View")),
@@ -147,6 +149,10 @@ pub fn action(id: &str) -> fn(&mut App, &mut Tx) {
         },
         "neko-search" => |s, tx| {
             s.toggle_palette();
+            tx.instant();
+        },
+        "neko-import" => |s, tx| {
+            s.open_import();
             tx.instant();
         },
         "neko-close-window" => |_, tx| tx.close_window(),
@@ -359,7 +365,7 @@ mod tests {
         let lines: Vec<String> = default_model().iter().filter(|i| !i.separator).map(|i| format!("{} / {} / {}", i.menu.unwrap_or("Neko"), i.title, i.key.as_deref().unwrap_or("-"))).collect();
         assert_eq!(
             lines,
-            ["Neko / About Neko / -", "Neko / Settings… / cmd+,", "Neko / Start Without Plugins / -", "File / New Thread / cmd+n", "File / Search… / cmd+k", "File / Close Window / cmd+w", "View / Home / cmd+1", "View / Needs You / cmd+2", "View / Rounds / cmd+3", "View / Briefing / cmd+4", "View / Usage / cmd+5", "View / Hide Sidebar / ctrl+cmd+s", "View / Show Pane / alt+cmd+b", "View / Changes / shift+cmd+g", "View / Terminal / cmd+j", "View / Start Dev Server / alt+cmd+r", "View / Dev Server Output / alt+shift+cmd+o", "View / Open Dev Server in Browser / alt+shift+cmd+w", "View / Enter Full Screen / ctrl+cmd+f", "Thread / Stop / cmd+.", "Thread / Pin / shift+cmd+p", "Thread / Settle / shift+cmd+s", "Thread / Archive / ctrl+cmd+a", "Thread / Mark as Unread / shift+cmd+u", "Thread / Snooze… / alt+cmd+z", "Thread / Previous Thread / cmd+[", "Thread / Next Thread / cmd+]", "Thread / Next Unread Thread / alt+shift+cmd+down", "Thread / Previous Unread Thread / alt+shift+cmd+up", "Thread / Next That Needs You / shift+cmd+.", "Help / Neko Help / -"]
+            ["Neko / About Neko / -", "Neko / Settings… / cmd+,", "Neko / Start Without Plugins / -", "File / New Thread / cmd+n", "File / Search… / cmd+k", "File / Import from Claude Code… / -", "File / Close Window / cmd+w", "View / Home / cmd+1", "View / Needs You / cmd+2", "View / Rounds / cmd+3", "View / Briefing / cmd+4", "View / Usage / cmd+5", "View / Hide Sidebar / ctrl+cmd+s", "View / Show Pane / alt+cmd+b", "View / Changes / shift+cmd+g", "View / Terminal / cmd+j", "View / Start Dev Server / alt+cmd+r", "View / Dev Server Output / alt+shift+cmd+o", "View / Open Dev Server in Browser / alt+shift+cmd+w", "View / Enter Full Screen / ctrl+cmd+f", "Thread / Stop / cmd+.", "Thread / Pin / shift+cmd+p", "Thread / Settle / shift+cmd+s", "Thread / Archive / ctrl+cmd+a", "Thread / Mark as Unread / shift+cmd+u", "Thread / Snooze… / alt+cmd+z", "Thread / Previous Thread / cmd+[", "Thread / Next Thread / cmd+]", "Thread / Next Unread Thread / alt+shift+cmd+down", "Thread / Previous Unread Thread / alt+shift+cmd+up", "Thread / Next That Needs You / shift+cmd+.", "Help / Neko Help / -"]
         );
         let folded = model(&Keymap::default(), false, true, true, false);
         assert!(folded.iter().any(|i| i.title == "Show Sidebar") && folded.iter().any(|i| i.title == "Hide Pane") && folded.iter().any(|i| i.title == "Exit Full Screen"), "titles follow the window");

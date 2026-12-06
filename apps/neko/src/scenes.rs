@@ -392,6 +392,15 @@ pub const SCENES: &[Scene] = &[
     ("terminal-dev-stopped", |s| { terminal::dev_stopped(s); finish(s) }),
     ("terminal-dev-replace", |s| { terminal::dev_replace(s); finish(s) }),
     ("terminal-overview", |s| { terminal::overview(s); finish(s) }),
+    ("import-sheet", |s| { import::sheet(s); finish(s) }),
+    ("import-sheet-projects", |s| { import::sheet_projects(s); finish(s) }),
+    ("import-sheet-other-folder", |s| { import::sheet_other_folder(s); finish(s) }),
+    ("import-sheet-empty", |s| { import::sheet_empty(s); finish(s) }),
+    ("import-sheet-loading", |s| { import::sheet_loading(s); finish(s) }),
+    ("import-sheet-no-project", |s| { import::sheet_no_project(s); finish(s) }),
+    ("import-offer-new-thread", |s| { import::offer_new_thread(s); finish(s) }),
+    ("import-offer-project", |s| { import::offer_project(s); finish(s) }),
+    ("import-thread", |s| { import::thread(s); finish(s) }),
 ];
 
 pub mod attach;
@@ -403,6 +412,7 @@ mod cattains;
 mod composer;
 mod crew;
 mod email;
+mod import;
 mod make_cattain;
 mod outbox;
 mod plugins;

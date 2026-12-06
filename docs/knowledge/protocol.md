@@ -75,6 +75,8 @@
 | `go_back_plugin {plugin}` | `plugin {plugin}` with the earlier approved files back in its folder and the two kept copies swapped (version 39); `refused` for a plugin that is not approved, not from a folder, or has no earlier copy. Answered on its own thread |
 | `set_safe_mode {on}`, `get_safe_mode` | `safe_mode {on}` (version 39): with `on`, every plugin is off for the session of this connection (the Browser and Telegram too); it ends with `on: false` or when the connection closes. Nothing stored changes; also pushed as `safe_mode` |
 | `search {query, limit?}` | `found {query, hits, problem?, took_ms}`: threads and kittens found by title and by what was said, filters read from the query (`search.md`). Each hit is `{task, kitten?, by (title, message, recent), snippet?, part?, seq?}`. Answered on a thread of its own from a read-only connection; `limit` defaults to 12 and is never more than 50; a filter that cannot be read gives `problem` and no hits |
+| `list_claude_sessions {workspace, folder?}` | `claude_sessions {sessions}` (version 50): the sessions Claude Code kept for the project's folder (and Neko's own copies of it), or for the one folder the person picked; `refused` for No project or a removed one, `invalid_words` for a path that is not a folder. Reads only when asked (`import.md`) |
+| `import_claude_sessions {workspace, sessions: [{folder, session}]}` | `claude_imported {result}` (version 50): a line for each pick (its thread, `already`, turns, unreadable lines, or why not); a `task_created` event for each thread made |
 | `day_usage {from_ms}` | `day_usage {usage}`: what runs started since then reported |
 
 Before `hello`, any request gets `error hello_first`. Something unparseable gets `error bad_request`; an unknown type is refused,

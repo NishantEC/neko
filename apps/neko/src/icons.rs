@@ -127,3 +127,10 @@ pub static KEY_DELETE: Icon = Icon {
     view: 16.0,
     body: r#"<path d="M5.6 3.75h6.4a1.75 1.75 0 0 1 1.75 1.75v5a1.75 1.75 0 0 1-1.75 1.75H5.6L2.25 8z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/><path d="m7.6 6.4 3.2 3.2m0-3.2-3.2 3.2" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/>"#,
 };
+
+/// An arrow into a tray: bring something in (Import from Claude Code).
+pub static IMPORT: Icon = Icon {
+    name: "neko-import",
+    view: 16.0,
+    body: r#"<path d="M8 2.5v7.25" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><path d="m5 7 3 3 3-3" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M2.75 10.25v1.5a1.5 1.5 0 0 0 1.5 1.5h7.5a1.5 1.5 0 0 0 1.5-1.5v-1.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>"#,
+};

@@ -26,6 +26,9 @@ pub struct Scenario {
     pub files: BTreeMap<String, Folder>,
     /// The fake CLI's view of the person's Claude Code settings (`$home/.claude/settings.json`); fake runs only.
     pub claude_settings: Option<Value>,
+    /// Claude Code sessions written into the run's own `$home/.claude/projects/` before the app starts (placeholder words only), each
+    /// for a folder made under `$files`: (folder name, session id, the file's lines). Import from Claude Code reads these.
+    pub claude_sessions: Vec<(String, String, Vec<String>)>,
     /// More environment for the daemon.
     pub daemon_env: BTreeMap<String, String>,
     pub steps: Vec<Step>,
@@ -121,6 +124,17 @@ pub fn load(path: &Path, places: &Places) -> Result<Scenario, String> {
         }
     }
     let daemon_env = v["setup"]["daemon_env"].as_object().map(|o| o.iter().map(|(k, x)| (k.clone(), x.as_str().unwrap_or("").to_owned())).collect()).unwrap_or_default();
+    let claude_sessions = v["setup"]["claude_sessions"]
+        .as_array()
+        .map(|a| {
+            a.iter()
+                .map(|x| {
+                    let lines = x["lines"].as_array().map(|l| l.iter().map(|y| y.as_str().map_or_else(|| y.to_string(), str::to_owned)).collect()).unwrap_or_default();
+                    (x["folder"].as_str().unwrap_or("").to_owned(), x["id"].as_str().unwrap_or("").to_owned(), lines)
+                })
+                .collect()
+        })
+        .unwrap_or_default();
     let steps = v["steps"].as_array().ok_or("a scenario needs \"steps\"")?.iter().enumerate().map(|(i, s)| Step { n: i + 1, v: s.clone() }).collect();
     let cli = strs("cli");
     Ok(Scenario {
@@ -134,6 +148,7 @@ pub fn load(path: &Path, places: &Places) -> Result<Scenario, String> {
         inactive: v["inactive"].as_bool().unwrap_or(false),
         size,
         files,
+        claude_sessions,
         claude_settings: v["setup"]["claude_settings"].as_object().map(|o| Value::Object(o.clone())),
         daemon_env,
         steps,
@@ -157,6 +172,16 @@ pub fn make_files(s: &Scenario, places: &Places) -> Result<(), String> {
                 git(&dir, &places.home, &args)?;
             }
         }
+    }
+    // Claude Code's own session files, in the run's HOME, where the app would look for them: the folder's real path, every character
+    // that is not a letter or a digit a dash.
+    for (folder, id, lines) in &s.claude_sessions {
+        let dir = places.files.join(folder);
+        let real = dir.canonicalize().unwrap_or(dir);
+        let name: String = real.to_string_lossy().chars().map(|c| if c.is_ascii_alphanumeric() { c } else { '-' }).collect();
+        let at = places.home.join(".claude").join("projects").join(name);
+        std::fs::create_dir_all(&at).map_err(|e| format!("{}: {e}", at.display()))?;
+        std::fs::write(at.join(format!("{id}.jsonl")), lines.join("\n") + "\n").map_err(|e| e.to_string())?;
     }
     Ok(())
 }

@@ -210,6 +210,12 @@ pub fn new_thread(s: &App, t: &Theme, layer: &mut Vec<El>) -> El {
     if let Some(line) = briefing_line(s, t) {
         page = page.child(el().h(t.space.at(2.0))).child(line);
     }
+    // Nothing here yet, and the person once used Claude Code: one quiet line, never shown again once it is dismissed.
+    if s.import_offer_here() {
+        let project = s.chosen().filter(|w| w.folder.is_some());
+        let target = project.map(|w| w.id.clone());
+        page = page.child(el().h(t.space.at(2.0))).child(crate::import_view::offer(s, t, project.is_some(), target.as_deref()));
+    }
     // The page is centred in the room there is, a little above the middle, and scrolls when the window is too small for it.
     col().key("new-thread-scroll").w_full().grow(1.0).min_h(0.0).items_center().justify_center().px(t.space.at(10.0)).pb(t.space.at(14.0)).scroll(rune::ScrollSpec { stick_bottom: false }).child(page)
 }

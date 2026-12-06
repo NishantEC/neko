@@ -141,6 +141,7 @@ fn build() -> Vec<Command> {
         // Window
         c("neko-close-window", "Close the window (Neko keeps running)", "Window", "Anywhere", Anywhere, Window, Some("cmd+w"), "quit"),
         c("neko-full-screen", "Enter or exit full screen", "Window", "Anywhere", Anywhere, Menu, Some("ctrl+cmd+f"), ""),
+        c("neko-import", "Import from Claude Code", "Window", "Anywhere", Anywhere, Menu, None, "sessions bring in history past resume"),
         c("neko-about", "About Neko", "Window", "Anywhere", Anywhere, Menu, None, "version"),
         c("neko-safe-mode", "Start with or without plugins", "Window", "Anywhere", Anywhere, Menu, None, "safe mode extensions"),
         c("neko-help", "Neko Help", "Window", "Anywhere", Anywhere, Menu, None, "readme"),

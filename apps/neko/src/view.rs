@@ -534,6 +534,7 @@ fn task_menu(s: &App, t: &Theme, task: &neko_protocol::Task, layer: &mut Vec<El>
 /// The panels that ask or say something: rename a workspace, remove one, remove a task, and why something was not done.
 fn dialogs(s: &App, t: &Theme, layer: &mut Vec<El>) {
     crate::snooze::dialog(s, t, layer);
+    crate::import_view::dialog(s, t, layer);
     if let Some((id, edit)) = &s.renaming {
         let name = s.workspace_of(id).map_or_else(String::new, |w| w.name.clone());
         let field = Input::new("rename-input", edit, |s: &mut App| &mut s.renaming.as_mut().expect("renaming").1).name("Name").on_submit(|s: &mut App| s.finish_rename()).build(t);

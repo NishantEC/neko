@@ -59,6 +59,8 @@ pub mod settings_view;
 pub mod ship;
 pub mod ship_view;
 pub mod shelf;
+pub mod import;
+pub mod import_view;
 pub mod snooze;
 pub mod sidebar;
 pub mod state;
@@ -95,6 +97,8 @@ pub const GROUPING_KEY: &str = "thread-grouping";
 /// View ▸ Show settled and View ▸ Show archived (true or false), in the same prefs.
 pub const SHOW_SETTLED_KEY: &str = "show-settled";
 pub const SHOW_ARCHIVED_KEY: &str = "show-archived";
+/// The quiet offer to bring in Claude Code sessions was dismissed: it is never shown again.
+pub const IMPORT_OFFER_KEY: &str = "import-offer-dismissed";
 
 thread_local! {
     /// The window's width as the last layout saw it (written by the view, read by `poll`).
@@ -152,7 +156,8 @@ fn init() -> App {
     notifier.switches = prefs.get::<notify::Switches>(notify::SWITCHES_KEY).unwrap_or_default();
     let keymap = prefs.get::<keymap::Keymap>(keymap::KEY).unwrap_or_default().sanitized();
     trace::mark("init: prefs read");
-    App { daemon: Daemon::Starting, now_ms, utc_offset_s, clock: state::system_clock, window: window_place::Keeper::new(saved), persist: true, width, pane, workspace, folded, grouping, show_settled, show_archived, home: std::env::var("HOME").ok(), notifier, keymap, ..App::default() }
+    let import_offer_dismissed = prefs.get::<bool>(IMPORT_OFFER_KEY).unwrap_or(false);
+    App { daemon: Daemon::Starting, now_ms, utc_offset_s, clock: state::system_clock, window: window_place::Keeper::new(saved), persist: true, width, pane, workspace, folded, grouping, show_settled, show_archived, home: std::env::var("HOME").ok(), notifier, keymap, import_offer_dismissed, ..App::default() }
 }
 
 /// New Task (⌘N): Home with the keyboard in the composer, in the workspace of the task in view.
@@ -168,6 +173,7 @@ pub fn pick_folder(s: &App, pick: state::Pick, tx: &mut Tx) {
         state::Pick::Locate(id) => ("Where is this project's folder now?", s.workspace_of(id).and_then(|w| w.folder.as_deref()).and_then(|f| std::path::Path::new(f).parent()).filter(|p| p.is_dir()).map(PathBuf::from)),
         state::Pick::PluginFolder => ("Add a folder that holds a plugin", None),
         state::Pick::PluginSetting(..) => ("Choose a folder for this setting", None),
+        state::Pick::ImportFolder => ("Choose a folder whose Claude Code sessions to list", None),
     };
     let options = rune::FileDialogOptions { title: title.into(), directory: start, ..Default::default() };
     tx.open_folder(options, move |s: &mut App, answer: rune::FileDialogResult, _: &mut Tx| {
@@ -178,6 +184,7 @@ pub fn pick_folder(s: &App, pick: state::Pick, tx: &mut Tx) {
                 state::Pick::Locate(id) => s.locate(id, path),
                 state::Pick::PluginFolder => s.add_plugin_folder(path),
                 state::Pick::PluginSetting(plugin, key) => s.set_plugin_value(plugin, key, Some(path)),
+                state::Pick::ImportFolder => s.import_pick_folder(path),
             }
         }
     });

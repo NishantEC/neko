@@ -381,7 +381,7 @@ fn a_large_session_comes_in_within_a_few_seconds() {
     assert!(listed < Duration::from_secs(3), "listed in {listed:?}");
     let t = transcript(&mut c, out.results[0].task.as_ref().unwrap());
     assert_eq!(t.runs.len(), 1200);
-    assert!(t.parts.len() > 4800);
+    assert!(t.parts.len() > 4700);
 }
 
 #[test]

@@ -186,6 +186,7 @@ pub const ACTIONS: &[Action] = &[
     Action { id: "hide-archived", label: "Hide archived threads", keywords: "view put away sleeping", menu: None },
     Action { id: "show-settled", label: "Show settled threads", keywords: "view put away", menu: None },
     Action { id: "hide-settled", label: "Fold settled threads", keywords: "view put away", menu: None },
+    Action { id: "import", label: "Import from Claude Code", keywords: "sessions bring in history past resume", menu: Some("neko-import") },
     Action { id: "settings", label: "Settings", keywords: "preferences options", menu: Some("neko-settings") },
 ];
 
@@ -362,6 +363,7 @@ impl App {
             "resume-rounds" => self.set_rounds_paused(false),
             "show-archived" | "hide-archived" => self.set_show_archived(id == "show-archived"),
             "show-settled" | "hide-settled" => self.set_show_settled(id == "show-settled"),
+            "import" => self.open_import(),
             "settings" => self.open_settings(),
             _ => {}
         }

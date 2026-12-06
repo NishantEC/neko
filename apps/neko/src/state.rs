@@ -62,6 +62,8 @@ pub enum Pick {
     PluginFolder,
     /// The folder a plugin's folder setting names: (plugin, setting key).
     PluginSetting(String, String),
+    /// A folder whose Claude Code sessions the import sheet lists.
+    ImportFolder,
 }
 
 /// A question the window is asking before it acts.
@@ -182,6 +184,9 @@ pub struct App {
     pub show_archived: bool,
     /// The Snooze panel: the thread, the day chosen (0 today, 1 tomorrow, then the next days) and the time being typed.
     pub snooze_dialog: Option<crate::snooze::SnoozeDialog>,
+    /// The Import from Claude Code sheet, while it is open (`import.rs`), and whether its quiet offer was dismissed for good.
+    pub import: Option<crate::import::ImportSheet>,
+    pub import_offer_dismissed: bool,
     /// The toasts showing (Settled, Archived, Unpinned, each with Undo), and their timers.
     pub toasts: crate::ui::toast::ToastHost,
     /// Where a thread is placed while it works: the time it had when it began (`threads.rs`), so its row does not move as it streams.
@@ -427,6 +432,9 @@ pub enum Asked {
     Shelf,
     /// A snooze: the toast says until when, with Undo; a refusal is said in a toast.
     Snooze,
+    /// The import sheet's list of a folder's Claude Code sessions, or its Import.
+    ImportList,
+    Import,
     /// A change to the model, effort or access chips: a refusal is said under the composer.
     Choices,
     /// An answer from the Needs you list or a notification: a refusal says so plainly.
@@ -594,6 +602,8 @@ impl Default for App {
             show_settled: false,
             show_archived: false,
             snooze_dialog: None,
+            import: None,
+            import_offer_dismissed: false,
             toasts: crate::ui::toast::ToastHost::new(),
             sort_hold: HashMap::new(),
             menu_open: None,
@@ -2054,6 +2064,9 @@ impl App {
             return;
         }
         if self.cattain_reply(&asked, &reply) {
+            return;
+        }
+        if self.import_reply(&asked, &reply) {
             return;
         }
         if self.ship_reply(&asked, &reply) || self.checks_reply(&asked, &reply) {

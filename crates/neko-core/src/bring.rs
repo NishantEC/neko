@@ -89,7 +89,10 @@ impl crate::Core {
             let run = RunId(format!("run_{}", self.ids.next_id(now)));
             if let Some(words) = &t.words {
                 turns += 1;
-                add(&mut self.ids, None, PartBody::Person { text: words.clone() }, t.at_ms, "person");
+                // The first message is the thread's own words (`tasks.words`), which the window draws first: not a part, as in a thread Neko ran.
+                if turns > 1 || t.words.as_deref() != Some(first.as_str()) {
+                    add(&mut self.ids, None, PartBody::Person { text: words.clone() }, t.at_ms, "person");
+                }
             }
             for step in &t.steps {
                 match step {

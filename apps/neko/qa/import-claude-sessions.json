@@ -1,0 +1,634 @@
+{
+  "name": "import-claude-sessions",
+  "title": "Import from Claude Code: choose sessions, bring them in, open one, continue it with --resume",
+  "about": "Two placeholder Claude Code sessions are written into the run's own HOME for the project acme-api (one has a line that was cut off). Nothing reads them until File, Import from Claude Code opens the sheet. Select all, Import: two threads appear and the toast says what came in. The thread wears 'Imported from Claude Code', its run cards say Undo is not available, and a follow-up starts the agent with --resume and the session's own id. The sheet then lists both as Already imported.",
+  "window": true,
+  "cli": [
+    "fake"
+  ],
+  "setup": {
+    "daemon_env": {
+      "NEKO_FAKE_RECORD": "$work/fake-record.jsonl"
+    },
+    "files": {
+      "acme-api": {
+        "files": {
+          "README.md": "# Acme API\n"
+        }
+      }
+    },
+    "claude_sessions": [
+      {
+        "folder": "acme-api",
+        "id": "11111111-aaaa-4bbb-8ccc-000000000001",
+        "lines": [
+          {
+            "type": "summary",
+            "summary": "Fix the login test",
+            "leafUuid": "x"
+          },
+          {
+            "type": "user",
+            "uuid": "11111111-aaaa-4bbb-8ccc-000000000001-u1",
+            "sessionId": "11111111-aaaa-4bbb-8ccc-000000000001",
+            "timestamp": "2026-12-01T10:00:00.000Z",
+            "cwd": "$files/acme-api",
+            "gitBranch": "main",
+            "isSidechain": false,
+            "message": {
+              "role": "user",
+              "content": "Fix the login test"
+            }
+          },
+          {
+            "type": "assistant",
+            "uuid": "11111111-aaaa-4bbb-8ccc-000000000001-a2",
+            "sessionId": "11111111-aaaa-4bbb-8ccc-000000000001",
+            "timestamp": "2026-12-01T10:00:05.000Z",
+            "cwd": "$files/acme-api",
+            "gitBranch": "main",
+            "isSidechain": false,
+            "message": {
+              "id": "m0a",
+              "role": "assistant",
+              "model": "claude-sonnet-5-5",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Looking at: Fix the login test"
+                }
+              ],
+              "usage": {
+                "input_tokens": 10,
+                "output_tokens": 20,
+                "cache_read_input_tokens": 1000,
+                "cache_creation_input_tokens": 200
+              }
+            }
+          },
+          "{ this line was cut off",
+          {
+            "type": "assistant",
+            "uuid": "11111111-aaaa-4bbb-8ccc-000000000001-a3",
+            "sessionId": "11111111-aaaa-4bbb-8ccc-000000000001",
+            "timestamp": "2026-12-01T10:00:06.000Z",
+            "cwd": "$files/acme-api",
+            "gitBranch": "main",
+            "isSidechain": false,
+            "message": {
+              "id": "m0a",
+              "role": "assistant",
+              "model": "claude-sonnet-5-5",
+              "content": [
+                {
+                  "type": "tool_use",
+                  "id": "toolu_1111_0",
+                  "name": "Bash",
+                  "input": {
+                    "command": "cargo test"
+                  }
+                }
+              ],
+              "usage": {
+                "input_tokens": 10,
+                "output_tokens": 20,
+                "cache_read_input_tokens": 1000,
+                "cache_creation_input_tokens": 200
+              }
+            }
+          },
+          {
+            "type": "user",
+            "uuid": "11111111-aaaa-4bbb-8ccc-000000000001-u4",
+            "sessionId": "11111111-aaaa-4bbb-8ccc-000000000001",
+            "timestamp": "2026-12-01T10:00:09.000Z",
+            "cwd": "$files/acme-api",
+            "isSidechain": false,
+            "message": {
+              "role": "user",
+              "content": [
+                {
+                  "type": "tool_result",
+                  "tool_use_id": "toolu_1111_0",
+                  "content": "test result: ok. 3 passed",
+                  "is_error": false
+                }
+              ]
+            }
+          },
+          {
+            "type": "assistant",
+            "uuid": "11111111-aaaa-4bbb-8ccc-000000000001-a5",
+            "sessionId": "11111111-aaaa-4bbb-8ccc-000000000001",
+            "timestamp": "2026-12-01T10:00:12.000Z",
+            "cwd": "$files/acme-api",
+            "gitBranch": "main",
+            "isSidechain": false,
+            "message": {
+              "id": "m0b",
+              "role": "assistant",
+              "model": "claude-sonnet-5-5",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Done, and the tests pass."
+                }
+              ],
+              "usage": {
+                "input_tokens": 10,
+                "output_tokens": 20,
+                "cache_read_input_tokens": 1000,
+                "cache_creation_input_tokens": 200
+              }
+            }
+          },
+          {
+            "type": "user",
+            "uuid": "11111111-aaaa-4bbb-8ccc-000000000001-u6",
+            "sessionId": "11111111-aaaa-4bbb-8ccc-000000000001",
+            "timestamp": "2026-12-01T10:01:00.000Z",
+            "cwd": "$files/acme-api",
+            "gitBranch": "main",
+            "isSidechain": false,
+            "message": {
+              "role": "user",
+              "content": "And now the empty password case"
+            }
+          },
+          {
+            "type": "assistant",
+            "uuid": "11111111-aaaa-4bbb-8ccc-000000000001-a7",
+            "sessionId": "11111111-aaaa-4bbb-8ccc-000000000001",
+            "timestamp": "2026-12-01T10:01:05.000Z",
+            "cwd": "$files/acme-api",
+            "gitBranch": "main",
+            "isSidechain": false,
+            "message": {
+              "id": "m1a",
+              "role": "assistant",
+              "model": "claude-sonnet-5-5",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Looking at: And now the empty password case"
+                }
+              ],
+              "usage": {
+                "input_tokens": 10,
+                "output_tokens": 20,
+                "cache_read_input_tokens": 1000,
+                "cache_creation_input_tokens": 200
+              }
+            }
+          },
+          {
+            "type": "assistant",
+            "uuid": "11111111-aaaa-4bbb-8ccc-000000000001-a8",
+            "sessionId": "11111111-aaaa-4bbb-8ccc-000000000001",
+            "timestamp": "2026-12-01T10:01:06.000Z",
+            "cwd": "$files/acme-api",
+            "gitBranch": "main",
+            "isSidechain": false,
+            "message": {
+              "id": "m1a",
+              "role": "assistant",
+              "model": "claude-sonnet-5-5",
+              "content": [
+                {
+                  "type": "tool_use",
+                  "id": "toolu_1111_1",
+                  "name": "Bash",
+                  "input": {
+                    "command": "cargo test"
+                  }
+                }
+              ],
+              "usage": {
+                "input_tokens": 10,
+                "output_tokens": 20,
+                "cache_read_input_tokens": 1000,
+                "cache_creation_input_tokens": 200
+              }
+            }
+          },
+          {
+            "type": "user",
+            "uuid": "11111111-aaaa-4bbb-8ccc-000000000001-u9",
+            "sessionId": "11111111-aaaa-4bbb-8ccc-000000000001",
+            "timestamp": "2026-12-01T10:01:09.000Z",
+            "cwd": "$files/acme-api",
+            "isSidechain": false,
+            "message": {
+              "role": "user",
+              "content": [
+                {
+                  "type": "tool_result",
+                  "tool_use_id": "toolu_1111_1",
+                  "content": "test result: ok. 3 passed",
+                  "is_error": false
+                }
+              ]
+            }
+          },
+          {
+            "type": "assistant",
+            "uuid": "11111111-aaaa-4bbb-8ccc-000000000001-a10",
+            "sessionId": "11111111-aaaa-4bbb-8ccc-000000000001",
+            "timestamp": "2026-12-01T10:01:12.000Z",
+            "cwd": "$files/acme-api",
+            "gitBranch": "main",
+            "isSidechain": false,
+            "message": {
+              "id": "m1b",
+              "role": "assistant",
+              "model": "claude-sonnet-5-5",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Done, and the tests pass."
+                }
+              ],
+              "usage": {
+                "input_tokens": 10,
+                "output_tokens": 20,
+                "cache_read_input_tokens": 1000,
+                "cache_creation_input_tokens": 200
+              }
+            }
+          }
+        ]
+      },
+      {
+        "folder": "acme-api",
+        "id": "22222222-aaaa-4bbb-8ccc-000000000002",
+        "lines": [
+          {
+            "type": "summary",
+            "summary": "Rename the Settings button to Preferences",
+            "leafUuid": "x"
+          },
+          {
+            "type": "user",
+            "uuid": "22222222-aaaa-4bbb-8ccc-000000000002-u1",
+            "sessionId": "22222222-aaaa-4bbb-8ccc-000000000002",
+            "timestamp": "2026-12-03T10:00:00.000Z",
+            "cwd": "$files/acme-api",
+            "gitBranch": "main",
+            "isSidechain": false,
+            "message": {
+              "role": "user",
+              "content": "Rename the Settings button to Preferences"
+            }
+          },
+          {
+            "type": "assistant",
+            "uuid": "22222222-aaaa-4bbb-8ccc-000000000002-a2",
+            "sessionId": "22222222-aaaa-4bbb-8ccc-000000000002",
+            "timestamp": "2026-12-03T10:00:05.000Z",
+            "cwd": "$files/acme-api",
+            "gitBranch": "main",
+            "isSidechain": false,
+            "message": {
+              "id": "m0a",
+              "role": "assistant",
+              "model": "claude-sonnet-5-5",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Looking at: Rename the Settings button to Preferences"
+                }
+              ],
+              "usage": {
+                "input_tokens": 10,
+                "output_tokens": 20,
+                "cache_read_input_tokens": 1000,
+                "cache_creation_input_tokens": 200
+              }
+            }
+          },
+          "{ this line was cut off",
+          {
+            "type": "assistant",
+            "uuid": "22222222-aaaa-4bbb-8ccc-000000000002-a3",
+            "sessionId": "22222222-aaaa-4bbb-8ccc-000000000002",
+            "timestamp": "2026-12-03T10:00:06.000Z",
+            "cwd": "$files/acme-api",
+            "gitBranch": "main",
+            "isSidechain": false,
+            "message": {
+              "id": "m0a",
+              "role": "assistant",
+              "model": "claude-sonnet-5-5",
+              "content": [
+                {
+                  "type": "tool_use",
+                  "id": "toolu_2222_0",
+                  "name": "Bash",
+                  "input": {
+                    "command": "cargo test"
+                  }
+                }
+              ],
+              "usage": {
+                "input_tokens": 10,
+                "output_tokens": 20,
+                "cache_read_input_tokens": 1000,
+                "cache_creation_input_tokens": 200
+              }
+            }
+          },
+          {
+            "type": "user",
+            "uuid": "22222222-aaaa-4bbb-8ccc-000000000002-u4",
+            "sessionId": "22222222-aaaa-4bbb-8ccc-000000000002",
+            "timestamp": "2026-12-03T10:00:09.000Z",
+            "cwd": "$files/acme-api",
+            "isSidechain": false,
+            "message": {
+              "role": "user",
+              "content": [
+                {
+                  "type": "tool_result",
+                  "tool_use_id": "toolu_2222_0",
+                  "content": "test result: ok. 3 passed",
+                  "is_error": false
+                }
+              ]
+            }
+          },
+          {
+            "type": "assistant",
+            "uuid": "22222222-aaaa-4bbb-8ccc-000000000002-a5",
+            "sessionId": "22222222-aaaa-4bbb-8ccc-000000000002",
+            "timestamp": "2026-12-03T10:00:12.000Z",
+            "cwd": "$files/acme-api",
+            "gitBranch": "main",
+            "isSidechain": false,
+            "message": {
+              "id": "m0b",
+              "role": "assistant",
+              "model": "claude-sonnet-5-5",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Done, and the tests pass."
+                }
+              ],
+              "usage": {
+                "input_tokens": 10,
+                "output_tokens": 20,
+                "cache_read_input_tokens": 1000,
+                "cache_creation_input_tokens": 200
+              }
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "steps": [
+    {
+      "do": "add-workspace",
+      "path": "$files/acme-api"
+    },
+    {
+      "do": "wait",
+      "until": {
+        "see": {
+          "role": "listitem",
+          "label_is": "acme-api"
+        }
+      },
+      "expect": "acme-api is a project",
+      "within": 15,
+      "window": false
+    },
+    {
+      "do": "key",
+      "key": "cmd+k"
+    },
+    {
+      "do": "type",
+      "text": "import from claude"
+    },
+    {
+      "do": "wait",
+      "until": {
+        "see": {
+          "matches": "Import from Claude Code"
+        }
+      },
+      "expect": "Search finds the action",
+      "within": 15
+    },
+    {
+      "do": "key",
+      "key": "return"
+    },
+    {
+      "do": "wait",
+      "until": {
+        "see": {
+          "key": "import-go"
+        }
+      },
+      "expect": "The sheet opens",
+      "within": 15
+    },
+    {
+      "do": "wait",
+      "until": {
+        "see": {
+          "key": "import-session-22222222-aaaa-4bbb-8ccc-000000000002"
+        }
+      },
+      "expect": "The project's sessions are listed",
+      "within": 15
+    },
+    {
+      "do": "click",
+      "on": {
+        "key": "import-all"
+      }
+    },
+    {
+      "do": "wait",
+      "until": {
+        "see": {
+          "text": "Import 2 sessions"
+        }
+      },
+      "expect": "Select all ticks both",
+      "within": 15
+    },
+    {
+      "do": "snap",
+      "name": "sheet",
+      "expect": "The sheet: acme-api, its two sessions with dates, turns and branch, Import 2 sessions"
+    },
+    {
+      "do": "click",
+      "on": {
+        "key": "import-go"
+      }
+    },
+    {
+      "do": "wait",
+      "until": {
+        "see": {
+          "matches": "Brought in 2 sessions\\."
+        }
+      },
+      "expect": "It says what came in, and that one line could not be read",
+      "within": 30
+    },
+    {
+      "do": "wait",
+      "until": {
+        "see": {
+          "text": "Fix the login test"
+        }
+      },
+      "expect": "Both are threads in the sidebar",
+      "within": 15,
+      "window": false
+    },
+    {
+      "do": "key",
+      "key": "cmd+k"
+    },
+    {
+      "do": "type",
+      "text": "Fix the login test"
+    },
+    {
+      "do": "wait",
+      "until": {
+        "see": {
+          "matches": "Fix the login test"
+        }
+      },
+      "expect": "Search finds the imported thread",
+      "within": 15
+    },
+    {
+      "do": "key",
+      "key": "return"
+    },
+    {
+      "do": "wait",
+      "until": {
+        "see": {
+          "matches": "Imported from Claude Code"
+        }
+      },
+      "expect": "The thread wears its mark",
+      "within": 15
+    },
+    {
+      "do": "wait",
+      "until": {
+        "see": {
+          "matches": "Undo is not available for this run: it was run in Claude Code"
+        }
+      },
+      "expect": "A run card says there is no Undo",
+      "within": 15
+    },
+    {
+      "do": "snap",
+      "name": "imported-thread",
+      "expect": "The imported thread: its words, steps and the agent's answers, with no Undo"
+    },
+    {
+      "do": "click",
+      "on": {
+        "key": "reply-input"
+      }
+    },
+    {
+      "do": "type",
+      "text": "One more thing [fake:plain]"
+    },
+    {
+      "do": "key",
+      "key": "return"
+    },
+    {
+      "do": "wait",
+      "until": {
+        "see": {
+          "matches": "You said: One more thing"
+        }
+      },
+      "expect": "The follow-up is answered",
+      "within": 40
+    },
+    {
+      "do": "assert",
+      "that": {
+        "sh": {
+          "run": "grep -c '\"--resume\",\"11111111-aaaa-4bbb-8ccc-000000000001\"' fake-record.jsonl || true",
+          "is": "1"
+        }
+      },
+      "expect": "The agent was started once with --resume and the session's own id"
+    },
+    {
+      "do": "key",
+      "key": "cmd+k"
+    },
+    {
+      "do": "type",
+      "text": "import from claude"
+    },
+    {
+      "do": "key",
+      "key": "return"
+    },
+    {
+      "do": "wait",
+      "until": {
+        "see": {
+          "matches": "Already imported"
+        }
+      },
+      "expect": "Opening the sheet again says Already imported",
+      "within": 15
+    },
+    {
+      "do": "snap",
+      "name": "already",
+      "expect": "Both rows say Already imported and cannot be ticked"
+    },
+    {
+      "do": "click",
+      "on": {
+        "key": "import-cancel"
+      }
+    },
+    {
+      "do": "menu",
+      "item": "neko-import",
+      "window": false
+    },
+    {
+      "do": "wait",
+      "until": {
+        "see": {
+          "key": "import-go"
+        }
+      },
+      "expect": "File, Import from Claude Code opens the sheet too",
+      "within": 15,
+      "window": false
+    },
+    {
+      "do": "click",
+      "on": {
+        "key": "import-cancel"
+      },
+      "window": false
+    }
+  ]
+}
