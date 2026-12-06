@@ -904,6 +904,22 @@ fn plan_of(s: &App, t: &Theme, task: &Task, book: &Book) -> Plan {
             *o = Offer { undone: o.undone || o.action.is_some() || o.review, ..Offer::default() };
         }
     }
+    // A reason that holds for the whole thread ("Undo is not available for this run: it was run in Claude Code...") is said once,
+    // under the first run it applies to.
+    let mut said: Vec<String> = Vec::new();
+    for o in &mut offers {
+        if o.action.is_none()
+            && !o.review
+            && let Some(line) = &o.line
+            && line.starts_with("Undo is not available for this run")
+        {
+            if said.contains(line) {
+                o.line = None;
+            } else {
+                said.push(line.clone());
+            }
+        }
+    }
     Plan { rows, keys, blocks, head, tail, offers }
 }
 

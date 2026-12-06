@@ -119,7 +119,7 @@ fn an_imported_thread_wears_its_mark_and_its_run_cards_say_there_is_no_undo() {
     let t = texts(&rt);
     assert!(t.iter().any(|x| x.starts_with("Imported from Claude Code \u{b7} ")), "{t:?}");
     let undo: Vec<&String> = t.iter().filter(|x| x.starts_with("Undo is not available for this run: it was run in Claude Code")).collect();
-    assert_eq!(undo.len(), 2, "each imported run says it: {t:?}");
+    assert_eq!(undo.len(), 1, "the thread says it once, under its first run, not under every run: {t:?}");
     assert!(!rt.elements().iter().any(|e| e.key.as_deref().is_some_and(|k| k.contains("undo-button"))), "and offers no Undo");
 }
 
