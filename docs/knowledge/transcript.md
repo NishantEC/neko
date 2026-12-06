@@ -62,6 +62,43 @@ called (`modelUsage`), including a small one for side jobs, which on a one-word 
 the session's own model (from `init`) names the run whenever it is in that list, and only otherwise the model that wrote the most. The fake CLI reports the `--model` it was given (opus, sonnet
 and haiku as the ids above, else `claude-fake-1`). Code: `friendly_model` in `apps/neko/src/pane_view.rs`.
 
+## When the provider is busy (protocol 41, no store change)
+
+Claude Code retries a busy or overloaded provider by itself. Neko says so while it does, and when the retries run out it ends the
+run with a card instead of a generic failure.
+
+**What Claude Code sends** (read from the installed 2.1.333's own SDK types, `strings` on the binary; not seen from a real overload,
+which would cost a call and cannot be provoked on purpose):
+
+- **Proven in the types:** `{"type":"system","subtype":"api_retry","attempt","max_retries","retry_delay_ms","error_status"|null,"error"}`
+  for each retry, `error` one of `overloaded`, `rate_limit`, `server_error`, `unknown`, and so on; `error_status` is null for a dropped
+  connection. When it gives up, the same turn ends with an `assistant` message that wraps the error (`is_api_error_message`,
+  `api_error_status`, text such as "API Error: Repeated 529 Overloaded errors") and a `result` with `subtype: "success"` (sic),
+  `is_error: true`, `result` the same words, and `api_error_status` and `api_error_type` (`overloaded_error`) on it.
+- **Assumed:** that `attempt` counts retries from 1 (Neko says "3rd try" for `attempt` 3 and "tried N times" for the highest it saw,
+  so it may be one low), and that a real 5xx ends the same way. `neko-fake-claude`'s `busy` script plays exactly the shape above.
+
+**What Neko does.** `claude/stream.rs`: an `api_retry` line is `AgentEvent::Retrying`; a failed `result` whose `api_error_status` is 529
+or a 5xx, or whose type is `overloaded_error` (or, for a CLI that sends neither, whose words start "API Error: 529" and so on) is
+`Failure::Busy {tries, secs, model}`; a rate limit (`rate_limit_event` rejected, 429) is still the usage limit and wins, and a Stop is
+still a Stop. The wrapped error message is not drawn as an answer. The daemon streams `Change::Retrying {task, retry}` to the screens
+watching the thread (never stored; `None` when the retries end) and measures `secs` from the first retry to the end.
+
+**The words.** While it retries the live line reads "Anthropic is busy · trying again (3rd try)". At the end the notice carries
+`failure: busy` and `busy: {tries, secs?, model?}` and the thread draws a quiet card (`apps/neko/src/busy_card.rs`): "Anthropic is busy
+right now", "Tried 6 times over 41 s.", and two buttons, **Try again** and **Try again with Sonnet** (Opus when the run was not Opus).
+Nothing else is offered. Both send the same words the Retry in Needs you sends ("Try again.", a follow-up, so Claude Code resumes the
+thread's own session); the second first sets the thread's model chip, as the chip's menu does (`set_choices`, so access and effort stay
+as they were and a model name is checked like any other). Only the newest run's card has buttons; an older one says "Anthropic was busy".
+
+**Elsewhere.** Needs you lists it as a failure ("Anthropic was busy", Try again; `needs-you.md`). A kitten that ends this way reports
+`status="busy"` to its thread, with the words "start it again", not "failed" (`subagents.md`). A round's run that ends this way
+neither adds to nor clears the three-failures count (`rounds.md`). The thread's status is still Failed, like any run that ended with a
+problem; what is different is that the person is shown why, and given one press to go on.
+
+Tests: `crates/neko-daemon/tests/busy.rs`, `apps/neko/tests/busy.rs`, `stream.rs`'s own, the kitten and round tests; QA scenario
+`busy-provider`; scenes `task-busy` and `task-busy-retrying`.
+
 ## Long threads
 
 A thread of more than 40 turns draws only those near the viewport; see `long-threads.md`.

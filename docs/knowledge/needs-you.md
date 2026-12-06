@@ -82,6 +82,7 @@ A row under New thread in the sidebar, with the count. ⌘1 is New thread and �
   or words typed: pick, then Send (multi-select picks join with ", "). Sends `answer_permission` with `allow_once` and the answers.
 - Claude Code's plan (`ExitPlanMode`): the plan as Markdown, Approve (the default, `allow_once`), and "Keep planning…", which shows a
   note box and Send (`deny` with the note; Send waits for words). Never "Always". Escape answers neither card: they are answered with words.
+- Anthropic was busy (`FailureKind::Busy`, protocol 41): Try again, the same follow-up as Retry; the thread's own card also offers the other model (`transcript.md`, "When the provider is busy").
 - Stopped unexpectedly: what happened and Retry (a follow-up, "Try again."). Kittens ready to start: Start sends `start_draft` for each of the
   thread's draft kittens. The account (Claude Code not installed, signed out, at its limit): one card for Neko in a group headed "Neko",
   with the line to copy, Open Terminal, and "Resets at 15:00" when it is known; no thread to open. A plugin's card says Allow and Deny.

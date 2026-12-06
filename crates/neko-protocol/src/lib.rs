@@ -126,7 +126,8 @@ pub use waits::{EventKind, Wait, WaitKind};
 /// 40 (project MCP servers and the Project page): `Plugin.project` and `PluginAsk.project` (one Needs you card per
 /// project), `approve_project_plugins`, `decline_project_plugins` and `get_project_brings` (reply `project_brings`).
 /// 41 (own copies start ready to run): `Overview.ready` (what Neko cloned into the thread's own copy, and what it skipped).
-pub const PROTOCOL_VERSION: u32 = 41;
+/// 42 (a busy provider): `FailureKind::Busy`, `BusyInfo`, `PartBody::Notice.busy`, `RetryNote` and the event `retrying`.
+pub const PROTOCOL_VERSION: u32 = 42;
 
 /// The WebSocket path, versioned with the contract.
 pub const WS_PATH: &str = "/v1/ws";
@@ -729,6 +730,9 @@ pub enum PartBody {
         next: Option<String>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         failure: Option<FailureKind>,
+        /// What the busy provider cost (version 41): written with `failure: busy` only.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        busy: Option<BusyInfo>,
     },
     /// The words its cat hands the run changed since the task's last run: this run is the first with the new ones. `name` is the cat's
     /// name then; `file` (version 21) is the file they came from, RULES.md in a Cattain's own thread and CREW.md in its crew (absent
@@ -829,6 +833,9 @@ pub enum FailureKind {
     Stalled,
     /// It worked for the longest one run may work, so Neko stopped it (version 31).
     TimedOut,
+    /// The model provider was busy or overloaded and Claude Code's own retries ran out (version 41, `transcript.md`, "When the provider
+    /// is busy"): the person can try again, or with another model.
+    Busy,
 }
 
 impl FailureKind {
@@ -841,6 +848,59 @@ impl FailureKind {
     pub fn is_unexpected(&self) -> bool {
         matches!(self, FailureKind::Crashed | FailureKind::Stalled | FailureKind::TimedOut)
     }
+
+    /// The provider was busy: Needs you offers Try again (and the thread's card, with another model).
+    pub fn is_busy(&self) -> bool {
+        matches!(self, FailureKind::Busy)
+    }
+}
+
+/// What a busy provider cost a run (version 41): how many times Claude Code tried again, over how long (when known), and the model the
+/// run asked for (the card offers the other one).
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct BusyInfo {
+    /// The highest retry number Claude Code reported; 0 when it reported none.
+    #[serde(default)]
+    pub tries: u32,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub secs: Option<u32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub model: Option<String>,
+}
+
+impl BusyInfo {
+    /// The model "Try again with" offers: Sonnet when the run was Opus, otherwise Opus. The id Claude Code takes, and its words.
+    pub fn other_model(&self) -> (&'static str, &'static str) {
+        if self.model.as_deref().is_some_and(|m| m.to_lowercase().contains("opus")) { ("sonnet", "Sonnet") } else { ("opus", "Opus") }
+    }
+
+    /// "Tried 6 times over 41 s.", or "Tried 6 times." when the time is not known; "It was busy each time." when no retry was reported.
+    pub fn tried_words(&self) -> String {
+        match (self.tries, self.secs) {
+            (0, _) => "Claude Code gave up at once.".to_owned(),
+            (n, Some(s)) => format!("Tried {} over {}.", times(n), span(s)),
+            (n, None) => format!("Tried {}.", times(n)),
+        }
+    }
+}
+
+fn times(n: u32) -> String {
+    if n == 1 { "once".to_owned() } else { format!("{n} times") }
+}
+
+fn span(secs: u32) -> String {
+    if secs < 90 { format!("{secs} s") } else { format!("{} min", (secs + 30) / 60) }
+}
+
+/// One retry of a busy provider, as it happens (version 41).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct RetryNote {
+    pub attempt: u32,
+    #[serde(default)]
+    pub max: u32,
+    /// How long Claude Code waits before this try, in ms.
+    #[serde(default)]
+    pub delay_ms: u64,
 }
 
 /// The most answers an `ask_person` question offers.
@@ -1821,6 +1881,9 @@ pub enum Change {
     /// Whether the agent is thinking right now (no words arrive while it does); sent only to screens watching the task, never
     /// stored.
     Activity { task: TaskId, thinking: bool },
+    /// Claude Code is trying a busy provider again (version 41): which retry this is and the most it will make; `retry: None` once it
+    /// is over (the run goes on, or ends). Sent only to screens watching the task, never stored.
+    Retrying { task: TaskId, retry: Option<RetryNote> },
     /// What waits for the person changed: the whole list as it is now (it is derived, never stored; `revision` is the change that
     /// caused it).
     NeedsChanged { items: Vec<NeedsItem> },

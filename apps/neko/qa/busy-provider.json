@@ -1,0 +1,147 @@
+{
+  "name": "busy-provider",
+  "title": "A busy provider: said, retried in view, and a way forward",
+  "about": "The fake CLI plays an overloaded provider: it retries three times, then gives up. The thread's live line says Anthropic is busy and which try; the run ends with a quiet card (how many tries over how long, Try again and Try again with Opus), the thread waits in Needs you, and pressing Try again resumes the thread to a finished run.",
+  "cli": [
+    "fake"
+  ],
+  "steps": [
+    {
+      "do": "click",
+      "on": {
+        "key": "composer-input"
+      }
+    },
+    {
+      "do": "type",
+      "text": "Summarise the notes [fake:busy:3:1500]"
+    },
+    {
+      "do": "key",
+      "key": "return"
+    },
+    {
+      "do": "wait",
+      "until": {
+        "see": {
+          "text": "Anthropic is busy · trying again"
+        }
+      },
+      "within": 10,
+      "expect": "While Claude Code retries, the live line says Anthropic is busy and which try"
+    },
+    {
+      "do": "snap",
+      "name": "retrying",
+      "expect": "The live line names the busy provider and the try"
+    },
+    {
+      "do": "wait",
+      "until": {
+        "see": {
+          "text": "Anthropic is busy right now"
+        }
+      },
+      "within": 15,
+      "expect": "When its retries run out, a quiet card says the provider is busy"
+    },
+    {
+      "do": "assert",
+      "that": {
+        "all": [
+          {
+            "see": {
+              "matches": "^Tried 3 times over \\d+ s\\.$"
+            }
+          },
+          {
+            "see": {
+              "key": "busy-card-*-again",
+              "name": "Try again"
+            }
+          },
+          {
+            "see": {
+              "key": "busy-card-*-other",
+              "name": "Try again with Opus"
+            }
+          },
+          {
+            "gone": {
+              "text": "API Error"
+            }
+          }
+        ]
+      },
+      "expect": "The card says how many times it tried, and offers only Try again and Try again with Opus; Claude Code's own error line is not shown"
+    },
+    {
+      "do": "snap",
+      "name": "card",
+      "expect": "The busy card at the end of the run"
+    },
+    {
+      "do": "key",
+      "key": "cmd+2"
+    },
+    {
+      "do": "wait",
+      "until": {
+        "see": {
+          "text": "Anthropic was busy"
+        }
+      },
+      "within": 10,
+      "expect": "Needs you lists the busy thread as something that ended with a problem"
+    },
+    {
+      "do": "snap",
+      "name": "needs-you",
+      "expect": "Needs you shows the busy thread with Try again"
+    },
+    {
+      "do": "key",
+      "key": "cmd+1"
+    },
+    {
+      "do": "click",
+      "on": {
+        "role": "option",
+        "label": "Summarise the notes",
+        "in": {
+          "key": "ws-default-list"
+        }
+      }
+    },
+    {
+      "do": "click",
+      "on": {
+        "key": "busy-card-*-again"
+      }
+    },
+    {
+      "do": "wait",
+      "until": {
+        "see": {
+          "text": "I remember our conversation"
+        }
+      },
+      "within": 15,
+      "expect": "Try again resumes the same thread, and the run finishes with an answer"
+    },
+    {
+      "do": "assert",
+      "that": {
+        "gone": {
+          "key": "busy-card-*-again"
+        }
+      },
+      "expect": "The card no longer offers Try again once the thread has moved on"
+    },
+    {
+      "do": "snap",
+      "name": "finished",
+      "expect": "The thread, finished after Try again"
+    }
+  ]
+}

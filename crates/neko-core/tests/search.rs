@@ -100,7 +100,7 @@ fn a_store_from_before_search_is_indexed_when_it_opens() {
     // Writing a part touches `neko_acted`, a column of version 30: it is there while the parts are written and gone before the store opens.
     old.connection().execute("ALTER TABLE tasks ADD COLUMN neko_acted INTEGER NOT NULL DEFAULT 0", []).unwrap();
     old.insert_part(&part(&task.id, 1, PartBody::Agent { text: "Carrots first, then the turnips.".into(), done: true }), T0).unwrap();
-    old.insert_part(&part(&task.id, 2, PartBody::Notice { tone: neko_protocol::Tone::Info, text: "turnips are a notice".into(), next: None, failure: None }), T0).unwrap();
+    old.insert_part(&part(&task.id, 2, PartBody::Notice { tone: neko_protocol::Tone::Info, text: "turnips are a notice".into(), next: None, failure: None, busy: None }), T0).unwrap();
     old.connection().execute("ALTER TABLE tasks DROP COLUMN neko_acted", []).unwrap();
     assert_eq!(old.version().unwrap(), 13);
     drop(old);

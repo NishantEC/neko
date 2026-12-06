@@ -193,6 +193,9 @@ pub enum Failure {
     TimedOut,
     /// Said nothing for too long.
     Stalled,
+    /// The provider was busy or overloaded (a 529 or a 5xx) and Claude Code's own retries ran out. `tries`: the highest retry number
+    /// it reported (0 when it reported none), `secs`: how long it kept trying (the daemon measures it), `model`: the model it asked.
+    Busy { tries: u32, secs: Option<u64>, model: Option<String> },
     /// Asking before risky steps, a step ran that Neko's hook could not check; the words name it.
     Unchecked { step: Option<String> },
     /// Asking before risky steps, the hook helper is missing or cannot run, so nothing started.
@@ -245,6 +248,9 @@ pub enum AgentEvent {
     /// The account's limit news: `status` is as the CLI said it (`allowed`, `allowed_warning`, `rejected`…), `resets_at` seconds
     /// since the epoch when it said. The daemon holds back runs it starts by itself while the limit is reached.
     RateLimit { status: String, resets_at: Option<i64> },
+    /// The provider was busy and Claude Code is trying again (`system` / `api_retry`): which retry this is, the most it will make, and
+    /// how long it waits first. Shown while it lasts; never stored.
+    Retrying { attempt: u32, max: u32, delay_ms: u64, status: Option<u16> },
     /// The agent began a new model call (a message of its own, not a subagent's): everything the person wrote to it before the call
     /// began is in it. With [`AgentEvent::StepEnded`], what tells the daemon that a steered message was read.
     StepBegan,

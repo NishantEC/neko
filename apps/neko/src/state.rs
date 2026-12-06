@@ -448,13 +448,15 @@ pub struct Book {
     pub loaded: bool,
     /// The agent is thinking now (the daemon says so as it happens; never stored).
     pub thinking: bool,
+    /// Claude Code is trying a busy provider again (protocol 41; never stored).
+    pub retry: Option<neko_protocol::RetryNote>,
     /// What waits above the composer: queued, steered and interrupting messages (protocol 15), oldest first.
     pub queued: Vec<neko_protocol::Queued>,
 }
 
 impl Book {
     pub fn from(t: Transcript) -> Book {
-        Book { runs: t.runs, parts: t.parts, permissions: t.permissions.into_iter().map(|p| (p.id.clone(), p)).collect(), loaded: true, thinking: false, queued: t.queued }
+        Book { runs: t.runs, parts: t.parts, permissions: t.permissions.into_iter().map(|p| (p.id.clone(), p)).collect(), loaded: true, thinking: false, retry: None, queued: t.queued }
     }
 
     fn run(&mut self, r: Run) {
@@ -1816,7 +1818,11 @@ impl App {
                     let root = self.root_of(&run.task);
                     self.ship_changed(&root);
                 }
-                self.books.entry(run.task.clone()).or_default().run(run);
+                let book = self.books.entry(run.task.clone()).or_default();
+                if run.status != RunStatus::Running {
+                    book.retry = None;
+                }
+                book.run(run);
             }
             Change::PartChanged { part } => {
                 if let PartBody::Landed { how, base, after, state, .. } = &part.body {
@@ -1845,6 +1851,11 @@ impl App {
             }
             Change::PermissionChanged { permission } => {
                 self.books.entry(permission.task.clone()).or_default().permissions.insert(permission.id.clone(), permission);
+            }
+            Change::Retrying { task, retry } => {
+                if let Some(b) = self.books.get_mut(&task) {
+                    b.retry = retry;
+                }
             }
             Change::Activity { task, thinking } => {
                 if let Some(b) = self.books.get_mut(&task) {

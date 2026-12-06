@@ -17,6 +17,9 @@ NEKO_QA_DROP_SEND=1 scripts/qa/run.sh NAME    the rig's own test: every send is 
 ```
 
 Own copy scenario: `copy-ready-to-run` (a placeholder JS project, acme-web, with a gitignored `node_modules` and `.env`: the thread's own copy has them cloned, the Overview says so, `node -e "require('tiny')"` works inside the copy, nothing cloned is among its changes; `workspaces.md`, "Ready to run").
+
+`busy-provider` plays the fake CLI's `busy` script: the retrying line, the card, Needs you, and Try again ending in a finished run.
+
 Plugins page scenarios: `plugins-list` (the compact list, the Add… menu, the Catalog with no network, a row's own switch, search opening a card), `plugins-remove-leaves-nothing` (Remove names what goes; the secrets file, the kept copies and the removal mark hold nothing after), `plugins-safe-mode` (the app menu's Start Without Plugins through the rig's `menu` step: banner, rows Off, switch inert, leaving) and `plugins-go-back`. The `menu` step runs a menu item's action by its id (`neko_app::menu::action`), since the headless window has no native menu.
 
 The words check, `apps/neko/tests/words.rs`, is a test and not a scenario: it fails when any scene's visible or accessible text says Cattain, captain, crew, subagent, or a raw `task_…` id.

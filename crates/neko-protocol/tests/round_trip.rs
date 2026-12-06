@@ -243,12 +243,12 @@ fn runs_parts_and_permissions_round_trip() {
     );
     pinned(part(5, PartBody::Permission { permission: PermissionId("perm_1".into()) }), r#"{"id":"part_5","task":"task_1","run":"run_1","seq":5,"at_ms":1,"body":{"kind":"permission","permission":"perm_1"}}"#);
     pinned(
-        part(6, PartBody::Notice { tone: Tone::Error, text: "Claude Code is not signed in.".into(), next: Some("Run claude".into()), failure: Some(FailureKind::NotSignedIn) }),
+        part(6, PartBody::Notice { tone: Tone::Error, text: "Claude Code is not signed in.".into(), next: Some("Run claude".into()), failure: Some(FailureKind::NotSignedIn), busy: None }),
         r#"{"id":"part_6","task":"task_1","run":"run_1","seq":6,"at_ms":1,"body":{"kind":"notice","tone":"error","text":"Claude Code is not signed in.","next":"Run claude","failure":"not_signed_in"}}"#,
     );
     // A notice stored before version 6 has no failure kind: it still reads.
     let old: PartBody = serde_json::from_str(r#"{"kind":"notice","tone":"error","text":"It stopped.","next":"Try again"}"#).unwrap();
-    assert_eq!(old, PartBody::Notice { tone: Tone::Error, text: "It stopped.".into(), next: Some("Try again".into()), failure: None });
+    assert_eq!(old, PartBody::Notice { tone: Tone::Error, text: "It stopped.".into(), next: Some("Try again".into()), failure: None, busy: None });
     let perm = Permission {
         id: PermissionId("perm_1".into()),
         task: TaskId("task_1".into()),

@@ -288,3 +288,10 @@ A kitten's card now has Open put its conversation in the pane as a tab (Command-
 main view as before); the waiting line's names open tabs too. Overview lists the kittens as a tree with Stop under the pointer and their
 requests under Needs you. A tab is read-only and answerable; a finished kitten's tab shows its report first. See app-shell.md,
 "The right pane". A kitten's own change line has no Review or Undo (its changes are the thread's to undo).
+
+## A busy provider
+
+A kitten whose run ended because the provider was busy (Claude Code's own retries ran out: `transcript.md`, "When the provider is busy")
+reports to its thread with `status="busy"` and says so in its summary ("It stopped because Anthropic was busy ... Nothing was wrong with
+the task; start it again."), with its last words after that when it had said any. It is not a failure of the task, and the thread's agent
+is told to start it again, not to fix anything.

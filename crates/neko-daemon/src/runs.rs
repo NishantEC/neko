@@ -617,6 +617,9 @@ fn run(shared: &Arc<Shared>, task: &Task, words: Option<String>, wake: Option<Ve
     let mut heard = Instant::now();
     let mut quiet = Duration::ZERO;
     let mut limit: Option<Failure> = None;
+    // Claude Code is trying a busy provider again: since when (for "over 41 s" on the card), and whether screens were told.
+    let mut retry_since: Option<Instant> = None;
+    let mut retrying = false;
     // The daemon is stopping (`stop_all` ended the agent through the run guard): every word the person saw is written now, and the
     // run is left for the quit to mark interrupted (`interrupted_at_quit`), so a follow-up resumes it.
     let quit = || {
@@ -663,7 +666,18 @@ fn run(shared: &Arc<Shared>, task: &Task, words: Option<String>, wake: Option<Ve
                 control.stop();
             }
         }
+        // Anything but another retry ends the retrying screens were told about (the run went on, or ended).
+        if retrying && !matches!(ev, Some(neko_core::runtime::AgentEvent::Retrying { .. } | neko_core::runtime::AgentEvent::Alive { .. }) | None) {
+            retrying = false;
+            shared.stream(&task.id, &ServerMessage::Event { revision: 0, change: Change::Retrying { task: task.id.clone(), retry: None } });
+        }
         match ev {
+            Some(neko_core::runtime::AgentEvent::Retrying { attempt, max, delay_ms, .. }) => {
+                retry_since.get_or_insert_with(Instant::now);
+                retrying = true;
+                drop(b);
+                shared.stream(&task.id, &ServerMessage::Event { revision: 0, change: Change::Retrying { task: task.id.clone(), retry: Some(neko_protocol::RetryNote { attempt, max, delay_ms }) } });
+            }
             // That it is alive is counted above; nothing else comes of it.
             Some(neko_core::runtime::AgentEvent::Alive { .. }) => {}
             Some(neko_core::runtime::AgentEvent::Finished(_)) if shared.stopping.load(Ordering::SeqCst) => {
@@ -707,6 +721,11 @@ fn run(shared: &Arc<Shared>, task: &Task, words: Option<String>, wake: Option<Ve
                 if o == Outcome::Stopped {
                     crate::gitlock::clear_stale(shared, &task.id, std::path::Path::new(&place.workdir));
                 }
+                // Busy, it says how long it kept trying: from the first retry to its end.
+                let o = match o {
+                    Outcome::Failed(Failure::Busy { tries, secs: None, model }) => Outcome::Failed(Failure::Busy { tries, secs: retry_since.map(|t| t.elapsed().as_secs()), model }),
+                    o => o,
+                };
                 finish(match (limit.take(), o) {
                     (Some(f), Outcome::Stopped) => Outcome::Failed(f),
                     (None, Outcome::Stopped) if interrupted => Outcome::Interrupted,

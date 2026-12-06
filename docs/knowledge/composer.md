@@ -193,6 +193,8 @@ menu is open (a hairline then), no focus ring until a key moves focus. ⌘⇧M, 
   `new-thread-chips`, `new-thread-chips-access-open`, `new-thread-crew-capped`; rig scenario `new-thread-chips`.
 - **Not here yet:** `+` attachments, and the `@` and `/` menus (S15b).
 
+A busy provider's card (`transcript.md`, "When the provider is busy") sends "Try again." as a follow-up, and with another model sets the model chip first.
+
 ## Not here yet
 
 - Send now as an interrupt (it steers), and an `interrupt` of a kitten from the activity bar (× stops).

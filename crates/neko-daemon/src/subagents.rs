@@ -587,6 +587,15 @@ fn report(shared: &Arc<Shared>, task: &Task, said: Option<&str>) {
             _ => "It ended without saying anything.".to_owned(),
         };
     }
+    // Ended because the provider was busy: say so, so the agent starts it again instead of treating the work as wrong.
+    let busy = said.is_none() && task.status == TaskStatus::Failed && core.store.newest_error_notice(&task.id).ok().flatten().is_some_and(|p| matches!(&p.body, neko_protocol::PartBody::Notice { failure: Some(neko_protocol::FailureKind::Busy), .. }));
+    if busy {
+        let before = summary.trim().to_owned();
+        summary = "It stopped because Anthropic was busy and Claude Code's retries ran out. Nothing was wrong with the task; start it again.".to_owned();
+        if !before.is_empty() && before != "It ended without saying anything." {
+            summary.push_str(&format!(" Its last words before that: {before}"));
+        }
+    }
     summary.push_str(&note);
     let w = WakeRow {
         id: core.new_id("wake"),
@@ -594,7 +603,7 @@ fn report(shared: &Arc<Shared>, task: &Task, said: Option<&str>) {
         subagent: task.id.clone(),
         number: of.number.clone(),
         title: task.title.clone(),
-        status: rules::status_word(task.status).to_owned(),
+        status: if busy { "busy".to_owned() } else { rules::status_word(task.status).to_owned() },
         summary,
         files,
         branch,

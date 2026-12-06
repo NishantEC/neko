@@ -218,6 +218,20 @@ fn three_failed_runs_in_a_row_turn_the_round_off_and_it_says_so_in_the_task() {
 }
 
 #[test]
+fn runs_that_failed_because_the_provider_was_busy_never_turn_the_round_off() {
+    let d = daemon("rounds-busy");
+    let mut c = screen(&d);
+    let r = hourly(&mut c, "Busy day", "Do it [fake:busy:1:10]");
+    for n in 1..=4 {
+        clock(&mut c, 61 * n);
+        wait_for("a busy run", || Some(tasks_of(&mut c, &r.id)).filter(|t| t.len() == n as usize && t.iter().all(|t| t.status == TaskStatus::Failed)));
+    }
+    std::thread::sleep(Duration::from_millis(500));
+    let row = round(&mut c, &r.id);
+    assert!(row.on && row.status != RoundStatus::Braked, "four busy runs in a row are not the round's fault: {row:?}");
+}
+
+#[test]
 fn a_restart_does_not_run_a_time_twice_or_lose_the_rounds_or_the_pause() {
     let mut d = daemon("rounds-restart");
     let dir = d.dir.clone();

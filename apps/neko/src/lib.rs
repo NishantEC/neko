@@ -9,6 +9,7 @@ pub mod account_band;
 pub mod ask_card;
 pub mod briefing;
 pub mod briefing_view;
+pub mod busy_card;
 pub mod browser;
 pub mod browser_view;
 pub mod cattain;

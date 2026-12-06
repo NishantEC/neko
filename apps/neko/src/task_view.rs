@@ -401,7 +401,7 @@ fn part_el(s: &App, t: &Theme, book: &Book, r: &Run, w: &Who, p: &Part, streamin
         PartBody::Permission { permission } => book.permissions.get(permission).map(|perm| turn::request(s, t, perm, &w.subject(), s.typing_in_composer())),
         PartBody::Agent { text: words, .. } if words.trim().is_empty() => None,
         PartBody::Agent { text: words, .. } => Some(answer(t, &key, words, streaming, last, muted)),
-        PartBody::Notice { .. } => notice(t, p),
+        PartBody::Notice { .. } => crate::busy_card::card(s, t, book, p).or_else(|| notice(t, p)),
         PartBody::ToSubagent { .. } => crate::subagents_view::to_kitten_note(s, t, p, &w.subject()),
         PartBody::CattainMade { .. } => crate::cattain_view::made_note(s, t, p),
         PartBody::Person { .. } | PartBody::RulesChanged { .. } | PartBody::Subagent { .. } | PartBody::Wake { .. } | PartBody::CrewWake { .. } | PartBody::EventWake { .. } | PartBody::Brief { .. } | PartBody::KittenMerge { .. } | PartBody::Landed { .. } => None,
@@ -536,7 +536,7 @@ fn run_block(s: &App, t: &Theme, book: &Book, r: &Run, parts: &[&Part], task: &T
         if !streaming && !waiting && !tool_running {
             let steps = parts.iter().filter(|p| matches!(p.body, PartBody::Tool { .. })).count();
             if let Some(last) = chunks.last_mut() {
-                last.push(turn::live_line(t, r, &w.subject(), book.thinking, steps));
+                last.push(turn::live_line(t, r, &w.subject(), book.thinking, book.retry.as_ref(), steps));
             }
         }
         // A turn that has said nothing yet still stands (its live line, or nothing while it streams its first words).

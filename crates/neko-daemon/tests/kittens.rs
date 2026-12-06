@@ -787,3 +787,18 @@ fn five_kittens_asked_three_work_and_two_start_as_the_others_finish() {
     done(&mut c, &t.id);
     assert_eq!(wakes(&transcript(&mut c, &t.id)).len(), 5);
 }
+
+#[test]
+fn a_kitten_that_ended_because_the_provider_was_busy_says_so_to_its_thread() {
+    let r = rig("kitten-busy", &[]);
+    let mut c = r.client();
+    let t = create(&mut c, &script(&[start("Check links", "Look [fake:busy:2:20]", json!({}))]), None);
+    done(&mut c, &t.id);
+    let k = kitten(&mut c, &t.id, "1");
+    assert_eq!(k.status, TaskStatus::Failed);
+    let w = wakes(&transcript(&mut c, &t.id));
+    let found = w.iter().find(|x| x.0 == "1").expect("a report for the kitten");
+    assert_eq!(found.1, "busy", "not a generic failure: {found:?}");
+    assert!(found.3.contains("Anthropic was busy") && found.3.contains("start it again"), "{found:?}");
+    assert!(r.messages().iter().any(|m| m.contains("status=\"busy\"")), "the thread's agent read it as busy");
+}

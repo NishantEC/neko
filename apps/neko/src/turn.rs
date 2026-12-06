@@ -164,11 +164,14 @@ pub fn rail(t: &Theme, steps: Vec<El>) -> El {
 
 /// The live line: what the agent is doing now, with the step it is on: one quiet line with the turning mark a running step has. Its
 /// name for assistive technology says who ("The agent is thinking").
-pub fn live_line(t: &Theme, r: &Run, name: &str, thinking: bool, steps: usize) -> El {
+pub fn live_line(t: &Theme, r: &Run, name: &str, thinking: bool, retry: Option<&neko_protocol::RetryNote>, steps: usize) -> El {
     let doing = if thinking { "thinking" } else { "working" };
-    let label = format!("{name} is {doing}");
     let seen = if thinking { "Thinking…" } else { "Working…" };
-    let words = if steps > 0 { format!("{seen} · step {}", steps + 1) } else { seen.to_owned() };
+    // Claude Code is trying a busy provider again: that is what the line says until it works or gives up.
+    let (label, words) = match retry {
+        Some(n) => (format!("Anthropic is busy, trying again, try {}", n.attempt.max(1)), crate::busy_card::live_words(n)),
+        None => (format!("{name} is {doing}"), if steps > 0 { format!("{seen} · step {}", steps + 1) } else { seen.to_owned() }),
+    };
     row()
         .key(format!("run-{}-working", r.id.0))
         .role("status")

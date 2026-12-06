@@ -184,7 +184,7 @@ impl RunBook {
     /// A quiet note inside this run (not between its parts: the run stays one block). Used when Neko refuses something the agent asked
     /// for with its own tools and the person should read why.
     pub fn notice(&mut self, core: &mut Core, tone: Tone, text: String, now: i64) -> Result<Vec<Out>, StoreError> {
-        self.new_part(core, PartBody::Notice { tone, text, next: None, failure: None }, now, true)
+        self.new_part(core, PartBody::Notice { tone, text, next: None, failure: None, busy: None }, now, true)
     }
 
     /// The agent asked a question with Neko's tools (`ask_parent`, `ask_person`): the run carries it, and ends `asked` whatever its last
@@ -446,7 +446,7 @@ impl RunBook {
                 }
             }
             // Limit news is the daemon's (it holds back what it starts by itself); the transcript has nothing to say of it.
-            AgentEvent::RateLimit { .. } => {}
+            AgentEvent::RateLimit { .. } | AgentEvent::Retrying { .. } => {}
             AgentEvent::Usage(r) => {
                 self.run.usage = Some(Usage {
                     input_tokens: r.input_tokens,
@@ -758,7 +758,7 @@ impl RunBook {
         if let Outcome::Failed(f) = &outcome {
             let (text, next) = notice(&self.who, f);
             self.run.reason = Some(text.clone());
-            out.extend(self.new_part(core, PartBody::Notice { tone: Tone::Error, text, next, failure: failure_kind(f) }, now, true)?);
+            out.extend(self.new_part(core, PartBody::Notice { tone: Tone::Error, text, next, failure: failure_kind(f), busy: busy_info(f) }, now, true)?);
         }
         if outcome == Outcome::Stopped {
             self.run.reason = Some("You stopped it.".to_owned());
@@ -830,7 +830,16 @@ pub fn failure_kind(f: &Failure) -> Option<FailureKind> {
         Failure::Crashed { .. } | Failure::Reported(_) => Some(FailureKind::Crashed),
         Failure::TimedOut => Some(FailureKind::TimedOut),
         Failure::Stalled => Some(FailureKind::Stalled),
+        Failure::Busy { .. } => Some(FailureKind::Busy),
         Failure::HookMissing | Failure::Unchecked { .. } => None,
+    }
+}
+
+/// What a busy provider cost, for the notice's card.
+pub fn busy_info(f: &Failure) -> Option<neko_protocol::BusyInfo> {
+    match f {
+        Failure::Busy { tries, secs, model } => Some(neko_protocol::BusyInfo { tries: *tries, secs: secs.map(|s| s.min(u32::MAX as u64) as u32), model: model.clone() }),
+        _ => None,
     }
 }
 
@@ -873,6 +882,7 @@ pub fn notice(who: &Who, f: &Failure) -> (String, Option<String>) {
         Failure::Reported(words) => (format!("{n} could not finish: {words}"), Some("Send a follow-up to try again.".to_owned())),
         Failure::TimedOut => ("This worked for 4 hours, the longest one run may work, so Neko stopped it.".to_owned(), Some("Send a follow-up to carry on where it stopped.".to_owned())),
         Failure::Stalled => (format!("{n} said nothing for 5 minutes, so Neko stopped it."), Some("Send a follow-up to try again.".to_owned())),
+        Failure::Busy { .. } => ("Anthropic is busy right now.".to_owned(), Some("Try again in a moment, or with another model.".to_owned())),
         Failure::HookMissing => (
             "Neko's permission check is missing, so it did not start this run.".to_owned(),
             Some("Reinstall Neko, or choose another permission mode in Settings (⌘,), then send a follow-up.".to_owned()),
@@ -923,7 +933,7 @@ pub fn wake_notes(core: &mut Core, task: &TaskId, run: Option<&RunId>, wakes: &[
 /// of failure the person can act on, if it is one.
 pub fn standalone_notice(core: &mut Core, task: &Task, tone: Tone, text: String, next: Option<String>, failure: Option<FailureKind>) -> Result<Vec<Out>, StoreError> {
     let now = core.now();
-    let part = Part { id: PartId(core.new_id("part")), task: task.id.clone(), run: None, seq: core.store.next_part_seq(&task.id)?, at_ms: now, ended_ms: Some(now), body: PartBody::Notice { tone, text, next, failure } };
+    let part = Part { id: PartId(core.new_id("part")), task: task.id.clone(), run: None, seq: core.store.next_part_seq(&task.id)?, at_ms: now, ended_ms: Some(now), body: PartBody::Notice { tone, text, next, failure, busy: None } };
     let rev = core.store.insert_part(&part, now)?;
     Ok(vec![Out::Change(rev, Change::PartChanged { part })])
 }

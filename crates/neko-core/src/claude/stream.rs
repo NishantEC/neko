@@ -78,6 +78,8 @@ pub struct Mapper {
     pub limit: Option<Option<String>>,
     /// The failure the last turn reported.
     pub failure: Option<Failure>,
+    /// The highest retry number Claude Code reported in this turn (`api_retry`).
+    retries: u32,
     pub turns: u32,
     /// Lines that were not JSON (kept short, for a crash's reason).
     pub noise: Vec<String>,
@@ -116,6 +118,18 @@ impl Mapper {
             "system" if s(&v["subtype"]) == Some("thinking_tokens") => out.push(Said::Event(AgentEvent::ThinkingStarted)),
             "system" if s(&v["tag"]) == Some("hook_no_verdict") || !v["hook_no_verdict"].is_null() => {
                 out.push(Said::Event(AgentEvent::Unchecked { tool_use: s(&v["hook_no_verdict"]["tool_use_id"]).map(str::to_owned) }))
+            }
+            "system" if s(&v["subtype"]) == Some("api_retry") => {
+                // Claude Code is trying a failed API call again: `attempt`, `max_retries`, `retry_delay_ms`, `error_status` (null for a
+                // dropped connection). Documented in its SDK types; never seen from a real overload in a Neko run (runtimes.md).
+                let attempt = v["attempt"].as_u64().unwrap_or(0) as u32;
+                self.retries = self.retries.max(attempt);
+                out.push(Said::Event(AgentEvent::Retrying {
+                    attempt,
+                    max: v["max_retries"].as_u64().unwrap_or(0) as u32,
+                    delay_ms: v["retry_delay_ms"].as_u64().unwrap_or(0),
+                    status: v["error_status"].as_u64().map(|n| n as u16),
+                }));
             }
             "system" => self.system(&v, &mut out),
             // A subagent's own stream stays inside its tool call.
@@ -257,6 +271,11 @@ impl Mapper {
         if !v["parent_tool_use_id"].is_null() {
             return;
         }
+        // The error Claude Code writes into the conversation when its retries ran out ("API Error: 529 …") is no answer: the run's end
+        // says it, in Neko's words.
+        if v["is_api_error_message"].as_bool() == Some(true) && (v["api_error_status"].as_u64().is_some_and(|n| BUSY_STATUSES.contains(&n)) || m["content"].as_array().into_iter().flatten().any(|b| s(&b["text"]).is_some_and(busy_words))) {
+            return;
+        }
         let u = &m["usage"];
         if u.is_object() {
             let held = ["input_tokens", "cache_read_input_tokens", "cache_creation_input_tokens"].iter().filter_map(|k| u[*k].as_u64()).sum::<u64>();
@@ -369,6 +388,10 @@ impl Mapper {
         let words = s(&v["result"]).map(str::to_owned).unwrap_or_else(|| v["errors"].as_array().map(|e| e.iter().filter_map(s).collect::<Vec<_>>().join("; ")).unwrap_or_default());
         let failed = v["is_error"].as_bool() == Some(true) || s(&v["subtype"]).is_some_and(|t| t != "success");
         self.failure = classify(&words, failed, self.limit.clone());
+        if failed && self.failure.as_ref().is_some_and(|f| matches!(f, Failure::Reported(_))) && busy_result(v, &words) {
+            self.failure = Some(Failure::Busy { tries: self.retries, secs: None, model: self.model.clone() });
+        }
+        self.retries = 0;
         out.push(Said::TurnEnded { ok: self.failure.is_none() });
     }
 }
@@ -407,6 +430,24 @@ pub const INTERNAL_TOOLS: &[&str] = &[
 
 /// What Claude Code puts to the person themselves: asked about until Neko shows each as a card of its own.
 pub const PERSON_TOOLS: &[&str] = &["AskUserQuestion", "ExitPlanMode"];
+
+/// The statuses that say the provider, not the request, was the trouble: overloaded (529) and the server's own 5xx.
+pub const BUSY_STATUSES: [u64; 5] = [500, 502, 503, 504, 529];
+
+/// Whether a failed `result` says the provider was busy or overloaded when Claude Code gave up: its `api_error_status` (529 or a 5xx),
+/// its `api_error_type` (`overloaded_error`), or, for a CLI that sends neither, the words it ended with ("API Error: 529 …",
+/// "overloaded_error"). A rate limit (429) is not this.
+pub fn busy_result(v: &Value, words: &str) -> bool {
+    if v["api_error_status"].as_u64().is_some_and(|n| BUSY_STATUSES.contains(&n)) || s(&v["api_error_type"]) == Some("overloaded_error") {
+        return true;
+    }
+    busy_words(words)
+}
+
+fn busy_words(words: &str) -> bool {
+    let lower = words.to_lowercase();
+    lower.contains("overloaded_error") || BUSY_STATUSES.iter().any(|n| lower.starts_with(&format!("api error: {n}")))
+}
 
 /// What a turn's words and flags say went wrong, if anything.
 pub fn classify(words: &str, failed: bool, limit: Option<Option<String>>) -> Option<Failure> {
@@ -764,6 +805,38 @@ mod tests {
         // A thought with words still comes through.
         let said = feed(&mut m, &[r#"{"type":"assistant","message":{"id":"m2","content":[{"type":"thinking","thinking":"Check the tests first."}]},"parent_tool_use_id":null}"#]);
         assert!(events(&said).contains(&AgentEvent::ThinkingDelta("Check the tests first.".into())));
+    }
+
+    #[test]
+    fn a_busy_provider_is_retried_in_view_and_its_end_is_busy_not_a_failure_to_report() {
+        let mut m = Mapper::new();
+        let said = feed(&mut m, &[
+            r#"{"type":"system","subtype":"init","session_id":"s1","model":"claude-opus-5-5"}"#,
+            r#"{"type":"system","subtype":"api_retry","attempt":1,"max_retries":10,"retry_delay_ms":500,"error_status":529,"error":"overloaded","session_id":"s1"}"#,
+            r#"{"type":"system","subtype":"api_retry","attempt":2,"max_retries":10,"retry_delay_ms":1000,"error_status":null,"error":"unknown","session_id":"s1"}"#,
+            r#"{"type":"assistant","message":{"id":"e1","content":[{"type":"text","text":"API Error: Repeated 529 Overloaded errors"}]},"is_api_error_message":true,"api_error_status":529,"parent_tool_use_id":null}"#,
+            r#"{"type":"result","subtype":"success","is_error":true,"result":"API Error: Repeated 529 Overloaded errors","api_error_status":529,"api_error_type":"overloaded_error","session_id":"s1"}"#,
+        ]);
+        let ev = events(&said);
+        assert!(ev.contains(&AgentEvent::Retrying { attempt: 1, max: 10, delay_ms: 500, status: Some(529) }));
+        assert!(ev.contains(&AgentEvent::Retrying { attempt: 2, max: 10, delay_ms: 1000, status: None }));
+        assert!(!ev.iter().any(|e| matches!(e, AgentEvent::TextDelta(_))), "Claude Code's error line is no answer: {ev:?}");
+        assert_eq!(m.failure, Some(Failure::Busy { tries: 2, secs: None, model: Some("claude-opus-5-5".into()) }));
+        // A 5xx or only the words say the same; a rate limit and a 400 do not.
+        for (extra, words, busy) in [
+            (r#""api_error_status":503"#, "API Error: 503 upstream", true),
+            (r#""x":1"#, "API Error: 529 {\"type\":\"error\",\"error\":{\"type\":\"overloaded_error\"}}", true),
+            (r#""api_error_status":429"#, "API Error: 429 rate limited", false),
+            (r#""api_error_status":400"#, "API Error: 400 bad request", false),
+        ] {
+            let mut m = Mapper::new();
+            feed(&mut m, &[&format!(r#"{{"type":"result","subtype":"success","is_error":true,"result":{},{extra}}}"#, serde_json::to_string(words).unwrap())]);
+            assert_eq!(matches!(m.failure, Some(Failure::Busy { .. })), busy, "{words}: {:?}", m.failure);
+        }
+        // The account's limit still wins.
+        let mut m = Mapper::new();
+        feed(&mut m, &[r#"{"type":"rate_limit_event","rate_limit_info":{"status":"rejected","resetsAt":1900000000}}"#, r#"{"type":"result","subtype":"success","is_error":true,"result":"API Error: 529","api_error_status":529}"#]);
+        assert!(matches!(m.failure, Some(Failure::UsageLimit { .. })), "{:?}", m.failure);
     }
 
     #[test]

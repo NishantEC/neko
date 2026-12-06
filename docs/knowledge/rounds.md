@@ -114,7 +114,7 @@ is skipped and recorded: "The last run is still working." or "The last run is wa
 
 ## Brakes
 
-- **Three failed runs in a row** (task status `failed`; a success or a question resets the count; a stopped or interrupted run
+- **Three failed runs in a row** (task status `failed`, except a run that ended because the provider was busy, which neither adds nor clears the count: `transcript.md`, "When the provider is busy"; a success or a question resets the count; a stopped or interrupted run
   neither adds nor resets) turn the round off. A notice in its last task ("This round turned itself off after 3 failed runs in a
   row.") and the round's note say so. Turning it on clears the brake and counts from then.
 - **A missing folder, a removed workspace, a retired cat:** the time is skipped with the reason ("The folder of acme-api was not

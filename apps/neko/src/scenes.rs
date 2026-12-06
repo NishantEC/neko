@@ -63,6 +63,8 @@ pub const SCENES: &[Scene] = &[
     ("activity-open", |s| { composer::activity_open(s); finish(s) }),
     ("activity-open-queued", |s| { composer::activity_with_queue(s); finish(s) }),
     ("task-failed", |s| { task_failed(s); finish(s) }),
+    ("task-busy", |s| { task_busy(s); finish(s) }),
+    ("task-busy-retrying", |s| { task_busy_retrying(s); finish(s) }),
     ("task-thinking", |s| { task_thinking(s); finish(s) }),
     ("task-talked", |s| { task_talked(s); finish(s) }),
     ("task-asked", |s| { task_asked(s); finish(s) }),
@@ -1138,8 +1140,14 @@ impl Script {
         self.part(PartBody::Permission { permission: id }, 6, true)
     }
 
+    /// The notice of a busy provider: the card says the rest (docs/knowledge/transcript.md, "When the provider is busy").
+    fn busy(&mut self, tries: u32, secs: u32, model: &str) -> &mut Self {
+        let busy = Some(neko_protocol::BusyInfo { tries, secs: Some(secs), model: Some(model.into()) });
+        self.part(PartBody::Notice { tone: Tone::Error, text: "Anthropic is busy right now.".into(), next: Some("Try again in a moment, or with another model.".into()), failure: Some(neko_protocol::FailureKind::Busy), busy }, 0, true)
+    }
+
     fn notice(&mut self, tone: Tone, words: &str, next: &str) -> &mut Self {
-        self.part(PartBody::Notice { tone, text: words.into(), next: Some(next.into()), failure: None }, 0, true)
+        self.part(PartBody::Notice { tone, text: words.into(), next: Some(next.into()), failure: None, busy: None }, 0, true)
     }
 }
 
@@ -1340,6 +1348,29 @@ fn task_failed(s: &mut App) {
     r.reason = Some("Claude Code has reached its usage limit.".into());
     r.usage = Some(Usage { input_tokens: 2_100, output_tokens: 90, cached_tokens: 0, cost_usd: None, model: None, pricing: Pricing::ApiEquivalent, reported_by: "Claude Code".into(), context_tokens: None, context_window: None });
     open_with(s, TaskStatus::Failed, vec![r], vec![sc]);
+}
+
+fn task_busy(s: &mut App) {
+    let task = &sample_tasks()[1];
+    let mut sc = Script::new(task, "run_1", start(s));
+    sc.think("I will look for the button first.", 2);
+    sc.tool("Grep", "Settings", "{\n  \"pattern\": \"Settings\"\n}", "src/toolbar.rs:12", ToolState::Done, 1);
+    sc.busy(6, 41, "claude-opus-5-5");
+    let mut r = run("run_1", task, RunStatus::Failed, start(s), 49);
+    r.reason = Some("Anthropic is busy right now.".into());
+    open_with(s, TaskStatus::Failed, vec![r], vec![sc]);
+}
+
+fn task_busy_retrying(s: &mut App) {
+    let task = &sample_tasks()[1];
+    let mut sc = Script::new(task, "run_1", start(s));
+    sc.think("I will look for the button first.", 2);
+    sc.tool("Grep", "Settings", "{\n  \"pattern\": \"Settings\"\n}", "src/toolbar.rs:12", ToolState::Done, 1);
+    let r = run("run_1", task, RunStatus::Running, start(s), 0);
+    open_with(s, TaskStatus::Working, vec![r], vec![sc]);
+    if let Some(b) = s.books.get_mut(&s.tasks[1].id) {
+        b.retry = Some(neko_protocol::RetryNote { attempt: 3, max: 10, delay_ms: 4_000 });
+    }
 }
 
 fn task_stopped(s: &mut App) {
@@ -1668,7 +1699,7 @@ fn task_undo_dropped(s: &mut App) {
         seq: person.seq + 1,
         at_ms: person.at_ms,
         ended_ms: Some(person.at_ms),
-        body: PartBody::Notice { tone: Tone::Info, text: "This message starts from the undone files, so the undone run can no longer be redone.".into(), next: None, failure: None },
+        body: PartBody::Notice { tone: Tone::Info, text: "This message starts from the undone files, so the undone run can no longer be redone.".into(), next: None, failure: None, busy: None },
     };
     scripts[1].parts.insert(1, notice);
     open_with(s, TaskStatus::Done, runs, scripts);

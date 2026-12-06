@@ -707,7 +707,10 @@ impl Core {
             // The `asked` state ends a run's work but not its wait: the line closes once, as asked.
             self.store.conn.execute("UPDATE round_runs SET ended = ?2 WHERE id = ?1", params![run.id, crate::store::status_name(end)])?;
             let Some(mut row) = self.store.get_round_row(&run.round)? else { continue };
+            // A busy provider is not the round's fault: such a run neither adds to the count nor clears it (docs/knowledge/rounds.md).
+            let busy = end == RunEnd::Failed && task.as_ref().is_some_and(|t| self.store.newest_error_notice(&t.id).ok().flatten().is_some_and(|p| matches!(&p.body, neko_protocol::PartBody::Notice { failure: Some(neko_protocol::FailureKind::Busy), .. })));
             match end {
+                RunEnd::Failed if busy => {}
                 RunEnd::Failed => row.fail_streak += 1,
                 RunEnd::Done | RunEnd::Asked => row.fail_streak = 0,
                 _ => {}

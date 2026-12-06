@@ -289,9 +289,9 @@ pub(crate) fn item_row(s: &App, t: &Theme, item: &NeedsItem, workspace: &str, po
                 body = body.child(copy_line(t, &format!("{key}-command"), c));
             }
             // A run that stopped unexpectedly can be tried again: the same words the person would type.
-            if failure.is_unexpected() {
+            if failure.is_unexpected() || failure.is_busy() {
                 let a = id.clone();
-                controls = controls.child(answer(t, format!("{key}-retry"), "Retry", ButtonVariant::Default, true, move |s: &mut App| s.retry_need(&a)));
+                controls = controls.child(answer(t, format!("{key}-retry"), if failure.is_busy() { "Try again" } else { "Retry" }, ButtonVariant::Default, true, move |s: &mut App| s.retry_need(&a)));
             }
         }
         Need::Account { next, command, resets, text: said, .. } => {

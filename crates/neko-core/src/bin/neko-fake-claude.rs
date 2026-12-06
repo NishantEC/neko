@@ -21,6 +21,7 @@
 //! | `spawn-stay:PIDFILE` | The same, then keeps streaming until stopped. |
 //! | `crash` | Says something on stderr and exits with code 3. |
 //! | `limit` (or `usage-limit`) | The account's usage limit is reached: its start and its echo, then a limit `result`, with no model call. |
+//! | `busy` (`busy:TRIES:DELAY_MS`) | The provider is overloaded: TRIES (default 3) `system` / `api_retry` lines DELAY_MS apart (default 300; `error_status` 529, `error` `overloaded`), then the error Claude Code writes into the conversation and a `result` with `is_error`, `api_error_status` 529 and `api_error_type` `overloaded_error`, as its SDK types document. A follow-up without the tag (the card's Try again) answers as `plain`. |
 //! | `no-session` | With `--resume ID`, exits 1 before its start saying "No conversation found with session ID: ID" on stderr, as Claude Code does for a conversation it no longer has. Without `--resume` it answers as `plain`. |
 //! | `signin` | Not signed in. |
 //! | `question` | Answers with a question for the person (the task is then theirs to answer). |
@@ -1033,6 +1034,26 @@ impl Fake {
                 let resets = now_s() + 3600;
                 out(json!({"type":"rate_limit_event","rate_limit_info":{"status":"rejected","resetsAt":resets,"rateLimitType":"five_hour"},"session_id":self.session}));
                 self.result(&format!("Claude AI usage limit reached|{resets}"), true);
+            }
+            "busy" => {
+                let mut parts = arg.split(':');
+                let tries: u32 = parts.next().and_then(|n| n.parse().ok()).unwrap_or(3);
+                let delay: u64 = parts.next().and_then(|n| n.parse().ok()).unwrap_or(300);
+                for attempt in 1..=tries {
+                    let uuid = self.id("uuid");
+                    out(json!({"type":"system","subtype":"api_retry","attempt":attempt,"max_retries":10,"retry_delay_ms":delay,"error_status":529,"error":"overloaded","uuid":uuid,"session_id":self.session}));
+                    std::thread::sleep(Duration::from_millis(delay));
+                }
+                let words = "API Error: Repeated 529 Overloaded errors \u{b7} https://status.example.com";
+                let msg = self.message();
+                out(json!({"type":"assistant","message":{"id":msg,"model":model(),"role":"assistant","content":[{"type":"text","text":words}]},"is_api_error_message":true,"api_error_status":529,"error":"overloaded","parent_tool_use_id":null,"session_id":self.session}));
+                out(json!({
+                    "type":"result","subtype":"success","is_error":true,"duration_ms":1200,"duration_api_ms":0,"num_turns":1,"result":words,
+                    "api_error_status":529,"api_error_type":"overloaded_error",
+                    "session_id":self.session,"total_cost_usd":0.0,
+                    "usage":{"input_tokens":0,"cache_creation_input_tokens":0,"cache_read_input_tokens":0,"output_tokens":0},
+                    "modelUsage":{},"permission_denials":[]
+                }));
             }
             "signin" => {
                 self.result("Not logged in · Please run /login", true);
