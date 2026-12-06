@@ -134,6 +134,19 @@ impl<'a> Page<'a> {
         Ok(Where { url: string(&v, "url"), title: string(&v, "title") })
     }
 
+    /// Waits for the page to finish loading, up to `load`. Whether it did. A browser just started on an address is on a page that is
+    /// still empty when its debugging link is up (a real Chrome showed a read straight after Take over finding no text and no title).
+    pub fn wait_ready(&mut self, load: Duration) -> bool {
+        let end = Instant::now() + load;
+        while Instant::now() < end {
+            if self.evaluate(js::ready_state()).is_ok_and(|v| v.as_str() == Some("complete")) {
+                return true;
+            }
+            std::thread::sleep(Duration::from_millis(100));
+        }
+        false
+    }
+
     /// Opens an address and waits for it to load, up to `load`. Returns where the page is after: a redirect shows in the address.
     pub fn open(&mut self, url: &str, load: Duration) -> Result<(Where, bool), PageError> {
         let r = self.call("Page.navigate", json!({"url": url}))?;

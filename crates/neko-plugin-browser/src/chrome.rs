@@ -80,6 +80,11 @@ pub trait Running: Send {
     fn stop(&mut self);
     /// Its process, when it has one, for the pid file (a daemon that dies leaves it; the next one reaps it by this).
     fn pid(&self) -> Option<u32>;
+    /// The debugging address of the one page this browser is for, when the browser is shared and the first page of its list is not
+    /// ours ([`ExistingChrome`]). None: the first page of `addr` is the one.
+    fn page_ws(&self) -> Option<String> {
+        None
+    }
 }
 
 /// Starts browsers.
@@ -152,6 +157,85 @@ impl Running for Spawned {
 
     fn pid(&self) -> Option<u32> {
         Some(self.child.id())
+    }
+}
+
+/// A Chrome somebody else started and that this launcher only connects to: a test-only stand-in for [`ChromeLauncher`], chosen by
+/// `NEKO_BROWSER_CDP_URL` in a debug daemon (a release build never reads it). Each launch makes a browser context of its own in that
+/// Chrome and one page in it; stopping closes that page and drops that context, and nothing else: the Chrome, and every page of
+/// anyone else in it, is left alone. It exists so a machine that never lets a test start its own Chrome can still prove the page
+/// scripts against a real one (`scripts/qa/browser-real.sh`). The profile folder is not used (a context has none on disk) and a
+/// window cannot be shown: a visible launch is the same headless page.
+pub struct ExistingChrome {
+    /// `127.0.0.1:PORT`.
+    pub addr: String,
+}
+
+impl ExistingChrome {
+    /// From `http://127.0.0.1:9333`, `127.0.0.1:9333` or `ws://…` (the scheme and any path are dropped).
+    pub fn from_url(url: &str) -> Self {
+        let rest = url.split_once("://").map_or(url, |(_, r)| r);
+        ExistingChrome { addr: rest.split('/').next().unwrap_or(rest).to_owned() }
+    }
+
+    fn browser(addr: &str) -> Result<crate::cdp::WsCdp, String> {
+        let ws = crate::cdp::browser_ws(addr, Duration::from_secs(5)).map_err(|e| format!("The shared Chrome at {addr} did not answer: {e}."))?;
+        crate::cdp::WsCdp::connect(&ws, Duration::from_secs(5)).map_err(|e| format!("The shared Chrome at {addr} did not accept the link: {e}."))
+    }
+}
+
+struct Borrowed {
+    addr: String,
+    context: String,
+    target: String,
+}
+
+impl Running for Borrowed {
+    fn addr(&self) -> String {
+        self.addr.clone()
+    }
+
+    fn alive(&mut self) -> bool {
+        crate::cdp::http(&self.addr, "GET", "/json/list", Duration::from_secs(3)).is_ok_and(|b| b.contains(&format!("\"{}\"", self.target)))
+    }
+
+    fn stop(&mut self) {
+        if let Ok(mut c) = ExistingChrome::browser(&self.addr) {
+            use crate::cdp::Cdp;
+            let w = Duration::from_secs(5);
+            let _ = c.call("Target.closeTarget", serde_json::json!({"targetId": self.target}), w);
+            let _ = c.call("Target.disposeBrowserContext", serde_json::json!({"browserContextId": self.context}), w);
+        }
+    }
+
+    fn pid(&self) -> Option<u32> {
+        None
+    }
+
+    fn page_ws(&self) -> Option<String> {
+        Some(format!("ws://{}/devtools/page/{}", self.addr, self.target))
+    }
+}
+
+impl Launcher for ExistingChrome {
+    fn available(&self) -> Result<String, String> {
+        Self::browser(&self.addr).map(|_| "Shared Chrome (test)".to_owned())
+    }
+
+    fn launch(&self, _profile: &Path, _headed: bool, start_url: Option<&str>) -> Result<Box<dyn Running>, String> {
+        use crate::cdp::Cdp;
+        let mut c = Self::browser(&self.addr)?;
+        let w = Duration::from_secs(10);
+        let context = c.call("Target.createBrowserContext", serde_json::json!({}), w).map_err(|e| format!("The shared Chrome made no context: {e}."))?["browserContextId"].as_str().unwrap_or("").to_owned();
+        let made = c.call("Target.createTarget", serde_json::json!({"url": start_url.unwrap_or("about:blank"), "browserContextId": context, "width": 1280, "height": 800}), w);
+        let target = match made {
+            Ok(v) => v["targetId"].as_str().unwrap_or("").to_owned(),
+            Err(e) => {
+                let _ = c.call("Target.disposeBrowserContext", serde_json::json!({"browserContextId": context}), w);
+                return Err(format!("The shared Chrome made no page: {e}."));
+            }
+        };
+        Ok(Box::new(Borrowed { addr: self.addr.clone(), context, target }))
     }
 }
 

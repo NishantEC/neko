@@ -89,7 +89,18 @@ struct State {
     typed: Vec<(String, String)>,
     shots: u32,
     navigations: Vec<String>,
+    /// How many more `readyState` questions find the page still loading. A real Chrome that was just opened on an address, or has just
+    /// been navigated, answers a title and a read from an empty document until it has loaded.
+    loading: u32,
+    /// Browser contexts and pages made over the browser's own link (`Target.*`, what [`crate::chrome::ExistingChrome`] does), and
+    /// what was closed: lines like `context ctx1`, `target tgt1 in ctx1`, `close tgt1`, `dispose ctx1`.
+    targets: Vec<String>,
+    /// What the pointer is over in pick mode, for a test that wants to know the fake saw it.
+    picks: u32,
 }
+
+/// How many `readyState` questions a fresh navigation takes to load.
+const LOADING_QUESTIONS: u32 = 2;
 
 /// A running fake browser.
 pub struct FakeCdp {
@@ -105,7 +116,8 @@ impl FakeCdp {
         let listener = TcpListener::bind(("127.0.0.1", 0))?;
         let addr = listener.local_addr()?;
         let first = start_url.filter(|u| u.starts_with("http")).and_then(|u| resolve(u).ok()).unwrap_or_else(|| "about:blank".to_owned());
-        let state = Arc::new(Mutex::new(State { url: first.clone(), focused: None, typed: vec![], shots: 0, navigations: vec![first] }));
+        let loading = if first.starts_with("http") { LOADING_QUESTIONS } else { 0 };
+        let state = Arc::new(Mutex::new(State { url: first.clone(), focused: None, typed: vec![], shots: 0, navigations: vec![first], loading, targets: vec![], picks: 0 }));
         let stop = Arc::new(AtomicBool::new(false));
         let (s, st) = (state.clone(), stop.clone());
         let handle = std::thread::Builder::new().name("neko-fake-cdp".into()).spawn(move || {
@@ -139,6 +151,11 @@ impl FakeCdp {
     /// What was typed, as (selector, text).
     pub fn typed(&self) -> Vec<(String, String)> {
         lock(&self.state).typed.clone()
+    }
+
+    /// What was made and closed over the browser's own link, in order (see [`State::targets`]).
+    pub fn targets(&self) -> Vec<String> {
+        lock(&self.state).targets.clone()
     }
 
     /// How many pictures were taken.
@@ -227,8 +244,23 @@ fn serve(mut conn: TcpStream, addr: SocketAddr, state: &Arc<Mutex<State>>, stop:
         Some(b) => ("200 OK", b.to_string()),
         None => ("404 Not Found", String::new()),
     };
-    let _ = write!(conn, "HTTP/1.1 {status}\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{text}", text.len());
+    // Like a real Chrome: `Content-Length:N` with no space, `Connection: close` ignored, and the socket left open once the answer is
+    // written, until the client hangs up. A client that reads to the end waits for nothing here but its own deadline (found against a
+    // real Chrome: every call of the first client took its whole timeout).
+    let _ = write!(conn, "HTTP/1.1 {status}\r\nContent-Security-Policy:frame-ancestors 'none'\r\nContent-Length:{}\r\nContent-Type:application/json; charset=UTF-8\r\n\r\n{text}", text.len());
     let _ = conn.flush();
+    let _ = conn.set_read_timeout(Some(Duration::from_millis(100)));
+    for _ in 0..50 {
+        if stop.load(Ordering::SeqCst) {
+            break;
+        }
+        match conn.read(&mut raw) {
+            Ok(0) => break,
+            Ok(_) => {}
+            Err(e) if matches!(e.kind(), std::io::ErrorKind::WouldBlock | std::io::ErrorKind::TimedOut) => {}
+            Err(_) => break,
+        }
+    }
     let _ = conn.shutdown(Shutdown::Both);
 }
 
@@ -237,6 +269,7 @@ fn navigate(s: &mut State, url: &str) -> Result<(), String> {
     s.focused = None;
     s.navigations.push(to.clone());
     s.url = to;
+    s.loading = LOADING_QUESTIONS;
     Ok(())
 }
 
@@ -265,12 +298,48 @@ fn call(state: &Arc<Mutex<State>>, method: &str, params: &Value) -> (Value, bool
         }
         "Input.dispatchKeyEvent" => (json!({}), false),
         "Browser.close" => (json!({}), true),
+        // The browser's own link (what ExistingChrome uses to borrow a Chrome somebody else runs).
+        "Target.createBrowserContext" => {
+            let id = format!("ctx{}", s.targets.iter().filter(|l| l.starts_with("context ")).count() + 1);
+            s.targets.push(format!("context {id}"));
+            (json!({"browserContextId": id}), false)
+        }
+        "Target.createTarget" => {
+            let id = "fake1".to_owned();
+            s.targets.push(format!("target {id} in {}", params["browserContextId"].as_str().unwrap_or("")));
+            if let Some(u) = params["url"].as_str().filter(|u| u.starts_with("http")) {
+                let _ = navigate(&mut s, u);
+            }
+            (json!({"targetId": id}), false)
+        }
+        "Target.closeTarget" => {
+            s.targets.push(format!("close {}", params["targetId"].as_str().unwrap_or("")));
+            (json!({"success": true}), false)
+        }
+        "Target.disposeBrowserContext" => {
+            s.targets.push(format!("dispose {}", params["browserContextId"].as_str().unwrap_or("")));
+            (json!({}), false)
+        }
         "Runtime.evaluate" => {
             let expr = params["expression"].as_str().unwrap_or("");
             let Some((kind, args)) = parse_marker(expr) else { return (json!({"result": {"type": "undefined"}}), false) };
-            let p = page(&s.url);
+            let mut p = page(&s.url);
+            let loading = s.loading > 0;
+            if loading && kind != "ready" {
+                // Not loaded yet: the address is known, the document is empty.
+                p.title = String::new();
+                p.text = String::new();
+                p.elements = vec![];
+            }
             let value: Value = match kind.as_str() {
-                "ready" => json!("complete"),
+                "ready" => {
+                    if loading {
+                        s.loading -= 1;
+                        json!("loading")
+                    } else {
+                        json!("complete")
+                    }
+                }
                 "where" => json!({"url": s.url, "title": p.title}),
                 "size" => json!({"w": 1280, "h": 800}),
                 "focused" => json!({"password": s.focused.is_some_and(|f| f.1)}),
@@ -550,12 +619,45 @@ mod tests {
         let f = FakeCdp::start(Some("https://example.com/login")).unwrap();
         let mut c = session(&f);
         let mut p = Page::new(&mut c);
-        assert_eq!(p.whereabouts().unwrap().title, "Sign in", "started on the address it was given");
+        assert_eq!(p.whereabouts().unwrap().url, "https://example.com/login", "started on the address it was given");
+        assert_eq!(p.whereabouts().unwrap().title, "", "and, like a real Chrome just started, still loading it: an empty document");
+        assert!(p.wait_ready(LOAD));
+        assert_eq!(p.whereabouts().unwrap().title, "Sign in");
         p.type_text(Some("#email"), None, "asha@example.com", false).unwrap();
         assert_eq!(p.type_text(Some("#password"), None, "hunter2", true), Err(PageError::Password));
         assert_eq!(p.type_text(None, Some("password"), "hunter2", false), Err(PageError::Password), "found by its label too");
         assert_eq!(f.typed(), vec![("#email".to_owned(), "asha@example.com".to_owned())], "no password was typed, not even once");
         assert!(p.read(1000).unwrap().render().contains("a password or secret field"));
+    }
+
+    #[test]
+    fn the_debugging_ports_http_answers_are_read_though_the_socket_stays_open() {
+        // A real Chrome leaves the socket open after its answer: the client must stop at Content-Length, not wait for a close.
+        let f = FakeCdp::start(None).unwrap();
+        let t = std::time::Instant::now();
+        for _ in 0..3 {
+            assert!(crate::cdp::browser_ws(&f.addr(), Duration::from_secs(5)).unwrap().contains("/devtools/browser/"));
+            assert!(page_ws(&f.addr(), Duration::from_secs(5)).unwrap().contains("/devtools/page/"));
+        }
+        assert!(t.elapsed() < Duration::from_secs(2), "six calls took {:?}: the client waited for a close", t.elapsed());
+    }
+
+    #[test]
+    fn a_borrowed_chrome_gets_a_context_and_a_page_of_its_own_and_gives_back_only_those() {
+        let f = FakeCdp::start(None).unwrap();
+        let l = crate::chrome::ExistingChrome::from_url(&format!("http://{}", f.addr()));
+        assert_eq!(l.available().unwrap(), "Shared Chrome (test)");
+        let mut r = l.launch(Path::new("/unused"), true, Some("https://example.com/")).unwrap();
+        assert!(r.alive());
+        let ws = r.page_ws().expect("a page of its own, not the first of the list");
+        let mut c = WsCdp::connect(&ws, Duration::from_secs(3)).unwrap();
+        let mut p = Page::new(&mut c);
+        assert!(p.wait_ready(LOAD));
+        assert_eq!(p.whereabouts().unwrap().title, "Example Domain");
+        r.stop();
+        assert_eq!(f.targets(), ["context ctx1", "target fake1 in ctx1", "close fake1", "dispose ctx1"], "it closes its own page and context and nothing else");
+        assert!(crate::chrome::ExistingChrome::from_url("127.0.0.1:1").available().is_err());
+        assert_eq!(crate::chrome::ExistingChrome::from_url("http://127.0.0.1:9333/").addr, "127.0.0.1:9333");
     }
 
     #[test]

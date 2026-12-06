@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Neko Proof Page</title>
+<style>
+  body { font: 16px/1.5 system-ui, sans-serif; margin: 0; padding: 32px; max-width: 760px; color: #222; background: #fff; }
+  h1 { margin: 0 0 8px; }
+  .card { border: 1px solid #ddd; border-radius: 12px; padding: 16px; margin: 16px 0; }
+  .row { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+  button.save { background: #3b6ef5; color: #fff; border: 0; border-radius: 8px; padding: 10px 18px; font-size: 16px; }
+  button.cancel { background: #eee; border: 0; border-radius: 8px; padding: 10px 18px; font-size: 16px; }
+  input { font-size: 16px; padding: 8px; border: 1px solid #bbb; border-radius: 6px; }
+  nav a { margin-right: 16px; }
+</style>
+</head>
+<body>
+  <h1>Placeholder heading</h1>
+  <p id="status">Nothing clicked yet.</p>
+  <div class="card" id="actions">
+    <div class="row">
+      <button class="save" id="save" onclick="document.getElementById('status').textContent='Saved by a click'">Save</button>
+      <button class="cancel" onclick="document.getElementById('status').textContent='Cancelled'">Cancel</button>
+      <button aria-label="Close dialog" class="icon-close" onclick="document.getElementById('status').textContent='Closed'">x</button>
+    </div>
+  </div>
+  <div class="card">
+    <form class="search" onsubmit="event.preventDefault(); document.getElementById('status').textContent='Searched: ' + this.q.value">
+      <label>Search <input name="q" id="q" type="text" placeholder="a word"></label>
+    </form>
+    <p><input type="password" id="pw" placeholder="Password"></p>
+  </div>
+  <nav>
+    <a id="next" href="/other.html">Next page</a>
+    <a id="away" href="http://localhost:__PORT__/other.html">Elsewhere</a>
+    <a href="/redirect.html">Redirecting page</a>
+  </nav>
+  <ul class="list">
+    <li>Miso</li>
+    <li>Mochi</li>
+    <li>Tofu</li>
+  </ul>
+</body>
+</html>

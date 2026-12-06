@@ -110,12 +110,22 @@ pub fn http(addr: &str, method: &str, path: &str, within: Duration) -> Result<St
     let _ = s.set_read_timeout(Some(within));
     let _ = s.set_write_timeout(Some(within));
     write!(s, "{method} {path} HTTP/1.1\r\nHost: {addr}\r\nContent-Length: 0\r\nConnection: close\r\n\r\n").map_err(|_| CdpError::Closed)?;
+    // A real Chrome ignores `Connection: close` and leaves the socket open after its answer, so "read to the end" waited out the whole
+    // deadline on every call (found against a real Chrome). Read until the body `Content-Length` promised has arrived, or the other
+    // side closes.
     let mut raw = Vec::new();
-    match s.read_to_end(&mut raw) {
-        Ok(_) => {}
-        Err(e) if matches!(e.kind(), std::io::ErrorKind::WouldBlock | std::io::ErrorKind::TimedOut) && raw.is_empty() => return Err(CdpError::Timeout),
-        Err(_) if raw.is_empty() => return Err(CdpError::Closed),
-        Err(_) => {}
+    let mut chunk = [0u8; 8192];
+    loop {
+        match s.read(&mut chunk) {
+            Ok(0) => break,
+            Ok(n) => raw.extend_from_slice(&chunk[..n]),
+            Err(e) if matches!(e.kind(), std::io::ErrorKind::WouldBlock | std::io::ErrorKind::TimedOut) && raw.is_empty() => return Err(CdpError::Timeout),
+            Err(_) if raw.is_empty() => return Err(CdpError::Closed),
+            Err(_) => break,
+        }
+        if http_complete(&raw) {
+            break;
+        }
     }
     let text = String::from_utf8_lossy(&raw).into_owned();
     let (head, body) = text.split_once("\r\n\r\n").unwrap_or((&text, ""));
@@ -123,6 +133,15 @@ pub fn http(addr: &str, method: &str, path: &str, within: Duration) -> Result<St
         return Err(CdpError::Other(format!("The browser answered {} to {path}.", head.split_whitespace().nth(1).unwrap_or("nothing"))));
     }
     Ok(body.to_owned())
+}
+
+/// Whether `raw` holds a whole HTTP answer: its head, and as many body bytes as `Content-Length` says (an answer with none is
+/// complete only when the other side closes).
+fn http_complete(raw: &[u8]) -> bool {
+    let Some(end) = raw.windows(4).position(|w| w == b"\r\n\r\n") else { return false };
+    let head = String::from_utf8_lossy(&raw[..end]).to_ascii_lowercase();
+    let want = head.lines().find_map(|l| l.strip_prefix("content-length:")).and_then(|v| v.trim().parse::<usize>().ok());
+    want.is_some_and(|n| raw.len() >= end + 4 + n)
 }
 
 /// The debugging address of the first page of the browser at `addr`: made if there is none.

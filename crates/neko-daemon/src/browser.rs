@@ -14,6 +14,9 @@
 //! - Nothing here waits on a browser while holding the core's lock, and a screen's picture request never waits for a tool call: it
 //!   reads the last picture, and only takes a fresh one when the cat is not in the middle of a step.
 //!
+//! `NEKO_BROWSER_CDP_URL` (debug daemons only) connects to a Chrome somebody else runs, in a context and a page of its own, instead of
+//! starting one: `scripts/qa/browser-real.sh` uses it with the shared headless Chrome. The product path is not touched by it.
+//!
 //! Tests and the QA rig set `NEKO_BROWSER_FAKE` on a debug daemon: `1` starts a fake CDP server in the daemon for each launch
 //! (`neko_plugin_browser::fake`), `none` says there is no Chrome. A release build never reads it.
 
@@ -24,7 +27,7 @@ use std::sync::{Arc, Mutex, MutexGuard, OnceLock, TryLockError};
 use std::time::{Duration, Instant};
 
 use neko_plugin_browser::cdp::{Cdp, WsCdp, page_ws};
-use neko_plugin_browser::chrome::{ChromeLauncher, Launcher, Running, reap};
+use neko_plugin_browser::chrome::{ChromeLauncher, ExistingChrome, Launcher, Running, reap};
 use neko_plugin_browser::fake::FakeLauncher;
 use neko_plugin_browser::page::{Page, PageError, TEXT_MAX};
 use neko_plugin_browser::tools::{PASSWORD_WORDS, TAKEN_WORDS};
@@ -90,7 +93,11 @@ fn launcher_for(data: &Path) -> Box<dyn Launcher> {
     match neko_core::dev::var("NEKO_BROWSER_FAKE").as_deref() {
         Some("none") => Box::new(FakeLauncher { log: None, missing: true }),
         Some(_) => Box::new(FakeLauncher::new(Some(data.join("browser-fake.log")))),
-        None => Box::new(ChromeLauncher::new()),
+        // Debug builds only: connect to a Chrome somebody else runs (a context and a page of its own) instead of starting one.
+        None => match neko_core::dev::var("NEKO_BROWSER_CDP_URL") {
+            Some(url) => Box::new(ExistingChrome::from_url(&url)),
+            None => Box::new(ChromeLauncher::new()),
+        },
     }
 }
 
@@ -193,8 +200,16 @@ impl Host {
         }
         if p.cdp.is_none() {
             let addr = p.running.as_ref().map(|r| r.addr()).unwrap_or_default();
-            let ws = page_ws(&addr, Duration::from_secs(10)).map_err(|e| format!("The browser did not give a page: {e}."))?;
-            p.cdp = Some(WsCdp::connect(&ws, Duration::from_secs(10)).map_err(|e| format!("Neko could not reach the browser: {e}."))?);
+            let ws = match p.running.as_ref().and_then(|r| r.page_ws()) {
+                Some(ws) => ws,
+                None => page_ws(&addr, Duration::from_secs(10)).map_err(|e| format!("The browser did not give a page: {e}."))?,
+            };
+            let mut cdp = WsCdp::connect(&ws, Duration::from_secs(10)).map_err(|e| format!("Neko could not reach the browser: {e}."))?;
+            // A browser opened on a page is still loading it when its link comes up: wait, so the first read is not of an empty page.
+            if !p.url.is_empty() {
+                Page::new(&mut cdp as &mut dyn Cdp).wait_ready(Duration::from_secs(8));
+            }
+            p.cdp = Some(cdp);
         }
         Ok(())
     }
