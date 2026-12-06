@@ -190,7 +190,9 @@ fn tabs(t: &Theme, built: &Built, at: Category) -> El {
 /// The words of the empty list: a filter's problem, what was searched, or what there is not yet.
 fn nothing(s: &App) -> String {
     if let Some(p) = s.palette.problem.clone().filter(|_| !s.palette_loading()) {
-        return p;
+        // The list's empty line is one centred line with no wrap or padding (rune-ui's Command): a long problem is cut into its
+        // two sentences so each fits inside the panel.
+        return p.replacen(". Try ", ".\nTry ", 1);
     }
     let typed = s.palette.query.text.trim();
     if typed.is_empty() { s.palette.category.none_yet().to_owned() } else { s.palette.category.none_found(typed) }

@@ -250,3 +250,5 @@ published and tagged, move the dependencies to the new tag and `rune-ui update`:
 Upstream asks for Rune: none needed. Rune's `virtual_rows` already measures rows, keeps the reader's row in place and follows the end. Two
 things would make it better, not required: `Tx::scroll_into_view` for a key inside an unbuilt row (Neko maps a message to its row itself),
 and the accessibility tree saying how many rows a `log` has without a row's own `position_in_set` (Neko sets it on each row).
+- **Command's empty line** (`search_view::nothing`): the "no results" words are one centred line with no wrap and no padding, so a long
+  filter problem touched the panel's edges. Neko cuts its own sentence in two. Ask: `Command::empty` wraps and pads its words.

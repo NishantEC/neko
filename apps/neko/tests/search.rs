@@ -95,6 +95,20 @@ fn an_action_word_finds_actions_and_no_threads_and_a_wrong_filter_or_no_match_sa
 }
 
 #[test]
+fn a_filters_problem_fits_inside_the_panel_with_room_at_both_edges() {
+    for (size, dark) in [((1200.0, 800.0), false), ((1200.0, 800.0), true), ((760.0, 560.0), false)] {
+        let rt = runtime(size, dark, scene("search-problem"));
+        let all = rt.elements();
+        let panel = all.iter().find(|e| e.key.as_deref() == Some("palette-list")).expect("the list").rect;
+        let lines: Vec<_> = all.iter().filter(|e| e.text.as_deref().is_some_and(|t| t.contains("is not a status") || t.starts_with("Try working"))).collect();
+        assert!(!lines.is_empty(), "the problem is drawn");
+        for l in lines {
+            assert!(l.rect[0] >= panel[0] + 12.0 && l.rect[0] + l.rect[2] <= panel[0] + panel[2] - 12.0, "{:?} inside {panel:?} (size {size:?})", l.rect);
+        }
+    }
+}
+
+#[test]
 fn put_away_threads_say_so_and_a_waiting_answer_keeps_the_rows_and_shows_the_spinner() {
     let rt = runtime((1200.0, 800.0), false, scene("search-put-away"));
     let texts: Vec<String> = rt.elements().into_iter().filter_map(|e| e.text).collect();
