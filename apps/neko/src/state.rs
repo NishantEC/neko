@@ -172,6 +172,8 @@ pub struct App {
     pub show_settled: bool,
     /// View ▸ Show archived: an Archived fold at the end of the Threads. Remembered for the next launch.
     pub show_archived: bool,
+    /// The Snooze panel: the thread, the day chosen (0 today, 1 tomorrow, then the next days) and the time being typed.
+    pub snooze_dialog: Option<crate::snooze::SnoozeDialog>,
     /// The toasts showing (Settled, Archived, Unpinned, each with Undo), and their timers.
     pub toasts: crate::ui::toast::ToastHost,
     /// Where a thread is placed while it works: the time it had when it began (`threads.rs`), so its row does not move as it streams.
@@ -381,6 +383,8 @@ pub enum Asked {
     RemoveTask(TaskId),
     /// Pin, settle or archive (or their opposites): a refusal is said in a toast.
     Shelf,
+    /// A snooze: the toast says until when, with Undo; a refusal is said in a toast.
+    Snooze,
     /// A change to the model, effort or access chips: a refusal is said under the composer.
     Choices,
     /// An answer from the Needs you list or a notification: a refusal says so plainly.
@@ -543,6 +547,7 @@ impl Default for App {
             settled_open: HashSet::new(),
             show_settled: false,
             show_archived: false,
+            snooze_dialog: None,
             toasts: crate::ui::toast::ToastHost::new(),
             sort_hold: HashMap::new(),
             menu_open: None,
@@ -1612,6 +1617,7 @@ impl App {
         let now = self.now_ms;
         let Some(t) = self.tasks.iter_mut().find(|t| t.id == id).filter(|t| t.unread()) else { return };
         t.last_read_ms = t.activity_ms.max(now);
+        t.back_from_snooze = false;
         if t.thread_status == neko_protocol::ThreadStatus::Failed {
             t.thread_status = neko_protocol::ThreadStatus::Idle;
         }
@@ -1936,6 +1942,14 @@ impl App {
     fn reply(&mut self, id: u64, reply: Reply) {
         let mine = self.creating.as_ref().is_some_and(|(c, _)| *c == id);
         let asked = self.asked.remove(&id);
+        match (&asked, &reply) {
+            (Some(Asked::Snooze), Reply::Task { task }) => self.snoozed_said(task),
+            (Some(Asked::Snooze), Reply::Error { message, .. }) => {
+                self.shelf_refused(message.clone());
+                return;
+            }
+            _ => {}
+        }
         // A follow-up's fate: what the window shows of the words now (`composer.rs`).
         if matches!(asked, Some(Asked::FollowUp(..))) {
             self.send_answered(id, &reply);

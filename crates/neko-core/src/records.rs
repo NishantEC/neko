@@ -101,6 +101,7 @@ fn note_words(tx: &Transaction<'_>, p: &Part, now_ms: i64) -> rusqlite::Result<(
         if !line.is_empty() {
             // New words bring a settled thread back.
             tx.execute("UPDATE tasks SET latest_line = ?2, activity_ms = MAX(activity_ms, ?3), settled_ms = NULL, neko_acted = 0 WHERE id = ?1", params![p.task.0, line, now_ms])?;
+            crate::snooze::wake_early(tx, &p.task.0, now_ms)?;
         }
     }
     Ok(())
@@ -168,7 +169,7 @@ impl Store {
     pub fn set_read(&mut self, id: &TaskId, read: bool, now_ms: i64) -> Result<(Task, u64), StoreError> {
         let tx = self.conn.transaction()?;
         if read {
-            tx.execute("UPDATE tasks SET last_read_ms = MAX(last_read_ms, ?2) WHERE id = ?1", params![id.0, now_ms])?;
+            tx.execute("UPDATE tasks SET last_read_ms = MAX(last_read_ms, ?2), snooze_back = 0 WHERE id = ?1", params![id.0, now_ms])?;
         } else {
             tx.execute("UPDATE tasks SET last_read_ms = MAX(activity_ms - 1, 0) WHERE id = ?1", [&id.0])?;
         }
@@ -186,10 +187,14 @@ impl Store {
         // a run starting is too.
         if matches!(status, TaskStatus::Done | TaskStatus::Failed | TaskStatus::Asked | TaskStatus::NeedsYou | TaskStatus::Interrupted) {
             tx.execute("UPDATE tasks SET activity_ms = MAX(activity_ms, ?2), settled_ms = NULL WHERE id = ?1", params![id.0, now_ms])?;
+            crate::snooze::wake_early(&tx, &id.0, now_ms)?;
+            // A kitten that reported, asked or failed is news for the thread it belongs to.
+            crate::snooze::wake_root_early(&tx, &id.0, now_ms)?;
         }
         // A run starting (the person's message, a wake, a round) brings a settled thread back and wakes an archived one.
         if status == TaskStatus::Working {
             tx.execute("UPDATE tasks SET settled_ms = NULL, archived_ms = NULL WHERE id = ?1", [&id.0])?;
+            crate::snooze::wake_early(&tx, &id.0, now_ms)?;
         }
         let seq = log(&tx, now_ms, &id.0, "task_status", serde_json::json!({ "status": status_name(status) }))?;
         tx.commit()?;
@@ -468,15 +473,16 @@ impl Store {
         let cattains_by_hand = get("cattains_by_hand")?.is_some_and(|v| v == "yes");
         let mac_may_sleep = get("mac_may_sleep")?.is_some_and(|v| v == "yes");
         let resume_after_restart = get("resume_after_restart")?.is_some_and(|v| v == "yes");
-        Ok(Settings { runtime, permission_mode, own_mcp, queue_first, ask_first_subagent, cattains_by_hand, mac_may_sleep, resume_after_restart })
+        let settle_after_done = get("settle_after_done")?.is_some_and(|v| v == "yes");
+        Ok(Settings { runtime, permission_mode, own_mcp, queue_first, ask_first_subagent, cattains_by_hand, mac_may_sleep, resume_after_restart, settle_after_done })
     }
 
     pub fn set_settings(&mut self, s: &Settings, now_ms: i64) -> Result<u64, StoreError> {
         let tx = self.conn.transaction()?;
-        for (k, v) in [("runtime", s.runtime.clone()), ("permission_mode", status_name(s.permission_mode)), ("own_mcp", if s.own_mcp { "yes" } else { "no" }.to_owned()), ("queue_first", if s.queue_first { "yes" } else { "no" }.to_owned()), ("ask_first_subagent", if s.ask_first_subagent { "yes" } else { "no" }.to_owned()), ("cattains_by_hand", if s.cattains_by_hand { "yes" } else { "no" }.to_owned()), ("mac_may_sleep", if s.mac_may_sleep { "yes" } else { "no" }.to_owned()), ("resume_after_restart", if s.resume_after_restart { "yes" } else { "no" }.to_owned())] {
+        for (k, v) in [("runtime", s.runtime.clone()), ("permission_mode", status_name(s.permission_mode)), ("own_mcp", if s.own_mcp { "yes" } else { "no" }.to_owned()), ("queue_first", if s.queue_first { "yes" } else { "no" }.to_owned()), ("ask_first_subagent", if s.ask_first_subagent { "yes" } else { "no" }.to_owned()), ("cattains_by_hand", if s.cattains_by_hand { "yes" } else { "no" }.to_owned()), ("mac_may_sleep", if s.mac_may_sleep { "yes" } else { "no" }.to_owned()), ("resume_after_restart", if s.resume_after_restart { "yes" } else { "no" }.to_owned()), ("settle_after_done", if s.settle_after_done { "yes" } else { "no" }.to_owned())] {
             tx.execute("INSERT INTO settings (key, value) VALUES (?1, ?2) ON CONFLICT(key) DO UPDATE SET value = ?2", params![k, v])?;
         }
-        let seq = log(&tx, now_ms, "settings", "settings_changed", serde_json::json!({ "runtime": s.runtime, "permission_mode": status_name(s.permission_mode), "own_mcp": s.own_mcp, "queue_first": s.queue_first, "ask_first_subagent": s.ask_first_subagent, "cattains_by_hand": s.cattains_by_hand, "mac_may_sleep": s.mac_may_sleep, "resume_after_restart": s.resume_after_restart }))?;
+        let seq = log(&tx, now_ms, "settings", "settings_changed", serde_json::json!({ "runtime": s.runtime, "permission_mode": status_name(s.permission_mode), "own_mcp": s.own_mcp, "queue_first": s.queue_first, "ask_first_subagent": s.ask_first_subagent, "cattains_by_hand": s.cattains_by_hand, "mac_may_sleep": s.mac_may_sleep, "resume_after_restart": s.resume_after_restart, "settle_after_done": s.settle_after_done }))?;
         tx.commit()?;
         Ok(seq)
     }

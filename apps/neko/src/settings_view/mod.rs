@@ -176,6 +176,7 @@ const OPTIONS: &[(Page, &str, &str, &str)] = &[
     (Page::General, "settings-show-settled", "Show settled threads", "settle put away view sidebar"),
     (Page::General, "settings-show-archived", "Show archived threads", "archive sleeping restore view sidebar"),
     (Page::General, "settings-auto-settle", "Auto-settle", "settle seven days week idle put away"),
+    (Page::General, "settings-settle-after-done", "Settle threads a day after they're done", "settle day done quiet put away automatic"),
     (Page::General, "settings-keep-awake", "Keep the Mac awake while Neko works", "sleep awake power caffeinate idle lunch"),
     (Page::General, "settings-resume-after-restart", "After Neko restarts, continue interrupted threads", "restart resume continue interrupted install quit"),
     (Page::Agents, "settings-agents", "Agent CLIs", "installed signed in version login terminal api key"),

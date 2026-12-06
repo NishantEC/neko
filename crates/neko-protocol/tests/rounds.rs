@@ -109,6 +109,8 @@ fn a_task_made_by_a_round_says_so_and_one_made_by_a_person_does_not() {
         pinned: false,
         settled: false,
         archived: false,
+        snoozed_until_ms: None,
+        back_from_snooze: false,
         cattain: false,
         started_by: None,
         waits: Vec::new(),

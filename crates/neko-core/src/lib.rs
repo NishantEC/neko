@@ -33,6 +33,7 @@ pub mod runtime;
 pub mod search;
 pub mod secrets;
 pub mod shelf;
+pub mod snooze;
 pub mod shell;
 pub mod store;
 pub mod subagents;

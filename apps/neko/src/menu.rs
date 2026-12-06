@@ -4,7 +4,7 @@
 //! * File: **New Thread ⌘N**, **Search… ⌘K**, **Close Window ⌘W**
 //! * Edit: Undo ⌘Z, Redo ⇧⌘Z, Cut, Copy, Paste, Select All, then AppKit's Start Dictation and Emoji & Symbols ⌃⌘Space
 //! * View: **Home ⌘1**, **Needs You ⌘2**, **Rounds ⌘3**, **Briefing ⌘4**, **Hide Sidebar / Show Sidebar ⌃⌘S**, **Enter / Exit Full Screen ⌃⌘F**
-//! * Thread: **Stop ⌘.**, **Pin ⇧⌘P**, **Settle ⇧⌘S**, **Archive ⌃⌘A**, **Mark as Unread ⇧⌘U**, **Previous Thread ⌘[**, **Next Thread ⌘]**
+//! * Thread: **Stop ⌘.**, **Pin ⇧⌘P**, **Settle ⇧⌘S**, **Archive ⌃⌘A**, **Mark as Unread ⇧⌘U**, **Snooze… ⌥⌘Z**, **Previous Thread ⌘[**, **Next Thread ⌘]**, **Next Unread Thread ⌥⇧⌘↓**, **Previous Unread Thread ⌥⇧⌘↑**
 //!   (the thread in view; a thread's row has the same items on a right-click and under its ⋯)
 //! * Window: Minimize ⌘M, Zoom, Bring All to Front, the window list
 //! * Help: **Neko Help** (the public README), registered as the help menu so macOS adds its search field
@@ -116,9 +116,12 @@ pub fn model(sidebar: bool, pane: bool, full_screen: bool, safe: bool) -> Vec<It
         item("neko-settle", "Settle", Some("Thread"), Some("shift+cmd+s")),
         item("neko-archive", "Archive", Some("Thread"), Some("ctrl+cmd+a")),
         item("neko-unread", "Mark as Unread", Some("Thread"), Some("shift+cmd+u")),
+        item("neko-snooze", "Snooze…", Some("Thread"), Some("alt+cmd+z")),
         Item { separator: true, ..item("neko-thread-sep-2", "", Some("Thread"), None) },
         item("neko-previous", "Previous Thread", Some("Thread"), Some("cmd+[")),
         item("neko-next", "Next Thread", Some("Thread"), Some("cmd+]")),
+        item("neko-next-unread", "Next Unread Thread", Some("Thread"), Some("alt+shift+cmd+down")),
+        item("neko-previous-unread", "Previous Unread Thread", Some("Thread"), Some("alt+shift+cmd+up")),
         Item { keys_first: false, ..item("neko-help", "Neko Help", Some("Help"), None) },
     ]
 }
@@ -188,6 +191,21 @@ pub fn action(id: &str) -> fn(&mut App, &mut Tx) {
         "neko-unread" => |s, _| {
             if let Some(id) = s.thread_in_view() {
                 s.toggle_unread(&id);
+            }
+        },
+        "neko-snooze" => |s, _| {
+            if let Some(id) = s.thread_in_view() {
+                s.toggle_snooze(&id);
+            }
+        },
+        "neko-next-unread" => |s, tx| {
+            if s.jump_unread(1) {
+                tx.instant();
+            }
+        },
+        "neko-previous-unread" => |s, tx| {
+            if s.jump_unread(-1) {
+                tx.instant();
             }
         },
         "neko-previous" => |s, tx| {
@@ -325,7 +343,7 @@ mod tests {
         let lines: Vec<String> = model(true, false, false, false).iter().filter(|i| !i.separator).map(|i| format!("{} / {} / {}", i.menu.unwrap_or("Neko"), i.title, i.key.unwrap_or("-"))).collect();
         assert_eq!(
             lines,
-            ["Neko / About Neko / -", "Neko / Settings… / cmd+,", "Neko / Start Without Plugins / -", "File / New Thread / cmd+n", "File / Search… / cmd+k", "File / Close Window / cmd+w", "View / Home / cmd+1", "View / Needs You / cmd+2", "View / Rounds / cmd+3", "View / Briefing / cmd+4", "View / Hide Sidebar / ctrl+cmd+s", "View / Show Pane / alt+cmd+b", "View / Changes / shift+cmd+g", "View / Enter Full Screen / ctrl+cmd+f", "Thread / Stop / cmd+.", "Thread / Pin / shift+cmd+p", "Thread / Settle / shift+cmd+s", "Thread / Archive / ctrl+cmd+a", "Thread / Mark as Unread / shift+cmd+u", "Thread / Previous Thread / cmd+[", "Thread / Next Thread / cmd+]", "Help / Neko Help / -"]
+            ["Neko / About Neko / -", "Neko / Settings… / cmd+,", "Neko / Start Without Plugins / -", "File / New Thread / cmd+n", "File / Search… / cmd+k", "File / Close Window / cmd+w", "View / Home / cmd+1", "View / Needs You / cmd+2", "View / Rounds / cmd+3", "View / Briefing / cmd+4", "View / Hide Sidebar / ctrl+cmd+s", "View / Show Pane / alt+cmd+b", "View / Changes / shift+cmd+g", "View / Enter Full Screen / ctrl+cmd+f", "Thread / Stop / cmd+.", "Thread / Pin / shift+cmd+p", "Thread / Settle / shift+cmd+s", "Thread / Archive / ctrl+cmd+a", "Thread / Mark as Unread / shift+cmd+u", "Thread / Snooze… / alt+cmd+z", "Thread / Previous Thread / cmd+[", "Thread / Next Thread / cmd+]", "Thread / Next Unread Thread / alt+shift+cmd+down", "Thread / Previous Unread Thread / alt+shift+cmd+up", "Help / Neko Help / -"]
         );
         let folded = model(false, true, true, false);
         assert!(folded.iter().any(|i| i.title == "Show Sidebar") && folded.iter().any(|i| i.title == "Hide Pane") && folded.iter().any(|i| i.title == "Exit Full Screen"), "titles follow the window");

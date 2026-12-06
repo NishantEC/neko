@@ -326,6 +326,27 @@ fn base_of(shared: &Shared, task: &TaskId, own: &Own) -> Option<String> {
 
 fn plan(shared: &Shared, task: &TaskId) -> Option<Plan> {
     let own = own(shared, task).ok()?;
+    plan_with(shared, task, own)
+}
+
+/// Whether the thread's own copy holds work that is not in its base yet: commits the base lacks, or changes not committed in its
+/// folder. Looks and never touches: a copy that was tidied away is not made again (it holds nothing). A thread that works in the
+/// person's own folder has no copy, so none. Used by "Settle threads a day after they're done" (docs/knowledge/threads.md).
+pub fn has_unlanded_work(shared: &Shared, task: &TaskId) -> bool {
+    let place = lock(&shared.core).store.place(task).ok().flatten();
+    let Some(Place { branch: Some(branch), repo: Some(repo), .. }) = place else { return false };
+    let repo = PathBuf::from(repo);
+    let tree = workplace::worktree_root(&shared.runs.data_dir, task);
+    if tree.join(".git").exists() && !Git(tree.clone()).clean() {
+        return true;
+    }
+    if !workplace::branch_exists(&repo, &branch) {
+        return false;
+    }
+    plan_with(shared, task, Own { repo, tree, branch }).is_some()
+}
+
+fn plan_with(shared: &Shared, task: &TaskId, own: Own) -> Option<Plan> {
     let base = base_of(shared, task, &own)?;
     let repo = Git(own.repo.clone());
     if !workplace::branch_exists(&own.repo, &own.branch) {

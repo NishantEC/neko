@@ -119,7 +119,7 @@ fn watch(shared: &Arc<Shared>) {
         if jumped(wall, mono) {
             eprintln!("neko-daemon: the clock moved {} s more than time did (the Mac slept, or the clock was set): looking at the rounds now", (wall - mono.as_millis() as i64) / 1000);
         }
-        let (started, posted, wake_at, settle_in) = {
+        let (started, posted, wake_at, settle_in, day, now0) = {
             // The core stays locked while events leave, so they go out in revision order.
             let mut core = lock(&shared.core);
             let e = env(shared);
@@ -163,10 +163,48 @@ fn watch(shared: &Arc<Shared>) {
                     None
                 }
             };
+            // Snoozed threads whose time has come are back, unread and on top (docs/knowledge/threads.md, "Snooze").
+            let stamp = core.now();
+            let snooze_in = match core.store.wake_snoozed(e.now, stamp) {
+                Ok((woken, next)) => {
+                    for (task, revision) in woken {
+                        shared.broadcast(&ServerMessage::Event { revision, change: Change::TaskUpdated { task } });
+                    }
+                    next.map(|t| (t - e.now).max(0))
+                }
+                Err(e) => {
+                    eprintln!("neko-daemon: snooze: {e}");
+                    None
+                }
+            };
+            // "Settle threads a day after they're done": the store says which are quiet; git is asked below, with the core unlocked.
+            let day = if core.store.settings().is_ok_and(|s| s.settle_after_done) {
+                core.store.done_candidates(e.now, neko_core::shelf::SETTLE_AFTER_DONE_MS).unwrap_or_default()
+            } else {
+                Default::default()
+            };
+            let settle_in = [settle_in, snooze_in].into_iter().flatten().min();
             // A round due soon keeps the Mac awake for it (docs/knowledge/run-guard.md, "Sleep").
             crate::power::round_due(shared, rounds_wake.map(|at| at - e.now + SystemClock.now_ms()));
             let wake = [rounds_wake, morning_wake].into_iter().flatten().min();
-            (started, posted, wake, settle_in)
+            (started, posted, wake, settle_in, day, e.now)
+        };
+        let settle_in = {
+            let (ids, next) = day;
+            let mut again = next.map(|t| (t - now0).max(0));
+            for id in ids {
+                // Work in an open copy that has not landed is the person's to look at: it is left where it is, and looked at again later.
+                if crate::land::has_unlanded_work(shared, &id) {
+                    let later = neko_core::shelf::LOOK_EVERY_MS;
+                    again = Some(again.map_or(later, |a| a.min(later)));
+                    continue;
+                }
+                let mut core = lock(&shared.core);
+                if let Ok(Some((task, revision))) = core.store.settle_done(&id, env(shared).now) {
+                    shared.broadcast(&ServerMessage::Event { revision, change: Change::TaskUpdated { task } });
+                }
+            }
+            [settle_in, again].into_iter().flatten().min()
         };
         for task in started {
             let _ = runs::start(shared, task, None);

@@ -47,6 +47,8 @@ pub const ALL: &str = "all";
 pub const PINNED: &str = "pinned";
 /// The id of the Archived fold View ▸ Show archived adds at the end of the Threads.
 pub const ARCHIVED: &str = "archived";
+/// The id of the Snoozed fold, which is there while any thread is snoozed.
+pub const SNOOZED: &str = "snoozed";
 
 /// What a thread's second line says, and in which ink.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -139,6 +141,12 @@ pub fn state_words(task: &Task) -> String {
     if task.archived {
         parts.push("archived".to_owned());
     }
+    if task.snoozed() {
+        parts.push("snoozed".to_owned());
+    }
+    if task.back_from_snooze {
+        parts.push("back from snooze".to_owned());
+    }
     if task.unread() {
         parts.push("unread".to_owned());
     }
@@ -167,6 +175,24 @@ pub fn age(now_ms: i64, utc_offset_s: i64, then_ms: i64) -> String {
     }
     let (_, month, d) = civil(day(then_ms));
     format!("{} {d}", ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"][month as usize - 1])
+}
+
+/// When a snoozed thread comes back, as a person says it: "today 17:20", "tomorrow 9:00", "Mon 9:00" within the week, else "Dec 14, 9:00".
+/// `utc_offset_s` is the local zone's offset from UTC now.
+pub fn when(now_ms: i64, utc_offset_s: i64, at_ms: i64) -> String {
+    let local = at_ms / 1000 + utc_offset_s;
+    let day = |ms: i64| (ms / 1000 + utc_offset_s).div_euclid(86_400);
+    let clock = format!("{}:{:02}", local.rem_euclid(86_400) / 3600, local.rem_euclid(86_400) % 3600 / 60);
+    let ahead = day(at_ms) - day(now_ms);
+    match ahead {
+        i64::MIN..=0 => format!("today {clock}"),
+        1 => format!("tomorrow {clock}"),
+        2..=6 => format!("{} {clock}", ["Thu", "Fri", "Sat", "Sun", "Mon", "Tue", "Wed"][day(at_ms).rem_euclid(7) as usize]),
+        _ => {
+            let (_, month, d) = civil(day(at_ms));
+            format!("{} {d}, {clock}", ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"][month as usize - 1])
+        }
+    }
 }
 
 /// (year, month, day) of a day count since 1970-01-01.
@@ -231,7 +257,7 @@ impl App {
     /// crew thread nested under its Cattain is there only.
     fn listed(&self, of: impl Fn(&Task) -> bool) -> (Vec<&Task>, Vec<&Task>) {
         let nested = self.nested_crew();
-        let mine = |t: &&Task| t.listed() && !t.pinned && !t.archived && of(t) && !nested.contains(&t.id);
+        let mine = |t: &&Task| t.listed() && !t.pinned && !t.archived && !t.snoozed() && of(t) && !nested.contains(&t.id);
         let all: Vec<&Task> = self.tasks.iter().filter(mine).collect();
         let (settled, active): (Vec<&Task>, Vec<&Task>) = all.into_iter().partition(|t| t.settled);
         (self.ordered(active), self.ordered(settled))
@@ -261,7 +287,7 @@ impl App {
     /// nothing is pinned.
     pub fn pinned_group(&self) -> Option<Group<'_>> {
         let nested = self.nested_crew();
-        let threads = self.ordered(self.tasks.iter().filter(|t| t.listed() && t.pinned && !t.archived && !nested.contains(&t.id)).collect());
+        let threads = self.ordered(self.tasks.iter().filter(|t| t.listed() && t.pinned && !t.archived && !t.snoozed() && !nested.contains(&t.id)).collect());
         (!threads.is_empty()).then(|| Group { id: PINNED.to_owned(), name: "Pinned".to_owned(), workspace: None, threads, settled: Vec::new() })
     }
 
@@ -269,6 +295,13 @@ impl App {
     pub fn archived_group(&self) -> Option<Group<'_>> {
         let threads = self.ordered(self.tasks.iter().filter(|t| t.listed() && t.archived).collect());
         (!threads.is_empty()).then(|| Group { id: ARCHIVED.to_owned(), name: "Archived".to_owned(), workspace: None, threads, settled: Vec::new() })
+    }
+
+    /// The snoozed threads, the soonest to come back first, for the Snoozed fold. None when none is snoozed.
+    pub fn snoozed_group(&self) -> Option<Group<'_>> {
+        let mut threads: Vec<&Task> = self.tasks.iter().filter(|t| t.listed() && t.snoozed() && !t.archived).collect();
+        threads.sort_by_key(|t| (t.snoozed_until_ms, t.id.clone()));
+        (!threads.is_empty()).then(|| Group { id: SNOOZED.to_owned(), name: "Snoozed".to_owned(), workspace: None, threads, settled: Vec::new() })
     }
 
     /// The rows a group shows: all of them, or the newest [`SECTION_ROWS`] until "Show more" is pressed.
@@ -296,6 +329,11 @@ impl App {
             if self.settled_shown(&g.id) {
                 out.extend(g.settled.iter().map(|t| t.id.clone()));
             }
+        }
+        if let Some(z) = self.snoozed_group()
+            && self.settled_open.contains(SNOOZED)
+        {
+            out.extend(z.threads.iter().map(|t| t.id.clone()));
         }
         if self.show_archived
             && let Some(a) = self.archived_group()

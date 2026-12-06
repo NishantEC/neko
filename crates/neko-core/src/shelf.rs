@@ -11,7 +11,7 @@
 //!   waits on survives its archiving: a thread that is working, or waits on its subagents, is refused, so there is nothing to stop.
 //!   (Timers and watches do not exist yet; when they do, archiving ends them.)
 
-use neko_protocol::{Task, ThreadStatus};
+use neko_protocol::{Task, TaskId, ThreadStatus};
 use rusqlite::params;
 
 use crate::records::log_event;
@@ -19,6 +19,8 @@ use crate::store::{Store, StoreError};
 
 /// How long a thread must be left alone before the housekeeping settles it: seven days.
 pub const AUTO_SETTLE_AFTER_MS: i64 = 7 * 24 * 3_600_000;
+/// How long a thread must have been done before "Settle threads a day after they're done" settles it: one day.
+pub const SETTLE_AFTER_DONE_MS: i64 = 24 * 3_600_000;
 /// The longest the housekeeping goes without looking, so a thread that became idle is settled on time (the scheduler sleeps this
 /// long at most while any thread could still be settled).
 pub const LOOK_EVERY_MS: i64 = 6 * 3_600_000;
@@ -77,7 +79,7 @@ impl Store {
         let candidates: Vec<(String, i64)> = {
             let mut st = self.conn.prepare_cached(
                 "SELECT id, MAX(created_ms, activity_ms, COALESCE((SELECT MAX(COALESCE(ended_ms, started_ms)) FROM runs WHERE runs.task_id = tasks.id), 0))
-                 FROM tasks WHERE parent_id IS NULL AND cattain = 0 AND pinned_ms IS NULL AND settled_ms IS NULL AND archived_ms IS NULL",
+                 FROM tasks WHERE parent_id IS NULL AND cattain = 0 AND pinned_ms IS NULL AND settled_ms IS NULL AND archived_ms IS NULL AND snoozed_until_ms IS NULL",
             )?;
             st.query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?.collect::<Result<_, _>>()?
         };
@@ -98,5 +100,55 @@ impl Store {
         }
         let wake = (!candidates.is_empty() && settled.len() < candidates.len()).then(|| next.map_or(now_ms + LOOK_EVERY_MS, |n| n.min(now_ms + LOOK_EVERY_MS)));
         Ok((settled, wake))
+    }
+
+    /// The threads "Settle threads a day after they're done" may settle, as far as the store can tell: done for `idle_ms` (nothing was
+    /// said, ended or started in them), and with nothing waiting: not pinned, archived, settled or snoozed; no request, question or
+    /// failure to act on (`needs_you`); nothing unread; no timer, watch, draft kitten or report waiting. The daemon then asks git
+    /// whether an open copy holds unlanded work (the store cannot) and settles what is left with [`Store::settle_done`]. Also returns
+    /// when to look again: the next thread's time, but no later than [`LOOK_EVERY_MS`] while a thread was held back; None for no timer.
+    pub fn done_candidates(&mut self, now_ms: i64, idle_ms: i64) -> Result<(Vec<TaskId>, Option<i64>), StoreError> {
+        let rows: Vec<(String, i64)> = {
+            let mut st = self.conn.prepare_cached(
+                "SELECT id, MAX(created_ms, activity_ms, COALESCE((SELECT MAX(COALESCE(ended_ms, started_ms)) FROM runs WHERE runs.task_id = tasks.id), 0))
+                 FROM tasks WHERE parent_id IS NULL AND cattain = 0 AND status = 'done' AND pinned_ms IS NULL AND settled_ms IS NULL AND archived_ms IS NULL AND snoozed_until_ms IS NULL",
+            )?;
+            st.query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?.collect::<Result<_, _>>()?
+        };
+        let (mut due, mut next, mut held) = (Vec::new(), None::<i64>, false);
+        for (id, touched) in rows {
+            let at = touched + idle_ms;
+            if at > now_ms {
+                next = Some(next.map_or(at, |n| n.min(at)));
+                continue;
+            }
+            let id = TaskId(id);
+            if self.quiet(&id)? {
+                due.push(id);
+            } else {
+                held = true;
+            }
+        }
+        let again = held.then_some(now_ms + LOOK_EVERY_MS);
+        Ok((due, [next, again].into_iter().flatten().min()))
+    }
+
+    /// Nothing waits in this thread (the store's half of the rule for settling a done thread by itself).
+    fn quiet(&self, id: &TaskId) -> Result<bool, StoreError> {
+        let Some(t) = self.get_task(id)? else { return Ok(false) };
+        Ok(t.thread_status == ThreadStatus::Idle && !t.needs_you && !t.unread() && t.waits.is_empty() && !self.has_pending_wake(id)? && self.drafts_waiting(id)? == 0)
+    }
+
+    /// Settles a done thread by itself, after looking again (the daemon looked at git in between). None when it is not quiet any more.
+    pub fn settle_done(&mut self, id: &TaskId, now_ms: i64) -> Result<Option<(Task, u64)>, StoreError> {
+        let still: i64 = self.conn.query_row(
+            "SELECT COUNT(*) FROM tasks WHERE id = ?1 AND status = 'done' AND pinned_ms IS NULL AND settled_ms IS NULL AND archived_ms IS NULL AND snoozed_until_ms IS NULL",
+            [&id.0],
+            |r| r.get(0),
+        )?;
+        if still == 0 || !self.quiet(id)? {
+            return Ok(None);
+        }
+        self.set_shelf(id, Shelf::Settle, true, now_ms).map(Some)
     }
 }

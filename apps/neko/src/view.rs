@@ -505,6 +505,14 @@ fn task_menu(s: &App, t: &Theme, task: &neko_protocol::Task, layer: &mut Vec<El>
         .item(crate::sidebar::shelf_item(s, task, crate::shelf::Shelf::Pin, task.id.clone()))
         .item(crate::sidebar::shelf_item(s, task, crate::shelf::Shelf::Settle, task.id.clone()))
         .item(crate::sidebar::shelf_item(s, task, crate::shelf::Shelf::Archive, task.id.clone()))
+        .item({
+            let id = task.id.clone();
+            if task.snoozed() {
+                DropdownMenuItem::new("Unsnooze").on_select(move |s: &mut App| s.unsnooze_thread(&id))
+            } else {
+                DropdownMenuItem::new("Snooze…").disabled(!s.can_snooze(&task.id)).on_select(move |s: &mut App| s.open_snooze_dialog(&id))
+            }
+        })
         .separator()
         .item({
             let id = task.id.clone();
@@ -520,6 +528,7 @@ fn task_menu(s: &App, t: &Theme, task: &neko_protocol::Task, layer: &mut Vec<El>
 
 /// The panels that ask or say something: rename a workspace, remove one, remove a task, and why something was not done.
 fn dialogs(s: &App, t: &Theme, layer: &mut Vec<El>) {
+    crate::snooze::dialog(s, t, layer);
     if let Some((id, edit)) = &s.renaming {
         let name = s.workspace_of(id).map_or_else(String::new, |w| w.name.clone());
         let field = Input::new("rename-input", edit, |s: &mut App| &mut s.renaming.as_mut().expect("renaming").1).name("Name").on_submit(|s: &mut App| s.finish_rename()).build(t);

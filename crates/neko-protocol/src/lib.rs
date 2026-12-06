@@ -26,6 +26,7 @@ pub mod paths;
 pub mod plugins;
 pub mod rounds;
 pub mod schedule;
+pub mod snooze;
 pub mod search;
 pub mod title;
 pub mod undo;
@@ -127,7 +128,10 @@ pub use waits::{EventKind, Wait, WaitKind};
 /// project), `approve_project_plugins`, `decline_project_plugins` and `get_project_brings` (reply `project_brings`).
 /// 41 (own copies start ready to run): `Overview.ready` (what Neko cloned into the thread's own copy, and what it skipped).
 /// 42 (a busy provider): `FailureKind::Busy`, `BusyInfo`, `PartBody::Notice.busy`, `RetryNote` and the event `retrying`.
-pub const PROTOCOL_VERSION: u32 = 42;
+/// 43 (snooze, settle done threads, next unread; 42 is a busy provider): `snooze_task` (a thread leaves
+/// the list and Needs you until a time and comes back unread; `Task.snoozed_until_ms`, `Task.back_from_snooze`),
+/// `Settings.settle_after_done` ("Settle threads a day after they're done", off by default).
+pub const PROTOCOL_VERSION: u32 = 43;
 
 /// The WebSocket path, versioned with the contract.
 pub const WS_PATH: &str = "/v1/ws";
@@ -284,6 +288,13 @@ pub struct Task {
     /// It sleeps (version 16): out of the lists until the person's next message in it, which wakes it. Never both pinned and settled.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub archived: bool,
+    /// Snoozed until this time (version 43): out of the list and of Needs you, and back, unread and on top, at the time or when
+    /// something new happens in it. `snooze_task` sets and ends it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub snoozed_until_ms: Option<i64>,
+    /// It came back from a snooze and the person has not opened it since (version 43): its row says "Back from snooze".
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub back_from_snooze: bool,
     /// It is a Cattain's own thread (version 21): its `cat`'s conversation with the person, which runs in the Cattain's folder. It is
     /// not listed under Threads; the Cattain is.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
@@ -404,6 +415,8 @@ impl Task {
             pinned: false,
             settled: false,
             archived: false,
+            snoozed_until_ms: None,
+            back_from_snooze: false,
             cattain: false,
             started_by: None,
             waits: Vec::new(),
@@ -415,6 +428,11 @@ impl Task {
     /// Something happened since the person last opened it.
     pub fn unread(&self) -> bool {
         self.activity_ms > self.last_read_ms
+    }
+
+    /// It is snoozed: out of the list and of Needs you until its time or until something new happens in it.
+    pub fn snoozed(&self) -> bool {
+        self.snoozed_until_ms.is_some()
     }
 }
 
@@ -1144,6 +1162,10 @@ pub struct Settings {
     /// resumes its conversation with "Neko restarted; continue." Off by default (docs/knowledge/run-guard.md, "A restart").
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub resume_after_restart: bool,
+    /// Settle threads a day after they are done (version 43): a thread that has been idle for a day with nothing waiting (no request,
+    /// nothing unread, no timer or watch, no open copy with unlanded work) goes to the Settled fold. Off by default.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub settle_after_done: bool,
 }
 
 /// An agent CLI Neko knows, as found on this Mac.
@@ -1518,6 +1540,10 @@ pub enum Request {
     /// Put the thread in its group's Settled fold, or bring it back (version 16). Settling unpins; a thread that is working is
     /// refused (`refused`). Replies `task`.
     SettleTask { task: TaskId, settled: bool },
+    /// Snooze the thread until a time, or end its snooze with `until` left out (version 43). A snoozed thread is out of the list and of
+    /// Needs you and comes back unread at the time, or earlier when something new happens in it. A thread that is working, or
+    /// archived, is refused; a time that has passed is `invalid_words`. Replies `task`.
+    SnoozeTask { task: TaskId, #[serde(default, skip_serializing_if = "Option::is_none")] until: Option<snooze::SnoozeUntil> },
     /// Start a draft kitten (version 19): it runs when there is room. Replies `task`; a kitten that is not a draft is refused.
     StartDraft { task: TaskId },
     /// Start a thread on the brief an agent left in it (version 27, `make_cattain` with a brief): its first run is told the brief.

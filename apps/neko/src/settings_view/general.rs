@@ -64,10 +64,15 @@ fn threads(s: &App, t: &Theme, f: &Found) -> El {
     let settle = Switch::<App>::new("settings-show-settled", "Show settled threads", settled).help("Open each group's Settled line. Folded, it still says how many.").on_toggle(move |s: &mut App| s.set_show_settled(!settled)).build(t);
     let archive = Switch::<App>::new("settings-show-archived", "Show archived threads", archived).help("Archived threads sleep out of every list until you restore one.").on_toggle(move |s: &mut App| s.set_show_archived(!archived)).build(t);
     let days = AUTO_SETTLE_DAYS;
+    let after_done = s.runtimes.as_ref().is_some_and(|(_, x)| x.settle_after_done);
+    let day = Switch::<App>::new("settings-settle-after-done", "Settle threads a day after they're done", after_done)
+        .help("A thread that finished a day ago is settled when nothing waits in it: no request or question, nothing unread, no timer or watch, and no copy of its own with changes that have not landed. Settling only moves it to the Settled line.")
+        .on_toggle(move |s: &mut App| s.change_settings(|x| x.settle_after_done = !after_done))
+        .build(t);
     section(t, "settings-threads", "Threads in the sidebar", None)
         .child(super::h4(t, "Group threads"))
         .child(f.lit(t, "settings-grouping", group))
-        .child(col().w_full().gap(t.space.at(1.0)).pt(t.space.at(2.0)).child(f.lit(t, "settings-show-settled", settle)).child(f.lit(t, "settings-show-archived", archive)))
+        .child(col().w_full().gap(t.space.at(1.0)).pt(t.space.at(2.0)).child(f.lit(t, "settings-show-settled", settle)).child(f.lit(t, "settings-show-archived", archive)).child(f.lit(t, "settings-settle-after-done", day)))
         .child(f.lit(
             t,
             "settings-auto-settle",

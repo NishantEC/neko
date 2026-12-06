@@ -510,6 +510,10 @@ const MIGRATIONS: &[Migration] = &[
     // 31 (project MCP servers, docs/knowledge/plugins.md): a plugin may come from a project's `.mcp.json`. `project` is that
     // workspace's id (NULL for every other plugin); such a plugin goes only to runs in that project.
     Migration::Sql("ALTER TABLE plugins ADD COLUMN project TEXT;"),
+    // 32 (snooze, docs/knowledge/threads.md): `snoozed_until_ms` is when a snoozed thread comes back (NULL: not snoozed), `snooze_back` is
+    // 1 from the moment it came back until the person opens it (the row's "Back from snooze"). Nothing that exists is either.
+    Migration::Sql("ALTER TABLE tasks ADD COLUMN snoozed_until_ms INTEGER;
+    ALTER TABLE tasks ADD COLUMN snooze_back INTEGER NOT NULL DEFAULT 0;"),
 ];
 
 /// Migration 9's step: each task's `latest_line` from its newest agent words.
@@ -601,6 +605,8 @@ pub(crate) fn task_of(row: &rusqlite::Row<'_>) -> rusqlite::Result<Task> {
         pinned: row.get::<_, Option<i64>>(19)?.is_some(),
         settled: row.get::<_, Option<i64>>(20)?.is_some(),
         archived: row.get::<_, Option<i64>>(21)?.is_some(),
+        snoozed_until_ms: row.get(32)?,
+        back_from_snooze: row.get::<_, i64>(33)? != 0,
         cattain: row.get::<_, i64>(26)? != 0,
         started_by: row.get::<_, Option<String>>(27)?.filter(|c| !c.is_empty()),
         waits: Vec::new(),
@@ -630,7 +636,7 @@ pub(crate) fn task_of(row: &rusqlite::Row<'_>) -> rusqlite::Result<Task> {
 /// What a new task row writes (the rest of the columns begin empty).
 const INSERT_COLUMNS: &str = "id, workspace_id, words, title, status, created_ms, folder, cat_id, round_id, round_due_ms, round_name, last_read_ms, activity_ms, latest_line, parent_id, sub_number, root_id, in_folder, from_branch, sub_placement, sub_draft, sub_after, sub_branch, cattain, started_by";
 /// What a task is read from, in the order [`task_of`] takes it.
-pub(crate) const TASK_COLUMNS: &str = "id, workspace_id, words, title, status, created_ms, folder, cat_id, round_id, round_due_ms, round_name, last_read_ms, activity_ms, latest_line, parent_id, sub_number, root_id, in_folder, from_branch, pinned_ms, settled_ms, archived_ms, sub_placement, sub_draft, sub_after, sub_branch, cattain, started_by, model, effort, access, neko_acted";
+pub(crate) const TASK_COLUMNS: &str = "id, workspace_id, words, title, status, created_ms, folder, cat_id, round_id, round_due_ms, round_name, last_read_ms, activity_ms, latest_line, parent_id, sub_number, root_id, in_folder, from_branch, pinned_ms, settled_ms, archived_ms, sub_placement, sub_draft, sub_after, sub_branch, cattain, started_by, model, effort, access, neko_acted, snoozed_until_ms, snooze_back";
 
 /// Writes a new task and its `task_created` event inside `tx`. Returns the event's sequence number.
 pub(crate) fn insert_task(tx: &rusqlite::Transaction<'_>, task: &Task) -> Result<u64, StoreError> {
@@ -723,7 +729,7 @@ impl Store {
     /// Stores a task (for `cat` when it has one) and its `task_created` event in one transaction. Returns the task and the event's
     /// sequence number.
     pub fn create_task(&mut self, id: &TaskId, workspace: &str, words: &str, folder: Option<&str>, cat: Option<&str>, how: &crate::workplace::Placement, now_ms: i64) -> Result<(Task, u64), StoreError> {
-        let task = Task { id: id.clone(), workspace: workspace.to_owned(), words: words.to_owned(), title: short_title(words), created_ms: now_ms, status: TaskStatus::New, folder: folder.map(str::to_owned), cat: cat.map(str::to_owned), in_folder: how.in_folder, from_branch: how.from_branch.clone(), round: None, last_read_ms: now_ms, activity_ms: now_ms, latest_line: String::new(), failure_line: String::new(), thread_status: neko_protocol::ThreadStatus::Idle, needs_you: false, subagent: None, pinned: false, settled: false, archived: false, cattain: false, started_by: None, waits: Vec::new(), neko_acted: false, choices: Default::default() };
+        let task = Task { id: id.clone(), workspace: workspace.to_owned(), words: words.to_owned(), title: short_title(words), created_ms: now_ms, status: TaskStatus::New, folder: folder.map(str::to_owned), cat: cat.map(str::to_owned), in_folder: how.in_folder, from_branch: how.from_branch.clone(), round: None, last_read_ms: now_ms, activity_ms: now_ms, latest_line: String::new(), failure_line: String::new(), thread_status: neko_protocol::ThreadStatus::Idle, needs_you: false, subagent: None, pinned: false, settled: false, archived: false, snoozed_until_ms: None, back_from_snooze: false, cattain: false, started_by: None, waits: Vec::new(), neko_acted: false, choices: Default::default() };
         let tx = self.conn.transaction()?;
         let seq = insert_task(&tx, &task)?;
         tx.commit()?;
@@ -768,7 +774,7 @@ impl Store {
         // Kittens written down as drafts wait for the person's Start (version 31): the thread needs them.
         let drafts_wait = t.subagent.is_none() && self.drafts_waiting(&t.id)? > 0;
         let subagent_asks = subagent_asks || drafts_wait;
-        t.needs_you = !t.archived && crate::thread::needs_you(t.status, actionable, subagent_asks);
+        t.needs_you = !t.archived && !t.snoozed() && crate::thread::needs_you(t.status, actionable, subagent_asks);
         // The timers and watches it waits on (docs/knowledge/waits.md); a kitten sets none.
         if t.subagent.is_none() {
             t.waits = self.waits_of(&t.id)?;

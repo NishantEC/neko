@@ -215,6 +215,10 @@ pub const SCENES: &[Scene] = &[
     ("threads-archived", |s| { threads_archived(s); finish(s) }),
     ("threads-pinned-menu", |s| { threads_pinned_menu(s); finish(s) }),
     ("threads-toast-settled", |s| { threads_toast_settled(s); finish(s) }),
+    ("threads-snoozed", |s| { threads_snoozed(s); finish(s) }),
+    ("threads-back-from-snooze", |s| { threads_back_from_snooze(s); finish(s) }),
+    ("threads-snooze-menu", |s| { threads_snooze_menu(s); finish(s) }),
+    ("threads-snooze-dialog", |s| { threads_snooze_dialog(s); finish(s) }),
     ("thread-band-menu", |s| { thread_band_menu(s); finish(s) }),
     ("sparse-working", |s| { sparse_working(s); finish(s) }),
     ("sparse-needs-you", |s| { sparse_needs_you(s); finish(s) }),
@@ -923,6 +927,44 @@ fn threads_toast_settled(s: &mut App) {
     s.toasts.push(crate::ui::toast::ToastSpec::new("Settled").description("Fix the contact form on Safari").action("Undo", "unsettle:none:0").sticky());
 }
 
+/// Two threads snoozed (until later today and until tomorrow morning): the Snoozed fold is at the end of the list, open, the soonest
+/// first. Each says when it comes back.
+fn threads_snoozed(s: &mut App) {
+    threads_pinned(s);
+    let now = s.now_ms;
+    shelve(s, "Move the blog to the new layout", |t| t.snoozed_until_ms = Some(now + 3 * 3_600_000));
+    shelve(s, "Tidy the footer links", |t| t.snoozed_until_ms = Some(now + 20 * 3_600_000));
+    s.settled_open.insert(crate::threads::SNOOZED.into());
+    s.workspaces.retain(|w| w.id != "ws_notes" && w.id != "ws_scripts");
+    // The groups above are folded, so the end of the list fits in a picture.
+    s.folded = ["default", "ws_acme", "ws_web", "ws_notes", "ws_scripts"].iter().map(|x| (*x).to_owned()).collect::<std::collections::HashSet<_>>();
+}
+
+/// A thread that came back from a snooze: unread, on top of its group, with the quiet mark on its second line.
+fn threads_back_from_snooze(s: &mut App) {
+    threads_pinned(s);
+    shelve(s, "Add the spring launch banner", |t| {
+        t.back_from_snooze = true;
+        t.activity_ms += 1_000_000;
+        t.last_read_ms = 0;
+    });
+}
+
+/// A thread's row menu with the snooze rows: the letters are shown at the right.
+fn threads_snooze_menu(s: &mut App) {
+    threads_pinned(s);
+    let id = thread_titled(s, "Add the spring launch banner");
+    s.menu_open = Some(format!("thread-menu-{}", id.0));
+}
+
+/// The Pick a time panel, opened with the key on the thread in view.
+fn threads_snooze_dialog(s: &mut App) {
+    threads_pinned(s);
+    let id = thread_titled(s, "Add the spring launch banner");
+    s.open_task_id(&id);
+    s.open_snooze_dialog(&id);
+}
+
 /// The band's own menu on an open thread.
 fn thread_band_menu(s: &mut App) {
     sparse_task(s);
@@ -1447,7 +1489,7 @@ pub fn agents(signed_in: bool, mode: PermissionMode) -> (Vec<RuntimeInfo>, Setti
                 effort: false,
             },
         ],
-        Settings { runtime: "claude".into(), permission_mode: mode, own_mcp: false, queue_first: false, ask_first_subagent: false, cattains_by_hand: false, mac_may_sleep: false, resume_after_restart: false },
+        Settings { runtime: "claude".into(), permission_mode: mode, own_mcp: false, queue_first: false, ask_first_subagent: false, cattains_by_hand: false, mac_may_sleep: false, resume_after_restart: false, settle_after_done: false },
     )
 }
 

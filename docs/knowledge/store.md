@@ -4,6 +4,7 @@
 
 ## Records
 
+- Version 32 (snooze; protocol 41, taken as the next number and renumbered at merge) adds `tasks.snoozed_until_ms` (when a snoozed thread comes back; NULL: not snoozed) and `tasks.snooze_back` (1 from the moment it came back until the person opens it: the row's "Back from snooze"). Nothing that exists is either. The setting "Settle threads a day after they're done" is one more row in `settings` (`settle_after_done`, `yes` or `no`), read as off when absent, so it needs no migration. The wake time is worked out by the daemon with the scheduler's clock and handed in (`threads.md`, "Snooze").
 - Version 31 (project servers; protocol 40) adds `plugins.project` (a workspace id, NULL for every plugin that is not from a project's `.mcp.json`: `plugins.md`).
 
 - `workspaces (id, name, created_ms, folder, removed_ms, position)`. General is id `default` with no folder, made at first open.

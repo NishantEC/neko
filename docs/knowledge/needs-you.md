@@ -207,3 +207,7 @@ Phone push, quiet hours, dismissing an item without answering it, per-workspace 
 - `apps/neko/tests/needs_you.rs`: the list's keys and structure, the counts and the badge, the link, and the whole flow against a
   real daemon with the fake CLI, notifications recorded.
 - `crates/neko-protocol/tests/round_trip.rs` pins the shapes.
+
+## Snoozed threads
+
+A snoozed thread (`threads.md`, "Snooze") is out of Needs you like an archived one: its flag, its request and question items and its kittens' requests go while it is snoozed, and come back when the snooze ends (its time, early news, or Unsnooze). The badge and Telegram follow the list.

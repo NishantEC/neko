@@ -45,6 +45,10 @@ pub fn derive(store: &Store) -> Result<Vec<NeedsItem>, StoreError> {
     }
     for mut p in store.pending_permissions()? {
         let Some(t) = tasks.get(&p.task) else { continue };
+        // A snoozed thread (or a kitten of one) is put away: its request waits for its wake.
+        if t.snoozed() || t.subagent.as_ref().and_then(|s| tasks.get(&s.root)).is_some_and(Task::snoozed) {
+            continue;
+        }
         if let Some(d) = p.draft.as_mut() {
             let Some(line) = queue_of.get(&p.id.0).and_then(|q| queues.get(q)) else { continue };
             if line.first() != Some(&p.id.0) {
@@ -55,8 +59,8 @@ pub fn derive(store: &Store) -> Result<Vec<NeedsItem>, StoreError> {
         items.push(NeedsItem { id: format!("perm:{}", p.id.0), task: t.id.clone(), workspace: t.workspace.clone(), title: shown(t), cat: cat_id(t), cat_name: cat_name(t), since_ms: p.asked_ms, need: Need::Permission { permission: p }, subagent: who(t) });
     }
     // A subagent's question or failure is its thread's to read (its report wakes it): only its requests wait for the person.
-    // An archived thread is put away: what it was waiting on is not the person's to answer until it wakes.
-    for t in tasks.values().filter(|t| t.subagent.is_none() && !t.archived) {
+    // An archived or snoozed thread is put away: what it was waiting on is not the person's to answer until it wakes.
+    for t in tasks.values().filter(|t| t.subagent.is_none() && !t.archived && !t.snoozed()) {
         match t.status {
             TaskStatus::Asked => {
                 let Some(run) = store.runs_of(&t.id)?.pop().filter(|r| r.status == RunStatus::Done) else { continue };
@@ -125,7 +129,7 @@ pub fn derive(store: &Store) -> Result<Vec<NeedsItem>, StoreError> {
     // Neko tried to merge a kitten's branch into the thread's and it conflicts: the thread's branch was left as it was (protocol 29).
     for part in store.merge_cards()? {
         let PartBody::KittenMerge { kittens, state: neko_protocol::MergeState::Conflict { number, files } } = &part.body else { continue };
-        let Some(t) = tasks.get(&part.task).filter(|t| !t.archived) else { continue };
+        let Some(t) = tasks.get(&part.task).filter(|t| !t.archived && !t.snoozed()) else { continue };
         let branch = kittens.iter().find(|k| &k.number == number).map(|k| k.branch.clone()).unwrap_or_default();
         items.push(NeedsItem {
             id: neko_protocol::land::need_id(&part.id),

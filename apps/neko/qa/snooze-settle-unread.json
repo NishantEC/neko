@@ -1,0 +1,314 @@
+{
+  "name": "snooze-settle-unread",
+  "title": "A snoozed thread leaves the list and comes back unread; a done thread is settled; one key walks the unread threads",
+  "about": "Three finished threads. One is snoozed until later today: it leaves the list and a Snoozed fold of 1 appears. The scheduler's clock (a debug daemon) moves on 200 minutes: the thread is back, unread and first in its group, with Back from snooze, and the fold is gone. The second thread is opened and settled with the keys: the group ends in a Settled fold of 1. Then ⌥⇧⌘↓ opens the next unread thread in list order, again, and a third time says Nothing unread and stays where it is.",
+  "cli": [
+    "fake"
+  ],
+  "setup": {
+    "daemon_env": {
+      "NEKO_DEBUG_CLOCK": "1"
+    }
+  },
+  "steps": [
+    {
+      "do": "daemon",
+      "request": {
+        "type": "create_task",
+        "words": "Alpha thread [fake:plain]"
+      },
+      "save_as": "alpha"
+    },
+    {
+      "do": "daemon",
+      "request": {
+        "type": "create_task",
+        "words": "Beta thread [fake:plain]"
+      },
+      "save_as": "beta"
+    },
+    {
+      "do": "daemon",
+      "request": {
+        "type": "create_task",
+        "words": "Gamma thread [fake:plain]"
+      },
+      "save_as": "gamma"
+    },
+    {
+      "do": "wait",
+      "until": {
+        "all": [
+          {
+            "see": {
+              "role": "option",
+              "label": "Alpha thread",
+              "name": "unread"
+            }
+          },
+          {
+            "see": {
+              "role": "option",
+              "label": "Beta thread",
+              "name": "unread"
+            }
+          },
+          {
+            "see": {
+              "role": "option",
+              "label": "Gamma thread",
+              "name": "unread"
+            }
+          },
+          {
+            "gone": {
+              "role": "option",
+              "label": "Alpha thread",
+              "name": "working"
+            }
+          },
+          {
+            "gone": {
+              "role": "option",
+              "label": "Beta thread",
+              "name": "working"
+            }
+          },
+          {
+            "gone": {
+              "role": "option",
+              "label": "Gamma thread",
+              "name": "working"
+            }
+          }
+        ]
+      },
+      "within": 25,
+      "expect": "All three have finished (none still working) and are unread"
+    },
+    {
+      "do": "daemon",
+      "request": {
+        "type": "snooze_task",
+        "task": "$alpha",
+        "until": {
+          "kind": "later_today"
+        }
+      }
+    },
+    {
+      "do": "wait",
+      "until": {
+        "all": [
+          {
+            "gone": {
+              "role": "option",
+              "label": "Alpha thread"
+            }
+          },
+          {
+            "see": {
+              "key": "snoozed-fold"
+            }
+          }
+        ]
+      },
+      "within": 15,
+      "expect": "The snoozed thread has left the list and a Snoozed fold waits at the end"
+    },
+    {
+      "do": "snap",
+      "name": "snoozed",
+      "expect": "Beta and Gamma in the list, a closed Snoozed fold of 1 under it"
+    },
+    {
+      "do": "assert",
+      "that": {
+        "see": {
+          "role": "button",
+          "label_is": "Snoozed",
+          "name": "1 thread"
+        }
+      },
+      "expect": "The fold says how many are inside, in words"
+    },
+    {
+      "do": "clock",
+      "minutes": 200
+    },
+    {
+      "do": "wait",
+      "until": {
+        "all": [
+          {
+            "see": {
+              "role": "option",
+              "label": "Alpha thread",
+              "name": "back from snooze"
+            }
+          },
+          {
+            "gone": {
+              "key": "snoozed-fold"
+            }
+          }
+        ]
+      },
+      "within": 20,
+      "expect": "Three hours on, the thread is back, announced as back from snooze, and the fold is gone"
+    },
+    {
+      "do": "snap",
+      "name": "back",
+      "expect": "Alpha first in its group, bold (unread), Back from snooze on its second line"
+    },
+    {
+      "do": "assert",
+      "that": {
+        "all": [
+          {
+            "order": [
+              {
+                "role": "option",
+                "label": "Alpha thread"
+              },
+              {
+                "role": "option",
+                "label": "Beta thread"
+              }
+            ]
+          },
+          {
+            "order": [
+              {
+                "role": "option",
+                "label": "Alpha thread"
+              },
+              {
+                "role": "option",
+                "label": "Gamma thread"
+              }
+            ]
+          }
+        ]
+      },
+      "expect": "Back on top, above the two that were never away"
+    },
+    {
+      "do": "click",
+      "on": {
+        "role": "option",
+        "label": "Beta thread"
+      }
+    },
+    {
+      "do": "wait",
+      "until": {
+        "see": {
+          "role": "option",
+          "label": "Beta thread",
+          "selected": true
+        }
+      },
+      "within": 10,
+      "expect": "Beta is open"
+    },
+    {
+      "do": "key",
+      "key": "shift+cmd+s"
+    },
+    {
+      "do": "wait",
+      "until": {
+        "all": [
+          {
+            "see": {
+              "key": "ws-default-settled"
+            }
+          },
+          {
+            "gone": {
+              "role": "option",
+              "label": "Beta thread"
+            }
+          }
+        ]
+      },
+      "within": 15,
+      "expect": "Beta is settled: the group ends in a Settled fold"
+    },
+    {
+      "do": "assert",
+      "that": {
+        "see": {
+          "role": "button",
+          "label_is": "Settled",
+          "name": "1 thread"
+        }
+      },
+      "expect": "The Settled fold says 1 thread"
+    },
+    {
+      "do": "key",
+      "key": "alt+shift+cmd+down"
+    },
+    {
+      "do": "wait",
+      "until": {
+        "see": {
+          "role": "option",
+          "label": "Alpha thread",
+          "selected": true
+        }
+      },
+      "within": 10,
+      "expect": "The next unread thread in list order is open: Alpha"
+    },
+    {
+      "do": "key",
+      "key": "alt+shift+cmd+down"
+    },
+    {
+      "do": "wait",
+      "until": {
+        "see": {
+          "role": "option",
+          "label": "Gamma thread",
+          "selected": true
+        }
+      },
+      "within": 10,
+      "expect": "Again: Gamma"
+    },
+    {
+      "do": "key",
+      "key": "alt+shift+cmd+down"
+    },
+    {
+      "do": "wait",
+      "until": {
+        "see": {
+          "text": "Nothing unread"
+        }
+      },
+      "within": 10,
+      "expect": "Nothing is unread: a quiet message says so"
+    },
+    {
+      "do": "assert",
+      "that": {
+        "see": {
+          "role": "option",
+          "label": "Gamma thread",
+          "selected": true
+        }
+      },
+      "expect": "and Gamma stays open"
+    },
+    {
+      "do": "snap",
+      "name": "nothing-unread",
+      "expect": "The quiet toast at the bottom; Gamma open"
+    }
+  ]
+}

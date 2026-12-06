@@ -49,6 +49,7 @@ pub mod settings_view;
 pub mod ship;
 pub mod ship_view;
 pub mod shelf;
+pub mod snooze;
 pub mod sidebar;
 pub mod state;
 pub mod status_mark;
@@ -217,6 +218,28 @@ pub fn global_keys(s: &mut App, ev: &KeyEvent, tx: &mut Tx) -> bool {
     if ev.is_command('.') && !(m.shift || m.alt || m.ctrl) {
         if !tx.key_repeat() {
             s.ask_stop();
+        }
+        return true;
+    }
+    // A thread's row menu is open: its letters act (P, S, U, A, L, T, W, Z). Before the menu's typeahead, which would only move.
+    if !(m.cmd || m.ctrl || m.alt || m.shift)
+        && let Key::Text(ch) = &ev.key
+        && ch.chars().count() == 1
+        && s.menu_open.as_deref().is_some_and(|k| k.starts_with("thread-menu-"))
+        && s.thread_menu_key(ch)
+    {
+        return true;
+    }
+    // ⌥⌘Z snoozes the thread in view (Thread ▸ Snooze…), or ends its snooze; ⌥⇧⌘↓ and ⌥⇧⌘↑ jump to the next and previous unread thread.
+    if m.cmd && m.alt && !(m.shift || m.ctrl) && chord(ev, tx, 'z', rune::PhysicalKeyCode::KeyZ) {
+        if !tx.key_repeat() && let Some(id) = s.thread_in_view() {
+            s.toggle_snooze(&id);
+        }
+        return true;
+    }
+    if m.cmd && m.alt && m.shift && !m.ctrl && matches!(ev.key, Key::Up | Key::Down) {
+        if !tx.key_repeat() && s.jump_unread(if ev.key == Key::Down { 1 } else { -1 }) {
+            tx.instant();
         }
         return true;
     }

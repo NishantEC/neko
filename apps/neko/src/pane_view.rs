@@ -395,6 +395,41 @@ fn folder(s: &App, t: &Theme, o: Option<&Overview>) -> Option<El> {
     Some(col().key("pane-folder-section").role("group").label("Folder and branch").w_full().gap(0.0).children(rows))
 }
 
+/// Putting the thread away: Settle once it is done (Bring back when it is settled), and Snooze…. Not for a thread that works, which can
+/// do neither, nor a kitten's or a cat's own.
+fn put_away(s: &App, t: &Theme, root: &TaskId) -> Option<El> {
+    let task = s.tasks.iter().find(|x| &x.id == root)?;
+    if !task.listed() || task.archived || (task.thread_status == neko_protocol::ThreadStatus::Working && !task.needs_you) {
+        return None;
+    }
+    let mut buttons = row().key("pane-put-away-buttons").w_full().gap(t.space.at(2.0)).center_y().flex_wrap();
+    let id = task.id.clone();
+    if task.settled {
+        buttons = buttons.child(Button::<App>::new("overview-unsettle", "Bring back").variant(ButtonVariant::Secondary).size(Size::Sm).on_press(move |s: &mut App| s.settle_thread(&id, false)).build(t));
+    } else if task.status == TaskStatus::Done && task.thread_status != neko_protocol::ThreadStatus::Working {
+        buttons = buttons.child(Button::<App>::new("overview-settle", "Settle").variant(ButtonVariant::Secondary).size(Size::Sm).on_press(move |s: &mut App| s.settle_thread(&id, true)).build(t));
+    }
+    let id = task.id.clone();
+    buttons = if task.snoozed() {
+        buttons.child(Button::<App>::new("overview-unsnooze", "Unsnooze").variant(ButtonVariant::Secondary).size(Size::Sm).on_press(move |s: &mut App| s.unsnooze_thread(&id)).build(t))
+    } else {
+        buttons.child(Button::<App>::new("overview-snooze", "Snooze…").variant(ButtonVariant::Secondary).size(Size::Sm).disabled(!s.can_snooze(&task.id)).on_press(move |s: &mut App| s.open_snooze_dialog(&id)).build(t))
+    };
+    let said = if task.snoozed() {
+        task.snoozed_until_ms.map(|at| format!("Snoozed until {}.", crate::threads::when(s.now_ms, s.utc_offset_s, at)))
+    } else if task.settled {
+        Some("Settled: it waits in the Settled line. New activity brings it back.".to_owned())
+    } else {
+        None
+    };
+    let mut body = Vec::new();
+    if let Some(said) = said {
+        body.push(text(said).key("pane-put-away-note").role("note").font(t.ty.sm).color(t.ink_muted()).wrap().min_w(0.0));
+    }
+    body.push(buttons);
+    Some(section(t, "pane-put-away", "Put away", None, body))
+}
+
 /// What the thread rests on, each name a link to its tab.
 fn waiting(s: &App, t: &Theme, root: &TaskId) -> Option<El> {
     let task = s.tasks.iter().find(|x| &x.id == root)?;
@@ -466,6 +501,10 @@ fn overview_body(s: &App, t: &Theme, root: &TaskId) -> El {
     }
     if !any {
         page = page.child(text("Nothing here yet. What needs you, the kittens, the changes and the folder show here as they come.").key("pane-overview-empty").font(t.ty.sm).color(t.ink_faint()).wrap().min_w(0.0));
+    }
+    // Putting the thread away is offered wherever it can be done; it does not count as something to show.
+    if let Some(a) = put_away(s, t, root) {
+        page = page.child(a);
     }
     col().key("pane-overview-scroll").w_full().grow(1.0).min_h(0.0).px(t.space.at(4.0)).pt(t.space.at(3.0)).pb(t.space.at(8.0)).scroll(rune::ScrollSpec { stick_bottom: false }).child(page)
 }

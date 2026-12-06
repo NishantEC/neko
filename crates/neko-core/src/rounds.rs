@@ -520,6 +520,8 @@ impl Core {
             pinned: false,
             settled: false,
             archived: false,
+            snoozed_until_ms: None,
+            back_from_snooze: false,
             cattain: false,
             started_by: None,
             waits: Vec::new(),

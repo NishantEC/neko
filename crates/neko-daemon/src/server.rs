@@ -724,6 +724,43 @@ fn shelve(shared: &Arc<Shared>, task: &neko_protocol::TaskId, shelf: Shelf, on: 
     }
 }
 
+/// The person snoozed a thread until a time, or ended its snooze: the task, whole, to every screen. The time is worked out here, with
+/// the scheduler's clock and the Mac's zone, so a test that moves the clock moves it (docs/knowledge/threads.md, "Snooze").
+fn snooze(shared: &Arc<Shared>, task: &neko_protocol::TaskId, until: Option<&neko_protocol::snooze::SnoozeUntil>) -> Reply {
+    let mut core = lock(&shared.core);
+    let t = match core.store.get_task(task) {
+        Ok(Some(t)) => t,
+        Ok(None) => return Reply::error(ErrorCode::NotFound, "There is no such thread."),
+        Err(e) => return Reply::error(ErrorCode::Internal, e.to_string()),
+    };
+    let env = crate::rounds::env(shared);
+    let at = match until {
+        None => None,
+        Some(u) => {
+            if let Some(why) = neko_core::snooze::refusal(&t) {
+                return Reply::error(ErrorCode::Refused, why);
+            }
+            match u.resolve(env.now, env.zone) {
+                Ok(at) => Some(at),
+                Err(why) => return Reply::error(ErrorCode::InvalidWords, why),
+            }
+        }
+    };
+    if at.is_none() && !t.snoozed() {
+        return Reply::Task { task: t };
+    }
+    match { let stamp = core.now(); core.store.set_snooze(task, at, stamp) } {
+        Ok((task, revision)) => {
+            shared.broadcast(&ServerMessage::Event { revision, change: Change::TaskUpdated { task: task.clone() } });
+            drop(core);
+            // The scheduler wakes at the thread's time.
+            shared.rounds.poke();
+            Reply::Task { task }
+        }
+        Err(e) => Reply::error(ErrorCode::Internal, e.to_string()),
+    }
+}
+
 /// Runs one request as a screen that has said hello would. A chat's answer (an Allow, a pick, a reply) is the same request the app
 /// sends, so it is the same record (docs/knowledge/channels.md).
 pub fn call(shared: &Arc<Shared>, request: Request) -> Reply {
@@ -987,6 +1024,7 @@ fn answer(text: &str, conn: u64, said_hello: &mut bool, shared: &Arc<Shared>) ->
         Request::PinTask { task, pinned } => shelve(shared, &task, Shelf::Pin, pinned),
         Request::SettleTask { task, settled } => shelve(shared, &task, Shelf::Settle, settled),
         Request::ArchiveTask { task, archived } => shelve(shared, &task, Shelf::Archive, archived),
+        Request::SnoozeTask { task, until } => snooze(shared, &task, until.as_ref()),
         Request::SetChoices { task, model, effort, access } => crate::choices::set(shared, &task, model, effort, access),
         Request::StopWaiting { task, wait } => crate::waits::stop_request(shared, &task, &wait),
         r @ (Request::GetChannel { .. } | Request::SetChannelOn { .. } | Request::SetChannelToken { .. } | Request::NewPairingCode { .. } | Request::UnpairChannel { .. } | Request::RemoveChannel { .. }) => crate::channels::handle(shared, r),
@@ -1034,6 +1072,8 @@ fn answer(text: &str, conn: u64, said_hello: &mut bool, shared: &Arc<Shared>) ->
                     drop(core);
                     // "Let the Mac sleep" takes effect at once.
                     crate::power::poke(shared);
+                    // "Settle threads a day after they're done" looks at once.
+                    shared.rounds.poke();
                     Reply::Settings { settings }
                 }
                 Err(e) => internal(e),

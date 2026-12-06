@@ -27,6 +27,8 @@ fn task() -> Task {
         pinned: false,
         settled: false,
         archived: false,
+        snoozed_until_ms: None,
+        back_from_snooze: false,
         cattain: false,
         started_by: None,
         waits: Vec::new(),
@@ -188,7 +190,7 @@ fn the_requests_that_run_a_task_round_trip() {
     pinned(ClientMessage { id: 9, request: Request::WatchTask { task: None } }, r#"{"id":9,"type":"watch_task"}"#);
     pinned(ClientMessage { id: 10, request: Request::ListRuntimes }, r#"{"id":10,"type":"list_runtimes"}"#);
     pinned(
-        ClientMessage { id: 11, request: Request::SetSettings { settings: Settings { runtime: "claude".into(), permission_mode: PermissionMode::Full, own_mcp: false, queue_first: false, ask_first_subagent: false, cattains_by_hand: false, mac_may_sleep: false, resume_after_restart: false } } },
+        ClientMessage { id: 11, request: Request::SetSettings { settings: Settings { runtime: "claude".into(), permission_mode: PermissionMode::Full, own_mcp: false, queue_first: false, ask_first_subagent: false, cattains_by_hand: false, mac_may_sleep: false, resume_after_restart: false, settle_after_done: false } } },
         r#"{"id":11,"type":"set_settings","settings":{"runtime":"claude","permission_mode":"full"}}"#,
     );
     for (m, name) in [(PermissionMode::Follow, "follow"), (PermissionMode::Ask, "ask"), (PermissionMode::Full, "full")] {
@@ -535,8 +537,8 @@ fn subagents_have_their_own_shapes_and_the_old_ones_do_not_change() {
     );
     pinned(PartBody::Wake { number: "2".into(), title: "T".into(), status: "failed".into(), summary: String::new(), files: vec![], branch: None, question: None }, r#"{"kind":"wake","number":"2","title":"T","status":"failed","summary":""}"#);
     // The setting that gives runs the person's own MCP servers is written only when it is on.
-    pinned(Settings { runtime: "claude".into(), permission_mode: PermissionMode::Follow, own_mcp: false, queue_first: false, ask_first_subagent: false, cattains_by_hand: false, mac_may_sleep: false, resume_after_restart: false }, r#"{"runtime":"claude","permission_mode":"follow"}"#);
-    pinned(Settings { runtime: "claude".into(), permission_mode: PermissionMode::Follow, own_mcp: true, queue_first: false, ask_first_subagent: false, cattains_by_hand: false, mac_may_sleep: false, resume_after_restart: false }, r#"{"runtime":"claude","permission_mode":"follow","own_mcp":true}"#);
+    pinned(Settings { runtime: "claude".into(), permission_mode: PermissionMode::Follow, own_mcp: false, queue_first: false, ask_first_subagent: false, cattains_by_hand: false, mac_may_sleep: false, resume_after_restart: false, settle_after_done: false }, r#"{"runtime":"claude","permission_mode":"follow"}"#);
+    pinned(Settings { runtime: "claude".into(), permission_mode: PermissionMode::Follow, own_mcp: true, queue_first: false, ask_first_subagent: false, cattains_by_hand: false, mac_may_sleep: false, resume_after_restart: false, settle_after_done: false }, r#"{"runtime":"claude","permission_mode":"follow","own_mcp":true}"#);
     let old: Settings = serde_json::from_str(r#"{"runtime":"claude","permission_mode":"ask"}"#).unwrap();
     assert!(!old.own_mcp, "a screen from before the setting sends none");
 }
@@ -555,7 +557,7 @@ fn steer_queue_and_interrupt_round_trip() {
         r#"{"kind":"event","revision":3,"change":{"type":"queue_changed","task":"task_1","queued":[{"id":"queued_1","task":"task_1","words":"Next","kind":"steered","at_ms":5}]}}"#,
     );
     // Queue-first is written only when on, and a screen from before it sends none.
-    pinned(Settings { runtime: "claude".into(), permission_mode: PermissionMode::Follow, own_mcp: false, queue_first: true, ask_first_subagent: false, cattains_by_hand: false, mac_may_sleep: false, resume_after_restart: false }, r#"{"runtime":"claude","permission_mode":"follow","queue_first":true}"#);
+    pinned(Settings { runtime: "claude".into(), permission_mode: PermissionMode::Follow, own_mcp: false, queue_first: true, ask_first_subagent: false, cattains_by_hand: false, mac_may_sleep: false, resume_after_restart: false, settle_after_done: false }, r#"{"runtime":"claude","permission_mode":"follow","queue_first":true}"#);
     pinned(QueuedKind::Interrupting, "\"interrupting\"");
 }
 
@@ -617,7 +619,7 @@ fn a_kitten_says_where_it_works_what_it_follows_and_whether_it_is_a_draft() {
     pinned(ClientMessage { id: 5, request: Request::StartDraft { task: TaskId("task_2".into()) } }, r#"{"id":5,"type":"start_draft","task":"task_2"}"#);
     pinned(ClientMessage { id: 6, request: Request::EditDraft { task: TaskId("task_2".into()), prompt: "Read the docs".into() } }, r#"{"id":6,"type":"edit_draft","task":"task_2","prompt":"Read the docs"}"#);
     pinned(ClientMessage { id: 7, request: Request::DiscardDraft { task: TaskId("task_2".into()) } }, r#"{"id":7,"type":"discard_draft","task":"task_2"}"#);
-    pinned(Settings { runtime: "claude".into(), permission_mode: PermissionMode::Follow, own_mcp: false, queue_first: false, ask_first_subagent: true, cattains_by_hand: false, mac_may_sleep: false, resume_after_restart: false }, r#"{"runtime":"claude","permission_mode":"follow","ask_first_subagent":true}"#);
+    pinned(Settings { runtime: "claude".into(), permission_mode: PermissionMode::Follow, own_mcp: false, queue_first: false, ask_first_subagent: true, cattains_by_hand: false, mac_may_sleep: false, resume_after_restart: false, settle_after_done: false }, r#"{"runtime":"claude","permission_mode":"follow","ask_first_subagent":true}"#);
     let old: Settings = serde_json::from_str(r#"{"runtime":"claude","permission_mode":"ask"}"#).unwrap();
     assert!(!old.ask_first_subagent);
 }
@@ -634,9 +636,9 @@ fn a_cattain_made_by_asking_round_trips() {
     pinned(PartBody::CattainMade { cat: "cat_y".into(), name: "yuzu".into(), purpose: Some("iOS work".into()) }, r#"{"kind":"cattain_made","cat":"cat_y","name":"yuzu","purpose":"iOS work"}"#);
     pinned(PartBody::CattainMade { cat: "cat_y".into(), name: "yuzu".into(), purpose: None }, r#"{"kind":"cattain_made","cat":"cat_y","name":"yuzu"}"#);
     pinned(ClientMessage { id: 1, request: Request::UndoMakeCattain { cat: "cat_y".into() } }, r#"{"id":1,"type":"undo_make_cattain","cat":"cat_y"}"#);
-    pinned(Settings { runtime: "claude".into(), permission_mode: PermissionMode::Follow, own_mcp: false, queue_first: false, ask_first_subagent: false, cattains_by_hand: true, mac_may_sleep: false, resume_after_restart: false }, r#"{"runtime":"claude","permission_mode":"follow","cattains_by_hand":true}"#);
+    pinned(Settings { runtime: "claude".into(), permission_mode: PermissionMode::Follow, own_mcp: false, queue_first: false, ask_first_subagent: false, cattains_by_hand: true, mac_may_sleep: false, resume_after_restart: false, settle_after_done: false }, r#"{"runtime":"claude","permission_mode":"follow","cattains_by_hand":true}"#);
     // Version 26: the Mac may sleep, and threads continue after a restart; each written only when on, and off when not given.
-    pinned(Settings { runtime: "claude".into(), permission_mode: PermissionMode::Follow, own_mcp: false, queue_first: false, ask_first_subagent: false, cattains_by_hand: false, mac_may_sleep: true, resume_after_restart: true }, r#"{"runtime":"claude","permission_mode":"follow","mac_may_sleep":true,"resume_after_restart":true}"#);
+    pinned(Settings { runtime: "claude".into(), permission_mode: PermissionMode::Follow, own_mcp: false, queue_first: false, ask_first_subagent: false, cattains_by_hand: false, mac_may_sleep: true, resume_after_restart: true, settle_after_done: false }, r#"{"runtime":"claude","permission_mode":"follow","mac_may_sleep":true,"resume_after_restart":true}"#);
     let old: Settings = serde_json::from_str(r#"{"runtime":"claude","permission_mode":"ask"}"#).unwrap();
     assert!(!old.cattains_by_hand, "agents may make Cattains unless the person said otherwise");
     let pool = neko_protocol::cats::NAME_POOL;

@@ -93,7 +93,7 @@ that is the thread's word on every surface, not "Failed". Counts agree with thei
   "the", no trailing punctuation. The words stay whole in the transcript. A title cut by the older rule (ending in "…") is made again
   from the words in the app. There is no rename yet; when there is, the person's name wins.
 
-Kittens are not threads: no row, no group. Not here yet (later slices): drag a row onto a cat. `u` for Mark as unread (and `a` for Archive) was left out: in a list that jumps to a typed name it would swallow the letter.
+Kittens are not threads: no row, no group. Not here yet (later slices): drag a row onto a cat. A bare `u` or `a` in the list was left out: it jumps to a typed name. The letters work while a row's menu is open (below).
 
 ## New thread (protocol 14, store 11)
 
@@ -180,6 +180,61 @@ the title.
 Tests: `crates/neko-core/tests/shelf.rs` (flags, refusals, what brings a thread back, the housekeeping), `crates/neko-daemon/tests/shelf.rs`
 (requests, pushes, a message waking an archived thread, Needs you, the week with the debug clock), `apps/neko/tests/shelf.rs` (groups,
 folds, menus, keys, toasts, order and rhythm). QA scenarios `settle-undo`, `auto-settle`, `archive-wake` (`qa.md`).
+
+## Snooze, settle a day after done, next unread (protocol 41, store 32; taken as the next numbers, renumbered at merge)
+
+**Snooze** sends a thread away until a time. **Settle** (above) and **Archive** stay as they were; snooze is the third, and the words are
+kept apart on purpose: *Settle* is "done, put it on the shelf" (comes back at any activity), *Archive* is "asleep until I write to it"
+(kept out of Needs you and search's default), *Snooze* is "hide it until a time" (comes back by itself). Nothing was renamed or
+migrated for them; Archive and Settle data work as before.
+
+- **Choices** (`neko_protocol::snooze::SnoozeUntil`, resolved by the daemon with the scheduler's clock and the Mac's zone, so a test
+  moves the clock): *Later today* is 3 real hours; *Tomorrow morning* is 09:00 local on the next calendar day; *Next week* is 09:00 on
+  the next Monday (a week away when today is Monday); *Pick a time…* is a day (today, tomorrow, the next three) and a time `HH:MM`.
+  Daylight saving is handled as rounds do (`schedule::local_to_utc`): a 09:00 that does not exist shifts forward by the gap, one that
+  happens twice is the first; "Later today" is plain elapsed time. A time that has passed, or is not a time, is `invalid_words`.
+- **Request:** `snooze_task {task, until?}`; `until` left out ends the snooze (no mark). Refused: a kitten, a cat's own thread, an
+  archived thread, and a thread that works unless its work waits on the person (a request: putting that off is the point). Replies
+  `task`; every screen hears `task_updated`. Store: `tasks.snoozed_until_ms`, `tasks.snooze_back`.
+- **While snoozed:** out of every project group, Pinned and the order the keys walk; out of Needs you (its flag, its request items and a
+  kitten's request); a settled thread that is snoozed leaves the Settled fold; a pin stays. A **Snoozed (n)** fold at the end of the
+  list, there while any thread is snoozed, closed until pressed, soonest first; each row says `Snoozed until tomorrow 9:00`.
+- **Coming back:** at its time the housekeeping (the rounds scheduler's loop; it sleeps until the next snooze, never polls) clears the
+  snooze, sets `snooze_back`, and makes the thread unread and newest (`activity_ms`), so it is first in its group. Its row says
+  `Back from snooze · <latest line>` in the quiet ink and VoiceOver says "back from snooze" and "unread"; opening the thread clears the mark.
+- **Early wake:** the same, at once, when something new happens in it: the agent's words, a run's end, a request, a question, a
+  failure, a run starting (the person's message), and a status change of one of its kittens (a report, a question, a request). Written in
+  the transaction of that change (`neko_core::snooze::wake_early`).
+- **Ways in:** the row menu (Later today L, Tomorrow morning T, Next week W, Pick a time… Z, or Unsnooze Z), the band's menu (Snooze…),
+  Thread ▸ Snooze… and ⌥⌘Z on the thread in view (opens the panel with the four choices, or ends its snooze), the Overview's Put away
+  section. A toast says `Snoozed until <when>` and offers Undo (also ⌘Z). Search finds a snoozed thread by its words.
+- **The panel** (`snooze.rs`): three quick buttons, then a day choice and a time field; Snooze is off until the time reads as a time.
+
+**Settle** from more places: the row menu (S), Thread ▸ Settle (⇧⌘S), and the Overview's **Put away** section, which has Settle for a
+thread that is done (Bring back when it is settled) and Snooze…. The Settled fold is a real disclosure (a button that says collapsed
+or expanded, "Settled", "3 threads"); one fold at the end of each project's group, or of the one list when threads are not grouped.
+
+**Settle threads a day after they're done** (Settings ▸ General; off by default; `Settings.settle_after_done`). It settles a thread
+only when all of these hold: the thread is *done* (status Done; not Failed, Stopped, Interrupted, Asked, Working or Waiting); a day has
+passed since the newest of its creation, activity and runs; it is not pinned, archived, settled or snoozed; nothing needs the person (no
+request, question or failure to act on, none from a kitten, no draft kittens waiting for Start); nothing is unread; no timer, watch or
+report is waiting to wake it; and no copy of its own holds work that has not landed (`land::has_unlanded_work`: commits its base lacks,
+or changes not committed in its worktree; a copy tidied away holds nothing, and a thread in the person's own folder has none). A
+thread held back is looked at again every 6 hours. The older rule (7 days idle, `auto_settle`) still runs and is not a setting.
+
+**Next unread:** ⌥⇧⌘↓ and ⌥⇧⌘↑ (Thread ▸ Next Unread Thread, Previous Unread Thread) open the next and previous unread thread in
+list order (Pinned, then each project; folds and "Show more" do not hide one: the jump opens a folded project), after the thread in
+view, wrapping. With none unread a quiet toast and announcement say "Nothing unread" and nothing moves. Snoozed, settled and archived
+threads are not counted. Mark as unread was already in the row menu.
+
+**Letters on the row menu:** with a thread's row menu open, P pin, S settle, U unread (or read), A archive, L/T/W snooze, Z pick a time
+(or unsnooze). They are shown at the right of each row and act (`App::thread_menu_key`, before the menu's own typeahead, which would
+only move the highlight). A bare letter with no menu open is still not ours: the list jumps to a typed name.
+
+Tests: `crates/neko-protocol/src/snooze.rs` (the four times, DST both ways, a skipped morning), `crates/neko-core/tests/snooze.rs`
+(wake time, unread and on top, Needs you, every early wake, refusals, settled and pinned, the day-after rule, migration),
+`crates/neko-daemon/tests/snooze.rs` (the requests, the debug clock, an early wake by a message, Needs you, the setting),
+`apps/neko/tests/snooze.rs` (fold, mark, menu and letters, panel, keys, disclosure, Overview). QA scenario `snooze-settle-unread`.
 
 ## Sidebar width
 

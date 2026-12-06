@@ -256,6 +256,12 @@ pub fn thread_row(s: &App, t: &Theme, task: &Task, i: usize, n: usize, open: boo
     // A request of one of its subagents is the thread's to show: "Needs you: Run a command · Kitten 1".
     let need = s.thread_need(task);
     let line = threads::second_line(task, need, s.thread_line(task).as_deref());
+    // A snoozed thread says when it comes back; one that came back says so, quietly, until it is opened.
+    let line = match (task.snoozed_until_ms, task.back_from_snooze, line) {
+        (Some(at), _, Line::Quiet(_)) => Line::Quiet(format!("Snoozed until {}", threads::when(s.now_ms, s.utc_offset_s, at))),
+        (None, true, Line::Quiet(w)) => Line::Quiet(format!("Back from snooze · {w}")),
+        (_, _, line) => line,
+    };
     let state = threads::state_words(task);
     let age = threads::age(s.now_ms, s.utc_offset_s, task.activity_ms.max(task.created_ms));
     let description = format!("{}{}{}", if state.is_empty() { String::new() } else { format!("{state}. ") }, line.spoken(), if project.is_some_and(|p| !p.is_empty()) { format!(", in {}", project.unwrap_or_default()) } else { String::new() });
@@ -295,7 +301,8 @@ pub fn thread_row(s: &App, t: &Theme, task: &Task, i: usize, n: usize, open: boo
     r.child(mark).child(words).child(menu).on_press(move |s: &mut App| s.open_task_id(&tid)).on_secondary_press(move |s: &mut App, _: rune::PointerPress, _: &mut rune::Tx| s.menu_open = Some(menu_key.clone()))
 }
 
-/// A thread's menu: Pin, Settle, Mark as unread (or read), Archive, Remove thread…. Shown on hover; ⌘⇧P and ⌘⇧S do the first two.
+/// A thread's menu: Pin, Settle, Mark as unread (or read), Archive, Snooze until…, Remove thread…. Shown on hover; ⌘⇧P and ⌘⇧S do the
+/// first two. Its letters (shown at the right) work while it is open: [`App::thread_menu_key`].
 fn thread_menu(s: &App, t: &Theme, task: &Task, layer: &mut Vec<El>) -> El {
     let key = format!("thread-menu-{}", task.id.0);
     let open = s.menu_open.as_deref() == Some(key.as_str());
@@ -311,17 +318,38 @@ fn thread_menu(s: &App, t: &Theme, task: &Task, layer: &mut Vec<El>) -> El {
         .open(open)
         .min_width(210.0)
         .on_close(|s: &mut App| s.menu_open = None)
-        .item(shelf_item(s, task, Shelf::Pin, a))
-        .item(shelf_item(s, task, Shelf::Settle, b))
+        .item(shelf_item(s, task, Shelf::Pin, a).shortcut("P"))
+        .item(shelf_item(s, task, Shelf::Settle, b).shortcut("S"))
         .item(if unread {
-            DropdownMenuItem::new("Mark as read").on_select(move |s: &mut App| s.mark_read(&c))
+            DropdownMenuItem::new("Mark as read").shortcut("U").on_select(move |s: &mut App| s.mark_read(&c))
         } else {
             // The thread in view is read as soon as anything arrives, so it cannot be left unread.
-            DropdownMenuItem::new("Mark as unread").disabled(s.open.as_ref() == Some(&task.id)).on_select(move |s: &mut App| s.mark_unread(&c))
+            DropdownMenuItem::new("Mark as unread").shortcut("U").disabled(s.open.as_ref() == Some(&task.id)).on_select(move |s: &mut App| s.mark_unread(&c))
         })
-        .item(shelf_item(s, task, Shelf::Archive, d))
+        .item(shelf_item(s, task, Shelf::Archive, d).shortcut("A"));
+    let menu = snooze_items(s, task, menu)
         .danger_item(DropdownMenuItem::new("Remove thread…").disabled(task.thread_status == neko_protocol::ThreadStatus::Working).on_select(move |s: &mut App| s.ask_remove_task(&e)));
     menu_named(menu, t, layer, &name, open)
+}
+
+/// The snooze rows of a thread's menu: Later today, Tomorrow morning, Next week and Pick a time…, or Unsnooze for a thread that is snoozed.
+/// Off while the thread cannot be snoozed (it works).
+fn snooze_items(s: &App, task: &Task, menu: DropdownMenu<App>) -> DropdownMenu<App> {
+    use neko_protocol::snooze::SnoozeUntil;
+    let id = task.id.clone();
+    if task.snoozed() {
+        return menu.separator().item(DropdownMenuItem::new("Unsnooze").shortcut("Z").on_select(move |s: &mut App| s.unsnooze_thread(&id)));
+    }
+    let off = !s.can_snooze(&task.id);
+    let mut menu = menu.separator();
+    for (words, key, until) in [("Later today", "L", Some(SnoozeUntil::LaterToday)), ("Tomorrow morning", "T", Some(SnoozeUntil::TomorrowMorning)), ("Next week", "W", Some(SnoozeUntil::NextWeek)), ("Pick a time…", "Z", None)] {
+        let id = id.clone();
+        menu = menu.item(DropdownMenuItem::new(words).shortcut(key).disabled(off).on_select(move |s: &mut App| match &until {
+            Some(u) => s.snooze_thread(&id, u.clone()),
+            None => s.open_snooze_dialog(&id),
+        }));
+    }
+    menu
 }
 
 /// One of Pin, Settle and Archive as a menu item: it says which way it goes and is off while the thread cannot be
@@ -451,6 +479,10 @@ fn threads_section(s: &App, t: &Theme, layer: &mut Vec<El>) -> El {
                 groups = groups.child(ungrouped(s, t, &g, layer));
             }
         }
+    }
+    // Snoozed threads are out of the lists and wait in a fold of their own, the soonest to come back first, while any is snoozed.
+    if let Some(z) = s.snoozed_group() {
+        groups = groups.child(snoozed(s, t, &z, layer));
     }
     // Archived threads are out of the lists; View ▸ Show archived brings them back as one fold at the end, the way to reach one until
     // Search finds it.
@@ -618,6 +650,22 @@ fn archived(s: &App, t: &Theme, g: &threads::Group<'_>, layer: &mut Vec<El>) -> 
         for (i, task) in g.threads.iter().enumerate() {
             let from = s.workspace_of(&task.workspace).map_or_else(String::new, |w| s.project_name(w));
             list = list.child(thread_row(s, t, task, i, n, s.row_is_open(task), "thread", 0.0, Some(&from), layer));
+        }
+        sec = sec.child(list);
+    }
+    sec
+}
+
+/// The Snoozed fold: the snoozed threads, each saying when it comes back; Unsnooze is in each row's menu.
+fn snoozed(s: &App, t: &Theme, g: &threads::Group<'_>, layer: &mut Vec<El>) -> El {
+    let open = s.settled_open.contains(threads::SNOOZED);
+    let line = fold_line(t, "snoozed-fold".to_owned(), "Snoozed", g.threads.len(), open, |s: &mut App| s.flip_settled(threads::SNOOZED));
+    let mut sec = col().key("snoozed-section").role("group").label("Snoozed").w_full().gap(t.space.at(ROW_GAP_STEPS)).child(line);
+    if open {
+        let mut list = col().key("snoozed-list").role("listbox").label("Snoozed threads").w_full().gap(t.space.at(ROW_GAP_STEPS));
+        let n = g.threads.len();
+        for (i, task) in g.threads.iter().enumerate() {
+            list = list.child(thread_row(s, t, task, i, n, s.row_is_open(task), "thread", 0.0, None, layer));
         }
         sec = sec.child(list);
     }
