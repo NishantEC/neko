@@ -64,7 +64,7 @@ fn line(s: &App, t: &Theme, cmd: &Command, narrow: bool) -> El {
     };
 
     // The actions.
-    let mut acts = row().gap(t.space.at(1.0)).center_y().justify_end();
+    let mut acts = row().gap(t.space.at(3.0)).center_y().justify_end();
     if cmd.fixed() {
         acts = acts.child(text("Fixed").key(format!("{key}-fixed")).font(t.ty.sm).color(t.ink_faint()).a11y_hidden());
     } else if let Some(c) = clash {
