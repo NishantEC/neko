@@ -39,6 +39,8 @@ pub struct Sending {
     pub at_ms: i64,
     /// The run the daemon said they started, until it does.
     pub run: Option<RunId>,
+    /// What went with them (`attach.rs`), to send again with them on Retry.
+    pub drafts: Vec<crate::attach::Draft>,
 }
 
 impl Sending {
@@ -115,23 +117,30 @@ impl App {
         self.send_keys()[1]
     }
 
-    /// The words in the open thread's composer, when there are any.
+    /// The words in the open thread's composer, when there are any (a picture or a file with no words counts).
     pub fn has_words(&self) -> bool {
-        self.reply_box().is_some_and(|r| !r.text.trim().is_empty())
+        self.has_drafts() || self.reply_box().is_some_and(|r| !r.text.trim().is_empty())
     }
 
     /// Sends the open thread's composer. `mode` is how it reaches a working agent (None: Return's); at rest every mode just sends.
     pub fn send_words(&mut self, mode: Option<SendMode>) {
         let Some(task) = self.open.clone() else { return };
-        let words = self.reply_box().map(|r| r.text.clone()).unwrap_or_default();
+        // Tokens (files, threads, skills) said in the words the agent reads (`attach.rs`).
+        let (edit, words) = self.reply_box().map(|r| (r.clone(), crate::attach::expand(r))).unwrap_or_default();
+        let drafts: Vec<crate::attach::Draft> = self.drafts().to_vec();
         // A request waits for its answer: words are not sent past it.
-        if words.trim().is_empty() || self.pending_request().is_some() {
+        if (words.trim().is_empty() && drafts.is_empty()) || self.pending_request().is_some() {
             return;
         }
         let mode = self.open_is_running().then(|| mode.unwrap_or_else(|| self.return_mode()));
-        if let Some(id) = self.send(Request::FollowUp { task: task.clone(), words: words.clone(), answering: None, mode }) {
-            self.track_send(id, task.clone(), words.clone(), mode);
+        if let Some(id) = self.send(crate::attach::request(task.clone(), words.clone(), mode, &drafts)) {
+            self.track_send(id, task.clone(), words.clone(), mode, drafts.clone());
             self.asked.insert(id, Asked::FollowUp(task.clone(), words));
+            if !drafts.is_empty() {
+                self.attach.drafts.remove(&task);
+                self.attach.flights.insert(id, crate::attach::Flight { task: task.clone(), edit, drafts });
+            }
+            self.attach.hover = None;
             // The keyboard stays in the box: the next message can follow at once.
             let mut empty = rune::TextEdit::default();
             empty.focused = true;
@@ -143,9 +152,9 @@ impl App {
     }
 
     /// Words went to the daemon: they stand as "Sending…" until their fate is on screen.
-    pub fn track_send(&mut self, request: u64, task: TaskId, words: String, mode: Option<SendMode>) {
+    pub fn track_send(&mut self, request: u64, task: TaskId, words: String, mode: Option<SendMode>, drafts: Vec<crate::attach::Draft>) {
         let at_ms = self.now_ms;
-        self.composer.sends.push(Sending { request, task, words, mode, at_ms, run: None });
+        self.composer.sends.push(Sending { request, task, words, mode, at_ms, run: None, drafts });
     }
 
     /// The daemon's reply to a follow-up: a run it started stands as "Sending…" until the run is there; a queued or steered message
@@ -175,7 +184,7 @@ impl App {
     /// The person's words arrived in the thread (a run that could not start still keeps them, with a notice that says why).
     pub fn send_saw_part(&mut self, part: &Part) {
         if let PartBody::Person { text } = &part.body
-            && let Some(at) = self.composer.sends.iter().position(|s| s.task == part.task && &s.words == text)
+            && let Some(at) = self.composer.sends.iter().position(|s| s.task == part.task && s.words == neko_protocol::attach::split(text).0)
         {
             self.composer.sends.remove(at);
         }
@@ -186,8 +195,8 @@ impl App {
         let Some(at) = self.composer.sends.iter().position(|s| s.request == request) else { return };
         let old = self.composer.sends.remove(at);
         let mode = self.books.get(&old.task).is_some_and(|b| b.running().is_some()).then_some(old.mode).flatten();
-        if let Some(id) = self.send(Request::FollowUp { task: old.task.clone(), words: old.words.clone(), answering: None, mode }) {
-            self.track_send(id, old.task.clone(), old.words.clone(), mode);
+        if let Some(id) = self.send(crate::attach::request(old.task.clone(), old.words.clone(), mode, &old.drafts)) {
+            self.track_send(id, old.task.clone(), old.words.clone(), mode, old.drafts.clone());
             self.asked.insert(id, Asked::FollowUp(old.task, old.words));
         } else {
             // Nothing to send it with: it stays, still not started.
@@ -305,6 +314,26 @@ pub fn mode_of(cmd: bool, alt: bool, shift: bool, running: bool, roles: crate::k
 /// The keys that choose how words reach the agent, read before the text field sees them (the wrapper round the composer).
 pub fn key_preview(s: &mut App, k: &KeyEvent, tx: &mut Tx) -> bool {
     let m = k.mods;
+    // An open `@` or `/` menu with something to pick takes Up, Down, Return, Tab and Escape first (`attach.rs`); with nothing to pick,
+    // or closed, it takes nothing, so Return sends and Escape stops as ever.
+    if s.attach_key(k) {
+        return true;
+    }
+    // ⌘V: the box pastes text as ever; a picture or files on the clipboard (and no text) become attachments.
+    if m.cmd && !(m.shift || m.alt || m.ctrl) && (k.is_command('v') || tx.physical_key() == Some(rune::PhysicalKeyCode::KeyV)) && s.attach_ready() {
+        tx.read_clipboard(|s: &mut App, content: &rune::ClipboardContent, _: &mut Tx| {
+            if !content.text().is_empty() {
+                return;
+            }
+            if !content.files().is_empty() {
+                let files = content.files().to_vec();
+                s.attach_paths(&files);
+            } else if let Some(img) = content.image() {
+                s.attach_png(img.png());
+            }
+        });
+        return false;
+    }
     match k.key {
         Key::Enter if !m.ctrl && (!m.shift || m.cmd) => {
             if !s.has_words() || s.pending_request().is_some() {

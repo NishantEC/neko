@@ -32,7 +32,7 @@ pub const SERVER: &str = "neko";
 /// never the prefix (docs/knowledge/permissions.md, "Neko's own tools").
 pub const TOOL_NAMES: &[&str] = &[
     "start_subagent", "start_drafts", "subagents", "message_subagent", "stop_subagent", "ask_person", "ask_parent", "make_cattain", "list_cattains", "start_crew_thread", "crew",
-    "message_crew", "wake_me", "watch_files", "watch_command", "stop_watching",
+    "message_crew", "wake_me", "watch_files", "watch_command", "stop_watching", "read_thread",
 ];
 
 /// Whether a task that has this status has not ended: a subagent in one of these is one its thread still waits on.
@@ -827,6 +827,25 @@ resumes you with the answer as your next message. Do not guess instead. To pass 
     list
 }
 
+/// `read_thread`: the one tool every run is offered besides its own thread's (docs/knowledge/composer.md, "Mentioning a thread"). It
+/// only reads: it never wakes, starts or writes to the thread it names.
+pub fn read_thread_tools() -> Vec<Value> {
+    vec![json!({
+        "name": "read_thread",
+        "description": "Reads another of the person's threads, so you can use what it found or did: its title, state, its last messages and the files it changed. Read-only and instant; it never wakes or \
+disturbs that thread. Use it when the person mentions a thread (a line like `@Fix login (thread task_1a2b)`), with the id from that line.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "id": {"type": "string", "description": "The thread's id, as the person's message gives it (task_...)."},
+                "messages": {"type": "integer", "minimum": 1, "maximum": 20, "description": "How many of its last messages to read. Default 6."}
+            },
+            "required": ["id"],
+            "additionalProperties": false
+        }
+    })]
+}
+
 /// What `ask_parent` and `ask_person` answer: the cue to end the turn.
 pub fn asked_text(to: AskTo, passing: Option<&str>) -> String {
     match (to, passing) {
@@ -843,7 +862,7 @@ mod tests {
 
     #[test]
     fn the_tool_names_are_every_tool_neko_serves() {
-        let mut served: Vec<String> = tools(0, true).into_iter().chain(tools(MAX_DEPTH, false)).chain(crate::crew::tools()).chain(crate::waits::tools()).filter_map(|t| t["name"].as_str().map(str::to_owned)).collect();
+        let mut served: Vec<String> = tools(0, true).into_iter().chain(tools(MAX_DEPTH, false)).chain(crate::crew::tools()).chain(crate::waits::tools()).chain(read_thread_tools()).filter_map(|t| t["name"].as_str().map(str::to_owned)).collect();
         served.sort();
         served.dedup();
         let mut named: Vec<String> = TOOL_NAMES.iter().map(|t| (*t).to_owned()).collect();

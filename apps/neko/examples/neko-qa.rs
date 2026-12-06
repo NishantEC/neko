@@ -732,6 +732,21 @@ impl Headless<'_> {
                 self.pump();
                 self.pump();
             }
+            "attach-file" => {
+                // The `+` and the Mac's file panel, which cannot open headless: the panel is answered with a file the rig makes in its work
+                // folder (a placeholder picture of `w` by `h` points, or `text` as a plain file), so the app's own code attaches it.
+                let name = v["name"].as_str().unwrap_or("screenshot.png").to_owned();
+                let path = self.r.places.work.join(&name);
+                match v["text"].as_str() {
+                    Some(text) => std::fs::write(&path, text).map_err(|e| e.to_string())?,
+                    None => std::fs::write(&path, neko_app::scenes::attach::placeholder_png(v["w"].as_u64().unwrap_or(640) as u32, v["h"].as_u64().unwrap_or(400) as u32)).map_err(|e| e.to_string())?,
+                }
+                self.click(&json!({"key": "reply-attach"}))?;
+                self.pump();
+                self.rt()?.resolve_file_dialog_files(Some(vec![path])).map_err(|e| format!("the file panel: {e:?}"))?;
+                self.pump();
+                self.pump();
+            }
             "daemon" => {
                 // A request straight to the daemon, as a screen would send it (a round made for a cat, for a scenario that needs a
                 // task that has one: a thread the person starts has none). The app hears the change by itself.
@@ -906,7 +921,8 @@ impl Headless<'_> {
         let rt = self.rt.as_ref()?;
         let box_of = |key: &str| match key {
             "composer-input" | "composer-submit" => Some(rt.state.draft.text.clone()),
-            "reply-input" | "reply-submit" => rt.state.reply_box().map(|b| b.text.clone()),
+            // Tokens are said in words before they are sent (`attach.rs`), and the daemon ends the words with their attachments.
+            "reply-input" | "reply-submit" => rt.state.reply_box().map(neko_app::attach::expand),
             _ => None,
         };
         let words = match step.kind() {
@@ -954,7 +970,7 @@ impl Headless<'_> {
             let Ok(Reply::Transcript { transcript }) = c.request(Request::GetTranscript { task: t.id.clone() }) else { continue };
             if let Some(q) = transcript.queued.iter().find(|q| one(&q.words).contains(words)) {
                 found = Some(format!("it waits above {:?}'s composer ({:?})", t.title, q.kind));
-            } else if transcript.parts.iter().any(|p| matches!(&p.body, PartBody::Person { text } if one(text).contains(words))) {
+            } else if transcript.parts.iter().any(|p| matches!(&p.body, PartBody::Person { text } if one(&neko_protocol::attach::split(text).0).contains(words))) {
                 found = Some(format!("a run of {:?} has it", t.title));
             }
             if found.is_some() {

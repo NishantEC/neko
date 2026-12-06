@@ -29,9 +29,18 @@ pub fn settling(e: El) -> El {
 pub fn person(s: &App, t: &Theme, key: &str, words_key: &str, words: &str) -> El {
     let (key, words_key) = (crate::task_view::kk(key.to_owned()), crate::task_view::kk(words_key.to_owned()));
     let (key, words_key) = (key.as_str(), words_key.as_str());
-    let said = text(words.to_owned()).key(words_key.to_owned()).font(t.ty.md).color(t.ink()).wrap().min_w(0.0).selectable(true);
+    // What a message ended with (pictures, files: `attach.rs`) is drawn under the words, not read in them.
+    let (clean, attached) = neko_protocol::attach::split(words);
+    let said = text(clean.clone()).key(words_key.to_owned()).font(t.ty.md).color(t.ink()).wrap().min_w(0.0).selectable(true);
     let _ = s;
-    hover_copy(t, key, words, COLUMN, Message::user(key.to_owned(), "You").bubble(Bubble::Well).column(COLUMN).child(said).build(t))
+    let mut message = Message::user(key.to_owned(), "You").bubble(Bubble::Well).column(COLUMN);
+    if !clean.trim().is_empty() || attached.is_empty() {
+        message = message.child(said);
+    }
+    if !attached.is_empty() {
+        message = message.child(crate::attach_view::sent(t, key, &attached));
+    }
+    hover_copy(t, key, &clean, COLUMN, message.build(t))
 }
 
 /// Words a kitten was sent by the agent that started it (an answer, or more to do), in its own conversation: on the left like any

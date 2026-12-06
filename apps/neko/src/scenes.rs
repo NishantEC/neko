@@ -47,6 +47,13 @@ pub const SCENES: &[Scene] = &[
     ("task-done", |s| { task_done(s); finish(s) }),
     ("task-done-open", |s| { task_done_open(s); finish(s) }),
     ("task-follow-up", |s| { task_follow_up(s); finish(s) }),
+    ("attach-chips", |s| { attach::chips(s); finish(s) }),
+    ("attach-chip-hover", |s| { attach::chip_hover(s); finish(s) }),
+    ("attach-sent", |s| { attach::sent(s); finish(s) }),
+    ("mention-menu", |s| { attach::mention_menu(s); finish(s) }),
+    ("mention-no-project", |s| { attach::mention_no_project(s); finish(s) }),
+    ("mention-token", |s| { attach::mention_token(s); finish(s) }),
+    ("slash-menu", |s| { attach::slash_menu(s); finish(s) }),
     ("composer-idle", |s| { composer::idle(s); finish(s) }),
     ("chips-chosen", |s| { composer::chips_chosen(s); finish(s) }),
     ("chips-model-open", |s| { composer::chips_model_open(s); finish(s) }),
@@ -385,6 +392,7 @@ pub const SCENES: &[Scene] = &[
     ("terminal-overview", |s| { terminal::overview(s); finish(s) }),
 ];
 
+pub mod attach;
 mod asks;
 mod briefing;
 mod browser;

@@ -623,6 +623,7 @@ Generated from `apps/neko/qa/*.json` (the docs lint, `crates/neko-core/tests/doc
 | `plugins` | Plugins: paste a server, approve it, test it, set a secret, let a cat use it | fake CLI |
 | `question-answered-by-parent` | A kitten asks the agent, the agent answers, and the kitten goes on; nothing reaches Needs you | fake CLI |
 | `question-to-person` | The agent passes a kitten's question to the person; their answer goes back down | fake CLI |
+| `attach-mention` | + attaches a screenshot (Image #1 chip), @ mentions a file and a thread, the CLI gets an image block, the echo names all three (the picker step and the second thread are headless only) | fake CLI, headless and window |
 | `queue` | Option-Return queues; both run in order after the turn; Discard drops one | fake CLI |
 | `real-ask-mode` | A real run in Ask before risky steps asks before a command and before an edit of .claude/settings.json | real CLI |
 | `real-cattain` | A real run in a Cattain's own thread follows its RULES.md and keeps its digest | real CLI |

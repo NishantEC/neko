@@ -5,6 +5,7 @@
 //! checkpointed and `daemon.json` is removed. See docs/architecture.md.
 
 mod account;
+mod attach;
 mod briefing;
 mod browser;
 mod channels;

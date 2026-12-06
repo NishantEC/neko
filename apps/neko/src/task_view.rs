@@ -958,13 +958,19 @@ pub fn task_view(s: &App, t: &Theme, layer: &mut Vec<El>) -> El {
     let asking = working && s.pending_request().is_some();
     let reply = s.reply_box().cloned().unwrap_or_default();
     // While the agent works the button is Stop for an empty box and Send, in the mode Return uses, for words (`composer.rs`).
-    let has_words = !reply.text.trim().is_empty();
+    let has_words = !reply.text.trim().is_empty() || s.has_drafts();
     let mut composer = PromptInput::new("reply", &reply, |s: &mut App| s.reply_mut())
         .placeholder(crate::composer::placeholder(s, task, asking))
         .spellcheck(true)
         .phase(if working && !asking && !has_words { Phase::Streaming } else { Phase::Ready })
         .on_submit(|s: &mut App| s.follow_up())
         .on_stop(|s: &mut App| s.ask_stop());
+    // The `+` (the Mac's file panel), the attachments above the text and the `@` and `/` menus (`attach_view.rs`).
+    composer = composer.tool(crate::attach_view::plus(t));
+    for chip in crate::attach_view::chips(s, t, layer) {
+        composer = composer.attachment(chip);
+    }
+    crate::attach_view::menu(s, t, layer);
     // Model, Effort and Access for this thread (`chips.rs`), then the context ring and the send mode.
     if let Some(chips) = crate::chips::chips(s, t, layer) {
         composer = composer.tool(chips);

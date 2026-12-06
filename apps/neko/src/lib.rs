@@ -7,6 +7,8 @@ pub mod trace;
 pub mod announce;
 pub mod account_band;
 pub mod ask_card;
+pub mod attach;
+pub mod attach_view;
 pub mod briefing;
 pub mod briefing_view;
 pub mod usage;
@@ -181,6 +183,12 @@ pub fn pick_folder(s: &App, pick: state::Pick, tx: &mut Tx) {
     });
 }
 
+/// The Mac's file panel: files or pictures to attach to the message being written.
+fn pick_files(tx: &mut Tx) {
+    let options = rune::FileDialogOptions { title: "Attach files or pictures".into(), ..Default::default() };
+    tx.open_files(options, |s: &mut App, answer: rune::FileDialogFilesResult, _: &mut Tx| attach::picked(s, answer.ok().flatten()));
+}
+
 /// The digit 1 to 9 a key is: by where it sits (whatever the layout and the modifiers make it type) or, from a script, by its text.
 fn digit(ev: &KeyEvent, tx: &Tx) -> Option<usize> {
     const DIGITS: [rune::PhysicalKeyCode; 9] = [
@@ -312,6 +320,7 @@ pub fn poll(s: &mut App, t: f64, tx: &mut Tx) -> bool {
     changed |= s.browser_tick(t, tx);
     changed |= s.term_tick(t, tx);
     s.palette_poll();
+    changed |= s.attach_poll();
     s.save_drafts(t, None);
     for e in std::mem::take(&mut s.effects) {
         match e {
@@ -320,6 +329,7 @@ pub fn poll(s: &mut App, t: f64, tx: &mut Tx) -> bool {
             }
             state::Effect::Copy(words) => tx.copy(words),
             state::Effect::PickFolder(pick) => pick_folder(s, pick, tx),
+            state::Effect::PickFiles => pick_files(tx),
             state::Effect::ScrollTo(key) => tx.scroll_into_view(task_view::reveal_key(s, &key)),
             state::Effect::OpenTerminal => open_terminal(s),
             state::Effect::OpenTerminalAt(folder) => open_terminal_at(s, &folder),

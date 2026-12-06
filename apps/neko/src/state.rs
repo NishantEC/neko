@@ -50,6 +50,8 @@ pub enum Effect {
     OpenTerminalAt(String),
     /// Open an address in the person's own browser (a dev server's link).
     OpenUrl(String),
+    /// The Mac's panel for files to attach to the message being written (`attach.rs`).
+    PickFiles,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -228,6 +230,8 @@ pub struct App {
     pub books: HashMap<TaskId, Book>,
     /// The words in each task's own composer.
     pub replies: HashMap<TaskId, TextEdit>,
+    /// Attachments, and the `@` and `/` menus (`attach.rs`).
+    pub attach: crate::attach::Attach,
     /// Folds the person opened (by key).
     pub open_folds: HashSet<String>,
     /// Whether the task's conversation shows its newest content (it reports this).
@@ -431,6 +435,8 @@ pub enum Asked {
     Undo { task: TaskId, run: RunId, redo: bool },
     /// Revert on a run that committed on a branch that is not Neko's own.
     Revert,
+    /// The menus' lists for `@` and `/` (`attach.rs`).
+    Mentions,
     /// A press on a thread's merge card, or the Land row (the thread, to look at its overview again): a refusal is said in a panel.
     Landing { task: TaskId, merge: bool },
     /// What a commit would hold (`get_commit`), for the run card's and the Overview's Commit….
@@ -617,6 +623,7 @@ impl Default for App {
             handle: None,
             books: HashMap::new(),
             replies: HashMap::new(),
+            attach: Default::default(),
             open_folds: HashSet::new(),
             at_bottom: true,
             settings_open: false,
@@ -2034,6 +2041,11 @@ impl App {
             }
             _ => {}
         }
+        if matches!(asked, Some(Asked::Mentions)) {
+            self.mentions_answered(id, &reply);
+            return;
+        }
+        self.attach_answered(id, &reply);
         // A follow-up's fate: what the window shows of the words now (`composer.rs`).
         if matches!(asked, Some(Asked::FollowUp(..))) {
             self.send_answered(id, &reply);

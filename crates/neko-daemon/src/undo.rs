@@ -333,7 +333,7 @@ fn trees(shared: &Shared, task: &TaskId, run: Option<&RunId>, source: DiffSource
     }
 }
 
-fn summary(shared: &Shared, task: &TaskId, run: Option<RunId>, source: DiffSource) -> Result<DiffSummary, Reply> {
+pub(crate) fn summary(shared: &Shared, task: &TaskId, run: Option<RunId>, source: DiffSource) -> Result<DiffSummary, Reply> {
     let (a, b, f, root) = trees(shared, task, run.as_ref(), source)?;
     match checkpoint::files(&f, &a, &b) {
         Ok(mut files) => {

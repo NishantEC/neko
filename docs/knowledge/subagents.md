@@ -295,3 +295,11 @@ A kitten whose run ended because the provider was busy (Claude Code's own retrie
 reports to its thread with `status="busy"` and says so in its summary ("It stopped because Anthropic was busy ... Nothing was wrong with
 the task; start it again."), with its last words after that when it had said any. It is not a failure of the task, and the thread's agent
 is told to start it again, not to fix anything.
+
+## `read_thread` (protocol 49)
+
+Every run (a thread's and a kitten's) is offered `read_thread {id, messages?}` beside the other tools: another thread's title, state,
+last messages and changed files, for a thread the person mentioned with `@` (the message names it as `@Title (thread task_x: read it
+with the read_thread tool)`). It is read-only and instant, takes the id or an exact unique title, and **never wakes the thread**: no run,
+no part, no activity time changes (`crates/neko-daemon/tests/attach.rs`, `read_thread_returns_a_threads_words_and_never_wakes_it`). It is
+one of `TOOL_NAMES` (the policy lets it through like the other Neko tools). `composer.md`, "Attachments, @ and /".

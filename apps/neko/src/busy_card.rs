@@ -83,7 +83,7 @@ impl App {
         }
         let words = "Try again.".to_owned();
         if let Some(id) = self.send(neko_protocol::Request::FollowUp { task: task.clone(), words: words.clone(), answering: None, mode: None }) {
-            self.track_send(id, task.clone(), words.clone(), None);
+            self.track_send(id, task.clone(), words.clone(), None, Vec::new());
             self.asked.insert(id, Asked::FollowUp(task.clone(), words));
             self.at_bottom = true;
         }

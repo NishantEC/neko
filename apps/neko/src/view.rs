@@ -4,7 +4,7 @@
 //! the window. The lights' room comes from Rune (`Cx::titlebar_inset`, zero in full screen). Everything drawn here comes from
 //! rune-ui's copies (`crate::ui`) and the theme file; the only colours are the theme's.
 
-use rune::{Color, Cx, El, Shadow, col, el, row, text};
+use rune::{Color, Cx, El, Shadow, Tx, col, el, row, text};
 use rune_ui_style::weight;
 
 use std::rc::Rc;
@@ -268,7 +268,7 @@ pub fn view(s: &App, cx: &mut Cx<App>) -> El {
     // in light the window's ground under the sidebar. B: the warm window ground the inset card floats on.
     let ground = if flat() && t.dark { t.c.page.bg } else { t.c.surface.bg };
     // The keys that act from anywhere (⌃1 … ⌃9, ⌘., a request's ⌘↩ and ⌘⌫) are read before a focused field types them (`lib.rs`).
-    let mut root = row().key(ROOT).w_full().h_full().fill(ground).color(t.ink()).on_key_preview(crate::key_preview);
+    let mut root = row().key(ROOT).w_full().h_full().fill(ground).color(t.ink()).on_key_preview(crate::key_preview).on_drop_files(|s: &mut App, files: &[std::path::PathBuf], _: &mut Tx| s.attach_paths(files));
     if shown {
         // Above the content beside it (while it comes in it paints over it, never under it), but under a dialog's scrim: `raise` put
         // it above the whole window, so an open dialog left the sidebar undimmed.

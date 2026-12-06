@@ -1032,6 +1032,8 @@ fn answer(text: &str, conn: u64, said_hello: &mut bool, shared: &Arc<Shared>) ->
                 Err(e) => internal(e),
             }
         }
+        Request::FollowUpAttached { task, words, mode, attachments } => crate::attach::follow_up(shared, task, words, mode, attachments),
+        Request::GetMentions { task, query } => crate::attach::mentions(shared, &task, &query),
         Request::StopTask { task } => runs::stop(shared, &task),
         Request::MarkRead { task } => mark(shared, &task, true),
         Request::MarkUnread { task } => mark(shared, &task, false),

@@ -95,6 +95,8 @@ pub fn handle(msg: &Value, ask: &dyn Fn(&Value) -> Result<Value, String>, offer:
             if ask(&json!({"op": "email_tools"})).is_ok_and(|v| v["on"].as_bool() == Some(true)) {
                 tools.extend(neko_plugin_email::tools::tools());
             }
+            // Reading another thread: every run, kittens too (it only reads).
+            tools.extend(neko_core::subagents::read_thread_tools());
             reply(id, json!({"tools": tools}))
         }
         "tools/call" => {
@@ -152,15 +154,15 @@ mod tests {
         assert_eq!(init["result"]["protocolVersion"], "2025-11-25");
         let list = handle(&json!({"jsonrpc":"2.0","id":2,"method":"tools/list"}), &ask_ok, &|| (0, false, false)).unwrap();
         let names: Vec<&str> = list["result"]["tools"].as_array().unwrap().iter().filter_map(|t| t["name"].as_str()).collect();
-        assert_eq!(names, ["start_subagent", "start_drafts", "subagents", "message_subagent", "stop_subagent", "ask_person", "wake_me", "watch_files", "watch_command", "stop_watching"], "a thread may also set timers and watches");
+        assert_eq!(names, ["start_subagent", "start_drafts", "subagents", "message_subagent", "stop_subagent", "ask_person", "wake_me", "watch_files", "watch_command", "stop_watching", "read_thread"], "a thread may also set timers and watches, and read another thread");
         let deep = handle(&json!({"jsonrpc":"2.0","id":3,"method":"tools/list"}), &ask_ok, &|| (3, true, true)).unwrap();
-        assert_eq!(deep["result"]["tools"].as_array().unwrap().len(), 4, "no tool to start more at the last level, ask_parent for ask_person, no Cattains, and no timers or watches for a kitten");
+        assert_eq!(deep["result"]["tools"].as_array().unwrap().len(), 5, "no tool to start more at the last level, ask_parent for ask_person, no Cattains, and no timers or watches for a kitten");
         let thread = handle(&json!({"jsonrpc":"2.0","id":3,"method":"tools/list"}), &ask_ok, &|| (0, true, false)).unwrap();
         let names: Vec<&str> = thread["result"]["tools"].as_array().unwrap().iter().filter_map(|t| t["name"].as_str()).collect();
-        assert_eq!(names[6..], ["make_cattain", "list_cattains", "wake_me", "watch_files", "watch_command", "stop_watching"], "a thread whose agent may make Cattains");
+        assert_eq!(names[6..], ["make_cattain", "list_cattains", "wake_me", "watch_files", "watch_command", "stop_watching", "read_thread"], "a thread whose agent may make Cattains");
         let own = handle(&json!({"jsonrpc":"2.0","id":3,"method":"tools/list"}), &ask_ok, &|| (0, true, true)).unwrap();
         let names: Vec<&str> = own["result"]["tools"].as_array().unwrap().iter().filter_map(|t| t["name"].as_str()).collect();
-        assert_eq!(names[6..], ["make_cattain", "list_cattains", "start_crew_thread", "crew", "message_crew", "wake_me", "watch_files", "watch_command", "stop_watching"], "a Cattain's own thread also runs its crew");
+        assert_eq!(names[6..], ["make_cattain", "list_cattains", "start_crew_thread", "crew", "message_crew", "wake_me", "watch_files", "watch_command", "stop_watching", "read_thread"], "a Cattain's own thread also runs its crew");
     }
 
     #[test]

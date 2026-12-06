@@ -125,7 +125,7 @@ pub fn unread(s: &mut App) {
 pub fn sending(s: &mut App) {
     super::task_done(s);
     let id = s.open.clone().unwrap_or(TaskId(String::new()));
-    s.track_send(41, id, "Now rename it in the menus too".into(), None);
+    s.track_send(41, id, "Now rename it in the menus too".into(), None, Vec::new());
 }
 
 /// The same words five seconds on with no run: "Did not start" with Retry.

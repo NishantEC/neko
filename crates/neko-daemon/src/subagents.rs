@@ -764,6 +764,7 @@ pub fn handle(shared: &Arc<Shared>, run: &McpRun, body: &Value) -> Value {
         "watch_files" => crate::waits::watch_files(shared, run, args),
         "watch_command" => crate::waits::watch_command(shared, run, args),
         "stop_watching" => crate::waits::stop_watching(shared, run, args),
+        "read_thread" => crate::attach::read_thread(shared, args),
         other => answer(format!("Neko has no tool called {other}."), true),
     }
 }

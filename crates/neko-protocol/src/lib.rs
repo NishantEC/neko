@@ -14,6 +14,7 @@ use serde::{Deserialize, Serialize};
 pub mod client;
 #[cfg(feature = "ws")]
 pub mod pump;
+pub mod attach;
 pub mod briefing;
 pub mod browser;
 pub mod cats;
@@ -148,7 +149,10 @@ pub use waits::{EventKind, Wait, WaitKind};
 /// `terminal_screen`, `terminal_input`, `resize_terminal`, `close_terminal`, `terminal_text`, `get_dev_server`, `start_dev_server`,
 /// `stop_dev_server`, `restart_dev_server`, `set_dev_command`: a shell (a real PTY, parsed by the daemon) in the thread's own folder,
 /// and one dev server per thread; the daemon owns both and ends them by pid.
-pub const PROTOCOL_VERSION: u32 = 47;
+/// 48 (attachments, @ and /; 47 is the terminal's): `follow_up_attached` is `follow_up` with `attachments` (`AttachmentIn {name, path? | data?}`: the daemon copies
+/// each under the thread's `.neko/attachments/` and ends the words with a line for each, `neko_protocol::attach`), and `get_mentions`
+/// (reply `mentions`) lists a thread's files, skills and commands for the menus. Neko's own MCP server gained `read_thread`.
+pub const PROTOCOL_VERSION: u32 = 48;
 
 /// The WebSocket path, versioned with the contract.
 pub const WS_PATH: &str = "/v1/ws";
@@ -1602,6 +1606,18 @@ pub enum Request {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         mode: Option<SendMode>,
     },
+    /// `follow_up` with files and pictures (version 49): the daemon copies each under the thread's `.neko/attachments/`, ends the words with
+    /// a line for each (`attach::line`) and sends them as `follow_up` would. Answers `sent`, or an error in words and nothing is sent.
+    FollowUpAttached {
+        task: TaskId,
+        words: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        mode: Option<SendMode>,
+        attachments: Vec<attach::AttachmentIn>,
+    },
+    /// What the `@` and `/` menus offer a thread (version 49): its project's files matching `query`, skills and commands. Answers
+    /// `mentions`.
+    GetMentions { task: TaskId, query: String },
     /// Send a waiting message now: into the running agent, or as a new run when none is going (version 16). Replies `ok`, or
     /// `not_found` when it was already sent or discarded.
     SendQueuedNow { task: TaskId, queued: QueuedId },
@@ -1968,6 +1984,8 @@ pub enum Reply {
     Plugin { plugin: Plugin },
     /// What a project brings (version 38).
     ProjectBrings { brings: ProjectBrings },
+    /// The menus' lists for a thread (version 49).
+    Mentions { mentions: attach::Mentions },
     /// A project's checks (version 46).
     Checks { checks: checks::ProjectChecks },
     /// A terminal that was opened (version 47).

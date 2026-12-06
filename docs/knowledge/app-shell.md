@@ -71,6 +71,7 @@ The model is pure and tested (`menu.rs`): every key in it is the key table's (`k
   ⌥⌘Return on New thread starts the thread without opening it (`threads.md`). Escape gives focus back.
 - ⌘1 is New thread, ⌘2 Needs you (`needs-you.md`), ⌘3 Rounds (`rounds.md`), ⌘4 the Briefing (`briefing.md`; ⌘↩ marks it read).
 - ⌘⇧M, ⌘⇧E and ⌘⇧A open the open thread's Model, Effort and Access chips (`composer.md`, "The chips"); they are window keys, not menu items.
+- ⌘U opens the file panel to attach to the message in the thread in view (`composer.md`, "Attachments, @ and /"). 
 - ⌘⇧P pins and ⌘⇧S settles the thread in view, ⌃⌘A archives it, ⇧⌘U marks it unread, ⌘Z takes back what the newest toast offers
   to undo, ⌃1 to ⌃9 open the nth thread of the sidebar and ⌘[ and ⌘] (or ⌘⌥↑ and ⌘⌥↓) the one before and after (`threads.md`,
   "Pin, settle, archive"). ⌃digit is read by the window's preview before a focused field could type anything (⌥digit types a

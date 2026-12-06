@@ -6,6 +6,7 @@
 //! | Script | What it does |
 //! | --- | --- |
 //! | `plain` | A short answer, streamed, with usage and a cost. |
+//! | `see` | Says what it was given: how many `image` content blocks the message carried (and their media types and sizes), and the person's words as it read them (mentions and attachment lines included). |
 //! | `full` | The plain answer with the context over half full (about 62% of 200k), so the composer shows it. |
 //! | `long:SECS` | Streams words for SECS seconds (default 300), twenty pieces a second. |
 //! | `thinking` | Thinks, then answers. |
@@ -310,6 +311,8 @@ struct Fake {
     servers: std::collections::HashMap<String, McpServer>,
     /// Tokens read from the cache that each message reports (`full` raises it so the context is over half full).
     cache_read: u64,
+    /// The pictures of the message being played: media type and decoded size.
+    images: Vec<(String, usize)>,
 }
 
 impl Fake {
@@ -1226,6 +1229,12 @@ impl Fake {
                     std::thread::sleep(Duration::from_secs(60));
                 }
             }
+            "see" => {
+                let seen: Vec<String> = self.images.iter().enumerate().map(|(i, (kind, size))| format!("Image #{} is {kind}, {size} bytes", i + 1)).collect();
+                let text = if seen.is_empty() { format!("I see no pictures. You said: {}", words.trim()) } else { format!("I see {} picture(s): {}. You said: {}", seen.len(), seen.join("; "), words.trim()) };
+                self.say(&text, 5, Duration::from_millis(15));
+                self.result(&text, false);
+            }
             "full" => {
                 self.cache_read = 122_900;
                 let text = "Hello from the fake **Claude Code**. Nothing was changed.";
@@ -1347,7 +1356,7 @@ fn main() {
     });
     let cwd = std::env::current_dir().map(|d| d.to_string_lossy().into_owned()).unwrap_or_default();
     let session = resume.clone().unwrap_or_else(|| format!("fake-{}-{}", std::process::id(), now_s()));
-    let mut fake = Fake { hooks: hooks_from(settings.as_deref()), allowed: allowed_by_settings(), session: session.clone(), resumed: resume.is_some(), cwd: cwd.clone(), input: rx, queued: Vec::new(), steered: Vec::new(), replay: args.iter().any(|a| a == "--replay-user-messages"), n: 0, mcp, mcp_specs, servers: Default::default(), cache_read: 15_200 };
+    let mut fake = Fake { hooks: hooks_from(settings.as_deref()), allowed: allowed_by_settings(), session: session.clone(), resumed: resume.is_some(), cwd: cwd.clone(), input: rx, queued: Vec::new(), steered: Vec::new(), replay: args.iter().any(|a| a == "--replay-user-messages"), n: 0, mcp, mcp_specs, servers: Default::default(), cache_read: 15_200, images: Vec::new() };
     let mut started = false;
     loop {
         let v = if fake.queued.is_empty() {
@@ -1388,6 +1397,7 @@ fn main() {
                     out(json!({"type":"system","subtype":"status","status":"requesting","session_id":session}));
                     out(json!({"type":"rate_limit_event","rate_limit_info":{"status":"allowed","rateLimitType":"five_hour"},"session_id":session}));
                 }
+                fake.images = v["message"]["content"].as_array().into_iter().flatten().filter(|b| b["type"] == "image").map(|b| (b["source"]["media_type"].as_str().unwrap_or("?").to_owned(), b["source"]["data"].as_str().map_or(0, |d| d.len() / 4 * 3))).collect();
                 // This message is consumed now: the CLI starts a turn on it.
                 fake.consumed(&words);
                 fake.play(&words);

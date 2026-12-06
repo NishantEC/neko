@@ -336,6 +336,7 @@ impl Runtime for ClaudeRuntime {
             reaped: AtomicBool::new(false),
             sent: AtomicU32::new(0),
             consumed: AtomicU32::new(0),
+            workdir: spec.workdir.clone(),
             asks: Mutex::new(Default::default()),
         });
         let (tx, rx) = mpsc::channel();
@@ -467,6 +468,8 @@ struct Session {
     /// User messages the CLI said it consumed (`--replay-user-messages`). At a `result`, stdin closes when this has caught up with
     /// `sent`: nothing waits for a turn of its own.
     consumed: AtomicU32,
+    /// The folder the run works in: the only place whose `.neko/attachments/` pictures go in as image blocks.
+    workdir: PathBuf,
     /// Requests waiting for an answer: their input and tool-use id.
     asks: Mutex<std::collections::HashMap<String, (Value, Option<String>)>>,
 }
@@ -521,6 +524,28 @@ impl Session {
     }
 }
 
+/// The content blocks of a user message (an Anthropic API `MessageParam`'s `content`, which is what `--input-format stream-json` takes: the
+/// Agent SDK's `SDKUserMessage.message`). The words are one `text` block. Each picture the words end with (`neko_protocol::attach`,
+/// `[Image #1: /folder/.neko/attachments/ab12/shot.png]`) that is a real png, jpeg, gif or webp file of at most 5 MB inside the run's own
+/// `.neko/attachments/` goes first as an `image` block, `{"type":"image","source":{"type":"base64","media_type":"image/png","data":...}}`,
+/// in the order the lines name them (Image #1 first). The words keep the lines, so the agent can name the files too.
+pub fn user_content(words: &str, workdir: &Path) -> Value {
+    let mut blocks = Vec::new();
+    let (_, found) = neko_protocol::attach::split(words);
+    let allowed = workdir.join(neko_protocol::attach::DIR).canonicalize().ok();
+    for a in found.iter().filter(|a| a.image) {
+        let (Some(kind), Some(allowed)) = (neko_protocol::attach::image_type(&a.path), allowed.as_ref()) else { continue };
+        let Ok(path) = Path::new(&a.path).canonicalize() else { continue };
+        if !path.starts_with(allowed) || std::fs::metadata(&path).map_or(true, |m| m.len() > neko_protocol::attach::MAX_IMAGE_BYTES) {
+            continue;
+        }
+        let Ok(bytes) = std::fs::read(&path) else { continue };
+        blocks.push(json!({"type": "image", "source": {"type": "base64", "media_type": kind, "data": neko_protocol::attach::encode(&bytes)}}));
+    }
+    blocks.push(json!({"type": "text", "text": words}));
+    Value::Array(blocks)
+}
+
 /// The rule for when a `result` ends the run (see [`Session::run_is_over`]).
 fn run_is_over(sent: u32, consumed: u32, interrupted: bool) -> bool {
     consumed >= sent || interrupted
@@ -530,7 +555,7 @@ impl Control for Session {
     fn steer(&self, words: &str) -> Result<(), ControlError> {
         // Counted before it is written: a `result` that arrives between the two must not find the message missing.
         self.sent.fetch_add(1, Ordering::SeqCst);
-        let written = self.write(&json!({"type": "user", "message": {"role": "user", "content": [{"type": "text", "text": words}]}, "parent_tool_use_id": null, "session_id": ""}));
+        let written = self.write(&json!({"type": "user", "message": {"role": "user", "content": user_content(words, &self.workdir)}, "parent_tool_use_id": null, "session_id": ""}));
         if written.is_err() {
             self.sent.fetch_sub(1, Ordering::SeqCst);
         }
@@ -645,6 +670,30 @@ pub fn fake_cli_beside(exe: &Path) -> Option<PathBuf> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_message_carries_its_pictures_as_image_blocks_and_only_from_its_own_folder() {
+        let dir = std::env::temp_dir().join(format!("neko-content-{}", std::process::id()));
+        let shots = dir.join(neko_protocol::attach::DIR).join("ab12cd34");
+        std::fs::create_dir_all(&shots).unwrap();
+        std::fs::write(shots.join("shot.png"), [137u8, 80, 78, 71]).unwrap();
+        let line = neko_protocol::attach::line(Some(1), &shots.join("shot.png").to_string_lossy());
+        let content = user_content(&format!("What is wrong in Image #1?\n\n{line}"), &dir);
+        let blocks = content.as_array().unwrap();
+        assert_eq!(blocks.len(), 2, "{content}");
+        assert_eq!(blocks[0], json!({"type": "image", "source": {"type": "base64", "media_type": "image/png", "data": "iVBORw=="}}));
+        assert_eq!(blocks[1]["type"], "text");
+        assert!(blocks[1]["text"].as_str().unwrap().starts_with("What is wrong in Image #1?"));
+        // A line that names a file outside the run's own attachments folder is only words.
+        let other = std::env::temp_dir().join(format!("neko-content-other-{}", std::process::id()));
+        std::fs::create_dir_all(other.join(neko_protocol::attach::DIR)).unwrap();
+        std::fs::write(other.join(neko_protocol::attach::DIR).join("x.png"), [1u8]).unwrap();
+        let stray = neko_protocol::attach::line(Some(1), &other.join(neko_protocol::attach::DIR).join("x.png").to_string_lossy());
+        assert_eq!(user_content(&format!("see\n{stray}"), &dir).as_array().unwrap().len(), 1);
+        assert_eq!(user_content("plain", &dir), json!([{"type": "text", "text": "plain"}]));
+        let _ = std::fs::remove_dir_all(&dir);
+        let _ = std::fs::remove_dir_all(&other);
+    }
 
     #[test]
     fn the_command_line_follows_the_mode_and_resumes_when_asked() {

@@ -208,6 +208,80 @@ from every menu's and the system's; the person can change them in Settings ▸ S
 
 A busy provider's card (`transcript.md`, "When the provider is busy") sends "Try again." as a follow-up, and with another model sets the model chip first.
 
+## Attachments, @ and / (2026-12-06, protocol 49)
+
+Behaviour from Capy and Pogon (closed products: behaviour only). The app's side is `apps/neko/src/attach.rs` (state, menus, keys) and
+`attach_view.rs` (chips, menu, transcript pictures); the daemon's is `crates/neko-daemon/src/attach.rs`, the lists are
+`crates/neko-core/src/mentions.rs`. rune-ui's prompt input is not edited: it has one flat list that inserts nothing for a command, so
+the two menus are Neko's own, drawn over the composer, and the text field still does the typing, the tokens and Backspace.
+
+**Adding.** The `+` at the left of the toolbar and ⌘U (⌘/ may belong to the shortcuts sheet) open the Mac's file panel. Drop a file or
+a picture anywhere on the window. ⌘V of a picture (or files) with no text on the clipboard attaches it (read with `tx.read_clipboard`
+beside the box's own paste: Rune's field reads only text, so a plain ⌘V of text is untouched). Each becomes a chip above the box:
+pictures `Image #1`, `Image #2` (numbered in order, renumbered when one is removed; typing "Image #1" in the words refers to it) with
+a small picture, other files by name; ✕ removes. A larger picture shows while the pointer is on a chip. Names for assistive
+technology: the chip "Image 1, screenshot.png", its ✕ "Image 1, screenshot.png, remove".
+
+**Limits, in words.** A picture over 5 MB ("Claude takes pictures up to 5 MB"), any other file over 20 MB, a folder, a file that is
+gone, more than 10 in a message: refused with a notice under the box, no chip (the app checks, and the daemon checks again).
+
+**What is sent.** `follow_up_attached {task, words, mode?, attachments: [{name, path | data}]}` (a picked or dropped file goes by path,
+a pasted picture as base64; the frame limit is why a 20 MB file never travels as text). The daemon copies each into the thread's folder
+under `.neko/attachments/<id>/<name>` (the folder is made again if it was tidied away), writes `.neko/.gitignore` holding `*` (so
+`.neko/` ignores itself: `git status`, Commit…, checkpoints and Review never see it) and ends the words with one line each:
+`[Image #1: /path/.neko/attachments/3f9a1c20/screenshot.png]`, `[File: /path/...]` (`neko_protocol::attach`). Then it sends as
+`follow_up` does, so steering, queueing, interrupts, restarts and `--resume` all carry the pictures: the words are the whole truth and
+there is no side table. Nothing is written when one is refused.
+
+**The image block (proven from the Agent SDK's types).** `--input-format stream-json` takes `SDKUserMessage {type: "user", message:
+MessageParam}`, and a `MessageParam`'s `content` is `string | ContentBlockParam[]`, whose image block is `ImageBlockParam {type:
+"image", source: Base64ImageSource {type: "base64", media_type: "image/png" | "image/jpeg" | "image/gif" | "image/webp", data}}`.
+`claude::user_content` (`neko-core/src/claude/mod.rs`) builds `[image blocks..., {type: "text", text: words}]`: each `Image` line whose
+file is a real picture of at most 5 MB inside **the run's own** `.neko/attachments/` (a typed lookalike pointing elsewhere is only
+words). The text keeps the lines, so the agent can also name the files. The fake CLI records the line (`NEKO_FAKE_RECORD`) and has
+`[fake:see]`, which answers "I see N picture(s): Image #1 is image/png, N bytes. You said: ...". **Not yet proven on the real CLI**
+(no paid calls here); a real run with a picture is the first thing to try (`real-*` scenario to come).
+
+**In the transcript.** A person part's trailing attachment lines are not read as words: the message draws its pictures (a small
+thumbnail made from the file, 64 kept) and file chips under its words. The words and Copy are the clean words.
+
+### `@`
+
+Typing `@` (at the start or after a space) opens a listbox over the box with the sections **Files** (the project's, fuzzy, six),
+**Threads** (other threads by title, newest first, four; the thread in view is left out), **Skills** (the project's and the person's,
+three). Picking inserts a token (a Rune pill) that Backspace removes whole. With **No project** the Files and Skills sections are one
+line, "Add a project to mention its files and skills", and Threads still work.
+
+- **Files** come from `get_mentions {task, query}`: `git ls-files --cached --others --exclude-standard` in the thread's folder (so
+  gitignored files never show, and a file not yet added does), a plain walk without hidden or build folders outside a repository,
+  kept for 8 seconds per folder, scored as letters in order (the file's own name first, word starts, runs). **Measured, 20,000 files
+  in a debug build:** first listing 79 ms, cached 4 µs, slowest search 31 ms (`crates/neko-core/tests/mentions_speed.rs`).
+- **At send** each token is said in words the agent reads: a file stays `@src/composer.rs`; a thread becomes `@Fix login (thread
+  task_1a2b: read it with the read_thread tool)`; a skill becomes "the `deploy` skill".
+- **`read_thread {id, messages?}`** is a tool of Neko's own MCP server (`subagents.md`): the thread's title, state, last messages
+  (default 6, at most 20) and the files it changed. It reads the store and the folder and never wakes, starts or writes to the thread.
+
+### `/`
+
+A `/` at the very start opens the commands: Neko's own (`/plan`), the project's and the person's `.claude/commands/**/*.md` (a file in
+a folder is `folder:name`) and their skills (`.claude/skills/*/SKILL.md`), each with its one line (front matter `description:`, else
+the first line). Picking types `/review ` in the box (plain words). An unknown `/word` has no menu (nothing matches), so Return sends
+it as typed; `/plan` and every other command reach the CLI as typed, as before.
+
+### Keys
+
+↑ and ↓ move, Return or Tab picks, Escape closes the menu and never clears the text (and does not stop the agent). They are taken only
+while a menu is open **with a row to pick**; closed, or with only the No project line, or with no match, every key is the box's own and
+the send keys of this page are unchanged ("Answer the request above" still holds; typing and attaching stay possible then). The menus
+are `listbox`es of `option`s (a row's name is its words and its line); a chip is a named group.
+
+### Not here yet
+
+- New thread's composer (Home) takes no attachments yet: the first message is made by `create_task`, which has none.
+- Thumbnails are made for PNG files only (a JPEG chip shows a picture icon); the picture itself still goes to the CLI.
+- `@` finds threads by title only (⌘K's search of what was said could back it), and Pull requests and People (Capy's `+` menu) are not here.
+- The CLI's own `/` commands that it reports in its start message are not read; only the folders are.
+
 ## Not here yet
 
 - Send now as an interrupt (it steers), and an `interrupt` of a kitten from the activity bar (× stops).
