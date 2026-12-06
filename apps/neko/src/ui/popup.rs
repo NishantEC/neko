@@ -1,8 +1,9 @@
-//! rune-ui registry: popup 0.10.0 The floating list that Select, DropdownMenu and ContextMenu open (and Combobox's rows): drawn by
+//! rune-ui registry: popup 0.10.1 The floating list that Select, DropdownMenu and ContextMenu open (and Combobox's rows): drawn by
 //! rune-ui on Rune's core behaviour, not rune-kit's list. `rune-ui add` brings it with them.
 //!
-//! * **Placement**: anchored under its trigger with a 4 point gap, sharing the trigger's left edge and at least its width; it flips
-//!   above when there is no room below and is never taller than the window leaves it, scrolling inside (`El::anchored_fit`).
+//! * **Placement**: anchored under its trigger with a 4 point gap, sharing the trigger's left edge and at least its width; it is as
+//!   tall as its rows (no fixed cap; `max_h` is only for a cap the caller chose), flips above when there is more room there, and is
+//!   never taller than the window leaves it, scrolling inside past that (`El::anchored_fit`).
 //! * **Look**: the floating material at the large radius; rows inset 4 points from its edge at the concentric radius; the highlight is
 //!   a filled row that follows both the pointer and the keys (`El::focus_highlight`); the current choice has a check and is focused
 //!   (so scrolled into view) on open; disabled rows are faint and skipped; sections have labels and separators; shortcuts sit right;
@@ -153,12 +154,14 @@ pub struct Popup<S: 'static> {
     pub name: String,
     pub entries: Vec<Entry<S>>,
     pub min_w: f32,
-    pub max_h: f32,
+    /// A cap you chose. `None` (the default): as tall as its rows, limited only by the room the window leaves on the side it opens
+    /// (`El::anchored_fit` flips it to the side with more room and scrolls inside past that).
+    pub max_h: Option<f32>,
 }
 
 impl<S: 'static> Popup<S> {
     pub fn new(key: impl Into<String>, role: &'static str, name: impl Into<String>) -> Popup<S> {
-        Popup { key: key.into(), role, name: name.into(), entries: Vec::new(), min_w: 160.0, max_h: 320.0 }
+        Popup { key: key.into(), role, name: name.into(), entries: Vec::new(), min_w: 160.0, max_h: None }
     }
 
     /// The surface alone (`close` runs after a row is chosen and on Tab).
@@ -202,7 +205,11 @@ impl<S: 'static> Popup<S> {
                 }
             }
         }
-        let list = col().key(format!("{}-list", self.key)).role(self.role).label(self.name.clone()).focus_group().w_full().max_h(self.max_h).shrink().min_h(0.0).child(rune_kit::popover::fit_scroll(rows));
+        let list = col().key(format!("{}-list", self.key)).role(self.role).label(self.name.clone()).focus_group().w_full().shrink().min_h(0.0).child(rune_kit::popover::fit_scroll(rows));
+        let list = match self.max_h {
+            Some(h) => list.max_h(h),
+            None => list,
+        };
         let keys = close.clone();
         // `shrink` also zeroes the least width, so the trigger's width goes after it.
         let surface = col().key(format!("{}-content", self.key)).label(self.name.clone()).shrink().min_h(0.0).min_w(self.min_w).max_w(self.min_w.max(360.0)).padding(INSET).radius(t.radius.lg).round_as(t);

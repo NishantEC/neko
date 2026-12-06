@@ -1,4 +1,4 @@
-//! rune-ui registry: select 0.6.0. Copied into your app by `rune-ui add select`; yours to change. Needs: popup.
+//! rune-ui registry: select 0.6.1. Copied into your app by `rune-ui add select`; yours to change. Needs: popup.
 //!
 //! One choice of a few. The trigger is a **well** (it holds a value) with the choice and a chevron that turns while open; the list is
 //! rune-ui's popup (the **floating** material) under the trigger, sharing its left edge and at least its width, flipping above near the
@@ -30,6 +30,7 @@ pub struct Select<'a, S: 'static> {
     pinned: Option<State>,
     open: bool,
     toggle: Option<Press<S>>,
+    max_h: Option<f32>,
     close: Option<Press<S>>,
     choose: Option<Pick<S>>,
 }
@@ -37,7 +38,7 @@ pub struct Select<'a, S: 'static> {
 impl<'a, S: 'static> Select<'a, S> {
     /// `name` names it for assistive technology.
     pub fn new(key: impl Into<String>, name: impl Into<String>, options: &'a [String]) -> Select<'a, S> {
-        Select { key: key.into(), name: name.into(), options, current: None, placeholder: "Choose…".to_owned(), width: 200.0, size: Size::Md, disabled: false, invalid: false, pinned: None, open: false, toggle: None, close: None, choose: None }
+        Select { key: key.into(), name: name.into(), options, current: None, placeholder: "Choose…".to_owned(), width: 200.0, size: Size::Md, disabled: false, invalid: false, pinned: None, open: false, toggle: None, max_h: None, close: None, choose: None }
     }
 
     pub fn current(mut self, c: &str) -> Self {
@@ -47,6 +48,13 @@ impl<'a, S: 'static> Select<'a, S> {
 
     pub fn placeholder(mut self, p: impl Into<String>) -> Self {
         self.placeholder = p.into();
+        self
+    }
+
+    /// A cap on the open list's height, in points. Left out, the list is as tall as its rows and the window's room is the only limit
+    /// (it opens on the side with more room and scrolls inside past that).
+    pub fn max_height(mut self, h: f32) -> Self {
+        self.max_h = Some(h);
         self
     }
 
@@ -137,6 +145,7 @@ impl<'a, S: 'static> Select<'a, S> {
             let close = self.close.clone().unwrap_or_else(|| press(|_: &mut S| {}));
             let mut popup = Popup::<S>::new(self.key.clone(), "listbox", self.name.clone());
             popup.min_w = self.width;
+            popup.max_h = self.max_h;
             for o in self.options {
                 let mut r = Row::new(o.clone()).checked(self.current.as_deref() == Some(o.as_str()));
                 if let Some(f) = self.choose.clone() {
