@@ -43,6 +43,9 @@ fn no_money_is_on_screen_until_the_context_ring_is_opened() {
             } else if (name.starts_with("usage") && !name.contains("meter") && !name.contains("empty")) || name == "pane-overview-usage" {
                 // The Usage page and a thread's Overview line say what runs cost, as Claude Code reported it (docs/knowledge/usage.md).
                 assert!(name == "pane-overview-usage" || !money.is_empty(), "{name} at {size:?} shows the cost as reported");
+            } else if name == "model-menu" {
+                // The Model menu's measured average per run (docs/knowledge/composer.md): your own reported cost, never a price list.
+                assert!(money.iter().all(|t| t.starts_with("About $") && t.contains(" a run \u{b7} ")), "{name} at {size:?} shows money outside the averages: {money:?}");
             } else if name == "needs-you-plugin-v2-spend" {
                 // A plugin's approval card says what it asks to spend a month (docs/knowledge/plugins.md): a cap it asks for, never what a
                 // run cost, so only that line.
