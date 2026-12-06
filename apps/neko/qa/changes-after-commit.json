@@ -1,7 +1,7 @@
 {
   "name": "changes-after-commit",
   "title": "One truth after a commit",
-  "about": "A run edits a line and adds a file (uncommitted). A second run only commits them (the fake's commit-all script). The second run gets its own card line, \"Committed <id> \u00b7 Add multiply\", with Review and Undo; the first card's Undo waits for it; Overview says \"Committed on neko/\u2026\" with its two files and \"Not committed \u00b7 nothing\"; and its \"Undo last run\" is the newest card's Undo: both enabled, then both gone after the undo.",
+  "about": "A run edits a line and adds a file (uncommitted). A second run only commits them (the fake's commit-all script). The second run gets its own card line, \"Committed <id> \u00b7 Add multiply\", with Review and Undo; the first card's Undo waits for it; Overview says \"Committed on neko/\u2026\" with its two files and nothing about what is not committed; and its \"Undo last run\" is the newest card's Undo: both enabled, then both gone after the undo.",
   "cli": [
     "fake"
   ],
@@ -120,14 +120,13 @@
           },
           {
             "see": {
-              "key": "pane-uncommitted",
-              "name": "Not committed"
+              "key": "pane-committed-figures"
             }
           }
         ]
       },
       "within": 20,
-      "expect": "The commit run has its own line; Overview splits committed from not committed"
+      "expect": "The commit run has its own line; Overview says what is committed"
     },
     {
       "do": "assert",
@@ -146,14 +145,13 @@
             }
           },
           {
-            "see": {
-              "key": "pane-uncommitted",
-              "name": "Not committed \u00b7 nothing"
+            "gone": {
+              "key": "pane-uncommitted"
             }
           }
         ]
       },
-      "expect": "\"Committed <id> \u00b7 Add multiply\" on the card; \"Committed on neko/\u2026: 2 files\" and \"Not committed \u00b7 nothing\" in Overview"
+      "expect": "\"Committed <id> \u00b7 Add multiply\" on the card; \"Committed on neko/\u2026: 2 files\" and no \"Not committed\" in Overview: everything is committed"
     },
     {
       "do": "assert",

@@ -214,3 +214,44 @@ fn an_undo_whose_offers_are_not_known_yet_says_checking_and_turns_on_when_they_a
     assert!(!is_off(&rt, "landed-90-undo") && !is_off(&rt, "overview-undo-land"));
     assert!(!says(&rt, "Checking\u{2026}"));
 }
+
+/// The Overview tells one truth about what is committed: "Committed on …" and "Not committed" appear together only when both are so.
+/// When everything is committed it says only that; when nothing is, it says no "Committed" at all; and it never says "nothing".
+#[test]
+fn the_overview_says_committed_and_not_committed_only_when_both_are_true() {
+    let mut rt = on("landed");
+    let root = rt.state.open.clone().expect("a thread");
+    let loose = neko_protocol::Changes { files: 1, added: 3, removed: 1, generated: 0 };
+    let files = |rt: &Runtime<App>| (has_key(rt, "pane-committed"), says(rt, "Not committed"), says(rt, "Committed on"));
+    // Both: the branch holds commits and one file is still loose.
+    rt.update(|s, _| {
+        let o = s.pane.overview.get_mut(&root).expect("an overview");
+        o.uncommitted = Some(loose);
+    });
+    arrive(&mut rt);
+    assert_eq!(files(&rt), (true, true, true), "both: {:?}", texts(&rt));
+    // Committed only: everything is committed, and the Overview says only that.
+    rt.update(|s, _| {
+        let o = s.pane.overview.get_mut(&root).expect("an overview");
+        o.uncommitted = Some(neko_protocol::Changes::default());
+        o.uncommitted_files.clear();
+    });
+    arrive(&mut rt);
+    assert_eq!(files(&rt), (true, false, true), "committed only: {:?}", texts(&rt));
+    assert!(!says(&rt, "nothing"), "{:?}", texts(&rt));
+    // Uncommitted only (no commits on the branch): the loose figures, and no "Committed".
+    rt.update(|s, _| {
+        let o = s.pane.overview.get_mut(&root).expect("an overview");
+        o.committed = None;
+    });
+    arrive(&mut rt);
+    assert_eq!(files(&rt), (false, false, false), "uncommitted only: {:?}", texts(&rt));
+    assert!(has_key(&rt, "pane-changes-figures"), "the loose figures are what it says: {:?}", texts(&rt));
+    // No changes at all: neither line.
+    rt.update(|s, _| {
+        let o = s.pane.overview.get_mut(&root).expect("an overview");
+        o.changes = None;
+    });
+    arrive(&mut rt);
+    assert_eq!(files(&rt), (false, false, false), "no changes: {:?}", texts(&rt));
+}

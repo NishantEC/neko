@@ -236,7 +236,7 @@ The Changes tab orders files with `sort_for_review`: changed source, new files, 
 
 ## One truth after a commit
 
-A run that commits gets its own card line: "Committed a1cfcc7 · Add multiply" (`RunUndo.head`, the newest commit's short id and subject, store 29). A run that changed files and committed keeps its "Changed N files" line and adds the commit on a line beneath. Overview, once the thread's branch is ahead of its base, says "Committed on neko/…" with the files and lines in the branch (`Overview.committed`, merge base to branch) and "Not committed · nothing", or the uncommitted figures and files (`Overview.uncommitted_files`). "Undo last run" is the newest run that offers an action, which is the newest card with one; an older card says "Undo the newer run first" with its button off.
+A run that commits gets its own card line: "Committed a1cfcc7 · Add multiply" (`RunUndo.head`, the newest commit's short id and subject, store 29). A run that changed files and committed keeps its "Changed N files" line and adds the commit on a line beneath. Overview, once the thread's branch is ahead of its base, says "Committed on neko/…" with the files and lines in the branch (`Overview.committed`, merge base to branch) and, only when something is loose, "Not committed" with its figures and files (all committed: it says only "Committed") (`Overview.uncommitted_files`). "Undo last run" is the newest run that offers an action, which is the newest card with one; an older card says "Undo the newer run first" with its button off.
 
 ## Not here yet
 

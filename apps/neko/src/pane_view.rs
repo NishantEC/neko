@@ -287,9 +287,8 @@ fn changes(s: &App, t: &Theme, root: &TaskId, o: Option<&Overview>) -> Option<El
         body.push(text(format!("Committed on {}", done.branch)).key("pane-committed").role("note").font(t.ty.sm).color(t.ink_muted()).truncate_middle().min_w(0.0));
         body.push(figures_line(t, "pane-committed-figures", done.changes, false));
         let loose = o.uncommitted.unwrap_or_default();
-        if loose.files == 0 && loose.generated == 0 {
-            body.push(text("Not committed \u{b7} nothing").key("pane-uncommitted").role("note").font(t.ty.sm).color(t.ink_muted()));
-        } else {
+        // Everything committed: the Overview says only that ("Not committed \u{b7} nothing" beside "Committed" said two things at once).
+        if loose.files > 0 || loose.generated > 0 {
             body.push(text("Not committed").key("pane-uncommitted").role("note").font(t.ty.sm).color(t.ink_muted()));
             if loose.files > 0 {
                 body.push(figures_line(t, "pane-uncommitted-figures", loose, false));
