@@ -25,6 +25,15 @@ pub fn possessive(who: &str) -> String {
     format!("{who}'s browser")
 }
 
+/// [`possessive`] for the start of a line, the tab's heading: "This thread's browser". A cat's name is kept as it is written.
+pub fn heading(who: &str) -> String {
+    let words = possessive(who);
+    match words.strip_prefix("this thread") {
+        Some(rest) => format!("This thread{rest}"),
+        None => words,
+    }
+}
+
 /// The state in a few words.
 pub fn state_words(state: BrowserState) -> &'static str {
     match state {
@@ -174,7 +183,7 @@ pub fn tab(s: &App, t: &Theme, root: &TaskId) -> El {
             .gap(t.space.at(2.0))
             .center_y()
             .child(glyph(&icons::GLOBE, t.control.icon, t.ink_muted()))
-            .child(text(possessive(&who)).role("heading").level(3).font(weight(t.ty.base, t.ty.semibold)).color(t.ink()).truncate().min_w(0.0).grow(1.0))
+            .child(text(heading(&who)).role("heading").level(3).font(weight(t.ty.base, t.ty.semibold)).color(t.ink()).truncate().min_w(0.0).grow(1.0))
             .child(el().size(8.0, 8.0).radius(4.0).fill(dot).a11y_hidden())
             .child(text(words).key("browser-state").font(weight(t.ty.sm, t.ty.medium)).color(t.ink_muted()).a11y_hidden()),
     );
