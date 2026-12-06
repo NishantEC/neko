@@ -478,3 +478,4 @@ id (`neko-pin`); the window-only ones have words of their own (`step-up`, `threa
   Reset and Reset all, the changed key working at once in the window, in the menu model and in ⌘K, the send keys), the unit tests in
   `keymap.rs` and `menu.rs`, and the QA scenario `shortcuts-change` (`scripts/qa/run.sh shortcuts-change --window`). The keyboard
   checklist (`keyboard-checklist.md`) says what to try in a real window.
+* **A terminal tab with the keyboard** (`App::term.focused`) gets every key a shell can use. A command whose chord has no ⌘ (⌃1 … ⌃9, any ⌃ or ⌥ chord the person gives one) is skipped there (`keymap::dispatch`), and its "when" says so ("not in a terminal"). A chord with ⌘ is never sent to a shell, so every ⌘ command still works inside a terminal: ⌘J (show or hide it), ⌥⌘R, ⌥⇧⌘O and ⌥⇧⌘W (the dev server), ⌘K, ⌘N, ⌘., the panes, the pages. The terminal's keys are in their own group, Terminal (`terminal.md`).

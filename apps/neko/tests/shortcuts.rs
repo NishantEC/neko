@@ -256,6 +256,25 @@ fn the_send_keys_can_be_given_out_in_any_order_and_say_so() {
 }
 
 #[test]
+fn a_terminal_with_the_keyboard_keeps_control_chords_for_its_shell_and_command_chords_stay_the_app_s() {
+    let mut rt = runtime((1200.0, 800.0), false, scenes().iter().find(|s| s.0 == "threads-pinned").unwrap().1);
+    settle(&mut rt);
+    let before = rt.state.open.clone();
+    rt.update(|s, _| s.term.focused = true);
+    press(&mut rt, Key::Text("2".into()), Mods { ctrl: true, ..Mods::default() });
+    assert_eq!(rt.state.open, before, "⌃2 goes to the shell, not to the second thread");
+    rt.update(|s, _| s.term.focused = false);
+    press(&mut rt, Key::Text("2".into()), Mods { ctrl: true, ..Mods::default() });
+    assert_ne!(rt.state.open, before, "outside a terminal ⌃2 opens the second thread");
+    // The terminal's own keys are commands of the table, all with ⌘, so they work inside a terminal.
+    let t = keymap::find("neko-terminal").unwrap();
+    assert_eq!((t.group, t.default), ("Terminal", Some("cmd+j")));
+    for id in ["neko-dev-start", "neko-dev-output", "neko-dev-browser"] {
+        assert_eq!(keymap::find(id).unwrap().group, "Terminal");
+    }
+}
+
+#[test]
 fn settings_search_and_search_find_shortcuts_and_commands_by_name() {
     let mut rt = shortcuts();
     let entries = neko_app::settings_view::entries(&rt.state);
