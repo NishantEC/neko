@@ -276,3 +276,29 @@ fn the_pagers_next_key_is_a_keycap_like_the_others() {
     assert!(has_key(&rt, "waiting-keys"));
     assert!(texts(&rt).iter().any(|t| t == "."), "the period is a cap of its own");
 }
+
+#[test]
+fn a_command_waiting_for_the_persons_yes_is_not_a_command_running_but_one_that_runs_is() {
+    use neko_protocol::{Part, PartBody, PartId, ToolState};
+    let mut rt = runtime((1200.0, 800.0), false, scene("task-needs-you"));
+    let waiting = "cargo test --package acme-app labels";
+    rt.update(move |s, _| {
+        let id = s.open.clone().unwrap();
+        let now = s.now_ms;
+        let run = s.books.get(&id).unwrap().runs.last().unwrap().id.clone();
+        let book = s.books.get_mut(&id).unwrap();
+        let tool = |n: u64, summary: &str| Part {
+            id: PartId(format!("part_tool_{n}")),
+            task: id.clone(),
+            run: Some(run.clone()),
+            seq: 900 + n,
+            at_ms: now - 60_000,
+            ended_ms: None,
+            body: PartBody::Tool { call: format!("call_{n}"), name: "Bash".into(), summary: summary.into(), input: "{}".into(), output: None, state: ToolState::Running, exit: None },
+        };
+        book.parts.push(tool(1, waiting));
+        book.parts.push(tool(2, "npm run build"));
+    });
+    let running = rt.state.running_commands();
+    assert_eq!(running.iter().map(|r| r.words.as_str()).collect::<Vec<_>>(), ["npm run build"], "the one waiting on a yes has not started");
+}
