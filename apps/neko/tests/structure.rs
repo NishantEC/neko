@@ -41,6 +41,12 @@ fn every_scene_holds_the_structure_rules() {
                         if a.path.starts_with(&b.path) || b.path.starts_with(&a.path) {
                             continue;
                         }
+                        // The `@` and `/` menu floats over whatever lies under it (on New thread, at a narrow window, the project chip), as every
+                        // popup does; its rows are the only controls that may sit on another's.
+                        let popup = |k: &Option<String>| k.as_deref().is_some_and(|k| k.starts_with("reply-mentions-") || k.starts_with("reply-commands-"));
+                        if popup(&a.key) || popup(&b.key) {
+                            continue;
+                        }
                         let [ax, ay, aw, ah] = a.visible;
                         let [bx, by, bw, bh] = b.visible;
                         let overlap = (ax + aw).min(bx + bw) - ax.max(bx) > 0.5 && (ay + ah).min(by + bh) - ay.max(by) > 0.5;

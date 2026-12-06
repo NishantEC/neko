@@ -215,7 +215,7 @@ Behaviour from Capy and Pogon (closed products: behaviour only). The app's side 
 `crates/neko-core/src/mentions.rs`. rune-ui's prompt input is not edited: it has one flat list that inserts nothing for a command, so
 the two menus are Neko's own, drawn over the composer, and the text field still does the typing, the tokens and Backspace.
 
-**Adding.** The `+` at the left of the toolbar and ⌘U (⌘/ may belong to the shortcuts sheet) open the Mac's file panel. Drop a file or
+**Adding.** The `+` at the left of the toolbar and ⌘U (the table's `attach-files`, Composer group, works while typing; ⌘V's paste and the menus' keys are listed there as fixed keys, `keymap.rs`) (⌘/ may belong to the shortcuts sheet) open the Mac's file panel. Drop a file or
 a picture anywhere on the window. ⌘V of a picture (or files) with no text on the clipboard attaches it (read with `tx.read_clipboard`
 beside the box's own paste: Rune's field reads only text, so a plain ⌘V of text is untouched). Each becomes a chip above the box:
 pictures `Image #1`, `Image #2` (numbered in order, renumbered when one is removed; typing "Image #1" in the words refers to it) with

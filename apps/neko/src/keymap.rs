@@ -125,6 +125,7 @@ fn build() -> Vec<Command> {
         c("chip-model", "Choose the model", "Composer", "A thread is open", Thread, Window, Some("shift+cmd+m"), "chip"),
         c("chip-effort", "Choose the effort", "Composer", "A thread is open", Thread, Window, Some("shift+cmd+e"), "chip thinking"),
         c("chip-access", "Choose the access", "Composer", "A thread is open", Thread, Window, Some("shift+cmd+a"), "chip permissions"),
+        c("attach-files", "Attach files or pictures", "Composer", "A thread is open, or New thread; also while typing", Anywhere, Typing, Some("cmd+u"), "upload attachment image screenshot paperclip plus"),
         // Panes
         c("neko-sidebar", "Hide or show the sidebar", "Panes", "Anywhere", Anywhere, Window, Some("ctrl+cmd+s"), "toggle threads"),
         c("neko-pane", "Hide or show the right pane", "Panes", "Anywhere", Anywhere, Window, Some("alt+cmd+b"), "toggle details"),
@@ -165,6 +166,8 @@ fn build() -> Vec<Command> {
     fixed("undo-toast", "Take back what the newest toast offers", "A toast offers Undo", Anywhere, Some("cmd+z"), None, "undo");
     fixed("escape", "Close, go back or give focus back (on a request's own card: deny it)", "Anywhere", Anywhere, Some("escape"), None, "back deny");
     fixed("composer-send", "Send", "Composer focused", Composer, Some("return"), None, "enter");
+    fixed("composer-paste-attach", "Paste a picture or files from the clipboard as attachments (text pastes as ever)", "Composer focused", Composer, Some("cmd+v"), None, "paste screenshot image attachment");
+    fixed("composer-menu", "Pick from the @ or / menu: move, pick, close (Escape keeps the words)", "A menu is open over the box and has a row", Composer, None, Some("↑ ↓ ↩ ⇥ Esc"), "mention slash command skill file thread menu");
     fixed("composer-newline", "New line", "Composer focused", Composer, Some("shift+return"), None, "enter");
     fixed("composer-stop", "Stop the run, from an empty composer", "Composer focused", Composer, Some("escape"), None, "escape");
     fixed("composer-recall", "The last message, or the newest queued one", "Composer empty", Composer, Some("up"), None, "recall edit");
@@ -607,6 +610,13 @@ pub fn run(id: &str, s: &mut App, tx: &mut Tx) -> bool {
         true
     };
     match id {
+        "attach-files" => {
+            if !s.attach_ready() {
+                return false;
+            }
+            s.attach_pick();
+            true
+        }
         "settings-find" => {
             if !s.settings_open {
                 return false;
