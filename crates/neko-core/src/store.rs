@@ -514,6 +514,12 @@ const MIGRATIONS: &[Migration] = &[
     // 1 from the moment it came back until the person opens it (the row's "Back from snooze"). Nothing that exists is either.
     Migration::Sql("ALTER TABLE tasks ADD COLUMN snoozed_until_ms INTEGER;
     ALTER TABLE tasks ADD COLUMN snooze_back INTEGER NOT NULL DEFAULT 0;"),
+    // 33 (approvals in words, docs/knowledge/permissions.md; protocol 44): what an answer said in words, kept as it was asked (`always_words`,
+    // `never`: NULL for a row from before, read back from its rule), and when the person took an "always" rule away
+    // (`rule_removed_ms`: a removed rule no longer applies).
+    Migration::Sql("ALTER TABLE permissions ADD COLUMN always_words TEXT;
+    ALTER TABLE permissions ADD COLUMN never TEXT;
+    ALTER TABLE permissions ADD COLUMN rule_removed_ms INTEGER;"),
 ];
 
 /// Migration 9's step: each task's `latest_line` from its newest agent words.

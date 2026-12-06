@@ -205,18 +205,27 @@ pub fn request(s: &App, t: &Theme, p: &Permission, name: &str, typing: bool) -> 
             Some(neko_protocol::PersonAsk::Plan { .. }) => ("Plan approved", "Kept planning"),
             None => ("Allowed once", "Denied"),
         };
-        let (mark, word) = match p.state {
-            PermissionState::Allowed => (mark_with(t, Status::Done, small, Marks::Neutral), allowed),
-            PermissionState::AlwaysAllowed => (mark_with(t, Status::Done, small, Marks::Neutral), "Always allowed"),
-            PermissionState::Denied => (mark_with(t, Status::Denied, t.control.icon, Marks::Neutral), denied),
-            _ if p.draft.is_some() => (glyph(&icons::CLOCK, small, t.ink_faint()), "Expired, not sent"),
-            _ if s.run_was_stopped(&p.run) => (glyph(&icons::CLOCK, small, t.ink_faint()), "Expired \u{b7} you stopped the run"),
-            _ => (glyph(&icons::CLOCK, small, t.ink_faint()), "Expired"),
+        // The ledger: one quiet line saying what was answered and to what, in the same words the card used.
+        let ordinary = p.draft.is_none() && p.person.is_none();
+        let target = crate::keyboard::target(p);
+        let (mark, word, what, tail) = match p.state {
+            PermissionState::Allowed if ordinary => (mark_with(t, Status::Done, small, Marks::Neutral), "Allowed".to_owned(), target, "once".to_owned()),
+            PermissionState::Allowed => (mark_with(t, Status::Done, small, Marks::Neutral), allowed.to_owned(), p.title.clone(), String::new()),
+            PermissionState::AlwaysAllowed if p.removed => (glyph(&icons::CLOCK, small, t.ink_faint()), "Rule removed".to_owned(), p.always.clone(), "in this thread".to_owned()),
+            PermissionState::AlwaysAllowed if !p.always.is_empty() => (mark_with(t, Status::Done, small, Marks::Neutral), "Always allowing".to_owned(), p.always.clone(), "in this thread".to_owned()),
+            PermissionState::AlwaysAllowed => (mark_with(t, Status::Done, small, Marks::Neutral), "Always allowed".to_owned(), p.title.clone(), String::new()),
+            PermissionState::Denied if ordinary => (mark_with(t, Status::Denied, t.control.icon, Marks::Neutral), "Denied".to_owned(), target, String::new()),
+            PermissionState::Denied => (mark_with(t, Status::Denied, t.control.icon, Marks::Neutral), denied.to_owned(), p.title.clone(), String::new()),
+            _ if p.draft.is_some() => (glyph(&icons::CLOCK, small, t.ink_faint()), "Expired, not sent".to_owned(), p.title.clone(), String::new()),
+            _ if s.run_was_stopped(&p.run) => (glyph(&icons::CLOCK, small, t.ink_faint()), "Expired".to_owned(), if ordinary { target } else { p.title.clone() }, "you stopped the run".to_owned()),
+            _ => (glyph(&icons::CLOCK, small, t.ink_faint()), "Expired".to_owned(), if ordinary { target } else { p.title.clone() }, String::new()),
         };
-        return row()
+        let what = if what.is_empty() { p.title.clone() } else { what };
+        let said = [word.as_str(), what.as_str(), tail.as_str()].iter().filter(|w| !w.is_empty()).copied().collect::<Vec<_>>().join(" ");
+        let mut line = row()
             .key(key)
             .role("status")
-            .label(format!("{}: {word}", p.title))
+            .label(format!("{}: {said}", p.title))
             .w_full()
             .h(t.control.md)
             .pl(t.space.at(1.5))
@@ -224,7 +233,11 @@ pub fn request(s: &App, t: &Theme, p: &Permission, name: &str, typing: bool) -> 
             .center_y()
             .child(mark)
             .child(text(word).font(weight(t.ty.base, t.ty.medium)).color(t.ink_muted()).a11y_hidden())
-            .child(text(p.title.clone()).font(t.ty.base).color(t.ink_faint()).truncate().min_w(0.0).a11y_hidden());
+            .child(text(what).font(t.ty.base).color(t.ink_faint()).truncate().min_w(0.0).a11y_hidden());
+        if !tail.is_empty() {
+            line = line.child(text(tail).font(t.ty.base).color(t.ink_faint()).a11y_hidden());
+        }
+        return line;
     }
     // A step that sends, posts or pays: a draft card, with the exact fields and Send, Edit and Skip (docs/knowledge/outbox.md).
     if let Some(d) = &p.draft {
@@ -266,7 +279,7 @@ pub fn request(s: &App, t: &Theme, p: &Permission, name: &str, typing: bool) -> 
     ));
     // "Always" only where a rule can cover the step (not a destructive one, not a line Neko cannot see all of).
     if !destructive && !p.always.is_empty() {
-        answers = answers.child(answer("always", "Always allow", always_name, None, ButtonVariant::Secondary, neko_protocol::Decision::AlwaysAllow));
+        answers = answers.child(answer("always", &crate::keyboard::always_label(p), always_name, None, ButtonVariant::Secondary, neko_protocol::Decision::AlwaysAllow));
     }
     answers = answers.child(answer("deny", "Deny", deny_name, Some(crate::keyboard::DENY_KEYS), if destructive { ButtonVariant::Secondary } else { ButtonVariant::Ghost }, neko_protocol::Decision::Deny));
     let asks = if destructive { format!("{name} asks to do something that cannot be undone") } else { format!("{name} asks") };
@@ -295,7 +308,11 @@ pub fn request(s: &App, t: &Theme, p: &Permission, name: &str, typing: bool) -> 
         detail = detail.child(pre(t, &format!("{key}-detail"), &p.detail, t.ink(), 160.0));
     }
     if !destructive && !p.always.is_empty() {
-        detail = detail.child(text(format!("Always allow covers {} in this thread, nothing wider.", p.always)).key(format!("{key}-scope")).font(t.ty.sm).color(t.ink_faint()).wrap().min_w(0.0));
+        detail = detail.child(text(format!("Always allow means {} in this thread and its kittens, nothing wider. Remove it any time in Overview.", p.always)).key(format!("{key}-scope")).font(t.ty.sm).color(t.ink_faint()).wrap().min_w(0.0));
+    }
+    // No "Always" for this one: say why, where the button would be.
+    if (destructive || p.always.is_empty()) && !p.never.is_empty() {
+        detail = detail.child(text(p.never.clone()).key(format!("{key}-never")).font(t.ty.sm).color(t.ink_faint()).wrap().min_w(0.0));
     }
     body = body.child(detail.child(answers));
     let how = if destructive {

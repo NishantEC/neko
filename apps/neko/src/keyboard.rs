@@ -47,8 +47,25 @@ pub fn asks_to(p: &Permission) -> String {
 pub fn answer_names(p: &Permission) -> [String; 3] {
     let what = target(p);
     let what = if p.tool == "Bash" && !what.is_empty() { what } else { asks_to(p) };
-    [format!("Allow {what} once"), format!("Always allow {what}"), format!("Deny {what}")]
+    // "Always" names the rule it makes, from the words the daemon made the rule's own (`Permission.always`), never the step's.
+    let always = if p.always.is_empty() { format!("Always allow {what}") } else { always_name(p) };
+    [format!("Allow {what} once"), always, format!("Deny {what}")]
 }
+
+/// What "Always allow" does, said in full: "Always allow cargo and npm commands in this thread". The button's name.
+pub fn always_name(p: &Permission) -> String {
+    format!("Always allow {} in this thread", p.always)
+}
+
+/// The words on the "Always allow" button: the rule in a few words ("Always allow cargo commands"). A rule too long for a button
+/// ("Always allow these") says the rest on the line under it and in the button's name.
+pub fn always_label(p: &Permission) -> String {
+    let words = format!("Always allow {}", p.always);
+    if words.chars().count() <= ALWAYS_CHARS { words } else { "Always allow these".to_owned() }
+}
+
+/// The longest "Always allow ..." a button shows.
+const ALWAYS_CHARS: usize = 40;
 
 /// The keys that answer a request from anywhere in its thread, as drawn on its buttons.
 pub const ALLOW_KEYS: &str = "⌘↩";
@@ -138,7 +155,7 @@ mod tests {
     use neko_protocol::{PermissionId, PermissionState, RunId};
 
     fn perm(tool: &str, title: &str, detail: &str) -> Permission {
-        Permission { id: PermissionId("p".into()), task: TaskId("t".into()), run: RunId("r".into()), tool: tool.into(), title: title.into(), why: String::new(), detail: detail.into(), destructive: false, state: PermissionState::Pending, asked_ms: 0, answered_ms: None, always: String::new(), person: None, draft: None }
+        Permission { id: PermissionId("p".into()), task: TaskId("t".into()), run: RunId("r".into()), tool: tool.into(), title: title.into(), why: String::new(), detail: detail.into(), destructive: false, state: PermissionState::Pending, asked_ms: 0, answered_ms: None, always: String::new(), never: String::new(), removed: false, person: None, draft: None }
     }
 
     #[test]
@@ -153,5 +170,19 @@ mod tests {
         let t = target(&long);
         assert!(t.chars().count() <= NAME_CHARS && !t.contains('…') && !t.contains("second"), "{t}");
         assert_eq!(asks_to(&perm("Task", "Start a subagent", "")), "start a subagent");
+    }
+
+    #[test]
+    fn always_names_the_rule_it_makes() {
+        let mut p = perm("Bash", "Run a command", "npm test && npm run lint");
+        p.always = "npm commands".into();
+        assert_eq!(answer_names(&p)[1], "Always allow npm commands in this thread");
+        assert_eq!(always_label(&p), "Always allow npm commands");
+        p.always = "npm, cargo, make, docker and kubectl commands".into();
+        assert_eq!(always_label(&p), "Always allow these");
+        assert_eq!(answer_names(&p)[1], "Always allow npm, cargo, make, docker and kubectl commands in this thread", "the name keeps the whole list");
+        let mut e = perm("Edit", "Edit a file", "src/main.rs");
+        e.always = "edits in this folder".into();
+        assert_eq!(always_label(&e), "Always allow edits in this folder");
     }
 }

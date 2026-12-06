@@ -70,6 +70,8 @@ fn crew(s: &mut App, done: usize) -> (TaskId, Vec<TaskId>) {
         detail: "npm test -- --runInBand tests/search.test.ts".into(),
         destructive: false,
         always: "npm commands".into(),
+        never: String::new(),
+        removed: false,
         state: PermissionState::Pending,
         asked_ms: s.now_ms - 6 * 60_000,
         answered_ms: None, person: None, draft: None,

@@ -193,6 +193,8 @@ mod tests {
                 destructive: false,
                 person: None, draft: None,
                 always: String::new(),
+                never: String::new(),
+                removed: false,
                 state: PermissionState::Pending,
                 asked_ms: 0,
                 answered_ms: None,

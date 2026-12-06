@@ -101,6 +101,33 @@ fn needs(s: &App, t: &Theme, root: &TaskId) -> Option<El> {
     Some(section(t, "pane-needs", "Needs you", Some(items.len()), rows))
 }
 
+/// The "always" rules this thread and its kittens hold: what each lets go ahead, when it was answered, and Remove (it stops applying
+/// at the next request). Nothing here but the person's own answers (docs/knowledge/permissions.md, "Rules in this thread").
+fn rules(s: &App, t: &Theme, root: &TaskId) -> Option<El> {
+    let list = s.pane.rules.get(root).filter(|l| !l.is_empty())?;
+    let mut rows = Vec::new();
+    for (i, r) in list.iter().enumerate() {
+        let key = format!("pane-rule-{i}");
+        let from = s.tasks.iter().find(|x| x.id == r.task).and_then(|x| x.subagent_name()).filter(|_| &r.task != root);
+        let since = age(s, r.at_ms);
+        let said = match &from {
+            Some(k) => format!("Always allow {}, answered on {k}, {since}", r.words),
+            None => format!("Always allow {}, {since}", r.words),
+        };
+        let id = r.permission.clone();
+        let words = format!("Always allow {}", r.words);
+        let mut line = row().key(key.clone()).role("listitem").label(said).w_full().min_h(t.control.md + 4.0).px(t.space.at(1.5)).gap(t.space.at(2.0)).center_y();
+        line = line.child(text(words).font(t.ty.sm).color(t.ink()).wrap().grow(1.0).min_w(0.0).a11y_hidden());
+        line = line.child(text(from.map_or(since.clone(), |k| format!("{k} \u{b7} {since}"))).font(tabular(t.ty.xs)).color(t.ink_faint()).a11y_hidden());
+        let name = format!("Remove the rule: always allow {}", r.words);
+        line = line.child(slot_button(t, format!("{key}-remove"), "Remove", &name, ButtonVariant::Ghost, move |s: &mut App| s.remove_rule(&id)));
+        rows.push(line);
+    }
+    let body = col().key("pane-rules-list").role("list").label("Rules in this thread").w_full().gap(0.0).children(rows);
+    let note = text("A rule is for this thread and its kittens, nothing wider. A removed rule asks again at the next request.").key("pane-rules-note").font(t.ty.xs).color(t.ink_faint()).wrap().min_w(0.0);
+    Some(section(t, "pane-rules", "Rules in this thread", Some(list.len()), vec![body, note]))
+}
+
 /// The kittens of the thread as a tree, numbered `1`, `1.1`, `1.2`, each step in 12 points.
 fn kittens(s: &App, t: &Theme, root: &TaskId) -> Option<El> {
     let mut list: Vec<&Task> = s.tasks.iter().filter(|x| x.subagent.as_ref().is_some_and(|o| &o.root == root)).collect();
@@ -493,7 +520,7 @@ fn usage(s: &App, t: &Theme, root: &TaskId) -> Option<El> {
 fn overview_body(s: &App, t: &Theme, root: &TaskId) -> El {
     let o = s.pane.overview.get(root);
     let mut page = col().key("pane-overview").w_full().gap(t.space.at(6.0));
-    let parts = [needs(s, t, root), kittens(s, t, root), changes(s, t, root, o), folder(s, t, o), waiting(s, t, root), usage(s, t, root)];
+    let parts = [needs(s, t, root), kittens(s, t, root), rules(s, t, root), changes(s, t, root, o), folder(s, t, o), waiting(s, t, root), usage(s, t, root)];
     let mut any = false;
     for p in parts.into_iter().flatten() {
         any = true;

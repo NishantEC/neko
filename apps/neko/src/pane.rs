@@ -59,6 +59,9 @@ pub struct Pane {
     pub overview: HashMap<TaskId, Overview>,
     pub stale: HashSet<TaskId>,
     pub asked: HashSet<TaskId>,
+    /// Each thread's "always" rules as the daemon last said (Overview's "Rules in this thread"), and those asked and not yet answered.
+    pub rules: HashMap<TaskId, Vec<neko_protocol::Rule>>,
+    pub rules_asked: HashSet<TaskId>,
     /// The kitten tab's conversation is pinned to the newest words.
     pub at_bottom: bool,
     /// A kitten tab's brief is open.
@@ -80,6 +83,8 @@ impl Default for Pane {
             overview: HashMap::new(),
             stale: HashSet::new(),
             asked: HashSet::new(),
+            rules: HashMap::new(),
+            rules_asked: HashSet::new(),
             at_bottom: true,
             brief_open: false,
             expanded: false,
@@ -427,8 +432,9 @@ impl App {
                 }
                 if (!self.pane.overview.contains_key(&root) || self.pane.stale.contains(&root)) && !self.pane.asked.contains(&root) && self.send(Request::GetOverview { task: root.clone() }).is_some() {
                     self.pane.stale.remove(&root);
-                    self.pane.asked.insert(root);
+                    self.pane.asked.insert(root.clone());
                 }
+                self.ask_rules(&root, false);
             }
             Tab::Changes => {
                 // The Land row is in the overview.
@@ -460,6 +466,18 @@ impl App {
             Tab::Profile | Tab::Browser => {}
             Tab::Kitten(k) => self.ask_kitten_book(&k),
         }
+    }
+
+    /// The thread's "always" rules, asked once (or again when `again`: an answer made one, or the person removed one).
+    pub fn ask_rules(&mut self, root: &TaskId, again: bool) {
+        if (again || !self.pane.rules.contains_key(root)) && !self.pane.rules_asked.contains(root) && self.send(Request::GetRules { task: root.clone() }).is_some() {
+            self.pane.rules_asked.insert(root.clone());
+        }
+    }
+
+    /// The person takes a rule away (Overview's Remove). The daemon says so to every screen, and the list is asked again then.
+    pub fn remove_rule(&mut self, permission: &neko_protocol::PermissionId) {
+        self.send(Request::RemoveRule { permission: permission.clone() });
     }
 
     /// The daemon's overview of a thread.

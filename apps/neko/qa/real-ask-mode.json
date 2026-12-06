@@ -231,7 +231,7 @@
           {
             "see": {
               "key": "perm-*",
-              "name_i": "Run a command: Allowed once"
+              "matches": "(?i)^Run a command: Allowed .+ once"
             }
           },
           {
@@ -246,7 +246,7 @@
           {
             "see": {
               "key": "perm-*",
-              "name_i": "Change how agents and tools run here: Allowed once"
+              "matches": "(?i)^Change how agents and tools run here: Allowed .+ once"
             }
           }
         ]

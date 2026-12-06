@@ -68,6 +68,8 @@ pub struct Ask {
     /// What "Always allow" would allow (empty for a destructive step, a protected path, or a command line no rule can cover: never
     /// always). Several rules are apart by new lines (`command:cargo\ncommand:git`): an "always" answer holds all of them.
     pub rule: String,
+    /// Why no "Always" is offered, in Neko's words (empty when one is). The card says it where the button would be.
+    pub never: String,
 }
 
 /// `path` made absolute against `base`, with `.` and `..` resolved by name (the file may not exist yet).
@@ -295,6 +297,33 @@ fn covered(rule: &str, always: &[String]) -> bool {
     !rule.is_empty() && rule.split('\n').all(|r| always.iter().flat_map(|a| a.split('\n')).any(|a| a == r))
 }
 
+/// Why a step has no "Always", in Neko's words: the card says it where the button would be. Empty for what has a card of its own
+/// (a question, a plan, a draft), which is never "always" by its own card.
+fn never_words(action: &Action, destructive: bool) -> String {
+    let words = match action {
+        Action::Person { .. } | Action::Internal { .. } => "",
+        Action::Edit { .. } => "This file sets how your tools or your Mac run, so Neko asks every time.",
+        Action::Read { .. } => "Neko's own data holds the key to Neko, so Neko asks every time.",
+        Action::Command { .. } | Action::Watch { .. } if destructive => "An answer to this counts once, so Neko asks every time.",
+        Action::Command { .. } | Action::Watch { .. } => "Neko cannot see everything this command does, so it asks every time.",
+        Action::Mcp { .. } => "A tool that sends or posts is yours to send each time.",
+        _ if destructive => "An answer to this counts once, so Neko asks every time.",
+        _ => "Neko asks every time for this one.",
+    };
+    words.to_owned()
+}
+
+/// `rule_words`, for a thread working in `workdir`: the thread's own folder reads "this folder", another folder as the thread reads
+/// it (relative to its folder, or `~/...`). The words the card, the thread's line and Overview's list all use.
+pub fn rule_words_in(rule: &str, workdir: &str, home: Option<&str>) -> String {
+    let (kind, first) = rule.split('\n').next().and_then(|r| r.split_once(':')).unwrap_or(("", ""));
+    if (kind == "edit" || kind == "read") && !rule.contains('\n') {
+        let place = if first == workdir.trim_end_matches('/') { "this folder".to_owned() } else { neko_protocol::paths::show(first, workdir, home) };
+        return if kind == "edit" { format!("edits in {place}") } else { format!("reading in {place}") };
+    }
+    rule_words(rule)
+}
+
 /// What an "always" rule covers, in words for the card ("cargo and git commands", "requests to example.com"). Empty for none.
 pub fn rule_words(rule: &str) -> String {
     // What Claude Code puts to the person (its plan, its questions) is theirs to answer each time: never "always".
@@ -385,7 +414,7 @@ pub fn decide(action: &Action, cx: &Context<'_>) -> Verdict {
     if let Action::Mcp { server, tool, input } = action
         && crate::outbox::holds(cx.outbox, server, tool)
     {
-        return Verdict::Ask(Ask { title: neko_protocol::outbox::title(server, tool), why: neko_protocol::outbox::why(server, tool), detail: input.clone(), destructive: false, rule: String::new() });
+        return Verdict::Ask(Ask { title: neko_protocol::outbox::title(server, tool), why: neko_protocol::outbox::why(server, tool), detail: input.clone(), destructive: false, rule: String::new(), never: String::new() });
     }
     if cx.mode == PermissionMode::Full || matches!(action, Action::Internal { .. }) {
         return Verdict::Allow;
@@ -396,7 +425,9 @@ pub fn decide(action: &Action, cx: &Context<'_>) -> Verdict {
         if !destructive && !(cx.shared_kitten && matches!(action, Action::Command { .. })) && covered(&rule, cx.always) {
             return Verdict::Allow;
         }
-        Verdict::Ask(Ask { title, why: why.to_owned(), detail, destructive, rule: if destructive { String::new() } else { rule } })
+        let rule = if destructive { String::new() } else { rule };
+        let never = if rule.is_empty() { never_words(action, destructive) } else { String::new() };
+        Verdict::Ask(Ask { title, why: why.to_owned(), detail, destructive, rule, never })
     };
     match action {
         Action::Read { path } => {
@@ -699,6 +730,28 @@ mod tests {
         assert_eq!(decide(&Action::Command { command: "cargo build 2>/dev/null".into() }, &c), Verdict::Allow);
         let both = vec!["command:cargo\ncommand:git".to_owned()];
         assert_eq!(decide(&Action::Command { command: "git status && cargo test".into() }, &cx(&both, false)), Verdict::Allow, "one answer can hold every program of a line");
+    }
+
+    #[test]
+    fn the_words_come_from_the_rule_and_a_step_with_no_rule_says_why() {
+        // One program, several programs, and the thread's own folder: the words are made from the very rule an answer stores.
+        let one = asked(decide(&Action::Command { command: "npm test".into() }, &cx(&[], false)));
+        assert_eq!((one.rule.as_str(), rule_words(&one.rule).as_str(), one.never.as_str()), ("command:npm", "npm commands", ""));
+        let two = asked(decide(&Action::Command { command: "npm test && npm run lint && cargo fmt".into() }, &cx(&[], false)));
+        assert_eq!(rule_words(&two.rule), "npm and cargo commands");
+        let edit = asked(decide(&Action::Edit { path: "src/a.rs".into() }, &cx(&[], true)));
+        assert_eq!(rule_words_in(&edit.rule, "/tmp/neko-policy-w", None), "edits in this folder");
+        assert_eq!(rule_words_in("edit:/tmp/neko-policy-w/src", "/tmp/neko-policy-w", None), "edits in src");
+        assert_eq!(rule_words_in("read:/tmp/other", "/tmp/neko-policy-w", None), "reading in /tmp/other");
+        // No rule: each says why, in Neko's words, and has no Always.
+        let cannot_see = asked(decide(&Action::Command { command: "FOO=1 cargo test".into() }, &cx(&[], false)));
+        assert_eq!((cannot_see.rule.as_str(), cannot_see.never.as_str()), ("", "Neko cannot see everything this command does, so it asks every time."));
+        let destructive = asked(decide(&Action::Command { command: "git reset --hard".into() }, &cx(&[], false)));
+        assert_eq!((destructive.rule.as_str(), destructive.never.as_str()), ("", "An answer to this counts once, so Neko asks every time."));
+        let protected = asked(decide(&Action::Edit { path: ".claude/settings.json".into() }, &cx(&[], true)));
+        assert_eq!((protected.rule.as_str(), protected.never.as_str()), ("", "This file sets how your tools or your Mac run, so Neko asks every time."));
+        let person = asked(decide(&Action::Person { tool: "AskUserQuestion".into(), detail: String::new(), ask: None }, &cx(&[], false)));
+        assert_eq!(person.never, "", "a question has a card of its own");
     }
 
     #[test]

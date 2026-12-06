@@ -1044,6 +1044,8 @@ fn answer(text: &str, conn: u64, said_hello: &mut bool, shared: &Arc<Shared>) ->
         Request::AnswerPermission { permission, decision, answers, note } => runs::answer_with(shared, &permission, decision, &answers, note.as_deref()),
         Request::AnswerDraft { permission, send, input } => crate::outbox::answer(shared, &permission, send, input),
         Request::ListLedger { limit } => crate::outbox::ledger(shared, limit),
+        Request::GetRules { task } => crate::rules::get(shared, &task),
+        Request::RemoveRule { permission } => crate::rules::remove(shared, &permission),
         Request::WatchTask { task } => {
             if let Some(c) = lock(&shared.conns).get_mut(&conn) {
                 c.watching = task;

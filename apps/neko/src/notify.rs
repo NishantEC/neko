@@ -646,6 +646,8 @@ mod tests {
             detail: if destructive { "rm -rf build".into() } else { "cargo test".into() },
             destructive,
             always: if destructive { String::new() } else { "cargo commands".into() },
+            never: String::new(),
+            removed: false,
             state: PermissionState::Pending,
             asked_ms: 1,
             answered_ms: None, person: None, draft: None,

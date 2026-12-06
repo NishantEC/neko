@@ -370,7 +370,7 @@ fn stop_while_a_request_waits_expires_it_at_once_and_the_header_says_only_stoppi
     rt.frame(0.3);
     settle(&mut rt);
     let texts: Vec<String> = rt.elements().into_iter().filter(|e| e.opacity > 0.0).filter_map(|e| e.text).collect();
-    assert!(texts.iter().any(|t| t.contains("Expired \u{b7} you stopped the run")), "{texts:?}");
+    assert!(texts.iter().any(|t| t == "Expired") && texts.iter().any(|t| t == "cargo test --package acme-app labels") && texts.iter().any(|t| t == "you stopped the run"), "{texts:?}");
     assert!(rt.elements().iter().all(|e| !e.key.as_deref().is_some_and(|k| k.starts_with("perm-") && (k.ends_with("-allow") || k.ends_with("-deny")))), "no buttons on an expired request");
     assert!(texts.iter().any(|t| t == "Stopping\u{2026}"), "the header says Stopping: {texts:?}");
     assert!(rt.elements().iter().all(|e| e.key.as_deref() != Some("band-state")), "and the band has no Needs you beside it");

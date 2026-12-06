@@ -30,6 +30,8 @@ fn permission(task: &Task, id: &str, at: i64, d: Draft) -> Permission {
         detail: neko_protocol::outbox::lead(&d.input, 200),
         destructive: false,
         always: String::new(),
+        never: String::new(),
+        removed: false,
         state: PermissionState::Pending,
         asked_ms: at,
         answered_ms: None,

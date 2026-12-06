@@ -108,7 +108,7 @@
         "all": [
           {
             "see": {
-              "label": "Allowed once"
+              "label": "Allowed cargo test once"
             }
           },
           {
@@ -227,7 +227,7 @@
           {
             "count": {
               "of": {
-                "label": "Always allowed"
+                "label": "Always allowing cargo commands in this thread"
               },
               "is": 1
             }

@@ -1,4 +1,4 @@
-# Permissions, asked in the task (S1, 2026-11-26; the gate hardened 2026-11-28, protocol 27, store 21)
+# Permissions, asked in the task (S1, 2026-11-26; the gate hardened 2026-11-28, protocol 27, store 21; approvals in words, protocol 44, store 32)
 
 Every step Claude Code would ask about comes to Neko as a `can_use_tool` request (`--permission-prompt-tool stdio`), and under
 "Ask before risky steps" every tool call reaches Neko's hook first. Neko's policy (`crates/neko-core/src/policy.rs`) decides, or asks
@@ -184,8 +184,32 @@ wildcard; a Grep is checked by its `path` (its pattern is a regular expression, 
 A pending request is a card in rune-ui's Confirmation looks (Allow once in ink, first; Always allow; Deny), with a quiet line under
 it saying why Neko asks. Its answers are named by their target ("Allow cargo test once"); ⌘↩ allows once and ⌘⌫ denies from anywhere
 in the thread (caps on the buttons say so), Escape denies only on the card itself, and a request that appears while words are typed
-leaves them the keyboard (`app-shell.md`, "Keyboard safety"). A destructive one is the same Confirmation in its destructive form: Allow once in the danger material, Deny, no "Always", no default answer and no key that allows it (⌘⌫ still denies). Once
+leaves them the keyboard (`app-shell.md`, "Keyboard safety"). Always has no key. A destructive one is the same Confirmation in its destructive form: Allow once in the danger material, Deny, no "Always", no default answer and no key that allows it (⌘⌫ still denies). Once
 answered it becomes one quiet line. The task's sidebar row shows a warning mark while it waits, and the window announces it.
+
+## An approval says what it allows (protocol 44, store 32)
+
+- **The button names the rule.** "Always allow cargo commands" (visible), "Always allow cargo and npm commands in this thread" (its
+  accessible name, always in full). The words are `Permission.always`, made by `policy::rule_words_in` from the very rule an
+  "Always" answer stores (`Ask.rule`), never from the step: the rule is the program, so `git status` offers "Always allow git
+  commands", which also covers `git push`; that is what the rule really does, and the card says it. Several programs of one line
+  are all listed; a list too long for a button reads "Always allow these" and the line under the buttons, and the name, say them all.
+  An edit in the thread's own folder reads "edits in this folder", elsewhere "edits in <folder as the thread shows it>". The line
+  under the buttons says "Always allow means ... in this thread and its kittens, nothing wider. Remove it any time in Overview."
+- **No button, and why.** A step no rule can cover shows no Always, and a line in its place from `Permission.never`
+  (`policy::never_words`): "Neko cannot see everything this command does, so it asks every time." (a line Neko cannot read, a program
+  that runs whatever it is handed), "An answer to this counts once, so Neko asks every time." (destructive), "This file sets how your
+  tools or your Mac run, so Neko asks every time." (protected paths), "Neko's own data holds the key to Neko, so Neko asks every
+  time." A question, a plan and a draft have cards of their own and no such line. Both fields are kept on the row as asked
+  (`always_words`, `never`), so an old row still reads from its rule.
+- **The ledger is the thread's own quiet line** where the card was: "Allowed cargo test once", "Always allowing cargo commands in
+  this thread", "Denied rm -rf x", "Expired cargo build you stopped the run" (Stop expires what waits), and "Rule removed cargo
+  commands in this thread" after a removal. Kittens' cards, in Needs you and in a kitten's tab, use the same words.
+- **Rules in this thread** (Overview, right pane; `get_rules` replies `rules`): each standing rule of the thread and its kittens, with
+  when it was answered and **Remove** (`remove_rule`). Removing sets `rule_removed_ms` on the answer's row; `Store::always_rules`
+  skips it, so the very next request asks again (daemon test `always_says_what_it_covers_lists_as_a_rule_and_a_removed_rule_asks_again`,
+  QA scenario `approval-words`). Every screen hears the answer again with `removed`. Only the person's own connection can remove one.
+  Two rows may cover the same program (an answer for `git`, another for `git` and `cargo`): each is listed, and each must be removed.
 
 ## Test overrides
 

@@ -143,9 +143,14 @@ fn permission_of(row: &rusqlite::Row<'_>) -> rusqlite::Result<Permission> {
         state: status_of(&row.get::<_, String>(8)?)?,
         asked_ms: row.get(9)?,
         answered_ms: row.get(10)?,
-        always: crate::policy::rule_words(&row.get::<_, Option<String>>(11)?.unwrap_or_default()),
+        always: match row.get::<_, Option<String>>(14)? {
+            Some(w) => w,
+            None => crate::policy::rule_words(&row.get::<_, Option<String>>(11)?.unwrap_or_default()),
+        },
         person: row.get::<_, Option<String>>(12)?.and_then(|j| serde_json::from_str(&j).ok()),
         draft: row.get::<_, Option<String>>(13)?.and_then(|j| serde_json::from_str(&j).ok()),
+        never: row.get::<_, Option<String>>(15)?.unwrap_or_default(),
+        removed: row.get::<_, Option<i64>>(16)?.is_some(),
     })
 }
 
@@ -373,8 +378,8 @@ impl Store {
     pub fn insert_permission(&mut self, p: &Permission, rule: &str, now_ms: i64) -> Result<u64, StoreError> {
         let tx = self.conn.transaction()?;
         tx.execute(
-            &format!("INSERT INTO permissions ({PERMISSION_COLUMNS}, rule, person, draft) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14)"),
-            params![p.id.0, p.task.0, p.run.0, p.tool, p.title, p.why, p.detail, p.destructive as i64, status_name(p.state), p.asked_ms, p.answered_ms, rule, p.person.as_ref().and_then(|a| serde_json::to_string(a).ok()), p.draft.as_ref().and_then(|d| serde_json::to_string(d).ok())],
+            &format!("INSERT INTO permissions ({PERMISSION_COLUMNS}, rule, person, draft, always_words, never) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16)"),
+            params![p.id.0, p.task.0, p.run.0, p.tool, p.title, p.why, p.detail, p.destructive as i64, status_name(p.state), p.asked_ms, p.answered_ms, rule, p.person.as_ref().and_then(|a| serde_json::to_string(a).ok()), p.draft.as_ref().and_then(|d| serde_json::to_string(d).ok()), Some(p.always.as_str()), Some(p.never.as_str())],
         )?;
         let seq = log(&tx, now_ms, &p.id.0, "permission_asked", serde_json::json!({ "task": p.task.0, "tool": p.tool }))?;
         tx.commit()?;
@@ -427,26 +432,26 @@ impl Store {
     }
 
     pub fn get_permission(&self, id: &PermissionId) -> Result<Option<Permission>, StoreError> {
-        let mut st = self.conn.prepare_cached(&format!("SELECT {PERMISSION_COLUMNS}, rule, person, draft FROM permissions WHERE id = ?1"))?;
+        let mut st = self.conn.prepare_cached(&format!("SELECT {PERMISSION_COLUMNS}, rule, person, draft, always_words, never, rule_removed_ms FROM permissions WHERE id = ?1"))?;
         Ok(st.query_row([&id.0], permission_of).optional()?)
     }
 
     pub fn permissions_of(&self, task: &TaskId) -> Result<Vec<Permission>, StoreError> {
-        let mut st = self.conn.prepare_cached(&format!("SELECT {PERMISSION_COLUMNS}, rule, person, draft FROM permissions WHERE task_id = ?1 ORDER BY asked_ms, id"))?;
+        let mut st = self.conn.prepare_cached(&format!("SELECT {PERMISSION_COLUMNS}, rule, person, draft, always_words, never, rule_removed_ms FROM permissions WHERE task_id = ?1 ORDER BY asked_ms, id"))?;
         let rows = st.query_map([&task.0], permission_of)?;
         Ok(rows.collect::<Result<_, _>>()?)
     }
 
     /// The run's requests still waiting.
     pub fn pending_of_run(&self, run: &RunId) -> Result<Vec<Permission>, StoreError> {
-        let mut st = self.conn.prepare_cached(&format!("SELECT {PERMISSION_COLUMNS}, rule, person, draft FROM permissions WHERE run_id = ?1 AND state = 'pending' ORDER BY asked_ms"))?;
+        let mut st = self.conn.prepare_cached(&format!("SELECT {PERMISSION_COLUMNS}, rule, person, draft, always_words, never, rule_removed_ms FROM permissions WHERE run_id = ?1 AND state = 'pending' ORDER BY asked_ms"))?;
         let rows = st.query_map([&run.0], permission_of)?;
         Ok(rows.collect::<Result<_, _>>()?)
     }
 
     /// Every request still waiting, in any task, oldest first ("Needs you").
     pub fn pending_permissions(&self) -> Result<Vec<Permission>, StoreError> {
-        let mut st = self.conn.prepare_cached(&format!("SELECT {PERMISSION_COLUMNS}, rule, person, draft FROM permissions WHERE state = 'pending' ORDER BY asked_ms, id"))?;
+        let mut st = self.conn.prepare_cached(&format!("SELECT {PERMISSION_COLUMNS}, rule, person, draft, always_words, never, rule_removed_ms FROM permissions WHERE state = 'pending' ORDER BY asked_ms, id"))?;
         let rows = st.query_map([], permission_of)?;
         Ok(rows.collect::<Result<_, _>>()?)
     }
@@ -456,10 +461,34 @@ impl Store {
         // A thread and its kittens share them: the root thread's, and every kitten's under it (docs/knowledge/permissions.md).
         let root: String = self.conn.query_row("SELECT COALESCE(root_id, id) FROM tasks WHERE id = ?1", [&task.0], |r| r.get(0)).optional()?.unwrap_or_else(|| task.0.clone());
         let mut st = self.conn.prepare_cached(
-            "SELECT p.rule FROM permissions p JOIN tasks t ON t.id = p.task_id WHERE (t.id = ?1 OR t.root_id = ?1) AND p.state = 'always_allowed' AND p.rule IS NOT NULL AND p.rule != ''",
+            "SELECT p.rule FROM permissions p JOIN tasks t ON t.id = p.task_id WHERE (t.id = ?1 OR t.root_id = ?1) AND p.state = 'always_allowed' AND p.rule_removed_ms IS NULL AND p.rule IS NOT NULL AND p.rule != ''",
         )?;
         let rows = st.query_map([&root], |r| r.get(0))?;
         Ok(rows.collect::<Result<_, _>>()?)
+    }
+
+    /// The answers that made a rule still standing in a thread and its kittens, oldest first (the thread's Overview lists them).
+    pub fn rules_of(&self, task: &TaskId) -> Result<Vec<Permission>, StoreError> {
+        let root: String = self.conn.query_row("SELECT COALESCE(root_id, id) FROM tasks WHERE id = ?1", [&task.0], |r| r.get(0)).optional()?.unwrap_or_else(|| task.0.clone());
+        let cols = PERMISSION_COLUMNS.split(", ").map(|c| format!("p.{c}")).collect::<Vec<_>>().join(", ");
+        let mut st = self.conn.prepare_cached(&format!(
+            "SELECT {cols}, p.rule, p.person, p.draft, p.always_words, p.never, p.rule_removed_ms FROM permissions p JOIN tasks t ON t.id = p.task_id WHERE (t.id = ?1 OR t.root_id = ?1) AND p.state = 'always_allowed' AND p.rule_removed_ms IS NULL AND p.rule IS NOT NULL AND p.rule != '' ORDER BY p.answered_ms, p.id"
+        ))?;
+        let rows = st.query_map([&root], permission_of)?;
+        Ok(rows.collect::<Result<_, _>>()?)
+    }
+
+    /// Takes away the rule an "always" answer made: from the next request on it asks again. None when that answer made none (or its
+    /// rule is gone already).
+    pub fn remove_rule(&mut self, id: &PermissionId, now_ms: i64) -> Result<Option<(Permission, u64)>, StoreError> {
+        let tx = self.conn.transaction()?;
+        let changed = tx.execute("UPDATE permissions SET rule_removed_ms = ?2 WHERE id = ?1 AND state = 'always_allowed' AND rule_removed_ms IS NULL", params![id.0, now_ms])?;
+        if changed == 0 {
+            return Ok(None);
+        }
+        let seq = log(&tx, now_ms, &id.0, "rule_removed", serde_json::json!({}))?;
+        tx.commit()?;
+        Ok(self.get_permission(id)?.map(|p| (p, seq)))
     }
 
     /// The settings, with their defaults for what was never set.

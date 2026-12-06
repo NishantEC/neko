@@ -261,8 +261,11 @@ pub(crate) fn item_row(s: &App, t: &Theme, item: &NeedsItem, workspace: &str, po
                 controls = controls.child(named(allow, t, !destructive, move |s: &mut App| s.answer_need(&a, Decision::AllowOnce)));
                 // "Always" only where a rule can cover the step; the card says what it covers.
                 if !destructive && !permission.always.is_empty() {
-                    controls = controls.child(named(Control::new(format!("{key}-always"), "Always allow").name(always_name).variant(ButtonVariant::Secondary).size(Size::Sm), t, true, move |s: &mut App| s.answer_need(&b, Decision::AlwaysAllow)));
+                    controls = controls.child(named(Control::new(format!("{key}-always"), crate::keyboard::always_label(permission)).name(always_name).variant(ButtonVariant::Secondary).size(Size::Sm), t, true, move |s: &mut App| s.answer_need(&b, Decision::AlwaysAllow)));
                     body = body.child(text(format!("Always allow covers {} in {}, nothing wider.", permission.always, item.title)).key(format!("{key}-scope")).font(t.ty.sm).color(t.ink_faint()).wrap().min_w(0.0));
+                }
+                if (destructive || permission.always.is_empty()) && !permission.never.is_empty() {
+                    body = body.child(text(permission.never.clone()).key(format!("{key}-never")).font(t.ty.sm).color(t.ink_faint()).wrap().min_w(0.0));
                 }
                 controls = controls.child(named(Control::new(format!("{key}-deny"), "Deny").name(deny_name).variant(if destructive { ButtonVariant::Secondary } else { ButtonVariant::Ghost }).size(Size::Sm), t, !destructive, move |s: &mut App| s.answer_need(&c, Decision::Deny)));
             }

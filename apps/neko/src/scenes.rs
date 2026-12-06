@@ -38,6 +38,9 @@ pub const SCENES: &[Scene] = &[
     ("task-stopping", |s| { task_stopping(s); finish(s) }),
     ("task-stopping-asking", |s| { task_stopping_asking(s); finish(s) }),
     ("task-needs-you", |s| { task_needs_you(s); finish(s) }),
+    ("task-approvals", |s| { task_approvals(s, false); finish(s) }),
+    ("task-approvals-protected", |s| { task_approvals(s, true); finish(s) }),
+    ("pane-rules", |s| { pane_rules(s); finish(s) }),
     ("task-needs-you-destructive", |s| { task_needs_you_destructive(s); finish(s) }),
     ("task-needs-you-typing", |s| { task_needs_you(s); typing_over_request(s); finish(s) }),
     ("stop-kittens", |s| { subagents::pane_kittens(s); stop_kittens(s); finish(s) }),
@@ -664,6 +667,11 @@ pub(crate) fn always_words(detail: &str, destructive: bool) -> String {
     if destructive { String::new() } else { detail.split_whitespace().next().map(|p| format!("{p} commands")).unwrap_or_default() }
 }
 
+/// Why a sample step has no "Always", as the daemon words it (`policy::never_words`).
+pub(crate) fn never_words(_detail: &str, destructive: bool) -> String {
+    if destructive { "An answer to this counts once, so Neko asks every time.".into() } else { String::new() }
+}
+
 fn permission_item(s: &App, task: &Task, title: &str, detail: &str, destructive: bool, minutes: i64) -> NeedsItem {
     let p = Permission {
         id: PermissionId(format!("perm_{}", task.id.0)),
@@ -677,7 +685,7 @@ fn permission_item(s: &App, task: &Task, title: &str, detail: &str, destructive:
         always: always_words(detail, destructive),
         state: PermissionState::Pending,
         asked_ms: ago(s, minutes),
-        answered_ms: None, person: None, draft: None,
+        answered_ms: None, person: None, draft: None, never: never_words(detail, destructive), removed: false,
     };
     NeedsItem { id: format!("perm:{}", p.id.0), task: task.id.clone(), workspace: task.workspace.clone(), title: task.title.clone(), cat: task.cat.clone().unwrap_or_default(), cat_name: cat_name(s, &task.cat), since_ms: p.asked_ms, need: Need::Permission { permission: p }, subagent: None }
 }
@@ -1182,7 +1190,7 @@ impl Script {
         let id = PermissionId(format!("perm_{}_{}", self.run.0, self.seq + 1));
         self.perms.insert(
             id.clone(),
-            Permission { id: id.clone(), task: self.task.clone(), run: self.run.clone(), tool: "Bash".into(), title: title.into(), why: why.into(), detail: detail.into(), destructive, always: always_words(detail, destructive), state, asked_ms: self.at, answered_ms: None, person: None, draft: None },
+            Permission { id: id.clone(), task: self.task.clone(), run: self.run.clone(), tool: "Bash".into(), title: title.into(), why: why.into(), detail: detail.into(), destructive, always: always_words(detail, destructive), never: never_words(detail, destructive), removed: false, state, asked_ms: self.at, answered_ms: None, person: None, draft: None },
         );
         self.part(PartBody::Permission { permission: id }, 6, true)
     }
@@ -1330,6 +1338,46 @@ fn stop_kittens(s: &mut App) {
     if let Some(task) = s.open.clone() {
         let kittens = s.live_kittens_under(&task).max(1);
         s.confirm = Some(crate::state::Confirm::StopWithKittens { task, kittens });
+    }
+}
+
+/// Every answer a request can get, as the thread's quiet lines, then a request that waits: one line of three commands (the button
+/// names the programs), or an edit of a protected file (no "Always allow", and why).
+fn task_approvals(s: &mut App, protected: bool) {
+    let task = &sample_tasks()[1];
+    let mut sc = Script::new(task, "run_1", start(s));
+    steps(&mut sc);
+    for (detail, state) in [("npm test", PermissionState::Allowed), ("cargo fmt", PermissionState::AlwaysAllowed), ("rm -rf target/old-screenshots", PermissionState::Denied), ("make lint", PermissionState::AlwaysAllowed), ("cargo build --release", PermissionState::Expired)] {
+        sc.ask("Run a command", "Commands can change anything on this Mac.", detail, false, state);
+    }
+    if let Some(p) = sc.perms.get_mut(&PermissionId("perm_run_1_8".into())) {
+        p.removed = true;
+    }
+    let next = sc.seq + 1;
+    let id = PermissionId(format!("perm_run_1_{next}"));
+    if protected {
+        sc.ask("Change how agents and tools run here", "This file sets how Claude Code or your shell run.", ".claude/settings.json", true, PermissionState::Pending);
+        if let Some(p) = sc.perms.get_mut(&id) {
+            p.tool = "Edit".into();
+            p.never = "This file sets how your tools or your Mac run, so Neko asks every time.".into();
+        }
+    } else {
+        sc.ask("Run a command", "Commands can change anything on this Mac.", "npm test && npm run lint && cargo fmt --check", false, PermissionState::Pending);
+        if let Some(p) = sc.perms.get_mut(&id) {
+            p.always = "npm and cargo commands".into();
+        }
+    }
+    let r = run("run_1", task, RunStatus::Running, start(s), 0);
+    open_with(s, TaskStatus::NeedsYou, vec![r], vec![sc]);
+}
+
+/// The thread's Overview with two rules it holds.
+fn pane_rules(s: &mut App) {
+    pane_overview(s);
+    if let Some(id) = s.open.clone() {
+        let rule = |n: u32, words: &str, mins: i64| neko_protocol::Rule { permission: PermissionId(format!("perm_{n}")), task: id.clone(), words: words.into(), at_ms: s.now_ms - mins * 60_000 };
+        let list = vec![rule(1, "cargo commands", 55), rule(2, "edits in this folder", 20)];
+        s.pane.rules.insert(id, list);
     }
 }
 

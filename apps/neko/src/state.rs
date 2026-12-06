@@ -1863,6 +1863,12 @@ impl App {
                 }
             }
             Change::PermissionChanged { permission } => {
+                // An answer that made a rule, or took it away: the thread's list of rules is asked again.
+                if (permission.state == neko_protocol::PermissionState::AlwaysAllowed) && self.pane.rules.contains_key(&self.root_of(&permission.task)) {
+                    let root = self.root_of(&permission.task);
+                    self.pane.rules_asked.remove(&root);
+                    self.ask_rules(&root, true);
+                }
                 self.books.entry(permission.task.clone()).or_default().permissions.insert(permission.id.clone(), permission);
             }
             Change::Retrying { task, retry } => {
@@ -2107,6 +2113,11 @@ impl App {
             }
             Reply::Overview { overview } => {
                 self.take_overview(overview);
+                return;
+            }
+            Reply::Rules { task, rules } => {
+                self.pane.rules_asked.remove(&task);
+                self.pane.rules.insert(task, rules);
                 return;
             }
             Reply::Error { message, .. } if matches!(asked, Some(Asked::Diff)) => {

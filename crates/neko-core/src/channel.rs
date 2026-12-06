@@ -457,6 +457,8 @@ mod tests {
                     person,
                     draft: None,
                     always: String::new(),
+                    never: String::new(),
+                    removed: false,
                     state: PermissionState::Pending,
                     asked_ms: 1,
                     answered_ms: None,

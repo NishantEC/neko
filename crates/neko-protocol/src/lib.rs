@@ -131,7 +131,9 @@ pub use waits::{EventKind, Wait, WaitKind};
 /// 43 (snooze, settle done threads, next unread; 42 is a busy provider): `snooze_task` (a thread leaves
 /// the list and Needs you until a time and comes back unread; `Task.snoozed_until_ms`, `Task.back_from_snooze`),
 /// `Settings.settle_after_done` ("Settle threads a day after they're done", off by default).
-pub const PROTOCOL_VERSION: u32 = 43;
+/// 44 (approvals in words, docs/knowledge/permissions.md): `Permission.never` (why no "Always" is offered) and `Permission.removed`
+/// (an "always" rule the person took away), `get_rules` (reply `rules`) and `remove_rule`.
+pub const PROTOCOL_VERSION: u32 = 44;
 
 /// The WebSocket path, versioned with the contract.
 pub const WS_PATH: &str = "/v1/ws";
@@ -1108,6 +1110,13 @@ pub struct Permission {
     /// it is never offered (a destructive step, a protected path, a command line Neko cannot see all of).
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub always: String,
+    /// Why no "Always" is offered, in Neko's words (version 44): "Neko cannot see all of this command, so it asks every time."
+    /// Empty when "Always" is offered, and for a card of its own (a question, a plan, a draft).
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub never: String,
+    /// The person took the "always" rule this answer made away (version 44): it no longer applies, and the next request asks again.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub removed: bool,
     /// A step that sends, posts or pays for the person (version 34): shown as a draft card with the exact fields, editable, and
     /// answered only with `answer_draft`. Never "Always"; `always` is empty.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -1116,6 +1125,18 @@ pub struct Permission {
     pub asked_ms: i64,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub answered_ms: Option<i64>,
+}
+
+/// A rule the person made by answering "Always allow" in a thread, as the thread's Overview lists it (version 44).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Rule {
+    /// The answer that made it: `remove_rule` takes this.
+    pub permission: PermissionId,
+    /// The thread or kitten where it was answered.
+    pub task: TaskId,
+    /// What it lets go ahead, in words ("git and cargo commands").
+    pub words: String,
+    pub at_ms: i64,
 }
 
 /// How a new task's agent may act (docs/knowledge/permissions.md).
@@ -1618,6 +1639,11 @@ pub enum Request {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         note: Option<String>,
     },
+    /// The "always" rules of a thread and its kittens that still apply (version 44). Replies `rules`.
+    GetRules { task: TaskId },
+    /// Take away the rule an "Always allow" answer made (version 44). It stops applying at the next request. Replies `ok`;
+    /// `not_found` for an answer that made none or whose rule is gone already.
+    RemoveRule { permission: PermissionId },
     /// Answer a draft card (version 34): `send` true presses Send, false Skip. `input` is what the person wants sent, edited from the
     /// draft's own `input` (None: as drafted). A draft is answered here and nowhere else: `answer_permission` refuses it. Replies `ok`;
     /// a draft already answered is `already_answered`; one that waits behind another of the same cat is `refused`.
@@ -1838,6 +1864,8 @@ pub enum Reply {
     DiffFile { file: DiffPatch },
     /// A thread's overview (`get_overview`).
     Overview { overview: Overview },
+    /// A thread's "always" rules, oldest first (version 44).
+    Rules { task: TaskId, rules: Vec<Rule> },
     /// The Land row (`get_land`): None when the thread has no branch of its own, or nothing to land.
     Land { land: Option<Land> },
     /// What a commit would hold (`get_commit`): None when there is nothing to commit.

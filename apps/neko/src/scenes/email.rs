@@ -94,6 +94,8 @@ pub fn task_email_draft(s: &mut App) {
         detail: neko_protocol::outbox::lead(&d.input, 200),
         destructive: false,
         always: String::new(),
+        never: String::new(),
+        removed: false,
         state: PermissionState::Pending,
         asked_ms: start(s) + 60_000,
         answered_ms: None,

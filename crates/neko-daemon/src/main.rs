@@ -30,6 +30,7 @@ mod queue;
 mod removal;
 mod restart;
 mod rounds;
+mod rules;
 mod runs;
 mod search;
 mod server;

@@ -54,6 +54,8 @@ fn person_permission(task: &Task, run_id: &str, title: &str, ask: PersonAsk, too
         detail: String::new(),
         destructive: false,
         always: String::new(),
+        never: String::new(),
+        removed: false,
         state: PermissionState::Pending,
         asked_ms: at,
         answered_ms: None,

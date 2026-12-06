@@ -345,3 +345,48 @@ fn screens_hear_when_the_agent_thinks() {
     let thinking: Vec<bool> = changes.iter().filter_map(|ch| if let Change::Activity { thinking, .. } = ch { Some(*thinking) } else { None }).collect();
     assert!(thinking.contains(&true) && thinking.last() == Some(&false), "{thinking:?}");
 }
+
+#[test]
+fn always_says_what_it_covers_lists_as_a_rule_and_a_removed_rule_asks_again() {
+    let (d, _) = daemon("hook-rules", &[]);
+    let mut c = watcher(&d);
+    set_mode(&mut c, PermissionMode::Ask);
+    let task = create(&mut c, "[fake:hook-twice]");
+    let p = pending(&events_until(&mut c, "the first command", task_is(&task.id, TaskStatus::NeedsYou)));
+    assert_eq!(p.always, "cargo commands", "the card names what the rule will cover, from the rule itself");
+    assert!(p.never.is_empty());
+    assert_eq!(c.request(Request::AnswerPermission { permission: p.id.clone(), decision: Decision::AlwaysAllow, answers: vec![], note: None }).unwrap(), Reply::Ok);
+    events_until(&mut c, "done", task_is(&task.id, TaskStatus::Done));
+    // The rule is listed for the thread, and the answered card still says what it let through.
+    let rules = |c: &mut Client| match c.request(Request::GetRules { task: task.id.clone() }).unwrap() {
+        Reply::Rules { rules, .. } => rules,
+        r => panic!("rules: {r:?}"),
+    };
+    let listed = rules(&mut c);
+    assert_eq!(listed.iter().map(|r| (r.permission.clone(), r.words.as_str())).collect::<Vec<_>>(), [(p.id.clone(), "cargo commands")]);
+    // Removing it tells every screen, and the very next request asks again.
+    assert_eq!(c.request(Request::RemoveRule { permission: p.id.clone() }).unwrap(), Reply::Ok);
+    events_until(&mut c, "the removal", |ch| matches!(ch, Change::PermissionChanged { permission } if permission.id == p.id && permission.removed));
+    assert!(rules(&mut c).is_empty());
+    let again = c.request(Request::RemoveRule { permission: p.id.clone() }).unwrap();
+    assert!(matches!(again, Reply::Error { code: ErrorCode::NotFound, .. }), "{again:?}");
+    assert!(matches!(c.request(Request::FollowUp { task: task.id.clone(), words: "[fake:hook-shell]".into(), answering: None, mode: None }).unwrap(), Reply::Sent { .. }));
+    let asked = pending(&events_until(&mut c, "asked again", task_is(&task.id, TaskStatus::NeedsYou)));
+    assert_eq!(asked.detail, "cargo test");
+    assert_ne!(asked.id, p.id);
+    c.request(Request::StopTask { task: task.id.clone() }).unwrap();
+}
+
+#[test]
+fn a_step_no_rule_can_cover_says_why_and_lists_no_rule() {
+    let (d, _) = daemon("hook-never", &[]);
+    let mut c = watcher(&d);
+    set_mode(&mut c, PermissionMode::Ask);
+    let task = create(&mut c, "[fake:hook-destructive]");
+    let p = pending(&events_until(&mut c, "a destructive request", task_is(&task.id, TaskStatus::NeedsYou)));
+    assert_eq!(p.always, "");
+    assert_eq!(p.never, "An answer to this counts once, so Neko asks every time.");
+    assert_eq!(c.request(Request::AnswerPermission { permission: p.id.clone(), decision: Decision::AlwaysAllow, answers: vec![], note: None }).unwrap(), Reply::Ok);
+    events_until(&mut c, "done", task_is(&task.id, TaskStatus::Done));
+    assert!(matches!(c.request(Request::GetRules { task: task.id.clone() }).unwrap(), Reply::Rules { rules, .. } if rules.is_empty()), "an always answer to this counted once");
+}

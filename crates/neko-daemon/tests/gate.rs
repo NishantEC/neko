@@ -165,9 +165,19 @@ fn the_threads_always_answers_cover_the_thread_but_a_shared_kittens_commands_alw
     until("kitten 1 to ask", || !pending(&mut c, &one.id).is_empty());
     let p = pending(&mut c, &one.id).remove(0);
     assert_eq!(p.always, "cargo commands", "the card says what Always covers");
+    let kitten_rules = match c.request(Request::GetRules { task: t.id.clone() }).unwrap() {
+        Reply::Rules { rules, .. } => rules,
+        r => panic!("rules: {r:?}"),
+    };
+    assert!(kitten_rules.is_empty(), "nothing is a rule until the answer is always");
     assert_eq!(c.request(Request::AnswerPermission { permission: p.id.clone(), decision: Decision::AlwaysAllow, answers: vec![], note: None }).unwrap(), Reply::Ok);
     until("kitten 1 to finish", || task(&mut c, &one.id).status == TaskStatus::Done);
     until("the thread to rest", || matches!(task(&mut c, &t.id).status, TaskStatus::Done | TaskStatus::Asked));
+    let kitten_rules = match c.request(Request::GetRules { task: t.id.clone() }).unwrap() {
+        Reply::Rules { rules, .. } => rules,
+        r => panic!("rules: {r:?}"),
+    };
+    assert_eq!(kitten_rules.iter().map(|r| (r.task.clone(), r.words.as_str())).collect::<Vec<_>>(), [(one.id.clone(), "cargo commands")], "the kitten's answer is listed under the thread");
     // The thread itself runs `cargo test` with no question: the kitten's answer is the thread's.
     follow_up(&mut c, &t.id, "Run them yourself [fake:hook-shell]");
     until("the thread's run to end", || transcript(&mut c, &t.id).runs.len() >= 3 && task(&mut c, &t.id).status == TaskStatus::Done);
