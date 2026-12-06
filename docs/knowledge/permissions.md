@@ -1,4 +1,4 @@
-# Permissions, asked in the task (S1, 2026-11-26; the gate hardened 2026-11-28, protocol 27, store 21; approvals in words, protocol 44, store 32)
+# Permissions, asked in the task (S1, 2026-11-26; the gate hardened 2026-11-28, protocol 27, store 21; approvals in words, protocol 44, store 33)
 
 Every step Claude Code would ask about comes to Neko as a `can_use_tool` request (`--permission-prompt-tool stdio`), and under
 "Ask before risky steps" every tool call reaches Neko's hook first. Neko's policy (`crates/neko-core/src/policy.rs`) decides, or asks
@@ -188,7 +188,7 @@ in the thread (caps on the buttons say so), Escape denies only on the card itsel
 leaves them the keyboard (`app-shell.md`, "Keyboard safety"). Always has no key. A destructive one is the same Confirmation in its destructive form: Allow once in the danger material, Deny, no "Always", no default answer and no key that allows it (⌘⌫ still denies). Once
 answered it becomes one quiet line. The task's sidebar row shows a warning mark while it waits, and the window announces it.
 
-## An approval says what it allows (protocol 44, store 32)
+## An approval says what it allows (protocol 44, store 33)
 
 - **The button names the rule.** "Always allow git status" (visible), "Always allow git status and cargo test in this thread" (its
   accessible name, always in full). The words are `Permission.always`, made by `policy::rule_words_in` from the very rule an
