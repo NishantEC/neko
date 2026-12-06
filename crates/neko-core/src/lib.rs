@@ -40,6 +40,7 @@ pub mod store;
 pub mod subagents;
 pub mod thread;
 pub mod title;
+pub mod usage;
 pub mod waits;
 pub mod ready;
 pub mod workplace;

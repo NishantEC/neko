@@ -74,7 +74,7 @@ pub const DENY_KEYS: &str = "⌘⌫";
 impl App {
     /// The request waiting in the thread in view (the newest), while the thread itself shows.
     pub fn request_in_view(&self) -> Option<Permission> {
-        if self.settings_open || self.needs_open || self.rounds_open || self.briefing_open {
+        if self.settings_open || self.needs_open || self.rounds_open || self.briefing_open || self.usage_open {
             return None;
         }
         let id = self.pending_request()?;

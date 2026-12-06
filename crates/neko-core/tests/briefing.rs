@@ -96,7 +96,7 @@ fn seed(core: &mut Core, d: &Gone, s: Seed<'_>) -> (TaskId, RunId) {
     }
     if let Some(cost) = s.cost {
         let now = core.now();
-        b.on(core, AgentEvent::Usage(Reported { input_tokens: 100, output_tokens: 50, cached_tokens: 0, cost_usd: Some(cost), model: None, context_tokens: None, context_window: None }), now).unwrap();
+        b.on(core, AgentEvent::Usage(Reported { input_tokens: 100, output_tokens: 50, cached_tokens: 0, cost_usd: Some(cost), model: None, context_tokens: None, context_window: None, cache_write_tokens: None }), now).unwrap();
     }
     finish(core, &mut b, s.outcome, s.changes);
     place(core, &b.run.id, s.ended - 60_000, Some(s.ended));
@@ -358,7 +358,7 @@ fn a_store_from_before_the_briefing_opens_with_its_defaults_and_needs_no_migrati
         seed(&mut core, &d, Seed::done("Old", "Done.", 1_764_000_100_000));
         core.store.connection().execute("DELETE FROM settings WHERE key LIKE 'briefing_%'", []).unwrap();
     }
-    assert_eq!(SCHEMA_VERSION, 33, "the briefing keeps its marks in `settings`: no table, no migration (the eighth migration is plugins', the ninth threads', the tenth subagents', the eleventh new thread's, the twelfth the composer's, the thirteenth pin, settle and archive's, the fourteenth search's, the fifteenth kittens' place, order and drafts, the sixteenth questions going up, the seventeenth Cattains, the eighteenth the thread that made a Cattain, the nineteenth the crew, the twentieth timers and watches, the twenty-first the permission gate, the twenty-second a run's commit count, the twenty-third a thread's own choices, the twenty-fourth CLOWDER.md, the twenty-fifth the bundled plugins, the twenty-sixth the Outbox, the twenty-ninth a run's generated files and newest commit, the thirtieth the row after what Neko did itself, the thirty-first project servers' project, the thirty-third approvals in words)");
+    assert_eq!(SCHEMA_VERSION, 34, "the briefing keeps its marks in `settings`: no table, no migration (the eighth migration is plugins', the ninth threads', the tenth subagents', the eleventh new thread's, the twelfth the composer's, the thirteenth pin, settle and archive's, the fourteenth search's, the fifteenth kittens' place, order and drafts, the sixteenth questions going up, the seventeenth Cattains, the eighteenth the thread that made a Cattain, the nineteenth the crew, the twentieth timers and watches, the twenty-first the permission gate, the twenty-second a run's commit count, the twenty-third a thread's own choices, the twenty-fourth CLOWDER.md, the twenty-fifth the bundled plugins, the twenty-sixth the Outbox, the twenty-ninth a run's generated files and newest commit, the thirtieth the row after what Neko did itself, the thirty-first project servers' project, the thirty-third approvals in words, the thirty-fourth usage's)");
     let store = Store::open(&path).unwrap();
     assert_eq!((store.briefing_read_ms().unwrap(), store.briefing_settings().unwrap()), (None, BriefingSettings::default()));
 }

@@ -202,6 +202,18 @@ pub enum Failure {
     HookMissing,
 }
 
+/// One limit window as a CLI reported it in a limit event (docs/knowledge/usage.md). Only what it said: no share is guessed.
+#[derive(Clone, Debug, PartialEq)]
+pub struct LimitReport {
+    /// `five_hour`, `seven_day`, `seven_day_opus`, `seven_day_sonnet`, `seven_day_overage_included`, `overage`.
+    pub kind: String,
+    /// The share used, 0 to 1 and a little above when use ran past the cap.
+    pub utilization: Option<f64>,
+    pub status: Option<String>,
+    /// When it resets, Unix seconds.
+    pub resets_at: Option<i64>,
+}
+
 /// The usage a CLI reported for a run. Figures it did not report are zero or None, never guessed.
 #[derive(Clone, Debug, PartialEq, Default)]
 pub struct Reported {
@@ -214,6 +226,8 @@ pub struct Reported {
     pub context_tokens: Option<u64>,
     /// The model's context window, when the CLI reported it.
     pub context_window: Option<u64>,
+    /// Of `input_tokens`, what was written to the prompt cache (`cache_creation_input_tokens`), when the CLI reported usage.
+    pub cache_write_tokens: Option<u64>,
 }
 
 /// Neko's events, the same for every runtime.
@@ -247,7 +261,7 @@ pub enum AgentEvent {
     Usage(Reported),
     /// The account's limit news: `status` is as the CLI said it (`allowed`, `allowed_warning`, `rejected`…), `resets_at` seconds
     /// since the epoch when it said. The daemon holds back runs it starts by itself while the limit is reached.
-    RateLimit { status: String, resets_at: Option<i64> },
+    RateLimit { status: String, resets_at: Option<i64>, windows: Vec<LimitReport> },
     /// The provider was busy and Claude Code is trying again (`system` / `api_retry`): which retry this is, the most it will make, and
     /// how long it waits first. Shown while it lasts; never stored.
     Retrying { attempt: u32, max: u32, delay_ms: u64, status: Option<u16> },

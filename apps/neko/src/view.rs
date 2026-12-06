@@ -284,6 +284,8 @@ pub fn view(s: &App, cx: &mut Cx<App>) -> El {
         crate::rounds_view::rounds_view(s, &t, &mut layer)
     } else if s.briefing_open {
         crate::briefing_view::briefing_view(s, &t)
+    } else if s.usage_open {
+        crate::usage_view::usage_view(s, &t)
     } else {
         match s.open_task() {
             Some(_) => crate::task_view::task_view(s, &t, &mut layer),
@@ -359,6 +361,9 @@ fn main_label(s: &App) -> String {
     if s.briefing_open {
         return "Briefing".to_owned();
     }
+    if s.usage_open {
+        return "Usage".to_owned();
+    }
     s.open_task().map_or_else(|| "Home".to_owned(), |t| t.title.clone())
 }
 
@@ -407,7 +412,7 @@ fn content_band(s: &App, t: &Theme, lights: f32, layer: &mut Vec<El>) -> El {
     if s.settings_open {
         return band.child(text("Settings").key("settings-title").role("heading").level(1).font(weight(t.ty.lg, t.ty.semibold)).color(t.ink()).truncate().min_w(0.0).shrink());
     }
-    let Some(task) = s.open_task().filter(|_| !s.settings_open && !s.needs_open && !s.rounds_open && !s.briefing_open) else { return band };
+    let Some(task) = s.open_task().filter(|_| !s.settings_open && !s.needs_open && !s.rounds_open && !s.briefing_open && !s.usage_open) else { return band };
     let sub = task.subagent.is_some();
     // The title always wins the room: in a narrow content area the folder line goes first and the workspace's name shortens.
     let room = s.width.map_or(f32::MAX, |w| w - if s.sidebar_shown() { crate::sidebar::outer_width() + 1.0 } else { 0.0 } - if s.pane_visible() && !s.pane_is_sheet() { s.pane_width_shown() + 1.0 } else { 0.0 });

@@ -31,6 +31,7 @@ pub mod snooze;
 pub mod search;
 pub mod title;
 pub mod undo;
+pub mod usage;
 pub mod waits;
 pub mod status;
 pub mod words;
@@ -47,6 +48,7 @@ pub use rounds::{Round, RoundRun, RoundStatus, TaskRound};
 pub use schedule::Schedule;
 pub use search::{Found, FoundBy};
 pub use undo::{Ready, ReadySkip, SkipWhy, DiffFile, DiffPatch, DiffSource, DiffSummary, FileStatus, Offer, Overview, RunUndo, UndoState, UndoStorage};
+pub use usage::{KittenUsage, LimitWindow, ProjectUsage, ThreadTotals, ThreadUsage, UsageReport, UsageSum};
 pub use waits::{EventKind, Wait, WaitKind};
 
 /// The version of this contract. A screen and a daemon talk only when theirs are equal. 2: tasks run (S1). 3: three permission
@@ -137,7 +139,10 @@ pub use waits::{EventKind, Wait, WaitKind};
 /// 45 (checks, docs/knowledge/checks.md): `get_checks`, `set_checks_on`, `set_check_enabled`, `save_check`, `remove_check`,
 /// `reset_checks`, `set_checks_timeout` (reply `checks`) for a project's checks; `PartBody::Checks` (the Proof card, or the one quiet
 /// offer); `FailureKind::ChecksFailing` and `answer_checks` (Try again, Leave it) for a thread whose checks failed three times.
-pub const PROTOCOL_VERSION: u32 = 45;
+/// 46 (usage you can read at a glance, docs/knowledge/usage.md; 45 is another lane's): `get_usage` (reply `usage`: tokens by kind, the
+/// cache-hit rate, a split by project, thread and kitten), `get_thread_usage` (reply `thread_usage`), `get_limits` (reply `limits`) and
+/// the push `limits_changed`: the limit windows Claude Code reports, kept.
+pub const PROTOCOL_VERSION: u32 = 46;
 
 /// The WebSocket path, versioned with the contract.
 pub const WS_PATH: &str = "/v1/ws";
@@ -630,6 +635,9 @@ pub struct Usage {
     /// The model's context window, when the CLI reported it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub context_window: Option<u64>,
+    /// Input written to the prompt cache, when reported (version 45). `input_tokens` counts it too; None for a run recorded before.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cache_write_tokens: Option<u64>,
 }
 
 /// What a task's branch changed, from git.
@@ -1697,6 +1705,12 @@ pub enum Request {
     SetSettings { settings: Settings },
     /// What runs started since `from_ms` used.
     DayUsage { from_ms: i64 },
+    /// The Usage view: what runs that started since `from_ms` used, by kind, project, thread and kitten, with the limits (version 45).
+    GetUsage { from_ms: i64 },
+    /// One thread's use with its kittens', for its Overview (version 45).
+    GetThreadUsage { task: TaskId },
+    /// The limit windows Claude Code last reported (version 45).
+    GetLimits,
     /// Everything waiting for the person now ("Needs you").
     ListNeeds,
     /// What a run changed, between its start and end checkpoints: the files, with their counts (no lines yet). No run: the whole
@@ -1858,6 +1872,9 @@ pub enum Reply {
     Runtimes { runtimes: Vec<RuntimeInfo>, settings: Settings },
     Settings { settings: Settings },
     DayUsage { usage: UsageTotal },
+    Usage { report: UsageReport },
+    ThreadUsage { totals: ThreadTotals },
+    Limits { limits: Vec<LimitWindow> },
     Workspaces { workspaces: Vec<Workspace> },
     /// One workspace; `existed` when the folder added was already one.
     Workspace {
@@ -1991,6 +2008,8 @@ pub enum Change {
     /// The briefing's content changed: the whole briefing for the current window (derived, never stored; sent only when it differs,
     /// apart from the moment it was made).
     BriefingChanged { briefing: Briefing },
+    /// Claude Code reported a limit window (version 45): every window kept, whole. Stored, so a screen that connects later asks `get_limits`.
+    LimitsChanged { limits: Vec<LimitWindow> },
     BriefingSettingsChanged { settings: BriefingSettings },
     /// It is the morning time and the window has news: the screen posts the notification. Sent once a day at most, and not stored
     /// (`revision` is the last stored change). A daemon with no screen connected keeps it until one is, for that day.

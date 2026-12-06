@@ -520,6 +520,18 @@ const MIGRATIONS: &[Migration] = &[
     Migration::Sql("ALTER TABLE permissions ADD COLUMN always_words TEXT;
     ALTER TABLE permissions ADD COLUMN never TEXT;
     ALTER TABLE permissions ADD COLUMN rule_removed_ms INTEGER;"),
+    // 34 (usage you can read at a glance, docs/knowledge/usage.md; protocol 46): `usage.cache_write_tokens`
+    // is what a run wrote to the prompt cache (`input_tokens` counts it too; NULL for a run recorded before). `limits` is the newest
+    // report of each limit window Claude Code gave (`five_hour`, `seven_day`, ...): the share used when it said one, its status, when it
+    // resets (epoch ms) and when Claude Code said it.
+    Migration::Sql("ALTER TABLE usage ADD COLUMN cache_write_tokens INTEGER;
+    CREATE TABLE limits (
+        kind TEXT PRIMARY KEY,
+        utilization REAL,
+        status TEXT NOT NULL,
+        resets_at_ms INTEGER,
+        seen_ms INTEGER NOT NULL
+    );"),
 ];
 
 /// Migration 9's step: each task's `latest_line` from its newest agent words.

@@ -77,12 +77,12 @@ struct Subject<'a> {
 
 impl App {
     fn on_new_thread(&self) -> bool {
-        self.open_task().is_none() && !self.settings_open && !self.needs_open && !self.rounds_open && !self.briefing_open
+        self.open_task().is_none() && !self.settings_open && !self.needs_open && !self.rounds_open && !self.briefing_open && !self.usage_open
     }
 
     /// Whether there is a composer to put chips in: an open thread (a kitten is read, not written to) or New thread.
     pub fn chips_shown(&self) -> bool {
-        self.on_new_thread() || (self.open_task().is_some_and(|t| t.subagent.is_none()) && !self.settings_open && !self.needs_open && !self.rounds_open && !self.briefing_open)
+        self.on_new_thread() || (self.open_task().is_some_and(|t| t.subagent.is_none()) && !self.settings_open && !self.needs_open && !self.rounds_open && !self.briefing_open && !self.usage_open)
     }
 
     /// Whether the installed Claude Code takes an effort flag (its help lists one).

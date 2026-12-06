@@ -774,8 +774,9 @@ fn run(shared: &Arc<Shared>, task: &Task, words: Option<String>, wake: Option<Ve
                 drop(b);
                 crate::queue::consumed(shared, task, &run_id, &text);
             }
-            Some(neko_core::runtime::AgentEvent::RateLimit { status, resets_at }) => {
+            Some(neko_core::runtime::AgentEvent::RateLimit { status, resets_at, windows }) => {
                 crate::subagents::rate_limit(shared, &status, resets_at);
+                crate::usage::limits_reported(shared, &windows);
             }
             Some(neko_core::runtime::AgentEvent::Unchecked { tool_use }) => {
                 // Claude Code ran a step our hook could not check. Asking before risky steps, that run stops now.

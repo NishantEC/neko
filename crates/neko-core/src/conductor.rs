@@ -458,6 +458,7 @@ impl RunBook {
                     reported_by: self.who.name.clone(),
                     context_tokens: r.context_tokens,
                     context_window: r.context_window,
+                    cache_write_tokens: r.cache_write_tokens,
                 });
                 if self.run.model.is_none() {
                     self.run.model = r.model;

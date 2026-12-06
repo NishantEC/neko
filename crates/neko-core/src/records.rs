@@ -38,7 +38,7 @@ fn log(tx: &Transaction<'_>, now_ms: i64, subject: &str, kind: &str, data: serde
 
 const RUN_COLUMNS: &str = "r.id, r.task_id, r.runtime, r.model, r.status, r.started_ms, r.ended_ms, r.session, r.workdir, r.branch, r.reason, r.files, r.added, r.removed, \
     u.input_tokens, u.output_tokens, u.cached_tokens, u.cost_usd, u.model, u.pricing, u.reported_by, u.context_tokens, u.context_window, \
-    r.undo_state, r.undo_why, r.undo_files, r.undo_added, r.undo_removed, r.undo_committed, r.undo_commits, r.cat_id, r.rules_hash, r.ask, r.undo_extra";
+    r.undo_state, r.undo_why, r.undo_files, r.undo_added, r.undo_removed, r.undo_committed, r.undo_commits, r.cat_id, r.rules_hash, r.ask, r.undo_extra, u.cache_write_tokens";
 
 fn run_of(row: &rusqlite::Row<'_>) -> rusqlite::Result<Run> {
     let changes = match (row.get::<_, Option<u32>>(11)?, row.get::<_, Option<u32>>(12)?, row.get::<_, Option<u32>>(13)?) {
@@ -56,6 +56,7 @@ fn run_of(row: &rusqlite::Row<'_>) -> rusqlite::Result<Run> {
             reported_by: row.get(20)?,
             context_tokens: row.get::<_, Option<i64>>(21)?.map(|n| n as u64),
             context_window: row.get::<_, Option<i64>>(22)?.map(|n| n as u64),
+            cache_write_tokens: row.get::<_, Option<i64>>(34)?.map(|n| n as u64),
         }),
         None => None,
     };
@@ -300,8 +301,8 @@ impl Store {
         )?;
         if let Some(u) = &r.usage {
             tx.execute(
-                "INSERT INTO usage (run_id, input_tokens, output_tokens, cached_tokens, cost_usd, model, pricing, reported_by, context_tokens, context_window) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)
-                 ON CONFLICT(run_id) DO UPDATE SET input_tokens = ?2, output_tokens = ?3, cached_tokens = ?4, cost_usd = ?5, model = ?6, pricing = ?7, reported_by = ?8, context_tokens = ?9, context_window = ?10",
+                "INSERT INTO usage (run_id, input_tokens, output_tokens, cached_tokens, cost_usd, model, pricing, reported_by, context_tokens, context_window, cache_write_tokens) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11)
+                 ON CONFLICT(run_id) DO UPDATE SET input_tokens = ?2, output_tokens = ?3, cached_tokens = ?4, cost_usd = ?5, model = ?6, pricing = ?7, reported_by = ?8, context_tokens = ?9, context_window = ?10, cache_write_tokens = ?11",
                 params![
                     r.id.0,
                     u.input_tokens as i64,
@@ -312,7 +313,8 @@ impl Store {
                     status_name(u.pricing),
                     u.reported_by,
                     u.context_tokens.map(|n| n as i64),
-                    u.context_window.map(|n| n as i64)
+                    u.context_window.map(|n| n as i64),
+                    u.cache_write_tokens.map(|n| n as i64)
                 ],
             )?;
         }

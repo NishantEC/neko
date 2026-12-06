@@ -105,7 +105,7 @@ pub fn files_words(n: u32) -> String {
 impl App {
     /// The thread the pane is about: the open thread, or the thread a kitten opened in the main view belongs to. None on any other page.
     pub fn pane_root(&self) -> Option<TaskId> {
-        if self.settings_open || self.needs_open || self.rounds_open || self.briefing_open {
+        if self.settings_open || self.needs_open || self.rounds_open || self.briefing_open || self.usage_open {
             return None;
         }
         let t = self.open_task()?;
@@ -430,6 +430,7 @@ impl App {
                 for k in kittens {
                     self.ask_kitten_book(&k);
                 }
+                self.ask_thread_usage(&root);
                 if (!self.pane.overview.contains_key(&root) || self.pane.stale.contains(&root)) && !self.pane.asked.contains(&root) && self.send(Request::GetOverview { task: root.clone() }).is_some() {
                     self.pane.stale.remove(&root);
                     self.pane.asked.insert(root.clone());
@@ -497,6 +498,12 @@ impl App {
         }
         self.pane.stale.insert(root.clone());
         self.pane.asked.remove(&root);
+        // What the run used is known once it ends: the thread's line in the Overview and the Usage page ask again.
+        self.usage_stale.insert(root.clone());
+        self.usage_asked.remove(&root);
+        if self.usage_open {
+            self.ask_usage();
+        }
         if let Some(r) = &mut self.review
             && r.task == root
             && (r.source != DiffSource::Run || r.run.as_ref() == Some(&run.id))

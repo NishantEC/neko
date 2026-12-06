@@ -110,7 +110,7 @@ pub fn sidebar(s: &App, t: &Theme, lights: f32, layer: &mut Vec<El>) -> El {
     let inset = inset();
     let band = row().key("sidebar-band").w_full().h(BAND - 2.0 * inset).center_y().pr(INSET).window_drag().child(lights_room((lights - inset).max(0.0))).child(row().grow(1.0).h_full()).child(search_button(t)).child(toggle_button(t, true));
     // New thread is where the person starts: the row is selected while its composer (Home, until it is its own page) is what shows.
-    let at_home = s.open.is_none() && !s.settings_open && !s.needs_open && !s.rounds_open && !s.briefing_open;
+    let at_home = s.open.is_none() && !s.settings_open && !s.needs_open && !s.rounds_open && !s.briefing_open && !s.usage_open;
     let new = SidebarItem::new("new-thread", "New thread").icon(&icons::COMPOSE).selected(at_home).on_press(|s: &mut App| s.new_thread_here()).build(t);
     let new = Tooltip::new("New thread").keys("⌘N").wrap(new);
     // Everything waiting for the person, with how many (the same count as the Dock's).
@@ -148,7 +148,10 @@ pub fn sidebar(s: &App, t: &Theme, lights: f32, layer: &mut Vec<El>) -> El {
     let body = body.child(threads_section(s, t, layer));
     let list = col().key("sidebar-scroll").w_full().grow(1.0).min_h(0.0).scroll(rune::ScrollSpec { stick_bottom: false }).child(body.pb(t.space.at(4.0)));
     let mut column = col().key("sidebar").role("navigation").label("Sidebar").w_full().h_full().child(band).child(list);
-    // No money at the foot: what runs cost is in the thread's context ring, for whoever opens it.
+    // A limit past half used, or reported as close: one quiet meter at the foot, opening Usage. Nothing known, no meter.
+    if let Some(m) = s.usage_meter() {
+        column = column.child(crate::usage_view::meter_button(t, &m, s.usage_open));
+    }
     if let Some(line) = connection_line(s, t) {
         column = column.child(row().w_full().px(t.space.at(4.0)).py(t.space.at(3.0)).child(line));
     }
@@ -410,7 +413,7 @@ fn cattains(s: &App, t: &Theme, layer: &mut Vec<El>) -> Option<El> {
             (Some(TaskStatus::Working), t.ink_muted(), format!("working: {words}"), words)
         };
         let id = c.id.clone();
-        let open = c.thread.is_some() && s.open == c.thread && !s.settings_open && !s.needs_open && !s.rounds_open && !s.briefing_open;
+        let open = c.thread.is_some() && s.open == c.thread && !s.settings_open && !s.needs_open && !s.rounds_open && !s.briefing_open && !s.usage_open;
         let n = 1 + if crew.len() >= 2 { crew.len() } else { 0 };
         let strong = ink != t.ink_muted();
         let meta = meta_line(t, vec![(line, ink, strong)]);

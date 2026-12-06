@@ -356,6 +356,21 @@ pub struct App {
     pub draft_saved: HashMap<TaskId, (String, f64)>,
     /// The morning time and whether its notification is posted, as the daemon last said.
     pub briefing_settings: Option<BriefingSettings>,
+    /// The Usage page shows instead of the content (⌘5, docs/knowledge/usage.md).
+    pub usage_open: bool,
+    /// The task the person came from to Usage (Escape goes back to it).
+    pub usage_back: Option<TaskId>,
+    /// The range Usage shows.
+    pub usage_range: crate::usage::Range,
+    /// What the daemon said for that range (None until it answers).
+    pub usage: Option<neko_protocol::UsageReport>,
+    /// The limit windows Claude Code last reported, as the daemon keeps them (empty until one is).
+    pub limits: Vec<neko_protocol::LimitWindow>,
+    /// Each thread's use with its kittens', for its Overview line.
+    pub thread_usage: HashMap<TaskId, neko_protocol::ThreadTotals>,
+    /// The threads whose use was asked for and not yet answered, and those whose runs ended since it was.
+    pub usage_asked: HashSet<TaskId>,
+    pub usage_stale: HashSet<TaskId>,
     /// The morning time being typed in Settings ▸ Briefing.
     pub briefing_time: TextEdit,
     /// The Search palette (⌘K): its text, what the daemon found, and where to scroll once a found message's thread is open.
@@ -656,6 +671,14 @@ impl Default for App {
             draft_edits: HashMap::new(),
             draft_saved: HashMap::new(),
             briefing_settings: None,
+            usage_open: false,
+            usage_back: None,
+            usage_range: crate::usage::Range::Week,
+            usage: None,
+            limits: Vec::new(),
+            thread_usage: HashMap::new(),
+            usage_asked: HashSet::new(),
+            usage_stale: HashSet::new(),
             briefing_time: TextEdit::default(),
             palette: Default::default(),
             stopping: Default::default(),
@@ -857,7 +880,7 @@ impl App {
 
     /// Where the person is, for the notifications.
     pub fn here(&self) -> Here {
-        let looking = !self.settings_open && !self.needs_open && !self.rounds_open && !self.briefing_open;
+        let looking = !self.settings_open && !self.needs_open && !self.rounds_open && !self.briefing_open && !self.usage_open;
         Here { front: self.front, task: self.open.clone().filter(|_| looking), needs_view: self.needs_open || self.briefing_open, briefing_view: self.briefing_open }
     }
 
@@ -872,6 +895,7 @@ impl App {
         self.settings_open = false;
         self.rounds_open = false;
         self.briefing_open = false;
+        self.usage_open = false;
         self.project_open = None;
         self.needs_open = true;
         self.needs_notice = None;
@@ -1545,6 +1569,7 @@ impl App {
         self.needs_open = false;
         self.rounds_open = false;
         self.briefing_open = false;
+        self.usage_open = false;
         self.send(Request::ListRuntimes);
         self.ask_undo_storage();
     }
@@ -1602,6 +1627,7 @@ impl App {
         self.needs_open = false;
         self.rounds_open = false;
         self.briefing_open = false;
+        self.usage_open = false;
         self.follow_open();
     }
 
@@ -1623,6 +1649,7 @@ impl App {
         self.needs_open = false;
         self.rounds_open = false;
         self.briefing_open = false;
+        self.usage_open = false;
         self.notifier.opened(id);
         self.at_bottom = true;
         self.read_open();
@@ -1733,6 +1760,10 @@ impl App {
                 self.email_ask_info();
                 self.send(Request::GetBriefing { from_ms: None, to_ms: None });
                 self.send(Request::GetBriefingSettings);
+                self.send(Request::GetLimits);
+                if self.usage_open {
+                    self.ask_usage();
+                }
                 // A new connection watches nothing yet.
                 self.watching = None;
                 self.follow_open();
@@ -1806,7 +1837,7 @@ impl App {
                 let id = task.id.clone();
                 self.upsert(task);
                 // The person is looking at it: what it just said is read as it arrives (when Neko is in front, and the page is the thread).
-                if (self.front || self.read_unfronted) && self.open.as_ref() == Some(&id) && !self.settings_open && !self.needs_open && !self.rounds_open && !self.briefing_open {
+                if (self.front || self.read_unfronted) && self.open.as_ref() == Some(&id) && !self.settings_open && !self.needs_open && !self.rounds_open && !self.briefing_open && !self.usage_open {
                     self.read_open();
                 }
             }
@@ -1934,6 +1965,13 @@ impl App {
             }
             Change::SafeMode { on } => self.safe_mode_changed(on),
             Change::BriefingChanged { briefing } => self.set_briefing(briefing),
+            Change::LimitsChanged { limits } => {
+                self.limits = limits;
+                // Claude Code said something new while the page is open: its bars and its forecast move now.
+                if self.usage_open {
+                    self.ask_usage();
+                }
+            }
             Change::BriefingSettingsChanged { settings } => self.set_briefing_settings(settings),
             Change::BriefingDue { counts } => self.briefing_due(&counts),
             Change::ChannelChanged { channel } => self.telegram_changed(channel),
@@ -2024,6 +2062,19 @@ impl App {
                 return;
             }
             Reply::DayUsage { .. } => return,
+            Reply::Usage { report } => {
+                self.usage = Some(report);
+                return;
+            }
+            Reply::ThreadUsage { totals } => {
+                self.usage_asked.remove(&totals.task);
+                self.thread_usage.insert(totals.task.clone(), totals);
+                return;
+            }
+            Reply::Limits { limits } => {
+                self.limits = limits;
+                return;
+            }
             Reply::Rounds { rounds, paused } => {
                 self.rounds_loaded = true;
                 self.rounds_paused = paused;

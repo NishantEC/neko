@@ -18,6 +18,8 @@ NEKO_QA_DROP_SEND=1 scripts/qa/run.sh NAME    the rig's own test: every send is 
 
 Own copy scenario: `copy-ready-to-run` (a placeholder JS project, acme-web, with a gitignored `node_modules` and `.env`: the thread's own copy has them cloned, the Overview says so, `node -e "require('tiny')"` works inside the copy, nothing cloned is among its changes; `workspaces.md`, "Ready to run").
 
+`usage` plays the fake CLI's `usage:` script (limit windows and cache figures as Claude Code reports them, and a kitten): the meter, the Usage page's bars, tokens, cache-hit rate, cost and the kitten under its thread (`usage.md`).
+
 `busy-provider` plays the fake CLI's `busy` script: the retrying line, the card, Needs you, and Try again ending in a finished run.
 
 Approvals scenario: `approval-words` (Always allow names its rule, each answer leaves a line, Overview lists Rules in this thread and Remove makes the next request ask again).

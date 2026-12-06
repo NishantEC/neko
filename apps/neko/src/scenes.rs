@@ -227,6 +227,13 @@ pub const SCENES: &[Scene] = &[
     ("sparse-needs-you", |s| { sparse_needs_you(s); finish(s) }),
     ("sparse-two-tasks", |s| { sparse_two_tasks(s); finish(s) }),
     ("sparse-task", |s| { sparse_task(s); finish(s) }),
+    ("usage", |s| { usage::page(s); finish(s) }),
+    ("usage-limited", |s| { usage::limited(s); finish(s) }),
+    ("usage-empty", |s| { usage::empty(s); finish(s) }),
+    ("usage-today", |s| { usage::today(s); finish(s) }),
+    ("usage-meter", |s| { usage::meter(s); finish(s) }),
+    ("usage-meter-limited", |s| { usage::meter_limited(s); finish(s) }),
+    ("pane-overview-usage", |s| { usage::overview(s); finish(s) }),
     ("briefing-sparse", |s| { briefing::sparse_briefing(s); finish(s) }),
     ("briefing", |s| { briefing::briefing(s); finish(s) }),
     ("briefing-finished", |s| { briefing::briefing_finished(s); finish(s) }),
@@ -386,6 +393,7 @@ mod search;
 mod status;
 mod subagents;
 mod telegram;
+mod usage;
 mod waits;
 
 /// What the daemon works out about each task, worked out here for placeholder data (the app never derives it for a real one):
@@ -1241,6 +1249,7 @@ fn run(id: &str, task: &Task, status: RunStatus, started: i64, secs: i64) -> Run
             reported_by: "Claude Code".into(),
             context_tokens: Some(48_200),
             context_window: Some(200_000),
+            cache_write_tokens: Some(9_600),
         }),
         changes: (status == RunStatus::Done).then_some(Changes { files: 3, added: 42, removed: 7, generated: 0 }),
         undo: None,
@@ -1451,7 +1460,7 @@ fn task_failed(s: &mut App) {
     sc.notice(Tone::Error, "Claude Code has reached its usage limit.", "It resets at 17:00. Send a follow-up then to carry on.");
     let mut r = run("run_1", task, RunStatus::Failed, start(s), 9);
     r.reason = Some("Claude Code has reached its usage limit.".into());
-    r.usage = Some(Usage { input_tokens: 2_100, output_tokens: 90, cached_tokens: 0, cost_usd: None, model: None, pricing: Pricing::ApiEquivalent, reported_by: "Claude Code".into(), context_tokens: None, context_window: None });
+    r.usage = Some(Usage { input_tokens: 2_100, output_tokens: 90, cached_tokens: 0, cost_usd: None, model: None, pricing: Pricing::ApiEquivalent, reported_by: "Claude Code".into(), context_tokens: None, context_window: None, cache_write_tokens: None });
     open_with(s, TaskStatus::Failed, vec![r], vec![sc]);
 }
 

@@ -50,7 +50,7 @@
 ## Menus
 
 Neko (About Neko with version and commit, Services, Hide, Hide Others, Show All, Quit), File (New Thread ⌘N, Search… ⌘K, Close Window ⌘W),
-Edit (Rune's standard items; AppKit adds Start Dictation and Emoji & Symbols), View (New Thread ⌘1, Needs You ⌘2, Rounds ⌘3, Briefing ⌘4, Hide/Show Sidebar ⌃⌘S, Enter/Exit Full
+Edit (Rune's standard items; AppKit adds Start Dictation and Emoji & Symbols), View (New Thread ⌘1, Needs You ⌘2, Rounds ⌘3, Briefing ⌘4, Usage ⌘5, Hide/Show Sidebar ⌃⌘S, Enter/Exit Full
 Screen ⌃⌘F), Thread (Stop ⌘., Pin ⇧⌘P, Settle ⇧⌘S, Archive ⌃⌘A, Mark as Unread ⇧⌘U, Snooze… ⌥⌘Z, Previous Thread ⌘[, Next Thread ⌘], Next Unread Thread ⌥⇧⌘↓, Previous Unread Thread ⌥⇧⌘↑; the
 thread in view), Window (Minimize, Zoom, Bring All to Front), Help (Neko Help, registered as the help menu). Where Rune places
 Thread among the top-level menus is seen only in a launched app (`menu.rs` gives it after View). Raw AppKit does three

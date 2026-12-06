@@ -37,6 +37,7 @@ mod search;
 mod server;
 mod subagents;
 mod undo;
+mod usage;
 mod waits;
 
 use std::path::PathBuf;

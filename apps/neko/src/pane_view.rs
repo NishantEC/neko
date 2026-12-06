@@ -504,15 +504,24 @@ pub(crate) fn friendly_model(id: &str) -> String {
 
 /// The context ring's numbers in one line (the cost stays in the ring's popover).
 fn usage(s: &App, t: &Theme, root: &TaskId) -> Option<El> {
-    let u = crate::task_view::task_usage(s.books.get(root)?)?;
-    let pct = if u.window == 0 { 0 } else { ((u.context as f64 / u.window as f64) * 100.0).round() as u64 };
-    let mut said = format!("{pct}% of context \u{b7} {} of {} tokens", tokens(u.context), tokens(u.window));
-    // The model the CLI reported for the last finished run, never the one asked for.
-    if let Some(m) = s.books.get(root).and_then(|b| b.runs.iter().rev().find(|r| r.usage.is_some())).and_then(|r| r.usage.as_ref()).and_then(|u| u.model.as_deref()).filter(|m| !m.is_empty()) {
-        said = format!("{} \u{b7} {said}", friendly_model(m));
+    let mut rows = Vec::new();
+    if let Some(u) = s.books.get(root).and_then(crate::task_view::task_usage) {
+        let pct = if u.window == 0 { 0 } else { ((u.context as f64 / u.window as f64) * 100.0).round() as u64 };
+        let mut said = format!("{pct}% of context \u{b7} {} of {} tokens", tokens(u.context), tokens(u.window));
+        // The model the CLI reported for the last finished run, never the one asked for.
+        if let Some(m) = s.books.get(root).and_then(|b| b.runs.iter().rev().find(|r| r.usage.is_some())).and_then(|r| r.usage.as_ref()).and_then(|u| u.model.as_deref()).filter(|m| !m.is_empty()) {
+            said = format!("{} \u{b7} {said}", friendly_model(m));
+        }
+        rows.push(text(said.clone()).key("pane-usage-line").role("note").label(format!("Usage: {said}")).font(tabular(t.ty.sm)).color(t.ink_muted()).wrap().min_w(0.0));
     }
-    // Only the context ring's popover says what a run cost (nothing else in the app shows money).
-    let rows = vec![text(said.clone()).key("pane-usage-line").role("note").label(format!("Usage: {said}")).font(tabular(t.ty.sm)).color(t.ink_muted()).wrap().min_w(0.0)];
+    // What the thread has used in all, its kittens included: tokens, the cache-hit rate and the cost as Claude Code reported it
+    // (docs/knowledge/usage.md). A subscription's cost is an API-equivalent price, and the Usage page says so.
+    if let Some(line) = s.thread_usage.get(root).and_then(crate::usage::thread_line) {
+        rows.push(text(format!("In all: {line}")).key("pane-usage-total").role("note").label(format!("Used in all, kittens included: {line}")).font(tabular(t.ty.sm)).color(t.ink_muted()).wrap().min_w(0.0));
+    }
+    if rows.is_empty() {
+        return None;
+    }
     Some(section(t, "pane-usage", "Usage", None, rows))
 }
 

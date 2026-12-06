@@ -20,6 +20,7 @@
 //! | `spawn:PIDFILE` | Starts a grandchild in its own process group (`sleep 600`), writes its pid to PIDFILE, answers, ends. |
 //! | `spawn-stay:PIDFILE` | The same, then keeps streaming until stopped. |
 //! | `crash` | Says something on stderr and exits with code 3. |
+//! | `usage:KEY=N,...` | One short answer whose result reports the usage given: `in`, `out`, `read` and `write` (tokens; `write` is `cache_creation_input_tokens`), `cost` (dollars). `five=P` and `week=P` (percent used) also send a limit event naming those windows, as Claude Code's `unifiedWindows` does: the five-hour one resets in 3 hours (two of its five have passed), the weekly one in 4 days; `warn` marks a window past 75 % `allowed_warning`. With none given the figures are a small run's. |
 //! | `limit` (or `usage-limit`) | The account's usage limit is reached: its start and its echo, then a limit `result`, with no model call. |
 //! | `busy` (`busy:TRIES:DELAY_MS`) | The provider is overloaded: TRIES (default 3) `system` / `api_retry` lines DELAY_MS apart (default 300; `error_status` 529, `error` `overloaded`), then the error Claude Code writes into the conversation and a `result` with `is_error`, `api_error_status` 529 and `api_error_type` `overloaded_error`, as its SDK types document. A follow-up without the tag (the card's Try again) answers as `plain`. |
 //! | `no-session` | With `--resume ID`, exits 1 before its start saying "No conversation found with session ID: ID" on stderr, as Claude Code does for a conversation it no longer has. Without `--resume` it answers as `plain`. |
@@ -1048,6 +1049,33 @@ impl Fake {
                 self.think_empty();
                 self.say("There are uncommitted changes, so I left them as they are.\n\n- `notes.txt` is new and untracked\n- `neko/x7k2m9qa` is one commit ahead", 4, Duration::from_millis(5));
                 self.result("There are uncommitted changes.", false);
+            }
+            "usage" => {
+                let kv: std::collections::HashMap<&str, f64> = arg.split(',').filter_map(|p| p.split_once('=')).filter_map(|(k, v)| v.trim().parse().ok().map(|v| (k.trim(), v))).collect();
+                let get = |k: &str, d: f64| kv.get(k).copied().unwrap_or(d);
+                if kv.contains_key("five") || kv.contains_key("week") {
+                    let status = |p: f64| if p >= 100.0 { "rejected" } else if p >= 75.0 { "allowed_warning" } else { "allowed" };
+                    let mut windows = serde_json::Map::new();
+                    let mut top = (get("five", 0.0), now_s() + 3 * 3600, "five_hour");
+                    if kv.contains_key("five") {
+                        windows.insert("five_hour".into(), json!({"utilization": get("five", 0.0) / 100.0, "resetsAt": now_s() + 3 * 3600, "status": status(get("five", 0.0))}));
+                    }
+                    if kv.contains_key("week") {
+                        windows.insert("seven_day".into(), json!({"utilization": get("week", 0.0) / 100.0, "resetsAt": now_s() + 4 * 86_400, "status": status(get("week", 0.0))}));
+                        if !kv.contains_key("five") {
+                            top = (get("week", 0.0), now_s() + 4 * 86_400, "seven_day");
+                        }
+                    }
+                    out(json!({"type":"rate_limit_event","rate_limit_info":{"status":status(top.0),"resetsAt":top.1,"rateLimitType":top.2,"utilization":top.0 / 100.0,"unifiedWindows":windows},"session_id":self.session}));
+                }
+                let text = "Done.";
+                self.say(text, 1, Duration::from_millis(5));
+                out(json!({
+                    "type":"result","subtype":"success","is_error":false,"duration_ms":900,"duration_api_ms":800,"num_turns":1,"result":text,
+                    "session_id":self.session,"total_cost_usd":get("cost", 0.02),
+                    "usage":{"input_tokens":get("in", 300.0) as u64,"cache_creation_input_tokens":get("write", 0.0) as u64,"cache_read_input_tokens":get("read", 0.0) as u64,"output_tokens":get("out", 100.0) as u64},
+                    "modelUsage":{ model(): {"inputTokens":get("in", 300.0) as u64,"outputTokens":get("out", 100.0) as u64,"contextWindow":200000}},"permission_denials":[]
+                }));
             }
             "question" => {
                 let text = "I found the button in four places.\n\nShould I rename all four to **Preferences**, or keep Settings?";

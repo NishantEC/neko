@@ -1,0 +1,135 @@
+//! Usage you can read at a glance (docs/knowledge/usage.md): what the runs used by kind, project, thread and kitten, and the limit
+//! windows Claude Code reported. Everything is read from what the daemon stored from the CLI's own stream; nothing is estimated.
+
+use std::collections::HashMap;
+
+use neko_protocol::{KittenUsage, LimitWindow, ProjectUsage, TaskId, ThreadTotals, ThreadUsage, UsageReport, UsageSum};
+use rusqlite::params;
+
+use crate::runtime::LimitReport;
+use crate::store::{Store, StoreError};
+
+/// What one run's `usage` row says, split into the four kinds. `input_tokens` is stored with the cache write counted in it, so the
+/// fresh input is what is left; a run recorded before Neko kept the write separately counts it all as input.
+fn sum_of(input: i64, output: i64, read: i64, write: Option<i64>, cost: Option<f64>, pricing: &str) -> UsageSum {
+    let write = write.unwrap_or(0).max(0).min(input.max(0));
+    UsageSum {
+        runs: 1,
+        input_tokens: (input.max(0) - write) as u64,
+        output_tokens: output.max(0) as u64,
+        cache_read_tokens: read.max(0) as u64,
+        cache_write_tokens: write as u64,
+        cost_usd: cost,
+        api_equivalent: cost.is_some() && pricing != "charged",
+    }
+}
+
+const ROWS: &str = "SELECT t.id, t.title, t.sub_number, t.root_id, COALESCE(rt.title, t.title), COALESCE(rt.workspace_id, t.workspace_id), COALESCE(w.name, ''), \
+    u.input_tokens, u.output_tokens, u.cached_tokens, u.cache_write_tokens, u.cost_usd, u.pricing \
+    FROM usage u JOIN runs r ON r.id = u.run_id JOIN tasks t ON t.id = r.task_id \
+    LEFT JOIN tasks rt ON rt.id = t.root_id LEFT JOIN workspaces w ON w.id = COALESCE(rt.workspace_id, t.workspace_id)";
+
+impl Store {
+    /// What the runs that started at or after `from_ms` used, split by project, thread and kitten, with the limits as last reported.
+    pub fn usage_report(&self, from_ms: i64) -> Result<UsageReport, StoreError> {
+        let mut st = self.conn.prepare_cached(&format!("{ROWS} WHERE r.started_ms >= ?1"))?;
+        let mut rows = st.query([from_ms])?;
+        let mut report = UsageReport { from_ms, ..Default::default() };
+        // workspace -> (name, thread -> usage)
+        let mut projects: HashMap<String, (String, HashMap<String, ThreadUsage>)> = HashMap::new();
+        while let Some(r) = rows.next()? {
+            let (task, title, number, root): (String, String, Option<String>, Option<String>) = (r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?);
+            let (thread_title, workspace, ws_name): (String, String, String) = (r.get(4)?, r.get(5)?, r.get(6)?);
+            let sum = sum_of(r.get(7)?, r.get(8)?, r.get(9)?, r.get(10)?, r.get(11)?, &r.get::<_, String>(12)?);
+            report.total.add(&sum);
+            let thread = root.clone().unwrap_or_else(|| task.clone());
+            let entry = projects.entry(workspace).or_insert_with(|| (ws_name, HashMap::new()));
+            let t = entry.1.entry(thread.clone()).or_insert_with(|| ThreadUsage { task: TaskId(thread.clone()), title: thread_title, own: UsageSum::default(), kittens: Vec::new() });
+            if root.is_some() {
+                report.kittens.add(&sum);
+                match t.kittens.iter_mut().find(|k| k.task.0 == task) {
+                    Some(k) => k.sum.add(&sum),
+                    None => t.kittens.push(KittenUsage { task: TaskId(task), title, number, sum }),
+                }
+            } else {
+                t.own.add(&sum);
+            }
+        }
+        for (workspace, (name, threads)) in projects {
+            let mut threads: Vec<ThreadUsage> = threads.into_values().collect();
+            for t in &mut threads {
+                t.kittens.sort_by(|a, b| b.sum.total_tokens().cmp(&a.sum.total_tokens()).then(a.number.cmp(&b.number)).then(a.task.0.cmp(&b.task.0)));
+            }
+            threads.sort_by(|a, b| b.whole().total_tokens().cmp(&a.whole().total_tokens()).then(a.task.0.cmp(&b.task.0)));
+            report.projects.push(ProjectUsage { workspace, name, threads });
+        }
+        report.projects.sort_by(|a, b| b.whole().total_tokens().cmp(&a.whole().total_tokens()).then(a.workspace.cmp(&b.workspace)));
+        report.limits = self.limits()?;
+        Ok(report)
+    }
+
+    /// A thread's use with its kittens', since it began.
+    pub fn thread_totals(&self, thread: &TaskId) -> Result<ThreadTotals, StoreError> {
+        let mut st = self.conn.prepare_cached(&format!("{ROWS} WHERE t.id = ?1 OR t.root_id = ?1"))?;
+        let mut rows = st.query(params![thread.0])?;
+        let mut totals = ThreadTotals { task: thread.clone(), sum: UsageSum::default(), kittens: UsageSum::default() };
+        while let Some(r) = rows.next()? {
+            let kitten = r.get::<_, Option<String>>(3)?.is_some();
+            let sum = sum_of(r.get(7)?, r.get(8)?, r.get(9)?, r.get(10)?, r.get(11)?, &r.get::<_, String>(12)?);
+            totals.sum.add(&sum);
+            if kitten {
+                totals.kittens.add(&sum);
+            }
+        }
+        Ok(totals)
+    }
+
+    /// The newest report of each limit window, the short window first.
+    pub fn limits(&self) -> Result<Vec<LimitWindow>, StoreError> {
+        let mut st = self.conn.prepare_cached("SELECT kind, utilization, status, resets_at_ms, seen_ms FROM limits ORDER BY kind")?;
+        let rows = st.query_map([], |r| Ok(LimitWindow { kind: r.get(0)?, utilization: r.get(1)?, status: r.get(2)?, resets_at_ms: r.get(3)?, seen_ms: r.get(4)? }))?;
+        let mut windows = rows.collect::<Result<Vec<_>, _>>()?;
+        windows.sort_by_key(|w| match w.kind.as_str() {
+            "five_hour" => 0,
+            "seven_day" => 1,
+            "seven_day_opus" => 2,
+            "seven_day_sonnet" => 3,
+            "seven_day_overage_included" => 4,
+            _ => 5,
+        });
+        Ok(windows)
+    }
+
+    /// Keeps what a limit event said. A window not named is left as it was. Fields the event left out keep their earlier value, unless
+    /// the reset time moved: then it is a new window and the old share no longer says anything. Returns the store's revision when a
+    /// window changed (the screens are told), None when it only said the same again.
+    pub fn record_limits(&mut self, reports: &[LimitReport], now_ms: i64) -> Result<Option<u64>, StoreError> {
+        let before = self.limits()?;
+        let tx = self.conn.transaction()?;
+        let mut changed = false;
+        for rep in reports {
+            let old = before.iter().find(|w| w.kind == rep.kind);
+            // "Allowed", with no share and no reset time, says nothing worth keeping about a window nobody knows yet.
+            if old.is_none() && rep.utilization.is_none() && rep.resets_at.is_none() && rep.status.as_deref().is_none_or(|st| st == "allowed") {
+                continue;
+            }
+            let resets = rep.resets_at.map(|s| s * 1000).or(old.and_then(|o| o.resets_at_ms));
+            let same_window = rep.resets_at.is_none() || old.is_some_and(|o| o.resets_at_ms == resets);
+            let utilization = rep.utilization.or(old.filter(|_| same_window).and_then(|o| o.utilization));
+            let status = rep.status.clone().or(old.map(|o| o.status.clone())).unwrap_or_default();
+            if old.is_some_and(|o| o.utilization == utilization && o.status == status && o.resets_at_ms == resets) {
+                tx.execute("UPDATE limits SET seen_ms = ?2 WHERE kind = ?1", params![rep.kind, now_ms])?;
+                continue;
+            }
+            changed = true;
+            tx.execute(
+                "INSERT INTO limits (kind, utilization, status, resets_at_ms, seen_ms) VALUES (?1, ?2, ?3, ?4, ?5)
+                 ON CONFLICT(kind) DO UPDATE SET utilization = ?2, status = ?3, resets_at_ms = ?4, seen_ms = ?5",
+                params![rep.kind, utilization, status, resets, now_ms],
+            )?;
+        }
+        let seq = if changed { Some(crate::records::log_event(&tx, now_ms, "limits", "limits_changed", serde_json::json!({}))?) } else { None };
+        tx.commit()?;
+        Ok(seq)
+    }
+}

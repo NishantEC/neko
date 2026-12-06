@@ -140,7 +140,7 @@ impl Mapper {
             "rate_limit_event" => {
                 let info = &v["rate_limit_info"];
                 if let Some(status) = s(&info["status"]) {
-                    out.push(Said::Event(AgentEvent::RateLimit { status: status.to_owned(), resets_at: info["resetsAt"].as_i64() }));
+                    out.push(Said::Event(AgentEvent::RateLimit { status: status.to_owned(), resets_at: info["resetsAt"].as_i64(), windows: limit_windows(info) }));
                 }
                 if s(&info["status"]) == Some("rejected") {
                     self.limit = Some(info["resetsAt"].as_i64().map(reset_words));
@@ -381,6 +381,7 @@ impl Mapper {
             model: model.or_else(|| self.model.clone()),
             context_tokens: self.context,
             context_window: window,
+            cache_write_tokens: u["cache_creation_input_tokens"].as_u64().or_else(|| u.is_object().then_some(0)),
         };
         if reported != Reported::default() {
             out.push(Said::Event(AgentEvent::Usage(reported)));
@@ -465,6 +466,27 @@ pub fn classify(words: &str, failed: bool, limit: Option<Option<String>>) -> Opt
         return Some(Failure::NotSignedIn);
     }
     Some(Failure::Reported(if words.trim().is_empty() { "Claude Code said the run failed and gave no reason.".to_owned() } else { shorten(words.trim(), 600) }))
+}
+
+/// The windows a `rate_limit_info` names. Claude Code's SDK types (read from 2.1.333) give: `rateLimitType` and `utilization` for the
+/// window now limiting, and `unifiedWindows.{five_hour, seven_day, seven_day_overage_included}` each with `utilization`, `resetsAt`,
+/// `status` and `surpassedThreshold`, "every window tracked on every observation". A window in `unifiedWindows` wins over the top
+/// level's own account of the same kind. Whatever is absent stays absent.
+pub fn limit_windows(info: &Value) -> Vec<crate::runtime::LimitReport> {
+    use crate::runtime::LimitReport;
+    let mut out: Vec<LimitReport> = Vec::new();
+    if let Some(map) = info["unifiedWindows"].as_object() {
+        for (kind, w) in map {
+            if !w.is_object() {
+                continue;
+            }
+            out.push(LimitReport { kind: kind.clone(), utilization: w["utilization"].as_f64(), status: s(&w["status"]).map(str::to_owned), resets_at: w["resetsAt"].as_i64() });
+        }
+    }
+    if let Some(kind) = s(&info["rateLimitType"]) && !out.iter().any(|w| w.kind == kind) {
+        out.push(LimitReport { kind: kind.to_owned(), utilization: info["utilization"].as_f64(), status: s(&info["status"]).map(str::to_owned), resets_at: info["resetsAt"].as_i64() });
+    }
+    out
 }
 
 /// When a limit resets, from the CLI's Unix time, in the Mac's local time ("at 15:00", or "on 27 Nov at 15:00").
@@ -712,7 +734,7 @@ mod tests {
                 AgentEvent::TextDelta("Hel".into()),
                 AgentEvent::TextDelta("lo".into()),
                 AgentEvent::TextDone,
-                AgentEvent::Usage(Reported { input_tokens: 5, output_tokens: 4, cached_tokens: 7, cost_usd: Some(0.01), model: Some("claude-x".into()), context_tokens: None, context_window: None }),
+                AgentEvent::Usage(Reported { input_tokens: 5, output_tokens: 4, cached_tokens: 7, cost_usd: Some(0.01), model: Some("claude-x".into()), context_tokens: None, context_window: None, cache_write_tokens: Some(2) }),
             ]
         );
         assert_eq!(said.last(), Some(&Said::TurnEnded { ok: true }));
@@ -840,6 +862,24 @@ mod tests {
     }
 
     #[test]
+    fn a_limit_event_names_every_window_it_gives() {
+        let mut m = Mapper::new();
+        let said = feed(&mut m, &[
+            r#"{"type":"rate_limit_event","rate_limit_info":{"status":"allowed_warning","resetsAt":1900000000,"rateLimitType":"five_hour","utilization":0.8,"unifiedWindows":{"five_hour":{"utilization":0.81,"resetsAt":1900000000,"status":"allowed_warning","surpassedThreshold":0.75},"seven_day":{"utilization":0.3,"resetsAt":1900400000,"status":"allowed"}}}}"#,
+            r#"{"type":"rate_limit_event","rate_limit_info":{"status":"allowed","rateLimitType":"seven_day_opus","utilization":0.1,"resetsAt":1900400000}}"#,
+            r#"{"type":"rate_limit_event","rate_limit_info":{"status":"allowed"}}"#,
+        ]);
+        let evs = events(&said);
+        let AgentEvent::RateLimit { windows, .. } = &evs[0] else { panic!("{evs:?}") };
+        let by: Vec<_> = windows.iter().map(|w| (w.kind.as_str(), w.utilization, w.status.as_deref(), w.resets_at)).collect();
+        assert_eq!(by, vec![("five_hour", Some(0.81), Some("allowed_warning"), Some(1_900_000_000)), ("seven_day", Some(0.3), Some("allowed"), Some(1_900_400_000))], "the window's own account wins over the top level's");
+        let AgentEvent::RateLimit { windows, .. } = &evs[1] else { panic!() };
+        assert_eq!((windows[0].kind.as_str(), windows[0].utilization), ("seven_day_opus", Some(0.1)), "the top level alone names one window");
+        let AgentEvent::RateLimit { windows, .. } = &evs[2] else { panic!() };
+        assert!(windows.is_empty(), "a bare status names no window, and none is invented");
+    }
+
+    #[test]
     fn claude_codes_own_news_is_quiet_and_a_hook_with_no_verdict_is_heard() {
         let mut m = Mapper::new();
         let said = feed(&mut m, &[
@@ -854,7 +894,7 @@ mod tests {
         assert!(m.noise.is_empty());
         // The account's limit news is the daemon's (it holds back what it starts by itself); the transcript hears nothing of it.
         let said = feed(&mut m, &[r#"{"type":"rate_limit_event","rate_limit_info":{"status":"allowed"}}"#, r#"{"type":"rate_limit_event","rate_limit_info":{"status":"rejected","resetsAt":1900000000}}"#]);
-        assert_eq!(events(&said), vec![AgentEvent::RateLimit { status: "allowed".into(), resets_at: None }, AgentEvent::RateLimit { status: "rejected".into(), resets_at: Some(1_900_000_000) }]);
+        assert_eq!(events(&said), vec![AgentEvent::RateLimit { status: "allowed".into(), resets_at: None, windows: vec![] }, AgentEvent::RateLimit { status: "rejected".into(), resets_at: Some(1_900_000_000), windows: vec![] }]);
         let said = feed(&mut m, &[
             r#"{"type":"system","subtype":"thinking_tokens","estimated_tokens":120,"estimated_tokens_delta":40}"#,
             r#"{"type":"system","subtype":"informational","level":"warning","tag":"hook_no_verdict","content":"A hook gave no usable answer, so it didn't check this action.","hook_no_verdict":{"hook_event":"PreToolUse","tool_use_id":"toolu_1"}}"#,

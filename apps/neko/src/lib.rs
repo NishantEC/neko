@@ -9,6 +9,8 @@ pub mod account_band;
 pub mod ask_card;
 pub mod briefing;
 pub mod briefing_view;
+pub mod usage;
+pub mod usage_view;
 pub mod busy_card;
 pub mod browser;
 pub mod browser_view;
@@ -286,8 +288,10 @@ pub fn on_key(s: &mut App, ev: &KeyEvent, tx: &mut Tx) -> bool {
         new_thread(s, tx);
         return true;
     }
-    if (ev.is_command('1') || ev.is_command('2') || ev.is_command('3') || ev.is_command('4')) && !(m.shift || m.alt || m.ctrl) {
-        if ev.is_command('1') {
+    if (ev.is_command('1') || ev.is_command('2') || ev.is_command('3') || ev.is_command('4') || ev.is_command('5')) && !(m.shift || m.alt || m.ctrl) {
+        if ev.is_command('5') {
+            s.open_usage();
+        } else if ev.is_command('1') {
             s.go_new_thread();
         } else if ev.is_command('2') {
             s.open_needs();
@@ -429,6 +433,10 @@ pub fn on_key(s: &mut App, ev: &KeyEvent, tx: &mut Tx) -> bool {
         }
         if s.briefing_open {
             s.leave_briefing();
+            return true;
+        }
+        if s.usage_open {
+            s.leave_usage();
             return true;
         }
         // A subagent is read, never stopped by a stray Escape (it has a Stop button): Escape goes back to the thread.

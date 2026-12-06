@@ -50,6 +50,8 @@ ring in a task's composer: rune-ui's popover shows how full the context is (the 
 assumed 200K), the task's tokens in, out and cached, the cost when one was reported, and, for a subscription login only, "API-equivalent,
 as Claude Code reports it. Not charged on a subscription." The run card and the sidebar show no money.
 
+Two places now show money, both only as Claude Code reported it and marked API-equivalent on a subscription: the Usage page and a thread's Overview line (`usage.md`). The run card and the sidebar still show none.
+
 ## The model line
 
 The right pane's Overview, under Usage, starts its one line with the model the CLI **reported** for the last finished run that

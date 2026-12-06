@@ -1126,6 +1126,18 @@ fn answer(text: &str, conn: u64, said_hello: &mut bool, shared: &Arc<Shared>) ->
             Ok(usage) => Reply::DayUsage { usage },
             Err(e) => internal(e),
         },
+        Request::GetUsage { from_ms } => match lock(&shared.core).store.usage_report(from_ms) {
+            Ok(report) => Reply::Usage { report },
+            Err(e) => internal(e),
+        },
+        Request::GetThreadUsage { task } => match lock(&shared.core).store.thread_totals(&task) {
+            Ok(totals) => Reply::ThreadUsage { totals },
+            Err(e) => internal(e),
+        },
+        Request::GetLimits => match lock(&shared.core).store.limits() {
+            Ok(limits) => Reply::Limits { limits },
+            Err(e) => internal(e),
+        },
         Request::Subscribe => {
             // The core stays locked while the connection is marked, so no change falls between the revision and the first event.
             let core = lock(&shared.core);
