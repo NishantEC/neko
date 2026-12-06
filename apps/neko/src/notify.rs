@@ -730,7 +730,7 @@ mod tests {
         let sent = r.take();
         let p = posted(&sent);
         assert_eq!(p.len(), 1);
-        assert_eq!((p[0].id.as_str(), p[0].title.as_str(), p[0].body.as_str()), ("neko.task.task_00000000000000000000000001", "Run the tests", "Needs you: Wants to run cargo test"));
+        assert_eq!((p[0].id.as_str(), p[0].title.as_str(), p[0].body.as_str()), ("neko.task.task_00000000000000000000000001", "Run the tests", "Needs you: Wants to run cargo test \u{b7} Always allow means cargo test"));
         assert_eq!(
             p[0].buttons,
             vec![Button::Action { id: ALLOW_ONCE, label: "Allow once" }, Button::Action { id: ALWAYS_ALLOW, label: "Always allow" }, Button::Action { id: DENY, label: "Deny" }],
@@ -767,14 +767,14 @@ mod tests {
         assert_eq!(n.buttons, vec![Button::Reply { id: REPLY, placeholder: "Your answer", label: "Send" }], "answered from the banner as any question");
         // Its own request is the Cattain asking too; a kitten's request in its thread is the kitten's, under the thread's title.
         let own = note_for(&perm(T1, false), &miso);
-        assert_eq!((own.title.as_str(), own.body.as_str(), own.buttons.len()), ("miso asks", "Wants to run cargo test", 3));
+        assert_eq!((own.title.as_str(), own.body.as_str(), own.buttons.len()), ("miso asks", "Wants to run cargo test \u{b7} Always allow means cargo test", 3));
         let mut kitten = perm(T1, false);
         kitten.subagent = Some("1".into());
         assert_eq!(note_for(&kitten, &miso).title, "Run the tests");
         assert_eq!(note_for(&failure(T1), &miso).body, "Needs you: Claude Code is not signed in");
         let crew = Whose::Crew("miso".into());
         let p = note_for(&perm(T2, false), &crew);
-        assert_eq!((p.title.as_str(), p.body.as_str()), ("Run the tests (miso's clowder)", "Needs you: Wants to run cargo test"));
+        assert_eq!((p.title.as_str(), p.body.as_str()), ("Run the tests (miso's clowder)", "Needs you: Wants to run cargo test \u{b7} Always allow means cargo test"));
         assert_eq!(note_for(&question(T2), &crew).title, "Rename the button (miso's clowder)");
         assert_eq!(titled("Fix login", &Whose::Thread), "Fix login");
         // The list as the app hands it: each item worded by whose it is, once.
