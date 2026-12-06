@@ -219,7 +219,7 @@ mod tests {
 /// What a forked thread carries, under a fold: the source's turns up to the fork point, read only and dimmed ("Carried from Tidy the
 /// project · 3 turns"), or, for a fork from a summary, the summary that was sent as its first message.
 pub fn carried(s: &App, t: &Theme, thread: &neko_protocol::TaskId, title: &str, run: Option<&RunId>, summary: bool, sent: Option<&str>) -> Option<El> {
-    let name = crate::task_view::cut_middle(s.tasks.iter().find(|x| x.id == *thread).map_or(title, |x| x.title.as_str()), 44);
+    let name = s.tasks.iter().find(|x| x.id == *thread).map_or(title, |x| x.title.as_str()).to_owned();
     let key = crate::task_view::kk("carried".to_owned());
     let mut body: Vec<El> = Vec::new();
     let label;

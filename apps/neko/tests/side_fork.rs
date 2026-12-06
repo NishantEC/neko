@@ -142,7 +142,7 @@ fn the_fork_menu_offers_both_forks_and_a_kitten_says_it_cannot() {
 
 #[test]
 fn a_fork_has_a_quiet_line_on_both_threads() {
-    for (name, said) in [("fork-from", "Forked from Draft the release"), ("fork-into", "Forked into Draft the release"), ("fork-from-summary", "from a summary")] {
+    for (name, said) in [("fork-from", "Forked from Rename the Settings"), ("fork-into", "Forked into Fork of Rename"), ("fork-from-summary", "from a summary")] {
         let rt = runtime((1200.0, 800.0), false, scene(name));
         let found = nodes(&rt.accessibility_json()).into_iter().map(|(_, n)| n).find(|n| str_of(n, "key").starts_with("forked-"));
         let n = found.unwrap_or_else(|| panic!("{name}: no forked line"));
