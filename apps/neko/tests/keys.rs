@@ -263,8 +263,6 @@ fn a_request_arriving_while_words_are_typed_leaves_the_keyboard_and_the_draft_an
 
 #[test]
 fn a_request_arriving_with_an_empty_composer_takes_the_keyboard_to_its_card_where_return_presses_nothing() {
-    // The pane shut: with it open beside the thread the card is not drawn yet when the keyboard is first sent to it, and the
-    // keyboard stays in the sidebar (a known gap since the pane opened by itself at 1240, listed in the audit report).
     let mut rt = runtime((1200.0, 800.0), false, |s| { scene("task-needs-you")(s); s.pane.choice = Some(false); });
     let pending = rt.state.pending_request().expect("a request waits");
     let card = format!("perm-{}", pending.0);
@@ -275,6 +273,21 @@ fn a_request_arriving_with_an_empty_composer_takes_the_keyboard_to_its_card_wher
     // Escape on the card itself denies (the one place it does).
     press(&mut rt, Key::Escape, Mods::default());
     assert_eq!(rt.state.answers.last(), Some(&(pending, neko_protocol::Decision::Deny)));
+}
+
+#[test]
+fn a_request_arriving_with_the_pane_open_takes_the_keyboard_to_its_card_too() {
+    // The window's width arrives after the first build and the pane opens with it, rebuilding the thread around the card: the
+    // keyboard the card held used to fall to the sidebar. The pane stays open here, and the card keeps the keyboard.
+    let mut rt = neko_app::test_app().headless_runtime((1200.0, 800.0), rune::Env::new(false, 2.0));
+    rt.update(move |s, _| scene("task-needs-you")(s));
+    for _ in 0..6 {
+        rt.frame(0.0);
+    }
+    assert!(rt.state.pane_visible(), "the pane is open");
+    let pending = rt.state.pending_request().expect("a request waits");
+    let card = format!("perm-{}", pending.0);
+    assert_eq!(focus(&rt).as_deref(), Some(card.as_str()), "the card has the keyboard with the pane open");
 }
 
 #[test]

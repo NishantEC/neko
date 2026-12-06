@@ -385,7 +385,8 @@ pub fn poll(s: &mut App, t: f64, tx: &mut Tx) -> bool {
                 if s.open.is_some() {
                     s.reply_mut().focused = false;
                 }
-                tx.focus(key.clone(), false);
+                // Waits for the card to show: with the Overview pane open it is drawn a build later than this poll.
+                tx.focus_when_shown(key.clone(), false);
             }
         }
         if asking.is_some()
@@ -418,8 +419,15 @@ pub fn poll(s: &mut App, t: f64, tx: &mut Tx) -> bool {
         && s.width != Some(w)
     {
         let before = (s.sidebar_shown(), s.pane_visible());
+        let on_card = s.request_seen.as_ref().filter(|k| tx.focused() == Some(k.as_str())).cloned();
         s.set_width(w);
-        changed |= before != (s.sidebar_shown(), s.pane_visible());
+        let moved = before != (s.sidebar_shown(), s.pane_visible());
+        changed |= moved;
+        // The window's width arrives after the first build; a pane or sidebar that opens with it rebuilds the thread around the
+        // card, and the keyboard it held would fall to the sidebar. It goes back to the card, quietly.
+        if moved && let Some(key) = on_card {
+            tx.focus_when_shown(key, false);
+        }
     }
     s.full_screen = FULL_SCREEN.with(Cell::get);
     let title = s.window_title();
