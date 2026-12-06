@@ -6,10 +6,9 @@
 //! run (undo.md), the run counts as one running thread, Stop reaches them, and the report of a kitten goes up after them. They run as
 //! Neko's own processes under the run guard, never through the agent, so they never ask for permission (permissions.md).
 
-use std::collections::HashMap;
 use std::path::Path;
 use std::sync::atomic::Ordering;
-use std::sync::{Arc, Mutex};
+use std::sync::Arc;
 use std::time::Duration;
 
 use neko_core::Place;
@@ -19,19 +18,14 @@ use neko_protocol::{Change, ErrorCode, FailureKind, Part, PartBody, PartId, Repl
 
 use crate::server::{Shared, lock};
 
-/// What the daemon remembers about checks between runs. Nothing here is stored: a restart forgets the tries of a chain, which then
-/// begins again at the person's next message.
-#[derive(Default)]
-pub struct Hub {
-    /// Tries a chain of check follow-ups has used so far, set just before the follow-up starts and taken by the run it starts.
-    followup: Mutex<HashMap<TaskId, u32>>,
-    /// The follow-up a thread owes its agent after its run's checks failed: sent when the run is released.
-    pending: Mutex<HashMap<TaskId, Pending>>,
+/// A thread's place in a chain of follow-ups is a settings row (`neko_core::checks::Chain`), so a restart does not begin the count
+/// of three again.
+fn chain(shared: &Shared, task: &TaskId) -> Option<core_checks::Chain> {
+    lock(&shared.core).store.checks_chain(&task.0).ok().flatten()
 }
 
-struct Pending {
-    words: String,
-    round: u32,
+fn set_chain(shared: &Shared, task: &TaskId, c: Option<&core_checks::Chain>) {
+    let _ = lock(&shared.core).store.set_checks_chain(&task.0, c);
 }
 
 /// What the checks of one run came to.
@@ -46,13 +40,16 @@ pub struct Checked {
     pub gave_up: bool,
 }
 
-/// The tries a run's chain used before it: 0 for a run the person (or a round) started. Called when a run begins, so a follow-up the
-/// person sent, or a queued message, ends a chain.
-/// `chained` says the run is a follow-up of a failed check (it is checked whatever it changed).
+/// The tries a run's chain used before it: 0 for a run the person (or a round) started. Called when a run begins, so a message the
+/// person sent ends a chain that was only owed its follow-up. A chain whose follow-up was sent stays (a run cut off by a restart is
+/// still in it), and `chained` says the run is checked whatever it changed.
 pub fn begin(shared: &Shared, task: &TaskId) -> (u32, bool) {
-    lock(&shared.runs.checks.pending).remove(task);
-    match lock(&shared.runs.checks.followup).remove(task) {
-        Some(n) => (n, true),
+    match chain(shared, task) {
+        Some(c) if c.sent => (c.round, true),
+        Some(_) => {
+            set_chain(shared, task, None);
+            (0, false)
+        }
         None => (0, false),
     }
 }
@@ -102,13 +99,22 @@ fn tree_now(shared: &Shared, f: &neko_core::checkpoint::Folder) -> Option<String
 /// decides what comes next. `owner` is the task whose folder `place` is. Returns None when no check ran (no card, nothing said). When
 /// the checks failed and the agent may try again, the follow-up waits in the hub (`take_followup`); `Some(.., rests: true)` says so.
 #[allow(clippy::too_many_arguments)]
-pub fn after_agent(shared: &Arc<Shared>, task: &Task, owner: &TaskId, place: &Place, run: &RunId, (used, chained): (u32, bool), cancelled: &std::sync::atomic::AtomicBool) -> Option<Checked> {
+pub fn after_agent(shared: &Arc<Shared>, task: &Task, owner: &TaskId, place: &Place, run: &RunId, used: (u32, bool), cancelled: &std::sync::atomic::AtomicBool) -> Option<Checked> {
+    let c = checked(shared, task, owner, place, run, used, cancelled);
+    // The chain goes on only while a follow-up is owed: a pass, a give-up, a Stop or no check at all ends it.
+    if !c.as_ref().is_some_and(|c| c.rests) {
+        set_chain(shared, &task.id, None);
+    }
+    c
+}
+
+#[allow(clippy::too_many_arguments)]
+fn checked(shared: &Arc<Shared>, task: &Task, owner: &TaskId, place: &Place, run: &RunId, (used, chained): (u32, bool), cancelled: &std::sync::atomic::AtomicBool) -> Option<Checked> {
     // A kitten that shares its thread's folder changes nothing there (it is read-only); a kitten with a copy of its own is checked
     // before its report goes up.
     if task.subagent.as_ref().is_some_and(|s| s.placement == neko_protocol::SubPlace::Shared) {
         return None;
     }
-    lock(&shared.runs.checks.pending).remove(&task.id);
     let dir = Path::new(&place.workdir);
     if !dir.is_dir() {
         return None;
@@ -215,7 +221,7 @@ pub fn after_agent(shared: &Arc<Shared>, task: &Task, owner: &TaskId, place: &Pl
     let (mut rests, mut gave_up) = (false, false);
     if failed && !stopped {
         if round < checks::MAX_ROUNDS {
-            lock(&shared.runs.checks.pending).insert(task.id.clone(), Pending { words: checks::failure_message(&proof), round });
+            set_chain(shared, &task.id, Some(&core_checks::Chain { round, words: checks::failure_message(&proof), sent: false }));
             rests = true;
         } else {
             give_up(shared, task, &proof);
@@ -242,15 +248,15 @@ pub fn followup(shared: &Arc<Shared>, task: &TaskId) -> bool {
     if shared.stopping.load(Ordering::SeqCst) {
         return false;
     }
-    let Some(p) = lock(&shared.runs.checks.pending).remove(task) else { return false };
+    let Some(p) = chain(shared, task).filter(|c| !c.sent) else { return false };
     let Some(t) = lock(&shared.core).store.get_task(task).ok().flatten() else { return false };
     notice(shared, &t, Tone::Info, format!("Checks failed. Sending what they said back to Claude (round {} of {}).", p.round + 1, checks::MAX_ROUNDS), None, None);
-    lock(&shared.runs.checks.followup).insert(task.clone(), p.round);
+    set_chain(shared, task, Some(&core_checks::Chain { round: p.round, words: String::new(), sent: true }));
     match crate::runs::start_shown(shared, t.clone(), p.words) {
         Ok(_) => true,
         Err(_) => {
             // Nothing started (a run began meanwhile, or it could not): the thread does not wait for a follow-up that is not coming.
-            lock(&shared.runs.checks.followup).remove(task);
+            set_chain(shared, task, None);
             let mut core = lock(&shared.core);
             let now = core.now();
             if lock(&shared.runs.active).contains_key(task) {
@@ -273,6 +279,20 @@ fn newest_proof(shared: &Shared, task: &TaskId) -> Option<Proof> {
     })
 }
 
+/// At the daemon's start: a thread that was owed its follow-up when the last daemon stopped gets it now.
+pub fn resume(shared: &Arc<Shared>) {
+    let owed = lock(&shared.core).store.checks_chains_owed().unwrap_or_default();
+    for (task, _) in owed {
+        let task = TaskId(task);
+        // A thread that is not resting (Waiting) is not owed anything any more.
+        if lock(&shared.core).store.get_task(&task).ok().flatten().is_some_and(|t| t.status == TaskStatus::Waiting) {
+            followup(shared, &task);
+        } else {
+            set_chain(shared, &task, None);
+        }
+    }
+}
+
 /// A press in Needs you on a thread whose checks gave up.
 pub fn answer(shared: &Arc<Shared>, task: &TaskId, answer: ChecksAnswer) -> Reply {
     let Some(t) = lock(&shared.core).store.get_task(task).ok().flatten() else { return Reply::error(ErrorCode::NotFound, "There is no such thread.") };
@@ -284,14 +304,14 @@ pub fn answer(shared: &Arc<Shared>, task: &TaskId, answer: ChecksAnswer) -> Repl
             let Some(proof) = newest_proof(shared, task) else { return Reply::error(ErrorCode::Refused, "There is no failed check to send back.") };
             // A fresh chain: the agent gets three more tries.
             let words = checks::failure_message(&Proof { round: 0, ..proof });
-            lock(&shared.runs.checks.followup).insert(task.clone(), 0);
+            set_chain(shared, task, Some(&core_checks::Chain { round: 0, words: String::new(), sent: true }));
             match crate::runs::start_shown(shared, t, words) {
                 Ok(run) => {
                     shared.needs_changed();
                     Reply::Sent { fate: neko_protocol::SendFate::Started { run } }
                 }
                 Err(r) => {
-                    lock(&shared.runs.checks.followup).remove(task);
+                    set_chain(shared, task, None);
                     r
                 }
             }

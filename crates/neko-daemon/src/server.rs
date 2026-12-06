@@ -383,6 +383,8 @@ pub fn run(dir: &Path, port: u16) -> Result<(), StartError> {
     let for_needs = shared.clone();
     std::thread::Builder::new().name("neko-needs".into()).spawn(move || watch_needs(for_needs))?;
     crate::folders::spawn(shared.clone())?;
+    // A thread whose checks failed and whose follow-up was not sent before the last stop gets it now (docs/knowledge/checks.md).
+    crate::checks::resume(&shared);
     crate::rounds::spawn(shared.clone())?;
     crate::plugins::spawn(shared.clone())?;
     crate::subagents::spawn(shared.clone())?;

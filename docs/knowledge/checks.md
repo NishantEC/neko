@@ -1,4 +1,4 @@
-# Checks: the project's own commands, run after a run (2026-12-06, protocol 46)
+# Checks: the project's own commands, run after a run (2026-12-06, protocol 45)
 
 After a run that changed files ends well, Neko can run the project's own checks (typecheck, lint, test), send what failed back to the
 agent, and end the run with a **Proof** card that says honestly which checks ran and how each ended. Behaviour from Pogon's "Fix failing
@@ -59,7 +59,7 @@ thread: its words (`neko_protocol::checks::failure_message`) say Neko ran the ch
 person had queued (those end the chain). A quiet note says "Checks failed. Sending what they said back to Claude (round 2 of 3)."
 
 **At most 3 rounds in a row**: round 1 is the checks after the person's run, round 2 after the agent's first fix, round 3 after its
-second. A person's own message, a queued one or a Stop ends the chain; the count lives in memory, so a restart begins again. While the
+second. A queued message that starts a run, a Stop, a pass or the third failure ends the chain. The count is kept in the store (a settings row `checks_chain:<thread>`), so a restart does not begin it again: a thread owed its follow-up when the daemon stopped gets it at the next start, and a run cut off by a restart stays in its chain, so the next message counts toward the same three. While the
 follow-up is owed the thread rests as Waiting (so it never says Done, no "done" notification, and a round is not settled).
 
 After the **third failure** the thread ends **Failed** and Needs you shows "Checks still failing after 3 tries" with the failing names and
@@ -93,7 +93,7 @@ changes are counted), whatever a check wrote is part of the run: Review shows it
 away with the agent's edits (`undo.md`). The card says "lint changed 3 files" (`CheckResult.changed`: files that differ between the
 folder's tree before the check and after it). Commit (`commit.md`) lists the files as it always does, so they are offered with the rest.
 
-## Protocol 46, no store change
+## Protocol 45, no store change
 
 `get_checks`, `set_checks_on`, `set_check_enabled`, `save_check`, `remove_check`, `reset_checks`, `set_checks_timeout` (reply `checks`),
 `answer_checks`; the part `checks`; `FailureKind::checks_failing`. A request's field is `check`, never `id`: the message's own `id`

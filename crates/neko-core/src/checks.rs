@@ -126,6 +126,15 @@ fn python(dir: &Path, out: &mut Vec<ProjectCheck>) {
 
 // ---- A project's settings -------------------------------------------------------------------------------------------------------
 
+/// A thread's place in a chain of check follow-ups: `round` tries used, the words still owed to the agent, and whether they were sent.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Chain {
+    pub round: u32,
+    #[serde(default)]
+    pub words: String,
+    pub sent: bool,
+}
+
 /// What is kept for a project.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Config {
@@ -248,6 +257,41 @@ impl Store {
         tx.execute("INSERT INTO settings (key, value) VALUES (?1, ?2) ON CONFLICT(key) DO UPDATE SET value = ?2", rusqlite::params![Self::checks_key(workspace), serde_json::to_string(c).unwrap_or_default()])?;
         tx.commit()?;
         Ok(())
+    }
+
+    /// Where a thread stands in a chain of check follow-ups, if it is in one (kept, so a restart does not begin the count again).
+    pub fn checks_chain(&self, task: &str) -> Result<Option<Chain>, StoreError> {
+        let v: Option<String> = self.conn.query_row("SELECT value FROM settings WHERE key = ?1", [format!("checks_chain:{task}")], |r| r.get(0)).optional()?;
+        Ok(v.and_then(|v| serde_json::from_str(&v).ok()))
+    }
+
+    pub fn set_checks_chain(&mut self, task: &str, c: Option<&Chain>) -> Result<(), StoreError> {
+        let key = format!("checks_chain:{task}");
+        match c {
+            Some(c) => {
+                self.conn.execute("INSERT INTO settings (key, value) VALUES (?1, ?2) ON CONFLICT(key) DO UPDATE SET value = ?2", rusqlite::params![key, serde_json::to_string(c).unwrap_or_default()])?;
+            }
+            None => {
+                self.conn.execute("DELETE FROM settings WHERE key = ?1", [key])?;
+            }
+        }
+        Ok(())
+    }
+
+    /// Every thread owed a follow-up that was not sent yet.
+    pub fn checks_chains_owed(&self) -> Result<Vec<(String, Chain)>, StoreError> {
+        let mut st = self.conn.prepare("SELECT key, value FROM settings WHERE key LIKE 'checks_chain:%'")?;
+        let rows = st.query_map([], |r| Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?)))?;
+        let mut out = Vec::new();
+        for r in rows {
+            let (k, v) = r?;
+            if let (Some(t), Ok(c)) = (k.strip_prefix("checks_chain:"), serde_json::from_str::<Chain>(&v))
+                && !c.sent
+            {
+                out.push((t.to_owned(), c));
+            }
+        }
+        Ok(out)
     }
 
     /// Forgets a project's checks settings (the project was removed for good).

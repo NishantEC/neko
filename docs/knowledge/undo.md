@@ -84,7 +84,7 @@ shadow repository only, `git gc --quiet --prune=now`.
 
 A kitten's run has checkpoints like any run, kept under its own task id. A kitten in a copy of its own (`subagents.md`) is checkpointed in its own worktree. A kitten in the shared folder is checkpointed in the folder it shares, the nearest task above it that has a folder of its own (`subagents::folder_task`), and its refs are kept in the same repository or the same shadow repository. A copy's first snapshot (`workplace::copy_base`) is the same `git add -A` into a temporary index and `write-tree` as a checkpoint, and keeps no ref of its own: the new branch holds it. A merge the thread makes belongs to the thread's run: its start and end checkpoints see the merged files, and Undo of that run writes the thread's working files only (the kittens' branches and copies stay).
 
-## Checks inside a run (protocol 46)
+## Checks inside a run (protocol 45)
 
 A project's checks (`checks.md`) run after the agent has ended and **before the end checkpoint is taken and the run's changes are
 counted**. A formatter that writes files therefore changes the run, not the person's repository behind its back: the end checkpoint

@@ -321,7 +321,7 @@ pub struct App {
     pub project_open: Option<String>,
     /// What each project brings, as the daemon last said.
     pub project_brings: std::collections::HashMap<String, neko_protocol::ProjectBrings>,
-    /// What each project's checks are, as the daemon says (protocol 46).
+    /// What each project's checks are, as the daemon says (protocol 45).
     pub project_checks: std::collections::HashMap<String, neko_protocol::checks::ProjectChecks>,
     /// The add or edit form on the Project page's Checks.
     pub checks_form: Option<crate::checks::CheckForm>,
@@ -445,7 +445,7 @@ pub enum Asked {
     ProjectPlugins { item: Option<String>, did: crate::plugins::Did },
     /// What a project brings, for its page.
     ProjectBrings,
-    /// A project's checks: the list, a switch, the form (protocol 46).
+    /// A project's checks: the list, a switch, the form (protocol 45).
     Checks,
     /// "Mark as read" in the Briefing.
     BriefingRead,

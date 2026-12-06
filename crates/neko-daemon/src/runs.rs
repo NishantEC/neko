@@ -143,8 +143,6 @@ pub struct Runs {
     pub undoing: Mutex<std::collections::HashSet<TaskId>>,
     /// What one checkpoint may take (docs/knowledge/undo.md).
     pub undo_limits: neko_core::checkpoint::Limits,
-    /// What checks owe a thread between runs (docs/knowledge/checks.md).
-    pub checks: crate::checks::Hub,
 }
 
 impl Runs {
@@ -159,7 +157,6 @@ impl Runs {
             threads: Arc::new(AtomicU64::new(0)),
             undoing: Mutex::new(Default::default()),
             undo_limits: neko_core::checkpoint::Limits::from_env(),
-            checks: Default::default(),
         }
     }
 

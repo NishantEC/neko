@@ -1,4 +1,4 @@
-# The Project page (2026-12-03, protocol 40, store 31; Checks 2026-12-06, protocol 46)
+# The Project page (2026-12-03, protocol 40, store 31; Checks 2026-12-06, protocol 45)
 
 A project is a folder the person added (`workspaces.md`). Its page answers three questions at a glance: what is running in it now, which
 cats work here, and what the folder brings to a run.
@@ -29,7 +29,7 @@ cats work here, and what the folder brings to a run.
    CLAUDE.md and settings need no approval, Claude Code loads them itself from the folder; MCP servers run only after approval
    (`plugins.md`, "From your projects").
 
-6. **Checks** (protocol 46, `checks.md`). Off until the person turns it on, with why in one line (they run commands from the project that
+6. **Checks** (protocol 45, `checks.md`). Off until the person turns it on, with why in one line (they run commands from the project that
    were not written this minute). The master switch "Run checks after a run"; then each command Neko reads or the person wrote: its name,
    the command in mono, where it came from and a switch; **Add command…**, **Edit**, **Remove**, **Use what Neko reads** once the list is
    the person's own, and "Each check may run 10 min". Nothing found: "No checks found. Add a command to use as one." Reading never runs

@@ -1,4 +1,4 @@
-//! Checks after a run (docs/knowledge/checks.md; protocol 46), through the real daemon with the fake CLI as `claude` and real shell
+//! Checks after a run (docs/knowledge/checks.md; protocol 45), through the real daemon with the fake CLI as `claude` and real shell
 //! commands as the project's checks: off by default with one quiet offer; a check that fails, goes back to the agent and passes; the
 //! third failure waiting in Needs you (Try again, Leave it); the time limit; Stop killing the check; no card when nothing ran; what a
 //! formatter wrote belonging to the run's end checkpoint.
@@ -312,6 +312,35 @@ fn what_a_formatter_writes_belongs_to_the_runs_end_checkpoint() {
     let reply = c.request(Request::UndoRun { task: t.id.clone(), run: run.id.clone(), anyway: false, confirmed: false }).unwrap();
     assert!(!matches!(reply, Reply::Error { .. }), "{reply:?}");
     assert!(!Path::new(&place).join("fmt-a.txt").exists() && !Path::new(&place).join("fmt-b.txt").exists());
+}
+
+#[test]
+fn the_count_of_three_survives_a_restart() {
+    let r = repo("checks-restart");
+    let data = data_of(&r);
+    let mut d = Daemon::start_with(data.clone(), &[("NEKO_FAKE_CHECKS_NEVER", "1")]);
+    let mut c = d.client();
+    let ws = add(&mut c, &r);
+    // Round 1 fails at once; later rounds hang (the marker file is written by the first).
+    own_check(&mut c, &ws, "if [ -f seen ]; then sleep 60; else touch seen; exit 1; fi");
+    let t = create(&mut c, "Change it [fake:checks-break]", &ws);
+    until("round 2's checks to be running", || proofs(&transcript(&mut c, &t.id)).iter().any(|p| p.round == 2 && p.state == ProofState::Running));
+    assert_eq!(proofs(&transcript(&mut c, &t.id))[0].round, 1);
+    // The daemon dies in the middle of round 2.
+    d.keep_dir = true;
+    d.signal(libc::SIGKILL);
+    let _ = d.child.wait();
+    drop(c);
+    drop(d);
+    let d = Daemon::start_with(data, &[("NEKO_FAKE_CHECKS_NEVER", "1"), ("NEKO_CHECK_TIMEOUT_MS", "700")]);
+    let mut c = d.client();
+    until("the cut-off thread to be at rest", || task(&mut c, &t.id).status == TaskStatus::Interrupted);
+    // The person writes again: this is rounds 2 and 3 of the same chain, not rounds 1 to 3 of a new one.
+    assert!(matches!(c.request(Request::FollowUp { task: t.id.clone(), words: "Carry on [fake:checks-break]".into(), answering: None, mode: None }).unwrap(), Reply::Sent { .. }));
+    rests(&mut c, &t.id, &[TaskStatus::Failed]);
+    let done: Vec<u32> = proofs(&transcript(&mut c, &t.id)).iter().filter(|p| p.state == ProofState::Done).map(|p| p.round).collect();
+    assert_eq!(done, [1, 2, 3], "the count went on: {done:?}");
+    assert!(matches!(until_need(&mut c)[0].need, Need::Failure { failure: FailureKind::ChecksFailing, .. }));
 }
 
 #[test]
