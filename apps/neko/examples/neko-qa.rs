@@ -424,6 +424,8 @@ struct Headless<'a> {
     rec: Recorder,
     last: Instant,
     marks: BTreeMap<String, String>,
+    /// What was still moving when the last settle gave up.
+    still: String,
 }
 
 impl Headless<'_> {
@@ -451,23 +453,49 @@ impl Headless<'_> {
     }
 
     /// Pumps frames until nothing is animating: no element moving, revealing, scrolling or growing, and the picture the same for
-    /// two frames in a row. Gives up after `SETTLE_CAP` seconds; returns whether it settled. No fixed sleep stands in for this.
+    /// two frames in a row. A looping animation on purpose (a spinner, the working pulse: Rune's `loop_phase`) never ends, so it
+    /// is not waited for: its own area is left out of the comparison. Gives up after `SETTLE_CAP` seconds; returns whether it
+    /// settled (when it did not, the report names what was still moving). No fixed sleep stands in for this.
     fn settle(&mut self) -> bool {
         use std::hash::{Hash, Hasher};
         let end = Instant::now() + Duration::from_secs_f64(SETTLE_CAP);
         let mut last: Option<u64> = None;
         let mut same = 0;
+        self.still = String::new();
         loop {
             self.pump();
             let Some(rt) = self.rt.as_mut() else { return true };
-            let busy = rt.elements().iter().any(|e| e.moving || e.revealing || e.scrolling || e.in_growing_row);
-            let px = self.rec.pixels(rt);
+            let all = rt.elements();
+            let busy = all.iter().find(|e| e.loop_phase.is_none() && (e.moving || e.revealing || e.scrolling || e.in_growing_row));
+            self.still = busy.map(describe).unwrap_or_default();
+            let busy = busy.is_some();
+            // The looping areas, in pixels, with a margin.
+            let scale = self.rec.width as f32 / self.r.s.size.0.max(1.0);
+            let holes: Vec<[usize; 4]> = all
+                .iter()
+                .filter(|e| e.loop_phase.is_some())
+                .map(|e| {
+                    let (x0, y0) = (((e.rect[0] - 2.0) * scale).max(0.0) as usize, ((e.rect[1] - 2.0) * scale).max(0.0) as usize);
+                    [x0, y0, ((e.rect[0] + e.rect[2] + 2.0) * scale).max(0.0) as usize, ((e.rect[1] + e.rect[3] + 2.0) * scale).max(0.0) as usize]
+                })
+                .collect();
+            let mut px = self.rec.pixels(rt);
+            let w = self.rec.width as usize;
+            for [x0, y0, x1, y1] in holes {
+                for y in y0..y1.min(self.rec.height as usize) {
+                    let (a, b) = ((y * w + x0.min(w)) * 4, (y * w + x1.min(w)) * 4);
+                    if a < b && b <= px.len() {
+                        px[a..b].fill(0);
+                    }
+                }
+            }
             let mut h = std::collections::hash_map::DefaultHasher::new();
             px.hash(&mut h);
             let h = h.finish();
             same = if !busy && last == Some(h) { same + 1 } else { 0 };
             last = Some(h);
             if same >= 2 {
+                self.still = String::new();
                 return true;
             }
             if Instant::now() > end {
@@ -480,7 +508,8 @@ impl Headless<'_> {
     fn snap(&mut self, stem: &str) -> Result<String, String> {
         if !self.settle() {
             // Never hidden: the picture is taken anyway and the report says it.
-            let line = format!("Picture {stem} was taken while still moving (nothing settled within {SETTLE_CAP} s).");
+            let what = if self.still.is_empty() { "the picture kept changing".to_owned() } else { format!("still moving: {}", self.still) };
+            let line = format!("Picture {stem} was taken while still moving (nothing settled within {SETTLE_CAP} s; {what}).");
             self.r.say(&line);
             self.r.notes_info.push(line);
         }
@@ -1092,7 +1121,7 @@ fn headless(r: &mut Run) -> Result<(), String> {
     }
     let rt = new_app(r);
     let steps: Vec<Step> = std::mem::take(&mut r.s.steps);
-    let mut h = Headless { r, rt: Some(rt), rec, last: Instant::now(), marks: BTreeMap::new() };
+    let mut h = Headless { r, rt: Some(rt), rec, last: Instant::now(), marks: BTreeMap::new(), still: String::new() };
     // The app connects to the daemon before the first step, as a person would see it after launch.
     let _ = h.wait(&json!({"daemon": "connected"}), 15.0);
     let mut failed = false;
