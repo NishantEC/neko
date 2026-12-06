@@ -801,8 +801,9 @@ fn group(s: &App, t: &Theme, g: &threads::Group<'_>, layer: &mut Vec<El>) -> El 
         if waiting || s.tasks.is_empty() {
             return sec;
         }
-        let none = text("No threads yet. Press \u{2318}N to start one.").key(format!("{key}-none")).font(t.ty.sm).color(t.ink_faint());
-        return sec.child(row().h(row_1(t)).pl(indent).center_y().child(none));
+        let none = text("No threads yet. Press \u{2318}N to start one.").key(format!("{key}-none")).font(t.ty.sm).color(t.ink_faint()).wrap().min_w(0.0);
+        // It wraps inside the sidebar's width: the row is at least one row high and grows with the lines.
+        return sec.child(col().w_full().min_h(row_1(t)).pl(indent).pr(t.space.at(2.0)).py(t.space.at(1.0)).justify_center().child(none));
     }
     if !g.threads.is_empty() {
         let (list, more) = rows(s, t, g, &key, &format!("Threads in {}", g.name), true, layer);
