@@ -252,6 +252,7 @@ pub const SCENES: &[Scene] = &[
     ("sparse-task", |s| { sparse_task(s); finish(s) }),
     ("usage", |s| { usage::page(s); finish(s) }),
     ("usage-limited", |s| { usage::limited(s); finish(s) }),
+    ("model-menu", |s| { new_thread_chips(s); usage::model_menu(s); finish(s) }),
     ("usage-empty", |s| { usage::empty(s); finish(s) }),
     ("usage-today", |s| { usage::today(s); finish(s) }),
     ("usage-meter", |s| { usage::meter(s); finish(s) }),

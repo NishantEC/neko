@@ -165,6 +165,9 @@ fn totals(s: &App, t: &Theme, r: &UsageReport) -> El {
         }
         body = body.child(line.border_sides([0.5, 0.0, 0.0, 0.0], t.c.line).pt(t.space.at(2.5)));
     }
+    if let Some(m) = by_model(t, r) {
+        body = body.child(m);
+    }
     if r.kittens.runs > 0 {
         let k = &r.kittens;
         let mut parts = vec![tokens_words(k)];
@@ -178,6 +181,39 @@ fn totals(s: &App, t: &Theme, r: &UsageReport) -> El {
         body = body.child(text(format!("Of which side questions: {}", parts.join(" \u{b7} "))).key("usage-side").font(t.ty.sm).color(t.ink_muted()).wrap().min_w(0.0));
     }
     sec.child(body)
+}
+
+/// The split by model inside the Tokens card: each model's tokens, runs and reported cost, biggest first. Nothing when no run named a
+/// model. The rows add up to the card's total.
+fn by_model(t: &Theme, r: &UsageReport) -> Option<El> {
+    if r.by_model.is_empty() {
+        return None;
+    }
+    let mut list = col().key("usage-by-model").role("list").label("Tokens by model").w_full().gap(t.space.at(1.0));
+    for m in &r.by_model {
+        let name = crate::usage::model_name(&m.model);
+        let runs = neko_protocol::words::plural(m.sum.runs as usize, "run", "runs");
+        let mut said = format!("{name}: {}, {runs}", tokens_words(&m.sum));
+        let cost = cost_words(&m.sum);
+        if let Some(c) = &cost {
+            said = format!("{said}, {c}");
+        }
+        list = list.child(
+            row()
+                .key(format!("usage-model-{}", if m.model.is_empty() { "none" } else { &m.model }))
+                .role("listitem")
+                .label(said)
+                .w_full()
+                .h(t.space.at(6.0))
+                .gap(t.space.at(2.0))
+                .center_y()
+                .child(text(name).font(t.ty.sm).color(t.ink_muted()).grow(1.0).truncate().min_w(0.0).a11y_hidden())
+                .child(text(tokens(m.sum.total_tokens())).font(tabular(t.ty.sm)).color(t.ink()).a11y_hidden())
+                .child(text(runs).font(tabular(t.ty.sm)).color(t.ink_faint()).w(64.0).a11y_hidden().align(rune::Align::End))
+                .child(text(cost.unwrap_or_default()).font(tabular(t.ty.sm)).color(t.ink()).w(72.0).a11y_hidden().align(rune::Align::End)),
+        );
+    }
+    Some(col().key("usage-model-split").w_full().gap(t.space.at(1.5)).child(text("By model").font(t.ty.sm).color(t.ink_muted()).key("usage-by-model-head")).child(list).border_sides([0.5, 0.0, 0.0, 0.0], t.c.line).pt(t.space.at(2.5)))
 }
 
 /// A row's numbers at its right: tokens, cache hit, cost.

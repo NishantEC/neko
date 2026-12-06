@@ -49,10 +49,36 @@ fn a_report_and_a_threads_totals() {
             threads: vec![ThreadUsage { task: TaskId("task_a".into()), title: "T".into(), own: sum.clone(), kittens: vec![KittenUsage { task: TaskId("task_b".into()), title: "K".into(), number: Some("1".into()), sum: UsageSum::default() }], side: UsageSum::default() }],
         }],
         limits: vec![],
+        by_model: vec![],
     };
     let json = serde_json::to_string(&Reply::Usage { report: report.clone() }).unwrap();
     assert!(json.starts_with(r#"{"type":"usage","report":{"from_ms":7,"total":{"runs":2,"input_tokens":100,"output_tokens":50,"cache_read_tokens":900,"cache_write_tokens":10,"cost_usd":0.5,"api_equivalent":true}"#), "{json}");
     assert_eq!(serde_json::from_str::<Reply>(&json).unwrap(), Reply::Usage { report });
     let totals = ThreadTotals { task: TaskId("task_a".into()), sum, kittens: UsageSum::default(), side: UsageSum::default() };
     assert_eq!(serde_json::from_str::<Reply>(&serde_json::to_string(&Reply::ThreadUsage { totals: totals.clone() }).unwrap()).unwrap(), Reply::ThreadUsage { totals });
+}
+
+#[test]
+fn the_model_costs_have_these_shapes() {
+    pinned(ClientMessage { id: 1, request: Request::GetModelCosts { from_ms: 7 } }, r#"{"id":1,"type":"get_model_costs","from_ms":7}"#);
+    let sum = UsageSum { runs: 3, input_tokens: 1, output_tokens: 2, cache_read_tokens: 0, cache_write_tokens: 0, cost_usd: Some(0.12), api_equivalent: true };
+    let m = ModelUsage { model: "sonnet".into(), sum, costed_runs: 3 };
+    pinned(
+        Reply::ModelCosts { from_ms: 7, models: vec![m] },
+        r#"{"type":"model_costs","from_ms":7,"models":[{"model":"sonnet","sum":{"runs":3,"input_tokens":1,"output_tokens":2,"cache_read_tokens":0,"cache_write_tokens":0,"cost_usd":0.12,"api_equivalent":true},"costed_runs":3}]}"#,
+    );
+}
+
+#[test]
+fn a_models_family_is_its_key_and_the_average_needs_three_costed_runs() {
+    assert_eq!(usage::model_key("claude-sonnet-4-5-20250929"), "sonnet");
+    assert_eq!(usage::model_key("Opus"), "opus");
+    assert_eq!(usage::model_key("claude-haiku-4"), "haiku");
+    assert_eq!(usage::model_key(" something-else "), "something-else");
+    let mut m = ModelUsage { model: "haiku".into(), sum: UsageSum { runs: 4, cost_usd: Some(0.2), ..Default::default() }, costed_runs: 2 };
+    assert_eq!(m.average_cost(), None, "four runs but only two said what they cost");
+    m.costed_runs = 4;
+    assert_eq!(m.average_cost(), Some(0.05));
+    m.sum.cost_usd = None;
+    assert_eq!(m.average_cost(), None, "no reported cost, no average");
 }

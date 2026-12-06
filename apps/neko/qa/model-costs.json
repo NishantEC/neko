@@ -1,0 +1,366 @@
+{
+  "name": "model-costs",
+  "title": "The Model chip's menu says what each model has cost you: your own average per run, never a list price; Compare opens Usage's split by model",
+  "about": "One thread runs seven times with the fake CLI: once on the default, three times on Sonnet and three times on Opus (the fake reports a cost of its own for each). The Model chip's menu then shows each model's sentence and, under it, the average of what Claude Code reported over the last 30 days with the run count; Haiku has no runs and says so. The footnote says the costs are API-equivalent. Compare in Usage opens the page on 30 days, whose Tokens card has a By model split.",
+  "cli": [
+    "fake"
+  ],
+  "window": false,
+  "size": [
+    1280,
+    800
+  ],
+  "setup": {},
+  "steps": [
+    {
+      "do": "click",
+      "on": {
+        "key": "composer-input"
+      }
+    },
+    {
+      "do": "type",
+      "text": "Start [fake:plain]"
+    },
+    {
+      "do": "key",
+      "key": "return"
+    },
+    {
+      "do": "wait",
+      "until": {
+        "count": {
+          "of": {
+            "name": "Worked for"
+          },
+          "is": 2
+        }
+      },
+      "within": 30,
+      "expect": "Run 1 ends"
+    },
+    {
+      "do": "click",
+      "on": {
+        "key": "chip-model"
+      }
+    },
+    {
+      "do": "wait",
+      "until": {
+        "see": {
+          "key": "chip-model-sonnet"
+        }
+      },
+      "within": 30,
+      "expect": "The Model menu opens"
+    },
+    {
+      "do": "click",
+      "on": {
+        "key": "chip-model-sonnet"
+      }
+    },
+    {
+      "do": "wait",
+      "until": {
+        "see": {
+          "key": "chip-model",
+          "label": "Model: Sonnet"
+        }
+      },
+      "within": 30,
+      "expect": "The chip says Sonnet"
+    },
+    {
+      "do": "click",
+      "on": {
+        "key": "reply-input"
+      }
+    },
+    {
+      "do": "type",
+      "text": "Sonnet run 2 [fake:plain]"
+    },
+    {
+      "do": "key",
+      "key": "return"
+    },
+    {
+      "do": "wait",
+      "until": {
+        "count": {
+          "of": {
+            "name": "Worked for"
+          },
+          "is": 4
+        }
+      },
+      "within": 30,
+      "expect": "Run 2 ends"
+    },
+    {
+      "do": "click",
+      "on": {
+        "key": "reply-input"
+      }
+    },
+    {
+      "do": "type",
+      "text": "Sonnet run 3 [fake:plain]"
+    },
+    {
+      "do": "key",
+      "key": "return"
+    },
+    {
+      "do": "wait",
+      "until": {
+        "count": {
+          "of": {
+            "name": "Worked for"
+          },
+          "is": 6
+        }
+      },
+      "within": 30,
+      "expect": "Run 3 ends"
+    },
+    {
+      "do": "click",
+      "on": {
+        "key": "reply-input"
+      }
+    },
+    {
+      "do": "type",
+      "text": "Sonnet run 4 [fake:plain]"
+    },
+    {
+      "do": "key",
+      "key": "return"
+    },
+    {
+      "do": "wait",
+      "until": {
+        "count": {
+          "of": {
+            "name": "Worked for"
+          },
+          "is": 8
+        }
+      },
+      "within": 30,
+      "expect": "Run 4 ends"
+    },
+    {
+      "do": "click",
+      "on": {
+        "key": "chip-model"
+      }
+    },
+    {
+      "do": "wait",
+      "until": {
+        "see": {
+          "key": "chip-model-opus"
+        }
+      },
+      "within": 30,
+      "expect": "The Model menu opens"
+    },
+    {
+      "do": "click",
+      "on": {
+        "key": "chip-model-opus"
+      }
+    },
+    {
+      "do": "wait",
+      "until": {
+        "see": {
+          "key": "chip-model",
+          "label": "Model: Opus"
+        }
+      },
+      "within": 30,
+      "expect": "The chip says Opus"
+    },
+    {
+      "do": "click",
+      "on": {
+        "key": "reply-input"
+      }
+    },
+    {
+      "do": "type",
+      "text": "Opus run 5 [fake:plain]"
+    },
+    {
+      "do": "key",
+      "key": "return"
+    },
+    {
+      "do": "wait",
+      "until": {
+        "count": {
+          "of": {
+            "name": "Worked for"
+          },
+          "is": 10
+        }
+      },
+      "within": 30,
+      "expect": "Run 5 ends"
+    },
+    {
+      "do": "click",
+      "on": {
+        "key": "reply-input"
+      }
+    },
+    {
+      "do": "type",
+      "text": "Opus run 6 [fake:plain]"
+    },
+    {
+      "do": "key",
+      "key": "return"
+    },
+    {
+      "do": "wait",
+      "until": {
+        "count": {
+          "of": {
+            "name": "Worked for"
+          },
+          "is": 12
+        }
+      },
+      "within": 30,
+      "expect": "Run 6 ends"
+    },
+    {
+      "do": "click",
+      "on": {
+        "key": "reply-input"
+      }
+    },
+    {
+      "do": "type",
+      "text": "Opus run 7 [fake:plain]"
+    },
+    {
+      "do": "key",
+      "key": "return"
+    },
+    {
+      "do": "wait",
+      "until": {
+        "count": {
+          "of": {
+            "name": "Worked for"
+          },
+          "is": 14
+        }
+      },
+      "within": 30,
+      "expect": "Run 7 ends"
+    },
+    {
+      "do": "click",
+      "on": {
+        "key": "chip-model"
+      }
+    },
+    {
+      "do": "wait",
+      "until": {
+        "see": {
+          "key": "chip-model-compare"
+        }
+      },
+      "within": 30,
+      "expect": "The Model menu opens with Compare"
+    },
+    {
+      "do": "wait",
+      "until": {
+        "count": {
+          "of": {
+            "name": "About $0.01 a run · 3 runs, last 30 days"
+          },
+          "is": 2
+        }
+      },
+      "within": 30,
+      "expect": "Sonnet and Opus each say their own average over three runs (Haiku has none and says so)"
+    },
+    {
+      "do": "assert",
+      "that": {
+        "count": {
+          "of": {
+            "name": "Not enough runs to say yet"
+          },
+          "is": 1
+        }
+      },
+      "expect": "Haiku has no runs: not enough to say"
+    },
+    {
+      "do": "snap",
+      "name": "model-menu-costs",
+      "expect": "Each model: its sentence and under it your own average cost per run and the run count; a footnote says the costs are API-equivalent; no list price anywhere"
+    },
+    {
+      "do": "click",
+      "on": {
+        "key": "chip-model-compare"
+      }
+    },
+    {
+      "do": "wait",
+      "until": {
+        "see": {
+          "key": "usage-by-model"
+        }
+      },
+      "within": 30,
+      "expect": "Compare opens Usage with the split by model"
+    },
+    {
+      "do": "wait",
+      "until": {
+        "see": {
+          "key": "usage-model-opus"
+        }
+      },
+      "within": 30,
+      "expect": "A row for Opus"
+    },
+    {
+      "do": "assert",
+      "that": {
+        "all": [
+          {
+            "see": {
+              "key": "usage-model-sonnet"
+            }
+          },
+          {
+            "see": {
+              "key": "usage-model-opus"
+            }
+          }
+        ]
+      },
+      "expect": "Sonnet and Opus rows are there"
+    },
+    {
+      "do": "snap",
+      "name": "usage-by-model",
+      "expect": "The Tokens card's By model rows: tokens, runs and reported cost for each model"
+    }
+  ]
+}

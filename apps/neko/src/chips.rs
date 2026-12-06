@@ -198,7 +198,26 @@ impl App {
         }
         self.composer.mode_open = false;
         self.composer.chip_open = if self.composer.chip_open == Some(chip) { None } else { Some(chip) };
+        if self.composer.chip_open == Some(Chip::Model) {
+            self.ask_model_costs();
+        }
         true
+    }
+
+    /// The last 30 days' cost of each model, asked each time the Model menu opens (a run may have ended since).
+    pub fn ask_model_costs(&mut self) {
+        let from_ms = self.now_ms - COST_DAYS * 86_400_000;
+        self.send(Request::GetModelCosts { from_ms });
+    }
+
+    /// "Compare in Usage": the page, on the same 30 days the menu's figures are from; its Tokens card has the split by model.
+    pub fn compare_models(&mut self) {
+        self.composer.chip_open = None;
+        if self.usage_range != crate::usage::Range::Month {
+            self.usage_range = crate::usage::Range::Month;
+            self.usage = None;
+        }
+        self.open_usage();
     }
 
     /// Changes one of the choices: all three go to the daemon, which keeps them for the thread's next run. On New thread they are
@@ -237,11 +256,91 @@ fn face(t: &Theme, key: &str, name: &str, value: &str, shown: &str, chosen: bool
 type Pick = std::rc::Rc<dyn Fn(&mut App)>;
 
 fn menu(t: &Theme, layer: &mut Vec<El>, key: &str, name: &str, trigger: El, open: bool, width: f32, rows: Vec<DropdownMenuItem<App>>) -> El {
-    let mut m = DropdownMenu::new(key).trigger(trigger.on_press(open_press(key))).open(open).min_width(width).on_close(|s: &mut App| s.composer.chip_open = None).label(name.to_owned());
-    for r in rows {
-        m = m.item(r);
+    menu_parts(t, layer, key, name, trigger, open, width, rows.into_iter().map(Part::Row).collect())
+}
+
+/// What a menu is made of: rows, and the quiet lines and rule between them.
+enum Part {
+    Row(DropdownMenuItem<App>),
+    Note(String),
+    Rule,
+}
+
+#[allow(clippy::too_many_arguments)]
+fn menu_parts(t: &Theme, layer: &mut Vec<El>, key: &str, name: &str, trigger: El, open: bool, width: f32, parts: Vec<Part>) -> El {
+    let mut m = DropdownMenu::new(key).trigger(trigger.on_press(open_press(key))).open(open).min_width(width).on_close(|s: &mut App| s.composer.chip_open = None);
+    // The Model menu has no heading of its own: its rows and notes need the room (a menu is only as tall as the window leaves).
+    if key != "chip-model-menu" {
+        m = m.label(name.to_owned());
+    }
+    for p in parts {
+        m = match p {
+            Part::Row(r) => m.item(r),
+            Part::Note(n) => m.label(n),
+            Part::Rule => m.separator(),
+        };
     }
     menu_named(m, t, layer, name, open)
+}
+
+/// How far back the Model menu's costs reach.
+pub const COST_DAYS: i64 = 30;
+
+/// The footnote under the Model menu: what the costs are (two lines, each short enough for the menu).
+pub const COST_FOOTNOTE: [&str; 2] = ["Costs are what Claude Code reported, API-equivalent;", "a subscription isn't charged per run."];
+
+/// The quiet second line of a model: your own average cost per run over the last 30 days, never a list price. Under three runs (or
+/// three that reported a cost) it says so instead of a figure.
+pub fn model_cost_line(m: Option<&neko_protocol::ModelUsage>) -> String {
+    let Some((m, avg)) = m.and_then(|m| m.average_cost().map(|a| (m, a))) else {
+        return "Not enough runs to say yet".to_owned();
+    };
+    let each = if avg < 0.005 { "Under $0.01".to_owned() } else { format!("About ${avg:.2}") };
+    format!("{each} a run \u{b7} {}, last {COST_DAYS} days", neko_protocol::words::plural(m.sum.runs as usize, "run", "runs"))
+}
+
+/// The family's runs in the costs the daemon sent, by the model's alias (`opus`).
+fn costs_of<'a>(costs: &'a [neko_protocol::ModelUsage], id: &str) -> Option<&'a neko_protocol::ModelUsage> {
+    costs.iter().find(|m| m.model == id)
+}
+
+/// The Model menu: Default, then each model with its sentence and its measured cost under it, then Compare and the footnote.
+fn model_parts(current: Option<&str>, costs: &[neko_protocol::ModelUsage]) -> Vec<Part> {
+    let mut parts = vec![Part::Row(row_of("chip-model-default", "Default", current.is_none(), std::rc::Rc::new(|s: &mut App| s.choose(|c| c.model = None))).description("Claude Code's choice"))];
+    for (id, words) in MODELS {
+        let pick = (*id).to_owned();
+        let mut r = row_of(&format!("chip-model-{id}"), words, current == Some(*id), std::rc::Rc::new(move |s: &mut App| s.choose(|c| c.model = Some(pick.clone()))));
+        if let Some(line) = model_line(id) {
+            r = r.description(line);
+        }
+        parts.push(Part::Row(r));
+        parts.push(Part::Note(model_cost_line(costs_of(costs, id))));
+    }
+    parts.push(Part::Rule);
+    let mut compare = DropdownMenuItem::new("Compare in Usage").key("chip-model-compare").on_select(|s: &mut App| s.compare_models());
+    compare.checked = None;
+    parts.push(Part::Row(compare));
+    for l in COST_FOOTNOTE {
+        parts.push(Part::Note(l.to_owned()));
+    }
+    parts
+}
+
+/// Every word the Model menu shows, for the tests.
+#[cfg(test)]
+fn model_menu_text(current: Option<&str>, costs: &[neko_protocol::ModelUsage]) -> String {
+    let mut out = Vec::new();
+    for p in model_parts(current, costs) {
+        match p {
+            Part::Row(r) => {
+                out.push(r.label.clone());
+                out.extend(r.description.clone());
+            }
+            Part::Note(n) => out.push(n),
+            Part::Rule => {}
+        }
+    }
+    out.join("\n")
 }
 
 fn open_press(key: &str) -> impl Fn(&mut App) + 'static {
@@ -325,16 +424,8 @@ pub fn chips(s: &App, t: &Theme, layer: &mut Vec<El>) -> Option<El> {
     let help = "The model for this thread's next message (⌘⇧M)".to_owned();
     let face_m = face(t, "chip-model", "Model", &model_shown, if compact && !model_chosen && model_shown == "Default model" { "Model" } else { &model_shown }, model_chosen, help, open == Some(Chip::Model));
     let current = subject.choices.model.clone();
-    let mut rows = vec![row_of("chip-model-default", "Default", current.is_none(), std::rc::Rc::new(|s: &mut App| s.choose(|c| c.model = None))).description("Claude Code's choice")];
-    for (id, words) in MODELS {
-        let pick = (*id).to_owned();
-        let mut r = row_of(&format!("chip-model-{id}"), words, current.as_deref() == Some(*id), std::rc::Rc::new(move |s: &mut App| s.choose(|c| c.model = Some(pick.clone()))));
-        if let Some(line) = model_line(id) {
-            r = r.description(line);
-        }
-        rows.push(r);
-    }
-    group = group.child(menu(t, layer, "chip-model-menu", "Model", face_m, open == Some(Chip::Model), 200.0, rows));
+    let parts = model_parts(current.as_deref(), &s.model_costs);
+    group = group.child(menu_parts(t, layer, "chip-model-menu", "Model", face_m, open == Some(Chip::Model), 290.0, parts));
 
     // Effort, only where Claude Code has the flag.
     if s.effort_supported() {
@@ -393,6 +484,40 @@ mod tests {
         for l in lines {
             assert!(l.split_whitespace().count() < 12 && l.ends_with('.'), "{l}");
         }
+    }
+
+    fn usage(model: &str, runs: u32, costed: u32, cost: Option<f64>) -> neko_protocol::ModelUsage {
+        neko_protocol::ModelUsage { model: model.into(), sum: neko_protocol::UsageSum { runs, cost_usd: cost, api_equivalent: cost.is_some(), ..Default::default() }, costed_runs: costed }
+    }
+
+    #[test]
+    fn a_models_line_is_your_average_with_the_run_count_or_says_there_are_too_few() {
+        assert_eq!(model_cost_line(Some(&usage("sonnet", 23, 23, Some(0.92)))), "About $0.04 a run \u{b7} 23 runs, last 30 days");
+        assert_eq!(model_cost_line(Some(&usage("opus", 3, 3, Some(1.5)))), "About $0.50 a run \u{b7} 3 runs, last 30 days");
+        assert_eq!(model_cost_line(Some(&usage("opus", 2, 2, Some(1.5)))), "Not enough runs to say yet", "under three runs");
+        assert_eq!(model_cost_line(None), "Not enough runs to say yet", "no run on this model");
+        assert_eq!(model_cost_line(Some(&usage("haiku", 9, 2, Some(0.01)))), "Not enough runs to say yet", "nine runs, but only two said what they cost");
+        assert_eq!(model_cost_line(Some(&usage("haiku", 9, 0, None))), "Not enough runs to say yet", "a cost nobody reported is not made up");
+        assert_eq!(model_cost_line(Some(&usage("haiku", 10, 10, Some(0.01)))), "Under $0.01 a run \u{b7} 10 runs, last 30 days");
+    }
+
+    #[test]
+    fn the_menu_has_the_sentences_the_costs_the_footnote_and_no_list_price() {
+        let costs = [usage("sonnet", 23, 23, Some(0.92)), usage("opus", 2, 2, Some(0.8))];
+        let said = model_menu_text(Some("sonnet"), &costs);
+        for (id, _) in MODELS {
+            assert!(said.contains(model_line(id).unwrap()), "{id}'s sentence stays: {said}");
+        }
+        assert!(said.contains("About $0.04 a run \u{b7} 23 runs, last 30 days"), "{said}");
+        assert_eq!(said.matches("Not enough runs to say yet").count(), 2, "Opus (two runs) and Haiku (none): {said}");
+        assert!(said.contains("Costs are what Claude Code reported, API-equivalent;\na subscription isn't charged per run."), "{said}");
+        assert!(said.contains("Compare in Usage"), "{said}");
+        for price_list in ["per 1M", "$/MTok", "/MTok", "per million", "1M tokens"] {
+            assert!(!said.contains(price_list), "a list price ({price_list}) is never shown: {said}");
+        }
+        // Every dollar figure on the menu is one of the measured averages.
+        let dollars = said.matches('$').count();
+        assert_eq!(dollars, 1, "only the one measured average: {said}");
     }
 
     #[test]

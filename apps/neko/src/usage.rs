@@ -199,6 +199,11 @@ pub fn cost_words(s: &UsageSum) -> Option<String> {
     s.cost_usd.map(|c| crate::briefing::dollars(c))
 }
 
+/// A model key from the daemon (`sonnet`, or a name as Claude Code reported it) in words: "Sonnet"; a run that named none is "Unnamed".
+pub fn model_name(key: &str) -> String {
+    if key.is_empty() { "Unnamed".to_owned() } else { crate::chips::model_words(key) }
+}
+
 /// The note that goes with a cost on a subscription.
 pub const API_EQUIVALENT: &str = "API-equivalent, as Claude Code reports it. Not charged on a subscription.";
 

@@ -104,3 +104,6 @@ keeps everything by id, so nothing doubles.
 - `client::find(dir)` reads `daemon.json` and `token`. `client::Client` is blocking (tests, tools). `client::Link` runs on its own
   thread and hands replies and events to a callback (the app).
 - `pump::run` drives one connection from one thread, blocking in `poll(2)` on the socket and a wake pipe. Both ends use it.
+
+
+**53:** `get_model_costs {from_ms}` (reply `model_costs {from_ms, models}`) and `UsageReport.by_model`: each model's runs, tokens and reported cost (`ModelUsage`, with `costed_runs`, the runs that reported a cost). See `composer.md`, `usage.md`.

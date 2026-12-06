@@ -390,6 +390,8 @@ pub struct App {
     pub usage_range: crate::usage::Range,
     /// What the daemon said for that range (None until it answers).
     pub usage: Option<neko_protocol::UsageReport>,
+    /// Each model's runs and reported cost over the last 30 days, for the Model chip's menu (empty until the daemon answers).
+    pub model_costs: Vec<neko_protocol::ModelUsage>,
     /// The limit windows Claude Code last reported, as the daemon keeps them (empty until one is).
     pub limits: Vec<neko_protocol::LimitWindow>,
     /// Each thread's use with its kittens', for its Overview line.
@@ -727,6 +729,7 @@ impl Default for App {
             usage_back: None,
             usage_range: crate::usage::Range::Week,
             usage: None,
+            model_costs: Vec::new(),
             limits: Vec::new(),
             thread_usage: HashMap::new(),
             usage_asked: HashSet::new(),
@@ -2138,6 +2141,10 @@ impl App {
             Reply::DayUsage { .. } => return,
             Reply::Usage { report } => {
                 self.usage = Some(report);
+                return;
+            }
+            Reply::ModelCosts { models, .. } => {
+                self.model_costs = models;
                 return;
             }
             Reply::ThreadUsage { totals } => {

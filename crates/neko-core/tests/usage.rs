@@ -47,11 +47,16 @@ struct Run {
     cost: Option<f64>,
     pricing: Pricing,
     started: i64,
+    model: Option<&'static str>,
 }
 
 impl Run {
     fn at(started: i64, input: u64, output: u64, read: u64, write: u64) -> Run {
-        Run { input, output, read, write: Some(write), cost: None, pricing: Pricing::ApiEquivalent, started }
+        Run { input, output, read, write: Some(write), cost: None, pricing: Pricing::ApiEquivalent, started, model: None }
+    }
+    fn model(mut self, m: &'static str) -> Run {
+        self.model = Some(m);
+        self
     }
     fn cost(mut self, c: f64) -> Run {
         self.cost = Some(c);
@@ -65,7 +70,7 @@ fn run(core: &mut Core, d: &Gone, task: &TaskId, r: Run) -> RunId {
     let now = core.now();
     b.on(
         core,
-        AgentEvent::Usage(Reported { input_tokens: r.input + r.write.unwrap_or(0), output_tokens: r.output, cached_tokens: r.read, cost_usd: r.cost, model: None, context_tokens: None, context_window: None, cache_write_tokens: r.write }),
+        AgentEvent::Usage(Reported { input_tokens: r.input + r.write.unwrap_or(0), output_tokens: r.output, cached_tokens: r.read, cost_usd: r.cost, model: r.model.map(str::to_owned), context_tokens: None, context_window: None, cache_write_tokens: r.write }),
         now,
     )
     .unwrap();
@@ -244,4 +249,40 @@ fn a_status_with_no_share_is_kept_as_a_status() {
     core.store.record_limits(&[report("five_hour", None, Some("rejected"), Some(1_764_010_000))], NOW).unwrap();
     let w = &core.store.limits().unwrap()[0];
     assert_eq!((w.utilization, w.status.as_str()), (None, "rejected"), "no percentage is invented for a limit that only said it was reached");
+}
+
+#[test]
+fn each_model_has_its_runs_and_reported_cost_over_the_last_thirty_days() {
+    let d = dir();
+    let mut core = open(&d);
+    let (t, _) = core.create_task("Costs").unwrap();
+    // Sonnet: three runs in range (one reported no cost) and one 40 days old that must not count.
+    run(&mut core, &d, &t.id, Run::at(NOW - 40 * DAY, 1, 1, 1, 1).cost(9.0).model("claude-sonnet-4-5-20250929"));
+    run(&mut core, &d, &t.id, Run::at(NOW - 20 * DAY, 100, 10, 0, 0).cost(0.02).model("claude-sonnet-4-5-20250929"));
+    run(&mut core, &d, &t.id, Run::at(NOW - 2 * DAY, 100, 10, 0, 0).cost(0.06).model("sonnet"));
+    run(&mut core, &d, &t.id, Run::at(NOW - DAY, 100, 10, 0, 0).cost(0.04).model("claude-sonnet-4-5-20250929"));
+    run(&mut core, &d, &t.id, Run::at(NOW - HOUR, 100, 10, 0, 0).model("sonnet"));
+    // Opus: two runs only. Another name stays under its own.
+    run(&mut core, &d, &t.id, Run::at(NOW - DAY, 500, 50, 0, 0).cost(0.5).model("opus"));
+    run(&mut core, &d, &t.id, Run::at(NOW - DAY, 500, 50, 0, 0).cost(0.3).model("claude-opus-4-1"));
+    run(&mut core, &d, &t.id, Run::at(NOW - DAY, 5, 5, 0, 0).cost(0.01).model("mystery-model"));
+    run(&mut core, &d, &t.id, Run::at(NOW - DAY, 5, 5, 0, 0));
+    let models = core.store.model_costs(NOW - 30 * DAY).unwrap();
+    let get = |k: &str| models.iter().find(|m| m.model == k).unwrap_or_else(|| panic!("no {k} in {models:?}"));
+    let sonnet = get("sonnet");
+    assert_eq!((sonnet.sum.runs, sonnet.costed_runs), (4, 3), "the 40-day-old run is out; a run with no cost counts as a run, not in the average");
+    assert!((sonnet.sum.cost_usd.unwrap() - 0.12).abs() < 1e-9);
+    assert!((sonnet.average_cost().unwrap() - 0.04).abs() < 1e-9, "the average is over the runs that reported a cost");
+    let opus = get("opus");
+    assert_eq!((opus.sum.runs, opus.average_cost()), (2, None), "under three runs says nothing");
+    assert_eq!(get("mystery-model").sum.runs, 1);
+    assert_eq!(get("").sum.runs, 1, "a run that named no model is under an empty key");
+    // The split adds up to the total of the same range.
+    let report = core.store.usage_report(NOW - 30 * DAY).unwrap();
+    assert_eq!(report.by_model, models);
+    let mut sum = neko_protocol::UsageSum::default();
+    for m in &models {
+        sum.add(&m.sum);
+    }
+    assert_eq!((sum.runs, sum.input_tokens, sum.output_tokens, sum.cost_usd.map(|c| (c * 1000.0).round())), (report.total.runs, report.total.input_tokens, report.total.output_tokens, report.total.cost_usd.map(|c| (c * 1000.0).round())));
 }

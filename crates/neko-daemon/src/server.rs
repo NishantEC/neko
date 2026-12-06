@@ -1184,6 +1184,10 @@ fn answer(text: &str, conn: u64, said_hello: &mut bool, shared: &Arc<Shared>) ->
             Ok(report) => Reply::Usage { report },
             Err(e) => internal(e),
         },
+        Request::GetModelCosts { from_ms } => match lock(&shared.core).store.model_costs(from_ms) {
+            Ok(models) => Reply::ModelCosts { from_ms, models },
+            Err(e) => internal(e),
+        },
         Request::GetThreadUsage { task } => match lock(&shared.core).store.thread_totals(&task) {
             Ok(totals) => Reply::ThreadUsage { totals },
             Err(e) => internal(e),

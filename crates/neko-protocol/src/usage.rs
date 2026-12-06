@@ -267,6 +267,41 @@ pub struct UsageReport {
     pub projects: Vec<ProjectUsage>,
     /// The limits Claude Code last reported (whatever their age: a window that has reset is dropped by the screen).
     pub limits: Vec<LimitWindow>,
+    /// What each model's runs used, biggest first (version 53). Side questions are not in it: they have no model of their own.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub by_model: Vec<ModelUsage>,
+}
+
+/// One model's runs in a range (version 53). `model` is the family key (`opus`, `sonnet`, `haiku`) when the name Claude Code reported
+/// has one, else the name as reported; a run that named no model is under an empty key.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, Default)]
+pub struct ModelUsage {
+    pub model: String,
+    pub sum: UsageSum,
+    /// How many of the runs reported a cost: the average is over these, never over runs that said nothing.
+    pub costed_runs: u32,
+}
+
+impl ModelUsage {
+    /// The average reported cost of a run, from at least `MIN_RUNS` runs that reported one.
+    pub fn average_cost(&self) -> Option<f64> {
+        let cost = self.sum.cost_usd?;
+        (self.costed_runs >= MIN_RUNS_FOR_AVERAGE && self.sum.runs >= MIN_RUNS_FOR_AVERAGE).then(|| cost / f64::from(self.costed_runs))
+    }
+}
+
+/// Fewer runs than this say nothing about what a model costs.
+pub const MIN_RUNS_FOR_AVERAGE: u32 = 3;
+
+/// The key runs are grouped under: the family in a model's name, else the name as reported.
+pub fn model_key(reported: &str) -> String {
+    let l = reported.to_ascii_lowercase();
+    for family in ["opus", "sonnet", "haiku"] {
+        if l.contains(family) {
+            return family.to_owned();
+        }
+    }
+    reported.trim().to_owned()
 }
 
 /// A thread's use for its Overview line, kittens included.

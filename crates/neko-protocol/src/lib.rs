@@ -55,7 +55,7 @@ pub use rounds::{Round, RoundRun, RoundStatus, TaskRound};
 pub use schedule::Schedule;
 pub use search::{Found, FoundBy};
 pub use undo::{Ready, ReadySkip, SkipWhy, DiffFile, DiffPatch, DiffSource, DiffSummary, FileStatus, Offer, Overview, RunUndo, UndoState, UndoStorage};
-pub use usage::{KittenUsage, LimitWindow, ProjectUsage, ThreadTotals, ThreadUsage, UsageReport, UsageSum};
+pub use usage::{KittenUsage, LimitWindow, ModelUsage, ProjectUsage, ThreadTotals, ThreadUsage, UsageReport, UsageSum};
 pub use terminal::{DevServer, DevSource, DevState, TermColor, TermRun, TerminalId, TerminalInfo, TerminalKind, TerminalScreen};
 pub use waits::{EventKind, Wait, WaitKind};
 
@@ -170,7 +170,10 @@ pub use waits::{EventKind, Wait, WaitKind};
 /// 52 (recipes and house rules, docs/knowledge/recipes.md; store 36): `Choices.recipe` (`just_build`, `build_review`, `plan_build_review`) is a thread's recipe,
 /// set with `set_choices` or at `create_task`; `get_project_recipe` and `set_project_recipe` (reply `project_recipe`) are a project's default for new
 /// threads; `get_house_rules` and `set_house_rules` (reply `house_rules`) are the sentences added to every run's system prompt.
-pub const PROTOCOL_VERSION: u32 = 52;
+/// 53 (what each model has cost, docs/knowledge/composer.md and usage.md; 52 is another lane's): `get_model_costs {from_ms}` (reply
+/// `model_costs`) gives the Model chip's menu each model's runs and reported cost since `from_ms`; `UsageReport.by_model` gives the Usage
+/// page the same split. Costs are what Claude Code reported; no price list exists.
+pub const PROTOCOL_VERSION: u32 = 53;
 
 /// The WebSocket path, versioned with the contract.
 pub const WS_PATH: &str = "/v1/ws";
@@ -1856,6 +1859,8 @@ pub enum Request {
     DayUsage { from_ms: i64 },
     /// The Usage view: what runs that started since `from_ms` used, by kind, project, thread and kitten, with the limits (version 45).
     GetUsage { from_ms: i64 },
+    /// What each model's runs since `from_ms` used and cost, as Claude Code reported (version 53). Replies `model_costs`.
+    GetModelCosts { from_ms: i64 },
     /// One thread's use with its kittens', for its Overview (version 45).
     GetThreadUsage { task: TaskId },
     /// The limit windows Claude Code last reported (version 45).
@@ -2035,6 +2040,8 @@ pub enum Reply {
     Settings { settings: Settings },
     DayUsage { usage: UsageTotal },
     Usage { report: UsageReport },
+    /// Each model's use since `from_ms` (version 53), biggest first.
+    ModelCosts { from_ms: i64, models: Vec<ModelUsage> },
     ThreadUsage { totals: ThreadTotals },
     Limits { limits: Vec<LimitWindow> },
     Workspaces { workspaces: Vec<Workspace> },

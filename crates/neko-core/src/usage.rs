@@ -3,7 +3,8 @@
 
 use std::collections::HashMap;
 
-use neko_protocol::{KittenUsage, LimitWindow, ProjectUsage, TaskId, ThreadTotals, ThreadUsage, UsageReport, UsageSum};
+use neko_protocol::usage::model_key;
+use neko_protocol::{KittenUsage, LimitWindow, ModelUsage, ProjectUsage, TaskId, ThreadTotals, ThreadUsage, UsageReport, UsageSum};
 use rusqlite::params;
 
 use crate::runtime::LimitReport;
@@ -25,7 +26,7 @@ fn sum_of(input: i64, output: i64, read: i64, write: Option<i64>, cost: Option<f
 }
 
 const ROWS: &str = "SELECT t.id, t.title, t.sub_number, t.root_id, COALESCE(rt.title, t.title), COALESCE(rt.workspace_id, t.workspace_id), COALESCE(w.name, ''), \
-    u.input_tokens, u.output_tokens, u.cached_tokens, u.cache_write_tokens, u.cost_usd, u.pricing \
+    u.input_tokens, u.output_tokens, u.cached_tokens, u.cache_write_tokens, u.cost_usd, u.pricing, u.model \
     FROM usage u JOIN runs r ON r.id = u.run_id JOIN tasks t ON t.id = r.task_id \
     LEFT JOIN tasks rt ON rt.id = t.root_id LEFT JOIN workspaces w ON w.id = COALESCE(rt.workspace_id, t.workspace_id)";
 
@@ -39,6 +40,7 @@ impl Store {
         let mut st = self.conn.prepare_cached(&format!("{ROWS} WHERE r.started_ms >= ?1"))?;
         let mut rows = st.query([from_ms])?;
         let mut report = UsageReport { from_ms, ..Default::default() };
+        let mut by_model: HashMap<String, ModelUsage> = HashMap::new();
         let mut side_rows: Vec<(String, String, String, String, String, UsageSum)> = Vec::new();
         // workspace -> (name, thread -> usage)
         let mut projects: HashMap<String, (String, HashMap<String, ThreadUsage>)> = HashMap::new();
@@ -47,6 +49,9 @@ impl Store {
             let (thread_title, workspace, ws_name): (String, String, String) = (r.get(4)?, r.get(5)?, r.get(6)?);
             let sum = sum_of(r.get(7)?, r.get(8)?, r.get(9)?, r.get(10)?, r.get(11)?, &r.get::<_, String>(12)?);
             report.total.add(&sum);
+            let m = by_model.entry(model_key(&r.get::<_, Option<String>>(13)?.unwrap_or_default())).or_default();
+            m.sum.add(&sum);
+            m.costed_runs += u32::from(sum.cost_usd.is_some());
             let thread = root.clone().unwrap_or_else(|| task.clone());
             let entry = projects.entry(workspace).or_insert_with(|| (ws_name, HashMap::new()));
             let t = entry.1.entry(thread.clone()).or_insert_with(|| ThreadUsage { task: TaskId(thread.clone()), title: thread_title, own: UsageSum::default(), kittens: Vec::new(), side: UsageSum::default() });
@@ -87,7 +92,23 @@ impl Store {
         }
         report.projects.sort_by(|a, b| b.whole().total_tokens().cmp(&a.whole().total_tokens()).then(a.workspace.cmp(&b.workspace)));
         report.limits = self.limits()?;
+        report.by_model = ranked(by_model);
         Ok(report)
+    }
+
+    /// What each model's runs that started at or after `from_ms` used and cost, as Claude Code reported: the Model chip's menu and the
+    /// Usage page's split. Runs of removed threads are not here (their rows went with them); side questions have no model.
+    pub fn model_costs(&self, from_ms: i64) -> Result<Vec<ModelUsage>, StoreError> {
+        let mut st = self.conn.prepare_cached(&format!("{ROWS} WHERE r.started_ms >= ?1"))?;
+        let mut rows = st.query([from_ms])?;
+        let mut by_model: HashMap<String, ModelUsage> = HashMap::new();
+        while let Some(r) = rows.next()? {
+            let sum = sum_of(r.get(7)?, r.get(8)?, r.get(9)?, r.get(10)?, r.get(11)?, &r.get::<_, String>(12)?);
+            let m = by_model.entry(model_key(&r.get::<_, Option<String>>(13)?.unwrap_or_default())).or_default();
+            m.sum.add(&sum);
+            m.costed_runs += u32::from(sum.cost_usd.is_some());
+        }
+        Ok(ranked(by_model))
     }
 
     /// A thread's use with its kittens', since it began.
@@ -174,4 +195,11 @@ impl Store {
         tx.commit()?;
         Ok(seq)
     }
+}
+
+/// The groups with their keys filled in, biggest first (ties by name).
+fn ranked(groups: HashMap<String, ModelUsage>) -> Vec<ModelUsage> {
+    let mut v: Vec<ModelUsage> = groups.into_iter().map(|(k, mut m)| { m.model = k; m }).collect();
+    v.sort_by(|a, b| b.sum.total_tokens().cmp(&a.sum.total_tokens()).then(a.model.cmp(&b.model)));
+    v
 }

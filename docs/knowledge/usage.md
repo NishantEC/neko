@@ -53,6 +53,10 @@ now; Today from local midnight).
 2. **Tokens**: the total, the **cache-hit rate** (cache read over everything that went in: fresh input + cache write + cache read), four
    kinds (cached, cache write, input, output) as a bar and a list, the **cost as Claude Code reports it** (the sum of reported costs;
    none shown when no run reported one; marked API-equivalent, not charged, on a subscription) and "Of which kittens".
+   Inside the card, **By model**: each model's tokens, runs and reported cost for the range, biggest first (`UsageReport.by_model`,
+   protocol 53; the family `Sonnet`, `Opus`, `Haiku`, else the name as reported, "Unnamed" for a run that named none). The rows add up to
+   the total less side questions, which have no model. The Model chip's menu draws its averages from the same split
+   (`composer.md`, "What each model has cost"; "Compare in Usage" opens this page on 30 days).
 3. **By project and thread**: biggest first, a thread's row shows tokens, cache hit and cost; with kittens it adds the thread's own runs
    ("Itself") and each kitten under it (a grandkitten stays under the thread). Eight threads a project, then "and N more". A kitten that
    ran in the range while its thread did not still appears under its thread. Runs of a removed thread are not counted (the rows went
@@ -71,7 +75,7 @@ the Overview shows and again after a run ends.
 
 ## Not here yet
 
-Auto-pause and resume at a reset (run-guard.md has the pause), per-model splits, a history of the limit shares, forecasting from more
+Auto-pause and resume at a reset (run-guard.md has the pause), a per-model split of side questions, a history of the limit shares, forecasting from more
 than the one reading, and the `get_usage` control request.
 
 Tests: `crates/neko-protocol/src/usage.rs` (pace, tick, forecast, meter, hit rate, with fixed clocks and a reset passing),

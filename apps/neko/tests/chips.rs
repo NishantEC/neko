@@ -37,7 +37,7 @@ fn each_menu_lists_its_choices_and_the_current_one_is_checked() {
     click(&mut rt, "chip-model");
     settle(&mut rt);
     let rows: Vec<String> = rt.elements().into_iter().filter(|e| e.key.as_deref().is_some_and(|k| k.starts_with("chip-model-") && k != "chip-model-menu-trigger" && !k.starts_with("chip-model-menu"))).filter_map(|e| e.label).collect();
-    assert_eq!(rows.len(), 4, "Default, Opus, Sonnet, Haiku: {rows:?}");
+    assert_eq!(rows.len(), 5, "Default, Opus, Sonnet, Haiku and Compare in Usage: {rows:?}");
     let mut rt = runtime((1200.0, 800.0), false, scene("chips-access-open"));
     settle(&mut rt);
     let rows: Vec<String> = rt.elements().into_iter().filter(|e| e.key.as_deref().is_some_and(|k| k.starts_with("chip-access-") && !k.starts_with("chip-access-menu"))).filter_map(|e| e.label).collect();

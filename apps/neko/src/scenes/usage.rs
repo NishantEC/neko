@@ -1,7 +1,7 @@
 //! The Usage page's scenes (docs/knowledge/usage.md): the full page, limits that gave only a status, nothing yet, the small meter at the
 //! sidebar's foot, and a thread's Overview line. Placeholder data only.
 
-use neko_protocol::{KittenUsage, LimitWindow, ProjectUsage, TaskId, ThreadTotals, ThreadUsage, UsageReport, UsageSum};
+use neko_protocol::{KittenUsage, LimitWindow, ModelUsage, ProjectUsage, TaskId, ThreadTotals, ThreadUsage, UsageReport, UsageSum};
 
 use super::{HOUR, with_workspaces};
 use crate::state::App;
@@ -53,6 +53,8 @@ fn report(s: &App) -> UsageReport {
             side.add(&t.side);
         }
     }
+    // The runs' split by model: Opus and Haiku as said, Sonnet whatever is left, so the rows add up to the total.
+    let by_model = split_by_model(&total, &side);
     UsageReport {
         from_ms: s.now_ms - 7 * DAY,
         total,
@@ -60,7 +62,35 @@ fn report(s: &App) -> UsageReport {
         side,
         projects: vec![acme, general],
         limits: s.limits.clone(),
+        by_model,
     }
+}
+
+/// Opus and Haiku with figures of their own, Sonnet the rest of the runs (side questions have no model, so they are not in it).
+fn split_by_model(total: &UsageSum, side: &UsageSum) -> Vec<ModelUsage> {
+    let opus = sum(3, 6_000, 14_000, 3_900_000, 260_000, Some(2.4));
+    let haiku = sum(4, 2_000, 6_000, 900_000, 60_000, Some(0.09));
+    let mut sonnet = total.clone();
+    sonnet.runs = total.runs - side.runs - opus.runs - haiku.runs;
+    for (a, b) in [(&mut sonnet.input_tokens, opus.input_tokens + haiku.input_tokens + side.input_tokens), (&mut sonnet.output_tokens, opus.output_tokens + haiku.output_tokens + side.output_tokens), (&mut sonnet.cache_read_tokens, opus.cache_read_tokens + haiku.cache_read_tokens + side.cache_read_tokens), (&mut sonnet.cache_write_tokens, opus.cache_write_tokens + haiku.cache_write_tokens + side.cache_write_tokens)] {
+        *a -= b;
+    }
+    sonnet.cost_usd = total.cost_usd.map(|c| c - 2.4 - 0.09 - side.cost_usd.unwrap_or(0.0));
+    let costed = |m: &UsageSum| m.runs;
+    vec![
+        ModelUsage { model: "sonnet".into(), costed_runs: costed(&sonnet), sum: sonnet },
+        ModelUsage { model: "opus".into(), costed_runs: costed(&opus), sum: opus },
+        ModelUsage { model: "haiku".into(), costed_runs: costed(&haiku), sum: haiku },
+    ]
+}
+
+/// The Model chip's menu open on New thread, with a month of costs for two models and too few runs of the third.
+pub fn model_menu(s: &mut App) {
+    s.model_costs = vec![
+        ModelUsage { model: "sonnet".into(), sum: sum(23, 40_000, 90_000, 9_000_000, 600_000, Some(0.92)), costed_runs: 23 },
+        ModelUsage { model: "opus".into(), sum: sum(2, 6_000, 14_000, 900_000, 60_000, Some(0.8)), costed_runs: 2 },
+    ];
+    s.composer.chip_open = Some(crate::chips::Chip::Model);
 }
 
 fn open_page(s: &mut App) {
@@ -103,7 +133,7 @@ pub fn today(s: &mut App) {
     s.limits = vec![window(s, "five_hour", Some(0.12), "allowed", 4 * HOUR), window(s, "seven_day", Some(0.08), "allowed", 5 * DAY)];
     let notes = ThreadUsage { task: id(4), title: "Draft the release notes for 0.2 and send them to Lee for a read".into(), own: sum(2, 3_000, 9_000, 410_000, 90_000, Some(0.28)), kittens: vec![], side: UsageSum::default() };
     let p = ProjectUsage { workspace: "default".into(), name: "No project".into(), threads: vec![notes] };
-    s.usage = Some(UsageReport { from_ms: s.now_ms - 3 * HOUR, total: p.whole(), kittens: UsageSum::default(), side: UsageSum::default(), projects: vec![p], limits: s.limits.clone() });
+    s.usage = Some(UsageReport { from_ms: s.now_ms - 3 * HOUR, total: p.whole(), kittens: UsageSum::default(), side: UsageSum::default(), projects: vec![p], limits: s.limits.clone(), by_model: vec![] });
 }
 
 /// The sidebar's foot with the meter: the five-hour limit is past half. The thread list behind it is the usual one.

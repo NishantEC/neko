@@ -205,6 +205,17 @@ from every menu's and the system's; the person can change them in Settings ▸ S
   Tests: `tests/new_thread_chips.rs`, `tests/new_thread.rs` (the first run's argv), `crates/neko-daemon/tests/choices.rs`; scenes
   `new-thread-chips`, `new-thread-chips-access-open`, `new-thread-crew-capped`; rig scenario `new-thread-chips`.
 - **The Recipe chip (protocol 52, store 36):** a fourth chip, first in the row (⌘⇧R), on New thread and in a thread before its first run: Just build, Build, then review, Plan, build, review, each with a sentence. It is `Choices.recipe`, sent like the others. `recipes.md`.
+- **What each model has cost (protocol 53, no store change).** Under each model's sentence the Model menu says, quietly, your own
+  average cost per run with that model over the last 30 days and the run count: "About $0.04 a run · 23 runs, last 30 days". Fewer
+  than three runs (or fewer than three that reported a cost) say "Not enough runs to say yet", for a model with none too. The figure
+  is only what Claude Code reported (`usage.cost_usd`, grouped by the model it reported, by family: `claude-sonnet-…` is Sonnet);
+  never a list price and never an estimate, and a test holds the menu's text free of "per 1M" and "$/MTok". A two-line footnote ends
+  the menu: "Costs are what Claude Code reported, API-equivalent; a subscription isn't charged per run." "Compare in Usage" (⌘5)
+  opens the page on 30 days, whose Tokens card has a By model split (`usage.md`). No favourites: there are three models. The
+  menu asks `get_model_costs {from_ms}` (reply `model_costs`) each time it opens. The Model menu has no heading line of its own, so
+  everything fits a 800 high window; in a window as short as 560 it scrolls inside. Code: `model_parts`, `model_cost_line` in
+  `chips.rs`; `Store::model_costs`. Tests: `chips.rs` unit tests, `tests/model_costs.rs`, `neko-core/tests/usage.rs`; scene `model-menu`;
+  rig scenario `model-costs`.
 - **Not here yet:** `+` attachments, and the `@` and `/` menus (S15b).
 
 A busy provider's card (`transcript.md`, "When the provider is busy") sends "Try again." as a follow-up, and with another model sets the model chip first.
