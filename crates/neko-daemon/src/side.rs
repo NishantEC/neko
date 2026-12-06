@@ -64,7 +64,9 @@ fn push(shared: &Shared, task: &TaskId, side: &str, text: &str, state: SideState
 
 /// The thread's newest conversation: the session of its newest run that said one.
 pub fn session_of(shared: &Shared, task: &TaskId) -> Option<String> {
-    lock(&shared.core).store.runs_of(task).ok().and_then(|runs| runs.iter().rev().find_map(|r| r.session.clone()))
+    let core = lock(&shared.core);
+    let old = neko_protocol::edits::superseded(&core.store.parts_of(task).unwrap_or_default());
+    core.store.runs_of(task).ok().and_then(|runs| neko_protocol::edits::newest_session(&runs, &old))
 }
 
 /// Starts a side question. Replies `ok` at once; the answer comes as `side_answer` changes.

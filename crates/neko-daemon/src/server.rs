@@ -886,6 +886,7 @@ fn answer(text: &str, conn: u64, said_hello: &mut bool, shared: &Arc<Shared>) ->
         Request::AskSide { task, side, question } => crate::side::ask(shared, &task, &side, &question),
         Request::CloseSide { task, side } => crate::side::close(shared, &task, &side),
         Request::ForkThread { task, run, summary } => crate::fork::fork(shared, &task, run, summary),
+        Request::EditMessage { task, run, words, attachments } => crate::edit::edit(shared, task, run, words, attachments),
         Request::ListCats => match lock(&shared.core).cats() {
             Ok(cats) => Reply::Cats { cats },
             Err(e) => internal(e),

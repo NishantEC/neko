@@ -106,7 +106,10 @@ pub fn record(shared: &Shared, f: &Folder, task: &TaskId, run: &RunId, taken: Ta
 
 /// Before the agent starts: runs the person undid can no longer be redone (this run starts from the undone files), which a notice
 /// says; the words the agent is told first, so it does not assume its edits are still there.
-pub fn before_run(shared: &Shared, task: &TaskId) -> Option<String> {
+///
+/// `edited` is the run an edit replaced (`edit.rs`): it is dropped like any undone run, but the agent was never in that conversation (the new
+/// run forks the session before it), so it is not told of it.
+pub fn before_run(shared: &Shared, task: &TaskId, edited: Option<&RunId>) -> Option<String> {
     let mut core = lock(&shared.core);
     let runs = core.store.runs_of(task).ok()?;
     let undone: Vec<Run> = runs.into_iter().filter(|r| r.undo.as_ref().is_some_and(|u| u.state == UndoState::Undone)).collect();
@@ -118,6 +121,10 @@ pub fn before_run(shared: &Shared, task: &TaskId) -> Option<String> {
             u.state = UndoState::Dropped;
             set(shared, &mut core, &r.id, u);
         }
+    }
+    let undone: Vec<Run> = undone.into_iter().filter(|r| Some(&r.id) != edited).collect();
+    if undone.is_empty() {
+        return None;
     }
     if let Ok(Some(t)) = core.store.get_task(task) {
         let text = if undone.len() == 1 { "This message starts from the undone files, so the undone run can no longer be redone." } else { "This message starts from the undone files, so the undone runs can no longer be redone." };
@@ -473,8 +480,12 @@ fn undo_inner(shared: &Shared, task: &TaskId, run: &RunId, anyway: bool, redo: b
         let get = |k| core.store.checkpoint_of_run(run, k).ok().flatten();
         (runs, get(history::START), get(history::END), get(history::BEFORE_UNDO))
     };
-    let landed = undo::landed_ms(&lock(&shared.core).store.parts_of(task).unwrap_or_default());
+    let parts = lock(&shared.core).store.parts_of(task).unwrap_or_default();
+    let landed = undo::landed_ms(&parts);
     let Some(i) = runs.iter().position(|r| &r.id == run) else { return Reply::error(ErrorCode::NotFound, "There is no such run.") };
+    if neko_protocol::edits::superseded(&parts).contains(run) {
+        return refused("An edit of the message replaced this version, so its files are not changed from here.");
+    }
     let offer = &undo::offers_after(&runs, &landed)[i];
     let want = if redo { Action::Redo } else { Action::Undo };
     if offer.action.is_some_and(|(a, _)| a == Action::Revert) && !redo {

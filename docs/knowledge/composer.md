@@ -303,6 +303,40 @@ are `listbox`es of `option`s (a row's name is its words and its line); a chip is
 nothing to the thread; "Add to thread" puts the question and answer in the box as a quote (not sent). Words selected in a message offer
 Comment (⌥⌘C), which puts them in the box as a quote with the caret after it. `side-and-fork.md`.
 
+## Editing a message you sent (2026-12-06, protocol 55, no store change)
+
+Edit the person's **last** message; the thread goes on from the edit and the old version is kept. Behaviour taken from what other tools do
+(a pencil beside the message, an editor in its place, "‹ 2 of 2 ›"); Neko's own words and code (`neko_protocol::edits`, `crates/neko-daemon/src/edit.rs`,
+`apps/neko/src/edit.rs`, `edit_view.rs`).
+
+- **Which message.** Only the person's most recent message, and only once the run it started has ended (done, failed, stopped or interrupted) and
+  nothing ran after it. Every other message has the pencil dimmed, its tooltip "Only your last message can be edited"; while the run works it says
+  "Wait for this run to end, or stop it, to edit this message". A kitten's messages are its parent's: no Edit. A thread a round or a cat started has no
+  words of the person's to edit. In a cat's own thread the same rules hold. A message steered into a run started no run: it is never the one.
+- **The editor.** The pencil (shown with Copy while the pointer is on the message, in the Tab order always) turns the bubble into an editor holding the
+  words, one chip with a ✕ for each attachment it has, Save (⌘Return) and Cancel (Escape). Taking an attachment off removes it from this message
+  only. Pictures and files are kept: the chips' lines go back to the end of the words as they were (`attach::line`, images numbered again); the
+  files stay in the thread's `.neko/attachments/`. When the folder was tidied away since (a run that changed nothing leaves none) Save says which
+  attachment is gone and changes nothing.
+- **Save** (`edit_message {task, run, words, attachments}`):
+  1. refuses in words, changing nothing, unless the rules above hold (`busy` while the thread works);
+  2. undoes the run's files with the one Undo there is (`undo.md`), back to the run's start checkpoint. When Undo cannot (a commit after the run, a
+     landing or open pull request, files changed since: the files are named, a run that committed: its own Undo asks first) it is refused with the
+     reason and "The message was not edited";
+  3. starts a new run in **a fork of the session before the edited run** (`--resume <session of the newest earlier run> --fork-session`; the older
+     versions' sessions are never counted), or a **fresh session** when it was the thread's first message, and sends the edited words as its turn. The
+     agent is not told the files were undone: it never saw the edited run;
+  4. records `PartBody::Edited { from_run, to_run }` beside the new run's own parts.
+  No Claude Code feature is used beyond `--resume` and `--fork-session`: the CLI cannot rewind a session to just before a message
+  (`side-and-fork.md`), so the fork starts at the end of the run before.
+- **Versions.** The older message and its run stay. A message that was edited shows "‹ 2 of 2 ›" under it (a group named "Version 2 of 2"); stepping
+  shows the earlier message with its run, read-only, with the line "An earlier version. Read only: the conversation continues from the newest", no
+  Edit and no fork, its run card with no Undo. Stepping changes what is read: never files or sessions. The newest version is shown again after
+  every Save. A second edit makes a chain of three. Follow-ups, side questions and forks all continue the newest version's session.
+- **Checked.** `crates/neko-protocol/src/edits.rs` (the rules and the chain), `crates/neko-daemon/tests/edit_message.rs` (which message, files put back,
+  refusals, the fork's arguments and a fresh session for the first message, the versions, attachments), `apps/neko/tests/edit_message.rs` (the
+  pencil, the editor, Escape and Cancel, the refusal under it, the switcher), and the QA scenario `edit-message`.
+
 ## Not here yet
 
 - Thumbnails are made for PNG and JPEG only (a GIF or WebP chip shows a picture icon); the picture itself still goes to the CLI.

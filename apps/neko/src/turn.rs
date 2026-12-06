@@ -32,6 +32,11 @@ pub fn person(s: &App, t: &Theme, key: &str, words_key: &str, words: &str) -> El
 
 /// [`person`] with a second action in the corner beside Copy (Fork from here: `side_view.rs`).
 pub fn person_with(s: &App, t: &Theme, key: &str, words_key: &str, words: &str, extra: Option<El>) -> El {
+    person_full(s, t, key, words_key, words, extra, None)
+}
+
+/// [`person_with`] and a line under the bubble (the versions of an edited message: `edit_view.rs`).
+pub fn person_full(s: &App, t: &Theme, key: &str, words_key: &str, words: &str, extra: Option<El>, below: Option<El>) -> El {
     let (key, words_key) = (crate::task_view::kk(key.to_owned()), crate::task_view::kk(words_key.to_owned()));
     let (key, words_key) = (key.as_str(), words_key.as_str());
     // What a message ended with (pictures, files: `attach.rs`) is drawn under the words, not read in them.
@@ -45,7 +50,12 @@ pub fn person_with(s: &App, t: &Theme, key: &str, words_key: &str, words: &str, 
     if !attached.is_empty() {
         message = message.child(crate::attach_view::sent(t, key, &attached));
     }
-    hover_with(t, key, &clean, COLUMN, message.build(t), extra)
+    let message = hover_at(t, key, &clean, COLUMN, message.build(t), extra, true);
+    // The versions stand under the message, outside its hover corner (the corner's actions hang from the bubble's own edge).
+    match below {
+        Some(b) => col().key(format!("{key}-with-versions")).w_full().max_w(COLUMN).child(message).child(b.pt(t.space.at(3.0))),
+        None => message,
+    }
 }
 
 /// Words a kitten was sent by the agent that started it (an answer, or more to do), in its own conversation: on the left like any
@@ -103,12 +113,19 @@ pub fn hover_copy(t: &Theme, key: &str, words: &str, width: f32, message: El) ->
 
 /// [`hover_copy`] with another action in the same corner, before Copy.
 pub fn hover_with(t: &Theme, key: &str, words: &str, width: f32, message: El, extra: Option<El>) -> El {
+    hover_at(t, key, words, width, message, extra, false)
+}
+
+/// [`hover_with`]; with `beside` the other action stands to the left of Copy, on the same line, so it never sits lower than the message's top
+/// (a person's message: its Edit and Fork, `edit_view.rs`).
+pub fn hover_at(t: &Theme, key: &str, words: &str, width: f32, message: El, extra: Option<El>, beside: bool) -> El {
     let w = words.to_owned();
     let press: PressTx<App> = Rc::new(move |_: &mut App, tx: &mut Tx| tx.copy(w.clone()));
     let copy = icon_button(t, &format!("copy-{key}"), "Copy", &icons::COPY, None, false, Some(press));
     let corner = row().key(format!("{key}-copy-corner")).pin(None, Some(-t.control.sm / 2.0), Some(0.0), None).group_opacity(0.0, 1.0).child(copy);
     // The second action (Fork from here) sits just under Copy, on the message itself, so neither covers what stands above it.
-    let under = extra.map(|x| row().key(format!("{key}-extra-corner")).pin(None, Some(t.control.sm / 2.0 + 2.0), Some(0.0), None).group_opacity(0.0, 1.0).child(x));
+    let at = if beside { (-t.control.sm / 2.0, t.control.sm + 2.0) } else { (t.control.sm / 2.0 + 2.0, 0.0) };
+    let under = extra.map(|x| row().key(format!("{key}-extra-corner")).pin(None, Some(at.0), Some(at.1), None).group_opacity(0.0, 1.0).child(x));
     let mut out = col().key(format!("{key}-hover")).w_full().max_w(width).hover_group().child(message).child(corner);
     if let Some(u) = under {
         out = out.child(u);

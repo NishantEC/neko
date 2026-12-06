@@ -22,6 +22,7 @@ mod fsevents;
 mod gitlock;
 mod heat;
 mod side;
+mod edit;
 mod fork;
 mod hook;
 mod import;

@@ -138,6 +138,11 @@ pub const SCENES: &[Scene] = &[
     ("cattain-thread", |s| { cattains::thread(s); finish(s) }),
     ("cattain-thread-new", |s| { cattains::thread_new(s); finish(s) }),
     ("cattain-digest", |s| { cattains::digest(s); finish(s) }),
+    ("edit-message-closed", |s| { edit_message::closed(s); finish(s) }),
+    ("edit-message", |s| { edit_message::editor(s); finish(s) }),
+    ("edit-message-refused", |s| { edit_message::refused(s); finish(s) }),
+    ("edit-versions", |s| { edit_message::versions(s); finish(s) }),
+    ("edit-versions-old", |s| { edit_message::versions_old(s); finish(s) }),
     ("side-thinking", |s| { side_fork::thinking(s); finish(s) }),
     ("side-answered", |s| { side_fork::answered(s); finish(s) }),
     ("side-confirm", |s| { side_fork::confirm(s); finish(s) }),
@@ -450,6 +455,7 @@ pub(crate) mod checks;
 mod cattains;
 mod composer;
 mod crew;
+mod edit_message;
 mod email;
 mod import;
 mod make_cattain;

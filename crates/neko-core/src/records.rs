@@ -131,6 +131,7 @@ fn kind_of(b: &PartBody) -> &'static str {
         PartBody::Checks { .. } => "checks",
         PartBody::PullRequest { .. } => "pull_request",
         PartBody::Forked { .. } => "forked",
+        PartBody::Edited { .. } => "edited",
     }
 }
 

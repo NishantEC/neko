@@ -1,0 +1,282 @@
+{
+  "name": "edit-message",
+  "title": "Edit the message you sent: its files are put back, the new run makes its own, and the old version stays to read",
+  "about": "A run edits files in its own worktree (a README edit, a new module, a deleted file, a moved file). The person edits their message (the pencil beside it): Save puts back what that run changed, then a new run, in a fresh conversation because it was the thread's first message, makes different files (notes). The old message and its run stay behind a small switcher, 1 of 2 and 2 of 2: version 1 is shown read-only, then version 2 again. Nothing about the files changes by stepping.",
+  "cli": [
+    "fake"
+  ],
+  "window": true,
+  "setup": {
+    "files": {
+      "acme-api": {
+        "git": true,
+        "files": {
+          "README.md": "# Acme\nA small project.\n",
+          "OLD.md": "Old notes\n",
+          "docs/guide.md": "# Guide\n"
+        }
+      }
+    },
+    "daemon_env": {
+      "NEKO_FAKE_RECORD": "$work/fake-record.jsonl"
+    }
+  },
+  "steps": [
+    {
+      "do": "git-record",
+      "repo": "$files/acme-api",
+      "as": "before"
+    },
+    {
+      "do": "choose-folder",
+      "path": "$files/acme-api"
+    },
+    {
+      "do": "click",
+      "on": {
+        "key": "composer-input"
+      }
+    },
+    {
+      "do": "type",
+      "text": "Tidy the project [fake:edit]"
+    },
+    {
+      "do": "key",
+      "key": "return"
+    },
+    {
+      "do": "wait",
+      "until": {
+        "all": [
+          {
+            "see": {
+              "key": "band-title",
+              "text": "Tidy the project"
+            }
+          },
+          {
+            "see": {
+              "name": "Worked for"
+            }
+          }
+        ]
+      },
+      "within": 15,
+      "expect": "The run edits files in its worktree and finishes"
+    },
+    {
+      "do": "assert",
+      "that": {
+        "all": [
+          {
+            "sh": {
+              "run": "cd \"$(git -C files/acme-api worktree list --porcelain | sed -n 's/^worktree //p' | tail -n 1)\" && cat README.md",
+              "has": "tidy"
+            }
+          },
+          {
+            "sh": {
+              "run": "cd \"$(git -C files/acme-api worktree list --porcelain | sed -n 's/^worktree //p' | tail -n 1)\" && ls src/retry/mod.rs docs/start.md && ! test -e OLD.md && echo gone",
+              "has": "gone"
+            }
+          }
+        ]
+      },
+      "expect": "Before the edit the worktree holds the run's changes: README tidied, a new module, OLD.md deleted, the guide moved"
+    },
+    {
+      "do": "wait",
+      "until": {
+        "see": {
+          "key": "task-message-edit",
+          "role": "button"
+        }
+      },
+      "within": 10,
+      "expect": "The only message there is, once its run has ended, has the pencil"
+    },
+    {
+      "do": "click",
+      "on": {
+        "key": "task-message-edit"
+      },
+      "fate": false,
+      "why": "The pencil opens the editor: nothing is sent yet"
+    },
+    {
+      "do": "wait",
+      "until": {
+        "all": [
+          {
+            "see": {
+              "key": "edit-save"
+            }
+          },
+          {
+            "see": {
+              "key": "edit-cancel"
+            }
+          }
+        ]
+      },
+      "within": 10,
+      "expect": "The bubble has become an editor holding the words, with Save and Cancel"
+    },
+    {
+      "do": "snap",
+      "name": "editing",
+      "expect": "The editor in the message's place, with its words and the note about what Save does"
+    },
+    {
+      "do": "key",
+      "key": "cmd+a"
+    },
+    {
+      "do": "type",
+      "text": "Add notes instead [fake:cattain-notes]"
+    },
+    {
+      "do": "click",
+      "on": {
+        "key": "edit-save"
+      },
+      "fate": false,
+      "why": "Save is the edit's own request, not a follow-up: it has its own check below (the new run's words reached the agent)"
+    },
+    {
+      "do": "wait",
+      "until": {
+        "sh": {
+          "run": "grep -c 'Add notes instead' fake-record.jsonl || true",
+          "is": "1"
+        }
+      },
+      "within": 30,
+      "expect": "The new run was started with the edited words"
+    },
+    {
+      "do": "wait",
+      "until": {
+        "all": [
+          {
+            "see": {
+              "key": "part-*-prev"
+            }
+          },
+          {
+            "see": {
+              "name": "Worked for"
+            }
+          }
+        ]
+      },
+      "within": 30,
+      "expect": "The new run ends and its message shows the switcher: version 2 of 2"
+    },
+    {
+      "do": "assert",
+      "that": {
+        "all": [
+          {
+            "sh": {
+              "run": "cd \"$(git -C files/acme-api worktree list --porcelain | sed -n 's/^worktree //p' | tail -n 1)\" && cat OLD.md docs/guide.md",
+              "has": "Old notes"
+            }
+          },
+          {
+            "sh": {
+              "run": "cd \"$(git -C files/acme-api worktree list --porcelain | sed -n 's/^worktree //p' | tail -n 1)\" && test ! -e src/retry && test ! -e logo.png && test -e NOTES.md && echo remade",
+              "has": "remade"
+            }
+          },
+          {
+            "sh": {
+              "run": "cd \"$(git -C files/acme-api worktree list --porcelain | sed -n 's/^worktree //p' | tail -n 1)\" && cat README.md",
+              "has": "small"
+            }
+          },
+          {
+            "sh": {
+              "run": "grep -c -- '--fork-session' fake-record.jsonl || true",
+              "is": "0"
+            }
+          }
+        ]
+      },
+      "expect": "The first run's files were put back (OLD.md and the guide are back, the retry module and logo are gone) and the new run made its own (NOTES.md and DIGEST.md; the README is as it was before the first run). It was the thread's first message, so its conversation is a fresh one: no fork"
+    },
+    {
+      "do": "assert",
+      "that": {
+        "git_same": "before"
+      },
+      "expect": "The person's checkout is untouched through all of it"
+    },
+    {
+      "do": "snap",
+      "name": "version-2",
+      "expect": "The edited message with its run, and under it 2 of 2"
+    },
+    {
+      "do": "click",
+      "on": {
+        "key": "part-*-prev"
+      },
+      "fate": false,
+      "why": "Stepping back only changes what is read"
+    },
+    {
+      "do": "wait",
+      "until": {
+        "see": {
+          "key": "task-message-old"
+        }
+      },
+      "within": 10,
+      "expect": "Version 1 is shown: the first message, its run, and the note that it is an earlier version, read only"
+    },
+    {
+      "do": "assert",
+      "that": {
+        "all": [
+          {
+            "see": {
+              "text": "Tidy the project [fake:edit]"
+            }
+          },
+          {
+            "sh": {
+              "run": "cd \"$(git -C files/acme-api worktree list --porcelain | sed -n 's/^worktree //p' | tail -n 1)\" && test -e NOTES.md && test ! -e src/retry && echo same",
+              "has": "same"
+            }
+          }
+        ]
+      },
+      "expect": "The old words are on screen, and the files are still the new run's: reading changes nothing"
+    },
+    {
+      "do": "snap",
+      "name": "version-1",
+      "expect": "1 of 2: the earlier message and its run, with the read-only note"
+    },
+    {
+      "do": "click",
+      "on": {
+        "key": "task-message-next"
+      },
+      "fate": false,
+      "why": "Stepping forward only changes what is read"
+    },
+    {
+      "do": "wait",
+      "until": {
+        "see": {
+          "key": "part-*-prev"
+        }
+      },
+      "within": 10,
+      "expect": "Back on version 2, the one in use"
+    }
+  ]
+}

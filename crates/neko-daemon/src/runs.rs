@@ -147,6 +147,8 @@ pub struct Runs {
     pub owing: crate::recipes::Owing,
     /// What one checkpoint may take (docs/knowledge/undo.md).
     pub undo_limits: neko_core::checkpoint::Limits,
+    /// Threads whose next run is an edited message's (`edit.rs`): the run before the edited one, and so the session it forks.
+    pub editing: Mutex<HashMap<TaskId, crate::edit::EditBase>>,
 }
 
 impl Runs {
@@ -163,6 +165,7 @@ impl Runs {
             undoing: Mutex::new(Default::default()),
             owing: Default::default(),
             undo_limits: neko_core::checkpoint::Limits::from_env(),
+            editing: Mutex::new(HashMap::new()),
         }
     }
 
@@ -373,6 +376,8 @@ pub fn started_by_neko(task: &Task, words: Option<&str>, wake: bool) -> bool {
 fn run(shared: &Arc<Shared>, task: &Task, words: Option<String>, wake: Option<Vec<neko_core::subagents::WakeRow>>, carried: Vec<neko_core::subagents::WakeRow>, shown: bool, run_id: &neko_protocol::RunId, cancelled: &Arc<AtomicBool>) {
     // How many tries of checks this run's chain used before it (docs/knowledge/checks.md): none for a run nobody's checks started.
     let used = crate::checks::begin(shared, &task.id);
+    // An edited message's run (`edit.rs`): it forks the session before the edited one, whatever came after it.
+    let editing = lock(&shared.runs.editing).remove(&task.id);
     // The recipe (docs/knowledge/recipes.md): whether this run is the review pass, and whether it is one the person began (only those are reviewed).
     let is_review = crate::recipes::take_review_mark(shared, &task.id);
     // A review owed by an earlier run that a queued message pre-empted is not owed any more: this run decides afresh.
@@ -439,12 +444,22 @@ fn run(shared: &Arc<Shared>, task: &Task, words: Option<String>, wake: Option<Ve
     };
     // Only a session the CLI itself said it was in at a run's start is resumed: a run's session is written from its CLI's own start,
     // never before (docs/knowledge/runtimes.md, "A lost session").
-    let resume = lock(&shared.core).store.runs_of(&task.id).ok().and_then(|runs| runs.iter().rev().find_map(|r| r.session.clone()));
+    // Versions an edit replaced are not the conversation: their sessions are never resumed (`neko_protocol::edits`).
+    let resume = {
+        let core = lock(&shared.core);
+        let old = neko_protocol::edits::superseded(&core.store.parts_of(&task.id).unwrap_or_default());
+        core.store.runs_of(&task.id).ok().and_then(|runs| neko_protocol::edits::newest_session(&runs, &old))
+    };
+    // The edited message's run resumes the session before the edited run (a fork of it), or starts fresh when that was the first message.
+    let (resume, edit_fork) = match &editing {
+        Some(e) => (e.session.clone(), e.session.is_some()),
+        None => (resume, false),
+    };
     // A forked thread's first run (docs/knowledge/side-and-fork.md): until one of its runs has a conversation of its own, it forks the
     // conversation it was made from (`--resume <that session> --fork-session`) or, from a summary, starts fresh; what the fork wants the
     // agent to know goes before the person's first words.
     let pending_fork = if resume.is_none() { lock(&shared.core).store.fork_of(&task.id).ok().flatten() } else { None };
-    let forking = pending_fork.as_ref().is_some_and(|f| f.session.is_some());
+    let forking = edit_fork || pending_fork.as_ref().is_some_and(|f| f.session.is_some());
     let resume = resume.or_else(|| pending_fork.as_ref().and_then(|f| f.session.clone()));
     // What the task's cat hands this run, read from its folder now (docs/knowledge/cats.md): RULES.md to a Cattain's own thread,
     // CREW.md to its crew. The run records the version. A Cattain's own thread runs with its access and model, and may read its project.
@@ -594,7 +609,7 @@ fn run(shared: &Arc<Shared>, task: &Task, words: Option<String>, wake: Option<Ve
     }
     // Undo (docs/knowledge/undo.md): runs the person undid cannot be redone after this one starts, and the agent hears first that
     // they were undone. Then the start checkpoint, before the agent can touch anything.
-    let told = crate::undo::before_run(shared, &task.id);
+    let told = crate::undo::before_run(shared, &task.id, editing.as_ref().map(|e| &e.from));
     crate::undo::at_start(shared, &task.id, &owner, &run_id, &place);
     let said = match &wake {
         Some(wakes) => neko_core::subagents::wake_message(wakes, task.subagent.is_some()),

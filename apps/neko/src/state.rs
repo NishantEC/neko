@@ -239,6 +239,8 @@ pub struct App {
     pub attach: crate::attach::Attach,
     /// Side questions, the fork menu and the selection's bar (`side.rs`).
     pub side: crate::side::Side,
+    /// The message editor and the versions in view (`edit.rs`).
+    pub edit: crate::edit::EditState,
     /// Folds the person opened (by key).
     pub open_folds: HashSet<String>,
     /// Whether the task's conversation shows its newest content (it reports this).
@@ -455,6 +457,8 @@ pub enum Asked {
     Side,
     /// A fork: the new thread opens when it comes; a refusal is said in a toast.
     Fork,
+    /// Save on an edited message (`edit.rs`): a refusal is said in the editor.
+    EditMessage,
     /// A press on a thread's merge card, or the Land row (the thread, to look at its overview again): a refusal is said in a panel.
     Landing { task: TaskId, merge: bool },
     /// What a commit would hold (`get_commit`), for the run card's and the Overview's Commit….
@@ -653,6 +657,7 @@ impl Default for App {
             replies: HashMap::new(),
             attach: Default::default(),
             side: Default::default(),
+            edit: Default::default(),
             open_folds: HashSet::new(),
             at_bottom: true,
             settings_open: false,
@@ -2091,7 +2096,7 @@ impl App {
         if self.terminal_reply(id, &reply) || self.browser_reply(id, &reply) || self.telegram_reply(id, &reply) || self.email_reply(id, &reply) {
             return;
         }
-        if self.cattain_reply(&asked, &reply) || self.side_reply(&asked, &reply) {
+        if self.cattain_reply(&asked, &reply) || self.side_reply(&asked, &reply) || self.edit_reply(&asked, &reply) {
             return;
         }
         if self.import_reply(&asked, &reply) {

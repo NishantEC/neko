@@ -70,7 +70,8 @@ pub fn fork(shared: &Arc<Shared>, task_id: &TaskId, run: Option<RunId>, summary:
     }
     let Some(folder) = source.folder.clone() else { return refused("Forking needs a project folder.") };
     // The conversation at that run: its own session, or the one it continued (a resumed run keeps its session's id).
-    let session = if summary { None } else { runs[..=at].iter().rev().find_map(|r| r.session.clone()) };
+    let old = neko_protocol::edits::superseded(&parts);
+    let session = if summary { None } else { neko_protocol::edits::newest_session(&runs[..=at], &old) };
     if !summary && session.is_none() {
         return refused("That run has no conversation to fork. Fork with a summary instead.");
     }

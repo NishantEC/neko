@@ -69,6 +69,8 @@ pub mod snooze;
 pub mod sidebar;
 pub mod side;
 pub mod side_view;
+pub mod edit;
+pub mod edit_view;
 pub mod state;
 pub mod status_mark;
 pub mod subagents;
@@ -295,6 +297,10 @@ pub fn on_key(s: &mut App, ev: &KeyEvent, tx: &mut Tx) -> bool {
         // card) and never stops a run (⌘. stops, and Escape in an empty composer): a reflexive Escape loses nothing.
         if s.context_open {
             s.context_open = false;
+            return true;
+        }
+        // An open message editor closes first: the message is as it was.
+        if s.edit_escape() {
             return true;
         }
         // A side question's panel, the fork menu or the selection's bar closes first.

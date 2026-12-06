@@ -172,6 +172,14 @@ keeps the folder as it is as a `before_undo-<n>` checkpoint, then undoes from th
 as it was before the undo, the person's later edits included. A "Redo anyway" keeps a `before_redo-<n>` checkpoint the same way;
 its ref keeps those files, but nothing on screen brings them back yet.
 
+## Editing a message (protocol 55)
+
+Editing the person's last message (`composer.md`) undoes that run with this same Undo, back to its start checkpoint, and so is refused with the same
+words when Undo is: a newer commit on the branch, a landing, files changed since (no "Undo anyway": the edit names them and stops), a run that
+committed (its own Undo asks first; Revert elsewhere). The run is then `Dropped` like any undone run a new message starts from, so it cannot be
+redone, and the agent is not told of it (the new run forks the session before it). A run an edit replaced offers no Undo or Redo from its card: its
+files were put back by the edit (`undo_run` refuses it in words).
+
 ## Housekeeping
 
 - **Removing a task** removes its refs in the repository and its shadow repository.

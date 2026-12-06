@@ -141,3 +141,10 @@ pub static IMPORT: Icon = Icon {
     view: 16.0,
     body: r#"<path d="M8 2.5v7.25" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><path d="m5 7 3 3 3-3" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M2.75 10.25v1.5a1.5 1.5 0 0 0 1.5 1.5h7.5a1.5 1.5 0 0 0 1.5-1.5v-1.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>"#,
 };
+
+/// A pencil: Edit message.
+pub static PENCIL: Icon = Icon {
+    name: "neko-pencil",
+    view: 16.0,
+    body: r#"<path d="M10.6 3.1a1.4 1.4 0 0 1 2 0l.3.3a1.4 1.4 0 0 1 0 2L6.2 12.1l-3 .8.8-3z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><path d="m9.4 4.4 2.2 2.2" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>"#,
+};

@@ -21,6 +21,7 @@ pub mod cats;
 pub mod channel;
 pub mod checks;
 pub mod commit;
+pub mod edits;
 pub mod email;
 pub mod import;
 pub mod land;
@@ -176,7 +177,11 @@ pub use waits::{EventKind, Wait, WaitKind};
 /// 54 (point at an element, docs/knowledge/browser.md; store unchanged): `browser_pick {task}` (reply `browser_picked {pick}`) gives the
 /// Browser tab a frozen look at the cat's page (a picture, the visible size and every visible element with a unique selector, its text,
 /// role, name and box), so the screen finds what the pointer is over itself.
-pub const PROTOCOL_VERSION: u32 = 54;
+/// 55 (editing a message, docs/knowledge/composer.md "Editing a message you sent"; 54 is the browser lane's; no store change): `edit_message {task, run,
+/// words, attachments}` replaces the person's last message (the one that started `run`) after undoing that run, and starts a new run in a fork of the
+/// session before it (replies `sent`, or `refused` with words); `PartBody::Edited` is the quiet record that links the replaced run to the new one, so
+/// the screen can fold the older versions behind "‹ 2 of 2 ›". Nothing is stored beside the parts table.
+pub const PROTOCOL_VERSION: u32 = 55;
 
 /// The WebSocket path, versioned with the contract.
 pub const WS_PATH: &str = "/v1/ws";
@@ -864,6 +869,10 @@ pub enum PartBody {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         carried: Option<String>,
     },
+    /// A message was edited (version 55): `from_run` (the run the old message started) is replaced by `to_run` (the run the edited one
+    /// started). Stored beside the new run's own parts; never drawn. The versions of one message are the chain of these links
+    /// (`edits.rs`); only the newest is live.
+    Edited { from_run: RunId, to_run: RunId },
     /// The agent made a Cattain with Neko's `make_cattain` (version 22): the quiet note in the thread that asked, "Made a Cattain: yuzu
     /// · iOS work · Open". `cat` is its id; `name` and `purpose` are as it was made (the cat itself says how it is now).
     CattainMade {
@@ -1836,6 +1845,17 @@ pub enum Request {
         #[serde(default, skip_serializing_if = "std::ops::Not::not")]
         summary: bool,
     },
+    /// Edit the person's last message (version 55): `run` is the run it started. The run's file changes are undone (refused in words when
+    /// they cannot be), then `words` (with a line for each attachment kept, `attach::line`; `attachments` are new ones to keep as well) is sent as a
+    /// new run in a fork of the conversation as it was before that run (a fresh conversation when it was the thread's first message). The old
+    /// message and run stay, read-only, as an earlier version. Replies `sent`, or `refused` with words (`busy` while the thread works).
+    EditMessage {
+        task: TaskId,
+        run: RunId,
+        words: String,
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        attachments: Vec<attach::AttachmentIn>,
+    },
     /// Take away the rule an "Always allow" answer made (version 44). It stops applying at the next request. Replies `ok`;
     /// `not_found` for an answer that made none or whose rule is gone already.
     RemoveRule { permission: PermissionId },
@@ -2328,7 +2348,7 @@ impl PartBody {
             PartBody::ToSubagent { text, .. } | PartBody::Brief { text, .. } => text,
             PartBody::CattainMade { name, .. } => name,
             PartBody::Forked { title, .. } => title,
-            PartBody::Permission { .. } | PartBody::RulesChanged { .. } | PartBody::KittenMerge { .. } | PartBody::Landed { .. } | PartBody::Checks { .. } | PartBody::PullRequest { .. } => "",
+            PartBody::Permission { .. } | PartBody::RulesChanged { .. } | PartBody::Edited { .. } | PartBody::KittenMerge { .. } | PartBody::Landed { .. } | PartBody::Checks { .. } | PartBody::PullRequest { .. } => "",
         }
     }
 }

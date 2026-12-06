@@ -63,6 +63,13 @@ key is `part-N-…`, N names its part). The bar is a toolbar; its three actions 
 Capy's ⇧⌘S and ⇧⌘M are Neko's Settle and Choose the model, so these are ⌥⌘S (Side question…), ⌥⌘F (Fork from Here…) and ⌥⌘C (Comment on
 Selection); all in the Thread menu and in Settings ▸ Shortcuts. Escape closes the fork menu, then the panel (a Keep/Discard line first).
 
+## Editing a message uses the same fork (protocol 55)
+
+`edit_message` (`composer.md`, "Editing a message you sent") starts its new run as `--resume <session before the edited run> --fork-session`, from the
+run before the edited message: the whole conversation up to the run before it, exactly what the agent saw before that message, so nothing needs cutting.
+When the edited message was the thread's first, there is nothing before it and the new run starts a fresh session (no `--resume`). Sessions of runs an edit
+replaced are skipped by every later reader of "the thread's newest session" (a follow-up, a side question, Fork from here: `edits::newest_session`).
+
 ## Checked
 
 `crates/neko-daemon/tests/side_fork.rs` (the arguments, isolation, read only, concurrency and heat, close, fork full and summary, the copy's

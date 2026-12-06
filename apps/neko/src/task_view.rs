@@ -346,6 +346,10 @@ fn blocks<'a>(book: &'a Book) -> Vec<Block<'a>> {
     let by_id: HashMap<&RunId, &'a Run> = book.runs.iter().map(|r| (&r.id, r)).collect();
     let within = |p: &Part| book.runs.iter().find(|r| r.started_ms <= p.at_ms && r.ended_ms.is_none_or(|e| p.at_ms <= e)).map(|r| r.id.clone());
     for p in &book.parts {
+        // The link between a message and its edit is a record, never drawn (`edit.rs`).
+        if let PartBody::Edited { .. } = p.body {
+            continue;
+        }
         if let PartBody::Person { .. } = p.body {
             match (p.run.is_none().then(|| within(p)).flatten(), out.last_mut()) {
                 (Some(run), Some(Block::Run(r, parts))) if r.id == run => parts.push(p),
@@ -396,6 +400,25 @@ fn blocks<'a>(book: &'a Book) -> Vec<Block<'a>> {
         }
     }
     out
+}
+
+/// The blocks of an edited message's versions that are not the one in view are left out: each message that was edited shows one version at
+/// a time (the newest, until the person steps back with "‹ ›"), its run beside it.
+fn in_view<'a>(s: &App, task: &Task, book: &'a Book, all: Vec<Block<'a>>) -> Vec<Block<'a>> {
+    let mut out_of_view: HashSet<RunId> = HashSet::new();
+    for chain in neko_protocol::edits::chains(&book.parts) {
+        let shown = s.version_shown(&task.id, &chain);
+        out_of_view.extend(chain.iter().enumerate().filter(|(i, _)| *i != shown).map(|(_, r)| r.clone()));
+    }
+    if out_of_view.is_empty() {
+        return all;
+    }
+    all.into_iter()
+        .filter(|b| match b {
+            Block::Person(p) | Block::Loose(p) => p.run.as_ref().is_none_or(|r| !out_of_view.contains(r)),
+            Block::Run(r, _) => !out_of_view.contains(&r.id),
+        })
+        .collect()
 }
 
 /// A run's parts cut where the person's steered words fell: one piece before each, and the rest after the last.
@@ -459,7 +482,7 @@ fn part_el(s: &App, t: &Theme, book: &Book, r: &Run, w: &Who, p: &Part, streamin
         PartBody::ToSubagent { .. } => crate::subagents_view::to_kitten_note(s, t, p, &w.subject()),
         PartBody::CattainMade { .. } => crate::cattain_view::made_note(s, t, p),
         PartBody::Forked { .. } => crate::side_view::forked_note(s, t, p),
-        PartBody::Person { .. } | PartBody::RulesChanged { .. } | PartBody::Subagent { .. } | PartBody::Wake { .. } | PartBody::CrewWake { .. } | PartBody::EventWake { .. } | PartBody::Brief { .. } | PartBody::KittenMerge { .. } | PartBody::Landed { .. } | PartBody::Checks { .. } | PartBody::PullRequest { .. } => None,
+        PartBody::Edited { .. } | PartBody::Person { .. } | PartBody::RulesChanged { .. } | PartBody::Subagent { .. } | PartBody::Wake { .. } | PartBody::CrewWake { .. } | PartBody::EventWake { .. } | PartBody::Brief { .. } | PartBody::KittenMerge { .. } | PartBody::Landed { .. } | PartBody::Checks { .. } | PartBody::PullRequest { .. } => None,
     }
 }
 
@@ -844,7 +867,7 @@ fn plan_of(s: &App, t: &Theme, task: &Task, book: &Book) -> Plan {
             Some((c, said)) => vec![turn::person_from_cat(s, t, "task-message", "task-words", said, c)],
             // A kitten's first words are its brief, written by the agent that started it: "Brief from Claude", never a person's bubble.
             None if task.subagent.is_some() => vec![turn::brief_from(s, t, "task-message", "task-words", &task.words, &crate::subagents::asked_whom(s.parent_of(task)))],
-            None => vec![turn::person(s, t, "task-message", "task-words", &task.words)],
+            None => head_message(s, t, task, book).into_iter().collect(),
         },
     } };
     if !task.cattain && book.loaded && book.runs.is_empty() && book.parts.is_empty() && task.status == neko_protocol::TaskStatus::New && task.subagent.is_none() {
@@ -852,7 +875,7 @@ fn plan_of(s: &App, t: &Theme, task: &Task, book: &Book) -> Plan {
     }
     let mut rows = vec![Row::Head];
     let mut keys = vec!["row-head".to_owned()];
-    let all = blocks(book);
+    let all = in_view(s, task, book, blocks(book));
     let blocks = all.len();
     for b in &all {
         keys.push(row_key(b));
@@ -869,7 +892,14 @@ fn plan_of(s: &App, t: &Theme, task: &Task, book: &Book) -> Plan {
     // A thread resting on its subagents ends on what it waits for (a Cattain, on its crew); one that asked, on its question.
     tail.extend(crate::crew_view::waiting_line(s, t, task).or_else(|| crate::subagents_view::waiting_line(s, t, task)).or_else(|| crate::waits::waiting_line(s, t, task)));
     tail.extend(crate::subagents_view::question_block(s, t, task, book.runs.last()));
-    Plan { rows, keys, blocks, head, tail, offers: undo::offers_after(&book.runs, &undo::landed_ms(&book.parts)) }
+    let old = neko_protocol::edits::superseded(&book.parts);
+    let mut offers = undo::offers_after(&book.runs, &undo::landed_ms(&book.parts));
+    for (o, r) in offers.iter_mut().zip(&book.runs) {
+        if old.contains(&r.id) {
+            *o = Offer { undone: o.undone || o.action.is_some() || o.review, ..Offer::default() };
+        }
+    }
+    Plan { rows, keys, blocks, head, tail, offers }
 }
 
 /// The elements of row `i` of the plan.
@@ -878,7 +908,7 @@ fn build_row(s: &App, t: &Theme, task: &Task, book: &Book, plan: &Plan, i: usize
     match plan.rows.get(i) {
         Some(Row::Head) => plan.head.clone(),
         Some(Row::Tail) => plan.tail.clone(),
-        Some(Row::Person(at)) => part(at).map(|p| vec![person_turn(s, t, task, p)]).unwrap_or_default(),
+        Some(Row::Person(at)) => part(at).map(|p| vec![person_turn(s, t, task, book, p)]).unwrap_or_default(),
         Some(Row::Loose(at)) => part(at)
             .and_then(|p| {
                 notice(t, p).or_else(|| crate::side_view::forked_note(s, t, p)).or_else(|| crate::cattain_view::brief(s, t, book, p)).or_else(|| rules_changed(t, p)).or_else(|| crate::subagents_view::wake_note(s, t, p)).or_else(|| crate::crew_view::wake_note(s, t, p)).or_else(|| crate::waits::wake_note(s, t, p)).or_else(|| crate::waits::round_message(s, t, p)).or_else(|| crate::land_view::merge_card(s, t, p)).or_else(|| crate::ship_view::landed_line(s, t, p)).or_else(|| crate::pr_view::card(s, t, p)).or_else(|| crate::checks_view::card(s, t, p)).or_else(|| crate::subagents_view::card_stack(s, t, &[p]))
@@ -896,9 +926,39 @@ fn build_row(s: &App, t: &Theme, task: &Task, book: &Book, plan: &Plan, i: usize
     }
 }
 
+/// The thread's first message (its words), with its Edit and, once it was edited, its versions. When a later version is the one in view the
+/// words are that version's message, drawn where it stands, and this is nothing.
+fn head_message(s: &App, t: &Theme, task: &Task, book: &Book) -> Option<El> {
+    // A round's, a cat's or a kitten's first words were not the person's: no Edit.
+    let Some(run) = crate::edit::head_run(book).filter(|_| task.round.is_none() && task.started_by.is_none() && !task.cattain) else {
+        return Some(turn::person(s, t, "task-message", "task-words", &task.words));
+    };
+    let chain = neko_protocol::edits::chain_of(&book.parts, run);
+    if let Some(c) = &chain
+        && s.version_shown(&task.id, c) != 0
+    {
+        return None;
+    }
+    if s.editing().is_some_and(|e| &e.run == run)
+        && let Some(editor) = crate::edit_view::editor(s, t, "task-message")
+    {
+        return Some(editor);
+    }
+    let live = chain.as_ref().is_none_or(|c| c.last() == Some(run));
+    let extra = live.then(|| crate::edit_view::pencil(t, "task-message", run, &s.edit_rule(task, book, run)));
+    let below = chain.as_ref().map(|c| {
+        let mut b = col().w_full().child(crate::edit_view::switcher(s, t, "task-message", &task.id, c));
+        if !live {
+            b = b.child(crate::edit_view::old_note(t, "task-message"));
+        }
+        b
+    });
+    Some(turn::person_full(s, t, "task-message", "task-words", &task.words, extra, below))
+}
+
 /// A part of the person's as a turn: in a kitten's conversation it is its parent's (an answer, or more to do); words its Cattain sent
 /// (`message_crew`) are the Cattain's, led by its face.
-fn person_turn(s: &App, t: &Theme, task: &Task, p: &Part) -> El {
+fn person_turn(s: &App, t: &Theme, task: &Task, book: &Book, p: &Part) -> El {
     let (key, words_key) = (format!("part-{}", p.seq), format!("part-{}-words", p.seq));
     if task.subagent.is_some() {
         return turn::person_from(s, t, &key, &words_key, p.body.text(), &crate::subagents::asked_whom(s.parent_of(task)));
@@ -906,9 +966,33 @@ fn person_turn(s: &App, t: &Theme, task: &Task, p: &Part) -> El {
     match crate::crew_view::not_the_persons(s, task, p.body.text(), false) {
         Some((c, said)) => turn::person_from_cat(s, t, &key, &words_key, said, c),
         None => {
-            // Fork from here: at the end of the run this message began (a message with no run has no end to fork at).
-            let extra = p.run.as_ref().filter(|r| book_run_ended(s, task, r)).map(|run| crate::side_view::fork_button(t, &key, &task.id, Some(run.clone())));
-            turn::person_with(s, t, &key, &words_key, p.body.text(), extra)
+            let Some(run) = p.run.as_ref() else { return turn::person_with(s, t, &key, &words_key, p.body.text(), None) };
+            // The editor takes the bubble's place while it is open.
+            if s.editing().is_some_and(|e| &e.run == run)
+                && let Some(editor) = crate::edit_view::editor(s, t, &key)
+            {
+                return editor;
+            }
+            let chain = neko_protocol::edits::chain_of(&book.parts, run);
+            // Only the newest version of a message is live: the earlier ones are read, and have no Edit and no fork.
+            let live = chain.as_ref().is_none_or(|c| c.last() == Some(run));
+            let mut actions: Vec<El> = Vec::new();
+            if live {
+                actions.push(crate::edit_view::pencil(t, &key, run, &s.edit_rule(task, book, run)));
+                // Fork from here: at the end of the run this message began.
+                if book_run_ended(s, task, run) {
+                    actions.push(crate::side_view::fork_button(t, &key, &task.id, Some(run.clone())));
+                }
+            }
+            let extra = (!actions.is_empty()).then(|| row().gap(t.space.at(0.5)).children(actions));
+            let below = chain.as_ref().map(|c| {
+                let mut b = col().w_full().child(crate::edit_view::switcher(s, t, &key, &task.id, c));
+                if !live {
+                    b = b.child(crate::edit_view::old_note(t, &key));
+                }
+                b
+            });
+            turn::person_full(s, t, &key, &words_key, p.body.text(), extra, below)
         }
     }
 }
