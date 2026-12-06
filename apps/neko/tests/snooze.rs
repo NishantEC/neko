@@ -85,10 +85,10 @@ fn the_row_menu_has_the_snooze_rows_and_every_row_shows_its_letter() {
     for dark in [false, true] {
         let rt = runtime((1200.0, 800.0), dark, scene("threads-snooze-menu"));
         let said = texts(&rt);
-        for words in ["Pin to top", "Settle", "Mark as unread", "Archive", "Later today", "Tomorrow morning", "Next week", "Pick a time…", "Remove thread…"] {
+        for words in ["Pin to top", "Settle", "Mark as unread", "Archive", "Snooze…", "Remove thread…"] {
             assert!(said.iter().any(|t| t == words), "the menu has {words}: {said:?}");
         }
-        for letter in ["P", "S", "U", "A", "L", "T", "W", "Z"] {
+        for letter in ["P", "S", "U", "A", "Z"] {
             assert!(said.iter().any(|t| t == letter), "the letter {letter} is shown");
         }
     }
@@ -101,13 +101,13 @@ fn a_snoozed_threads_menu_offers_unsnooze() {
     rt.update(move |s, _| s.menu_open = Some(format!("thread-menu-{}", id.0)));
     settle(&mut rt);
     let said = texts(&rt);
-    assert!(said.iter().any(|t| t == "Unsnooze") && !said.iter().any(|t| t == "Later today"), "{said:?}");
+    assert!(said.iter().any(|t| t == "Unsnooze") && !said.iter().any(|t| t == "Snooze…"), "{said:?}");
 }
 
 #[test]
 fn letters_act_while_a_row_menu_is_open_and_do_nothing_otherwise() {
     let mut rt = runtime((1200.0, 800.0), false, scene("threads-snooze-menu"));
-    // Z is Pick a time…: the panel opens.
+    // Z is Snooze…: the panel opens.
     press(&mut rt, Key::Text("z".into()), Mods::default());
     assert!(rt.state.snooze_dialog.is_some(), "Z opens the panel");
     assert!(rt.state.menu_open.is_none(), "and shuts the menu");

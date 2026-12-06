@@ -138,10 +138,9 @@ impl App {
     }
 
     /// A letter typed while a thread's row menu is open (the letters it shows at the right): P pin, S settle, U unread, A archive,
-    /// L, T and W snooze until Later today, Tomorrow morning or Next week, Z the Pick a time panel (or Unsnooze). The menu's own
+    /// Z the Snooze panel (or Unsnooze). The menu's own
     /// typeahead would only move the highlight; these act. True when the key was one of them (a row that is off takes it and says so).
     pub fn thread_menu_key(&mut self, ch: &str) -> bool {
-        use neko_protocol::snooze::SnoozeUntil;
         let Some(id) = self.menu_open.as_deref().and_then(|k| k.strip_prefix("thread-menu-")).map(|k| TaskId(k.to_owned())) else { return false };
         let Some(t) = self.task_by(&id) else { return false };
         let (pinned, settled, archived, snoozed, unread) = (t.pinned, t.settled, t.archived, t.snoozed(), t.unread());
@@ -152,9 +151,6 @@ impl App {
             "u" if unread => self.mark_read(&id),
             "u" if self.open.as_ref() == Some(&id) => self.menu_open = None,
             "u" => self.mark_unread(&id),
-            "l" if !snoozed => self.snooze_thread(&id, SnoozeUntil::LaterToday),
-            "t" if !snoozed => self.snooze_thread(&id, SnoozeUntil::TomorrowMorning),
-            "w" if !snoozed => self.snooze_thread(&id, SnoozeUntil::NextWeek),
             "z" if snoozed => self.unsnooze_thread(&id),
             "z" => self.open_snooze_dialog(&id),
             _ => return false,

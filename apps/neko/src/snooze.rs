@@ -172,7 +172,7 @@ pub fn dialog(s: &App, t: &Theme, layer: &mut Vec<rune::El>) {
     let Some(d) = &s.snooze_dialog else { return };
     let title = s.task_of(&d.task).map_or_else(String::new, |x| x.title.clone());
     let quick = |key: &'static str, words: &'static str, until: SnoozeUntil, id: TaskId| {
-        Button::<App>::new(key, words).variant(ButtonVariant::Secondary).on_press(move |s: &mut App| s.snooze_thread(&id, until.clone())).build(t).w_full()
+        Button::<App>::new(key, words).variant(ButtonVariant::Secondary).full().on_press(move |s: &mut App| s.snooze_thread(&id, until.clone())).build(t)
     };
     let days = s.snooze_days();
     let labels: Vec<&str> = days.iter().map(String::as_str).collect();

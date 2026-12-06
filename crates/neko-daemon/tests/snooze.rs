@@ -190,3 +190,53 @@ fn settling_a_day_after_done_is_off_until_asked_and_leaves_what_waits() {
     let a = get(&mut c, &asking.id);
     assert!(!a.settled && a.needs_you, "a request waits");
 }
+
+fn git(dir: &std::path::Path, args: &[&str]) -> String {
+    let out = std::process::Command::new("git").arg("-C").arg(dir).args(args).env("GIT_TERMINAL_PROMPT", "0").output().unwrap();
+    assert!(out.status.success(), "git {args:?}: {}", String::from_utf8_lossy(&out.stderr));
+    String::from_utf8_lossy(&out.stdout).trim().to_owned()
+}
+
+/// A thread in the project that makes one commit on its own branch, finished.
+fn committing_thread(c: &mut Client, workspace: &str, commits: usize) -> Task {
+    let words = format!("Write a changelog [fake:commit:{commits}]");
+    let t = match c.request(Request::CreateTask { crew: None, words, workspace: Some(workspace.to_owned()), in_folder: false, from_branch: None, choices: Default::default() }).unwrap() {
+        Reply::Task { task } => task,
+        r => panic!("create: {r:?}"),
+    };
+    heard(c, &t.id, "it to finish", |t| t.status == TaskStatus::Done)
+}
+
+#[test]
+fn settling_a_day_after_done_never_settles_a_thread_whose_own_copy_has_unlanded_work() {
+    let root = temp_dir("settle-unlanded").canonicalize().unwrap();
+    let repo = root.join("acme-api");
+    std::fs::create_dir_all(&repo).unwrap();
+    git(&repo, &["init", "-q", "-b", "main"]);
+    std::fs::write(repo.join("README.md"), "# Acme\n").unwrap();
+    git(&repo, &["add", "-A"]);
+    git(&repo, &["-c", "user.name=Asha", "-c", "user.email=asha@example.com", "-c", "commit.gpgsign=false", "commit", "-q", "-m", "first"]);
+    let d = daemon("settle-unlanded");
+    let mut c = screen(&d);
+    let Reply::Workspace { workspace, .. } = c.request(Request::AddWorkspace { folder: repo.to_string_lossy().into_owned() }).unwrap() else { panic!("add") };
+    let unlanded = committing_thread(&mut c, &workspace.id, 2);
+    let landed = committing_thread(&mut c, &workspace.id, 1);
+    // One is landed in main (a squash); the other's commit is still only on its own branch.
+    assert_eq!(c.request(Request::Land { task: landed.id.clone(), how: LandHow::Squash, confirmed: true }).unwrap(), Reply::Ok);
+    for id in [&unlanded.id, &landed.id] {
+        put(&mut c, Request::MarkRead { task: id.clone() });
+    }
+    let Reply::Runtimes { mut settings, .. } = c.request(Request::ListRuntimes).unwrap() else { panic!("runtimes") };
+    settings.settle_after_done = true;
+    assert!(matches!(c.request(Request::SetSettings { settings }).unwrap(), Reply::Settings { .. }));
+    clock(&mut c, 2 * 24 * HOUR_MS);
+    heard(&mut c, &landed.id, "the landed thread to settle", |t| t.settled);
+    std::thread::sleep(Duration::from_millis(800));
+    assert!(!get(&mut c, &unlanded.id).settled, "work that has not landed keeps the thread where the person will see it");
+    // Landing it lets the next look settle it.
+    assert_eq!(c.request(Request::Land { task: unlanded.id.clone(), how: LandHow::Squash, confirmed: true }).unwrap(), Reply::Ok);
+    put(&mut c, Request::MarkRead { task: unlanded.id.clone() });
+    clock(&mut c, 3 * 24 * HOUR_MS);
+    heard(&mut c, &unlanded.id, "the thread to settle once it landed", |t| t.settled);
+    let _ = std::fs::remove_dir_all(root);
+}

@@ -205,7 +205,7 @@ migrated for them; Archive and Settle data work as before.
 - **Early wake:** the same, at once, when something new happens in it: the agent's words, a run's end, a request, a question, a
   failure, a run starting (the person's message), and a status change of one of its kittens (a report, a question, a request). Written in
   the transaction of that change (`neko_core::snooze::wake_early`).
-- **Ways in:** the row menu (Later today L, Tomorrow morning T, Next week W, Pick a time… Z, or Unsnooze Z), the band's menu (Snooze…),
+- **Ways in:** the row menu (Snooze… Z, or Unsnooze Z: one row, because the kit's menu is 320 points high at most and scrolls beyond, and Remove thread… must stay in view), the band's menu (Snooze…),
   Thread ▸ Snooze… and ⌥⌘Z on the thread in view (opens the panel with the four choices, or ends its snooze), the Overview's Put away
   section. A toast says `Snoozed until <when>` and offers Undo (also ⌘Z). Search finds a snoozed thread by its words.
 - **The panel** (`snooze.rs`): three quick buttons, then a day choice and a time field; Snooze is off until the time reads as a time.
@@ -227,8 +227,7 @@ list order (Pinned, then each project; folds and "Show more" do not hide one: th
 view, wrapping. With none unread a quiet toast and announcement say "Nothing unread" and nothing moves. Snoozed, settled and archived
 threads are not counted. Mark as unread was already in the row menu.
 
-**Letters on the row menu:** with a thread's row menu open, P pin, S settle, U unread (or read), A archive, L/T/W snooze, Z pick a time
-(or unsnooze). They are shown at the right of each row and act (`App::thread_menu_key`, before the menu's own typeahead, which would
+**Letters on the row menu:** with a thread's row menu open, P pin, S settle, U unread (or read), A archive, Z snooze (or unsnooze). They are shown at the right of each row and act (`App::thread_menu_key`, before the menu's own typeahead, which would
 only move the highlight). A bare letter with no menu open is still not ours: the list jumps to a typed name.
 
 Tests: `crates/neko-protocol/src/snooze.rs` (the four times, DST both ways, a skipped morning), `crates/neko-core/tests/snooze.rs`

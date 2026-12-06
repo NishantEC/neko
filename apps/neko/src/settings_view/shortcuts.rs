@@ -46,7 +46,7 @@ pub fn rows(s: &App) -> Vec<Shortcut> {
         sc("Threads", "Mark the thread in view unread", &["⇧ ⌘ U"], "unread read"),
         sc("Threads", "Snooze the thread in view (or end its snooze)", &["⌥ ⌘ Z"], "snoozed later tomorrow next week remind"),
         sc("Threads", "Jump to the next or previous unread thread, wrapping", &["⌥ ⇧ ⌘ ↓", "⌥ ⇧ ⌘ ↑"], "unread next previous inbox"),
-        sc("Threads", "With a thread's menu open: P pin, S settle, U unread, A archive, L, T, W or Z snooze", &["P", "S", "U", "A", "L", "T", "W", "Z"], "menu letters row"),
+        sc("Threads", "With a thread's menu open: P pin, S settle, U unread, A archive, Z snooze", &["P", "S", "U", "A", "Z"], "menu letters row"),
         sc("Threads", "Take back what the newest toast offers", &["⌘ Z"], "undo"),
         sc("Threads", "Stop the thread in view (asks first when kittens would stop too)", &["⌘ ."], "stop cancel period interrupt"),
         sc("Threads", "Allow the waiting request once, from anywhere in its thread", &["⌘ ↩"], "permission approve allow return"),

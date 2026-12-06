@@ -332,24 +332,14 @@ fn thread_menu(s: &App, t: &Theme, task: &Task, layer: &mut Vec<El>) -> El {
     menu_named(menu, t, layer, &name, open)
 }
 
-/// The snooze rows of a thread's menu: Later today, Tomorrow morning, Next week and Pick a time…, or Unsnooze for a thread that is snoozed.
-/// Off while the thread cannot be snoozed (it works).
+/// The snooze row of a thread's menu: Snooze… (the panel has the four choices), or Unsnooze for a thread that is snoozed. One row, not
+/// four: the kit's menu is 320 points high at most and scrolls past that, and Remove thread… must never be hidden below the fold.
 fn snooze_items(s: &App, task: &Task, menu: DropdownMenu<App>) -> DropdownMenu<App> {
-    use neko_protocol::snooze::SnoozeUntil;
     let id = task.id.clone();
     if task.snoozed() {
-        return menu.separator().item(DropdownMenuItem::new("Unsnooze").shortcut("Z").on_select(move |s: &mut App| s.unsnooze_thread(&id)));
+        return menu.item(DropdownMenuItem::new("Unsnooze").shortcut("Z").on_select(move |s: &mut App| s.unsnooze_thread(&id)));
     }
-    let off = !s.can_snooze(&task.id);
-    let mut menu = menu.separator();
-    for (words, key, until) in [("Later today", "L", Some(SnoozeUntil::LaterToday)), ("Tomorrow morning", "T", Some(SnoozeUntil::TomorrowMorning)), ("Next week", "W", Some(SnoozeUntil::NextWeek)), ("Pick a time…", "Z", None)] {
-        let id = id.clone();
-        menu = menu.item(DropdownMenuItem::new(words).shortcut(key).disabled(off).on_select(move |s: &mut App| match &until {
-            Some(u) => s.snooze_thread(&id, u.clone()),
-            None => s.open_snooze_dialog(&id),
-        }));
-    }
-    menu
+    menu.item(DropdownMenuItem::new("Snooze…").shortcut("Z").disabled(!s.can_snooze(&task.id)).on_select(move |s: &mut App| s.open_snooze_dialog(&id)))
 }
 
 /// One of Pin, Settle and Archive as a menu item: it says which way it goes and is off while the thread cannot be

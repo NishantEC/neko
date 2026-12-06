@@ -221,7 +221,7 @@ pub fn global_keys(s: &mut App, ev: &KeyEvent, tx: &mut Tx) -> bool {
         }
         return true;
     }
-    // A thread's row menu is open: its letters act (P, S, U, A, L, T, W, Z). Before the menu's typeahead, which would only move.
+    // A thread's row menu is open: its letters act (P, S, U, A, Z). Before the menu's typeahead, which would only move.
     if !(m.cmd || m.ctrl || m.alt || m.shift)
         && let Key::Text(ch) = &ev.key
         && ch.chars().count() == 1
