@@ -618,12 +618,13 @@ fn kitten_body(s: &App, t: &Theme, kitten: &TaskId, layer: &mut Vec<El>) -> El {
     let conversation = crate::ui::conversation::Conversation::<App>::new("pane-transcript", s.pane.at_bottom).column(crate::view::COLUMN + 2.0 * inset).children(items).on_at_bottom(|s: &mut App, at| s.pane.at_bottom = at).build(t);
     let _ = layer;
     // A request still waiting is not in the transcript (`task_view::part_el`): in the tab it is a card under the conversation, so the
-    // tab stays answerable. (The thread in view has `pager::card`; a tab is not the thread in view.)
+    // tab stays answerable. (The thread in view has `pager::card`; a tab is not the thread in view, so the chords are not this card's:
+    // it shows buttons and no keycaps. A kitten's own questions and plans wait in Needs you.)
     let who_asks = if who.is_empty() { "The kitten".to_owned() } else { who.clone() };
     let waiting: Vec<El> = s
         .books
         .get(kitten)
-        .map(|b| b.permissions.values().filter(|p| p.state == neko_protocol::PermissionState::Pending && !s.stopping.contains(&p.run)).map(|p| col().key(format!("pane-kitten-waiting-{}", p.id.0)).w_full().px(t.space.at(4.0)).pb(t.space.at(3.0)).child(crate::turn::request_card(s, t, p, &who_asks, false, None, None))).collect())
+        .map(|b| b.permissions.values().filter(|p| p.state == neko_protocol::PermissionState::Pending && p.person.is_none() && !s.stopping.contains(&p.run)).map(|p| col().key(format!("pane-kitten-waiting-{}", p.id.0)).w_full().px(t.space.at(4.0)).pb(t.space.at(3.0)).child(crate::turn::request_card_with(s, t, p, &who_asks, false, None, None, false))).collect())
         .unwrap_or_default();
     col().key("pane-kitten").w_full().grow(1.0).min_h(0.0).child(top).child(el().w_full().h(1.0).fill(t.c.line).a11y_hidden()).child(col().w_full().grow(1.0).min_h(0.0).child(conversation)).children(waiting)
 }

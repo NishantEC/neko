@@ -255,6 +255,13 @@ pub fn request(s: &App, t: &Theme, p: &Permission, name: &str, typing: bool) -> 
 /// A request that waits, as the card above the composer: its own card, with the pager's line at the top when other asks wait too
 /// (`pager`), and `together` when several questions wait and one Submit sends them all.
 pub fn request_card(s: &App, t: &Theme, p: &Permission, name: &str, typing: bool, pager: Option<El>, together: Option<bool>) -> El {
+    request_card_with(s, t, p, name, typing, pager, together, true)
+}
+
+/// `request_card`, with `keycaps` false where no key answers it (a kitten's tab: the chords act on the card of the thread in view, so
+/// the tab's card shows buttons only, and says nothing of those keys).
+#[allow(clippy::too_many_arguments)]
+pub fn request_card_with(s: &App, t: &Theme, p: &Permission, name: &str, typing: bool, pager: Option<El>, together: Option<bool>, keycaps: bool) -> El {
     let key = format!("perm-{}", p.id.0);
     // A step that sends, posts or pays: a draft card, with the exact fields and Send, Edit and Skip (docs/knowledge/outbox.md).
     if let Some(d) = &p.draft {
@@ -272,7 +279,7 @@ pub fn request_card(s: &App, t: &Theme, p: &Permission, name: &str, typing: bool
         let f = decide.clone();
         let g = decide.clone();
         let mut c = crate::controls::Control::<App>::new(format!("{key}-{suffix}"), words).name(name).variant(v);
-        if let Some(k) = keys {
+        if let Some(k) = keys.filter(|_| keycaps) {
             c = c.keys(k);
         }
         // A request that cannot be undone: Allow and Deny at one weight (both secondary), the red in Allow's words.
@@ -336,7 +343,9 @@ pub fn request_card(s: &App, t: &Theme, p: &Permission, name: &str, typing: bool
         detail = detail.child(text(p.never.clone()).key(format!("{key}-never")).font(t.ty.sm).color(t.ink_faint()).wrap().min_w(0.0));
     }
     body = body.child(detail.child(answers));
-    let how = if destructive {
+    let how = if !keycaps {
+        "Press Allow once to allow it, or Deny. Escape here denies too."
+    } else if destructive {
         "It cannot be undone: press Allow once to allow it. Command Delete or Escape denies."
     } else {
         "Command Return allows once, Command Delete denies; Escape here denies too."

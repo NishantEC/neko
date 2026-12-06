@@ -159,6 +159,30 @@
       "expect": "The tab strip has Overview, Changes, Kitten 1; the thread stays in the main view and nothing can be typed to the kitten"
     },
     {
+      "do": "assert",
+      "that": {
+        "all": [
+          {
+            "see": {
+              "key": "perm-*-allow",
+              "in": {
+                "key": "pane-kitten"
+              }
+            }
+          },
+          {
+            "gone": {
+              "matches": "Command (Return|Delete)",
+              "in": {
+                "key": "pane-kitten"
+              }
+            }
+          }
+        ]
+      },
+      "expect": "The tab's card shows buttons and no keycaps or key words: the chords answer the thread in view's card, not this one"
+    },
+    {
       "do": "snap",
       "name": "tab-asks",
       "expect": "The kitten's tab with its request"
