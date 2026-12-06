@@ -1,6 +1,6 @@
-# rune-ui in Neko (S0, 2026-11-26; v0.12.0 since 2026-12-03)
+# rune-ui in Neko (S0, 2026-11-26; v0.13.0 since 2026-12-07)
 
-rune-ui v0.12.0, on Rune `53f6d36a96439d357a6f2a2560383d7b9e9ec9c2`. Its components are copied into `apps/neko/src/ui/` by its CLI
+rune-ui v0.13.0, on Rune `53f6d36a96439d357a6f2a2560383d7b9e9ec9c2`. Its components are copied into `apps/neko/src/ui/` by its CLI
 and recorded in `apps/neko/rune-ui.lock`.
 
 ## Installing
@@ -37,6 +37,11 @@ three unreleased rune-ui branches; they are now all in the tag, so Neko no longe
 What came with it: `Button::name` and `Button::toggle` (set on the face, not the hit area), `Conversation::live(false)`,
 the diff's right-edge fade and wrapped long lines with an arrow in the gutter, the streaming caret on the last line,
 and the context share in words. Rune stays at `53f6d36a`.
+
+0.13.0 (2026-12-07): the release that publishes what Neko already carried: `popup` 0.10.1 (menus as tall as their rows), `command` 0.11.1
+(`under_search`) and `conversation` 0.11.0 (`Conversation::rows`, see long-threads.md) came from unreleased rune-ui branches; they are
+now in the tag. Both git dependencies on `tag = "v0.13.0"` (the CLI built from the published tag), `rune-ui update` changed no file
+(the copies already equalled the registry) and `rune-ui diff --check` says "no drift". Rune stays at `53f6d36a`.
 
 What 0.11 let Neko drop: the plug glyph it drew itself (`icons::PLUGIN`; `ui::icons::PLUG` is the kit's), the Add-server sheet's own
 150 point scroll for a long list of servers (`Dialog::scroll_body(true)`: the header and the buttons stay, the body scrolls), and

@@ -20,7 +20,7 @@ turns, what each run's card offers, a key for each row): about 3 ms, linear.
 
 ## How
 
-- rune-ui `conversation` 0.11.0 (branch `feat/conversation-rows`, not tagged) has `Conversation::rows(count, estimate, key, build)`,
+- rune-ui `conversation` 0.11.0 (tagged in rune-ui 0.13.0) has `Conversation::rows(count, estimate, key, build)`,
   which uses Rune's own `virtual_rows` (measured heights kept by key, the reader's row kept in place when a row above changes height,
   `stick_bottom` still following the end, `Tx::scroll_into_view(key)` reaching any row), and `grouped(rows)`, the same rows all built. No
   Rune change was needed.
