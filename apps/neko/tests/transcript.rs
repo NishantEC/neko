@@ -313,8 +313,8 @@ fn a_working_thread_before_its_copy_exists_names_the_project_never_a_raw_temp_pa
 
 #[test]
 fn the_folder_and_branch_are_in_the_panes_overview_once_with_reveal_in_finder() {
-    // The band no longer carries them: the pane's Overview does (closed at 1200, so the band is just the title and its controls).
-    let closed = runtime((1200.0, 800.0), false, scene("task-done"));
+    // The band no longer carries them: the pane's Overview does (closed here by choice, so the band is just the title and its controls).
+    let closed = runtime((1200.0, 800.0), false, |s| { scene("task-done")(s); s.pane.choice = Some(false); });
     assert!(!has_key(&closed, "task-folder") && !has_key(&closed, "pane-folder-path"), "the pane is shut: no folder line anywhere");
     let mut rt = runtime((1280.0, 800.0), false, scene("pane-overview"));
     let t = texts(&rt);

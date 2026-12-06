@@ -227,7 +227,7 @@ fn several_questions_keep_their_answers_and_one_submit_waits_for_all_of_them() {
 
 #[test]
 fn a_kittens_question_passed_up_is_in_the_card_once() {
-    let rt = runtime((1200.0, 800.0), false, scene("question-to-person"));
+    let rt = runtime((1200.0, 800.0), false, |s| { scene("question-to-person")(s); s.pane.choice = Some(false); });
     let waits = rt.state.waits();
     assert!(matches!(waits.as_slice(), [neko_app::pager::Wait::Question { .. }]), "{waits:?}");
     let t = texts(&rt);

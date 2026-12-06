@@ -93,7 +93,7 @@ fn briefing_of(s: &App, failed: &Task) -> Briefing {
 
 #[test]
 fn a_thread_has_one_word_and_one_reason_on_every_surface() {
-    let mut rt = runtime((1200.0, 800.0), false, scene("sparse-status"));
+    let mut rt = runtime((1200.0, 800.0), false, |s| { scene("sparse-status")(s); s.pane.choice = Some(false); });
     let stall = stalled(&mut rt);
     let fail = id_of(&rt, "Sync the changelog");
     let perm = id_of(&rt, "Find out why the nightly build is slow");

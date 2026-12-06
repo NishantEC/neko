@@ -150,7 +150,7 @@ fn send_keys(s: &App, t: &Theme, f: &Found) -> El {
         .child(text(format!("Words typed while Claude works reach it by the key you press. {} {}", keymap::ROLES_MEANING, keymap::SEND_AT_REST)).font(t.ty.base).color(t.ink_muted()).wrap().min_w(0.0))
         .child(list)
         .child(text(crate::composer::keys_line_of(roles)).key("send-keys-preview").font(t.ty.sm).color(t.ink_faint()).wrap().min_w(0.0))
-        .child(text("⇧⌘Return always interrupts.").font(t.ty.sm).color(t.ink_faint()));
+        .child(text("Interrupt is always on ⇧⌘Return too.").font(t.ty.sm).color(t.ink_faint()));
     f.lit(t, "settings-send-keys", body)
 }
 
