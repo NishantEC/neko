@@ -233,7 +233,7 @@ pub fn trim_output(text: &str) -> String {
 /// The follow-up the agent is sent when checks failed: each failing command, its exit code and the end of its output.
 pub fn failure_message(proof: &Proof) -> String {
     let mut out = format!(
-        "Neko ran this project's checks after your last turn and {} did not pass. Fix what they report, then stop; Neko will run them again after your turn (round {} of {}).",
+        "Neko ran this project's checks after your last turn and {} did not pass. Fix what they report, then stop; Neko will run them again after your turn (try {} of {}).",
         if proof.failures().count() == 1 { "one" } else { "some" },
         proof.round + 1,
         MAX_ROUNDS
@@ -313,6 +313,6 @@ mod tests {
         let m = failure_message(&p);
         assert!(m.contains("$ npm run lint\n(exit code 1)\nsrc/a.ts:1 unused"), "{m}");
         assert!(!m.contains("npm run test"), "{m}");
-        assert!(m.contains("round 2 of 3"));
+        assert!(m.contains("try 2 of 3"));
     }
 }

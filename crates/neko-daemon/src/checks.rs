@@ -250,7 +250,7 @@ pub fn followup(shared: &Arc<Shared>, task: &TaskId) -> bool {
     }
     let Some(p) = chain(shared, task).filter(|c| !c.sent) else { return false };
     let Some(t) = lock(&shared.core).store.get_task(task).ok().flatten() else { return false };
-    notice(shared, &t, Tone::Info, format!("Checks failed. Sending what they said back to Claude (round {} of {}).", p.round + 1, checks::MAX_ROUNDS), None, None);
+    notice(shared, &t, Tone::Info, format!("Checks failed. Sending what they said back to Claude (try {} of {}).", p.round + 1, checks::MAX_ROUNDS), None, None);
     set_chain(shared, task, Some(&core_checks::Chain { round: p.round, words: String::new(), sent: true }));
     match crate::runs::start_shown(shared, t.clone(), p.words) {
         Ok(_) => true,

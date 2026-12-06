@@ -109,6 +109,10 @@
       "within": 10
     },
     {
+      "do": "sleep",
+      "secs": 0.8
+    },
+    {
       "do": "snap",
       "name": "checks-on",
       "expect": "Checks, on"
@@ -176,7 +180,7 @@
         "all": [
           {
             "see": {
-              "text": "Checks failed. Sending what they said back to Claude (round 2 of 3)."
+              "text": "Checks failed. Sending what they said back to Claude (try 2 of 3)."
             }
           },
           {
@@ -188,6 +192,11 @@
           {
             "see": {
               "text": "I fixed app.txt."
+            }
+          },
+          {
+            "gone": {
+              "text": "Working"
             }
           },
           {

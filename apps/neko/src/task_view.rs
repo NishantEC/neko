@@ -533,7 +533,10 @@ fn run_block(s: &App, t: &Theme, book: &Book, r: &Run, parts: &[&Part], task: &T
                 lay_out(s, t, book, r, &w, piece, at, None)
             })
             .collect();
-        if !streaming && !waiting && !tool_running {
+        // Once the agent's turn is over its checks are the live thing: the Proof card says "Running checks · lint (2 of 3)" with Stop, and
+        // after it nothing live remains (docs/knowledge/checks.md).
+        let checking = book.parts.iter().any(|p| p.run.as_ref() == Some(&r.id) && matches!(&p.body, PartBody::Checks { proof } if proof.state != neko_protocol::checks::ProofState::Offer));
+        if !streaming && !waiting && !tool_running && !checking {
             let steps = parts.iter().filter(|p| matches!(p.body, PartBody::Tool { .. })).count();
             if let Some(last) = chunks.last_mut() {
                 last.push(turn::live_line(t, r, &w.subject(), book.thinking, book.retry.as_ref(), steps));

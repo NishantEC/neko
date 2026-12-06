@@ -56,9 +56,9 @@ If a check failed (a code other than 0, a timeout, or a command that could not s
 thread: its words (`neko_protocol::checks::failure_message`) say Neko ran the checks, then give each failing command, its exit code (or
 "ran past its time limit") and the last ~150 lines of its output. It is started as a run that the transcript already shows by its card
 (`runs::start_shown`: no person part, so it is never shown as the person's words), in the thread's ordinary access mode, after words the
-person had queued (those end the chain). A quiet note says "Checks failed. Sending what they said back to Claude (round 2 of 3)."
+person had queued (those end the chain). A quiet note says "Checks failed. Sending what they said back to Claude (try 2 of 3)."
 
-**At most 3 rounds in a row**: round 1 is the checks after the person's run, round 2 after the agent's first fix, round 3 after its
+**At most 3 tries in a row**: try 1 is the checks after the person's run, try 2 after the agent's first fix, try 3 after its
 second. A queued message that starts a run, a Stop, a pass or the third failure ends the chain. The count is kept in the store (a settings row `checks_chain:<thread>`), so a restart does not begin it again: a thread owed its follow-up when the daemon stopped gets it at the next start, and a run cut off by a restart stays in its chain, so the next message counts toward the same three. While the
 follow-up is owed the thread rests as Waiting (so it never says Done, no "done" notification, and a round is not settled).
 
@@ -73,13 +73,13 @@ the end of the output (`FailureKind::ChecksFailing`), and two buttons:
 A round's run follows the same rule. Its line closes only when the thread's status is final, and a thread owed a follow-up is Waiting,
 so a round whose checks fail twice and then pass counts as one success, and one whose third round fails counts as **one** failure toward
 "Turned itself off after 3 failed runs in a row" (`rounds.md`), never as three. (Argued from the status rules; no test plays a round
-through all three check rounds yet.)
+through all three check tries yet.)
 
 ## The Proof card
 
 `PartBody::Checks { proof }` is a part of the run, shown in the transcript where the run ended:
 
-- **Running:** "Running checks · lint (2 of 3)" with Stop; each check's mark (waiting, running with its seconds, passed, failed).
+- **Running:** "Running checks · lint (2 of 3)" with Stop (the live "Working…" row gives way to it once the agent's turn is over, and nothing live follows the card); each check's mark (waiting, running with its seconds, passed, failed).
 - **Done:** "Checks passed" (or "Check passed") or "1 of 3 failed"; each check's name, mark and duration; its output behind a fold;
   "lint changed 3 files" when a check wrote files; "Try 2 of 3" after the first round.
 - **Stopped:** "Checks stopped · 1 of 3 ran".
@@ -109,6 +109,6 @@ a removed project's settings row, and any check beyond the shell.
 
 `crates/neko-core/src/checks.rs` (detection in every ecosystem, the person's list winning), `crates/neko-protocol/src/checks.rs` (the
 card's words, the output cut, the follow-up), `crates/neko-daemon/tests/checks.rs` (the real daemon, the fake CLI and real commands: off
-and the one offer, fail then fix then pass, three rounds then Needs you and Try again and Leave it, the time limit, Stop killing the
+and the one offer, fail then fix then pass, three tries then Needs you and Try again and Leave it, the time limit, Stop killing the
 check, no card, a formatter's files in the run's checkpoint, editing the list), `apps/neko/tests/checks.rs` (the card, the Project
 page's section, Needs you), and the QA scenario `checks-fix` (`scripts/qa/run.sh checks-fix`).
