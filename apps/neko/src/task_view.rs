@@ -248,25 +248,29 @@ fn notice(t: &Theme, p: &Part) -> Option<El> {
         NoticeTone::Warning => (&icons::WARNING, t.c.warning.fg),
         NoticeTone::Info => (&icons::INFO, t.ink_faint()),
     };
+    // An imported thread's mark keeps the import day out of sight: it is the tooltip and the accessible description.
+    let imported = words.starts_with("Imported from Claude Code");
     let label = match next {
-        Some(n) => format!("{words} {n}"),
-        None => words.clone(),
+        Some(n) if !imported => format!("{words} {n}"),
+        _ => words.clone(),
     };
     let mut lines = col().gap(t.space.at(1.0)).min_w(0.0).shrink().child(text(words.clone()).font(weight(t.ty.base, t.ty.medium)).color(t.ink()).wrap().min_w(0.0).selectable(true));
-    if let Some(n) = next {
+    if let Some(n) = next.as_ref().filter(|_| !imported) {
         lines = lines.child(text(n.clone()).font(t.ty.base).color(t.ink_muted()).wrap().min_w(0.0).selectable(true));
     }
-    Some(
-        row()
-            .key(kk(format!("notice-{}", p.seq)))
-            .role("status")
-            .label(label)
-            .w_full()
-            .gap(t.metrics.gap)
-            .items_start()
-            .child(row().size(t.control.icon, t.ty.base.line_height.max(t.control.icon)).center().child(glyph(icon, t.control.icon, ink)))
-            .child(lines),
-    )
+    let mut r = row()
+        .key(kk(format!("notice-{}", p.seq)))
+        .role("status")
+        .label(label)
+        .w_full()
+        .gap(t.metrics.gap)
+        .items_start()
+        .child(row().size(t.control.icon, t.ty.base.line_height.max(t.control.icon)).center().child(glyph(icon, t.control.icon, ink)))
+        .child(lines);
+    if let Some(d) = next.as_ref().filter(|_| imported) {
+        r = r.description(d.clone()).help(d.clone());
+    }
+    Some(r)
 }
 
 /// The quiet line before a run whose cat's rules changed since the task's last run (docs/knowledge/cats.md).

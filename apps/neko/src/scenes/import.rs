@@ -104,7 +104,7 @@ pub fn offer_new_thread(s: &mut App) {
 pub fn thread(s: &mut App) {
     let task = &sample_tasks()[1];
     let mut sc = Script::new(task, "run_1", start(s) - 3 * DAY);
-    sc.part(neko_protocol::PartBody::Notice { tone: neko_protocol::Tone::Info, text: "Imported from Claude Code · 6 Dec 2026".into(), next: None, failure: None, busy: None }, 1, true);
+    sc.part(neko_protocol::PartBody::Notice { tone: neko_protocol::Tone::Info, text: "Imported from Claude Code · session of 3 Dec".into(), next: Some("Brought into Neko on 6 Dec 2026".into()), failure: None, busy: None }, 1, true);
     sc.tool("Grep", "retry", "{\n  \"pattern\": \"retry\"\n}", "src/upload.rs:41\nsrc/queue.rs:12", ToolState::Done, 1);
     sc.tool("Bash", "cargo build --timings", "cargo build --timings", "Finished dev profile in 6m 12s", ToolState::Done, 4);
     sc.say("The build spends four of its six minutes compiling the `image` crate without optimisation. Setting `opt-level = 2` for it in the dev profile brings the build down to about ninety seconds.", true);

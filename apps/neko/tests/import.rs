@@ -127,7 +127,7 @@ fn an_imported_thread_wears_its_mark_and_its_run_cards_say_there_is_no_undo() {
 fn the_file_menu_and_search_both_offer_it() {
     let items = neko_app::menu::model(&neko_app::keymap::Keymap::default(), true, false, false, false);
     let item = items.iter().find(|i| i.id == "neko-import").expect("a File item");
-    assert_eq!((item.menu, item.title, item.key), (Some("File"), "Import from Claude Code\u{2026}", None));
+    assert_eq!((item.menu, item.title, item.key.clone()), (Some("File"), "Import from Claude Code\u{2026}", None));
     let a = neko_app::search::ACTIONS.iter().find(|a| a.id == "import").expect("an action");
     assert_eq!(a.menu, Some("neko-import"));
     assert!(a.label.contains("Claude Code"));

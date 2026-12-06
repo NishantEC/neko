@@ -104,7 +104,7 @@ pub fn import(shared: &Arc<Shared>, workspace: &str, picks: &[ImportPick]) -> Re
         }
         let made = {
             let mut core = lock(&shared.core);
-            let mark = import::mark_words(core.now(), &neko_protocol::schedule::SystemZone);
+            let mark = import::mark_words(session.started_ms.unwrap_or_else(|| core.now()), core.now(), &neko_protocol::schedule::SystemZone);
             core.import_session(&w, &folder, &session, &mark)
         };
         match made {

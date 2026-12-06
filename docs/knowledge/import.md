@@ -1,4 +1,4 @@
-# Import from Claude Code (2026-12-06; protocol 50, no store change)
+# Import from Claude Code (2026-12-06; protocol 49, no store change)
 
 The person can bring past Claude Code sessions into Neko as threads, **only when they press Import**, choosing which sessions and for
 which project. `crates/neko-core/src/import.rs` (reading), `bring.rs` (making a thread), `crates/neko-daemon/src/import.rs` (the two
@@ -62,7 +62,7 @@ becomes a thread in the project, in one transaction (a failure leaves nothing ha
 - One **run** for each message, `done`, with the agent's words, its **steps** (a tool call, its short input and output, its exit
   code, `failed` when the tool could not run, `denied` when the person had refused it) as Neko's own runs write them, and **usage**
   as the records kept it (tokens in, out, cached; no cost, none is made up; "Claude Code (imported)").
-- A quiet notice at the top: **"Imported from Claude Code · <date>"** (the day it was brought in).
+- A quiet notice at the top: **"Imported from Claude Code · session of 3 Dec"** (the day the session began, with the year when it is not this year). The day it was brought in is the line's tooltip and accessible description ("Brought into Neko on 6 Dec 2026").
 - **No checkpoints.** Each run's undo says "Undo is not available for this run: it was run in Claude Code, before Neko kept
   checkpoints." There is no Undo, Redo or Review for imported runs.
 - Words are in search like any thread's (the store's triggers index the parts).
@@ -94,7 +94,7 @@ sheet does not dismiss it.
 - Claude Code's own session files only; Codex sessions are not read.
 - The listing reads a folder's files as they are; a session Claude Code is writing right now is read as far as it has got.
 - A session with branches (a rewound conversation) is read in file order, minus repeated lines, not as a tree.
-- The date in the mark is when it was brought in; the thread's own times are the session's.
+- Every part, run and the thread itself keep the session's own times; the thread sorts by its last real activity, never by the import moment. A thread brought in is read, so it is not news.
 
 ## Tests
 

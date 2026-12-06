@@ -30,7 +30,7 @@ impl crate::Core {
     /// Makes one thread of `session` in `workspace`, in one transaction: the person's words, a run for each message with the agent's
     /// words and steps, and its usage, marked as imported with `mark`. `listed_in` is the folder the session was kept for: a follow-up
     /// works there and resumes the session, where Claude Code can find it (not in a copy of its own).
-    pub fn import_session(&mut self, workspace: &Workspace, listed_in: &str, session: &Session, mark: &str) -> Result<Brought, crate::StoreError> {
+    pub fn import_session(&mut self, workspace: &Workspace, listed_in: &str, session: &Session, mark: &(String, String)) -> Result<Brought, crate::StoreError> {
         let now = self.clock.now_ms();
         let folder = workspace.folder.clone();
         let workdir = if Path::new(listed_in).is_dir() { listed_in.to_owned() } else { folder.clone().unwrap_or_else(|| listed_in.to_owned()) };
@@ -82,7 +82,7 @@ impl crate::Core {
             let part = Part { id: PartId(format!("part_{}", ids.next_id(now))), task: id.clone(), run: run.cloned(), seq: seq as u64, body, at_ms: at, ended_ms: Some(at) };
             parts.push((part.id.0.clone(), part.run.as_ref().map(|r| r.0.clone()), seq, kind, serde_json::to_string(&part.body).unwrap_or_default(), at));
         };
-        add(&mut self.ids, None, PartBody::Notice { tone: Tone::Info, text: mark.to_owned(), next: None, failure: None, busy: None }, created, "notice");
+        add(&mut self.ids, None, PartBody::Notice { tone: Tone::Info, text: mark.0.clone(), next: Some(mark.1.clone()), failure: None, busy: None }, created, "notice");
         let mut runs: Vec<RunRow> = Vec::new();
         let mut turns = 0u32;
         for t in &session.turns {

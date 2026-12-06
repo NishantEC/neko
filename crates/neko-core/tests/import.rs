@@ -154,7 +154,7 @@ fn a_session_becomes_a_thread_with_runs_steps_usage_and_the_mark() {
     let ws = c.store.get_workspace(&added.workspace.id).unwrap().unwrap();
     let session = read(&fx::session_lines(SID, &folder_s, 1, 2));
 
-    let b = c.import_session(&ws, &folder_s, &session, &import::mark_words(1_796_200_000_000, &Fixed(0))).unwrap();
+    let b = c.import_session(&ws, &folder_s, &session, &import::mark_words(session.started_ms.unwrap(), 1_796_200_000_000, &Fixed(0))).unwrap();
     let t = &b.task;
     assert_eq!((t.status, t.in_folder, t.folder.as_deref(), b.turns), (TaskStatus::Done, true, Some(folder_s.as_str()), 2));
     assert_eq!(t.words, "Fix the login test");
@@ -174,8 +174,9 @@ fn a_session_becomes_a_thread_with_runs_steps_usage_and_the_mark() {
         })
         .collect();
     assert_eq!(kinds, ["notice", "agent", "tool", "agent", "person", "agent", "tool", "agent"]);
-    let PartBody::Notice { text, .. } = &parts[0].body else { panic!() };
-    assert_eq!(text, "Imported from Claude Code · 2 Dec 2026", "the date is the day it was brought in, in the person's zone");
+    let PartBody::Notice { text, next, .. } = &parts[0].body else { panic!() };
+    assert_eq!(text, "Imported from Claude Code · session of 1 Dec", "the mark says the session's day, in the person's zone");
+    assert_eq!(next.as_deref(), Some("Brought into Neko on 2 Dec 2026"), "and the import day is the detail");
     assert!(parts.windows(2).all(|w| w[0].seq < w[1].seq));
 
     let runs = c.store.runs_of(&t.id).unwrap();

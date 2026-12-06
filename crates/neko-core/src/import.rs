@@ -400,9 +400,13 @@ pub fn mark_date(ms: i64, zone: &dyn neko_protocol::schedule::Zone) -> String {
     format!("{} {} {}", l.day, MONTHS[(l.month as usize).clamp(1, 12) - 1], l.year)
 }
 
-/// The words of the mark an imported thread starts with.
-pub fn mark_words(ms: i64, zone: &dyn neko_protocol::schedule::Zone) -> String {
-    format!("Imported from Claude Code · {}", mark_date(ms, zone))
+/// The mark an imported thread starts with and what its tooltip adds: "Imported from Claude Code · session of 3 Dec" (the day the
+/// session began, with the year when it is not the year of the import) and "Brought into Neko on 6 Dec 2026".
+pub fn mark_words(session_ms: i64, imported_ms: i64, zone: &dyn neko_protocol::schedule::Zone) -> (String, String) {
+    let (s, i) = (neko_protocol::schedule::local_parts(zone, session_ms), neko_protocol::schedule::local_parts(zone, imported_ms));
+    let day = mark_date(session_ms, zone);
+    let day = if s.year == i.year { day.rsplit_once(' ').map_or(day.clone(), |(d, _)| d.to_owned()) } else { day };
+    (format!("{MARK_PREFIX} · session of {day}"), format!("Brought into Neko on {}", mark_date(imported_ms, zone)))
 }
 
 /// What a thread's imported mark begins with (the app finds it by this).

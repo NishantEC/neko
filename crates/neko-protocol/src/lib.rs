@@ -1557,10 +1557,10 @@ pub enum Request {
     GetDevCommand { workspace: String },
     /// The person's own dev command for a project (the Project page), or none to read it from the project again (version 47). Answers `ok`.
     SetDevCommand { workspace: String, #[serde(default, skip_serializing_if = "Option::is_none")] command: Option<String> },
-    /// The sessions Claude Code kept for a project's folder (version 50), or for the one folder the person picked (`folder`). Read only
+    /// The sessions Claude Code kept for a project's folder (version 49), or for the one folder the person picked (`folder`). Read only
     /// when asked, and only that folder. Answers `claude_sessions`.
     ListClaudeSessions { workspace: String, #[serde(default, skip_serializing_if = "Option::is_none")] folder: Option<String> },
-    /// Bring the ticked sessions into a project as threads (version 50). A session already in Neko is not made twice. Answers `claude_imported`.
+    /// Bring the ticked sessions into a project as threads (version 49). A session already in Neko is not made twice. Answers `claude_imported`.
     ImportClaudeSessions { workspace: String, sessions: Vec<import::ImportPick> },
     SetPluginEnabled { plugin: String, on: bool },
     /// Set (or, with no value, clear) one declared setting. A secret goes to the Keychain and is never sent back.
@@ -2024,9 +2024,9 @@ pub enum Reply {
     Checks { checks: checks::ProjectChecks },
     /// A terminal that was opened (version 47).
     Terminal { terminal: TerminalInfo },
-    /// The sessions of a folder, listed (version 50).
+    /// The sessions of a folder, listed (version 49).
     ClaudeSessions { sessions: import::ClaudeSessions },
-    /// What an import made (version 50).
+    /// What an import made (version 49).
     ClaudeImported { result: import::ImportResult },
     /// A thread's terminals (version 47).
     Terminals { task: TaskId, terminals: Vec<TerminalInfo> },
