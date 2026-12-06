@@ -142,6 +142,16 @@
       "expect": "The review run ran and the agent says Reviewed: nothing to fix"
     },
     {
+      "do": "wait",
+      "until": {
+        "gone": {
+          "text": "Working"
+        }
+      },
+      "within": 30,
+      "expect": "The review run has ended: nothing is still working"
+    },
+    {
       "do": "assert",
       "that": {
         "all": [
@@ -154,15 +164,10 @@
             "gone": {
               "text": "Review pass. Read the diff"
             }
-          },
-          {
-            "gone": {
-              "text": "Working"
-            }
           }
         ]
       },
-      "expect": "The note says a review pass began; the review prompt is not shown as the person's words; nothing is still working"
+      "expect": "The note says a review pass began; the review prompt is not shown as the person's words"
     },
     {
       "do": "snap",
