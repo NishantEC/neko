@@ -276,6 +276,16 @@
       },
       "expect": "Two image blocks in all: one for each thread's message",
       "window": false
+    },
+    {
+      "do": "wait",
+      "until": {
+        "gone": {
+          "text": "Working\u2026"
+        }
+      },
+      "within": 20,
+      "expect": "After the picture's answer the run ends: no Working\u2026 and no Stop stay on screen"
     }
   ]
 }
