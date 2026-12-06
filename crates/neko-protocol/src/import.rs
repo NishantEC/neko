@@ -111,7 +111,7 @@ impl ImportResult {
             out.push(format!("{} could not be read at all.", plural(failed, "session", "sessions")));
         }
         if unreadable > 0 {
-            out.push(if unreadable == 1 { "1 line could not be read.".to_owned() } else { format!("{unreadable} lines could not be read.") });
+            out.push(if unreadable == 1 { "1 line could not be read and was left out; the rest came in.".to_owned() } else { format!("{unreadable} lines could not be read and were left out; the rest came in.") });
         }
         out.join(" ")
     }

@@ -338,7 +338,7 @@ fn a_line_that_cannot_be_read_is_counted_and_the_rest_comes_in() {
     let out = r.import(&mut c, &r.api, &api, &[S1]);
     assert_eq!(out.results[0].unreadable, 3);
     assert_eq!(out.results[0].turns, 2);
-    assert_eq!(out.words(), "Brought in 1 session. 3 lines could not be read.");
+    assert_eq!(out.words(), "Brought in 1 session. 3 lines could not be read and were left out; the rest came in.");
     let t = transcript(&mut c, out.results[0].task.as_ref().unwrap());
     assert_eq!(t.runs.len(), 2);
 }
