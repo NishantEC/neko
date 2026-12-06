@@ -403,6 +403,8 @@ In a window (`--window`) the same rule uses screen captures (`capture_settled` i
 captures again every 150 ms until two in a row are the same bytes, at most five more times, inside the 2 s the window script gives a
 snap (the script's own clock runs on, so it cannot wait longer). A window that never settles is reported the same way.
 
+A window that is not frontmost stops presenting frames (grey traffic lights): `screencapture -l` returns the last composited image, so pictures freeze while the window's words (and the tree) move on (git-worktree steps 03, 07, 11 were byte-identical, 2026-12-06). Other apps take focus during a long run. Before each snap and each check, a window run that is not `inactive` asks System Events whether Neko is frontmost, activates it if not (the log says so) and waits 0.6 s; the log also names the window id, title, bounds and frontmost state at each snap.
+
 ## Scenarios
 
 `apps/neko/qa/*.json`, one per journey: `name`, `title`, `about`, `cli`, `window`, `size`, `setup` (folders, optionally git; the

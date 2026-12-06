@@ -67,6 +67,14 @@ fn window_of(pid: u32) -> Option<(u64, f64, f64, f64, f64, bool, String)> {
     Some((w["id"].as_u64()?, w["x"].as_f64()?, w["y"].as_f64()?, w["w"].as_f64()?, w["h"].as_f64()?, w["onscreen"].as_bool().unwrap_or(false), w["title"].as_str().unwrap_or("").to_owned()))
 }
 
+fn frontmost_of(pid: u32) -> bool {
+    Command::new("osascript").arg("-e").arg(format!("tell application \"System Events\" to get frontmost of (first application process whose unix id is {pid})")).output().map(|o| String::from_utf8_lossy(&o.stdout).trim() == "true").unwrap_or(false)
+}
+
+fn activate(pid: u32) -> bool {
+    Command::new("osascript").arg("-e").arg(format!("tell application \"System Events\" to set frontmost of (first application process whose unix id is {pid}) to true")).status().map(|s| s.success()).unwrap_or(false)
+}
+
 fn capture(id: u64, path: &Path) -> Result<(), String> {
     let st = Command::new("screencapture").args(["-x", "-o", "-l"]).arg(id.to_string()).arg(path).status().map_err(|e| e.to_string())?;
     if st.success() && path.is_file() { Ok(()) } else { Err(format!("screencapture -l {id} failed")) }
@@ -514,6 +522,17 @@ pub fn run(r: &mut Run) -> Result<(), String> {
         match kind {
             "snap" => {
                 let rel = format!("steps/{}.png", step.stem());
+                if let Some((wid, x, y, w, h, on, title)) = window_of(pid) {
+                    let mut front = frontmost_of(pid);
+                    if !front && !r.s.inactive {
+                        // Rune stops presenting frames while its window is not active (grey traffic lights): the tree and the
+                        // state move on, the picture does not. Bring it forward so the capture shows what the window says.
+                        front = activate(pid);
+                        std::thread::sleep(Duration::from_millis(600));
+                        r.say(&format!("snap {}: the window was not in front; activated it ({front})", step.stem()));
+                    }
+                    r.say(&format!("snap {}: capturing window {id}; the app's window is {wid} \"{title}\" at {x},{y} {w}x{h} onscreen={on} frontmost={front}", step.stem()));
+                }
                 match capture_settled(id, &r.o.out.join(&rel)) {
                     Ok(settled) => {
                         if !settled {
@@ -562,6 +581,12 @@ pub fn run(r: &mut Run) -> Result<(), String> {
             "check" => {
                 let cond = if step.kind() == "allow-until" { &step.v["until"] } else if step.kind() == "wait" { &step.v["until"] } else { &step.v["that"] };
                 let title = window_of(pid).map(|w| w.6).unwrap_or_default();
+                if !r.s.inactive && !frontmost_of(pid) {
+                    // Rune stops presenting frames while its window is not active: bring it forward so the picture is current.
+                    activate(pid);
+                    std::thread::sleep(Duration::from_millis(600));
+                    r.say(&format!("check {}: the window was not in front; activated it", step.stem()));
+                }
                 let words = ax_words(pid);
                 let rel = format!("steps/{}.png", step.stem());
                 let pic = capture(id, &r.o.out.join(&rel)).ok().map(|_| rel);
