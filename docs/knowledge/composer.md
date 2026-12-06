@@ -14,7 +14,7 @@ The scenarios are `steer`, `queue` and `interrupt` (`qa.md`).
 | ⇧⌘Return | **Interrupt** | Marks the run as interrupted, sends the CLI's interrupt, and when the turn is over starts a new run with the words at once. | A `control_request` `{"subtype":"interrupt"}` on stdin; when the turn has ended, a new process (`--resume`) with the words. |
 
 At rest (no run going, or a thread that only waits on its kittens) every mode just sends: a new run resumes the conversation with the
-words. ⌘Return means "send now" everywhere: while the agent works it steers (whatever Return does), and it sends at rest; ⌥Return at
+words. ⌘Return sends at rest, as Return does; while the agent works it does the job it was given in Settings (Steer by default, so it matches Return). The words for the jobs and keys live once, in `keymap.rs` (`role_name`, `role_verb`, `ROLES_MEANING`, `SEND_AT_REST`), and a test keeps every page on them; ⌥Return at
 rest stays a new line, as it is in every text field, so it never sends by surprise.
 
 Settings ▸ Shortcuts ▸ "Send keys while Claude works" gives Return, ⌥Return and ⌘Return each a job, in any order (steer, queue or
@@ -26,7 +26,7 @@ With no mode named, `follow_up` steers, as it always did.
 
 The Send button is Stop while the box is empty and Send once there are words. A chip beside it (`send-mode`) names what Return does
 and opens a menu with the three ways and their keys; choosing one sends in that mode. What each key does ("Return steers · ⌥Return
-queues · ⌘Return sends now · ⇧⌘Return interrupts") is that chip's tooltip: nothing is drawn under or inside the box for it (a line
+queues · ⌘Return steers · ⇧⌘Return interrupts") is that chip's tooltip: nothing is drawn under or inside the box for it (a line
 there was drawn over the chips, 2026-11-30). **Layout:** the box is the text, then one toolbar row: Recipe (before a thread's first run), Model, Effort, Access (and the
 context ring and the send mode once there is something to say), then Send or Stop at the right. No two of these may overlap, in
 idle, typing, working and waiting, at 1280, 1100 and the 760 minimum (`tests/composer_layout.rs`). The placeholder says

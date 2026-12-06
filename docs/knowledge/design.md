@@ -196,7 +196,7 @@ steered one, and for a queued one the ghost buttons Send now and Edit and a × (
 and a chevron. The **activity bar** is one line of the same height with no fill: the working ring, "2 kittens working · 1 command
 running" in `sm` ink muted, a chevron; open, a line each (name in ink, the title faint, how long at the right, a × that stops it), under
 the bar and above the box. The **send mode** is a chip in the toolbar ("Steer" and the up-down mark), and a faint hint line under the
-box ("Return steers · ⌥Return queues · ⌘Return sends now · ⇧⌘Return interrupts") shows only while words are typed and the agent works. Nothing else changes: at
+box ("Return steers · ⌥Return queues · ⌘Return steers · ⇧⌘Return interrupts") shows only while words are typed and the agent works. Nothing else changes: at
 rest the composer is what it was. Rendered round three of three (`composer-*` and `activity-*` scenes); the first round had a stripe per
 message and a fill per row, which read as three small cards, so they became one block.
 

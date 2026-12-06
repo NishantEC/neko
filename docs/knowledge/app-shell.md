@@ -66,8 +66,7 @@ The model is pure and tested (`menu.rs`): every key in it is the key table's (`k
   `App::tab_visits_controls(true)` makes this so whatever the Mac's Keyboard Navigation setting is.
 - In the workspaces list the arrow keys move through section headers and rows (`focus_group`), a typed name goes to it, Return
   opens a row or folds a section; Left and Right fold and open; ⌥⌘↑ and ⌥⌘↓ move a section (`workspaces.md`).
-- In the composer Return sends, Shift+Return makes a new line. ⌘Return means "send now" everywhere: in a thread it sends (steers
-  while the agent works), on New thread it starts the thread and opens it as Return does. ⇧⌘Return interrupts a working agent;
+- In the composer Return sends, Shift+Return makes a new line. ⌘Return sends everywhere: in a thread it does its Settings job while the agent works (Steer by default), on New thread it starts the thread and opens it as Return does. ⇧⌘Return interrupts a working agent;
   ⌥⌘Return on New thread starts the thread without opening it (`threads.md`). Escape gives focus back.
 - ⌘1 is New thread, ⌘2 Needs you (`needs-you.md`), ⌘3 Rounds (`rounds.md`), ⌘4 the Briefing (`briefing.md`; ⌘↩ marks it read).
 - ⌘⇧M, ⌘⇧E and ⌘⇧A open the open thread's Model, Effort and Access chips (`composer.md`, "The chips"); they are window keys, not menu items.
@@ -309,7 +308,7 @@ one display and after unplugging a second, the Dock menu, Help's search field, o
 - **Send with nothing to send** is a raised button at rest with a faint arrow: off, but still a button. With words it is ink.
 - **While the agent works** (S5, `composer.md`, `composer.rs`): the PromptInput knows one way to send, so the keys that choose a mode
   are read by `reply-block`, the column round it, with `on_key_preview` (before the text field sees them): Return and ⌥Return send
-  as steer and queue (Settings can swap them), ⌘Return sends now (steers), ⇧⌘Return interrupts, ↑ and ↓ recall, Escape in an empty
+  as steer and queue (Settings can swap them), ⌘Return steers, ⇧⌘Return interrupts, ↑ and ↓ recall, Escape in an empty
   box stops. The button is Stop for an empty box and Send for words (the
   composer's phase follows the words). Above the box, in this order: `waiting` (the messages waiting, keys `waiting-N`, `waiting-N-send`,
   `-edit`, `-discard`, `waiting-fold`), then `activity-bar` (and `activity-list` when open: `activity-run`, `activity-kitten-N` with
@@ -469,7 +468,7 @@ id (`neko-pin`); the window-only ones have words of their own (`step-up`, `threa
   them: Escape's jobs, ⌘↩ and ⌘⌫ on a waiting request, ⌘Z after a toast, Send, New line, ↑ in an empty composer, ⌥⌘↩ on New thread,
   Needs you's and the Briefing's ⌘↩, the digits that pick an answer on the card above the composer, a thread menu's letters. ⇧⌘. (Next that needs you) is an ordinary command of the table.
 * **Send keys.** Return, ⌥Return and ⌘Return each have a job while Claude works: steer, queue or interrupt (a segmented control each,
-  with a preview line). Today's order is the default (Return steers, ⌥Return queues, ⌘Return sends now, which steers); ⇧⌘Return always
+  with a preview line). Today's order is the default (Return steers, ⌥Return queues, ⌘Return steers); ⇧⌘Return always
   interrupts, and ⇧Return is always a new line. At rest ⌘Return sends and nothing else changes. They replace Settings' old "Return
   steers or queues" choice (`Settings.queue_first` stays in the protocol, and an install that had chosen "queues" starts with Return
   and ⌥Return swapped until the person changes them here). `composer::mode_of` reads `App::send_keys()`.

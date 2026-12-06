@@ -16,7 +16,7 @@ use crate::ui::kbd::Kbd;
 use crate::ui::segmented_control::SegmentedControl;
 
 /// The three jobs, in the order the control lists them.
-const ROLES: [SendMode; 3] = [SendMode::Steer, SendMode::Queue, SendMode::Interrupt];
+const ROLES: [SendMode; 3] = keymap::ROLE_ORDER;
 const ROLE_NAMES: [&str; 3] = ["Steer", "Queue", "Interrupt"];
 /// The three keys as caps.
 const SEND_CAPS: [&str; 3] = ["↩", "⌥ ↩", "⌘ ↩"];
@@ -147,10 +147,10 @@ fn send_keys(s: &App, t: &Theme, f: &Found) -> El {
         .w_full()
         .gap(t.space.at(1.0))
         .child(head)
-        .child(text("Words typed while Claude works reach it by the key you press. Nothing running: ⌘Return sends, and ⇧Return is a new line.").font(t.ty.base).color(t.ink_muted()).wrap().min_w(0.0))
+        .child(text(format!("Words typed while Claude works reach it by the key you press. {} {}", keymap::ROLES_MEANING, keymap::SEND_AT_REST)).font(t.ty.base).color(t.ink_muted()).wrap().min_w(0.0))
         .child(list)
         .child(text(crate::composer::keys_line_of(roles)).key("send-keys-preview").font(t.ty.sm).color(t.ink_faint()).wrap().min_w(0.0))
-        .child(text("Interrupt is always on ⇧⌘Return too.").font(t.ty.sm).color(t.ink_faint()));
+        .child(text("⇧⌘Return always interrupts.").font(t.ty.sm).color(t.ink_faint()));
     f.lit(t, "settings-send-keys", body)
 }
 

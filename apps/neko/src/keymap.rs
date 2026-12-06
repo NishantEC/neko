@@ -177,7 +177,7 @@ fn build() -> Vec<Command> {
     fixed("composer-newline", "New line", "Composer focused", Composer, Some("shift+return"), None, "enter");
     fixed("composer-stop", "Stop the run, from an empty composer", "Composer focused", Composer, Some("escape"), None, "escape");
     fixed("composer-recall", "The last message, or the newest queued one", "Composer empty", Composer, Some("up"), None, "recall edit");
-    fixed("composer-send-now", "Send now (at rest it sends; while Claude works, see While Claude works)", "Composer focused", Composer, Some("cmd+return"), None, "command return");
+    fixed("composer-send-now", "Send (while Claude works it does the job set under Send keys)", "Composer focused", Composer, Some("cmd+return"), None, "command return");
     fixed("composer-interrupt", "Interrupt and send", "A run is working", Composer, Some("shift+cmd+return"), None, "interrupt shift command return");
     fixed("home-background", "Start a new thread without opening it", "New thread screen", Home, Some("alt+cmd+return"), None, "background option command return");
     fixed("needs-open", "Open a Needs you item (never answers it)", "Needs you is open", Needs, Some("return"), None, "needs you return");
@@ -233,8 +233,35 @@ const SYSTEM: [(&str, &str); 10] = [
 /// The roles of the three keys that send while the agent works, in the order Return, ⌥Return, ⌘Return.
 pub type SendKeys = [SendMode; 3];
 
-/// Today's roles: Return steers, ⌥Return queues, ⌘Return sends now (steers).
+/// Today's roles: Return steers, ⌥Return queues, ⌘Return steers.
 pub const SEND_DEFAULT: SendKeys = [SendMode::Steer, SendMode::Queue, SendMode::Steer];
+
+/// What a role is called on a button or a menu: the one set of words every page and hint uses.
+pub fn role_name(m: SendMode) -> &'static str {
+    match m {
+        SendMode::Steer => "Steer",
+        SendMode::Queue => "Queue",
+        SendMode::Interrupt => "Interrupt",
+    }
+}
+
+/// What a key with that role does, as a verb ("Return steers").
+pub fn role_verb(m: SendMode) -> &'static str {
+    match m {
+        SendMode::Steer => "steers",
+        SendMode::Queue => "queues",
+        SendMode::Interrupt => "interrupts",
+    }
+}
+
+/// The roles in the order of the page's segmented controls.
+pub const ROLE_ORDER: [SendMode; 3] = [SendMode::Steer, SendMode::Queue, SendMode::Interrupt];
+
+/// What each role means, in one line. Shown under the Shortcuts page's controls.
+pub const ROLES_MEANING: &str = "Steer goes into the turn that is running. Queue waits for it to end. Interrupt stops it and sends at once.";
+
+/// What the three keys do with nothing running: the same on every page.
+pub const SEND_AT_REST: &str = "With nothing running, Return and ⌘Return send and ⇧Return is a new line.";
 
 /// The names of those three keys.
 pub const SEND_SLOTS: [&str; 3] = ["Return", "⌥Return", "⌘Return"];

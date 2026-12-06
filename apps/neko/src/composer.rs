@@ -1,4 +1,4 @@
-//! The composer while the agent works (docs/knowledge/composer.md): Return steers, ⌥Return queues, ⌘Return sends now and ⇧⌘Return interrupts (the first two
+//! The composer while the agent works (docs/knowledge/composer.md): Return steers, ⌥Return queues, ⌘Return steers and ⇧⌘Return interrupts (the first two
 //! swap when Settings says so); what waits above the composer, one quiet row each; the activity bar, one thin line that opens on
 //! demand; and ↑ to bring a message back. At rest every key just sends.
 //!
@@ -309,7 +309,7 @@ impl App {
 
 /// What Return with these modifiers sends as. `None`: the key is not ours (the text field takes it). `Some(None)`: send, with no mode
 /// (nothing runs, so every mode just sends). While the agent works, `roles` (Return, ⌥Return, ⌘Return: Settings ▸ Shortcuts gives
-/// them out in any order; today Return steers, ⌥Return queues, ⌘Return sends now, which steers); ⇧⌘Return always interrupts. At rest
+/// them out in any order; today Return steers, ⌥Return queues, ⌘Return steers); ⇧⌘Return always interrupts. At rest
 /// ⌘Return sends, as Return does; ⌥Return and ⇧Return stay a new line, as in every text field. ⌘Return means "send now" everywhere
 /// (New thread: start it).
 pub fn mode_of(cmd: bool, alt: bool, shift: bool, running: bool, roles: crate::keymap::SendKeys) -> Option<Option<SendMode>> {
@@ -428,16 +428,10 @@ pub fn keys_line(s: &App) -> String {
     keys_line_of(s.send_keys())
 }
 
-/// "Return steers · ⌥Return queues · ⌘Return sends now · ⇧⌘Return interrupts", for these roles.
+/// "Return steers · ⌥Return queues · ⌘Return steers · ⇧⌘Return interrupts", for these roles: the words come from `keymap::role_verb`.
 pub fn keys_line_of(roles: crate::keymap::SendKeys) -> String {
-    let word = |m: SendMode| match m {
-        SendMode::Steer => "steers",
-        SendMode::Queue => "queues",
-        SendMode::Interrupt => "interrupts",
-    };
-    // ⌘Return steering is "send now", as it was named before the keys could be given out.
-    let cmd = if roles[2] == SendMode::Steer { "sends now" } else { word(roles[2]) };
-    format!("Return {} · ⌥Return {} · ⌘Return {} · ⇧⌘Return interrupts", word(roles[0]), word(roles[1]), cmd)
+    use crate::keymap::role_verb as v;
+    format!("Return {} · ⌥Return {} · ⌘Return {} · ⇧⌘Return {}", v(roles[0]), v(roles[1]), v(roles[2]), v(SendMode::Interrupt))
 }
 
 /// The mode beside Send while words wait to go to a working agent: what Return does, and the other ways, each of which sends.
@@ -446,16 +440,8 @@ pub fn mode_chip(s: &App, t: &Theme, layer: &mut Vec<El>) -> Option<El> {
         return None;
     }
     let (ret, alt) = (s.return_mode(), s.option_return_mode());
-    let word = match ret {
-        SendMode::Queue => "Queue",
-        SendMode::Interrupt => "Interrupt",
-        SendMode::Steer => "Steer",
-    };
-    let name = |m: SendMode| match m {
-        SendMode::Steer => "Steer",
-        SendMode::Queue => "Queue",
-        SendMode::Interrupt => "Interrupt",
-    };
+    let word = crate::keymap::role_name(ret);
+    let name = crate::keymap::role_name;
     let face = crate::ui::agent::chip(t, "send-mode", None)
         .role("button")
         .label(format!("Send as: {word}"))
@@ -720,7 +706,7 @@ mod tests {
         use crate::keymap::SEND_DEFAULT as D;
         assert_eq!(mode_of(false, false, false, true, D), Some(Some(SendMode::Steer)));
         assert_eq!(mode_of(false, true, false, true, D), Some(Some(SendMode::Queue)));
-        assert_eq!(mode_of(true, false, false, true, D), Some(Some(SendMode::Steer)), "⌘Return sends now");
+        assert_eq!(mode_of(true, false, false, true, D), Some(Some(SendMode::Steer)), "⌘Return steers by default");
         assert_eq!(mode_of(true, false, true, true, D), Some(Some(SendMode::Interrupt)));
         // ⌥⌘ and ⇧ alone are no mode of ours (⇧Return is a new line).
         assert_eq!(mode_of(true, true, false, true, D), None);
@@ -745,9 +731,25 @@ mod tests {
     }
 
     #[test]
+    fn every_page_takes_the_key_words_from_the_keymap() {
+        use crate::keymap::{ROLE_ORDER, role_name, role_verb};
+        // The Shortcuts page's buttons and the composer's menu share `role_name`; the hints share `role_verb`.
+        for m in ROLE_ORDER {
+            assert!(keys_line_of([m, m, m]).contains(role_verb(m)));
+            assert_eq!(role_name(m).to_lowercase() + "s", role_verb(m));
+        }
+        // No source says the old second name for what ⌘Return does.
+        let old = ["sends", " now"].concat();
+        for (file, src) in [("composer", include_str!("composer.rs")), ("shortcuts", include_str!("settings_view/shortcuts.rs")), ("general", include_str!("settings_view/general.rs")), ("keymap", include_str!("keymap.rs"))] {
+            let hits = src.lines().filter(|l| l.contains(&old) && !l.contains("let old")).count();
+            assert_eq!(hits, 0, "{file} still says {old:?}");
+        }
+    }
+
+    #[test]
     fn the_keys_line_says_the_roles() {
-        assert_eq!(keys_line_of(crate::keymap::SEND_DEFAULT), "Return steers · ⌥Return queues · ⌘Return sends now · ⇧⌘Return interrupts");
-        assert_eq!(keys_line_of([SendMode::Queue, SendMode::Steer, SendMode::Steer]), "Return queues · ⌥Return steers · ⌘Return sends now · ⇧⌘Return interrupts");
+        assert_eq!(keys_line_of(crate::keymap::SEND_DEFAULT), "Return steers · ⌥Return queues · ⌘Return steers · ⇧⌘Return interrupts");
+        assert_eq!(keys_line_of([SendMode::Queue, SendMode::Steer, SendMode::Steer]), "Return queues · ⌥Return steers · ⌘Return steers · ⇧⌘Return interrupts");
         assert_eq!(keys_line_of([SendMode::Steer, SendMode::Queue, SendMode::Interrupt]), "Return steers · ⌥Return queues · ⌘Return interrupts · ⇧⌘Return interrupts");
     }
 
