@@ -38,7 +38,7 @@ fn arrive(rt: &mut Runtime<App>) {
 }
 
 #[test]
-fn the_pane_is_open_from_1240_points_and_shut_below_until_the_person_opens_it() {
+fn the_pane_is_open_from_1100_points_and_a_sheet_below_until_the_person_opens_it() {
     // A thread in view, at the three widths that decide it.
     let wide = runtime((1280.0, 800.0), false, scene("task-done"));
     assert!(has_key(&wide, "pane") && has_key(&wide, "pane-tabs") && has_key(&wide, "pane-hide"), "open by default at 1280");
@@ -46,15 +46,34 @@ fn the_pane_is_open_from_1240_points_and_shut_below_until_the_person_opens_it() 
     let [_, _, w, _] = rect(&wide, "window-right");
     assert!((w - 380.0).abs() < 1.0, "380 points by default: {w}");
 
+    // The default window (1200) and the least that holds sidebar, conversation (440) and pane (380): the pane is open by itself.
+    for width in [1200.0, 1100.0] {
+        let mid = runtime((width, 800.0), false, scene("task-done"));
+        assert!(has_key(&mid, "pane") && has_key(&mid, "pane-hide"), "open by default at {width}");
+        assert!(rect(&mid, "task")[2] >= 440.0, "the conversation keeps 440 at {width}: {}", rect(&mid, "task")[2]);
+    }
     let mut mid = runtime((1200.0, 800.0), false, scene("task-done"));
-    assert!(!has_key(&mid, "pane") && has_key(&mid, "pane-show"), "shut at 1200, with its button in the band");
     cmd_alt(&mut mid, 'b');
-    assert!(has_key(&mid, "pane") && has_key(&mid, "pane-hide"), "⌘⌥B opens it");
+    assert!(!has_key(&mid, "pane") && has_key(&mid, "pane-show"), "⌘⌥B shuts it, and the band's button brings it back");
     cmd_alt(&mut mid, 'b');
-    assert!(!has_key(&mid, "pane"), "and shuts it again");
+    assert!(has_key(&mid, "pane"), "and opens it again");
     // Nothing but a thread has a pane: New thread, Settings and the lists have none and no button.
     let home = runtime((1280.0, 800.0), false, scene("new-thread"));
     assert!(!has_key(&home, "pane") && !has_key(&home, "pane-show") && !has_key(&home, "pane-hide"));
+}
+
+#[test]
+fn at_1024_with_the_pane_folded_land_stays_in_the_thread() {
+    for width in [1024.0, 760.0] {
+        let mut rt = runtime((width, 700.0), false, scene("land-overview"));
+        rt.update(|s, _| s.pane.sheet = false);
+        settle(&mut rt);
+        assert!(!has_key(&rt, "pane-sheet"), "the pane is folded at {width}");
+        assert!(has_key(&rt, "thread-land-merge") && has_key(&rt, "thread-land-squash"), "Merge and Squash are in the thread at {width}");
+    }
+    // Docked, Land is in the pane and not twice.
+    let rt = runtime((1280.0, 800.0), false, scene("land-overview"));
+    assert!(!has_key(&rt, "thread-land-merge"), "docked: only the pane's Land row");
 }
 
 #[test]
@@ -188,12 +207,13 @@ fn e_dup(rt: &Runtime<App>, key: &str) -> bool {
 fn the_pane_opens_by_itself_once_when_the_first_kitten_or_the_first_changes_come_and_never_over_a_close() {
     let mut rt = runtime((1200.0, 800.0), false, scene("task-done"));
     let root = rt.state.pane_root().unwrap();
+    assert!(has_key(&rt, "pane"), "open by default from 1100");
+    // The person shuts it: the first changes or kittens never open it over that.
+    cmd_alt(&mut rt, 'b');
     assert!(!has_key(&rt, "pane"));
     rt.update(move |s, _| s.pane_proactive(&root));
     settle(&mut rt);
-    assert!(has_key(&rt, "pane"), "the first changes of the thread in view open the pane");
-    // The person shuts it: it is not opened again for the same thread.
-    cmd_alt(&mut rt, 'b');
+    assert!(!has_key(&rt, "pane"), "never over a close");
     let root = rt.state.pane_root().unwrap();
     rt.update(move |s, _| s.pane_proactive(&root));
     settle(&mut rt);

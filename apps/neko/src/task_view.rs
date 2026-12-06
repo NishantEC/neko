@@ -1135,6 +1135,10 @@ pub fn task_view(s: &App, t: &Theme, layer: &mut Vec<El>) -> El {
         if let Some(w) = crate::pager::card(s, t, task) {
             foot = foot.child(w);
         }
+        // The pane is folded into its sheet (under 1100 points): Land stays in the thread, as Commit does on the newest card.
+        if s.pane_is_sheet() && !s.pane_visible() && let Some(root) = s.pane_root() && let Some(w) = crate::land_view::land_row(s, t, &root, "thread") {
+            foot = foot.child(crate::view::well(t, crate::ui::base::Shape::round_as(col().key("thread-land-card").w_full().px(t.space.at(4.0)).py(t.space.at(3.0)).radius(t.radius.lg), t)).child(w));
+        }
         // Above the box: what waits to be read or sent, then the one thin line of what still runs.
         if let Some(w) = crate::composer::waiting(s, t) {
             foot = foot.child(w);

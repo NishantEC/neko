@@ -325,9 +325,9 @@ view shows its thread's pane) and to no other page: New thread, Settings, Needs 
 - **Where it sits.** Docked, it is the right region of rune-ui's Split (`window-right`): 380 points at first, 320 to 560 and at most half
   the window, dragged by its edge (a hairline; double-click goes back to 380, the arrow keys move it), collapsing when dragged past the
   least. The conversation keeps at least 440. The pane is the sidebar's panel material, full height, with the hairline at its edge. It is
-  open from a window 1240 points wide until the person closes it; between 1100 and 1240 it is shut until opened. The choice
+  open from a window 1100 points wide until the person closes it (273 for the sidebar, 440 for the conversation and 380 for the pane make 1093; it was 1240 until 2026-12-07, which left the default 1200 window without it). The choice
   (`pane-open`) and the width (`pane-width`) are in the prefs. Under 1100 points it is a rune-ui Sheet ("Details") over the conversation's
-  right edge, shut until the band's button opens it, closed by Escape, its close button or a press outside; it never opens by itself. Crossing 1100
+  right edge, shut until the band's button opens it, closed by Escape, its close button or a press outside; it never opens by itself. While it is shut the thread keeps Land (the overview is read for it) above the box, as Commit… stays on the newest card, so neither is only in the pane; at 1024 the three columns cannot fit (1033 at the least). Crossing 1100
   shuts the sheet.
 - **The header** is on the band's 52 point line: rune-ui's Tabs in the Pane variant (the chosen tab semibold with a 2 point underline;
   tabs that do not fit fold into "More tabs", the chosen one staying), then the pane button (`pane-hide`, ⌥⌘B). While the pane is shut

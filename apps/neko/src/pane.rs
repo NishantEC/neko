@@ -20,7 +20,9 @@ pub const MAX_FRACTION: f32 = 0.5;
 /// The conversation keeps at least this much when the pane is dragged wide.
 pub const CENTER_MIN: f32 = 440.0;
 /// From this window width the pane is open until the person closes it.
-pub const OPEN_FROM: f32 = 1240.0;
+/// The sidebar (273 with its inset), the conversation's 440 and the pane's 380 make 1093: from 1100 all three fit, so the pane is docked
+/// and open by itself from where it can be docked at all (it was 1240, which left the default 1200 window without it).
+pub const OPEN_FROM: f32 = 1100.0;
 /// Under this window width the pane is a sheet over the conversation's right edge.
 pub const SHEET_BELOW: f32 = 1100.0;
 /// The prefs keys of the person's choice and the width they dragged it to.
@@ -421,6 +423,16 @@ impl App {
     /// Each frame: what the visible tab needs from the daemon (the Overview, the Changes files, a kitten's transcript), asked once.
     pub fn pane_sync(&mut self) {
         if !self.pane_visible() {
+            // A pane folded into its sheet still owes the thread its Land row (`task_view`), so the overview is read for it.
+            if self.pane_is_sheet()
+                && let Some(root) = self.pane_root()
+                && (!self.pane.overview.contains_key(&root) || self.pane.stale.contains(&root))
+                && !self.pane.asked.contains(&root)
+                && self.send(Request::GetOverview { task: root.clone() }).is_some()
+            {
+                self.pane.stale.remove(&root);
+                self.pane.asked.insert(root);
+            }
             return;
         }
         let Some(root) = self.pane_root() else { return };
@@ -559,9 +571,11 @@ mod tests {
     fn the_pane_follows_the_width_until_the_person_chooses() {
         let mut a = App::default();
         a.width = Some(1280.0);
-        assert!(a.pane_docked_open(), "open from 1240");
+        assert!(a.pane_docked_open(), "open from 1100");
         a.width = Some(1200.0);
-        assert!(!a.pane_docked_open(), "closed between 1100 and 1240 until opened");
+        assert!(a.pane_docked_open(), "open from 1100, where all three columns fit");
+        a.pane.choice = Some(false);
+        assert!(!a.pane_docked_open(), "the person's choice wins");
         a.pane.choice = Some(true);
         assert!(a.pane_docked_open());
         a.width = Some(1000.0);
