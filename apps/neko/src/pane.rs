@@ -38,6 +38,8 @@ pub enum Tab {
     Profile,
     /// The browser plugin's tab (docs/knowledge/browser.md): the picture of the cat's own browser. Only while the plugin is on.
     Browser,
+    /// A terminal of the thread, a shell or its dev server (docs/knowledge/terminal.md).
+    Terminal(neko_protocol::TerminalId),
     Kitten(TaskId),
 }
 
@@ -224,6 +226,7 @@ impl App {
         if self.browser_on() {
             v.push(Tab::Browser);
         }
+        v.extend(self.terminals_of(root).iter().map(|i| Tab::Terminal(i.id.clone())));
         if let Some(list) = self.pane.kittens.get(root) {
             v.extend(list.iter().filter(|k| self.tasks.iter().any(|t| &t.id == *k)).map(|k| Tab::Kitten(k.clone())));
         }
@@ -257,6 +260,10 @@ impl App {
     /// Closes a tab: a kitten's (Overview and Changes stay).
     pub fn close_tab(&mut self, i: usize) {
         let Some(root) = self.pane_root() else { return };
+        if let Some(Tab::Terminal(id)) = self.tabs_of(&root).get(i).cloned() {
+            self.close_terminal(&id);
+            return;
+        }
         let Some(Tab::Kitten(k)) = self.tabs_of(&root).get(i).cloned() else { return };
         if let Some(list) = self.pane.kittens.get_mut(&root) {
             list.retain(|x| x != &k);
@@ -436,6 +443,7 @@ impl App {
                     self.pane.asked.insert(root.clone());
                 }
                 self.ask_rules(&root, false);
+                self.ask_dev(&root);
             }
             Tab::Changes => {
                 // The Land row is in the overview.
@@ -464,7 +472,7 @@ impl App {
                     self.ask_file(&c, &name);
                 }
             }
-            Tab::Profile | Tab::Browser => {}
+            Tab::Profile | Tab::Browser | Tab::Terminal(_) => {}
             Tab::Kitten(k) => self.ask_kitten_book(&k),
         }
     }

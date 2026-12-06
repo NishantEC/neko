@@ -35,6 +35,7 @@ pub mod search;
 pub mod secrets;
 pub mod shelf;
 pub mod snooze;
+pub mod terminal;
 pub mod shell;
 pub mod store;
 pub mod subagents;

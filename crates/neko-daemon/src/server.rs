@@ -66,6 +66,8 @@ pub struct Shared {
     pub power: crate::power::Hub,
     /// Chat channels (Telegram): the pairing, the poll and the sending (docs/knowledge/channels.md).
     pub channels: crate::channels::Hub,
+    /// Terminals and dev servers: the person's own shells, owned and ended by pid (docs/knowledge/terminal.md).
+    pub terminals: crate::terminals::Hub,
 }
 
 /// Keeps "Needs you" (docs/knowledge/needs-you.md) pushed: a change to a task's state, a request or a task's removal marks it, and
@@ -379,7 +381,7 @@ pub fn run(dir: &Path, port: u16) -> Result<(), StartError> {
     let runs = Runs::new(runtimes, dir.to_path_buf());
     let first = neko_core::needs::derive(&core.store).unwrap_or_default();
     let needs = NeedsWatch { account: Mutex::new((Vec::new(), None)), dirty: Mutex::new(false), wake: Condvar::new(), last: Mutex::new(first), asking: Mutex::new(Default::default()) };
-    let shared = Arc::new(Shared { core: CoreMutex::new(core), conns: Mutex::new(HashMap::new()), token, port, stopping: AtomicBool::new(false), runs, needs, rounds: crate::rounds::Hub::new(), briefing_last: Mutex::new(None), plugins: crate::plugins::Hub::new(), subagents: crate::subagents::Hub::new(), power: crate::power::Hub::new(), channels: crate::channels::Hub::new() });
+    let shared = Arc::new(Shared { core: CoreMutex::new(core), conns: Mutex::new(HashMap::new()), token, port, stopping: AtomicBool::new(false), runs, needs, rounds: crate::rounds::Hub::new(), briefing_last: Mutex::new(None), plugins: crate::plugins::Hub::new(), subagents: crate::subagents::Hub::new(), power: crate::power::Hub::new(), channels: crate::channels::Hub::new(), terminals: crate::terminals::Hub::new() });
     let for_needs = shared.clone();
     std::thread::Builder::new().name("neko-needs".into()).spawn(move || watch_needs(for_needs))?;
     crate::folders::spawn(shared.clone())?;
@@ -462,6 +464,7 @@ fn stop(shared: &Shared) {
     crate::browser::stopping(shared);
     crate::channels::stopping(shared);
     crate::subagents::stopping(shared);
+    crate::terminals::stopping(shared);
     crate::power::stopping(shared);
     *lock(&shared.needs.dirty) = true;
     shared.needs.wake.notify_one();
@@ -572,6 +575,14 @@ fn session(stream: TcpStream, id: u64, shared: &Arc<Shared>) {
             crate::email::spawn_request(shared, id, reply_id, request);
             return Flow::Continue;
         }
+        // Ending a terminal's processes waits for them: answered on a thread of its own.
+        if said_hello
+            && let Ok(ClientMessage { id: reply_id, request }) = serde_json::from_str::<ClientMessage>(&text)
+            && crate::terminals::is_slow(&request)
+        {
+            crate::terminals::spawn_request(shared, id, reply_id, request);
+            return Flow::Continue;
+        }
         // A channel's requests wait on the Keychain and on Telegram: answered on a thread of their own.
         if said_hello
             && let Ok(ClientMessage { id: reply_id, request }) = serde_json::from_str::<ClientMessage>(&text)
@@ -595,6 +606,7 @@ fn session(stream: TcpStream, id: u64, shared: &Arc<Shared>) {
     });
     lock(&shared.conns).remove(&id);
     crate::plugins::connection_closed(shared, id);
+    crate::terminals::connection_closed(shared, id);
 }
 
 /// Where a new thread in `workspace` can start from, said on a thread of its own: git is asked about the project's folder.
@@ -1033,6 +1045,7 @@ fn answer(text: &str, conn: u64, said_hello: &mut bool, shared: &Arc<Shared>) ->
         r @ (Request::GetEmail | Request::SetEmailOn { .. } | Request::SaveEmail { .. } | Request::CheckEmail | Request::SetEmailCats { .. } | Request::RemoveEmail) => crate::email::handle(shared, r),
         Request::SetSafeMode { on } => crate::plugins::set_safe(shared, conn, on),
         Request::GetSafeMode => Reply::SafeMode { on: crate::plugins::safe_mode(shared) },
+        r @ (Request::OpenTerminal { .. } | Request::ListTerminals { .. } | Request::TerminalScreen { .. } | Request::TerminalInput { .. } | Request::ResizeTerminal { .. } | Request::CloseTerminal { .. } | Request::TerminalText { .. } | Request::GetDevServer { .. } | Request::StartDevServer { .. } | Request::StopDevServer { .. } | Request::RestartDevServer { .. } | Request::SetDevCommand { .. }) => crate::terminals::handle(shared, conn, r),
         Request::GetBrowser => crate::browser::get(shared),
         Request::SetBrowserOn { on } => crate::browser::set_on(shared, on),
         Request::RemoveBrowser => crate::browser::remove(shared),

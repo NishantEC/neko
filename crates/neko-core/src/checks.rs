@@ -45,15 +45,7 @@ fn package_json(dir: &Path, out: &mut Vec<ProjectCheck>) {
     let Ok(text) = std::fs::read_to_string(dir.join("package.json")) else { return };
     let Ok(v) = serde_json::from_str::<serde_json::Value>(&text) else { return };
     let Some(scripts) = v.get("scripts").and_then(|s| s.as_object()) else { return };
-    let runner = if dir.join("pnpm-lock.yaml").exists() {
-        "pnpm run"
-    } else if dir.join("yarn.lock").exists() {
-        "yarn run"
-    } else if dir.join("bun.lockb").exists() || dir.join("bun.lock").exists() {
-        "bun run"
-    } else {
-        "npm run"
-    };
+    let runner = crate::terminal::package_runner(dir);
     for name in SCRIPTS {
         let Some(body) = scripts.get(name).and_then(|s| s.as_str()) else { continue };
         // npm's own placeholder for "no tests" fails by design: it is not a check.

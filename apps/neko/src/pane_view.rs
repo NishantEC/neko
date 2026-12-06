@@ -538,6 +538,8 @@ fn overview_body(s: &App, t: &Theme, root: &TaskId) -> El {
     if !any {
         page = page.child(text("Nothing here yet. What needs you, the kittens, the changes and the folder show here as they come.").key("pane-overview-empty").font(t.ty.sm).color(t.ink_faint()).wrap().min_w(0.0));
     }
+    // The terminal and the dev server are always offered; they do not count as something to show either.
+    page = page.child(crate::terminal_view::overview_section(s, t, root));
     // Putting the thread away is offered wherever it can be done; it does not count as something to show.
     if let Some(a) = put_away(s, t, root) {
         page = page.child(a);
@@ -645,6 +647,7 @@ fn tab_strip(s: &App, t: &Theme, root: &TaskId, layer: &mut Vec<El>) -> El {
             Tab::Files => strip.tab("Files", None).permanent(),
             Tab::Profile => strip.tab("Profile", None).permanent(),
             Tab::Browser => strip.tab("Browser", None).permanent(),
+            Tab::Terminal(id) => strip.tab(s.terminal_info(id).map_or_else(|| "Terminal".to_owned(), |i| i.title.clone()), None),
             Tab::Kitten(k) => strip.tab(s.tasks.iter().find(|x| &x.id == k).and_then(|x| x.subagent_name()).unwrap_or_else(|| "Kitten".to_owned()), None),
         };
     }
@@ -671,6 +674,7 @@ fn body(s: &App, t: &Theme, root: &TaskId, layer: &mut Vec<El>) -> El {
         Tab::Overview => overview_body(s, t, root),
         Tab::Digest | Tab::Files | Tab::Profile => el(),
         Tab::Browser => crate::browser_view::tab(s, t, root),
+        Tab::Terminal(id) => crate::terminal_view::tab(s, t, root, &id),
         Tab::Changes => crate::review_view::changes_tab(s, t, root, layer),
         Tab::Kitten(k) => kitten_body(s, t, &k, layer),
     }

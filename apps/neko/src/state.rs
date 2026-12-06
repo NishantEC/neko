@@ -46,6 +46,10 @@ pub enum Effect {
     ScrollTo(String),
     /// Open Terminal.app (the account band: sign in there).
     OpenTerminal,
+    /// Open Terminal.app at a folder (a terminal's own "Terminal.app" button).
+    OpenTerminalAt(String),
+    /// Open an address in the person's own browser (a dev server's link).
+    OpenUrl(String),
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -337,6 +341,8 @@ pub struct App {
     pub plugin_ui: crate::plugins::Ui,
     /// The browser plugin: whether it is on, each thread's cat's browser and its latest picture (`browser.rs`).
     pub browser: crate::browser::State,
+    /// Terminals and the dev server in the right pane (`terminal.rs`).
+    pub term: crate::terminal::State,
     /// Telegram: whether it is on, the token being typed, the code, whom it is paired with (`telegram.rs`).
     pub telegram: crate::telegram::State,
     /// Email: whether it is on, the address, hosts and app password being typed, which cats may use it (`email.rs`).
@@ -663,6 +669,7 @@ impl Default for App {
             plugins: Vec::new(),
             plugin_ui: crate::plugins::Ui::default(),
             browser: crate::browser::State::default(),
+            term: crate::terminal::State::default(),
             telegram: crate::telegram::State::default(),
             email: crate::email::State::default(),
             round_history_open: HashSet::new(),
@@ -1783,6 +1790,7 @@ impl App {
             Incoming::Lost(why) => {
                 self.plugins_lost();
                 self.browser_link_lost();
+                self.terminal_link_lost();
                 self.telegram_link_lost();
                 self.email_link_lost();
                 self.daemon = Daemon::Lost(why);
@@ -1852,6 +1860,7 @@ impl App {
                 self.draft_saved.remove(&task);
                 self.books.remove(&task);
                 self.replies.remove(&task);
+                self.terminal_forget_task(&task);
                 if self.open.as_ref() == Some(&task) {
                     self.go_new_thread();
                 }
@@ -2021,7 +2030,7 @@ impl App {
         if matches!(asked, Some(Asked::FollowUp(..))) {
             self.send_answered(id, &reply);
         }
-        if self.browser_reply(id, &reply) || self.telegram_reply(id, &reply) || self.email_reply(id, &reply) {
+        if self.terminal_reply(id, &reply) || self.browser_reply(id, &reply) || self.telegram_reply(id, &reply) || self.email_reply(id, &reply) {
             return;
         }
         if self.cattain_reply(&asked, &reply) {

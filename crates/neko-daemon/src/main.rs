@@ -36,6 +36,7 @@ mod runs;
 mod search;
 mod server;
 mod subagents;
+mod terminals;
 mod undo;
 mod usage;
 mod waits;

@@ -960,6 +960,8 @@ pub fn remove_task(shared: &Shared, task: &TaskId) -> Reply {
     let _ = lock(&shared.core).store.delete_wakes_of_task(task);
     let _ = lock(&shared.core).store.delete_waits_of_task(task);
     let _ = lock(&shared.core).store.delete_queue_of_task(task);
+    // Its terminals end first: a shell in a folder about to be deleted must not outlive it (docs/knowledge/terminal.md).
+    crate::terminals::end_task(shared, task);
     let place = lock(&shared.core).store.place(task).ok().flatten();
     if let Some(p) = &place
         && let Err(why) = workplace::remove_place(&shared.runs.data_dir, task, p)

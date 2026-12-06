@@ -14,6 +14,8 @@ pub mod usage_view;
 pub mod busy_card;
 pub mod browser;
 pub mod browser_view;
+pub mod terminal;
+pub mod terminal_view;
 pub mod cattain;
 pub mod cattain_view;
 pub mod checks;
@@ -445,6 +447,7 @@ pub fn poll(s: &mut App, t: f64, tx: &mut Tx) -> bool {
     s.ship_sync();
     s.browser_sync();
     changed |= s.browser_tick(t, tx);
+    changed |= s.term_tick(t, tx);
     s.palette_poll();
     s.save_drafts(t, None);
     for e in std::mem::take(&mut s.effects) {
@@ -456,6 +459,10 @@ pub fn poll(s: &mut App, t: f64, tx: &mut Tx) -> bool {
             state::Effect::PickFolder(pick) => pick_folder(s, pick, tx),
             state::Effect::ScrollTo(key) => tx.scroll_into_view(task_view::reveal_key(s, &key)),
             state::Effect::OpenTerminal => open_terminal(s),
+            state::Effect::OpenTerminalAt(folder) => open_terminal_at(s, &folder),
+            state::Effect::OpenUrl(url) => {
+                let _ = tx.open_url_then(&url, |_: &mut App, _, _| {});
+            }
             state::Effect::Front => {
                 if s.persist {
                     rune_notify::bring_to_front();
@@ -617,6 +624,13 @@ pub fn app() -> rune::App<App> {
 fn open_terminal(s: &App) {
     if s.persist {
         let _ = std::process::Command::new("open").args(["-a", "Terminal"]).spawn();
+    }
+}
+
+/// Opens Terminal.app at a folder (the terminal tab's own button). The real window only.
+fn open_terminal_at(s: &App, folder: &str) {
+    if s.persist && !folder.is_empty() {
+        let _ = std::process::Command::new("open").args(["-a", "Terminal"]).arg(folder).spawn();
     }
 }
 

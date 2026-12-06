@@ -109,6 +109,11 @@ pub fn model(sidebar: bool, pane: bool, full_screen: bool, safe: bool) -> Vec<It
         item("neko-sidebar", if sidebar { "Hide Sidebar" } else { "Show Sidebar" }, Some("View"), Some("ctrl+cmd+s")),
         item("neko-pane", if pane { "Hide Pane" } else { "Show Pane" }, Some("View"), Some("alt+cmd+b")),
         item("neko-changes", "Changes", Some("View"), Some("shift+cmd+g")),
+        // The terminal and the dev server (docs/knowledge/terminal.md). ⌥⌘D, the key Pogon uses, is macOS's own Dock hiding, so Start is ⌥⌘R.
+        item("neko-terminal", "Terminal", Some("View"), Some("cmd+j")),
+        item("neko-dev-start", "Start Dev Server", Some("View"), Some("alt+cmd+r")),
+        item("neko-dev-output", "Dev Server Output", Some("View"), Some("alt+shift+cmd+o")),
+        item("neko-dev-browser", "Open Dev Server in Browser", Some("View"), Some("alt+shift+cmd+w")),
         Item { keys_first: false, ..item("neko-full-screen", if full_screen { "Exit Full Screen" } else { "Enter Full Screen" }, Some("View"), Some("ctrl+cmd+f")) },
         // Stop is ⌘., as in Terminal and Xcode: Escape never stops a run from here (docs/knowledge/app-shell.md, "Keyboard").
         item("neko-stop", "Stop", Some("Thread"), Some("cmd+.")),
@@ -196,6 +201,19 @@ pub fn action(id: &str) -> fn(&mut App, &mut Tx) {
             s.open_changes(None);
             tx.instant();
         },
+        "neko-terminal" => |s, tx| {
+            s.toggle_terminal();
+            tx.instant();
+        },
+        "neko-dev-start" => |s, tx| {
+            s.start_dev_in_view();
+            tx.instant();
+        },
+        "neko-dev-output" => |s, tx| {
+            s.show_dev_output();
+            tx.instant();
+        },
+        "neko-dev-browser" => |s, _| s.open_dev_in_browser(),
         "neko-full-screen" => |_, tx| tx.toggle_full_screen(),
         "neko-stop" => |s, tx| {
             s.ask_stop();
@@ -376,7 +394,7 @@ mod tests {
         let lines: Vec<String> = model(true, false, false, false).iter().filter(|i| !i.separator).map(|i| format!("{} / {} / {}", i.menu.unwrap_or("Neko"), i.title, i.key.unwrap_or("-"))).collect();
         assert_eq!(
             lines,
-            ["Neko / About Neko / -", "Neko / Settings… / cmd+,", "Neko / Start Without Plugins / -", "File / New Thread / cmd+n", "File / Search… / cmd+k", "File / Close Window / cmd+w", "View / Home / cmd+1", "View / Needs You / cmd+2", "View / Rounds / cmd+3", "View / Briefing / cmd+4", "View / Usage / cmd+5", "View / Hide Sidebar / ctrl+cmd+s", "View / Show Pane / alt+cmd+b", "View / Changes / shift+cmd+g", "View / Enter Full Screen / ctrl+cmd+f", "Thread / Stop / cmd+.", "Thread / Pin / shift+cmd+p", "Thread / Settle / shift+cmd+s", "Thread / Archive / ctrl+cmd+a", "Thread / Mark as Unread / shift+cmd+u", "Thread / Snooze… / alt+cmd+z", "Thread / Previous Thread / cmd+[", "Thread / Next Thread / cmd+]", "Thread / Next Unread Thread / alt+shift+cmd+down", "Thread / Previous Unread Thread / alt+shift+cmd+up", "Thread / Next That Needs You / shift+cmd+.", "Help / Neko Help / -"]
+            ["Neko / About Neko / -", "Neko / Settings… / cmd+,", "Neko / Start Without Plugins / -", "File / New Thread / cmd+n", "File / Search… / cmd+k", "File / Close Window / cmd+w", "View / Home / cmd+1", "View / Needs You / cmd+2", "View / Rounds / cmd+3", "View / Briefing / cmd+4", "View / Usage / cmd+5", "View / Hide Sidebar / ctrl+cmd+s", "View / Show Pane / alt+cmd+b", "View / Changes / shift+cmd+g", "View / Terminal / cmd+j", "View / Start Dev Server / alt+cmd+r", "View / Dev Server Output / alt+shift+cmd+o", "View / Open Dev Server in Browser / alt+shift+cmd+w", "View / Enter Full Screen / ctrl+cmd+f", "Thread / Stop / cmd+.", "Thread / Pin / shift+cmd+p", "Thread / Settle / shift+cmd+s", "Thread / Archive / ctrl+cmd+a", "Thread / Mark as Unread / shift+cmd+u", "Thread / Snooze… / alt+cmd+z", "Thread / Previous Thread / cmd+[", "Thread / Next Thread / cmd+]", "Thread / Next Unread Thread / alt+shift+cmd+down", "Thread / Previous Unread Thread / alt+shift+cmd+up", "Thread / Next That Needs You / shift+cmd+.", "Help / Neko Help / -"]
         );
         let folded = model(false, true, true, false);
         assert!(folded.iter().any(|i| i.title == "Show Sidebar") && folded.iter().any(|i| i.title == "Hide Pane") && folded.iter().any(|i| i.title == "Exit Full Screen"), "titles follow the window");
