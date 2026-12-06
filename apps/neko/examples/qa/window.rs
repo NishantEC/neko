@@ -110,7 +110,7 @@ fn press_name(sel: &Value) -> Option<String> {
     if let Some(k) = sel["key"].as_str()
         && k.contains('*')
     {
-        for (suffix, name) in [("-allow", "Allow once"), ("-always", "Always allow"), ("-deny", "Deny")] {
+        for (suffix, name) in [("-allow", "Allow "), ("-always", "Always allow"), ("-deny", "Deny")] {
             if glob(&format!("*{suffix}"), k) {
                 return Some(name.to_owned());
             }
@@ -161,7 +161,7 @@ fn plan(r: &mut Run, steps: &[Step]) -> Result<(Vec<Plan>, Vec<(String, bool)>, 
             "cold-link" => {}
             "allow-until" => {
                 out.push(Plan::Events(vec![json!({"pause": v["window_pause"].as_f64().unwrap_or(PAUSE)})]));
-                out.push(Plan::Mark(format!("press:{i}"), Action::Press("Allow once".into())));
+                out.push(Plan::Mark(format!("press:{i}"), Action::Press("Allow ".into())));
                 out.push(Plan::Events(vec![json!({"pause": PAUSE})]));
                 out.push(Plan::Mark(format!("check:{i}"), Action::Check));
             }

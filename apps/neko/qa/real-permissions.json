@@ -168,7 +168,7 @@
       "do": "wait",
       "until": {
         "see": {
-          "name": "Allow once"
+          "matches": "(?i)^allow .*once$"
         }
       },
       "within": 10
@@ -176,7 +176,7 @@
     {
       "do": "click",
       "on": {
-        "name": "Allow once"
+        "matches": "(?i)^allow .*once$"
       }
     },
     {

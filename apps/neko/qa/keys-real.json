@@ -18,14 +18,14 @@
     {"do": "click", "on": {"key": "composer-input"}},
     {"do": "type", "text": "First thread [fake:hook-shell]"},
     {"do": "key", "key": "return"},
-    {"do": "wait", "until": {"see": {"name": "Allow"}}, "within": 15, "expect": "The first thread waits on a request"},
+    {"do": "wait", "until": {"see": {"matches": "(?i)^allow .*once$"}}, "within": 15, "expect": "The first thread waits on a request"},
 
     {"do": "click", "on": {"key": "reply-input"}},
     {"do": "type", "text": "abc"},
     {"do": "key", "key": "escape"},
     {"do": "sleep", "secs": 0.5},
     {"do": "snap", "name": "escape-while-typing", "expect": "After Escape with words in the box"},
-    {"do": "assert", "that": {"all": [{"see": {"name": "Allow"}}, {"gone": {"name": "Denied"}}, {"see": {"text": "abc"}}]}, "expect": "Escape while typing keeps the request waiting and the words in the box"},
+    {"do": "assert", "that": {"all": [{"see": {"matches": "(?i)^allow .*once$"}}, {"gone": {"name": "Denied"}}, {"see": {"text": "abc"}}]}, "expect": "Escape while typing keeps the request waiting and the words in the box"},
 
     {"do": "key", "key": "cmd+n"},
     {"do": "click", "on": {"key": "composer-input"}},
@@ -48,6 +48,6 @@
     {"do": "key", "key": "return", "times": 2, "gap": 0.1, "fate": false, "why": "Return in Needs you is not a send"},
     {"do": "sleep", "secs": 1},
     {"do": "snap", "name": "doubled-return", "expect": "After a doubled Return in Needs you"},
-    {"do": "assert", "that": {"all": [{"gone": {"name": "Allowed once"}}, {"see": {"name": "2 waiting"}}]}, "expect": "A doubled Return opens an item and approves nothing"}
+    {"do": "assert", "that": {"all": [{"gone": {"matches": "(?i)allowed .*once"}}, {"see": {"name": "2 waiting"}}]}, "expect": "A doubled Return opens an item and approves nothing"}
   ]
 }

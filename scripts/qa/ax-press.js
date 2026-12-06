@@ -17,7 +17,7 @@ function run(argv) {
       var k = kids[i], n = "", d = "";
       try { n = k.name() || ""; } catch (e) {}
       try { d = k.description() || ""; } catch (e) {}
-      // The whole name, or its start ("Worked for" names "Worked for 7s").
+      // The whole name, or its start ("Worked for" names "Worked for 7s"; "Allow " names "Allow cargo test once", since a request's answers say what they allow).
       var r = "";
       try { r = k.role() || ""; } catch (e) {}
       var control = r !== "AXStaticText" && r !== "AXGroup" && r !== "AXUnknown";

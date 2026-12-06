@@ -142,17 +142,24 @@
     {
       "do": "assert",
       "that": {
-        "count": {
-          "of": {
-            "role": "option",
-            "in": {
-              "key": "palette"
+        "all": [
+          {
+            "count": {
+              "of": {
+                "role": "option",
+                "key": "palette-thread:*"
+              },
+              "is": 2
             }
           },
-          "is": 2
-        }
+          {
+            "gone": {
+              "key": "palette-action:*"
+            }
+          }
+        ]
       },
-      "expect": "Exactly the two threads are listed (no action matches the word)"
+      "expect": "Exactly the two threads are listed and no action matches the word (Settings rows may follow under All: the palette's categories fuzzy-match Settings' keywords)"
     },
     {
       "do": "key",

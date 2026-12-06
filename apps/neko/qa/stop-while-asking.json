@@ -60,9 +60,18 @@
     {
       "do": "wait",
       "until": {
-        "see": {
-          "text": "Expired · you stopped the run"
-        }
+        "all": [
+          {
+            "see": {
+              "text": "Expired"
+            }
+          },
+          {
+            "see": {
+              "text": "you stopped the run"
+            }
+          }
+        ]
       },
       "within": 3,
       "expect": "The card expires at once"
