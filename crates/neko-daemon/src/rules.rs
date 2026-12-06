@@ -21,11 +21,13 @@ pub fn remove(shared: &Shared, permission: &PermissionId) -> Reply {
     let mut core = lock(&shared.core);
     let now = core.now();
     match core.store.remove_rule(permission, now) {
-        Ok(Some((p, revision))) => {
-            shared.broadcast(&ServerMessage::Event { revision, change: Change::PermissionChanged { permission: p } });
+        Ok(gone) if !gone.is_empty() => {
+            for (p, revision) in gone {
+                shared.broadcast(&ServerMessage::Event { revision, change: Change::PermissionChanged { permission: p } });
+            }
             Reply::Ok
         }
-        Ok(None) => Reply::error(ErrorCode::NotFound, "There is no such rule: it was removed already."),
+        Ok(_) => Reply::error(ErrorCode::NotFound, "There is no such rule: it was removed already."),
         Err(e) => Reply::error(ErrorCode::Internal, e.to_string()),
     }
 }

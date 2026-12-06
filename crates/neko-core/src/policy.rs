@@ -257,9 +257,112 @@ fn runs_what_it_is_handed(c: &Simple) -> bool {
         "git" => args.iter().take_while(|a| a.starts_with('-') || a.contains('=')).any(|a| a == "-c" || a.starts_with("--config-env") || a.starts_with("--exec-path")) || args.iter().any(|a| a == "-c"),
         "find" => args.iter().any(|a| matches!(a.as_str(), "-exec" | "-execdir" | "-ok" | "-okdir" | "-delete")),
         "npm" | "pnpm" | "yarn" | "bun" => args.first().is_some_and(|a| matches!(a.as_str(), "exec" | "x" | "dlx" | "create")),
+        // They run a program, an image or a script that is named in the arguments, so what they do is not the verb's.
+        "docker" | "kubectl" => args.first().is_some_and(|a| matches!(a.as_str(), "run" | "exec" | "cp" | "debug")),
+        "uv" | "go" => args.first().is_some_and(|a| a == "run"),
         "awk" | "gawk" | "mawk" | "nawk" => args.iter().any(|a| a.contains("system") || a.contains('|') || a.contains("getline")),
         _ => false,
     }
+}
+
+/// Programs whose first argument is a verb that says what they do: an "Always" for one of them is the program **and** its verb
+/// (`git status`, `npm test`, `cargo build`), never the whole program, so `git status` does not cover `git push`. Plain tools
+/// (`ls`, `cat`, `rg`, `sed`) stay one rule for the program. A program in this list run with no verb, or with an option before it
+/// (`git -C x status`), has no rule: it asks every time. `make` is not here: it is in `NEVER_ALWAYS` (it runs whatever its
+/// Makefile says, whatever the target).
+pub const SUBCOMMAND_PROGRAMS: &[&str] = &["git", "gh", "npm", "pnpm", "yarn", "cargo", "docker", "kubectl", "brew", "pip", "pip3", "uv", "go"];
+/// Of those, the ones whose verb is followed by a noun or a script that decides what it does: `gh pr create`, `docker image rm`,
+/// `npm run lint`. Their rule has both words.
+const TWO_WORDS: &[(&str, &[&str])] = &[
+    ("gh", &["*"]),
+    ("docker", &["compose", "container", "image", "volume", "network", "system", "buildx", "builder", "context", "manifest"]),
+    ("npm", &["run", "run-script"]),
+    ("pnpm", &["run"]),
+    ("yarn", &["run"]),
+];
+
+/// What a simple command's rule names after `command:`: the program and, for `SUBCOMMAND_PROGRAMS`, its verb (and noun or script).
+/// None when the verb cannot be read (none, or an option stands first).
+fn rule_target(c: &Simple) -> Option<String> {
+    if !SUBCOMMAND_PROGRAMS.contains(&c.name()) {
+        return Some(c.program().to_owned());
+    }
+    let mut args = c.args().iter();
+    // `cargo +nightly test`: the toolchain is not the verb.
+    let mut verb = args.next()?;
+    if c.name() == "cargo" && verb.starts_with('+') {
+        verb = args.next()?;
+    }
+    if verb.starts_with('-') {
+        return None;
+    }
+    let mut target = format!("{} {verb}", c.program());
+    let two = TWO_WORDS.iter().find(|(p, _)| *p == c.name()).is_some_and(|(_, verbs)| verbs.contains(&"*") || verbs.contains(&verb.as_str()));
+    if two {
+        let second = args.next()?;
+        if second.starts_with('-') {
+            return None;
+        }
+        target.push(' ');
+        target.push_str(second);
+    }
+    Some(target)
+}
+
+/// A rule saved before rules had verbs: a whole program of `SUBCOMMAND_PROGRAMS` (`command:git`), which would let `git push` through.
+/// Neko retires these on load: they no longer apply, and the thread's line says so (docs/knowledge/permissions.md).
+pub fn is_legacy_rule(rule: &str) -> bool {
+    rule.split('\n').any(|line| {
+        let Some((kind, target)) = line.split_once(':') else { return false };
+        matches!(kind, "command" | "watch") && !target.contains(' ') && SUBCOMMAND_PROGRAMS.contains(&target.rsplit('/').next().unwrap_or(target))
+    })
+}
+
+/// Commands that send something out of this Mac, or publish, post or pay, whatever the program: never covered by an "Always" (they
+/// still ask, and Allow once is still offered). `git push`; `gh` writes (`pr create|merge|close|comment|review…`, `issue create|
+/// comment|close…`, `release …`, `repo create|fork|edit…`, `workflow run`, `gist create`, `api` with `-X POST|PUT|PATCH|DELETE` or
+/// any field); `npm|pnpm|yarn publish` (and `unpublish`, `deprecate`, `dist-tag`, `login`); `cargo publish|yank|login|owner`;
+/// `docker push|login`; `twine upload`; `curl` that posts (`-X` not GET, `-d`, `--data*`, `-F`, `-T`, `--json`); `wget --post-*`;
+/// mail programs. The Outbox (`outbox.md`) holds the same kind of step for plugins' tools; this is its shell side.
+fn goes_out(c: &Simple) -> bool {
+    let args = c.args();
+    let words: Vec<&str> = args.iter().map(String::as_str).filter(|a| !a.starts_with('-')).collect();
+    let has = |w: &str| words.contains(&w);
+    let flag = |f: &[&str]| args.iter().any(|a| f.contains(&a.as_str()) || f.iter().any(|x| x.starts_with("--") && a.starts_with(&format!("{x}="))));
+    match c.name() {
+        "git" => has("push") || has("send-email"),
+        "gh" => {
+            let (noun, verb) = (words.first().copied().unwrap_or(""), words.get(1).copied().unwrap_or(""));
+            match noun {
+                "pr" | "issue" => matches!(verb, "create" | "merge" | "close" | "reopen" | "comment" | "review" | "ready" | "edit" | "delete" | "lock" | "transfer"),
+                "release" | "gist" | "label" | "secret" | "variable" => verb != "view" && verb != "list" && verb != "download",
+                "repo" => matches!(verb, "create" | "fork" | "edit" | "archive" | "rename" | "sync" | "delete"),
+                "workflow" | "run" => matches!(verb, "run" | "enable" | "disable" | "rerun" | "cancel"),
+                "api" => {
+                    let method = args.iter().position(|a| a == "-X" || a == "--method").and_then(|i| args.get(i + 1)).map(|m| m.to_uppercase());
+                    method.is_some_and(|m| m != "GET") || flag(&["-f", "-F", "--field", "--raw-field", "--input"])
+                }
+                _ => false,
+            }
+        }
+        "npm" | "pnpm" | "yarn" | "bun" => words.first().is_some_and(|w| matches!(*w, "publish" | "unpublish" | "deprecate" | "dist-tag" | "login" | "adduser" | "logout" | "access" | "owner")),
+        "cargo" => words.first().is_some_and(|w| matches!(*w, "publish" | "yank" | "login" | "owner")),
+        "docker" => words.first().is_some_and(|w| matches!(*w, "push" | "login")) || (words.first() == Some(&"manifest") && has("push")),
+        "twine" => has("upload"),
+        "curl" => {
+            let method = args.iter().position(|a| a == "-X" || a == "--request").and_then(|i| args.get(i + 1)).map(|m| m.to_uppercase());
+            method.is_some_and(|m| m != "GET" && m != "HEAD")
+                || args.iter().any(|a| matches!(a.as_str(), "-d" | "-F" | "-T" | "--json") || a.starts_with("--data") || a.starts_with("--form") || a.starts_with("--upload-file") || a.starts_with("-d") && a.len() > 2 && !a.starts_with("--"))
+        }
+        "wget" => args.iter().any(|a| a.starts_with("--post-") || a == "--method=POST"),
+        "sendmail" | "mail" | "mailx" | "mutt" | "msmtp" | "swaks" => true,
+        _ => false,
+    }
+}
+
+/// Whether any command of a line sends something out (`goes_out`), read the way a shell reads it.
+pub fn sends_out(command: &str) -> bool {
+    shell::read(command).commands.iter().any(goes_out)
 }
 
 /// The rules a command line needs for "Always allow", one for each program it runs (`command:cargo`, and `command:git` when it runs
@@ -277,10 +380,10 @@ pub fn command_rules(command: &str, kind: &str) -> Option<Vec<String>> {
         if c.assigns || c.words.is_empty() {
             return None;
         }
-        if NEVER_ALWAYS.contains(&c.name()) || runs_what_it_is_handed(c) {
+        if NEVER_ALWAYS.contains(&c.name()) || runs_what_it_is_handed(c) || goes_out(c) {
             return None;
         }
-        let rule = format!("{kind}:{}", c.program());
+        let rule = format!("{kind}:{}", rule_target(c)?);
         let list = if MOVES.contains(&c.name()) { &mut moves } else { &mut rules };
         if !list.contains(&rule) {
             list.push(rule);
@@ -305,6 +408,7 @@ fn never_words(action: &Action, destructive: bool) -> String {
         Action::Edit { .. } => "This file sets how your tools or your Mac run, so Neko asks every time.",
         Action::Read { .. } => "Neko's own data holds the key to Neko, so Neko asks every time.",
         Action::Command { .. } | Action::Watch { .. } if destructive => "An answer to this counts once, so Neko asks every time.",
+        Action::Command { command } | Action::Watch { command } if sends_out(command) => "This sends something out of your Mac (a push, a post, a publish), so Neko asks every time.",
         Action::Command { .. } | Action::Watch { .. } => "Neko cannot see everything this command does, so it asks every time.",
         Action::Mcp { .. } => "A tool that sends or posts is yours to send each time.",
         _ if destructive => "An answer to this counts once, so Neko asks every time.",
@@ -339,7 +443,9 @@ pub fn rule_words(rule: &str) -> String {
     let kind = parts[0].split_once(':').map_or("", |(k, _)| k);
     let values: Vec<String> = parts.iter().filter_map(|p| p.split_once(':').map(|(_, v)| v.to_owned())).collect();
     match kind {
-        "command" => format!("{} commands", list(values)),
+        // A program and its verb read as they were typed (`git status`); a whole program is "cargo commands".
+        "command" if values.iter().all(|v| !v.contains(' ')) => format!("{} commands", list(values)),
+        "command" => list(values.into_iter().map(|v| if v.contains(' ') { v } else { format!("{v} commands") }).collect()),
         "watch" => format!("watches that run {}", list(values)),
         "read" => format!("reading in {}", list(values)),
         "edit" => format!("edits in {}", list(values)),
@@ -605,11 +711,15 @@ mod tests {
     fn commands_network_and_unknown_tools_ask_and_always_is_scoped() {
         let c = cx(&[], false);
         let a = asked(decide(&Action::Command { command: "cd sub && cargo test --all".into() }, &c));
-        assert_eq!(a.rule, "command:cargo");
+        assert_eq!(a.rule, "command:cargo test");
         assert!(!a.destructive);
         let rules = vec![a.rule];
-        assert_eq!(decide(&Action::Command { command: "cargo build".into() }, &cx(&rules, false)), Verdict::Allow);
+        assert_eq!(decide(&Action::Command { command: "cargo test --release".into() }, &cx(&rules, false)), Verdict::Allow);
+        assert!(matches!(decide(&Action::Command { command: "cargo build".into() }, &cx(&rules, false)), Verdict::Ask(_)), "another verb still asks");
         assert!(matches!(decide(&Action::Command { command: "npm test".into() }, &cx(&rules, false)), Verdict::Ask(_)), "another program still asks");
+        // A plain tool is one rule for the program.
+        let ls = asked(decide(&Action::Command { command: "ls -la src".into() }, &c));
+        assert_eq!(ls.rule, "command:ls");
         assert_eq!(asked(decide(&Action::Network { target: "https://example.com/a?b".into() }, &c)).rule, "network:example.com");
         assert_eq!(asked(decide(&Action::Other { summary: "mcp__x do it".into() }, &c)).rule, "tool:mcp__x");
     }
@@ -697,7 +807,7 @@ mod tests {
     }
 
     fn cargo_always() -> Vec<String> {
-        vec!["command:cargo".to_owned()]
+        vec!["command:cargo test\ncommand:cargo build\ncommand:cargo fmt".to_owned()]
     }
 
     #[test]
@@ -728,7 +838,7 @@ mod tests {
         assert_eq!(decide(&Action::Command { command: "cargo test && cargo fmt".into() }, &c), Verdict::Allow);
         assert_eq!(decide(&Action::Command { command: "cd sub && cargo test 2>&1 | cargo fmt --check".into() }, &c), Verdict::Allow, "moving about and streams are not programs");
         assert_eq!(decide(&Action::Command { command: "cargo build 2>/dev/null".into() }, &c), Verdict::Allow);
-        let both = vec!["command:cargo\ncommand:git".to_owned()];
+        let both = vec!["command:cargo test\ncommand:git status".to_owned()];
         assert_eq!(decide(&Action::Command { command: "git status && cargo test".into() }, &cx(&both, false)), Verdict::Allow, "one answer can hold every program of a line");
     }
 
@@ -736,9 +846,11 @@ mod tests {
     fn the_words_come_from_the_rule_and_a_step_with_no_rule_says_why() {
         // One program, several programs, and the thread's own folder: the words are made from the very rule an answer stores.
         let one = asked(decide(&Action::Command { command: "npm test".into() }, &cx(&[], false)));
-        assert_eq!((one.rule.as_str(), rule_words(&one.rule).as_str(), one.never.as_str()), ("command:npm", "npm commands", ""));
+        assert_eq!((one.rule.as_str(), rule_words(&one.rule).as_str(), one.never.as_str()), ("command:npm test", "npm test", ""));
         let two = asked(decide(&Action::Command { command: "npm test && npm run lint && cargo fmt".into() }, &cx(&[], false)));
-        assert_eq!(rule_words(&two.rule), "npm and cargo commands");
+        assert_eq!(two.rule, "command:npm test\ncommand:npm run lint\ncommand:cargo fmt");
+        assert_eq!(rule_words(&two.rule), "npm test, npm run lint and cargo fmt");
+        assert_eq!(rule_words("command:ls\ncommand:git status"), "ls commands and git status");
         let edit = asked(decide(&Action::Edit { path: "src/a.rs".into() }, &cx(&[], true)));
         assert_eq!(rule_words_in(&edit.rule, "/tmp/neko-policy-w", None), "edits in this folder");
         assert_eq!(rule_words_in("edit:/tmp/neko-policy-w/src", "/tmp/neko-policy-w", None), "edits in src");
@@ -755,11 +867,78 @@ mod tests {
     }
 
     #[test]
+    fn a_verb_is_part_of_the_rule_so_status_never_covers_push() {
+        let rules = |line: &str| asked(decide(&Action::Command { command: line.into() }, &cx(&[], false))).rule;
+        assert_eq!(rules("git status"), "command:git status");
+        assert_eq!(rules("npm run lint -- --fix"), "command:npm run lint");
+        assert_eq!(rules("cargo +nightly fmt"), "command:cargo fmt");
+        assert_eq!(rules("gh pr view 12"), "command:gh pr view");
+        assert_eq!(rules("docker compose up"), "command:docker compose up");
+        assert_eq!(rules("/usr/bin/git status"), "command:/usr/bin/git status");
+        let status = vec!["command:git status".to_owned()];
+        let c = cx(&status, false);
+        assert_eq!(decide(&Action::Command { command: "git status --short".into() }, &c), Verdict::Allow);
+        for line in ["git push", "git push origin main", "git diff", "git -C x status"] {
+            assert!(matches!(decide(&Action::Command { command: line.into() }, &c), Verdict::Ask(_)), "{line:?}");
+        }
+    }
+
+    #[test]
+    fn what_sends_something_out_has_no_always_and_says_why() {
+        let sending = [
+            "git push",
+            "git push origin main",
+            "git -C x push",
+            "gh pr create --fill",
+            "gh pr merge 12",
+            "gh release create v1",
+            "gh api -X POST repos/x/y/issues",
+            "gh api repos/x/y/issues -f title=x",
+            "npm publish",
+            "pnpm publish",
+            "cargo publish",
+            "docker push acme/web",
+            "curl -X POST https://example.com/hook",
+            "curl -d x https://example.com",
+            "git status && git push",
+            "sendmail asha@example.com",
+        ];
+        for line in sending {
+            let a = asked(decide(&Action::Command { command: line.into() }, &cx(&[], false)));
+            assert_eq!(a.rule, "", "{line:?}: no Always");
+            assert!(a.never.starts_with("This sends something out"), "{line:?}: {}", a.never);
+            // Even a rule saved by hand for the program does not let it through.
+            let hand = vec!["command:git push".to_owned(), "command:git".to_owned(), "command:npm publish".to_owned()];
+            assert!(matches!(decide(&Action::Command { command: line.into() }, &cx(&hand, false)), Verdict::Ask(_)), "{line:?} still asks");
+        }
+        for line in ["gh api repos/x/y", "gh api -X GET repos/x/y", "gh pr list", "curl https://example.com", "npm test"] {
+            let a = asked(decide(&Action::Command { command: line.into() }, &cx(&[], false)));
+            assert!(!a.never.starts_with("This sends something out"), "{line:?}");
+        }
+        // Reset --hard and clean -f are destructive already: once only, said so.
+        for line in ["git reset --hard", "git clean -fd"] {
+            let a = asked(decide(&Action::Command { command: line.into() }, &cx(&[], false)));
+            assert!(a.destructive && a.rule.is_empty(), "{line:?}");
+        }
+    }
+
+    #[test]
+    fn a_rule_saved_for_a_whole_program_is_retired() {
+        assert!(is_legacy_rule("command:git"));
+        assert!(is_legacy_rule("command:ls\ncommand:cargo"));
+        assert!(is_legacy_rule("watch:npm"));
+        assert!(is_legacy_rule("command:/usr/bin/git"));
+        for rule in ["command:git status", "command:ls", "command:make", "network:example.com", "edit:/w", "tool:Skill review", ""] {
+            assert!(!is_legacy_rule(rule), "{rule:?}");
+        }
+    }
+
+    #[test]
     fn the_rule_offered_names_every_program_and_none_for_what_runs_anything() {
         let a = asked(decide(&Action::Command { command: "git status && cargo test --all".into() }, &cx(&[], false)));
-        assert_eq!(a.rule, "command:git\ncommand:cargo");
-        assert_eq!(rule_words(&a.rule), "git and cargo commands");
-        for line in ["npx linkcheck docs/", "make test", "python3 script.py", "node build.js", "sh build.sh", "cargo test $(git rev-parse HEAD)", "FOO=1 cargo test", "git -c core.pager='sh -c x' log", "find . -exec ls {} \\;", "npm exec x", "osascript x.scpt"] {
+        assert_eq!(a.rule, "command:git status\ncommand:cargo test");
+        assert_eq!(rule_words(&a.rule), "git status and cargo test");
+        for line in ["npx linkcheck docs/", "make test", "python3 script.py", "node build.js", "sh build.sh", "cargo test $(git rev-parse HEAD)", "FOO=1 cargo test", "git -c core.pager='sh -c x' log", "find . -exec ls {} \\;", "npm exec x", "osascript x.scpt", "git", "git -C x status", "docker run alpine sh", "uv run x.py", "kubectl exec pod -- sh"] {
             assert_eq!(asked(decide(&Action::Command { command: line.into() }, &cx(&[], false))).rule, "", "{line:?}: no Always");
         }
         let a = asked(decide(&Action::Command { command: "bash -c 'rm -rf ~'".into() }, &cx(&[], false)));

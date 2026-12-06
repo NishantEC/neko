@@ -144,8 +144,9 @@ request with no such words has no "Always" button, in the task, in Needs you and
 
 A command line is read the way a shell reads it (`crates/neko-core/src/shell.rs`, hand-written, no dependency): quotes, backslashes,
 `;` `&&` `||` `|` `|&` `&` and new lines, `$( )`, backticks, `<( )`, redirects, subshells and groups, comments, `NAME=value` before a
-program. **Every** simple command must be covered: the rule an answer stores names each program of the line (`command:git` and
-`command:cargo`, apart by a new line), and a line goes ahead only when all of them were answered "Always" in the thread. `cd`, `pushd`
+program. **Every** simple command must be covered: the rule an answer stores has one line for each simple command (`command:git status`
+and `command:cargo test`, apart by a new line; see "Rules by verb" below for what a line names), and a line goes ahead only when all
+of them were answered "Always" in the thread. `cd`, `pushd`
 and `popd` are not programs of their own. A program named with its folder (`./x.sh`, `/tmp/x/cargo`) is its own rule, apart from the
 bare name. No "always" can cover, and so every time asks:
 
@@ -189,27 +190,67 @@ answered it becomes one quiet line. The task's sidebar row shows a warning mark 
 
 ## An approval says what it allows (protocol 44, store 32)
 
-- **The button names the rule.** "Always allow cargo commands" (visible), "Always allow cargo and npm commands in this thread" (its
+- **The button names the rule.** "Always allow git status" (visible), "Always allow git status and cargo test in this thread" (its
   accessible name, always in full). The words are `Permission.always`, made by `policy::rule_words_in` from the very rule an
-  "Always" answer stores (`Ask.rule`), never from the step: the rule is the program, so `git status` offers "Always allow git
-  commands", which also covers `git push`; that is what the rule really does, and the card says it. Several programs of one line
-  are all listed; a list too long for a button reads "Always allow these" and the line under the buttons, and the name, say them all.
-  An edit in the thread's own folder reads "edits in this folder", elsewhere "edits in <folder as the thread shows it>". The line
-  under the buttons says "Always allow means ... in this thread and its kittens, nothing wider. Remove it any time in Overview."
+  "Always" answer stores (`Ask.rule`), never from the step. A list too long for a button reads "Always allow these", and the line
+  under the buttons and the name say it all. An edit in the thread's own folder reads "edits in this folder", elsewhere "edits in
+  <folder as the thread shows it>". The line under the buttons says "Always allow means ... in this thread and its kittens, nothing
+  wider. Remove it any time in Overview."
 - **No button, and why.** A step no rule can cover shows no Always, and a line in its place from `Permission.never`
   (`policy::never_words`): "Neko cannot see everything this command does, so it asks every time." (a line Neko cannot read, a program
-  that runs whatever it is handed), "An answer to this counts once, so Neko asks every time." (destructive), "This file sets how your
+  that runs whatever it is handed), "This sends something out of your Mac (a push, a post, a publish), so Neko asks every time."
+  (the list under "Never always for what sends something out"), "An answer to this counts once, so Neko asks every time." (destructive), "This file sets how your
   tools or your Mac run, so Neko asks every time." (protected paths), "Neko's own data holds the key to Neko, so Neko asks every
   time." A question, a plan and a draft have cards of their own and no such line. Both fields are kept on the row as asked
   (`always_words`, `never`), so an old row still reads from its rule.
-- **The ledger is the thread's own quiet line** where the card was: "Allowed cargo test once", "Always allowing cargo commands in
+- **The ledger is the thread's own quiet line** where the card was: "Allowed cargo test once", "Always allowing cargo test in
   this thread", "Denied rm -rf x", "Expired cargo build you stopped the run" (Stop expires what waits), and "Rule removed cargo
-  commands in this thread" after a removal. Kittens' cards, in Needs you and in a kitten's tab, use the same words.
+  test in this thread" after a removal. Kittens' cards, in Needs you and in a kitten's tab, use the same words.
 - **Rules in this thread** (Overview, right pane; `get_rules` replies `rules`): each standing rule of the thread and its kittens, with
   when it was answered and **Remove** (`remove_rule`). Removing sets `rule_removed_ms` on the answer's row; `Store::always_rules`
   skips it, so the very next request asks again (daemon test `always_says_what_it_covers_lists_as_a_rule_and_a_removed_rule_asks_again`,
   QA scenario `approval-words`). Every screen hears the answer again with `removed`. Only the person's own connection can remove one.
-  Two rows may cover the same program (an answer for `git`, another for `git` and `cargo`): each is listed, and each must be removed.
+  Two answers that made the same rule (the same lines, in any order) are one row in the list, and Remove takes every answer of that
+  rule in the thread (`Store::remove_rule`; core test `rules.rs`).
+
+## Rules by verb
+
+A rule for a program that has verbs is the program **and** its verb, so `git status` never covers `git push`. The list is one
+constant, `policy::SUBCOMMAND_PROGRAMS`: git, gh, npm, pnpm, yarn, cargo, docker, kubectl, brew, pip, pip3, uv and go. `gh`, `docker`
+(compose, container, image, volume, network, system, buildx...) and `npm`, `pnpm`, `yarn` (`run <script>`) take a second word
+(`gh pr view`, `npm run lint`: `policy::TWO_WORDS`). `cargo +nightly fmt` is `cargo fmt`. A program of the list with no verb, or an
+option before the verb (`git -C x status`), has no rule: it asks every time. Plain tools (`ls`, `cat`, `rg`, `sed`) stay one rule for the
+program. `make` is on `NEVER_ALWAYS`, not on the list: it runs whatever its Makefile says, whatever the target. `docker run|exec|cp|debug`,
+`kubectl run|exec|cp|debug` and `uv|go run` run what their arguments name, so they never get a rule.
+
+## Never always for what sends something out
+
+Whatever the program, a command that sends, posts, publishes or pays has no "Always" (`policy::goes_out`): it still asks, Allow once is
+still offered, and the card says why ("This sends something out of your Mac (a push, a post, a publish), so Neko asks every time."). The
+list: `git push` and `git send-email`; `gh` `pr|issue` create, merge, close, reopen, comment, review, ready, edit, delete; `gh release`,
+`gist`, `label`, `secret`, `variable` (anything but view, list, download); `gh repo` create, fork, edit, archive, rename, sync, delete;
+`gh workflow|run` run, enable, disable, rerun, cancel; `gh api` with `-X` or `--method` other than GET, or any field flag; `npm|pnpm|yarn`
+publish, unpublish, deprecate, dist-tag, login, access, owner; `cargo` publish, yank, login, owner; `docker` push, login; `twine upload`;
+`curl` that posts (`-X` not GET or HEAD, `-d`, `--data*`, `-F`, `--form`, `-T`, `--upload-file`, `--json`); `wget --post-*`; and the mail
+programs. `git reset --hard` and `git clean` (not `-n`) are destructive already (once only, no default). A rule written by hand for such a
+command does not let it through either: the check is on the command, before the rules. The Outbox (`outbox.md`) holds the same kind of
+step for a plugin's tools; this is its shell side, so a step a person would call "send" never has a standing yes by either door. It
+does not make the push safe: Full access still lets it go ahead, as it does every command.
+
+## Rules saved before verbs
+
+A rule saved for a whole program of the list (`command:git`) would let `git push` through, so Neko **retires it on load**, not
+narrows it (narrowing would guess what the person meant): `Permission` rows read from the store give it `removed`, it is dropped from
+`always_rules` and from the thread's list, and its line in the thread reads "Rule removed git commands in this thread" with the reason
+("This rule covered every command of the program, a push included, so Neko retired it. Answer Always again for a narrower one."). The
+next such request asks, and an "Always" then makes the narrow rule. Nothing is rewritten in the store, so the row shows the same way
+every time (`policy::is_legacy_rule`, core test `rules.rs`). A rule for a plain tool (`command:ls`) is kept.
+
+## The banner
+
+A notification's buttons (Allow once, Always allow, Deny) have fixed titles: rune-notify registers a category's actions once with
+`&'static str` titles, and macOS reads an action's title from its category, so the rule's words cannot ride on the button. The banner's
+body says it instead: "Needs you: ... · Always allow means git status".
 
 ## Test overrides
 

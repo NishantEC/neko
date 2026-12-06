@@ -664,7 +664,7 @@ fn cat_name(s: &App, id: &Option<String>) -> String {
 
 /// What "Always allow" covers for a sample command, as the daemon words it (`policy::rule_words`): its program's commands.
 pub(crate) fn always_words(detail: &str, destructive: bool) -> String {
-    if destructive { String::new() } else { detail.split_whitespace().next().map(|p| format!("{p} commands")).unwrap_or_default() }
+    if destructive { String::new() } else { detail.split_whitespace().take(2).collect::<Vec<_>>().join(" ") }
 }
 
 /// Why a sample step has no "Always", as the daemon words it (`policy::never_words`).
@@ -1364,7 +1364,7 @@ fn task_approvals(s: &mut App, protected: bool) {
     } else {
         sc.ask("Run a command", "Commands can change anything on this Mac.", "npm test && npm run lint && cargo fmt --check", false, PermissionState::Pending);
         if let Some(p) = sc.perms.get_mut(&id) {
-            p.always = "npm and cargo commands".into();
+            p.always = "npm test, npm run lint and cargo fmt".into();
         }
     }
     let r = run("run_1", task, RunStatus::Running, start(s), 0);
@@ -1376,7 +1376,7 @@ fn pane_rules(s: &mut App) {
     pane_overview(s);
     if let Some(id) = s.open.clone() {
         let rule = |n: u32, words: &str, mins: i64| neko_protocol::Rule { permission: PermissionId(format!("perm_{n}")), task: id.clone(), words: words.into(), at_ms: s.now_ms - mins * 60_000 };
-        let list = vec![rule(1, "cargo commands", 55), rule(2, "edits in this folder", 20)];
+        let list = vec![rule(1, "cargo test", 55), rule(2, "edits in this folder", 20)];
         s.pane.rules.insert(id, list);
     }
 }

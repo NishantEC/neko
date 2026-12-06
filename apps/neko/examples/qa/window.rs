@@ -42,6 +42,19 @@ fn osascript_js(script: &str, args: &[&str]) -> Result<String, String> {
     Ok(String::from_utf8_lossy(&out.stdout).trim().to_owned())
 }
 
+/// Whether a window (global top-left points) overlaps any display. A second display left of or above the main one has negative
+/// coordinates, so "x + w > 0" is not the test; the displays are asked (`displays.js`). If they cannot be, the old test stands.
+fn on_a_display(x: f64, y: f64, w: f64, h: f64) -> bool {
+    let shown = osascript_js("displays.js", &[]).ok().and_then(|t| serde_json::from_str::<Vec<Value>>(&t).ok()).filter(|d| !d.is_empty());
+    match shown {
+        Some(displays) => displays.iter().any(|d| {
+            let (dx, dy, dw, dh) = (d["x"].as_f64().unwrap_or(0.0), d["y"].as_f64().unwrap_or(0.0), d["w"].as_f64().unwrap_or(0.0), d["h"].as_f64().unwrap_or(0.0));
+            x < dx + dw && x + w > dx && y < dy + dh && y + h > dy
+        }),
+        None => x + w > 0.0 && y + h > 0.0,
+    }
+}
+
 /// The app's normal window: (id, x, y, w, h, onscreen, title).
 fn window_of(pid: u32) -> Option<(u64, f64, f64, f64, f64, bool, String)> {
     let text = osascript_js("window-info.js", &[&pid.to_string()]).ok()?;
@@ -402,7 +415,7 @@ pub fn run(r: &mut Run) -> Result<(), String> {
         return Err("no window".into());
     };
     let frontmost = Command::new("osascript").arg("-e").arg(format!("tell application \"System Events\" to get frontmost of (first application process whose unix id is {pid})")).output().map(|o| String::from_utf8_lossy(&o.stdout).trim() == "true").unwrap_or(false);
-    let on_display = x + w > 0.0 && y + h > 0.0;
+    let on_display = on_a_display(x, y, w, h);
     r.outcome(
         &launch_step,
         Some(on_display && !(r.s.inactive && frontmost)),

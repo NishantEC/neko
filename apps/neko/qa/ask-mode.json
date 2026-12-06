@@ -1,7 +1,7 @@
 {
   "name": "ask-mode",
   "title": "Ask before risky steps",
-  "about": "Settings is switched to \"Ask before risky steps\". A thread runs two shell commands: the first request is allowed once and the command runs; the second is denied, shows as Denied and the agent carries on. A follow-up asks again; \"Always allow\" for cargo means the second cargo command is not asked about.",
+  "about": "Settings is switched to \"Ask before risky steps\". A thread runs two shell commands: the first request is allowed once and the command runs; the second is denied, shows as Denied and the agent carries on. A follow-up asks again; \"Always allow\" for cargo test means a later cargo test is not asked about, while cargo build still asks.",
   "cli": [
     "fake"
   ],
@@ -99,7 +99,8 @@
     {
       "do": "click",
       "on": {
-        "key": "perm-*-allow"
+        "role": "button",
+        "name": "Allow cargo test once"
       }
     },
     {
@@ -124,7 +125,8 @@
     {
       "do": "click",
       "on": {
-        "key": "perm-*-deny"
+        "role": "button",
+        "name": "Deny cargo build --release"
       }
     },
     {
@@ -199,7 +201,26 @@
     {
       "do": "click",
       "on": {
-        "key": "perm-*-always"
+        "role": "button",
+        "name": "Always allow cargo test in this thread"
+      }
+    },
+    {
+      "do": "wait",
+      "until": {
+        "see": {
+          "role": "button",
+          "name": "Allow cargo build --release once"
+        }
+      },
+      "within": 10,
+      "expect": "cargo build is another verb, so it asks even after Always allow cargo test"
+    },
+    {
+      "do": "click",
+      "on": {
+        "role": "button",
+        "name": "Allow cargo build --release once"
       }
     },
     {
@@ -227,19 +248,20 @@
           {
             "count": {
               "of": {
-                "label": "Always allowing cargo commands in this thread"
+                "label": "Always allowing cargo test in this thread"
               },
               "is": 1
             }
           }
         ]
       },
-      "expect": "The second cargo command was not asked about"
+      "expect": "The second cargo command was not asked about",
+      "window": false
     },
     {
       "do": "snap",
       "name": "always",
-      "expect": "Always allowed, no second request"
+      "expect": "Always allowing cargo test, and the second run asked nothing about cargo test"
     }
   ]
 }

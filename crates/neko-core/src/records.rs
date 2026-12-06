@@ -131,6 +131,11 @@ fn kind_of(b: &PartBody) -> &'static str {
 }
 
 fn permission_of(row: &rusqlite::Row<'_>) -> rusqlite::Result<Permission> {
+    // An "always" rule saved for a whole program that has verbs (`command:git`) would let a push through: it is retired on load, it
+    // no longer applies, and the thread's line says why (docs/knowledge/permissions.md, "Rules by verb").
+    let state: PermissionState = status_of(&row.get::<_, String>(8)?)?;
+    let rule: String = row.get::<_, Option<String>>(11)?.unwrap_or_default();
+    let retired = state == PermissionState::AlwaysAllowed && crate::policy::is_legacy_rule(&rule);
     Ok(Permission {
         id: PermissionId(row.get(0)?),
         task: TaskId(row.get(1)?),
@@ -140,18 +145,26 @@ fn permission_of(row: &rusqlite::Row<'_>) -> rusqlite::Result<Permission> {
         why: row.get(5)?,
         detail: row.get(6)?,
         destructive: row.get::<_, i64>(7)? != 0,
-        state: status_of(&row.get::<_, String>(8)?)?,
+        state,
         asked_ms: row.get(9)?,
         answered_ms: row.get(10)?,
         always: match row.get::<_, Option<String>>(14)? {
             Some(w) => w,
-            None => crate::policy::rule_words(&row.get::<_, Option<String>>(11)?.unwrap_or_default()),
+            None => crate::policy::rule_words(&rule),
         },
         person: row.get::<_, Option<String>>(12)?.and_then(|j| serde_json::from_str(&j).ok()),
         draft: row.get::<_, Option<String>>(13)?.and_then(|j| serde_json::from_str(&j).ok()),
-        never: row.get::<_, Option<String>>(15)?.unwrap_or_default(),
-        removed: row.get::<_, Option<i64>>(16)?.is_some(),
+        never: if retired { "This rule covered every command of the program, a push included, so Neko retired it. Answer Always again for a narrower one.".to_owned() } else { row.get::<_, Option<String>>(15)?.unwrap_or_default() },
+        removed: retired || row.get::<_, Option<i64>>(16)?.is_some(),
     })
+}
+
+/// A rule's identity: its lines, in order of the alphabet, so the same rule answered twice reads as one.
+fn rule_key(rule: &str) -> String {
+    let mut lines: Vec<&str> = rule.split('\n').collect();
+    lines.sort_unstable();
+    lines.dedup();
+    lines.join("\n")
 }
 
 const PERMISSION_COLUMNS: &str = "id, task_id, run_id, tool, title, why, detail, destructive, state, asked_ms, answered_ms";
@@ -463,8 +476,9 @@ impl Store {
         let mut st = self.conn.prepare_cached(
             "SELECT p.rule FROM permissions p JOIN tasks t ON t.id = p.task_id WHERE (t.id = ?1 OR t.root_id = ?1) AND p.state = 'always_allowed' AND p.rule_removed_ms IS NULL AND p.rule IS NOT NULL AND p.rule != ''",
         )?;
-        let rows = st.query_map([&root], |r| r.get(0))?;
-        Ok(rows.collect::<Result<_, _>>()?)
+        let rows = st.query_map([&root], |r| r.get::<_, String>(0))?;
+        // A rule saved before rules had verbs is retired (see `permission_of`).
+        Ok(rows.collect::<Result<Vec<_>, _>>()?.into_iter().filter(|r| !crate::policy::is_legacy_rule(r)).collect())
     }
 
     /// The answers that made a rule still standing in a thread and its kittens, oldest first (the thread's Overview lists them).
@@ -474,21 +488,44 @@ impl Store {
         let mut st = self.conn.prepare_cached(&format!(
             "SELECT {cols}, p.rule, p.person, p.draft, p.always_words, p.never, p.rule_removed_ms FROM permissions p JOIN tasks t ON t.id = p.task_id WHERE (t.id = ?1 OR t.root_id = ?1) AND p.state = 'always_allowed' AND p.rule_removed_ms IS NULL AND p.rule IS NOT NULL AND p.rule != '' ORDER BY p.answered_ms, p.id"
         ))?;
-        let rows = st.query_map([&root], permission_of)?;
-        Ok(rows.collect::<Result<_, _>>()?)
+        let rows = st.query_map([&root], |r| Ok((permission_of(r)?, r.get::<_, String>(11)?)))?;
+        // Two answers that made the same rule are one rule: the oldest stands for it.
+        let mut seen = std::collections::HashSet::new();
+        Ok(rows.collect::<Result<Vec<_>, _>>()?.into_iter().filter(|(p, rule)| !p.removed && seen.insert(rule_key(rule))).map(|(p, _)| p).collect())
     }
 
-    /// Takes away the rule an "always" answer made: from the next request on it asks again. None when that answer made none (or its
-    /// rule is gone already).
-    pub fn remove_rule(&mut self, id: &PermissionId, now_ms: i64) -> Result<Option<(Permission, u64)>, StoreError> {
-        let tx = self.conn.transaction()?;
-        let changed = tx.execute("UPDATE permissions SET rule_removed_ms = ?2 WHERE id = ?1 AND state = 'always_allowed' AND rule_removed_ms IS NULL", params![id.0, now_ms])?;
-        if changed == 0 {
-            return Ok(None);
+    /// Takes away the rule an "always" answer made, and every other answer in the thread that made the same rule: from the next
+    /// request on it asks again. Empty when that answer made none (or its rule is gone already).
+    pub fn remove_rule(&mut self, id: &PermissionId, now_ms: i64) -> Result<Vec<(Permission, u64)>, StoreError> {
+        let Some(first) = self.get_permission(id)? else { return Ok(Vec::new()) };
+        let key = self.conn.query_row("SELECT rule FROM permissions WHERE id = ?1", [&id.0], |r| r.get::<_, Option<String>>(0))?.map(|r| rule_key(&r));
+        let mut ids: Vec<PermissionId> = vec![id.clone()];
+        if let Some(key) = key {
+            let root: String = self.conn.query_row("SELECT COALESCE(root_id, id) FROM tasks WHERE id = ?1", [&first.task.0], |r| r.get(0)).optional()?.unwrap_or_else(|| first.task.0.clone());
+            let mut st = self.conn.prepare_cached("SELECT p.id, p.rule FROM permissions p JOIN tasks t ON t.id = p.task_id WHERE (t.id = ?1 OR t.root_id = ?1) AND p.state = 'always_allowed' AND p.rule_removed_ms IS NULL AND p.id != ?2")?;
+            let same: Vec<PermissionId> = st
+                .query_map(params![root, id.0], |r| Ok((r.get::<_, String>(0)?, r.get::<_, Option<String>>(1)?)))?
+                .collect::<Result<Vec<_>, _>>()?
+                .into_iter()
+                .filter(|(_, r)| r.as_deref().map(rule_key).as_ref() == Some(&key))
+                .map(|(i, _)| PermissionId(i))
+                .collect();
+            ids.extend(same);
         }
-        let seq = log(&tx, now_ms, &id.0, "rule_removed", serde_json::json!({}))?;
-        tx.commit()?;
-        Ok(self.get_permission(id)?.map(|p| (p, seq)))
+        let mut out = Vec::new();
+        for pid in ids {
+            let tx = self.conn.transaction()?;
+            let changed = tx.execute("UPDATE permissions SET rule_removed_ms = ?2 WHERE id = ?1 AND state = 'always_allowed' AND rule_removed_ms IS NULL", params![pid.0, now_ms])?;
+            if changed == 0 {
+                continue;
+            }
+            let seq = log(&tx, now_ms, &pid.0, "rule_removed", serde_json::json!({}))?;
+            tx.commit()?;
+            if let Some(p) = self.get_permission(&pid)? {
+                out.push((p, seq));
+            }
+        }
+        Ok(out)
     }
 
     /// The settings, with their defaults for what was never set.

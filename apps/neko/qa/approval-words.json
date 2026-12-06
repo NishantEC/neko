@@ -11,40 +11,281 @@
     800
   ],
   "steps": [
-    {"do": "key", "key": "cmd+,"},
-    {"do": "wait", "until": {"see": {"key": "settings-page-permissions"}}, "expect": "Settings opens"},
-    {"do": "click", "on": {"key": "settings-page-permissions"}},
-    {"do": "wait", "until": {"see": {"key": "settings-mode-1"}}, "expect": "Settings lists the permission modes"},
-    {"do": "click", "on": {"key": "settings-mode-1"}},
-    {"do": "sleep", "secs": 0.5},
-    {"do": "key", "key": "cmd+n"},
-    {"do": "click", "on": {"key": "composer-input"}},
-    {"do": "type", "text": "Run the checks [fake:hook-twice]"},
-    {"do": "key", "key": "return"},
-    {"do": "wait", "until": {"see": {"key": "perm-*-always"}}, "within": 10, "expect": "The first request appears with an Always allow"},
-    {"do": "assert", "that": {"see": {"role": "button", "name": "Always allow cargo commands in this thread"}}, "expect": "Always allow names the rule it makes, in words"},
-    {"do": "snap", "name": "first-request", "expect": "The card: Allow once, Always allow cargo commands, Deny, and the line saying what Always means"},
-    {"do": "click", "on": {"role": "button", "name": "Allow cargo test once"}},
-    {"do": "wait", "until": {"all": [{"see": {"label": "Allowed cargo test once"}}, {"see": {"key": "perm-*-deny"}}]}, "within": 10, "expect": "Allowed once leaves a line, and the second request appears"},
-    {"do": "click", "on": {"role": "button", "name": "Deny cargo build --release"}},
-    {"do": "wait", "until": {"see": {"text": "Tested and built."}}, "within": 10, "expect": "After Deny the agent carries on and finishes"},
-    {"do": "assert", "that": {"see": {"label": "Denied cargo build --release"}}, "expect": "Deny left its line"},
-    {"do": "click", "on": {"key": "reply-input"}},
-    {"do": "type", "text": "Run them again [fake:hook-twice]"},
-    {"do": "key", "key": "return"},
-    {"do": "wait", "until": {"see": {"key": "perm-*-always"}}, "within": 10, "expect": "The follow-up asks again"},
-    {"do": "click", "on": {"role": "button", "name": "Always allow cargo commands in this thread"}},
-    {"do": "wait", "until": {"count": {"of": {"text": "Tested and built."}, "is": 2}}, "within": 10, "expect": "With Always allow the run finishes with no second request"},
-    {"do": "assert", "that": {"see": {"label": "Always allowing cargo commands in this thread"}}, "expect": "The answer left the line that names the rule"},
-    {"do": "wait", "until": {"see": {"key": "pane-rules"}}, "within": 10, "expect": "Overview lists Rules in this thread"},
-    {"do": "assert", "that": {"see": {"key": "pane-rule-0-remove"}}, "expect": "The rule has its Remove"},
-    {"do": "snap", "name": "rules", "expect": "Overview: Rules in this thread, Always allow cargo commands, Remove"},
-    {"do": "click", "on": {"role": "button", "name": "Remove the rule: always allow cargo commands"}},
-    {"do": "wait", "until": {"gone": {"key": "pane-rules"}}, "within": 10, "expect": "The rule leaves the list"},
-    {"do": "click", "on": {"key": "reply-input"}},
-    {"do": "type", "text": "And once more [fake:hook-twice]"},
-    {"do": "key", "key": "return"},
-    {"do": "wait", "until": {"see": {"key": "perm-*-allow"}}, "within": 10, "expect": "With the rule removed the same command asks again"},
-    {"do": "snap", "name": "asks-again", "expect": "The request is back: removing the rule worked"}
+    {
+      "do": "key",
+      "key": "cmd+,"
+    },
+    {
+      "do": "wait",
+      "until": {
+        "see": {
+          "key": "settings-page-permissions"
+        }
+      },
+      "expect": "Settings opens"
+    },
+    {
+      "do": "click",
+      "on": {
+        "key": "settings-page-permissions"
+      }
+    },
+    {
+      "do": "wait",
+      "until": {
+        "see": {
+          "key": "settings-mode-1"
+        }
+      },
+      "expect": "Settings lists the permission modes"
+    },
+    {
+      "do": "click",
+      "on": {
+        "key": "settings-mode-1"
+      }
+    },
+    {
+      "do": "sleep",
+      "secs": 0.5
+    },
+    {
+      "do": "key",
+      "key": "cmd+n"
+    },
+    {
+      "do": "click",
+      "on": {
+        "key": "composer-input"
+      }
+    },
+    {
+      "do": "type",
+      "text": "Run the checks [fake:hook-twice]"
+    },
+    {
+      "do": "key",
+      "key": "return"
+    },
+    {
+      "do": "wait",
+      "until": {
+        "see": {
+          "key": "perm-*-always"
+        }
+      },
+      "within": 10,
+      "expect": "The first request appears with an Always allow"
+    },
+    {
+      "do": "assert",
+      "that": {
+        "see": {
+          "role": "button",
+          "name": "Always allow cargo test in this thread"
+        }
+      },
+      "expect": "Always allow names the rule it makes, in words"
+    },
+    {
+      "do": "snap",
+      "name": "first-request",
+      "expect": "The card: Allow once, Always allow cargo test, Deny, and the line saying what Always means"
+    },
+    {
+      "do": "click",
+      "on": {
+        "role": "button",
+        "name": "Allow cargo test once"
+      }
+    },
+    {
+      "do": "wait",
+      "until": {
+        "all": [
+          {
+            "see": {
+              "label": "Allowed cargo test once"
+            }
+          },
+          {
+            "see": {
+              "key": "perm-*-deny"
+            }
+          }
+        ]
+      },
+      "within": 10,
+      "expect": "Allowed once leaves a line, and the second request appears"
+    },
+    {
+      "do": "click",
+      "on": {
+        "role": "button",
+        "name": "Deny cargo build --release"
+      }
+    },
+    {
+      "do": "wait",
+      "until": {
+        "see": {
+          "text": "Tested and built."
+        }
+      },
+      "within": 10,
+      "expect": "After Deny the agent carries on and finishes"
+    },
+    {
+      "do": "assert",
+      "that": {
+        "see": {
+          "label": "Denied cargo build --release"
+        }
+      },
+      "expect": "Deny left its line",
+      "window": false
+    },
+    {
+      "do": "click",
+      "on": {
+        "key": "reply-input"
+      }
+    },
+    {
+      "do": "type",
+      "text": "Run them again [fake:hook-twice]"
+    },
+    {
+      "do": "key",
+      "key": "return"
+    },
+    {
+      "do": "wait",
+      "until": {
+        "see": {
+          "key": "perm-*-always"
+        }
+      },
+      "within": 10,
+      "expect": "The follow-up asks again"
+    },
+    {
+      "do": "click",
+      "on": {
+        "role": "button",
+        "name": "Always allow cargo test in this thread"
+      }
+    },
+    {
+      "do": "wait",
+      "until": {
+        "see": {
+          "role": "button",
+          "name": "Allow cargo build --release once"
+        }
+      },
+      "within": 10,
+      "expect": "cargo build is another verb, so it asks even after Always allow cargo test"
+    },
+    {
+      "do": "click",
+      "on": {
+        "role": "button",
+        "name": "Allow cargo build --release once"
+      }
+    },
+    {
+      "do": "wait",
+      "until": {
+        "count": {
+          "of": {
+            "text": "Tested and built."
+          },
+          "is": 2
+        }
+      },
+      "within": 10,
+      "expect": "The run finishes"
+    },
+    {
+      "do": "assert",
+      "that": {
+        "see": {
+          "label": "Always allowing cargo test in this thread"
+        }
+      },
+      "expect": "The answer left the line that names the rule",
+      "window": false
+    },
+    {
+      "do": "wait",
+      "until": {
+        "see": {
+          "key": "pane-rules"
+        }
+      },
+      "within": 10,
+      "expect": "Overview lists Rules in this thread"
+    },
+    {
+      "do": "assert",
+      "that": {
+        "see": {
+          "key": "pane-rule-0-remove"
+        }
+      },
+      "expect": "The rule has its Remove"
+    },
+    {
+      "do": "snap",
+      "name": "rules",
+      "expect": "Overview: Rules in this thread, Always allow cargo commands, Remove"
+    },
+    {
+      "do": "click",
+      "on": {
+        "role": "button",
+        "name": "Remove the rule: always allow cargo test"
+      }
+    },
+    {
+      "do": "wait",
+      "until": {
+        "gone": {
+          "key": "pane-rules"
+        }
+      },
+      "within": 10,
+      "expect": "The rule leaves the list"
+    },
+    {
+      "do": "click",
+      "on": {
+        "key": "reply-input"
+      }
+    },
+    {
+      "do": "type",
+      "text": "And once more [fake:hook-twice]"
+    },
+    {
+      "do": "key",
+      "key": "return"
+    },
+    {
+      "do": "wait",
+      "until": {
+        "see": {
+          "key": "perm-*-allow"
+        }
+      },
+      "within": 10,
+      "expect": "With the rule removed the same command asks again"
+    },
+    {
+      "do": "snap",
+      "name": "asks-again",
+      "expect": "The request is back: removing the rule worked"
+    }
   ]
 }

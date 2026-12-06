@@ -57,7 +57,7 @@ pub fn always_name(p: &Permission) -> String {
     format!("Always allow {} in this thread", p.always)
 }
 
-/// The words on the "Always allow" button: the rule in a few words ("Always allow cargo commands"). A rule too long for a button
+/// The words on the "Always allow" button: the rule in a few words ("Always allow cargo test"). A rule too long for a button
 /// ("Always allow these") says the rest on the line under it and in the button's name.
 pub fn always_label(p: &Permission) -> String {
     let words = format!("Always allow {}", p.always);

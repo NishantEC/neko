@@ -451,6 +451,9 @@ pub fn note_for(item: &NeedsItem, whose: &Whose) -> Note {
                 // No "always" covers it (a command line Neko cannot see all of): once or no.
                 (body, vec![Button::Action { id: ALLOW_ONCE, label: "Allow once" }, Button::Action { id: DENY, label: "Deny" }])
             } else {
+                // The banner's buttons have fixed titles (rune-notify registers a category's actions once, with `&'static str` titles), so
+                // the rule "Always allow" would make is said in the body instead.
+                let body = short(&format!("Needs you: {} \u{b7} Always allow means {}", wants_words(item), p.always), BODY_CHARS);
                 let b = vec![
                     Button::Action { id: ALLOW_ONCE, label: "Allow once" },
                     Button::Action { id: ALWAYS_ALLOW, label: "Always allow" },
@@ -645,7 +648,7 @@ mod tests {
             why: "Commands can change anything on this Mac.".into(),
             detail: if destructive { "rm -rf build".into() } else { "cargo test".into() },
             destructive,
-            always: if destructive { String::new() } else { "cargo commands".into() },
+            always: if destructive { String::new() } else { "cargo test".into() },
             never: String::new(),
             removed: false,
             state: PermissionState::Pending,

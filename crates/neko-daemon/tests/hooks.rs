@@ -170,9 +170,13 @@ fn always_allow_is_scoped_to_the_task_and_the_kind_of_step() {
     let p = pending(&events_until(&mut c, "the first command", task_is(&task.id, TaskStatus::NeedsYou)));
     assert_eq!(p.detail, "cargo test");
     assert_eq!(c.request(Request::AnswerPermission { permission: p.id, decision: Decision::AlwaysAllow, answers: vec![], note: None }).unwrap(), Reply::Ok);
+    // The rule is the verb too: `cargo build` is another rule, and asks.
+    let next = pending(&events_until(&mut c, "the second command", task_is(&task.id, TaskStatus::NeedsYou)));
+    assert_eq!(next.detail, "cargo build --release");
+    c.request(Request::AnswerPermission { permission: next.id, decision: Decision::AllowOnce, answers: vec![], note: None }).unwrap();
     events_until(&mut c, "done", task_is(&task.id, TaskStatus::Done));
     let t = transcript(&mut c, &task.id);
-    assert_eq!(t.permissions.len(), 1, "`cargo build` goes ahead after always allowing `cargo`");
+    assert_eq!(t.permissions.len(), 2, "`cargo build` asked after always allowing `cargo test`");
     assert_eq!(hook_inputs(&log).len(), 2, "both calls went through the hook");
     // Another task asks again.
     let other = create(&mut c, "[fake:hook-shell]");
@@ -353,9 +357,11 @@ fn always_says_what_it_covers_lists_as_a_rule_and_a_removed_rule_asks_again() {
     set_mode(&mut c, PermissionMode::Ask);
     let task = create(&mut c, "[fake:hook-twice]");
     let p = pending(&events_until(&mut c, "the first command", task_is(&task.id, TaskStatus::NeedsYou)));
-    assert_eq!(p.always, "cargo commands", "the card names what the rule will cover, from the rule itself");
+    assert_eq!(p.always, "cargo test", "the card names what the rule will cover, from the rule itself");
     assert!(p.never.is_empty());
     assert_eq!(c.request(Request::AnswerPermission { permission: p.id.clone(), decision: Decision::AlwaysAllow, answers: vec![], note: None }).unwrap(), Reply::Ok);
+    let second = pending(&events_until(&mut c, "cargo build asks: another verb", task_is(&task.id, TaskStatus::NeedsYou)));
+    c.request(Request::AnswerPermission { permission: second.id, decision: Decision::AllowOnce, answers: vec![], note: None }).unwrap();
     events_until(&mut c, "done", task_is(&task.id, TaskStatus::Done));
     // The rule is listed for the thread, and the answered card still says what it let through.
     let rules = |c: &mut Client| match c.request(Request::GetRules { task: task.id.clone() }).unwrap() {
@@ -363,7 +369,7 @@ fn always_says_what_it_covers_lists_as_a_rule_and_a_removed_rule_asks_again() {
         r => panic!("rules: {r:?}"),
     };
     let listed = rules(&mut c);
-    assert_eq!(listed.iter().map(|r| (r.permission.clone(), r.words.as_str())).collect::<Vec<_>>(), [(p.id.clone(), "cargo commands")]);
+    assert_eq!(listed.iter().map(|r| (r.permission.clone(), r.words.as_str())).collect::<Vec<_>>(), [(p.id.clone(), "cargo test")]);
     // Removing it tells every screen, and the very next request asks again.
     assert_eq!(c.request(Request::RemoveRule { permission: p.id.clone() }).unwrap(), Reply::Ok);
     events_until(&mut c, "the removal", |ch| matches!(ch, Change::PermissionChanged { permission } if permission.id == p.id && permission.removed));
@@ -389,4 +395,21 @@ fn a_step_no_rule_can_cover_says_why_and_lists_no_rule() {
     assert_eq!(c.request(Request::AnswerPermission { permission: p.id.clone(), decision: Decision::AlwaysAllow, answers: vec![], note: None }).unwrap(), Reply::Ok);
     events_until(&mut c, "done", task_is(&task.id, TaskStatus::Done));
     assert!(matches!(c.request(Request::GetRules { task: task.id.clone() }).unwrap(), Reply::Rules { rules, .. } if rules.is_empty()), "an always answer to this counted once");
+}
+
+#[test]
+fn a_push_has_no_always_and_says_why_but_allow_once_works() {
+    let (d, _) = daemon("hook-push", &[]);
+    let mut c = watcher(&d);
+    set_mode(&mut c, PermissionMode::Ask);
+    let task = create(&mut c, "[fake:hook-push]");
+    let p = pending(&events_until(&mut c, "the push", task_is(&task.id, TaskStatus::NeedsYou)));
+    assert_eq!((p.detail.as_str(), p.always.as_str(), p.destructive), ("git push origin main", "", false));
+    assert!(p.never.starts_with("This sends something out"), "{}", p.never);
+    // "Always" on it counts once, and no rule is made.
+    assert_eq!(c.request(Request::AnswerPermission { permission: p.id.clone(), decision: Decision::AlwaysAllow, answers: vec![], note: None }).unwrap(), Reply::Ok);
+    events_until(&mut c, "done", task_is(&task.id, TaskStatus::Done));
+    assert_eq!(transcript(&mut c, &task.id).permissions[0].state, PermissionState::Allowed);
+    assert!(matches!(c.request(Request::GetRules { task: task.id.clone() }).unwrap(), Reply::Rules { rules, .. } if rules.is_empty()));
+    assert!(agent_words(&transcript(&mut c, &task.id)).contains("I pushed."));
 }

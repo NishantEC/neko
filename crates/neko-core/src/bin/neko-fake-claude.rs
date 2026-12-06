@@ -33,6 +33,7 @@
 //! | `hook-shell` | Runs `cargo test` (asking, unless the person's settings allow `Bash`), then says whether it ran and why not. |
 //! | `hook-twice` | Runs `cargo test`, then `cargo build`. |
 //! | `hook-read` | Reads `README.md` in its folder (Claude Code never asks about that). |
+//! | `hook-push` | Runs `git push origin main` (sends work out: never "Always"). |
 //! | `hook-destructive` | Runs `git reset --hard HEAD~1`. |
 //! | `real` | The shapes a real run showed: empty thinking, several words between tools, a long absolute path, a check that exits 1. |
 //! | `plugin-tool:SERVER:TOOL` | Calls the tool `mcp__SERVER__TOOL` (asking, as Claude Code would about an MCP tool), then says whether it ran. When `--mcp-config` did not give a server called SERVER there is no such tool: the call fails at once, asking nothing. |
@@ -878,6 +879,12 @@ impl Fake {
                 let ran = self.tool("Read", json!({"file_path": format!("{cwd}/README.md")}), false, "# Acme");
                 self.say(if ran { "I read the README." } else { "I could not read the README." }, 2, Duration::from_millis(10));
                 self.result("Done.", false);
+            }
+            "hook-push" => {
+                let (ran, why) = self.tool_why("Bash", json!({"command":"git push origin main"}), true, "Everything up-to-date", false);
+                let words = if ran { "I pushed.".to_owned() } else { format!("I did not push. Claude Code said: {why}") };
+                self.say(&words, 2, Duration::from_millis(10));
+                self.result(&words, false);
             }
             "hook-destructive" => {
                 let (ran, why) = self.tool_why("Bash", json!({"command":"git reset --hard HEAD~1"}), true, "HEAD is now at 1a2b3c4", false);
