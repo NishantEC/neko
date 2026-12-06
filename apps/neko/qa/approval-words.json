@@ -129,32 +129,12 @@
       "do": "wait",
       "until": {
         "see": {
-          "text": "Tested and built."
-        }
-      },
-      "within": 10,
-      "expect": "After Deny the agent carries on and finishes"
-    },
-    {
-      "do": "assert",
-      "that": {
-        "see": {
-          "label": "Denied cargo build --release"
-        }
-      },
-      "expect": "Deny left its line",
-      "window": false
-    },
-    {
-      "do": "wait",
-      "until": {
-        "see": {
           "name": "Worked for",
           "role": "button"
         }
       },
       "within": 10,
-      "expect": "The first run folds when it finishes"
+      "expect": "After Deny the agent carries on and the run folds (done)"
     },
     {
       "do": "click",
@@ -166,6 +146,16 @@
     {
       "do": "sleep",
       "secs": 0.5
+    },
+    {
+      "do": "assert",
+      "that": {
+        "see": {
+          "label": "Denied cargo build --release"
+        }
+      },
+      "expect": "Deny left its line",
+      "window": false
     },
     {
       "do": "click",
@@ -199,6 +189,16 @@
       }
     },
     {
+      "do": "assert",
+      "that": {
+        "see": {
+          "label": "Always allowing cargo test in this thread"
+        }
+      },
+      "expect": "The answer left the line that names the rule",
+      "window": false
+    },
+    {
       "do": "wait",
       "until": {
         "see": {
@@ -221,23 +221,14 @@
       "until": {
         "count": {
           "of": {
-            "text": "Tested and built."
+            "name": "Worked for",
+            "role": "button"
           },
           "is": 2
         }
       },
       "within": 10,
-      "expect": "The run finishes"
-    },
-    {
-      "do": "assert",
-      "that": {
-        "see": {
-          "label": "Always allowing cargo test in this thread"
-        }
-      },
-      "expect": "The answer left the line that names the rule",
-      "window": false
+      "expect": "The run finishes: a second run has folded"
     },
     {
       "do": "wait",
