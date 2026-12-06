@@ -109,6 +109,41 @@ pub fn phrase_whole(name: &str, summary: &str, input: &str, running: bool, workd
 /// Neko's own tools in a person's words: "Started Kitten 1 \u{b7} Check links", "Asked about kittens", "Stopped Kitten 2". None for
 /// any other tool (and for a Neko tool this app has no words for).
 fn neko_phrase(name: &str, summary: &str, input: &str, output: Option<&str>, running: bool) -> Option<String> {
+    // Claude Code's own person-facing tools, in words: what was asked, then what the person did.
+    match name {
+        "AskUserQuestion" => {
+            let v: serde_json::Value = serde_json::from_str(input).unwrap_or_default();
+            let qs = v["questions"].as_array().cloned().unwrap_or_default();
+            let asked = match qs.len() {
+                0 | 1 => match qs.first().and_then(|q| q["question"].as_str()).map(|q| q.split_whitespace().collect::<Vec<_>>().join(" ")).filter(|q| !q.is_empty()) {
+                    Some(q) => format!("Asked you \u{b7} {q}"),
+                    None => "Asked you a question".to_owned(),
+                },
+                n => format!("Asked you {n} questions"),
+            };
+            let out = output.unwrap_or("");
+            return Some(if running {
+                asked
+            } else if out.starts_with("User has answered") || out.contains("\"=\"") {
+                // Claude Code's own answer reads `"question"="answer"`; the fake CLI's has no words to show.
+                let given: Vec<String> = out.split("\"=\"").skip(1).filter_map(|r| r.split('"').next()).map(str::to_owned).collect();
+                if given.is_empty() { "You answered".to_owned() } else { format!("You answered: {}", given.join(", ")) }
+            } else {
+                "You did not answer".to_owned()
+            });
+        }
+        "ExitPlanMode" => {
+            let out = output.unwrap_or("");
+            return Some(if running {
+                "Asked you to approve a plan".to_owned()
+            } else if out.starts_with("User has answered") || out.to_lowercase().contains("approved") {
+                "You approved the plan".to_owned()
+            } else {
+                "You sent the plan back".to_owned()
+            });
+        }
+        _ => {}
+    }
     let tool = name.strip_prefix("mcp__neko__")?;
     let v: serde_json::Value = serde_json::from_str(input).unwrap_or_default();
     // The input may have been cut for the fold, so the summary the daemon made stands in.
@@ -1021,6 +1056,18 @@ pub fn command_line(t: &Theme, key: &str, words: &str) -> El {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn claude_codes_own_questions_and_plan_read_in_neko_words() {
+        let one = r#"{"questions":[{"question":"Which database should the migration target?","options":[]}]}"#;
+        let two = r#"{"questions":[{"question":"a"},{"question":"b"}]}"#;
+        assert_eq!(step_phrase("AskUserQuestion", "", one, None, true, "/w", None), "Asked you \u{b7} Which database should the migration target?");
+        assert_eq!(step_phrase("AskUserQuestion", "", two, None, true, "/w", None), "Asked you 2 questions");
+        assert_eq!(step_phrase("AskUserQuestion", "", one, Some("User has answered your questions: \"Which database?\"=\"Postgres\"."), false, "/w", None), "You answered: Postgres");
+        assert_eq!(step_phrase("AskUserQuestion", "", one, Some("User has answered."), false, "/w", None), "You answered");
+        assert_eq!(step_phrase("ExitPlanMode", "", "{}", None, true, "/w", None), "Asked you to approve a plan");
+        assert_eq!(step_phrase("ExitPlanMode", "", "{}", Some("User has approved your plan."), false, "/w", None), "You approved the plan");
+    }
 
     #[test]
     fn steps_read_as_phrases_with_short_paths() {

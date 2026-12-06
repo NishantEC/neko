@@ -34,6 +34,8 @@ pub enum Wait {
     Draft(Permission),
     /// A question the agent asked with Neko's `ask_person`, the last words of a run that ended asking.
     Question { run: RunId, ask: RunAsk, since: i64 },
+    /// The checks still failed after three tries (`FailureKind::ChecksFailing`, Needs you's item): Try again, or Leave it.
+    Checks { item: String, text: String, next: Option<String>, since: i64 },
 }
 
 impl Wait {
@@ -42,13 +44,14 @@ impl Wait {
         match self {
             Wait::Request(p) | Wait::Ask(p) | Wait::Draft(p) => perm_item(&p.id),
             Wait::Question { run, .. } => question_item(run),
+            Wait::Checks { item, .. } => item.clone(),
         }
     }
 
     fn since(&self) -> i64 {
         match self {
             Wait::Request(p) | Wait::Ask(p) | Wait::Draft(p) => p.asked_ms,
-            Wait::Question { since, .. } => *since,
+            Wait::Question { since, .. } | Wait::Checks { since, .. } => *since,
         }
     }
 
@@ -58,7 +61,7 @@ impl Wait {
         match self {
             Wait::Ask(p) => matches!(p.person, Some(PersonAsk::Questions { .. })),
             Wait::Question { .. } => true,
-            Wait::Request(_) | Wait::Draft(_) => false,
+            Wait::Request(_) | Wait::Draft(_) | Wait::Checks { .. } => false,
         }
     }
 }
@@ -88,6 +91,15 @@ impl App {
             && !self.needs_hidden.contains(&question_item(&run.id))
         {
             all.push(Wait::Question { run: run.id.clone(), ask: ask.clone(), since: run.ended_ms.unwrap_or(run.started_ms) });
+        }
+        // Checks that failed three times wait in Needs you's list (the daemon's), and are a page of this card too.
+        for i in self.visible_needs() {
+            if i.task == task.id
+                && let neko_protocol::Need::Failure { failure, text, next, .. } = &i.need
+                && failure.is_checks()
+            {
+                all.push(Wait::Checks { item: i.id.clone(), text: text.clone(), next: next.clone(), since: i.since_ms });
+            }
         }
         all.sort_by(|a, b| (a.since(), a.item()).cmp(&(b.since(), b.item())));
         all
@@ -186,6 +198,7 @@ impl App {
         let who = self.open_task().and_then(Task::subagent_name).unwrap_or_else(|| "The agent".to_owned());
         match w {
             Wait::Request(p) => format!("{who} asks to {}.", crate::keyboard::asks_to(p)),
+            Wait::Checks { text, .. } => format!("{text}."),
             Wait::Draft(p) => format!("{who} wants to send this: {}.", p.draft.as_ref().map(|d| neko_protocol::outbox::lead(&d.input, 80)).unwrap_or_default()),
             Wait::Ask(p) => match &p.person {
                 Some(PersonAsk::Plan { .. }) => format!("{who} has a plan for you to approve."),
@@ -200,7 +213,7 @@ impl App {
     pub fn wait_focus_key(&self) -> Option<String> {
         match self.wait_now()?.0 {
             Wait::Request(p) | Wait::Ask(p) | Wait::Draft(p) => Some(format!("perm-{}", p.id.0)),
-            Wait::Question { .. } => None,
+            Wait::Question { .. } | Wait::Checks { .. } => None,
         }
     }
 
@@ -211,6 +224,7 @@ impl App {
             Wait::Request(p) if p.destructive => "It cannot be undone: press Allow once or Deny, or Command Delete denies.",
             Wait::Request(_) => "Command Return allows once, Command Delete denies.",
             Wait::Draft(_) => "Send or Skip it with its buttons; no key sends it.",
+            Wait::Checks { .. } => "Command Return tries again.",
             Wait::Ask(p) if matches!(p.person, Some(PersonAsk::Plan { .. })) => "Command Return approves.",
             Wait::Ask(_) | Wait::Question { .. } => "Number keys pick an answer, Command Return submits.",
         };
@@ -238,7 +252,7 @@ impl App {
                 _ => false,
             },
             Wait::Question { run, ask, .. } => self.question_words(&question_item(run), ask).is_some(),
-            Wait::Request(_) | Wait::Draft(_) => false,
+            Wait::Request(_) | Wait::Draft(_) | Wait::Checks { .. } => false,
         }
     }
 
@@ -286,7 +300,7 @@ impl App {
                 self.ask_pick(item, 0, option, false);
                 self.advance_after(&w);
             }
-            Wait::Request(_) | Wait::Draft(_) => {}
+            Wait::Request(_) | Wait::Draft(_) | Wait::Checks { .. } => {}
         }
     }
 
@@ -336,7 +350,7 @@ impl App {
                         self.answer_question(&item, &task, run, &words);
                     }
                 }
-                Wait::Request(_) | Wait::Draft(_) => {}
+                Wait::Request(_) | Wait::Draft(_) | Wait::Checks { .. } => {}
             }
         }
         self.settle_focus();
@@ -380,7 +394,7 @@ impl App {
                     false
                 }
             }
-            Wait::Request(_) | Wait::Draft(_) => false,
+            Wait::Request(_) | Wait::Draft(_) | Wait::Checks { .. } => false,
         }
     }
 
@@ -426,8 +440,14 @@ impl App {
                 self.pager_submit();
                 true
             }
+            // Checks that keep failing: ⌘↩ tries again. Leaving it is a press of its own button, as is every "no" that is not a request's.
+            (Wait::Checks { item, .. }, true) => {
+                self.answer_checks(item, neko_protocol::checks::ChecksAnswer::TryAgain);
+                self.settle_focus();
+                true
+            }
             // Keep planning and a question have no "no" in a key: ⌘⌫ stays a text field's own.
-            (Wait::Ask(_) | Wait::Question { .. }, false) => false,
+            (Wait::Ask(_) | Wait::Question { .. } | Wait::Checks { .. }, false) => false,
         }
     }
 }
@@ -474,7 +494,27 @@ fn pager_row(t: &Theme, at: usize, len: usize) -> El {
         .child(icon_button(t, "waiting-next", "Next ask", &icons::CHEVRON_RIGHT, None, at + 1 == len, Some(next)))
         .child(el().grow(1.0))
         .child(text("Next").key("waiting-keys-label").font(t.ty.xs).color(t.ink_faint()).a11y_hidden())
-        .child(row().key("waiting-keys").gap(t.space.at(0.75)).center_y().a11y_hidden().child(crate::controls::keycaps(t, "waiting-keys-caps", "⇧⌘")).child(text(".").font(weight(t.ty.sm, t.ty.semibold)).color(t.ink_muted())))
+        .child(crate::ui::kbd::Kbd::new("waiting-keys", "⇧⌘.").build(t).a11y_hidden())
+}
+
+/// Checks that still failed after three tries: what fails in the daemon's words, Try again (⌘↩) and Leave it.
+fn checks_card(t: &Theme, item: &str, text: &str, next: Option<&str>, pager: Option<El>) -> El {
+    let key = crate::state::need_key(item);
+    let mut body = col().w_full().gap(t.space.at(3.0));
+    if let Some(n) = next {
+        body = body.child(crate::ui::agent::pre(t, &format!("{key}-failing"), n, t.ink_muted(), 160.0));
+    }
+    let (a, b) = (item.to_owned(), item.to_owned());
+    let again = crate::controls::Control::<App>::new(format!("{key}-checks-again"), "Try again").keys("⌘↩").variant(rune_ui_style::ButtonVariant::Default).on_press(move |s: &mut App| {
+        s.answer_checks(&a, neko_protocol::checks::ChecksAnswer::TryAgain);
+        s.settle_focus();
+    });
+    let leave = crate::controls::Control::<App>::new(format!("{key}-checks-leave"), "Leave it").variant(rune_ui_style::ButtonVariant::Secondary).on_press(move |s: &mut App| {
+        s.answer_checks(&b, neko_protocol::checks::ChecksAnswer::Leave);
+        s.settle_focus();
+    });
+    body = body.child(row().key(format!("{key}-answers")).w_full().gap(t.space.at(2.0)).center_y().child(again.build(t)).child(leave.build(t)));
+    crate::ask_card::paged_card(t, "waiting-checks", text, None, text.to_owned(), body, pager)
 }
 
 /// The tallest the card grows before it scrolls.
@@ -492,6 +532,7 @@ pub fn card(s: &App, t: &Theme, task: &Task) -> Option<El> {
     let pager = (len > 1).then(|| pager_row(t, at, len));
     let who = task.subagent_name().unwrap_or_else(|| "Claude".to_owned());
     let inner = match &waits[at] {
+        Wait::Checks { item, text, next, .. } => checks_card(t, item, text, next.as_deref(), pager),
         Wait::Request(p) | Wait::Ask(p) | Wait::Draft(p) => crate::turn::request_card(s, t, p, &who, s.typing_in_composer(), pager, Some(together)),
         Wait::Question { run, .. } => {
             let run = s.book()?.runs.iter().find(|r| &r.id == run)?;

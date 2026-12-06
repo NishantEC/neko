@@ -79,7 +79,7 @@ impl App {
         }
         match self.wait_now()?.0 {
             crate::pager::Wait::Request(p) | crate::pager::Wait::Ask(p) | crate::pager::Wait::Draft(p) => Some(p),
-            crate::pager::Wait::Question { .. } => None,
+            crate::pager::Wait::Question { .. } | crate::pager::Wait::Checks { .. } => None,
         }
     }
 

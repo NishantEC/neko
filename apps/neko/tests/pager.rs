@@ -248,5 +248,31 @@ fn a_draft_is_in_the_card_and_no_key_answers_it() {
     press(&mut rt, Key::Escape, Mods::default());
     assert_eq!(rt.state.answers.len(), before, "the Outbox's rule: only the person's own press on Send or Skip answers it");
     assert_eq!(rt.state.waits().len(), 1);
+    // What does answer it is the person's own press on its Send button, which is on the page.
+    let send = rt.elements().iter().filter_map(|e| e.key.clone()).find(|k| k.ends_with("-send")).expect("Send is on the draft's page");
+    assert!(send.starts_with("need-perm:"), "{send}");
     let _ = focus(&rt);
+}
+
+#[test]
+fn checks_that_failed_three_times_are_a_page_with_try_again_as_the_primary_key() {
+    let mut rt = runtime((1200.0, 800.0), false, scene("proof-giving-up"));
+    let id = rt.state.tasks[1].id.clone();
+    rt.update(move |s, _| s.open_task_id(&id));
+    settled(&mut rt);
+    let waits = rt.state.waits();
+    assert!(matches!(waits.as_slice(), [neko_app::pager::Wait::Checks { .. }]), "{waits:?}");
+    let key = "need-failure:checks";
+    assert_eq!(str_of(&node(&rt, &format!("{key}-checks-again")), "name"), "Try again");
+    assert_eq!(str_of(&node(&rt, &format!("{key}-checks-leave")), "name"), "Leave it");
+    // ⌘⌫ is nobody's "no" here; ⌘↩ is taken (it sends Try again, which needs the daemon this scene has not).
+    assert!(rt.state.answers.is_empty());
+    assert!(has_key(&rt, "waiting-checks"));
+}
+
+#[test]
+fn the_pagers_next_key_is_a_keycap_like_the_others() {
+    let rt = runtime((1200.0, 800.0), false, scene("task-pager"));
+    assert!(has_key(&rt, "waiting-keys"));
+    assert!(texts(&rt).iter().any(|t| t == "."), "the period is a cap of its own");
 }

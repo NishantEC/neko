@@ -240,11 +240,13 @@ impl App {
     pub fn running_commands(&self) -> Vec<Running> {
         let Some(book) = self.book() else { return Vec::new() };
         let Some(run) = book.running() else { return Vec::new() };
+        // A command still waiting for the person's yes has not started: the card above the composer says it waits, not this line.
+        let waiting: Vec<&str> = book.permissions.values().filter(|q| q.state == neko_protocol::PermissionState::Pending && q.tool == "Bash").map(|q| q.detail.trim()).collect();
         book.parts
             .iter()
             .filter(|p| p.run.as_ref() == Some(&run.id))
             .filter_map(|p| match &p.body {
-                neko_protocol::PartBody::Tool { name, summary, state: neko_protocol::ToolState::Running, .. } if name == "Bash" && self.now_ms - p.at_ms >= COMMAND_AFTER_MS => Some(Running { words: summary.clone(), since_ms: p.at_ms }),
+                neko_protocol::PartBody::Tool { name, summary, state: neko_protocol::ToolState::Running, .. } if name == "Bash" && self.now_ms - p.at_ms >= COMMAND_AFTER_MS && !waiting.iter().any(|w| *w == summary.trim() || (!summary.trim().is_empty() && w.contains(summary.trim()))) => Some(Running { words: summary.clone(), since_ms: p.at_ms }),
                 _ => None,
             })
             .collect()

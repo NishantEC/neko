@@ -141,9 +141,17 @@ is there in the other, and the list (⌘2) goes on listing every item: **Open th
   "Other…", a reply box, a note or a draft's field. An empty composer does not stop a digit from picking. A destructive request has no
   key that allows it. A draft has no key at all (⌘↩, ⌘⌫, Escape and digits say so or do nothing): it is answered only by the
   person's own press on Send or Skip, in every mode (`outbox.md`), and it is in the card for that reason alone.
+- **Checks.** Checks that still failed after three tries (`FailureKind::ChecksFailing`, `checks.md`) are a page of the card: what still
+  fails, **Try again** (the primary, ⌘↩) and **Leave it** (a press of its own; ⌘⌫ is not its "no"). Same requests as Needs you's row.
+- **Drafts are in the card, with no key.** A draft page shows its fields and its own Send, Edit and Skip buttons; ⌘↩, ⌘⌫, digits and
+  Escape say so or do nothing there, and answering other pages or paging past a draft never sends it (`outbox.md`: a send is only the
+  person's own press on that draft's Send). Tested.
+- **The transcript's steps** for Claude Code's own tools read in Neko's words: "Asked you · Which database…" / "Asked you 2 questions"
+  while waiting, "You answered: Postgres" (or "You answered") once answered, "Asked you to approve a plan" then "You approved the plan".
+  A command still waiting for the person's yes is not counted in the activity row ("1 command running"): it has not started.
 - **Not in the card (yet).** The busy-provider card (`transcript.md`), a kitten's merge conflict (`land_view`), Proposals and a
   plugin's approval keep their own places: the first two are cards in the transcript with their own buttons, the others are
-  Settings pages. They are in Needs you's list as before. A checks-failing item arrives with the checks slice and joins the card then.
+  Settings pages. They are in Needs you's list as before.
 
 ## The account band
 
