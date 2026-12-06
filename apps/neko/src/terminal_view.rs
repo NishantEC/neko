@@ -159,7 +159,7 @@ fn ground(t: &Theme) -> Color {
 }
 
 /// The grid of one terminal, with the keyboard, the wheel, the paste and the selection of a terminal.
-fn grid(s: &App, t: &Theme, id: &TerminalId, screen: Option<&TerminalScreen>, alive: bool) -> El {
+fn grid(s: &App, t: &Theme, id: &TerminalId, screen: Option<&TerminalScreen>, alive: bool, interactive: bool) -> El {
     let style = mono(t, t.ty.sm);
     let (ink, ground) = (t.ink(), ground(t));
     let mut rows = col().w_full().gap(0.0).selection_group(true);
@@ -168,7 +168,7 @@ fn grid(s: &App, t: &Theme, id: &TerminalId, screen: Option<&TerminalScreen>, al
             for (i, runs) in sc.lines.iter().enumerate() {
                 let shown;
                 let runs: &[TermRun] = match sc.cursor {
-                    Some((r, c)) if usize::from(r) == i && alive && s.term.focused => {
+                    Some((r, c)) if usize::from(r) == i && alive && interactive && s.term.focused => {
                         shown = with_cursor(runs, usize::from(c));
                         &shown
                     }
@@ -228,6 +228,12 @@ fn note(t: &Theme, key: &str, words: &str, warn: bool) -> El {
         .child(text(words.to_owned()).font(t.ty.sm).color(ink).wrap().min_w(0.0).shrink().a11y_hidden())
 }
 
+/// An icon alone, named for assistive technology and, under the pointer, for people (the secondary actions of a bar).
+fn icon_button(t: &Theme, key: &str, words: &str, icon: &'static rune::Icon, press: impl Fn(&mut App) + 'static) -> El {
+    let b = crate::ui::button::Button::<App>::new(key.to_owned(), words.to_owned()).variant(ButtonVariant::Ghost).size(Size::Sm).icon_only(icon).on_press(press).build(t);
+    crate::ui::tooltip::Tooltip::new(words).wrap(b)
+}
+
 fn button(t: &Theme, key: &str, words: &str, name: String, icon: &'static rune::Icon, variant: ButtonVariant, press: impl Fn(&mut App) + 'static) -> El {
     crate::controls::Control::<App>::new(key.to_owned(), words.to_owned()).name(name).variant(variant).size(Size::Sm).icon(icon).on_press(press).build(t)
 }
@@ -244,7 +250,7 @@ pub fn exit_words(exit: Option<i32>) -> String {
 
 fn bar(s: &App, t: &Theme, root: &TaskId, info: &TerminalInfo) -> El {
     let mut head = row().w_full().gap(t.space.at(2.0)).center_y();
-    let mut b = row().w_full().gap(t.space.at(1.0)).center_y().flex_wrap();
+    let mut b = row().w_full().gap(t.space.at(1.0)).center_y();
     let (r1, r2, r3) = (root.clone(), root.clone(), root.clone());
     let id = info.id.clone();
     if is_dev(info) {
@@ -257,8 +263,8 @@ fn bar(s: &App, t: &Theme, root: &TaskId, info: &TerminalInfo) -> El {
         }
         let busy = s.term.busy.contains(root);
         if info.alive {
-            b = b.child(button(t, "dev-restart", "Restart", "Restart the dev server".to_owned(), &icons::RETRY, ButtonVariant::Ghost, move |s: &mut App| s.restart_dev(&r1)));
-            b = b.child(button(t, "dev-stop", "Stop", "Stop the dev server".to_owned(), &icons::STOP, ButtonVariant::Ghost, move |s: &mut App| s.stop_dev(&r2)));
+            b = b.child(icon_button(t, "dev-restart", "Restart the dev server", &icons::RETRY, move |s: &mut App| s.restart_dev(&r1)));
+            b = b.child(icon_button(t, "dev-stop", "Stop the dev server", &icons::STOP, move |s: &mut App| s.stop_dev(&r2)));
         } else {
             b = b.child(button(t, "dev-start", "Start", "Start the dev server again".to_owned(), &icons::RETRY, ButtonVariant::Secondary, move |s: &mut App| s.start_dev(&r1, true)));
         }
@@ -266,10 +272,10 @@ fn bar(s: &App, t: &Theme, root: &TaskId, info: &TerminalInfo) -> El {
     } else {
         let folder = info.folder.clone();
         head = head.child(text(info.title.clone()).key("term-title").font(weight(t.ty.sm, t.ty.medium)).color(t.ink()).truncate().min_w(0.0).grow(1.0));
-        b = b.child(button(t, "term-new", "New", "New terminal".to_owned(), &icons::PLUS, ButtonVariant::Ghost, move |s: &mut App| s.open_terminal_tab(&r1)));
-        b = b.child(button(t, "term-open-app", "Terminal.app", format!("Open Terminal.app at {}", folder_name(&folder)), &icons::TERMINAL, ButtonVariant::Ghost, move |s: &mut App| s.open_in_terminal_app(&folder)));
+        b = b.child(icon_button(t, "term-new", "New terminal", &icons::PLUS, move |s: &mut App| s.open_terminal_tab(&r1)));
+        b = b.child(icon_button(t, "term-open-app", &format!("Open Terminal.app at {}", folder_name(&folder)), &icons::TERMINAL, move |s: &mut App| s.open_in_terminal_app(&folder)));
     }
-    let b = b.child(button(t, "term-send", "Send to Claude", "Send the selection, or the last lines, to Claude's message box".to_owned(), &icons::ARROW_UP, ButtonVariant::Ghost, move |s: &mut App| s.send_output_to_claude(&r3, &id)));
+    let b = b.child(icon_button(t, "term-send", "Send the selection, or the last lines, to Claude's message box", &icons::ARROW_UP, move |s: &mut App| s.send_output_to_claude(&r3, &id)));
     col().key("term-bar").role("group").label("Terminal actions").w_full().gap(t.space.at(1.0)).px(t.space.at(4.0)).py(t.space.at(2.0)).child(head).child(b)
 }
 
@@ -312,7 +318,7 @@ pub fn tab(s: &App, t: &Theme, root: &TaskId, id: &TerminalId) -> El {
         page = page.child(row().w_full().px(t.space.at(4.0)).child(note(t, "term-notice", why, true)));
     }
     // The grid sits a little in from the pane's edges, clear of its resize handle.
-    page = page.child(col().w_full().grow(1.0).min_h(0.0).px(t.space.at(2.0)).pb(t.space.at(2.0)).child(grid(s, t, id, s.term.screens.get(id), info.alive)));
+    page = page.child(col().w_full().grow(1.0).min_h(0.0).px(t.space.at(2.0)).pb(t.space.at(2.0)).child(grid(s, t, id, s.term.screens.get(id), info.alive, !is_dev(&info))));
     if !info.alive {
         let mut words = exit_words(info.exit);
         if is_dev(&info) {

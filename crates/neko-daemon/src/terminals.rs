@@ -103,7 +103,7 @@ fn winsize(cols: u16, rows: u16) -> libc::winsize {
 }
 
 /// Starts `program args` on a new pseudo-terminal as the leader of a session of its own. Returns the child and the master side.
-fn spawn_pty(program: &str, args: &[&str], cwd: &Path, cols: u16, rows: u16) -> std::io::Result<(Child, File)> {
+fn spawn_pty(program: &str, args: &[&str], cwd: &Path, cols: u16, rows: u16, env: &[(&str, &str)]) -> std::io::Result<(Child, File)> {
     let (mut master, mut slave) = (0 as libc::c_int, 0 as libc::c_int);
     let mut ws = winsize(cols, rows);
     // SAFETY: two out-pointers to ints, and a winsize that lives through the call; the name and termios are not wanted.
@@ -118,6 +118,9 @@ fn spawn_pty(program: &str, args: &[&str], cwd: &Path, cols: u16, rows: u16) -> 
     let mut c = Command::new(program);
     c.args(args).current_dir(cwd);
     c.env("TERM", "xterm-256color").env("COLORTERM", "truecolor").env("TERM_PROGRAM", "Neko").env_remove("NO_COLOR");
+    for (k, v) in env {
+        c.env(k, v);
+    }
     c.stdin(Stdio::from(slave.try_clone()?)).stdout(Stdio::from(slave.try_clone()?)).stderr(Stdio::from(slave));
     // SAFETY: only async-signal-safe calls between fork and exec: a new session, and this pty as its controlling terminal (fd 0 is the slave).
     unsafe {
@@ -295,11 +298,15 @@ fn open_term(shared: &Arc<Shared>, conn: u64, root: &TaskId, kind: TerminalKind,
     }
     let (cols, rows) = (cols.clamp(10, 400), rows.clamp(2, 200));
     let sh = shell();
-    let args: Vec<&str> = match &command {
-        Some(c) => vec!["-l", "-c", c.as_str()],
-        None => vec!["-l"],
+    // A debug daemon (the tests, the rig, pictures) may be told a prompt: the shell then starts plain, not as a login shell, with
+    // placeholder names, so a picture never shows this Mac's own user or host. A release daemon ignores it.
+    let ps1 = neko_core::dev::var("NEKO_TERM_PS1").filter(|_| command.is_none());
+    let (args, env): (Vec<&str>, Vec<(&str, &str)>) = match (&command, &ps1) {
+        (_, Some(p)) => (vec![], vec![("PS1", p.as_str()), ("ENV", ""), ("USER", "asha"), ("LOGNAME", "asha"), ("HOSTNAME", "laptop")]),
+        (Some(c), None) => (vec!["-l", "-c", c.as_str()], vec![]),
+        (None, None) => (vec!["-l"], vec![]),
     };
-    let (mut child, master) = spawn_pty(&sh, &args, Path::new(folder), cols, rows).map_err(|e| error(ErrorCode::Internal, format!("Neko could not start a shell here: {e}")))?;
+    let (mut child, master) = spawn_pty(&sh, &args, Path::new(folder), cols, rows, &env).map_err(|e| error(ErrorCode::Internal, format!("Neko could not start a shell here: {e}")))?;
     let pid = child.id() as libc::pid_t;
     let reader = master.try_clone().map_err(|e| error(ErrorCode::Internal, e.to_string()))?;
     let order = shared.terminals.opened.fetch_add(1, Ordering::SeqCst) + 1;
