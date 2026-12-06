@@ -44,7 +44,7 @@ pub use plugins::{ProjectBrings, ProjectDigest, PluginProject, ProjectAsk, Proje
 pub use rounds::{Round, RoundRun, RoundStatus, TaskRound};
 pub use schedule::Schedule;
 pub use search::{Found, FoundBy};
-pub use undo::{DiffFile, DiffPatch, DiffSource, DiffSummary, FileStatus, Offer, Overview, RunUndo, UndoState, UndoStorage};
+pub use undo::{Ready, ReadySkip, SkipWhy, DiffFile, DiffPatch, DiffSource, DiffSummary, FileStatus, Offer, Overview, RunUndo, UndoState, UndoStorage};
 pub use waits::{EventKind, Wait, WaitKind};
 
 /// The version of this contract. A screen and a daemon talk only when theirs are equal. 2: tasks run (S1). 3: three permission
@@ -125,7 +125,8 @@ pub use waits::{EventKind, Wait, WaitKind};
 /// the push `safe_mode`, and `previous` on a plugin.
 /// 40 (project MCP servers and the Project page): `Plugin.project` and `PluginAsk.project` (one Needs you card per
 /// project), `approve_project_plugins`, `decline_project_plugins` and `get_project_brings` (reply `project_brings`).
-pub const PROTOCOL_VERSION: u32 = 40;
+/// 41 (own copies start ready to run): `Overview.ready` (what Neko cloned into the thread's own copy, and what it skipped).
+pub const PROTOCOL_VERSION: u32 = 41;
 
 /// The WebSocket path, versioned with the contract.
 pub const WS_PATH: &str = "/v1/ws";

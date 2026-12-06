@@ -137,6 +137,7 @@ pub fn prepare(data_dir: &Path, task: &TaskId, folder: Option<&str>, how: &Place
         if !made {
             return Err(PlaceError::Other(format!("Neko could not make a git worktree for {folder}.")));
         }
+        ready(data_dir, &short, &root, &tree);
     }
     // The same place inside the worktree as the folder chosen inside the repository.
     let canon_root = root.canonicalize().unwrap_or(root.clone());
@@ -144,6 +145,13 @@ pub fn prepare(data_dir: &Path, task: &TaskId, folder: Option<&str>, how: &Place
     let inner = canon_chosen.strip_prefix(&canon_root).map(Path::to_path_buf).unwrap_or_default();
     let workdir = tree.join(inner);
     Ok(Place { workdir: workdir.to_string_lossy().into_owned(), branch: Some(branch), base_commit: Some(base), repo: Some(root.to_string_lossy().into_owned()), plain: false })
+}
+
+/// Clones the ignored dependency folders and env files of `source` into the new worktree `tree` (never fails, never blocks the
+/// copy), and keeps what it did for the Overview. See [`crate::ready`].
+fn ready(data_dir: &Path, short: &str, source: &Path, tree: &Path) {
+    let report = crate::ready::make_ready(source, tree);
+    crate::ready::save_report(data_dir, short, &report);
 }
 
 /// The top folder of the repository `dir` is in (a worktree's own top folder inside one), when it has a commit: the only place a
@@ -186,6 +194,7 @@ pub fn prepare_copy(data_dir: &Path, kitten: &TaskId, branch: &str, source: &Pat
         if !made {
             return Err(PlaceError::Other("Neko could not make a copy of the project for this kitten.".into()));
         }
+        ready(data_dir, &short_id(kitten), &root, &tree);
     }
     let canon_root = root.canonicalize().unwrap_or(root.clone());
     let canon_source = source.canonicalize().unwrap_or(source.to_path_buf());
@@ -223,6 +232,7 @@ pub fn reopen(data_dir: &Path, task: &TaskId, p: &Place) -> Result<(), PlaceErro
             if !made || !Path::new(&p.workdir).is_dir() {
                 return Err(PlaceError::Other(format!("Neko could not make the git worktree for {} again.", repo.display())));
             }
+            ready(data_dir, &short_id(task), repo, &tree);
             Ok(())
         }
         _ if p.plain => Err(PlaceError::Gone(p.workdir.clone())),
@@ -297,6 +307,7 @@ pub fn tidy(data_dir: &Path, task: &TaskId, p: &Place) -> Tidied {
             if git_out(repo, &["worktree", "remove", &tree.to_string_lossy()]).is_none() {
                 return Tidied::Kept;
             }
+            crate::ready::forget_report(data_dir, &short_id(task));
             Tidied::Removed { branch: delete_empty_branch(repo, branch, base) }
         }
         _ if p.plain => Tidied::Nothing,
@@ -329,6 +340,7 @@ pub fn remove_place(data_dir: &Path, task: &TaskId, p: &Place) -> Result<String,
             if git_out(repo, &["worktree", "remove", &tree.to_string_lossy()]).is_none() {
                 return Err("git would not remove this thread's worktree, so Neko deleted nothing.".into());
             }
+            crate::ready::forget_report(data_dir, &short_id(task));
             if st.commits == 0 && st.on_branch && delete_empty_branch(repo, branch, base) {
                 Ok(format!("Its worktree and its empty branch {branch} were deleted."))
             } else {

@@ -248,6 +248,74 @@ pub struct Overview {
     /// gets new commits.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub landed: Option<crate::LandedIn>,
+    /// What Neko cloned into this thread's own copy so it can run at once (version 41); `None` when nothing applied.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ready: Option<Ready>,
+}
+
+/// Why a path was not cloned into an own copy.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum SkipWhy {
+    /// The copy is on another volume, or one that cannot clone files.
+    OtherDisk,
+    /// Cloning failed for another reason.
+    Failed,
+}
+
+/// A kind of path that was not cloned, and why.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ReadySkip {
+    /// `node_modules` or `.env`.
+    pub what: String,
+    pub why: SkipWhy,
+}
+
+/// What an own copy was made ready with: ignored dependency folders and env files cloned (copy-on-write) from the source checkout.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Ready {
+    /// How many `node_modules` folders were cloned.
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub node_modules: u32,
+    /// How many `.env` files were cloned.
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub env_files: u32,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub skipped: Vec<ReadySkip>,
+}
+
+impl Ready {
+    /// Nothing cloned and nothing skipped: nothing to say.
+    pub fn is_empty(&self) -> bool {
+        self.node_modules == 0 && self.env_files == 0 && self.skipped.is_empty()
+    }
+
+    /// The quiet lines for the Overview: what was cloned, then what was not ("node_modules not cloned (another disk)").
+    pub fn lines(&self) -> Vec<String> {
+        let mut out = Vec::new();
+        let mut done = Vec::new();
+        match self.node_modules {
+            0 => {}
+            1 => done.push("node_modules".to_owned()),
+            n => done.push(format!("{n} node_modules folders")),
+        }
+        match self.env_files {
+            0 => {}
+            1 => done.push("1 .env file".to_owned()),
+            n => done.push(format!("{n} .env files")),
+        }
+        if !done.is_empty() {
+            out.push(format!("Ready to run: {} cloned", done.join(" and ")));
+        }
+        for s in &self.skipped {
+            let why = match s.why {
+                SkipWhy::OtherDisk => "another disk",
+                SkipWhy::Failed => "it did not work",
+            };
+            out.push(format!("{} not cloned ({why})", s.what));
+        }
+        out
+    }
 }
 
 /// One file's lines: a unified diff's hunks, each line with its mark first (`@`, `+`, `-`, a space, or `\`).

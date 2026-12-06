@@ -232,3 +232,29 @@ fn nothing_to_commit_means_no_plan() {
     assert_eq!(plan(&mut c, &t.id), None);
     assert!(refusal(commit(&mut c, &t.id, "Nothing", &["README.md"], None)).contains("nothing to commit"));
 }
+
+#[test]
+fn a_copy_starts_ready_to_run_and_the_clones_never_reach_commit_or_the_changes() {
+    let repo = Repo::new("commit-ready");
+    std::fs::write(repo.0.join(".gitignore"), "node_modules/\n.env\n").unwrap();
+    git(&repo.0, &["add", "-A"]);
+    git(&repo.0, &["commit", "-q", "-m", "ignore"]);
+    std::fs::create_dir_all(repo.0.join("node_modules/tiny")).unwrap();
+    std::fs::write(repo.0.join("node_modules/tiny/index.js"), "module.exports = 7;\n").unwrap();
+    std::fs::write(repo.0.join(".env"), "TOKEN=example\n").unwrap();
+    let d = Daemon::start("commit-ready");
+    let mut c = watcher(&d);
+    let t = thread(&mut c, &repo, "Add multiply\n[fake:pycache]", false);
+    let tree = PathBuf::from(&runs(&mut c, &t.id)[0].workdir);
+    assert!(tree.join("node_modules/tiny/index.js").is_file() && tree.join(".env").is_file(), "the copy was made ready");
+    let Reply::Overview { overview } = c.request(Request::GetOverview { task: t.id.clone() }).unwrap() else { panic!("no overview") };
+    assert_eq!(overview.ready.expect("the Overview says what was cloned").lines(), ["Ready to run: node_modules and 1 .env file cloned"]);
+    let mut shown: Vec<&str> = overview.uncommitted_files.iter().map(|f| f.path.as_str()).collect();
+    shown.sort();
+    assert!(shown.iter().all(|p| !p.contains("node_modules") && !p.starts_with(".env")), "no cloned file among the changes: {shown:?}");
+    assert!(shown.contains(&"calc.py"));
+    let p = plan(&mut c, &t.id).unwrap();
+    assert!(p.files.iter().all(|f| !f.path.contains("node_modules") && !f.path.starts_with(".env")), "{p:?}");
+    assert_eq!(commit(&mut c, &t.id, "Add multiply", &["calc.py"], None), Reply::Ok);
+    assert!(!git(&tree, &["ls-files"]).contains("node_modules"), "nothing cloned was committed");
+}

@@ -1070,7 +1070,7 @@ fn receipt_files(s: &mut App, _run: &str, n: usize) {
     if let Some(t) = s.tasks.iter_mut().find(|t| t.id == task) {
         t.folder = Some("/Users/example/acme-calc".into());
     }
-    s.pane.overview.insert(task.clone(), neko_protocol::Overview { task, folder: Some("/Users/example/Library/Application Support/neko/worktrees/x7k2m9qa".into()), branch: Some("neko/x7k2m9qa".into()), changes: Some(changes), uncommitted: None, uncommitted_files: vec![], committed: None, land: None, landed: None });
+    s.pane.overview.insert(task.clone(), neko_protocol::Overview { task, folder: Some("/Users/example/Library/Application Support/neko/worktrees/x7k2m9qa".into()), branch: Some("neko/x7k2m9qa".into()), changes: Some(changes), uncommitted: None, uncommitted_files: vec![], committed: None, land: None, landed: None, ready: Some(neko_protocol::Ready { node_modules: 1, env_files: 2, skipped: vec![neko_protocol::ReadySkip { what: ".env".into(), why: neko_protocol::SkipWhy::OtherDisk }] }) });
 }
 
 fn task_open(s: &mut App) {
@@ -1772,7 +1772,7 @@ fn pane_overview_working(s: &mut App) {
         if let Some(t) = s.tasks.iter_mut().find(|t| t.id == id) {
             t.folder = Some("/tmp/neko-work/acme-calc".into());
         }
-        s.pane.overview.insert(id.clone(), neko_protocol::Overview { task: id, folder: Some("/private/tmp/neko-work/acme-calc".into()), branch: None, changes: None, uncommitted: None, uncommitted_files: vec![], committed: None, land: None, landed: None });
+        s.pane.overview.insert(id.clone(), neko_protocol::Overview { task: id, folder: Some("/private/tmp/neko-work/acme-calc".into()), branch: None, changes: None, uncommitted: None, uncommitted_files: vec![], committed: None, land: None, landed: None, ready: None });
     }
 }
 

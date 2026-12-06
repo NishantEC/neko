@@ -81,6 +81,36 @@ and **what it brings**, read from the folder and never scanned in the background
   (`plugins.md`, "From your projects"): Neko passes `--strict-mcp-config`, so without that approval a project's `.mcp.json` never reaches a run.
 - Removing a project removes its servers; adding the folder again asks again.
 
+## Ready to run (protocol 41)
+
+An own copy of a project (a thread's worktree, or a kitten's) starts ready to run. Right after `git worktree add`, Neko clones
+into the new worktree what the source checkout has and git **ignores**, with the filesystem's copy-on-write (`clonefile(2)` through
+`libc`, on APFS): the copy builds and runs at once and uses no extra disk until a file is changed. Code: `neko_core::ready`,
+called from `workplace::prepare`, `prepare_copy` and `reopen`.
+
+- **What is cloned** (one list, `ready::Kind`, so it can grow): `node_modules` folders (the top one, and those next to a
+  `package.json` up to 3 levels down; never searched inside `node_modules`, `.git` or `target`) and `.env` / `.env.*` files (at the
+  top, and next to a `package.json` up to 3 levels down). A path is cloned only when `git check-ignore` says the source ignores it
+  (no `--no-index`, so a tracked file is never ignored), and only when the copy does not have it already. Tracked and merely
+  untracked files are never cloned, so a clone can never be in Commit… or a checkpoint (both read git's ignore rules).
+- **Never cloned:** `.venv` (absolute paths inside), `target/`, build output, caches.
+- **Another disk.** When `clonefile` refuses (`EXDEV`: the copy is on another volume; `ENOTSUP`: not APFS) the path is skipped,
+  never copied in full (node_modules can be gigabytes), and the reason is kept. Any other error is skipped too, logged on stderr.
+  Nothing here can fail a thread: the worktree is made first and cloning never changes the outcome.
+- **What is said:** one quiet line in the thread's Overview under "acme · its own copy": "Ready to run: node_modules and 2 .env
+  files cloned"; for a skip, "node_modules not cloned (another disk)". Nothing is shown when nothing applied. The report is a small
+  file, `<data>/ready/<short id>.json` (not under `worktrees/`), sent as `Overview.ready` (`{node_modules, env_files, skipped:
+  [{what, why: other_disk | failed}]}`, `Ready::lines` makes the words); it goes when the worktree does (tidy, Remove task). A copy
+  that comes back after tidying is cloned again.
+- **Kittens.** Own copies get the same, from the folder they copy (a thread's worktree, so its clones clone again). A shared
+  kitten has no copy of its own and gets nothing.
+- **Secrets.** `.env` files hold secrets. The clone lives in Neko's data folder, on the same disk, with the file's own
+  permissions (`clonefile` keeps them): no one gains access. The protected-paths rules (`permissions.md`) list `.envrc` but **not
+  `.env`**, so an agent may read and edit `.env` in the copy as it may in the project's folder; that is the same as before this
+  slice and is an open question for the owner, not something this slice changed.
+- **Undo and Remove.** Checkpoints and Commit… never hold the clones (ignored files). Removing a thread or kitten, or tidying its
+  worktree, deletes them with it, and as they are clones the disk comes back.
+
 ## Landing (roast fix batch 8, protocol 29)
 
 A thread in a worktree works on `neko/<id>`; landing is how its work reaches the branch it began from. The Changes footer and the Overview show the **Land row** when the branch is ahead: "neko/4f2a · 3 commits ahead of main · Merge into main / Squash" (`Overview.land`, also `get_land`). The base is the thread's chosen branch (`from_branch`), else the branch the project's own checkout is on. The daemon (`land.rs`) first asks `git merge-tree --write-tree --name-only <base> <branch>`, which writes nothing to any folder: a conflict shows "Conflicts in 2 files" (named) and both buttons are off; a squash that landed it before (the merged tree equals the base's) hides the row. Merge or Squash asks first, naming both branches ("Squash neko/4f2a into main?"; `land {task, how, confirmed}` is refused without `confirmed`). Then:

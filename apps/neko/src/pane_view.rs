@@ -382,6 +382,10 @@ fn folder(s: &App, t: &Theme, o: Option<&Overview>) -> Option<El> {
         let _ = tx.reveal_path(&f2);
     });
     let mut rows = vec![fact(t, "pane-folder", "Folder", place, vec![icon_button(t, "overview-reveal", "Reveal in Finder", &icons::FOLDER_OPEN, None, false, Some(reveal))])];
+    // What Neko cloned into the copy so it runs at once (docs/knowledge/workspaces.md, "Ready to run"): quiet lines under the folder.
+    for (i, line) in o.and_then(|o| o.ready.as_ref()).map(neko_protocol::Ready::lines).unwrap_or_default().into_iter().enumerate() {
+        rows.push(row().key(format!("pane-ready-{i}")).role("note").label(line.clone()).w_full().gap(t.space.at(2.0)).child(el().w(52.0)).child(text(line).font(t.ty.sm).color(t.ink_faint()).wrap().min_w(0.0).shrink().a11y_hidden()));
+    }
     if let Some(b) = branch {
         let b2 = b.clone();
         let copy: PressTx<App> = Rc::new(move |_: &mut App, tx: &mut Tx| tx.copy(b2.clone()));

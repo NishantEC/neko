@@ -1,0 +1,187 @@
+{
+  "name": "copy-ready-to-run",
+  "title": "A thread's own copy starts ready to run",
+  "about": "The person picks a JS project (acme-web, with a gitignored node_modules holding a tiny module and a gitignored .env). The thread's own copy is made with those cloned in: the Overview says so in one quiet line, `node -e \"require('tiny')\"` works inside the copy, and nothing cloned is among the changes or in the person's checkout.",
+  "cli": [
+    "fake"
+  ],
+  "window": true,
+  "setup": {
+    "files": {
+      "acme-web": {
+        "git": true,
+        "files": {
+          ".gitignore": "node_modules/\n.env\n",
+          "package.json": "{\"name\":\"acme-web\",\"private\":true}\n",
+          "README.md": "# Acme web\nA small project.\n",
+          "node_modules/tiny/package.json": "{\"name\":\"tiny\",\"version\":\"1.0.0\",\"main\":\"index.js\"}\n",
+          "node_modules/tiny/index.js": "module.exports = 7;\n",
+          ".env": "TOKEN=example\n"
+        }
+      }
+    }
+  },
+  "steps": [
+    {
+      "do": "git-record",
+      "repo": "$files/acme-web",
+      "as": "before"
+    },
+    {
+      "do": "choose-folder",
+      "path": "$files/acme-web"
+    },
+    {
+      "do": "wait",
+      "until": {
+        "see": {
+          "key": "workspace-picker",
+          "label": "acme-web"
+        }
+      },
+      "expect": "The repository is added as a project and chosen in the composer's picker"
+    },
+    {
+      "do": "click",
+      "on": {
+        "key": "composer-input"
+      }
+    },
+    {
+      "do": "type",
+      "text": "Tidy the README [fake:tools]"
+    },
+    {
+      "do": "key",
+      "key": "return"
+    },
+    {
+      "do": "allow-until",
+      "until": {
+        "see": {
+          "name": "Worked for"
+        }
+      },
+      "within": 15,
+      "snap_first": true,
+      "expect": "The run edits in its worktree (its edit asked and allowed) and finishes"
+    },
+    {
+      "do": "wait",
+      "until": {
+        "see": {
+          "key": "pane-branch",
+          "label": "Branch neko/"
+        }
+      },
+      "expect": "The pane's Overview shows the working folder and its neko/ branch (the band no longer does)"
+    },
+    {
+      "do": "assert",
+      "that": {
+        "all": [
+          {
+            "see": {
+              "key": "task-workspace",
+              "text": "acme-web"
+            }
+          },
+          {
+            "see": {
+              "role": "option",
+              "label": "Tidy the README",
+              "in": {
+                "role": "group",
+                "label_is": "acme-web"
+              }
+            }
+          },
+          {
+            "title": "Tidy the README [fake:tools] \u2014 acme-web"
+          }
+        ]
+      },
+      "expect": "The thread sits under the acme-web section; the band and the window's title name the project"
+    },
+    {
+      "do": "assert",
+      "that": {
+        "see": {
+          "text": "Changed 2 files"
+        }
+      },
+      "expect": "The run card shows the changes"
+    },
+    {
+      "do": "snap",
+      "name": "worktree-done",
+      "expect": "Folder, branch and the run card with changed files"
+    },
+    {
+      "do": "assert",
+      "that": {
+        "git_same": "before"
+      },
+      "expect": "The person's checkout is untouched: same HEAD, branch and status"
+    },
+    {
+      "do": "wait",
+      "until": {
+        "see": {
+          "key": "pane-ready-0",
+          "label": "Ready to run: node_modules and 1 .env file cloned"
+        }
+      },
+      "expect": "The Overview says, in one quiet line under the folder, what was cloned"
+    },
+    {
+      "do": "snap",
+      "name": "ready",
+      "expect": "Overview with the Ready to run line"
+    },
+    {
+      "do": "assert",
+      "that": {
+        "sh": {
+          "run": "cd \"$(git -C files/acme-web worktree list --porcelain | sed -n 's/^worktree //p' | tail -n 1)\" && node -e \"console.log('tiny=' + require('tiny'))\"",
+          "has": "tiny=7"
+        }
+      },
+      "expect": "node can require the cloned module inside the copy at once"
+    },
+    {
+      "do": "assert",
+      "that": {
+        "sh": {
+          "run": "cd \"$(git -C files/acme-web worktree list --porcelain | sed -n 's/^worktree //p' | tail -n 1)\" && cat .env",
+          "has": "TOKEN=example"
+        }
+      },
+      "expect": "The ignored .env came along"
+    },
+    {
+      "do": "assert",
+      "that": {
+        "sh": {
+          "run": "cd \"$(git -C files/acme-web worktree list --porcelain | sed -n 's/^worktree //p' | tail -n 1)\" && git status --porcelain",
+          "lacks": "node_modules"
+        }
+      },
+      "expect": "Nothing cloned shows among the copy's changes"
+    },
+    {
+      "do": "assert",
+      "that": {
+        "sh": {
+          "run": "git -C files/acme-web status --porcelain",
+          "is": ""
+        }
+      },
+      "expect": "The person's own checkout is untouched"
+    }
+  ],
+  "size": [
+    1280,
+    800
+  ]
+}

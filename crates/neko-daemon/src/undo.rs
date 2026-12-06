@@ -402,7 +402,8 @@ pub fn overview(shared: &Arc<Shared>, task: &TaskId) -> Reply {
     let land = crate::land::get_row(shared, task);
     let landed = if land.is_none() { crate::land::landed_in(shared, task) } else { None };
     let committed = land.as_ref().and_then(|_| crate::land::committed(shared, task)).or_else(|| landed.as_ref().and_then(|_| crate::land::committed_landed(shared, task)));
-    Reply::Overview { overview: Overview { task: task.clone(), folder, branch, changes, uncommitted, uncommitted_files, committed, land, landed } }
+    let ready = neko_core::ready::load_report(&shared.runs.data_dir, &neko_core::workplace::short_id(task)).filter(|_| branch.is_some());
+    Reply::Overview { overview: Overview { task: task.clone(), folder, branch, changes, uncommitted, uncommitted_files, committed, land, landed, ready } }
 }
 
 /// Undo (or redo, `redo`) a run: only the one [`undo::offers`] offers. Never while the task works, one at a time per task. A run
