@@ -81,7 +81,7 @@ fn a_run_card_shows_only_with_changes_a_branch_or_a_failure() {
     assert!(!has_key(&rt, "run-run_1"), "a run that only talked has no card");
     assert!(texts(&rt).iter().any(|t| t == "Worked for 29s"), "its one quiet line carries the time");
     assert!(has_key(&runtime((1200.0, 800.0), false, scene("task-done")), "run-run_1-facts"), "files and a branch");
-    assert!(has_key(&runtime((1200.0, 800.0), false, scene("task-failed")), "run-run_1"), "a failure");
+    assert!(texts(&runtime((1200.0, 800.0), false, scene("task-failed"))).iter().any(|t| t == "Claude Code has reached its usage limit."), "a failure: its own card says why, once");
     assert!(!has_key(&runtime((1200.0, 800.0), false, scene("task-real-run")), "run-run_1"), "commands only, in a scratch folder");
 }
 
