@@ -1,4 +1,4 @@
-//! Terminals and the dev server on the wire (docs/knowledge/terminal.md, protocol 48): a shell in a thread's own folder, kept by the
+//! Terminals and the dev server on the wire (docs/knowledge/terminal.md, protocol 47): a shell in a thread's own folder, kept by the
 //! daemon, and one dev server per thread. The daemon parses the shell's output (a real PTY and a VT parser) and says what the screen
 //! looks like, as rows of styled runs; the window draws them. The shapes only; the daemon's `terminals.rs` fills them.
 

@@ -1,4 +1,4 @@
-//! Terminals and the dev server (docs/knowledge/terminal.md; protocol 48), through the real daemon with real shells (`/bin/sh`) on real
+//! Terminals and the dev server (docs/knowledge/terminal.md; protocol 47), through the real daemon with real shells (`/bin/sh`) on real
 //! pseudo-terminals: what a shell prints is seen, what it starts ends with it (closing, removing the thread, the window going away,
 //! the daemon stopping), a dev server is found from the project, shows its address and is stopped by pid, and nothing typed in a terminal
 //! reaches the agent.

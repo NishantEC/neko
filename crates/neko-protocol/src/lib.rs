@@ -144,11 +144,11 @@ pub use waits::{EventKind, Wait, WaitKind};
 /// 46 (usage you can read at a glance, docs/knowledge/usage.md; 45 is another lane's): `get_usage` (reply `usage`: tokens by kind, the
 /// cache-hit rate, a split by project, thread and kitten), `get_thread_usage` (reply `thread_usage`), `get_limits` (reply `limits`) and
 /// the push `limits_changed`: the limit windows Claude Code reports, kept.
-/// 48 (a terminal and a dev server in the right pane, docs/knowledge/terminal.md; 47 is another lane's): `open_terminal`, `list_terminals`,
+/// 47 (a terminal and a dev server in the right pane, docs/knowledge/terminal.md; the shortcuts lane takes 48): `open_terminal`, `list_terminals`,
 /// `terminal_screen`, `terminal_input`, `resize_terminal`, `close_terminal`, `terminal_text`, `get_dev_server`, `start_dev_server`,
 /// `stop_dev_server`, `restart_dev_server`, `set_dev_command`: a shell (a real PTY, parsed by the daemon) in the thread's own folder,
 /// and one dev server per thread; the daemon owns both and ends them by pid.
-pub const PROTOCOL_VERSION: u32 = 48;
+pub const PROTOCOL_VERSION: u32 = 47;
 
 /// The WebSocket path, versioned with the contract.
 pub const WS_PATH: &str = "/v1/ws";
@@ -1520,33 +1520,33 @@ pub enum Request {
     SetChecksTimeout { workspace: String, secs: u64 },
     /// What the person picks on a thread whose checks failed three times (version 46).
     AnswerChecks { task: TaskId, answer: checks::ChecksAnswer },
-    /// Open a shell (`$SHELL -l`) in the thread's folder (version 48). `cols` and `rows` are the window's measure. Answers with `terminal`.
+    /// Open a shell (`$SHELL -l`) in the thread's folder (version 47). `cols` and `rows` are the window's measure. Answers with `terminal`.
     OpenTerminal { task: TaskId, #[serde(default, skip_serializing_if = "Option::is_none")] cols: Option<u16>, #[serde(default, skip_serializing_if = "Option::is_none")] rows: Option<u16> },
-    /// The thread's terminals, the dev server's too (version 48). Answers with `terminals`.
+    /// The thread's terminals, the dev server's too (version 47). Answers with `terminals`.
     ListTerminals { task: TaskId },
-    /// What a terminal shows, `scroll` lines up from the live screen (version 48). With `since` equal to the screen's `rev` the answer
+    /// What a terminal shows, `scroll` lines up from the live screen (version 47). With `since` equal to the screen's `rev` the answer
     /// is `terminal_screen` with no screen. Answers with `terminal_screen`.
     TerminalScreen { terminal: TerminalId, #[serde(default, skip_serializing_if = "Option::is_none")] since: Option<u64>, #[serde(default)] scroll: u32 },
-    /// Keys, typed or pasted, to the terminal's process (version 48). Never to the agent. Answers `ok`.
+    /// Keys, typed or pasted, to the terminal's process (version 47). Never to the agent. Answers `ok`.
     TerminalInput { terminal: TerminalId, text: String },
-    /// The window measured the terminal (version 48). Answers `ok`.
+    /// The window measured the terminal (version 47). Answers `ok`.
     ResizeTerminal { terminal: TerminalId, cols: u16, rows: u16 },
-    /// End a terminal's process (polite first, then for sure, by pid) and forget it (version 48). Answers `ok`.
+    /// End a terminal's process (polite first, then for sure, by pid) and forget it (version 47). Answers `ok`.
     CloseTerminal { terminal: TerminalId },
-    /// The last `lines` lines a terminal shows or kept, as plain text (version 48). Answers `terminal_text`.
+    /// The last `lines` lines a terminal shows or kept, as plain text (version 47). Answers `terminal_text`.
     TerminalText { terminal: TerminalId, lines: u32 },
-    /// A thread's dev server: what Start would run, and the one that runs (version 48). Answers `dev_server`.
+    /// A thread's dev server: what Start would run, and the one that runs (version 47). Answers `dev_server`.
     GetDevServer { task: TaskId },
-    /// Start the thread's dev server in a terminal of its own (version 48). When one runs already and `replace` is false it answers
+    /// Start the thread's dev server in a terminal of its own (version 47). When one runs already and `replace` is false it answers
     /// `busy`, and the window asks the person; with `replace` the first is stopped. Answers `dev_server`.
     StartDevServer { task: TaskId, #[serde(default)] replace: bool },
-    /// Stop it, keeping its output (version 48). Answers `dev_server`.
+    /// Stop it, keeping its output (version 47). Answers `dev_server`.
     StopDevServer { task: TaskId },
-    /// Stop it and start it again (version 48). Answers `dev_server`.
+    /// Stop it and start it again (version 47). Answers `dev_server`.
     RestartDevServer { task: TaskId },
-    /// What a project's dev server would run: the person's own command, and what its folder names (version 48). Answers `dev_command`.
+    /// What a project's dev server would run: the person's own command, and what its folder names (version 47). Answers `dev_command`.
     GetDevCommand { workspace: String },
-    /// The person's own dev command for a project (the Project page), or none to read it from the project again (version 48). Answers `ok`.
+    /// The person's own dev command for a project (the Project page), or none to read it from the project again (version 47). Answers `ok`.
     SetDevCommand { workspace: String, #[serde(default, skip_serializing_if = "Option::is_none")] command: Option<String> },
     SetPluginEnabled { plugin: String, on: bool },
     /// Set (or, with no value, clear) one declared setting. A secret goes to the Keychain and is never sent back.
@@ -1970,17 +1970,17 @@ pub enum Reply {
     ProjectBrings { brings: ProjectBrings },
     /// A project's checks (version 46).
     Checks { checks: checks::ProjectChecks },
-    /// A terminal that was opened (version 48).
+    /// A terminal that was opened (version 47).
     Terminal { terminal: TerminalInfo },
-    /// A thread's terminals (version 48).
+    /// A thread's terminals (version 47).
     Terminals { task: TaskId, terminals: Vec<TerminalInfo> },
-    /// What a terminal shows (version 48): no `screen` when it is still the one at `since`.
+    /// What a terminal shows (version 47): no `screen` when it is still the one at `since`.
     TerminalScreen { info: TerminalInfo, #[serde(default, skip_serializing_if = "Option::is_none")] screen: Option<TerminalScreen> },
-    /// Lines of a terminal as plain text (version 48).
+    /// Lines of a terminal as plain text (version 47).
     TerminalText { id: TerminalId, text: String },
-    /// A thread's dev server (version 48).
+    /// A thread's dev server (version 47).
     DevServer { dev: DevServer },
-    /// A project's dev command: the person's own, and what the folder names (version 48).
+    /// A project's dev command: the person's own, and what the folder names (version 47).
     DevCommand { workspace: String, #[serde(default, skip_serializing_if = "Option::is_none")] custom: Option<String>, #[serde(default, skip_serializing_if = "Option::is_none")] found: Option<String>, #[serde(default, skip_serializing_if = "Option::is_none")] source: Option<DevSource> },
     /// A chat channel (version 35).
     Channel { channel: ChannelInfo },

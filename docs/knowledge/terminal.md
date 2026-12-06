@@ -1,4 +1,4 @@
-# The terminal and the dev server (2026-12-06; protocol 48)
+# The terminal and the dev server (2026-12-06; protocol 47)
 
 A shell in the thread's own folder, and one dev server per thread, as tabs of the right pane. Behaviour from the owner's Pogon plan, item
 11; nothing of Pogon's is copied. Code: `crates/neko-daemon/src/terminals.rs` (the processes and the screen), `crates/neko-core/src/terminal.rs`
