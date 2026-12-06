@@ -320,9 +320,8 @@ fn model_parts(current: Option<&str>, costs: &[neko_protocol::ModelUsage]) -> Ve
     let mut compare = DropdownMenuItem::new("Compare in Usage").key("chip-model-compare").on_select(|s: &mut App| s.compare_models());
     compare.checked = None;
     parts.push(Part::Row(compare));
-    for l in COST_FOOTNOTE {
-        parts.push(Part::Note(l.to_owned()));
-    }
+    // One note of two short lines: as two notes each took the gap of a row between them.
+    parts.push(Part::Note(COST_FOOTNOTE.join("\n")));
     parts
 }
 

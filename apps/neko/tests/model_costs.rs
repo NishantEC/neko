@@ -26,7 +26,7 @@ fn the_menu_shows_each_models_sentence_and_its_own_average_in_light_dark_and_nar
         assert!(t.iter().any(|x| x == "About $0.04 a run \u{b7} 23 runs, last 30 days"), "{t:?}");
         assert_eq!(t.iter().filter(|x| *x == "Not enough runs to say yet").count(), 2, "two runs of Opus and none of Haiku: {t:?}");
         assert!(t.iter().any(|x| x == "Strong at most work, and quick."), "the sentence stays: {t:?}");
-        assert!(t.iter().any(|x| x == "a subscription isn't charged per run."), "the footnote: {t:?}");
+        assert!(t.iter().any(|x| x.ends_with("a subscription isn't charged per run.")), "the footnote: {t:?}");
         assert!(has_key(&rt, "chip-model-compare"));
         let all = t.join("\n");
         assert!(!all.contains("per 1M") && !all.contains("$/MTok"), "no list price: {all}");
