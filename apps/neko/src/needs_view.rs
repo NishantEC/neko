@@ -285,13 +285,22 @@ pub(crate) fn item_row(s: &App, t: &Theme, item: &NeedsItem, workspace: &str, po
             own_controls = true;
         }
         Need::Failure { failure, next, command, .. } => {
-            if let Some(n) = next {
+            if let Some(n) = next.as_ref().filter(|_| !failure.is_checks()) {
                 body = body.child(text(n.replace('`', "")).key(format!("{key}-next")).font(t.ty.sm).color(t.ink_faint()).wrap().min_w(0.0).a11y_hidden());
             }
             if let Some(c) = command.as_ref().filter(|_| matches!(failure, FailureKind::NotSignedIn | FailureKind::NotInstalled)) {
                 body = body.child(copy_line(t, &format!("{key}-command"), c));
             }
             // A run that stopped unexpectedly can be tried again: the same words the person would type.
+            if failure.is_checks() {
+                // What still fails, in the words the daemon wrote: the names, then the end of the first one's output.
+                if let Some(n) = next {
+                    body = body.child(text(n.clone()).key(format!("{key}-failing")).font(crate::ui::agent::mono(t, t.ty.sm)).color(t.ink_muted()).wrap().min_w(0.0).selectable(true));
+                }
+                let (a, b) = (id.clone(), id.clone());
+                controls = controls.child(answer(t, format!("{key}-checks-again"), "Try again", ButtonVariant::Default, true, move |s: &mut App| s.answer_checks(&a, neko_protocol::checks::ChecksAnswer::TryAgain)));
+                controls = controls.child(answer(t, format!("{key}-checks-leave"), "Leave it", ButtonVariant::Secondary, false, move |s: &mut App| s.answer_checks(&b, neko_protocol::checks::ChecksAnswer::Leave)));
+            }
             if failure.is_unexpected() || failure.is_busy() {
                 let a = id.clone();
                 controls = controls.child(answer(t, format!("{key}-retry"), if failure.is_busy() { "Try again" } else { "Retry" }, ButtonVariant::Default, true, move |s: &mut App| s.retry_need(&a)));

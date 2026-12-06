@@ -340,6 +340,15 @@ pub const SCENES: &[Scene] = &[
     ("needs-you-project-mcp-many", |s| { projects::needs_you_project_mcp_many(s); finish(s) }),
     ("needs-you-project-mcp-changed", |s| { projects::needs_you_project_mcp_changed(s); finish(s) }),
     ("plugins-from-projects", |s| { projects::plugins_from_projects(s); finish(s) }),
+    ("proof-running", |s| { checks::running(s); finish(s) }),
+    ("proof-passed", |s| { checks::passed(s); finish(s) }),
+    ("proof-failed", |s| { checks::failed(s); finish(s) }),
+    ("proof-offer", |s| { checks::offer(s); finish(s) }),
+    ("proof-giving-up", |s| { checks::giving_up(s); finish(s) }),
+    ("project-checks", |s| { checks::project(s); finish(s) }),
+    ("project-checks-off", |s| { checks::project_off_custom(s); finish(s) }),
+    ("project-checks-empty", |s| { checks::project_empty(s); finish(s) }),
+    ("project-checks-form", |s| { checks::project_form(s); finish(s) }),
     ("project-page", |s| { projects::project_page(s); finish(s) }),
     ("project-page-empty", |s| { projects::project_page_empty(s); finish(s) }),
     ("project-page-reading", |s| { projects::project_page_reading(s); finish(s) }),
@@ -364,6 +373,7 @@ pub const SCENES: &[Scene] = &[
 mod asks;
 mod briefing;
 mod browser;
+mod checks;
 mod cattains;
 mod composer;
 mod crew;

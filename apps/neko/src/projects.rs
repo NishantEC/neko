@@ -94,6 +94,7 @@ impl App {
         self.go_new_thread();
         self.project_open = Some(id.clone());
         self.ask_brings(&id);
+        self.ask_checks(&id);
     }
 
     /// Asks what a project brings (skills, CLAUDE.md, MCP servers), read from its folder.

@@ -60,6 +60,16 @@ it; a wake of any thread, by its kittens, its clowder, a timer, a watch or a sta
 
 Paths are resolved against the folder, with `..` and links followed, so a link that points out of the folder is outside.
 
+## Checks never ask (2026-12-06)
+
+The commands of a project's **checks** (`checks.md`) run as **Neko's own processes** after a run, not through the agent, so they pass
+no hook and ask no permission, in every mode. That is allowed because the person chose the commands: they are written on the Project
+page, or read from the project's own files (package.json scripts, Cargo, a Makefile, pytest's config) and shown there with a switch
+each, and the project's checks are **off until the person turns them on**. They run in the thread's folder or its own copy, under
+the run guard (killed on Stop, on the time limit and when the daemon dies), with no more than the person's own account has. What
+they print goes back to the agent as words only. A check that fails does not widen anything: the follow-up runs in the thread's
+ordinary mode.
+
 ## How "Ask before risky steps" is enforced: the hook
 
 For a run in this mode only, Neko passes `--permission-mode default` and this `--settings` JSON (never written to a file):

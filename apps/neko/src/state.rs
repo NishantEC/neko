@@ -321,6 +321,12 @@ pub struct App {
     pub project_open: Option<String>,
     /// What each project brings, as the daemon last said.
     pub project_brings: std::collections::HashMap<String, neko_protocol::ProjectBrings>,
+    /// What each project's checks are, as the daemon says (protocol 46).
+    pub project_checks: std::collections::HashMap<String, neko_protocol::checks::ProjectChecks>,
+    /// The add or edit form on the Project page's Checks.
+    pub checks_form: Option<crate::checks::CheckForm>,
+    /// Offer cards the person answered here.
+    pub checks_answered: std::collections::HashSet<neko_protocol::PartId>,
     /// The New round / Edit panel, while it is open.
     pub round_form: Option<crate::rounds::RoundForm>,
     /// Every plugin, oldest first, as the daemon last said (docs/knowledge/plugins.md).
@@ -439,6 +445,8 @@ pub enum Asked {
     ProjectPlugins { item: Option<String>, did: crate::plugins::Did },
     /// What a project brings, for its page.
     ProjectBrings,
+    /// A project's checks: the list, a switch, the form (protocol 46).
+    Checks,
     /// "Mark as read" in the Briefing.
     BriefingRead,
     /// A change to the briefing's settings (the morning time, its switch).
@@ -630,6 +638,9 @@ impl Default for App {
             rounds_open: false,
             project_open: None,
             project_brings: std::collections::HashMap::new(),
+            project_checks: std::collections::HashMap::new(),
+            checks_form: None,
+            checks_answered: std::collections::HashSet::new(),
             round_form: None,
             plugins: Vec::new(),
             plugin_ui: crate::plugins::Ui::default(),
@@ -1973,7 +1984,7 @@ impl App {
         if self.cattain_reply(&asked, &reply) {
             return;
         }
-        if self.ship_reply(&asked, &reply) {
+        if self.ship_reply(&asked, &reply) || self.checks_reply(&asked, &reply) {
             return;
         }
         let Some(reply) = self.plugin_reply(&asked, reply) else { return };

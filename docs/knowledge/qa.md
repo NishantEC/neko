@@ -136,6 +136,8 @@ their paths printed ("kept the test folder …"); `NEKO_KEEP_TEST_DIRS=1` keeps 
 held 1,308 `neko*` folders (5.7 GB): a fake HOME per core test binary, daemon test folders kept for a second daemon and never
 removed, and the startup tests' shared HOME. The rig's work folder is removed by `run.sh`, which fails a run that leaves anything.
 
+`checks-fix` (checks, `checks.md`): acme-api's page lists `make test` read from its Makefile with checks off and why; the person turns them on; a thread's check fails (card "1 of 1 failed"), Neko sends the failure back (a note, never as the person's words), the agent fixes it and the second card says "Check passed · Try 2 of 3".
+
 ## The rounds scenarios
 
 `rounds` makes a round from the Rounds page (mochi, acme-api, Run now only), runs it now, checks the task is mochi's in acme-api and

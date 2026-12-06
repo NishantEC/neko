@@ -14,6 +14,8 @@ pub mod browser;
 pub mod browser_view;
 pub mod cattain;
 pub mod cattain_view;
+pub mod checks;
+pub mod checks_view;
 pub mod chips;
 pub mod clock;
 pub mod composer;

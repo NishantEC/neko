@@ -248,6 +248,7 @@ pub fn project_view(s: &App, t: &Theme, w: &Workspace) -> El {
         .child(cats(s, t, &w.id))
         .child(threads_section(s, t, w))
         .child(rounds_section(s, t, &w.id))
-        .child(brings(s, t, w));
+        .child(brings(s, t, w))
+        .child(crate::checks_view::project_section(s, t, w));
     col().key("project-scroll").w_full().grow(1.0).min_h(0.0).items_center().px(t.space.at(8.0)).pt(t.space.at(6.0)).pb(t.space.at(10.0)).scroll(rune::ScrollSpec { stick_bottom: false }).child(page)
 }

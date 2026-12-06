@@ -98,6 +98,13 @@ the processes of the daemon's folder before and after a Stop of two working kitt
 and the rig's own end check in the four kitten scenarios). Neko's own MCP server (`neko-daemon --mcp`) is a child of the CLI, so it is in
 the CLI's tree and dies with it.
 
+## A project's checks
+
+The checks Neko runs after a run (`checks.md`) are guarded the way the agent is: each runs under its own guardian, so its whole process
+tree ends with it on Stop, on its time limit (SIGTERM, then SIGKILL after the grace) and when the daemon dies, even by SIGKILL. They run
+inside the run's slot, so Stop on the thread reaches them. The tests `stop_ends_the_check_and_the_agent_hears_nothing` and
+`a_check_past_its_limit_is_ended_and_says_so` check that the command's own grandchild is gone.
+
 ## A watch's checks
 
 A command watch (`waits.md`) runs its check outside any run: `/bin/sh -c` in the thread's folder, in a process group of its own, at most

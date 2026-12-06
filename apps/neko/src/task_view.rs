@@ -322,7 +322,7 @@ fn blocks<'a>(book: &'a Book) -> Vec<Block<'a>> {
             out.extend(held.drain(..).map(Block::Person));
         }
         // The rules line and the note that a report woke the thread stand before their run, outside its fold.
-        if let PartBody::RulesChanged { .. } | PartBody::Wake { .. } | PartBody::CrewWake { .. } | PartBody::EventWake { .. } = p.body {
+        if let PartBody::RulesChanged { .. } | PartBody::Wake { .. } | PartBody::CrewWake { .. } | PartBody::EventWake { .. } | PartBody::Checks { .. } = p.body {
             out.push(Block::Loose(p));
             continue;
         }
@@ -404,7 +404,7 @@ fn part_el(s: &App, t: &Theme, book: &Book, r: &Run, w: &Who, p: &Part, streamin
         PartBody::Notice { .. } => crate::busy_card::card(s, t, book, p).or_else(|| notice(t, p)),
         PartBody::ToSubagent { .. } => crate::subagents_view::to_kitten_note(s, t, p, &w.subject()),
         PartBody::CattainMade { .. } => crate::cattain_view::made_note(s, t, p),
-        PartBody::Person { .. } | PartBody::RulesChanged { .. } | PartBody::Subagent { .. } | PartBody::Wake { .. } | PartBody::CrewWake { .. } | PartBody::EventWake { .. } | PartBody::Brief { .. } | PartBody::KittenMerge { .. } | PartBody::Landed { .. } => None,
+        PartBody::Person { .. } | PartBody::RulesChanged { .. } | PartBody::Subagent { .. } | PartBody::Wake { .. } | PartBody::CrewWake { .. } | PartBody::EventWake { .. } | PartBody::Brief { .. } | PartBody::KittenMerge { .. } | PartBody::Landed { .. } | PartBody::Checks { .. } => None,
     }
 }
 
@@ -819,7 +819,7 @@ fn build_row(s: &App, t: &Theme, task: &Task, book: &Book, plan: &Plan, i: usize
         Some(Row::Person(at)) => part(at).map(|p| vec![person_turn(s, t, task, p)]).unwrap_or_default(),
         Some(Row::Loose(at)) => part(at)
             .and_then(|p| {
-                notice(t, p).or_else(|| crate::cattain_view::brief(s, t, book, p)).or_else(|| rules_changed(t, p)).or_else(|| crate::subagents_view::wake_note(s, t, p)).or_else(|| crate::crew_view::wake_note(s, t, p)).or_else(|| crate::waits::wake_note(s, t, p)).or_else(|| crate::waits::round_message(s, t, p)).or_else(|| crate::land_view::merge_card(s, t, p)).or_else(|| crate::ship_view::landed_line(s, t, p)).or_else(|| crate::subagents_view::card_stack(s, t, &[p]))
+                notice(t, p).or_else(|| crate::cattain_view::brief(s, t, book, p)).or_else(|| rules_changed(t, p)).or_else(|| crate::subagents_view::wake_note(s, t, p)).or_else(|| crate::crew_view::wake_note(s, t, p)).or_else(|| crate::waits::wake_note(s, t, p)).or_else(|| crate::waits::round_message(s, t, p)).or_else(|| crate::land_view::merge_card(s, t, p)).or_else(|| crate::ship_view::landed_line(s, t, p)).or_else(|| crate::checks_view::card(s, t, p)).or_else(|| crate::subagents_view::card_stack(s, t, &[p]))
             })
             .into_iter()
             .collect(),

@@ -1,0 +1,208 @@
+{
+  "name": "checks-fix",
+  "title": "Checks: turned on for a project, a check fails, the agent fixes it, the Proof card passes",
+  "about": "acme-api has a Makefile whose `test` target wants app.txt to say \"fixed\". Its page lists `make test` (read from the Makefile, never run) with checks off, and why. The person turns them on. A thread changes app.txt to \"broken\": Neko runs `make test` itself, the card says 1 of 1 failed and holds the output, Neko sends the failure back to the agent (a quiet note, no message as the person), the agent fixes app.txt, and the second card says Check passed with Try 2 of 3. Nothing says it passed before it did.",
+  "cli": [
+    "fake"
+  ],
+  "window": true,
+  "setup": {
+    "files": {
+      "acme-api": {
+        "git": true,
+        "files": {
+          "README.md": "# Acme\nA small project.\n",
+          "app.txt": "initial\n",
+          "Makefile": "test:\n\t@echo checking app.txt\n\t@cat app.txt\n\t@grep -q fixed app.txt\n"
+        }
+      }
+    }
+  },
+  "steps": [
+    {
+      "do": "add-workspace",
+      "path": "$files/acme-api",
+      "window": false
+    },
+    {
+      "do": "wait",
+      "until": {
+        "see": {
+          "role": "listitem",
+          "label_is": "acme-api"
+        }
+      },
+      "expect": "acme-api is a project",
+      "within": 15
+    },
+    {
+      "do": "key",
+      "key": "cmd+k"
+    },
+    {
+      "do": "wait",
+      "until": {
+        "see": {
+          "key": "palette-input"
+        }
+      },
+      "expect": "The palette opens",
+      "within": 10
+    },
+    {
+      "do": "type",
+      "text": "acme-api"
+    },
+    {
+      "do": "key",
+      "key": "return"
+    },
+    {
+      "do": "wait",
+      "until": {
+        "see": {
+          "key": "project-checks-on"
+        }
+      },
+      "expect": "The project's page has a Checks section with its master switch",
+      "within": 10
+    },
+    {
+      "do": "assert",
+      "that": {
+        "all": [
+          {
+            "see": {
+              "key": "project-check-*-command",
+              "text": "make test"
+            }
+          },
+          {
+            "see": {
+              "key": "project-checks-why",
+              "text": "These run commands from this project"
+            }
+          }
+        ]
+      },
+      "expect": "The command read from the Makefile is listed, and the page says checks are off until turned on"
+    },
+    {
+      "do": "snap",
+      "name": "checks-off",
+      "expect": "Checks, off, with what Neko read from the folder"
+    },
+    {
+      "do": "click",
+      "on": {
+        "key": "project-checks-on"
+      }
+    },
+    {
+      "do": "wait",
+      "until": {
+        "see": {
+          "text": "After a run that changed files, Neko runs these"
+        }
+      },
+      "expect": "Turned on: the page says when they run",
+      "within": 10
+    },
+    {
+      "do": "snap",
+      "name": "checks-on",
+      "expect": "Checks, on"
+    },
+    {
+      "do": "key",
+      "key": "cmd+n"
+    },
+    {
+      "do": "choose-folder",
+      "path": "$files/acme-api"
+    },
+    {
+      "do": "wait",
+      "until": {
+        "see": {
+          "key": "workspace-picker",
+          "label": "acme-api"
+        }
+      },
+      "expect": "The project is chosen in the composer's picker"
+    },
+    {
+      "do": "click",
+      "on": {
+        "key": "composer-input"
+      }
+    },
+    {
+      "do": "type",
+      "text": "Change app.txt [fake:checks-break]"
+    },
+    {
+      "do": "key",
+      "key": "return"
+    },
+    {
+      "do": "wait",
+      "until": {
+        "see": {
+          "text": "1 of 1 failed"
+        }
+      },
+      "within": 30,
+      "expect": "The first round fails and the card says so, with the check's name"
+    },
+    {
+      "do": "snap",
+      "name": "failed-first",
+      "expect": "The first Proof card: 1 of 1 failed"
+    },
+    {
+      "do": "wait",
+      "until": {
+        "see": {
+          "text": "Check passed"
+        }
+      },
+      "within": 60,
+      "expect": "Neko sent the failure back, the agent fixed app.txt, and the second round passes"
+    },
+    {
+      "do": "assert",
+      "that": {
+        "all": [
+          {
+            "see": {
+              "text": "Checks failed. Sending what they said back to Claude (round 2 of 3)."
+            }
+          },
+          {
+            "see": {
+              "key": "checks-*-try",
+              "text": "Try 2 of 3"
+            }
+          },
+          {
+            "see": {
+              "text": "I fixed app.txt."
+            }
+          },
+          {
+            "gone": {
+              "text": "Neko ran this project's checks"
+            }
+          }
+        ]
+      },
+      "expect": "The note says the failure went back; the second card says Try 2 of 3; the agent's own words are shown; Neko's message to the agent is not shown as the person's"
+    },
+    {
+      "do": "snap",
+      "name": "passed",
+      "expect": "The thread ends with the card that says Check passed"
+    }
+  ]
+}
