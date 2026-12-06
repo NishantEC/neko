@@ -325,11 +325,16 @@ impl Keymap {
 
     /// The commands the key event is, at this moment's key (the table's order). More than one only where their contexts differ.
     pub fn matching(&self, ev: &KeyEvent, tx: &Tx) -> Vec<&'static Command> {
-        commands()
+        let all: Vec<(&'static Command, String)> = commands()
             .iter()
             .filter(|cmd| !cmd.fixed())
-            .filter(|cmd| self.chord(cmd.id).and_then(|c| c.parse::<Chord>().ok()).is_some_and(|c| c.matches_tx(ev, tx)))
-            .collect()
+            .filter_map(|cmd| self.chord(cmd.id).map(|c| (cmd, c)))
+            .filter(|(_, c)| c.parse::<Chord>().is_ok_and(|c| c.matches_tx(ev, tx)))
+            .collect();
+        // Rune lets a chord on punctuation (⌘.) match with the Shift that types it too (⇧⌘.): when Shift is held, the chord that names
+        // Shift is the one meant.
+        let exact: Vec<&'static Command> = all.iter().filter(|(_, c)| c.split('+').any(|p| p == "shift") == ev.mods.shift).map(|(cmd, _)| *cmd).collect();
+        if exact.is_empty() { all.into_iter().map(|(cmd, _)| cmd).collect() } else { exact }
     }
 
     /// The other commands that have `chord` where `ctx` applies, fixed ones too.
@@ -725,6 +730,13 @@ mod tests {
                 assert_eq!(reserved(d), None, "{} takes a reserved key", cmd.id);
             }
         }
+    }
+
+    #[test]
+    fn the_next_ask_chord_matches_shift_command_period() {
+        let c: Chord = "shift+cmd+.".parse().unwrap();
+        let ev = KeyEvent { key: Key::Command('.'), mods: rune::Mods { cmd: true, shift: true, ..Default::default() } };
+        assert!(c.matches(&ev), "{c:?}");
     }
 
     #[test]

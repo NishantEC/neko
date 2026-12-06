@@ -466,7 +466,7 @@ id (`neko-pin`); the window-only ones have words of their own (`step-up`, `threa
   left with no key) or Cancel.
 * **Fixed keys** are listed in their own group, with a "Fixed" in place of Edit, so the page tells the whole truth and conflicts see
   them: Escape's jobs, ⌘↩ and ⌘⌫ on a waiting request, ⌘Z after a toast, Send, New line, ↑ in an empty composer, ⌥⌘↩ on New thread,
-  Needs you's and the Briefing's ⌘↩, a thread menu's letters.
+  Needs you's and the Briefing's ⌘↩, the digits that pick an answer on the card above the composer, a thread menu's letters. ⇧⌘. (Next that needs you) is an ordinary command of the table.
 * **Send keys.** Return, ⌥Return and ⌘Return each have a job while Claude works: steer, queue or interrupt (a segmented control each,
   with a preview line). Today's order is the default (Return steers, ⌥Return queues, ⌘Return sends now, which steers); ⇧⌘Return always
   interrupts, and ⇧Return is always a new line. At rest ⌘Return sends and nothing else changes. They replace Settings' old "Return
