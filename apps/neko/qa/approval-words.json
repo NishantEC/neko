@@ -158,6 +158,10 @@
       "window": false
     },
     {
+      "do": "sleep",
+      "secs": 1.5
+    },
+    {
       "do": "click",
       "on": {
         "key": "reply-input"
