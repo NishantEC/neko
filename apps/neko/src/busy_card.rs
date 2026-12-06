@@ -1,4 +1,4 @@
-//! When the model provider is busy (docs/knowledge/transcript.md, "When the provider is busy"; protocol 41).
+//! When the model provider is busy (docs/knowledge/transcript.md, "When the provider is busy"; protocol 42).
 //!
 //! While Claude Code tries a busy provider again, the thread's live line says so ("Anthropic is busy · trying again (3rd try)"). When
 //! its retries run out, the run ends with a quiet card instead of a failed run: that Anthropic was busy, how many times it tried over how

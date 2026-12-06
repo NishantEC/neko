@@ -448,7 +448,7 @@ pub struct Book {
     pub loaded: bool,
     /// The agent is thinking now (the daemon says so as it happens; never stored).
     pub thinking: bool,
-    /// Claude Code is trying a busy provider again (protocol 41; never stored).
+    /// Claude Code is trying a busy provider again (protocol 42; never stored).
     pub retry: Option<neko_protocol::RetryNote>,
     /// What waits above the composer: queued, steered and interrupting messages (protocol 15), oldest first.
     pub queued: Vec<neko_protocol::Queued>,

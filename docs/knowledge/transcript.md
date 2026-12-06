@@ -62,7 +62,7 @@ called (`modelUsage`), including a small one for side jobs, which on a one-word 
 the session's own model (from `init`) names the run whenever it is in that list, and only otherwise the model that wrote the most. The fake CLI reports the `--model` it was given (opus, sonnet
 and haiku as the ids above, else `claude-fake-1`). Code: `friendly_model` in `apps/neko/src/pane_view.rs`.
 
-## When the provider is busy (protocol 41, no store change)
+## When the provider is busy (protocol 42, no store change)
 
 Claude Code retries a busy or overloaded provider by itself. Neko says so while it does, and when the retries run out it ends the
 run with a card instead of a generic failure.

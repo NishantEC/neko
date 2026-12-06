@@ -730,7 +730,7 @@ pub enum PartBody {
         next: Option<String>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         failure: Option<FailureKind>,
-        /// What the busy provider cost (version 41): written with `failure: busy` only.
+        /// What the busy provider cost (version 42): written with `failure: busy` only.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         busy: Option<BusyInfo>,
     },
@@ -833,7 +833,7 @@ pub enum FailureKind {
     Stalled,
     /// It worked for the longest one run may work, so Neko stopped it (version 31).
     TimedOut,
-    /// The model provider was busy or overloaded and Claude Code's own retries ran out (version 41, `transcript.md`, "When the provider
+    /// The model provider was busy or overloaded and Claude Code's own retries ran out (version 42, `transcript.md`, "When the provider
     /// is busy"): the person can try again, or with another model.
     Busy,
 }
@@ -855,7 +855,7 @@ impl FailureKind {
     }
 }
 
-/// What a busy provider cost a run (version 41): how many times Claude Code tried again, over how long (when known), and the model the
+/// What a busy provider cost a run (version 42): how many times Claude Code tried again, over how long (when known), and the model the
 /// run asked for (the card offers the other one).
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct BusyInfo {
@@ -892,7 +892,7 @@ fn span(secs: u32) -> String {
     if secs < 90 { format!("{secs} s") } else { format!("{} min", (secs + 30) / 60) }
 }
 
-/// One retry of a busy provider, as it happens (version 41).
+/// One retry of a busy provider, as it happens (version 42).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct RetryNote {
     pub attempt: u32,
@@ -1881,7 +1881,7 @@ pub enum Change {
     /// Whether the agent is thinking right now (no words arrive while it does); sent only to screens watching the task, never
     /// stored.
     Activity { task: TaskId, thinking: bool },
-    /// Claude Code is trying a busy provider again (version 41): which retry this is and the most it will make; `retry: None` once it
+    /// Claude Code is trying a busy provider again (version 42): which retry this is and the most it will make; `retry: None` once it
     /// is over (the run goes on, or ends). Sent only to screens watching the task, never stored.
     Retrying { task: TaskId, retry: Option<RetryNote> },
     /// What waits for the person changed: the whole list as it is now (it is derived, never stored; `revision` is the change that

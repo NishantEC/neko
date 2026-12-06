@@ -26,5 +26,5 @@ fn the_browser_requests_and_replies_round_trip() {
         },
         r#"{"type":"browser_shot","shot":{"task":"task_1","state":"taken","cat":"miso","url":"https://example.com/","title":"Example Domain","png":"iVBOR","at_ms":9}}"#,
     );
-    assert_eq!(PROTOCOL_VERSION, 41);
+    assert_eq!(PROTOCOL_VERSION, 42);
 }

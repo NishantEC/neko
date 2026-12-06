@@ -1,4 +1,4 @@
-//! A busy provider (docs/knowledge/transcript.md, "When the provider is busy"; protocol 41), in the real daemon with the fake CLI as
+//! A busy provider (docs/knowledge/transcript.md, "When the provider is busy"; protocol 42), in the real daemon with the fake CLI as
 //! `claude`: the retries are shown while they happen, the run ends with a busy failure (not a crash) that waits in Needs you, Try again
 //! resumes the thread, and a rate limit and a Stop stay what they were.
 
