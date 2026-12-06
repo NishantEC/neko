@@ -181,7 +181,7 @@ Tests: `crates/neko-core/tests/shelf.rs` (flags, refusals, what brings a thread 
 (requests, pushes, a message waking an archived thread, Needs you, the week with the debug clock), `apps/neko/tests/shelf.rs` (groups,
 folds, menus, keys, toasts, order and rhythm). QA scenarios `settle-undo`, `auto-settle`, `archive-wake` (`qa.md`).
 
-## Snooze, settle a day after done, next unread (protocol 41, store 32; taken as the next numbers, renumbered at merge)
+## Snooze, settle a day after done, next unread (protocol 43, store 32)
 
 **Snooze** sends a thread away until a time. **Settle** (above) and **Archive** stay as they were; snooze is the third, and the words are
 kept apart on purpose: *Settle* is "done, put it on the shelf" (comes back at any activity), *Archive* is "asleep until I write to it"
