@@ -544,6 +544,16 @@ fn session(stream: TcpStream, id: u64, shared: &Arc<Shared>) {
             spawn_branches(shared, id, reply_id, workspace);
             return Flow::Continue;
         }
+        // What git says about a thread (the Overview, the commit plan, the Land row, what a landing line can do) is read on a thread
+        // of its own: asked together right after a run or a landing, these used to queue on this connection, and a landing line said
+        // "Checking\u{2026}" for as long as the Overview took.
+        if said_hello
+            && let Ok(ClientMessage { id: reply_id, request }) = serde_json::from_str::<ClientMessage>(&text)
+            && crate::land::is_git_read(&request)
+        {
+            crate::land::spawn_git_read(shared, id, reply_id, request);
+            return Flow::Continue;
+        }
         // A search reads the store on a connection of its own, on a thread of its own.
         if said_hello
             && let Ok(ClientMessage { id: reply_id, request: Request::Search { query, limit } }) = serde_json::from_str::<ClientMessage>(&text)

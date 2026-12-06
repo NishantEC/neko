@@ -516,3 +516,34 @@ fn landing_on_a_real_clone_after_a_stopped_run_is_seen_as_landed() {
     assert_eq!(c.request(Request::Commit { task: task.id.clone(), message: "Add x".into(), files, branch: None }).unwrap(), Reply::Ok);
     landed_as_it_should_be(&mut c, &repo, &task, LandHow::Squash);
 }
+
+/// Right after a landing the app asks for the Overview, the commit plan and what the landing line can do together. They used to be
+/// answered one after the other on the connection, so the line said "Checking…" for as long as the Overview took (the audit's
+/// "never ends"). Git reads now run on threads of their own: the landing's answer overtakes a queue of Overviews.
+#[test]
+fn what_a_landing_line_can_do_is_not_queued_behind_other_git_reads() {
+    let repo = Repo::new("land-not-queued");
+    let d = Daemon::start("land-not-queued");
+    let mut c = watcher(&d);
+    let t = thread(&mut c, &repo, 2, None);
+    assert_eq!(land(&mut c, &t.id, LandHow::Squash, true), Reply::Ok);
+    let (tx, rx) = std::sync::mpsc::channel();
+    let link = neko_protocol::client::Link::open(d.port(), &d.token(), "test", move |e| {
+        if let neko_protocol::client::LinkEvent::Message(ServerMessage::Reply { id, .. }) = e {
+            let _ = tx.send(id);
+        }
+    })
+    .unwrap();
+    let overviews: Vec<u64> = (0..40).map(|_| link.send(Request::GetOverview { task: t.id.clone() })).collect();
+    let landed = link.send(Request::GetLanded { task: t.id.clone() });
+    let mut order = Vec::new();
+    let end = Instant::now() + T;
+    while order.len() < overviews.len() + 1 {
+        assert!(Instant::now() < end, "timed out");
+        if let Ok(id) = rx.recv_timeout(Duration::from_secs(1)) {
+            order.push(id);
+        }
+    }
+    let at = order.iter().position(|id| *id == landed).unwrap();
+    assert!(at < overviews.len(), "the landing's answer came last, behind every Overview: {order:?}");
+}

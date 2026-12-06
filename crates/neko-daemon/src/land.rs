@@ -20,7 +20,7 @@ use std::time::Duration;
 
 use neko_core::{Place, find, workplace};
 use neko_protocol::land::{self, LandUndoKind, LandedIn, LandedNow, LandedState, MergeAction, MergeKitten, MergeState};
-use neko_protocol::{Change, ErrorCode, Land, LandHow, Part, PartBody, PartId, Reply, Task, TaskId};
+use neko_protocol::{Change, ErrorCode, Land, LandHow, Part, PartBody, PartId, Reply, Request, Task, TaskId};
 
 use crate::server::{Shared, lock};
 
@@ -585,6 +585,29 @@ fn undo_kind(shared: &Shared, task: &TaskId, base: &str, before: &str, after: &s
         return Err(format!("{base} has new commits and is not open in any folder, so Neko cannot add a revert to it here. Check it out first."));
     }
     Ok(LandUndoKind::Revert)
+}
+
+/// The requests that only look at a thread's git state, and can take a second on a real repository.
+pub fn is_git_read(request: &Request) -> bool {
+    matches!(request, Request::GetOverview { .. } | Request::GetCommit { .. } | Request::GetLand { .. } | Request::GetLanded { .. })
+}
+
+/// A [`is_git_read`] request answered on a thread of its own, the reply going to the connection that asked.
+pub fn spawn_git_read(shared: &Arc<Shared>, conn: u64, reply_id: u64, request: Request) {
+    let s = shared.clone();
+    let spawned = std::thread::Builder::new().name("neko-git-read".into()).spawn(move || {
+        let reply = match request {
+            Request::GetOverview { task } => crate::undo::overview(&s, &task),
+            Request::GetCommit { task } => crate::commit::get(&s, &task),
+            Request::GetLand { task } => get(&s, &task),
+            Request::GetLanded { task } => get_landed(&s, &task),
+            _ => Reply::error(ErrorCode::Internal, "Not a git read."),
+        };
+        s.send_to(conn, &neko_protocol::ServerMessage::Reply { id: reply_id, reply });
+    });
+    if spawned.is_err() {
+        shared.send_to(conn, &neko_protocol::ServerMessage::Reply { id: reply_id, reply: Reply::error(ErrorCode::Internal, "Neko could not start a thread for this.") });
+    }
 }
 
 /// What the thread's landing lines can do now (`get_landed`): only the newest one that stands has an Undo.
