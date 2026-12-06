@@ -8,7 +8,7 @@
 
 use std::collections::HashMap;
 
-use neko_protocol::{Reply, Request};
+use neko_protocol::{Reply, Request, TaskId};
 use rune::TextEdit;
 
 use neko_protocol::GENERAL;
@@ -177,8 +177,10 @@ impl App {
 
     /// Sends the words as a new thread in the chosen project. They leave the box at once and come back if the daemon refuses them.
     pub fn start_thread(&mut self, background: bool) {
-        let words = self.draft.text.clone();
-        if words.trim().is_empty() || self.creating.is_some() || self.new_thread.held.is_some() {
+        let edit = self.draft.clone();
+        let words = crate::attach::expand(&edit);
+        let drafts: Vec<crate::attach::Draft> = self.drafts().to_vec();
+        if (words.trim().is_empty() && drafts.is_empty()) || self.creating.is_some() || self.new_thread.held.is_some() {
             return;
         }
         // The folder race: the project is not known to the daemon yet, so the words wait for it (the box is disabled meanwhile).
@@ -200,8 +202,18 @@ impl App {
         if let (Some(a), Some(cat)) = (choices.access, crew.as_deref().and_then(|c| self.cat(c))) {
             choices.access = Some(a.narrower(cat.access.unwrap_or_else(|| self.runtimes.as_ref().map(|(_, s)| s.permission_mode).unwrap_or_default())));
         }
-        match self.send(Request::CreateTask { crew, words: words.clone(), workspace, in_folder, from_branch, choices }) {
+        let request = if drafts.is_empty() {
+            Request::CreateTask { crew, words: words.clone(), workspace, in_folder, from_branch, choices }
+        } else {
+            crate::attach::create_request(crew, words.clone(), workspace, in_folder, from_branch, choices, &drafts)
+        };
+        match self.send(request) {
             Some(id) => {
+                if !drafts.is_empty() {
+                    // Kept until the daemon says: a refusal puts the box and its attachments back.
+                    self.attach.drafts.remove(&TaskId(String::new()));
+                    self.attach.flights.insert(id, crate::attach::Flight { task: TaskId(String::new()), edit, drafts });
+                }
                 if background {
                     self.new_thread.background.insert(id, words);
                 } else {

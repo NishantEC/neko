@@ -26,7 +26,7 @@ fn attachments_and_mentions_round_trip() {
         },
         r##"{"id":3,"type":"follow_up_attached","task":"task_1","words":"See Image #1","attachments":[{"name":"shot.png","data":"AAEC"},{"name":"a.txt","path":"/Users/example/a.txt"}]}"##,
     );
-    pinned(ClientMessage { id: 4, request: Request::GetMentions { task: TaskId("task_1".into()), query: "comp".into() } }, r#"{"id":4,"type":"get_mentions","task":"task_1","query":"comp"}"#);
+    pinned(ClientMessage { id: 4, request: Request::GetMentions { task: Some(TaskId("task_1".into())), workspace: None, query: "comp".into() } }, r#"{"id":4,"type":"get_mentions","task":"task_1","query":"comp"}"#);
     pinned(
         Reply::Mentions { mentions: Mentions { project: true, files: vec!["src/main.rs".into()], file_count: 3, skills: vec![], commands: vec![Described { name: "review".into(), description: "Review the diff".into(), source: "project".into() }] } },
         r#"{"type":"mentions","mentions":{"project":true,"files":["src/main.rs"],"file_count":3,"commands":[{"name":"review","description":"Review the diff","source":"project"}]}}"#,

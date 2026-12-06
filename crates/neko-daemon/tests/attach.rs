@@ -207,7 +207,7 @@ fn the_menus_list_a_projects_files_skills_and_commands_and_no_project_says_so() 
     std::fs::write(home.join(".claude/commands/standup.md"), "Write my standup\n").unwrap();
     let ws = add(&mut c, &repo);
     let t = create(&mut c, "Start [fake:plain]", Some(&ws), true);
-    let ask = |c: &mut Client, task: &TaskId, q: &str| match c.request(Request::GetMentions { task: task.clone(), query: q.into() }).unwrap() {
+    let ask = |c: &mut Client, task: &TaskId, q: &str| match c.request(Request::GetMentions { task: Some(task.clone()), workspace: None, query: q.into() }).unwrap() {
         Reply::Mentions { mentions } => mentions,
         r => panic!("{r:?}"),
     };
@@ -258,4 +258,32 @@ fn read_thread_returns_a_threads_words_and_never_wakes_it() {
     settled(&mut c, &bad.id, 1);
     let calls: Vec<Value> = record(&rec).iter().filter(|v| v["mcp_call"]["tool"] == "read_thread").map(|v| v["mcp_call"].clone()).collect();
     assert_eq!(calls.last().unwrap()["error"], true);
+}
+
+#[test]
+fn a_new_thread_can_start_with_a_picture_and_a_refusal_leaves_no_thread() {
+    let (d, rec) = start("attach-new");
+    let mut c = watcher(&d);
+    let repo = repo(&d);
+    let ws = add(&mut c, &repo);
+    let make = |c: &mut Client, words: &str, items: Vec<AttachmentIn>| c.request(Request::CreateTaskAttached { words: words.into(), workspace: Some(ws.id.clone()), in_folder: false, from_branch: None, crew: None, choices: Default::default(), attachments: items }).unwrap();
+    let count = |c: &mut Client| match c.request(Request::ListTasks).unwrap() {
+        Reply::Tasks { tasks } => tasks.len(),
+        r => panic!("{r:?}"),
+    };
+    // A refusal: no thread is made.
+    let before = count(&mut c);
+    let refused = make(&mut c, "Look [fake:see]", vec![pasted("big.png", &vec![7u8; (attach::MAX_IMAGE_BYTES + 1) as usize])]);
+    assert!(matches!(refused, Reply::Error { .. }), "{refused:?}");
+    assert_eq!(before, count(&mut c), "the refused thread was removed");
+    // The first message carries the picture, in the thread's own worktree.
+    let Reply::Task { task } = make(&mut c, "What is wrong in Image #1? [fake:see]", vec![pasted("shot.png", PNG)]) else { panic!("task") };
+    let t = settled(&mut c, &task.id, 1);
+    let first = user_contents(&rec).remove(0);
+    assert_eq!(first[0]["type"], "image", "{first}");
+    assert_eq!(attach::decode(first[0]["source"]["data"].as_str().unwrap()).unwrap(), PNG);
+    assert!(agent_words(&t).contains("I see 1 picture(s): Image #1 is image/png"), "{}", agent_words(&t));
+    // With no words at all it still starts.
+    let Reply::Task { task } = make(&mut c, "", vec![pasted("shot.png", PNG)]) else { panic!("task") };
+    settled(&mut c, &task.id, 1);
 }

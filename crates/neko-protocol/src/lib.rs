@@ -1615,9 +1615,33 @@ pub enum Request {
         mode: Option<SendMode>,
         attachments: Vec<attach::AttachmentIn>,
     },
+    /// `create_task` with files and pictures for the first message (version 49): the thread is made, its folder prepared, each attachment
+    /// copied in and named at the end of the words (`attach`), and its first run is told them. Refused as a whole (no thread is left) when one
+    /// attachment is. With no words the thread is started on "Look at the attached."
+    CreateTaskAttached {
+        words: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        workspace: Option<String>,
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        in_folder: bool,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        from_branch: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        crew: Option<String>,
+        #[serde(default, skip_serializing_if = "Choices::is_empty")]
+        choices: Choices,
+        attachments: Vec<attach::AttachmentIn>,
+    },
     /// What the `@` and `/` menus offer a thread (version 49): its project's files matching `query`, skills and commands. Answers
     /// `mentions`.
-    GetMentions { task: TaskId, query: String },
+    GetMentions {
+        /// The thread (in view), or none for New thread's composer, which names the project in `workspace`.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        task: Option<TaskId>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        workspace: Option<String>,
+        query: String,
+    },
     /// Send a waiting message now: into the running agent, or as a new run when none is going (version 16). Replies `ok`, or
     /// `not_found` when it was already sent or discarded.
     SendQueuedNow { task: TaskId, queued: QueuedId },

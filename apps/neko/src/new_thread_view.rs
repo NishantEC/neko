@@ -128,12 +128,26 @@ fn composer(s: &App, t: &Theme, layer: &mut Vec<El>) -> El {
         .rows(4, 12)
         .phase(if busy { Phase::Disabled } else { Phase::Ready })
         .on_submit(|s: &mut App| s.submit());
+    // The `+`, the attachments and the `@` and `/` menus, as in a thread's composer (`attach_view.rs`).
+    field = field.tool(crate::attach_view::plus(t));
+    for chip in crate::attach_view::chips(s, t, layer) {
+        field = field.attachment(chip);
+    }
+    crate::attach_view::menu(s, t, layer);
     // Model, Effort and Access, the same three as a thread's composer (`chips.rs`); what is chosen goes with the first message.
     if let Some(chips) = crate::chips::chips(s, t, layer) {
         field = field.tool(chips);
     }
     let field = field.build(t);
-    col().key("composer-block").w_full().on_key_preview(|s: &mut App, k: &KeyEvent, _: &mut Tx| {
+    col().key("composer-block").w_full().on_key_preview(|s: &mut App, k: &KeyEvent, tx: &mut Tx| {
+        if crate::attach::preview(s, k, tx) {
+            return true;
+        }
+        // Pictures with no words: the box's own Return sends only words.
+        if k.key == rune::Key::Enter && !(k.mods.shift || k.mods.ctrl || k.mods.alt || k.mods.cmd) && s.has_drafts() && s.draft.text.trim().is_empty() {
+            s.submit();
+            return true;
+        }
         if k.key == rune::Key::Enter && k.mods.cmd && !(k.mods.shift || k.mods.ctrl) {
             if k.mods.alt {
                 s.submit_in_background();

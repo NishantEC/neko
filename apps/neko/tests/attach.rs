@@ -192,3 +192,37 @@ fn the_composer_keeps_its_room_with_chips_and_a_menu_at_every_size() {
         }
     }
 }
+
+#[test]
+fn new_thread_takes_attachments_too() {
+    let mut rt = runtime((1200.0, 800.0), false, scene("attach-new-thread"));
+    assert_eq!(str_of(&node(&rt, "attach-chip-1"), "name"), "Image 1, screenshot.png");
+    assert!(has_key(&rt, "reply-attach"), "the + is in New thread's box");
+    assert!(rt.state.has_drafts());
+    click(&mut rt, "attach-remove-1");
+    assert_eq!(rt.state.drafts().len(), 1);
+    // A drop attaches here as well.
+    let dir = temp("home-drop");
+    let png = dir.join("shot.png");
+    std::fs::write(&png, placeholder_png(320, 200)).unwrap();
+    rt.drop_files(vec![png], Some((600.0, 300.0)));
+    settle(&mut rt);
+    assert_eq!(rt.state.drafts().len(), 2);
+    let _ = std::fs::remove_dir_all(dir);
+    // The menu lists the chosen project's files and picking makes one token in the box.
+    let mut rt = runtime((1200.0, 800.0), false, scene("mention-new-thread"));
+    assert!(rt.state.attach_open().is_some_and(|o| o.items.iter().any(|i| i.section == "Files")));
+    press(&mut rt, Key::Enter, plain());
+    assert_eq!(rt.state.draft.pills().count(), 1, "{:?}", rt.state.draft.text);
+    assert!(rt.state.creating.is_none(), "Return picked: it started nothing");
+}
+
+#[test]
+fn a_jpeg_has_a_picture_on_its_chip_like_a_png() {
+    let mut buf = Vec::new();
+    let img = image::RgbImage::from_fn(300, 180, |x, y| image::Rgb([(x % 255) as u8, (y % 255) as u8, 90]));
+    image::codecs::jpeg::JpegEncoder::new(&mut buf).encode_image(&img).unwrap();
+    let th = neko_app::attach::thumb_of(&buf).expect("a JPEG is made small too");
+    assert!(th.w <= 192 && th.h <= 192 && th.w > 100);
+    assert!(neko_app::attach::thumb_of(b"not a picture").is_none());
+}

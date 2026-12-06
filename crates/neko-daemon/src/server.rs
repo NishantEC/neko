@@ -777,6 +777,68 @@ fn snooze(shared: &Arc<Shared>, task: &neko_protocol::TaskId, until: Option<&nek
 
 /// Runs one request as a screen that has said hello would. A chat's answer (an Allow, a pick, a reply) is the same request the app
 /// sends, so it is the same record (docs/knowledge/channels.md).
+/// `create_task`, and `create_task_attached` (pictures and files with the first words).
+#[allow(clippy::too_many_arguments)]
+fn create_task(shared: &Arc<Shared>, words: String, workspace: Option<String>, in_folder: bool, from_branch: Option<String>, crew: Option<String>, choices: neko_protocol::Choices, attachments: Vec<neko_protocol::attach::AttachmentIn>) -> Reply {
+    let words = if words.trim().is_empty() && !attachments.is_empty() { "Look at the attached.".to_owned() } else { words };
+    // Held while Claude Code is not installed or not signed in: no thread is made to fail.
+    if let Some(held) = crate::account::hold(shared) {
+        return held;
+    }
+    // The chips' choices (protocol 38): an access wider than the cat's refuses the whole start, so no thread is made.
+    if let Some(refusal) = crate::choices::check_new(shared, crew.as_deref(), &choices) {
+        return refusal;
+    }
+    let made = {
+        let mut core = lock(&shared.core);
+        // A thread in a Cattain's crew (docs/knowledge/cats.md): with no project chosen, it is made in the Cattain's.
+        let crew = crew.filter(|c| !c.is_empty());
+        let workspace = workspace.filter(|w| !w.is_empty()).or_else(|| crew.as_deref().and_then(|c| core.store.get_cat(c).ok().flatten()).and_then(|c| c.workspace));
+        let made = core.create_task_placed(&words, workspace.as_deref(), crew.as_deref(), &neko_core::workplace::Placement { in_folder, from_branch });
+        if let Ok((task, revision)) = &made {
+            shared.broadcast(&ServerMessage::Event { revision: *revision, change: Change::TaskCreated { task: task.clone() } });
+        }
+        made
+    };
+    match made {
+        Ok((task, _)) => {
+            // Its choices are stored before the first run reads them.
+            let task = if choices.is_empty() {
+                task
+            } else {
+                match crate::choices::set(shared, &task.id, choices.model, choices.effort, choices.access) {
+                    Reply::Task { task } => task,
+                    _ => task,
+                }
+            };
+            // Pictures and files: the thread's folder is made now, they are copied in, and the first run is told the words with them.
+    let first = if attachments.is_empty() {
+        None
+    } else {
+        match crate::attach::first_words(shared, &task, &words, attachments) {
+            Ok(w) => Some(w),
+            Err(refusal) => {
+                let _ = runs::remove_task(shared, &task.id);
+                return refusal;
+            }
+        }
+    };
+    // The agent starts by itself; how it goes arrives as events.
+            let started = match &first {
+            Some(words) => runs::start(shared, task.clone(), Some(words.clone())),
+            None => runs::start(shared, task.clone(), None),
+        };
+        let _ = started;
+            Reply::Task { task }
+        }
+        Err(e @ (NewTaskError::Empty | NewTaskError::TooLong)) => Reply::error(ErrorCode::InvalidWords, e.to_string()),
+        Err(e @ NewTaskError::NoWorkspace) => Reply::error(ErrorCode::NotFound, e.to_string()),
+        Err(e @ (NewTaskError::Removed(_) | NewTaskError::FolderMissing(_) | NewTaskError::Branch(_))) => Reply::error(ErrorCode::Refused, e.to_string()),
+        Err(NewTaskError::Cat(e)) => cat_error(e),
+        Err(e) => Reply::error(ErrorCode::Internal, e.to_string()),
+    }
+}
+
 pub fn call(shared: &Arc<Shared>, request: Request) -> Reply {
     let text = serde_json::to_string(&ClientMessage { id: 1, request }).unwrap_or_default();
     let mut said_hello = true;
@@ -813,48 +875,8 @@ fn answer(text: &str, conn: u64, said_hello: &mut bool, shared: &Arc<Shared>) ->
             Ok(None) => Reply::error(ErrorCode::NotFound, "There is no such thread."),
             Err(e) => internal(e),
         },
-        Request::CreateTask { words, workspace, in_folder, from_branch, crew, choices } => {
-            // Held while Claude Code is not installed or not signed in: no thread is made to fail.
-            if let Some(held) = crate::account::hold(shared) {
-                return (id, held, Flow::Continue);
-            }
-            // The chips' choices (protocol 38): an access wider than the cat's refuses the whole start, so no thread is made.
-            if let Some(refusal) = crate::choices::check_new(shared, crew.as_deref(), &choices) {
-                return (id, refusal, Flow::Continue);
-            }
-            let made = {
-                let mut core = lock(&shared.core);
-                // A thread in a Cattain's crew (docs/knowledge/cats.md): with no project chosen, it is made in the Cattain's.
-                let crew = crew.filter(|c| !c.is_empty());
-                let workspace = workspace.filter(|w| !w.is_empty()).or_else(|| crew.as_deref().and_then(|c| core.store.get_cat(c).ok().flatten()).and_then(|c| c.workspace));
-                let made = core.create_task_placed(&words, workspace.as_deref(), crew.as_deref(), &neko_core::workplace::Placement { in_folder, from_branch });
-                if let Ok((task, revision)) = &made {
-                    shared.broadcast(&ServerMessage::Event { revision: *revision, change: Change::TaskCreated { task: task.clone() } });
-                }
-                made
-            };
-            match made {
-                Ok((task, _)) => {
-                    // Its choices are stored before the first run reads them.
-                    let task = if choices.is_empty() {
-                        task
-                    } else {
-                        match crate::choices::set(shared, &task.id, choices.model, choices.effort, choices.access) {
-                            Reply::Task { task } => task,
-                            _ => task,
-                        }
-                    };
-                    // The agent starts by itself; how it goes arrives as events.
-                    let _ = runs::start(shared, task.clone(), None);
-                    Reply::Task { task }
-                }
-                Err(e @ (NewTaskError::Empty | NewTaskError::TooLong)) => Reply::error(ErrorCode::InvalidWords, e.to_string()),
-                Err(e @ NewTaskError::NoWorkspace) => Reply::error(ErrorCode::NotFound, e.to_string()),
-                Err(e @ (NewTaskError::Removed(_) | NewTaskError::FolderMissing(_) | NewTaskError::Branch(_))) => Reply::error(ErrorCode::Refused, e.to_string()),
-                Err(NewTaskError::Cat(e)) => cat_error(e),
-                Err(e) => Reply::error(ErrorCode::Internal, e.to_string()),
-            }
-        }
+        Request::CreateTask { words, workspace, in_folder, from_branch, crew, choices } => create_task(shared, words, workspace, in_folder, from_branch, crew, choices, Vec::new()),
+        Request::CreateTaskAttached { words, workspace, in_folder, from_branch, crew, choices, attachments } => create_task(shared, words, workspace, in_folder, from_branch, crew, choices, attachments),
         Request::RemoveTask { task } => runs::remove_task(shared, &task),
         Request::ListCats => match lock(&shared.core).cats() {
             Ok(cats) => Reply::Cats { cats },
@@ -1033,7 +1055,7 @@ fn answer(text: &str, conn: u64, said_hello: &mut bool, shared: &Arc<Shared>) ->
             }
         }
         Request::FollowUpAttached { task, words, mode, attachments } => crate::attach::follow_up(shared, task, words, mode, attachments),
-        Request::GetMentions { task, query } => crate::attach::mentions(shared, &task, &query),
+        Request::GetMentions { task, workspace, query } => crate::attach::mentions(shared, task.as_ref(), workspace.as_deref(), &query),
         Request::StopTask { task } => runs::stop(shared, &task),
         Request::MarkRead { task } => mark(shared, &task, true),
         Request::MarkUnread { task } => mark(shared, &task, false),

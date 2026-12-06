@@ -1,7 +1,7 @@
 {
   "name": "attach-mention",
-  "title": "A picture, a file and a thread in one message: Image #1 chip, @ menu, send",
-  "about": "In a project thread, + attaches a screenshot (an Image #1 chip); @comp opens the menu over the project's files and Return makes src/composer.rs one token; @Fix picks another thread. Sent, the CLI gets the picture as an image block and the words with the file, the thread and the attachment line; the agent's echo says what it saw and the message shows the picture under its words. The picker step is headless only: a window cannot answer the Mac's panel, nor create the second thread.",
+  "title": "A picture, a file and a thread in one message; and a screenshot on a thread's first message",
+  "about": "In a project thread, + attaches a screenshot (an Image #1 chip); @comp opens the menu over the project's files and Return makes src/composer.rs one token; @Fix picks another thread. Sent, the CLI gets the picture as an image block and the words with the file, the thread and the attachment line; the agent's echo says what it saw and the message shows the picture under its words. The picker step is headless only: a window cannot answer the Mac's panel, nor create the second thread. The last steps start a new thread with a screenshot: + and the first message go to the daemon together, the CLI's first message holds the image block.",
   "cli": [
     "fake"
   ],
@@ -213,6 +213,69 @@
       "do": "snap",
       "name": "sent",
       "expect": "The sent message shows its picture under its words"
+    },
+    {
+      "do": "key",
+      "key": "cmd+n",
+      "fate": false,
+      "why": "Command-N opens New thread: it sends nothing",
+      "window": false
+    },
+    {
+      "do": "attach-file",
+      "name": "second.png",
+      "window": false
+    },
+    {
+      "do": "wait",
+      "until": {
+        "see": {
+          "key": "attach-chip-2",
+          "name": "Image 1, second.png"
+        }
+      },
+      "within": 10,
+      "expect": "New thread's box has the screenshot chip",
+      "window": false
+    },
+    {
+      "do": "click",
+      "on": {
+        "key": "composer-input"
+      },
+      "window": false
+    },
+    {
+      "do": "type",
+      "text": "What is wrong in Image #1? [fake:see]",
+      "window": false
+    },
+    {
+      "do": "key",
+      "key": "return",
+      "window": false
+    },
+    {
+      "do": "wait",
+      "until": {
+        "see": {
+          "text": "I see 1"
+        }
+      },
+      "within": 40,
+      "expect": "The new thread's first run saw the picture",
+      "window": false
+    },
+    {
+      "do": "assert",
+      "that": {
+        "sh": {
+          "run": "grep -c '\"type\":\"image\"' fake-record.jsonl || true",
+          "is": "2"
+        }
+      },
+      "expect": "Two image blocks in all: one for each thread's message",
+      "window": false
     }
   ]
 }

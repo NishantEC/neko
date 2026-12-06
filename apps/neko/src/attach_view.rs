@@ -114,7 +114,7 @@ pub fn menu(s: &App, t: &Theme, layer: &mut Vec<El>) {
     }
     let panel = paint(col().key(key).w(380.0).padding(inset).radius(t.radius.lg).round_as(t), &t.mat.floating.base).child(rows);
     let from = Vec2 { x: 0.0, y: 1.0 };
-    let placed = panel.anchored_fit(BOX.to_owned(), Side::Top, Align::Start, t.space.at(1.5));
+    let placed = panel.anchored_fit((if s.open_task().is_some() { BOX } else { "composer" }).to_owned(), Side::Top, Align::Start, t.space.at(1.5));
     layer.push(if t.reduced_motion { placed } else { placed.transition(Transition::scale_anchor(0.97, from).springs(SpringPair::new(Spring::new(0.14, 0.0), Spring::new(0.09, 0.0)))) });
     let _ = s;
 }

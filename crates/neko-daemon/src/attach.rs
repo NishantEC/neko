@@ -117,8 +117,12 @@ pub fn follow_up(shared: &Arc<Shared>, task: TaskId, words: String, mode: Option
 }
 
 /// `get_mentions`: a thread's files matching the query, its skills and its commands.
-pub fn mentions(shared: &Shared, task: &TaskId, query: &str) -> Reply {
-    let root = project_root(shared, task);
+pub fn mentions(shared: &Shared, task: Option<&TaskId>, workspace: Option<&str>, query: &str) -> Reply {
+    let root = match (task, workspace) {
+        (Some(t), _) => project_root(shared, t),
+        (None, Some(w)) => lock(&shared.core).store.get_workspace(w).ok().flatten().and_then(|w| w.folder).map(PathBuf::from).filter(|f| f.is_dir()),
+        (None, None) => None,
+    };
     let (skills, commands) = neko_core::mentions::skills_and_commands(root.as_deref());
     let (files, file_count) = match &root {
         Some(r) => {
@@ -185,4 +189,18 @@ pub fn read_thread(shared: &Arc<Shared>, args: &serde_json::Value) -> serde_json
         }
     }
     answer(out, false)
+}
+
+/// The first words of a new thread with attachments: its folder is prepared (as its first run would), the attachments are copied in and
+/// named at the end of the words. A refusal is the reply to send; the caller removes the thread.
+pub fn first_words(shared: &Arc<Shared>, task: &neko_protocol::Task, words: &str, items: Vec<AttachmentIn>) -> Result<String, Reply> {
+    use neko_core::workplace::{self, Placement};
+    if lock(&shared.core).store.place(&task.id).ok().flatten().is_none() {
+        let placed = workplace::prepare(&shared.runs.data_dir, &task.id, task.folder.as_deref(), &Placement { in_folder: task.in_folder, from_branch: task.from_branch.clone() }).map_err(|_| refuse("Neko could not make this thread's folder, so it cannot keep an attachment.".into()))?;
+        let mut core = lock(&shared.core);
+        let now = core.now();
+        let _ = core.store.set_place(&task.id, &placed, now);
+    }
+    let words = if words.trim().is_empty() { "Look at the attached.".to_owned() } else { words.to_owned() };
+    prepare(shared, &task.id, words, items)
 }

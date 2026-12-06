@@ -737,9 +737,10 @@ impl Headless<'_> {
                 // folder (a placeholder picture of `w` by `h` points, or `text` as a plain file), so the app's own code attaches it.
                 let name = v["name"].as_str().unwrap_or("screenshot.png").to_owned();
                 let path = self.r.places.work.join(&name);
-                match v["text"].as_str() {
-                    Some(text) => std::fs::write(&path, text).map_err(|e| e.to_string())?,
-                    None => std::fs::write(&path, neko_app::scenes::attach::placeholder_png(v["w"].as_u64().unwrap_or(640) as u32, v["h"].as_u64().unwrap_or(400) as u32)).map_err(|e| e.to_string())?,
+                match (v["text"].as_str(), v["word"].as_str()) {
+                    (_, Some(word)) => std::fs::write(&path, neko_app::scenes::attach::word_png(word, 240)).map_err(|e| e.to_string())?,
+                    (Some(text), _) => std::fs::write(&path, text).map_err(|e| e.to_string())?,
+                    (None, None) => std::fs::write(&path, neko_app::scenes::attach::placeholder_png(v["w"].as_u64().unwrap_or(640) as u32, v["h"].as_u64().unwrap_or(400) as u32)).map_err(|e| e.to_string())?,
                 }
                 self.click(&json!({"key": "reply-attach"}))?;
                 self.pump();

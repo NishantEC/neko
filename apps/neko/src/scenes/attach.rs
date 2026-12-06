@@ -50,6 +50,11 @@ pub fn placeholder_png(w: u32, h: u32) -> Vec<u8> {
             raw.extend(px);
         }
     }
+    encode_rgba(w, h, &raw)
+}
+
+/// A PNG from filtered scanlines (`raw`: a filter byte, then `w` RGBA pixels, for each row), stored uncompressed.
+fn encode_rgba(w: u32, h: u32, raw: &[u8]) -> Vec<u8> {
     let mut z = vec![0x78, 0x01];
     let blocks: Vec<&[u8]> = raw.chunks(65_535).collect();
     for (i, b) in blocks.iter().enumerate() {
@@ -59,7 +64,7 @@ pub fn placeholder_png(w: u32, h: u32) -> Vec<u8> {
         z.extend(*b);
     }
     let (mut a, mut bsum) = (1u32, 0u32);
-    for v in &raw {
+    for v in raw {
         a = (a + u32::from(*v)) % 65_521;
         bsum = (bsum + a) % 65_521;
     }
@@ -73,6 +78,34 @@ pub fn placeholder_png(w: u32, h: u32) -> Vec<u8> {
     chunk(&mut png, b"IDAT", &z);
     chunk(&mut png, b"IEND", &[]);
     png
+}
+
+/// A red square with `word` in white block letters (A, C, E, M and the rest of a small set), for a check that a model can read it.
+pub fn word_png(word: &str, side: u32) -> Vec<u8> {
+    const FONT: &[(char, [&str; 7])] = &[
+        ('A', ["01110", "10001", "10001", "11111", "10001", "10001", "10001"]),
+        ('C', ["01110", "10001", "10000", "10000", "10000", "10001", "01110"]),
+        ('E', ["11111", "10000", "10000", "11110", "10000", "10000", "11111"]),
+        ('M', ["10001", "11011", "10101", "10101", "10001", "10001", "10001"]),
+    ];
+    let glyphs: Vec<&[&str; 7]> = word.chars().filter_map(|c| FONT.iter().find(|(f, _)| *f == c.to_ascii_uppercase()).map(|(_, g)| g)).collect();
+    let scale = (side / (glyphs.len().max(1) as u32 * 6 + 2)).max(1);
+    let (text_w, text_h) = (glyphs.len() as u32 * 6 * scale - scale, 7 * scale);
+    let (x0, y0) = (side.saturating_sub(text_w) / 2, side.saturating_sub(text_h) / 2);
+    let mut raw = Vec::with_capacity(((side * 4 + 1) * side) as usize);
+    for y in 0..side {
+        raw.push(0);
+        for x in 0..side {
+            let inside = x >= x0 && y >= y0 && x < x0 + text_w && y < y0 + text_h;
+            let lit = inside && {
+                let (cx, cy) = ((x - x0) / scale, (y - y0) / scale);
+                let (glyph, col) = ((cx / 6) as usize, (cx % 6) as usize);
+                glyphs.get(glyph).is_some_and(|g| col < 5 && g[cy as usize].as_bytes()[col] == b'1')
+            };
+            raw.extend(if lit { [255, 255, 255, 255] } else { [200, 30, 30, 255] });
+        }
+    }
+    encode_rgba(side, side, &raw)
 }
 
 fn open_thread(s: &mut App) -> TaskId {
@@ -165,4 +198,27 @@ pub fn sent(s: &mut App) {
         let at_ms = b.parts.iter().map(|p| p.at_ms).max().unwrap_or(0) + 1_000;
         b.parts.push(neko_protocol::Part { id: neko_protocol::PartId("part_attach".into()), task: id.clone(), run: None, seq, at_ms, ended_ms: Some(at_ms), body: PartBody::Person { text: words } });
     }
+}
+
+/// New thread's composer with a picture and a file waiting, and words naming the picture.
+pub fn new_thread(s: &mut App) {
+    super::new_thread_typed(s);
+    let shot = placeholder_png(640, 400);
+    s.attach.drafts.insert(TaskId(String::new()), vec![draft(1, "screenshot.png", true, Some(&shot)), draft(2, "brief.pdf", false, None)]);
+    let mut e = TextEdit::new("What is wrong in Image #1?");
+    e.focused = true;
+    let end = e.text.len();
+    e.set_selection(end, end);
+    s.draft = e;
+}
+
+/// New thread's composer with the `@` menu open over the chosen project's files.
+pub fn new_thread_menu(s: &mut App) {
+    super::new_thread_typed(s);
+    let mut e = TextEdit::new("Look at @comp");
+    e.focused = true;
+    let end = e.text.len();
+    e.set_selection(end, end);
+    s.draft = e;
+    s.attach.fetched = Some(Fetched { task: TaskId(format!("ws:{}", Some(s.workspace.clone()).filter(|w| w != neko_protocol::GENERAL).unwrap_or_default())), query: "comp".into(), mentions: mentions(true) });
 }

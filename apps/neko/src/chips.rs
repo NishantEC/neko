@@ -76,7 +76,7 @@ struct Subject<'a> {
 }
 
 impl App {
-    fn on_new_thread(&self) -> bool {
+    pub(crate) fn on_new_thread(&self) -> bool {
         self.open_task().is_none() && !self.settings_open && !self.needs_open && !self.rounds_open && !self.briefing_open && !self.usage_open
     }
 

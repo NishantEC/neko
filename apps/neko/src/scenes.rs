@@ -48,6 +48,8 @@ pub const SCENES: &[Scene] = &[
     ("task-done-open", |s| { task_done_open(s); finish(s) }),
     ("task-follow-up", |s| { task_follow_up(s); finish(s) }),
     ("attach-chips", |s| { attach::chips(s); finish(s) }),
+    ("attach-new-thread", |s| { attach::new_thread(s); finish(s) }),
+    ("mention-new-thread", |s| { attach::new_thread_menu(s); finish(s) }),
     ("attach-chip-hover", |s| { attach::chip_hover(s); finish(s) }),
     ("attach-sent", |s| { attach::sent(s); finish(s) }),
     ("mention-menu", |s| { attach::mention_menu(s); finish(s) }),

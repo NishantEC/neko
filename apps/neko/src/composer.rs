@@ -314,25 +314,10 @@ pub fn mode_of(cmd: bool, alt: bool, shift: bool, running: bool, roles: crate::k
 /// The keys that choose how words reach the agent, read before the text field sees them (the wrapper round the composer).
 pub fn key_preview(s: &mut App, k: &KeyEvent, tx: &mut Tx) -> bool {
     let m = k.mods;
-    // An open `@` or `/` menu with something to pick takes Up, Down, Return, Tab and Escape first (`attach.rs`); with nothing to pick,
-    // or closed, it takes nothing, so Return sends and Escape stops as ever.
-    if s.attach_key(k) {
+    // An open `@` or `/` menu with something to pick takes Up, Down, Return, Tab and Escape first, and ⌘V may attach a picture
+    // (`attach.rs`); with nothing to pick, or closed, it takes nothing, so Return sends and Escape stops as ever.
+    if crate::attach::preview(s, k, tx) {
         return true;
-    }
-    // ⌘V: the box pastes text as ever; a picture or files on the clipboard (and no text) become attachments.
-    if m.cmd && !(m.shift || m.alt || m.ctrl) && (k.is_command('v') || tx.physical_key() == Some(rune::PhysicalKeyCode::KeyV)) && s.attach_ready() {
-        tx.read_clipboard(|s: &mut App, content: &rune::ClipboardContent, _: &mut Tx| {
-            if !content.text().is_empty() {
-                return;
-            }
-            if !content.files().is_empty() {
-                let files = content.files().to_vec();
-                s.attach_paths(&files);
-            } else if let Some(img) = content.image() {
-                s.attach_png(img.png());
-            }
-        });
-        return false;
     }
     match k.key {
         Key::Enter if !m.ctrl && (!m.shift || m.cmd) => {

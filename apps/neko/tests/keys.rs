@@ -42,11 +42,12 @@ fn tab_reaches_every_control_once_in_reading_order() {
             "ws-default-new",
             "add-project",
             "composer-input",
+            "reply-attach",
             "chip-model",
             "chip-access",
             "workspace-picker"
         ],
-        "Search then Hide sidebar (the band), New thread, then Needs you, the Briefing and Rounds (no thread has a cat, so no Cats stop); Threads' View and New thread are their own; the groups and their rows are one stop; a group's New thread is its own; there is no New cat…; the words, then the composer's Model and Access chips (Effort only where Claude Code has the flag), then the project chip under the composer (the empty composer's Send is off, and No project offers no worktree or branch); no house, no cat tiles"
+        "Search then Hide sidebar (the band), New thread, then Needs you, the Briefing and Rounds (no thread has a cat, so no Cats stop); Threads' View and New thread are their own; the groups and their rows are one stop; a group's New thread is its own; there is no New cat…; the words, the + (attach), then the composer's Model and Access chips (Effort only where Claude Code has the flag), then the project chip under the composer (the empty composer's Send is off, and No project offers no worktree or branch); no house, no cat tiles"
     );
     // Round once, the focus is back on the first control; Shift+Tab walks back the same way, wrapping.
     assert_eq!(focus(&rt).as_deref(), Some("search-open"));

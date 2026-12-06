@@ -1,0 +1,98 @@
+{
+  "name": "real-attach",
+  "title": "The real Claude Code reads the word in an attached picture",
+  "about": "Needs the owner's OK for the spend (cheapest model, about $0.01). A placeholder picture, a red square with the word ACME, is attached with +; the message asks which word Image #1 shows. The reply must contain ACME. Proves the image content block shape on the real CLI (composer.md, Attachments).",
+  "cli": [
+    "real"
+  ],
+  "spend": {
+    "usd": 0.03,
+    "minutes": 3
+  },
+  "steps": [
+    {
+      "do": "click",
+      "on": {
+        "key": "composer-input"
+      }
+    },
+    {
+      "do": "type",
+      "text": "Hello. Answer with one word: ready."
+    },
+    {
+      "do": "key",
+      "key": "return"
+    },
+    {
+      "do": "wait",
+      "until": {
+        "see": {
+          "key": "reply-submit",
+          "name": "Send"
+        }
+      },
+      "within": 120,
+      "expect": "The first reply is in"
+    },
+    {
+      "do": "attach-file",
+      "name": "acme.png",
+      "word": "ACME",
+      "window": false
+    },
+    {
+      "do": "wait",
+      "until": {
+        "see": {
+          "key": "attach-chip-1",
+          "name": "Image 1, acme.png"
+        }
+      },
+      "within": 10,
+      "expect": "The picture is a chip: Image 1",
+      "window": false
+    },
+    {
+      "do": "click",
+      "on": {
+        "key": "reply-input"
+      }
+    },
+    {
+      "do": "type",
+      "text": "What word is in Image #1? Answer with the word only."
+    },
+    {
+      "do": "key",
+      "key": "return"
+    },
+    {
+      "do": "wait",
+      "until": {
+        "see": {
+          "text_i": "acme",
+          "role": "text"
+        }
+      },
+      "within": 180,
+      "expect": "The agent read the word from the picture"
+    },
+    {
+      "do": "assert",
+      "that": {
+        "sh": {
+          "run": "ls $data/worktrees/*/.neko/attachments/*/acme.png $data/scratch/*/.neko/attachments/*/acme.png 2>/dev/null | wc -l | tr -d ' '",
+          "is": "1"
+        }
+      },
+      "expect": "The picture was kept under the thread's .neko/attachments",
+      "window": false
+    },
+    {
+      "do": "snap",
+      "name": "answer",
+      "expect": "The reply names the word, the picture stands under the message"
+    }
+  ]
+}

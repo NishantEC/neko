@@ -245,6 +245,16 @@ words). The text keeps the lines, so the agent can also name the files. The fake
 **In the transcript.** A person part's trailing attachment lines are not read as words: the message draws its pictures (a small
 thumbnail made from the file, 64 kept) and file chips under its words. The words and Copy are the clean words.
 
+### New thread
+
+New thread's box (Home) has the same `+`, ⌘U, drop, ⌘V, chips, `@` and `/` (`attach::preview` is the one place both composers' key and paste
+handling starts; the attachments of an unsent first message are kept under an empty id). The first message goes as
+`create_task_attached` (`create_task` plus `attachments`): the daemon makes the thread, prepares its folder as the first run would
+(`attach::first_words`: the worktree or scratch folder, `set_place`), copies the files in, and starts the first run with the words and
+their lines. One attachment refused refuses the whole start and no thread is left behind. With no words at all the thread starts on
+"Look at the attached." The `@` menu there reads files and skills from the project chosen in the box (`get_mentions {workspace}`), and
+**No project** says "Add a project…" as in a thread. A refusal puts the words, the tokens and the chips back in the box.
+
 ### `@`
 
 Typing `@` (at the start or after a space) opens a listbox over the box with the sections **Files** (the project's, fuzzy, six),
@@ -277,8 +287,7 @@ are `listbox`es of `option`s (a row's name is its words and its line); a chip is
 
 ### Not here yet
 
-- New thread's composer (Home) takes no attachments yet: the first message is made by `create_task`, which has none.
-- Thumbnails are made for PNG files only (a JPEG chip shows a picture icon); the picture itself still goes to the CLI.
+- Thumbnails are made for PNG and JPEG only (a GIF or WebP chip shows a picture icon); the picture itself still goes to the CLI.
 - `@` finds threads by title only (⌘K's search of what was said could back it), and Pull requests and People (Capy's `+` menu) are not here.
 - The CLI's own `/` commands that it reports in its start message are not read; only the folders are.
 

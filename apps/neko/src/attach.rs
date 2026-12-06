@@ -175,10 +175,10 @@ pub fn size_words(bytes: u64) -> String {
     }
 }
 
-/// A picture made small: a PNG, shrunk by averaging until it fits `THUMB_PX`. None for anything that is not a PNG (a chip with an icon
+/// A picture made small: a PNG or a JPEG, shrunk by averaging until it fits `THUMB_PX`. None for anything else (a chip with an icon
 /// stands in for it).
 pub fn thumb_of(bytes: &[u8]) -> Option<Thumb> {
-    let img = rune::image::png_rgba8(bytes).ok()?;
+    let img = if bytes.starts_with(&[0x89, b'P', b'N', b'G']) { rune::image::png_rgba8(bytes).ok()? } else { image::load_from_memory_with_format(bytes, image::ImageFormat::Jpeg).ok()?.into_rgba8() };
     let (w, h) = img.dimensions();
     if w == 0 || h == 0 {
         return None;
@@ -262,6 +262,15 @@ pub fn request(task: TaskId, words: String, mode: Option<SendMode>, drafts: &[Dr
     Request::FollowUpAttached { task, words, mode, attachments }
 }
 
+/// `create_task` with the first message's attachments.
+pub fn create_request(crew: Option<String>, words: String, workspace: Option<String>, in_folder: bool, from_branch: Option<String>, choices: neko_protocol::Choices, drafts: &[Draft]) -> Request {
+    let attachments = match request(TaskId(String::new()), String::new(), None, drafts) {
+        Request::FollowUpAttached { attachments, .. } => attachments,
+        _ => Vec::new(),
+    };
+    Request::CreateTaskAttached { words, workspace, in_folder, from_branch, crew, choices, attachments }
+}
+
 fn matches_query(label: &str, q: &str) -> Option<u8> {
     if q.is_empty() {
         return Some(1);
@@ -279,7 +288,38 @@ fn matches_query(label: &str, q: &str) -> Option<u8> {
 impl App {
     /// The attachments of the open thread's unsent message.
     pub fn drafts(&self) -> &[Draft] {
-        self.open.as_ref().and_then(|t| self.attach.drafts.get(t)).map_or(&[], Vec::as_slice)
+        self.draft_key().and_then(|t| self.attach.drafts.get(&t)).map_or(&[], Vec::as_slice)
+    }
+
+    /// Whose unsent message attachments belong to: the open thread's, or New thread's (an empty id).
+    pub fn draft_key(&self) -> Option<TaskId> {
+        if self.open_task().is_some() { self.open.clone() } else { self.new_thread_composer().then(|| TaskId(String::new())) }
+    }
+
+    /// New thread's composer is on screen and takes words.
+    fn new_thread_composer(&self) -> bool {
+        self.on_new_thread() && self.project_open.is_none() && self.creating.is_none() && self.new_thread.held.is_none()
+    }
+
+    /// The box attachments and menus work with: the open thread's reply, or New thread's words.
+    pub fn compose_edit(&self) -> Option<&TextEdit> {
+        if self.open_task().is_some() { self.reply_box() } else { Some(&self.draft) }
+    }
+
+    fn compose_mut(&mut self) -> &mut TextEdit {
+        if self.open_task().is_some() { self.reply_mut() } else { &mut self.draft }
+    }
+
+    /// What the menus read files from: the open thread, or the project chosen on New thread.
+    fn attach_scope(&self) -> Option<(TaskId, Option<TaskId>, Option<String>)> {
+        match self.open_task() {
+            Some(t) => Some((t.id.clone(), Some(t.id.clone()), None)),
+            None if self.new_thread_composer() => {
+                let ws = Some(self.workspace.clone()).filter(|w| w != neko_core_general());
+                Some((TaskId(format!("ws:{}", ws.clone().unwrap_or_default())), None, ws))
+            }
+            None => None,
+        }
     }
 
     pub fn has_drafts(&self) -> bool {
@@ -288,11 +328,11 @@ impl App {
 
     /// Whether the open thread has a composer that takes attachments (not a kitten's, not a page other than the thread).
     pub fn attach_ready(&self) -> bool {
-        self.open_task().is_some_and(|t| t.subagent.is_none()) && !self.settings_open && !self.needs_open && !self.rounds_open && !self.briefing_open && !self.usage_open && self.project_open.is_none()
+        self.open_task().is_some_and(|t| t.subagent.is_none()) && !self.settings_open && !self.needs_open && !self.rounds_open && !self.briefing_open && !self.usage_open && self.project_open.is_none() || self.new_thread_composer() && !self.settings_open
     }
 
     fn add_draft(&mut self, name: String, image: bool, size: u64, src: Src, thumb: Option<Thumb>) -> bool {
-        let Some(task) = self.open.clone() else { return false };
+        let Some(task) = self.draft_key() else { return false };
         if let Some(words) = refusal(&name, size, image) {
             self.notice = Some(words);
             return false;
@@ -332,7 +372,7 @@ impl App {
                 self.notice = Some(words);
                 continue;
             }
-            let thumb = if image && name.to_lowercase().ends_with(".png") { std::fs::read(p).ok().and_then(|b| thumb_of(&b)) } else { None };
+            let thumb = if image && [".png", ".jpg", ".jpeg"].iter().any(|e| name.to_lowercase().ends_with(e)) { std::fs::read(p).ok().and_then(|b| thumb_of(&b)) } else { None };
             self.add_draft(name, image, meta.len(), Src::Path(p.clone()), thumb);
         }
     }
@@ -347,7 +387,7 @@ impl App {
     }
 
     pub fn remove_draft(&mut self, id: u64) {
-        if let Some(list) = self.open.as_ref().and_then(|t| self.attach.drafts.get_mut(t)) {
+        if let Some(list) = self.draft_key().and_then(|t| self.attach.drafts.get_mut(&t)) {
             list.retain(|d| d.id != id);
         }
         if self.attach.hover == Some(id) {
@@ -368,7 +408,7 @@ impl App {
         if !self.attach_ready() {
             return None;
         }
-        let edit = self.reply_box()?;
+        let edit = self.compose_edit()?;
         if !edit.focused {
             return None;
         }
@@ -377,7 +417,8 @@ impl App {
             return None;
         }
         let q = query.to_lowercase();
-        let task = self.open.as_ref()?;
+        let (key, ..) = self.attach_scope()?;
+        let task = &key;
         let fetched = self.attach.fetched.as_ref().filter(|f| &f.task == task);
         let mut items = Vec::new();
         let mut note = None;
@@ -472,7 +513,7 @@ impl App {
     pub fn attach_pick_row(&mut self, i: usize) {
         let Some(open) = self.attach_open() else { return };
         let Some(item) = open.items.get(i).cloned() else { return };
-        let e = self.reply_mut();
+        let e = self.compose_mut();
         let caret = e.range().1;
         match item.insert {
             Insert::Pill(id, label) => {
@@ -491,7 +532,7 @@ impl App {
 
     /// Each frame: the menus' lists are asked for when the words call for them, and the highlight goes back to the top when they change.
     pub fn attach_poll(&mut self) -> bool {
-        let wanted = match (self.attach_ready(), self.reply_box()) {
+        let wanted = match (self.attach_ready(), self.compose_edit()) {
             (true, Some(e)) if e.focused => trigger(e),
             _ => None,
         };
@@ -509,7 +550,7 @@ impl App {
             }
             changed = true;
             // Files follow what is typed; commands and skills are read when the menu opens.
-            let Some(task) = self.open.clone() else { return changed };
+            let Some((task, thread, workspace)) = self.attach_scope() else { return changed };
             let ask = match kind {
                 Kind::Mention => query.clone(),
                 Kind::Command => String::new(),
@@ -517,14 +558,14 @@ impl App {
             let stale = self.attach.fetched.as_ref().is_none_or(|f| f.task != task || (kind == Kind::Mention && f.query != ask) || fresh_menu);
             let already = self.attach.asked.as_ref().is_some_and(|(_, t, q)| *t == task && *q == ask);
             if stale && !already {
-                self.ask_mentions(task, ask);
+                self.ask_mentions(task, thread, workspace, ask);
             }
         }
         changed
     }
 
-    fn ask_mentions(&mut self, task: TaskId, query: String) {
-        if let Some(id) = self.send(Request::GetMentions { task: task.clone(), query: query.clone() }) {
+    fn ask_mentions(&mut self, task: TaskId, thread: Option<TaskId>, workspace: Option<String>, query: String) {
+        if let Some(id) = self.send(Request::GetMentions { task: thread, workspace, query: query.clone() }) {
             self.asked.insert(id, Asked::Mentions);
             self.attach.asked = Some((id, task, query));
         }
@@ -546,7 +587,7 @@ impl App {
     pub fn attach_answered(&mut self, id: u64, reply: &neko_protocol::Reply) {
         let Some(flight) = self.attach.flights.remove(&id) else { return };
         if let neko_protocol::Reply::Error { .. } = reply {
-            let r = self.replies.entry(flight.task.clone()).or_default();
+            let r = if flight.task.0.is_empty() { &mut self.draft } else { self.replies.entry(flight.task.clone()).or_default() };
             if r.text.is_empty() {
                 *r = flight.edit;
                 r.focused = true;
@@ -557,6 +598,34 @@ impl App {
             }
         }
     }
+}
+
+/// What General is called, for "no project".
+fn neko_core_general() -> &'static str {
+    neko_protocol::GENERAL
+}
+
+/// The keys of the box that go before the text field's own, in a thread's composer and in New thread's: an open menu's, and ⌘V for a
+/// picture or files. True when the key was taken.
+pub fn preview(s: &mut App, k: &rune::KeyEvent, tx: &mut rune::Tx) -> bool {
+    if s.attach_key(k) {
+        return true;
+    }
+    let m = k.mods;
+    if m.cmd && !(m.shift || m.alt || m.ctrl) && (k.is_command('v') || tx.physical_key() == Some(rune::PhysicalKeyCode::KeyV)) && s.attach_ready() {
+        tx.read_clipboard(|s: &mut App, content: &rune::ClipboardContent, _: &mut rune::Tx| {
+            if !content.text().is_empty() {
+                return;
+            }
+            if !content.files().is_empty() {
+                let files = content.files().to_vec();
+                s.attach_paths(&files);
+            } else if let Some(img) = content.image() {
+                s.attach_png(img.png());
+            }
+        });
+    }
+    false
 }
 
 /// The file panel's answer.
