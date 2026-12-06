@@ -371,7 +371,7 @@ fn blocks<'a>(book: &'a Book) -> Vec<Block<'a>> {
             out.extend(held.drain(..).map(Block::Person));
         }
         // The rules line and the note that a report woke the thread stand before their run, outside its fold.
-        if let PartBody::RulesChanged { .. } | PartBody::Wake { .. } | PartBody::CrewWake { .. } | PartBody::EventWake { .. } | PartBody::Checks { .. } = p.body {
+        if let PartBody::RulesChanged { .. } | PartBody::Wake { .. } | PartBody::CrewWake { .. } | PartBody::EventWake { .. } = p.body {
             // A note stored after its run had already said something (the agent reads the wake a moment after it starts) still stands
             // before that run: the run stays one block, so its change line and its commit are drawn once.
             match out.last() {
@@ -381,6 +381,11 @@ fn blocks<'a>(book: &'a Book) -> Vec<Block<'a>> {
                 }
                 _ => out.push(Block::Loose(p)),
             }
+            continue;
+        }
+        // The Proof card stands after the run it checked, under the work and its change line, not above them.
+        if let PartBody::Checks { .. } = p.body {
+            out.push(Block::Loose(p));
             continue;
         }
         let Some(run) = p.run.as_ref().and_then(|id| by_id.get(id).copied()) else {

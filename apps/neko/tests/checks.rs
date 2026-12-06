@@ -49,6 +49,20 @@ fn the_proof_card_says_what_the_results_say_in_every_size_and_theme() {
 }
 
 #[test]
+fn the_proof_card_stands_under_the_work_it_checked_and_a_first_failed_try_says_try_1_of_3() {
+    for dark in [false, true] {
+        let rt = runtime((1200.0, 800.0), dark, scene("proof-failed"));
+        let y = |words: &str| rt.elements().into_iter().find(|e| e.text.as_deref().is_some_and(|t| t.starts_with(words))).map(|e| e.rect[1]).unwrap_or_else(|| panic!("{words} is not drawn"));
+        assert!(y("The retry limit now comes") < y("1 of 3 failed"), "the card is under the answer it checked (dark {dark})");
+        let t = texts(&rt);
+        assert!(t.iter().any(|x| x == "Try 1 of 3"), "a first try that failed says which try it was: {t:?}");
+        let rt = runtime((1200.0, 800.0), dark, scene("proof-passed"));
+        let y = |words: &str| rt.elements().into_iter().find(|e| e.text.as_deref().is_some_and(|t| t.starts_with(words))).map(|e| e.rect[1]).unwrap_or_else(|| panic!("{words} is not drawn"));
+        assert!(y("The retry limit now comes") < y("Checks passed"));
+    }
+}
+
+#[test]
 fn the_offer_has_two_buttons_and_not_now_takes_them_away() {
     let mut rt = runtime((1200.0, 800.0), false, scene("proof-offer"));
     assert!(texts(&rt).iter().any(|x| x.starts_with("Neko can run this project's checks")), "{:?}", texts(&rt));

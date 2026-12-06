@@ -13,7 +13,7 @@ fn result(name: &str, state: CheckState, ms: u64, output: &str) -> CheckResult {
 
 const LINT_OUT: &str = "> acme-api@1.4.0 lint\n> eslint src\n\n/Users/example/acme-api/src/retry.ts\n  14:7  error  'limit' is assigned a value but never used  no-unused-vars\n  31:3  error  Missing return type on function  explicit-return\n\n2 problems (2 errors, 0 warnings)";
 
-/// A transcript that ends with `proof`, outside the run (the daemon writes the card with no run).
+/// A transcript that ends with `proof`, with the run it checked (as the daemon writes it).
 fn with_proof(s: &mut App, status: TaskStatus, run_status: RunStatus, proof: Proof) {
     let task = &sample_tasks()[1];
     let mut sc = Script::new(task, "run_1", start(s));
@@ -23,7 +23,7 @@ fn with_proof(s: &mut App, status: TaskStatus, run_status: RunStatus, proof: Pro
     sc.part(PartBody::Agent { text: "The retry limit now comes from `retry.limit` in the config, and the default stays at 3.".into(), done: true }, 3, true);
     let at = sc.parts.last().map_or(0, |p| p.ended_ms.unwrap_or(p.at_ms)) + 1_000;
     let seq = sc.parts.len() as u64 + 1;
-    sc.parts.push(Part { id: PartId("part_checks_1".into()), task: task.id.clone(), run: None, seq, at_ms: at, ended_ms: Some(at), body: PartBody::Checks { proof } });
+    sc.parts.push(Part { id: PartId("part_checks_1".into()), task: task.id.clone(), run: Some(neko_protocol::RunId("run_1".into())), seq, at_ms: at, ended_ms: Some(at), body: PartBody::Checks { proof } });
     let r = run("run_1", task, run_status, start(s), 20);
     open_with(s, status, vec![r], vec![sc]);
 }

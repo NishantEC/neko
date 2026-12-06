@@ -71,7 +71,9 @@ pub fn card(s: &App, t: &Theme, p: &Part) -> Option<El> {
     let PartBody::Checks { proof } = &p.body else { return None };
     let key = crate::task_view::kk(format!("checks-{}", p.seq));
     let headline = proof.headline();
-    let tries = (proof.round > 1).then(|| format!("Try {} of {}", proof.round, MAX_ROUNDS));
+    // Which try it is: from the second on, and a first one that failed (one that passed has nothing to count).
+    let failed = proof.state == ProofState::Done && !proof.passed();
+    let tries = (proof.round > 1 || failed).then(|| format!("Try {} of {}", proof.round.max(1), MAX_ROUNDS));
     let name = match &tries {
         Some(w) => format!("{headline}. {w}"),
         None => headline.clone(),
