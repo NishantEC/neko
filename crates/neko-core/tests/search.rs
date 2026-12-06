@@ -99,8 +99,10 @@ fn a_store_from_before_search_is_indexed_when_it_opens() {
     let task = neko_protocol::Task::blank(TaskId("task_old".into()), "default", "Plan the harvest", "Plan the harvest", T0, None);
     // Writing a part touches `neko_acted`, a column of version 30: it is there while the parts are written and gone before the store opens.
     old.connection().execute("ALTER TABLE tasks ADD COLUMN neko_acted INTEGER NOT NULL DEFAULT 0", []).unwrap();
+    old.connection().execute_batch("ALTER TABLE tasks ADD COLUMN snoozed_until_ms INTEGER; ALTER TABLE tasks ADD COLUMN snooze_back INTEGER NOT NULL DEFAULT 0;").unwrap();
     old.insert_part(&part(&task.id, 1, PartBody::Agent { text: "Carrots first, then the turnips.".into(), done: true }), T0).unwrap();
     old.insert_part(&part(&task.id, 2, PartBody::Notice { tone: neko_protocol::Tone::Info, text: "turnips are a notice".into(), next: None, failure: None, busy: None }), T0).unwrap();
+    old.connection().execute_batch("ALTER TABLE tasks DROP COLUMN snoozed_until_ms; ALTER TABLE tasks DROP COLUMN snooze_back;").unwrap();
     old.connection().execute("ALTER TABLE tasks DROP COLUMN neko_acted", []).unwrap();
     assert_eq!(old.version().unwrap(), 13);
     drop(old);
