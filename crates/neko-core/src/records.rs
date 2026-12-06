@@ -129,6 +129,7 @@ fn kind_of(b: &PartBody) -> &'static str {
         PartBody::KittenMerge { .. } => "kitten_merge",
         PartBody::Landed { .. } => "landed",
         PartBody::Checks { .. } => "checks",
+        PartBody::PullRequest { .. } => "pull_request",
     }
 }
 

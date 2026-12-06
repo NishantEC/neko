@@ -30,6 +30,7 @@ pub mod mentions;
 pub mod plugins;
 pub mod projects;
 pub mod policy;
+pub mod pr;
 pub mod queue;
 pub mod records;
 pub mod rounds;

@@ -17,6 +17,7 @@ NEKO_QA_DROP_SEND=1 scripts/qa/run.sh NAME    the rig's own test: every send is 
 ```
 
 Import scenario: `import-claude-sessions` (two placeholder Claude Code sessions are written into the run's own HOME by the scenario's `setup.claude_sessions`; nothing reads them until the sheet opens; Select all, Import, open one, its mark and run cards, a follow-up's `--resume` with the session's id in the fake CLI's record, Already imported on the second look; headless and in a window; `import.md`).
+Pull request scenario: `pr-ci-fix` (the fake `gh` as `$fake_gh` with `NEKO_GH_BIN`, a local folder behind `url.….insteadOf` as the GitHub remote: open, CI fails, the thread wakes and fixes, Push, CI passes, merged elsewhere; `pull-requests.md`).
 
 Own copy scenario: `copy-ready-to-run` (a placeholder JS project, acme-web, with a gitignored `node_modules` and `.env`: the thread's own copy has them cloned, the Overview says so, `node -e "require('tiny')"` works inside the copy, nothing cloned is among its changes; `workspaces.md`, "Ready to run").
 

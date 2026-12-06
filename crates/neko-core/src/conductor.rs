@@ -911,13 +911,14 @@ pub fn wake_notes(core: &mut Core, task: &TaskId, run: Option<&RunId>, wakes: &[
             let event = match (w.kind, w.status.as_str()) {
                 (crate::subagents::WakeKind::Timer, _) => neko_protocol::EventKind::Timer,
                 (crate::subagents::WakeKind::Round, _) => neko_protocol::EventKind::Round,
+                (crate::subagents::WakeKind::Pr, _) => neko_protocol::EventKind::PullRequest,
                 (_, "ended") => neko_protocol::EventKind::WatchEnded,
                 (_, "succeeded") => neko_protocol::EventKind::Command,
                 _ => neko_protocol::EventKind::Files,
             };
             let (note, detail) = match event {
                 // A round: its name, then its words (the person's).
-                neko_protocol::EventKind::Round => (w.title.clone(), w.summary.clone()),
+                neko_protocol::EventKind::Round | neko_protocol::EventKind::PullRequest => (w.title.clone(), w.summary.clone()),
                 neko_protocol::EventKind::Files | neko_protocol::EventKind::Command => (w.summary.clone(), w.files.join("\n")),
                 _ => (w.summary.clone(), w.title.clone()),
             };

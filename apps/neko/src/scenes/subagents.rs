@@ -938,3 +938,149 @@ pub fn landed_revert_confirm(s: &mut App) {
     let th = landed_staged(s, LandedState::Landed, Some(LandUndoKind::Revert), LandHow::Squash);
     s.press_undo_land(&th.id, &neko_protocol::PartId("part_landed".into()), LandUndoKind::Revert);
 }
+
+// ---- Pull requests (docs/knowledge/pull-requests.md) ------------------------------------------------------------------------------
+
+use neko_protocol::pr::{PrChecks, PrPlan, PrReview, PrState, PullRequest};
+
+fn pr_plan(th: &Task, why: Option<&str>) -> PrPlan {
+    PrPlan {
+        task: th.id.clone(),
+        branch: "neko/4f2a".into(),
+        remote: "origin".into(),
+        repo: "acme/web".into(),
+        base: "main".into(),
+        bases: vec!["main".into(), "develop".into()],
+        title: "Fix the sign-in order and the dead setup links".into(),
+        body: "## Changes\n- Fix the order in the sign-in handler\n- Repair two dead links in the setup guide\n\n## Files\n- `src/auth.rs`\n- `docs/setup.md`\n- `docs/faq.md`\n\nOpened from Neko.".into(),
+        draft: false,
+        commits: 3,
+        why: why.map(str::to_owned),
+    }
+}
+
+fn card_of(state: PrState, checks: PrChecks) -> PullRequest {
+    PullRequest {
+        id: "pr_1".into(),
+        repo: "acme/web".into(),
+        number: 12,
+        url: "https://github.com/acme/web/pull/12".into(),
+        branch: "neko/4f2a".into(),
+        base: "main".into(),
+        state,
+        checks,
+        review: PrReview::None,
+        conflicts: false,
+        head: "3e9b07c".into(),
+        failing: Vec::new(),
+        watching: !state.over(),
+        unpushed: 0,
+        looked_ms: None,
+        trouble: None,
+        push_why: None,
+    }
+}
+
+/// A thread whose branch is ahead of main: Land and Open pull request… in the Overview.
+fn pr_staged(s: &mut App, plan: Option<PrPlan>) -> Task {
+    let th = thread(TaskStatus::Done);
+    stage(s, th.clone(), Vec::new());
+    let mut sc = Script::new(&th, "run_1", start(s));
+    sc.say("Fixed the order in the sign-in handler and the two dead links. Three commits are on the branch.", true);
+    let mut r = run("run_1", &th, RunStatus::Done, start(s), 90);
+    r.branch = Some("neko/4f2a".into());
+    r.changes = None;
+    open_thread(s, &th, vec![r], vec![sc]);
+    let mut o = overview(&th);
+    o.land = Some(Land { task: th.id.clone(), ..land(3, Vec::new(), None) });
+    s.pane.choice = Some(true);
+    s.pane.sheet = true;
+    s.pane.overview.insert(th.id.clone(), o);
+    s.pane.tab.insert(th.id.clone(), crate::pane::Tab::Overview);
+    s.ship.pr.plans.insert(th.id.clone(), plan);
+    s.ship.plans.insert(th.id.clone(), None);
+    th
+}
+
+pub fn pr_offer(s: &mut App) {
+    let th = pr_staged(s, None);
+    let plan = pr_plan(&th, None);
+    s.ship.pr.plans.insert(th.id.clone(), Some(plan));
+}
+
+pub fn pr_offer_blocked(s: &mut App) {
+    let th = pr_staged(s, None);
+    let plan = pr_plan(&th, Some("gh is not signed in: run gh auth login in Terminal."));
+    s.ship.pr.plans.insert(th.id.clone(), Some(plan));
+}
+
+pub fn pr_sheet(s: &mut App) {
+    pr_offer(s);
+    let th = s.open.clone().expect("the thread");
+    s.press_open_pr(&th);
+}
+
+pub fn pr_sheet_error(s: &mut App) {
+    pr_sheet(s);
+    if let Some(sheet) = &mut s.ship.pr.sheet {
+        sheet.error = Some("gh did not open the pull request. It said:\n\nGraphQL: A pull request already exists for acme:neko/4f2a.\n\nThe branch neko/4f2a is pushed.".into());
+    }
+}
+
+/// The card is in the thread, and the Overview row says how the pull request stands.
+fn pr_card_staged(s: &mut App, pr: PullRequest, wake: Option<(&str, &str)>, fixed: bool) -> Task {
+    let th = pr_staged(s, None);
+    let at = start(s) + 20 * 60_000;
+    let book = s.books.get_mut(&th.id).expect("its book");
+    book.parts.push(neko_protocol::Part { id: neko_protocol::PartId("part_pr".into()), task: th.id.clone(), run: None, seq: 90, at_ms: at, ended_ms: Some(at), body: PartBody::PullRequest { pr } });
+    if let Some((note, detail)) = wake {
+        let mut sc = Script::new(&th, "run_2", at + 6 * 60_000);
+        sc.seq = 91;
+        sc.part(PartBody::EventWake { event: neko_protocol::EventKind::PullRequest, note: note.into(), detail: detail.into(), at_ms: None, from: "acme/web#12".into() }, 0, true);
+        if fixed {
+            sc.say("The multiply test expected 6 and got 5: the sign was flipped in the handler. I fixed it and committed. It needs a push to run again.", true);
+        }
+        let mut r = run("run_2", &th, RunStatus::Done, at + 6 * 60_000, 40);
+        r.branch = Some("neko/4f2a".into());
+        r.changes = None;
+        let book = s.books.get_mut(&th.id).expect("its book");
+        book.runs.push(r);
+        book.parts.extend(sc.parts);
+    }
+    s.ship.pr.plans.insert(th.id.clone(), None);
+    th
+}
+
+pub fn pr_open(s: &mut App) {
+    pr_card_staged(s, card_of(PrState::Draft, PrChecks::Pending), None, false);
+}
+
+pub fn pr_failing(s: &mut App) {
+    let mut pr = card_of(PrState::Open, PrChecks::Failing);
+    pr.failing = vec!["test".into(), "lint".into()];
+    pr_card_staged(s, pr, Some(("CI failing on #12 at 3e9b07c", "test failed (https://github.com/acme/web/actions/runs/99/job/1)\ntest_multiply ... FAILED\nassertion failed: multiply(2, 3) == 6")), true);
+}
+
+pub fn pr_push(s: &mut App) {
+    let mut pr = card_of(PrState::Open, PrChecks::Failing);
+    pr.failing = vec!["test".into()];
+    pr.review = PrReview::ChangesRequested;
+    pr.unpushed = 1;
+    pr_card_staged(s, pr, Some(("New review comments on #12", "src/auth.rs:14 \u{2014} lee: Please rename this to sign_in_order")), true);
+}
+
+pub fn pr_conflicts(s: &mut App) {
+    let mut pr = card_of(PrState::Open, PrChecks::Passing);
+    pr.conflicts = true;
+    pr.review = PrReview::Approved;
+    pr_card_staged(s, pr, Some(("#12 conflicts with its base", "These files conflict with main:\nsrc/auth.rs")), false);
+}
+
+pub fn pr_merged(s: &mut App) {
+    pr_card_staged(s, card_of(PrState::Merged, PrChecks::Passing), None, false);
+}
+
+pub fn pr_project(s: &mut App) {
+    super::checks::project(s);
+    s.ship.pr.settings.insert("ws_garden".into(), neko_protocol::PrSettings { draft: true, review: neko_protocol::pr::Reaction::Ignore, ..Default::default() });
+}

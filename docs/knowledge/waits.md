@@ -108,7 +108,7 @@ group is ended (`run-guard.md`).
 
 ## Not here yet
 
-- GitHub pull request and CI watches through `gh`.
+- GitHub pull request and CI watches through `gh`: built apart from these waits, in `pull-requests.md` (they wake the thread with the same hub, but the thread stays Done, not Waiting, while a pull request is watched).
 - Timers and watches for kittens.
 - Waking the Mac for a timer, or starting Neko at login: a timer that came due while the Mac slept fires once when Neko next looks
   (within 5 minutes of a wake).

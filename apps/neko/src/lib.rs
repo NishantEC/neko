@@ -43,6 +43,8 @@ pub mod new_thread;
 pub mod new_thread_view;
 pub mod notify;
 pub mod pane;
+pub mod pr;
+pub mod pr_view;
 pub mod pane_view;
 pub mod plugins;
 pub mod plugins_view;

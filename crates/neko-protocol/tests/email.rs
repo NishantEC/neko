@@ -5,7 +5,7 @@ use neko_protocol::*;
 
 #[test]
 fn email_requests_replies_and_the_push_round_trip() {
-    assert_eq!(PROTOCOL_VERSION, 49);
+    assert_eq!(PROTOCOL_VERSION, 50);
     for r in [
         Request::GetEmail,
         Request::SetEmailOn { on: true },

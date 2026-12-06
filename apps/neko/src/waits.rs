@@ -173,6 +173,8 @@ pub fn wake_note(s: &App, t: &Theme, p: &Part) -> Option<El> {
             if n > 1 { format!("Woken by a change to {first} and {} more", n - 1) } else { format!("Woken by a change to {first}") }
         }
         EventKind::Command => "Woken: its check passed".to_owned(),
+        // The centred line is the headline Neko wrote ("CI failing on #12 at 3e9b07c"); what GitHub said is folded under it.
+        EventKind::PullRequest => note.clone(),
         EventKind::WatchEnded => {
             if detail.is_empty() { "A watch ended after its time".to_owned() } else { format!("The watch on {detail} ended after its time") }
         }
@@ -181,6 +183,7 @@ pub fn wake_note(s: &App, t: &Theme, p: &Part) -> Option<El> {
     let mut out = col().w_full().gap(0.0).child(crate::subagents_view::centred_note(t, &key, &said));
     // What it carried: the agent's own note, then the files or the check's last words.
     let body_words = match event {
+        EventKind::PullRequest => detail.clone(),
         EventKind::Files | EventKind::Command => [note.as_str(), detail.as_str()].iter().filter(|x| !x.trim().is_empty()).copied().collect::<Vec<_>>().join("\n\n"),
         _ => note.clone(),
     };
@@ -190,7 +193,11 @@ pub fn wake_note(s: &App, t: &Theme, p: &Part) -> Option<El> {
     let fold_key = crate::task_view::kk(format!("event-wake-said-{}", p.seq));
     let open = s.is_open(&fold_key);
     let k = fold_key.clone();
-    let head = if matches!(event, EventKind::Command) { "What the check said" } else { "Its note" };
+    let head = match event {
+        EventKind::Command => "What the check said",
+        EventKind::PullRequest => "What GitHub said",
+        _ => "Its note",
+    };
     let fold = FoldLine::<App>::new(fold_key.clone(), head, open).lead(crate::status_mark::no_lead(t)).on_toggle(move |s: &mut App| s.flip(&k));
     let body = if open { vec![col().key(format!("{fold_key}-body")).w_full().pl(t.space.at(1.5)).child(Response::new(format!("{fold_key}-words"), body_words).selectable(true).muted(true).column(COLUMN).build(t))] } else { Vec::new() };
     out = out.child(fold.build(t, body));

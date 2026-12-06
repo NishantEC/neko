@@ -29,6 +29,7 @@ mod outbox;
 mod plugins;
 mod projects;
 mod power;
+mod pr;
 mod queue;
 mod removal;
 mod restart;

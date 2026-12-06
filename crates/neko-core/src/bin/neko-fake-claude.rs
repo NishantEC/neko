@@ -791,6 +791,19 @@ impl Fake {
                 self.say("I committed a changelog.", 2, Duration::from_millis(10));
                 self.result("Done.", false);
             }
+            "fix" => {
+                // One commit that adds a file of its own each time (`fix-<nanos>.md`): what an agent does after a failing check or a review
+                // (docs/knowledge/pull-requests.md). Unlike `commit`, a second one in the same folder is a new commit.
+                let nanos = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_nanos()).unwrap_or(0);
+                let file = format!("fix-{nanos}.md");
+                let _ = std::fs::write(format!("{cwd}/{file}"), "# Fix\n\nMultiply carries the right sign now.\n");
+                let vcs = |args: &[&str]| std::process::Command::new("git").arg("-C").arg(&cwd).args(["-c", "user.name=Asha", "-c", "user.email=asha@example.com", "-c", "commit.gpgsign=false"]).args(args).status();
+                let _ = vcs(&["add", &file]);
+                let _ = vcs(&["commit", "--quiet", "-m", "Fix multiply"]);
+                self.tool("Bash", json!({"command":"git add -A && git commit -m 'Fix multiply'"}), false, "1 commit");
+                self.say("I fixed it and committed.", 2, Duration::from_millis(10));
+                self.result("Done.", false);
+            }
             "checks-break" => {
                 let p = |rel: &str| format!("{cwd}/{rel}");
                 let _ = std::fs::write(p("app.txt"), "broken\n");

@@ -31,3 +31,12 @@ name = "neko-fake-mcp"
 path = "src/bin/neko-fake-mcp.rs"
 test = false
 doctest = false
+
+# A stand-in for the person's `gh` (docs/knowledge/pull-requests.md): `pr create`, `pr view`, `pr checks`, `run view`, `api` and
+# `auth token`, answered from a state file the test writes (`NEKO_FAKE_GH`), every call logged (`NEKO_FAKE_GH_LOG`). Tests and the QA
+# rig use it, never the real `gh` and never GitHub. Built with the workspace's tests; never shipped.
+[[bin]]
+name = "neko-fake-gh"
+path = "src/bin/neko-fake-gh.rs"
+test = false
+doctest = false

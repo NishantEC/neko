@@ -122,6 +122,13 @@ pub(crate) fn own(shared: &Shared, task: &TaskId) -> Result<Own, String> {
     Ok(Own { repo: PathBuf::from(repo), tree, branch })
 }
 
+/// [`own`] that only looks: a copy that was tidied away is not made again (looking at a thread must never create a folder or a branch).
+pub(crate) fn own_quiet(shared: &Shared, task: &TaskId) -> Option<Own> {
+    let place = lock(&shared.core).store.place(task).ok().flatten()?;
+    let (Some(branch), Some(repo)) = (place.branch, place.repo) else { return None };
+    Some(Own { repo: PathBuf::from(repo), tree: workplace::worktree_root(&shared.runs.data_dir, task), branch })
+}
+
 fn parts(shared: &Shared, task: &TaskId) -> Vec<Part> {
     lock(&shared.core).store.parts_of(task).unwrap_or_default()
 }
@@ -318,7 +325,7 @@ struct Plan {
     tree: Option<String>,
 }
 
-fn base_of(shared: &Shared, task: &TaskId, own: &Own) -> Option<String> {
+pub(crate) fn base_of(shared: &Shared, task: &TaskId, own: &Own) -> Option<String> {
     let from = lock(&shared.core).store.get_task(task).ok().flatten().and_then(|t| t.from_branch);
     let repo = Git(own.repo.clone());
     from.filter(|b| workplace::branch_exists(&own.repo, b)).or_else(|| repo.branch()).filter(|b| *b != own.branch)

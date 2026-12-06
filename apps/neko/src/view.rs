@@ -743,6 +743,7 @@ fn dialogs(s: &App, t: &Theme, layer: &mut Vec<El>) {
     crate::rounds_view::dialog(s, t, layer);
     crate::plugins_view::dialog(s, t, layer);
     crate::ship_view::commit_sheet(s, t, layer);
+    crate::pr_view::sheet(s, t, layer);
     if let Some((id, edit)) = &s.naming {
         let renaming = id.as_ref().and_then(|i| s.cat(i)).map(|c| c.name.clone());
         let field = Input::new("cat-name-input", edit, |s: &mut App| &mut s.naming.as_mut().expect("naming").1).name("Name").placeholder("miso").on_submit(|s: &mut App| s.finish_naming()).build(t);

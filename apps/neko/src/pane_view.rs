@@ -365,6 +365,8 @@ fn changes(s: &App, t: &Theme, root: &TaskId, o: Option<&Overview>) -> Option<El
     body.push(actions);
     // The thread's own branch, when it is ahead of the one it began from; once it is in, "Landed in main".
     body.extend(crate::land_view::land_row(s, t, root, "overview"));
+    // Open pull request…, beside Land, when there is a branch to open one for (or why there is not).
+    body.extend(crate::pr_view::open_row(s, t, root, "overview"));
     Some(col().key("pane-changes").role("group").label("Changes").w_full().gap(t.space.at(2.5)).child(heading(t, "pane-changes-heading", "Changes", None)).children(body))
 }
 
@@ -529,7 +531,7 @@ fn usage(s: &App, t: &Theme, root: &TaskId) -> Option<El> {
 fn overview_body(s: &App, t: &Theme, root: &TaskId) -> El {
     let o = s.pane.overview.get(root);
     let mut page = col().key("pane-overview").w_full().gap(t.space.at(6.0));
-    let parts = [needs(s, t, root), kittens(s, t, root), rules(s, t, root), changes(s, t, root, o), folder(s, t, o), waiting(s, t, root), usage(s, t, root)];
+    let parts = [needs(s, t, root), kittens(s, t, root), rules(s, t, root), changes(s, t, root, o), crate::pr_view::overview(s, t, root), folder(s, t, o), waiting(s, t, root), usage(s, t, root)];
     let mut any = false;
     for p in parts.into_iter().flatten() {
         any = true;

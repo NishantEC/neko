@@ -49,6 +49,11 @@ pub fn suggest_message(title: &str, files: &[DiffFile]) -> String {
     from_title(title).unwrap_or_else(|| from_files(files))
 }
 
+/// The title as a first line, when it reads as a change (see [`suggest_message`]); a pull request's title uses the same rule.
+pub fn title_of(title: &str) -> Option<String> {
+    from_title(title)
+}
+
 fn from_title(title: &str) -> Option<String> {
     let mut t = title.lines().next().unwrap_or("").trim().to_owned();
     t = t.trim_end_matches(['\u{2026}', '.', ',', ':', ';', '!', ' ']).trim().to_owned();

@@ -317,6 +317,16 @@ pub const SCENES: &[Scene] = &[
     ("commit-sheet-hook", |s| { subagents::commit_sheet_hook(s); finish(s) }),
     ("commit-sheet-own-branch", |s| { subagents::commit_sheet_own_branch(s); finish(s) }),
     ("commit-done", |s| { subagents::commit_done(s); finish(s) }),
+    ("pr-offer", |s| { subagents::pr_offer(s); finish(s) }),
+    ("pr-offer-blocked", |s| { subagents::pr_offer_blocked(s); finish(s) }),
+    ("pr-sheet", |s| { subagents::pr_sheet(s); finish(s) }),
+    ("pr-sheet-error", |s| { subagents::pr_sheet_error(s); finish(s) }),
+    ("pr-open", |s| { subagents::pr_open(s); finish(s) }),
+    ("pr-failing", |s| { subagents::pr_failing(s); finish(s) }),
+    ("pr-push", |s| { subagents::pr_push(s); finish(s) }),
+    ("pr-conflicts", |s| { subagents::pr_conflicts(s); finish(s) }),
+    ("pr-merged", |s| { subagents::pr_merged(s); finish(s) }),
+    ("project-pr", |s| { subagents::pr_project(s); finish(s) }),
     ("landed", |s| { subagents::landed(s); finish(s) }),
     ("landed-checking", |s| { subagents::landed_checking(s); finish(s) }),
     ("landed-merged", |s| { subagents::landed_merged(s); finish(s) }),
@@ -407,7 +417,7 @@ pub mod attach;
 mod asks;
 mod briefing;
 mod browser;
-mod checks;
+pub(crate) mod checks;
 mod cattains;
 mod composer;
 mod crew;

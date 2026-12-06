@@ -27,6 +27,7 @@ pub mod land;
 pub mod outbox;
 pub mod paths;
 pub mod plugins;
+pub mod pr;
 pub mod rounds;
 pub mod schedule;
 pub mod snooze;
@@ -46,6 +47,7 @@ pub use channel::{ChannelInfo, ChannelState};
 pub use email::{EmailCheck, EmailInfo};
 pub use import::{ClaudeSession, ClaudeSessions, ImportPick, ImportResult, ImportedOne, SessionState};
 pub use commit::CommitPlan;
+pub use pr::{PrPlan, PrSettings, PullRequest};
 pub use land::{Land, LandHow, LandUndoKind, LandedIn, LandedNow, LandedState, MergeAction, MergeKitten, MergeState};
 pub use plugins::{ProjectBrings, ProjectDigest, PluginProject, ProjectAsk, ProjectServerAsk, Access, AccessMode, Approval, Check, FieldKind, FieldValue, Manifest, Plugin, PluginAsk, PluginKind, PluginState, SettingField};
 pub use rounds::{Round, RoundRun, RoundStatus, TaskRound};
@@ -157,7 +159,10 @@ pub use waits::{EventKind, Wait, WaitKind};
 /// 49 (bringing in Claude Code sessions, docs/knowledge/import.md; 48 is the composer's, 50 the pull-request lane's): `list_claude_sessions` (reply `claude_sessions`:
 /// the sessions of one project's folder, or of the one folder the person picked) and `import_claude_sessions` (reply `claude_imported`): each
 /// session the person ticked becomes a thread. Nothing is read until one of them is asked.
-pub const PROTOCOL_VERSION: u32 = 49;
+/// 50 (pull requests, docs/knowledge/pull-requests.md; 48 and 49 are other lanes'): `get_pr_plan` (reply `pr_plan`), `open_pr`, `push_pr`,
+/// `watch_pr`, `get_pr_settings` and `set_pr_settings` (reply `pr_settings`); `PartBody::PullRequest` (the card, changed in place at
+/// each look at GitHub through the person's own `gh`) and `EventKind::PullRequest` (the centred note when CI, a review or a conflict woke the thread).
+pub const PROTOCOL_VERSION: u32 = 50;
 
 /// The WebSocket path, versioned with the contract.
 pub const WS_PATH: &str = "/v1/ws";
@@ -818,6 +823,9 @@ pub enum PartBody {
     /// The thread's branch was landed in its base (version 37): the line "Squashed into main as 3f2c1ab" with Undo. `before` and `after`
     /// are the base's tips (full ids) around the landing.
     Landed { how: LandHow, branch: String, base: String, before: String, after: String, state: LandedState },
+    /// A pull request the thread opened (version 50): the card "Opened acme/web#12 · Draft" with Open on GitHub, changed in place each
+    /// time Neko looks at GitHub (`pull-requests.md`).
+    PullRequest { pr: pr::PullRequest },
     /// The card a run that had checks ends with, or the one quiet offer to turn them on (version 46, `checks.md`).
     Checks { proof: checks::Proof },
     /// The agent made a Cattain with Neko's `make_cattain` (version 22): the quiet note in the thread that asked, "Made a Cattain: yuzu
@@ -1876,6 +1884,19 @@ pub enum Request {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         branch: Option<String>,
     },
+    /// What opening a pull request would do (version 50; answers `pr_plan`): the title and body Neko wrote, the base, and why it cannot
+    /// yet ("gh is not signed in"). `None` when the thread has nothing to offer.
+    GetPrPlan { task: TaskId },
+    /// Push the thread's branch (`git push -u <remote> <branch>`) and open a pull request with the person's own `gh pr create`. Only the
+    /// person's press sends it; `title` and `base` are as the sheet showed them, `draft` is remembered for the project.
+    OpenPr { task: TaskId, title: String, body: String, base: String, #[serde(default)] draft: bool },
+    /// Push the thread's new commits to its pull request (the person's press; or by itself when the project says so).
+    PushPr { task: TaskId, pr: String },
+    /// Start or stop looking at a pull request (Watching… · Stop watching).
+    WatchPr { task: TaskId, pr: String, on: bool },
+    /// A project's pull request settings (answers `pr_settings`).
+    GetPrSettings { workspace: String },
+    SetPrSettings { workspace: String, settings: PrSettings },
     /// What the thread's landing lines can do now (answers `landings`).
     GetLanded { task: TaskId },
     /// Take a landing back: `kind` is what the person confirmed (the daemon refuses when the base is no longer as that needs), and
@@ -2000,6 +2021,10 @@ pub enum Reply {
     Land { land: Option<Land> },
     /// What a commit would hold (`get_commit`): None when there is nothing to commit.
     CommitPlan { plan: Option<CommitPlan> },
+    /// What opening a pull request would do (`get_pr_plan`, version 50).
+    PrPlan { plan: Option<PrPlan> },
+    /// A project's pull request settings (version 50).
+    PrSettings { workspace: String, settings: PrSettings },
     /// What the thread's landing lines can do now (`get_landed`).
     Landings { items: Vec<LandedNow> },
     /// Undo or redo did nothing: these files changed since (paths in the task's folder). Asking again with `anyway` goes ahead.
@@ -2211,7 +2236,7 @@ impl PartBody {
             PartBody::Subagent { title, .. } => title,
             PartBody::ToSubagent { text, .. } | PartBody::Brief { text, .. } => text,
             PartBody::CattainMade { name, .. } => name,
-            PartBody::Permission { .. } | PartBody::RulesChanged { .. } | PartBody::KittenMerge { .. } | PartBody::Landed { .. } | PartBody::Checks { .. } => "",
+            PartBody::Permission { .. } | PartBody::RulesChanged { .. } | PartBody::KittenMerge { .. } | PartBody::Landed { .. } | PartBody::Checks { .. } | PartBody::PullRequest { .. } => "",
         }
     }
 }

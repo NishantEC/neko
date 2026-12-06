@@ -59,7 +59,12 @@ pub fn get(shared: &Arc<Shared>, task: &TaskId) -> Reply {
 
 /// `commit`: one at a time per thread, never while it works.
 pub fn commit(shared: &Arc<Shared>, task: &TaskId, message: &str, files: &[String], branch: Option<&str>) -> Reply {
-    crate::undo::guarded(shared, task, "Commit", || commit_inner(shared, task, message, files, branch))
+    let reply = crate::undo::guarded(shared, task, "Commit", || commit_inner(shared, task, message, files, branch));
+    if matches!(reply, Reply::Ok) {
+        // A pull request counts what it does not have yet (docs/knowledge/pull-requests.md).
+        crate::pr::after_run(shared, task);
+    }
+    reply
 }
 
 /// What git printed, as a person can read it: both streams, cut.

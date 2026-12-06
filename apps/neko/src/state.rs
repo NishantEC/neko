@@ -451,6 +451,13 @@ pub enum Asked {
     CommitPlan(TaskId),
     /// What the thread's landing lines can do now (`get_landed`).
     Landed(TaskId),
+    /// What opening a pull request would do (`get_pr_plan`), the sheet's Open, Push, Stop watching, and a project's settings
+    /// (`pull-requests.md`).
+    PrPlan(TaskId),
+    OpenPr(TaskId),
+    PushPr(TaskId),
+    WatchPr,
+    PrSettings,
     /// The commit sheet's Commit: a refusal (a hook's words) is said in the sheet.
     Commit(TaskId),
     /// A landing line's Undo or Revert, after its question: a refusal is said in a panel.
@@ -1919,6 +1926,11 @@ impl App {
                 book.run(run);
             }
             Change::PartChanged { part } => {
+                if let PartBody::PullRequest { .. } = &part.body {
+                    // Opened, looked at, merged: what Open and Push can do is asked again.
+                    let root = self.root_of(&part.task);
+                    self.ship_changed(&root);
+                }
                 if let PartBody::Landed { how, base, after, state, .. } = &part.body {
                     let root = self.root_of(&part.task);
                     self.ship_changed(&root);

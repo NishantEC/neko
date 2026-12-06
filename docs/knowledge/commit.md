@@ -37,4 +37,4 @@ The Overview shows "Landed in main · Squashed as 3f2c1ab" (`Overview.landed`) w
 
 ## Not here yet
 
-A toggle per file in the sheet, a multi-line message body, Commit for a kitten, pushing, opening a pull request.
+A toggle per file in the sheet, a multi-line message body, Commit for a kitten, pushing (Push and Open pull request… are `pull-requests.md`: the person's own press, never part of Commit…).

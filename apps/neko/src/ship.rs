@@ -27,6 +27,8 @@ pub struct Ship {
     landed_retry: std::collections::HashMap<TaskId, std::time::Instant>,
     /// The commit sheet, when it is open.
     pub sheet: Option<Sheet>,
+    /// Pull requests (`pull-requests.md`).
+    pub pr: crate::pr::PrUi,
 }
 
 /// The commit sheet: the message being edited and the files that go in.
@@ -63,6 +65,7 @@ impl App {
             self.ship.asked_plan.insert(root.clone());
             self.asked.insert(id, Asked::CommitPlan(root.clone()));
         }
+        self.pr_sync(&root, working, has_runs);
         if want_landed && let Some(id) = self.send(Request::GetLanded { task: root.clone() }) {
             self.ship.stale_landed.remove(&root);
             self.ship.asked_landed.insert(root.clone());
@@ -76,6 +79,7 @@ impl App {
         self.ship.stale_landed.insert(task.clone());
         self.ship.asked_plan.remove(task);
         self.ship.asked_landed.remove(task);
+        self.pr_changed(task);
     }
 
     /// The plan Commit… opens: only when there is something to commit and the thread is at rest.
@@ -205,7 +209,7 @@ impl App {
                 self.refusal = Some(Refusal { title: "Neko did not undo the landing".into(), words: message.clone(), reveal: None });
                 true
             }
-            _ => false,
+            _ => self.pr_reply(asked, reply),
         }
     }
 }

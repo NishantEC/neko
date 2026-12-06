@@ -247,6 +247,12 @@ command does not let it through either: the check is on the command, before the 
 step for a plugin's tools; this is its shell side, so a step a person would call "send" never has a standing yes by either door. It
 does not make the push safe: Full access still lets it go ahead, as it does every command.
 
+Neko's own **Open pull request…** and **Push** (`pull-requests.md`) are not an agent's step: they are the person's own press on a sheet that says
+exactly what happens (like Commit…), run by Neko, so they ask nothing more and no Outbox card. An agent that runs `gh pr create` or `git push`
+itself still asks every time, in every mode that asks. A pull request's news wakes a thread with GitHub's words marked as data; the woken run
+is a run Neko starts by itself and uses the away mode above. A project may set "Push fixes to this pull request automatically" (off by
+default); that is the person's standing choice for Neko's own plain `git push` of the thread's branch, never an "Always" for the agent's.
+
 ## Rules saved before verbs
 
 A rule saved for a whole program of the list (`command:git`) would let `git push` through, so Neko **retires it on load**, not

@@ -332,6 +332,8 @@ fn start_with(shared: &Arc<Shared>, task: Task, words: Option<String>, wake: Opt
         // (docs/knowledge/subagents.md). The thread's status was decided once, before the run let go of its slot.
         // The checks of the run that just ended, when they failed and the agent may try again, send what they said first
         // (docs/knowledge/checks.md): words the person queued come before, and end that chain.
+        // Commits the run made are counted against its pull request (docs/knowledge/pull-requests.md).
+        crate::pr::after_run(&s, &task.id);
         if !crate::queue::after_run(&s, &task.id) && !crate::checks::followup(&s, &task.id) {
             crate::subagents::ended(&s, &task.id);
         }
@@ -959,6 +961,7 @@ pub fn remove_task(shared: &Shared, task: &TaskId) -> Reply {
     }
     let _ = lock(&shared.core).store.delete_wakes_of_task(task);
     let _ = lock(&shared.core).store.delete_waits_of_task(task);
+    crate::pr::forget_task(shared, task);
     let _ = lock(&shared.core).store.delete_queue_of_task(task);
     // Its terminals end first: a shell in a folder about to be deleted must not outlive it (docs/knowledge/terminal.md).
     crate::terminals::end_task(shared, task);

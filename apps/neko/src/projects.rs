@@ -95,6 +95,7 @@ impl App {
         self.project_open = Some(id.clone());
         self.ask_brings(&id);
         self.ask_checks(&id);
+        self.ask_pr_settings(&id);
         self.ask_dev_command(&id);
     }
 

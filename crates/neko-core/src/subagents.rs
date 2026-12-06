@@ -121,6 +121,8 @@ pub enum WakeKind {
     Watch,
     /// A standing round's words, for its Cattain's own thread.
     Round,
+    /// A pull request's news: CI failed, a review came, or it no longer merges (`pull-requests.md`).
+    Pr,
 }
 
 impl WakeKind {
@@ -131,6 +133,7 @@ impl WakeKind {
             WakeKind::Timer => "timer",
             WakeKind::Watch => "watch",
             WakeKind::Round => "round",
+            WakeKind::Pr => "pr",
         }
     }
 
@@ -140,6 +143,7 @@ impl WakeKind {
             "timer" => WakeKind::Timer,
             "watch" => WakeKind::Watch,
             "round" => WakeKind::Round,
+            "pr" => WakeKind::Pr,
             _ => WakeKind::Subagent,
         }
     }
@@ -153,7 +157,7 @@ impl WakeRow {
 
     /// A timer, a watch or a standing round: news from no other agent.
     pub fn is_event(&self) -> bool {
-        matches!(self.kind, WakeKind::Timer | WakeKind::Watch | WakeKind::Round)
+        matches!(self.kind, WakeKind::Timer | WakeKind::Watch | WakeKind::Round | WakeKind::Pr)
     }
 }
 
@@ -626,6 +630,7 @@ pub fn wake_message(wakes: &[WakeRow], in_subagent: bool) -> String {
         .map(|w| {
             match w.kind {
                 WakeKind::Timer | WakeKind::Watch => return crate::waits::wake_element(w, w.at_ms.map(|t| crate::waits::when_words(t, w.created_ms, &neko_protocol::schedule::SystemZone))),
+                WakeKind::Pr => return crate::pr::wake_element(w),
                 WakeKind::Round => return crate::waits::round_element(w, w.at_ms.map(|t| crate::waits::when_words(t, w.created_ms, &neko_protocol::schedule::SystemZone))),
                 WakeKind::Subagent | WakeKind::Crew => {}
             }

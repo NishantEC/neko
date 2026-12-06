@@ -91,6 +91,9 @@ pub enum EventKind {
     WatchEnded,
     /// A standing round posted its words into a Cattain's own thread.
     Round,
+    /// A pull request's news woke it (version 50): CI failed, a review came, or it no longer merges. `note` is the centred line ("CI
+    /// failing on #12 at 3e9b07c"), `detail` what Neko found.
+    PullRequest,
 }
 
 /// The longest a watch's paths may be listed: at most this many.

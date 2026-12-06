@@ -1,0 +1,257 @@
+{
+  "name": "pr-ci-fix",
+  "title": "A thread opens a pull request through gh, CI fails, the thread wakes and fixes it, Push, CI passes, merged",
+  "about": "The fake gh (never GitHub) and a local folder standing in for the GitHub remote. A run commits on the thread's own branch. The Overview offers Open pull request… beside Land. The sheet shows the title and body Neko wrote and says exactly what pressing Open does. Open pushes the branch and runs gh pr create: the card \"Opened acme/web#12\" stands in the thread and the Overview has a Pull request row. The scheduler's clock moves on: CI fails on the opened commit, the thread wakes with \"CI failing on #12 at …\" and the failing check's log, the agent (fake CLI) fixes it and commits, and the row offers Push. The person presses Push. The next look sees CI passing. Merged elsewhere: the thread says Merged acme/web#12 and stops watching. gh was never asked to merge.",
+  "cli": [
+    "fake"
+  ],
+  "size": [
+    1360,
+    860
+  ],
+  "setup": {
+    "files": {
+      "acme-web": {
+        "git": true,
+        "files": {
+          "README.md": "# Acme\nA small project.\n"
+        }
+      }
+    },
+    "daemon_env": {
+      "NEKO_GH_BIN": "$fake_gh",
+      "NEKO_FAKE_GH": "$work/gh.json",
+      "NEKO_FAKE_GH_LOG": "$work/gh.log",
+      "NEKO_FAKE_RECORD": "$work/fake-record.jsonl",
+      "NEKO_FAKE_ON_WAKE": "fix",
+      "NEKO_DEBUG_CLOCK": "1",
+      "NEKO_WAKE_BATCH_MS": "300"
+    }
+  },
+  "steps": [
+    {
+      "do": "run",
+      "cmd": "git init -q --bare -b main origin.git && git -C files/acme-web remote add origin https://github.com/acme/web.git && git -C files/acme-web config url.$work/origin.git.insteadOf https://github.com/acme/web.git && git -C files/acme-web push -q origin main && printf '%s' '{\"signed_in\":true,\"login\":\"asha\",\"repo\":\"acme/web\",\"next_number\":12,\"auto\":true,\"pr\":null,\"logs\":{\"99\":\"test_multiply ... FAILED\\nassertion failed: multiply(2, 3) == 6\\n\"}}' > gh.json"
+    },
+    {
+      "do": "choose-folder",
+      "path": "$files/acme-web"
+    },
+    {
+      "do": "click",
+      "on": {
+        "key": "composer-input"
+      }
+    },
+    {
+      "do": "type",
+      "text": "Add multiply to the calculator [fake:commit:1]"
+    },
+    {
+      "do": "key",
+      "key": "return"
+    },
+    {
+      "do": "wait",
+      "until": {
+        "all": [
+          {
+            "see": {
+              "name": "Worked for"
+            }
+          },
+          {
+            "see": {
+              "key": "overview-pr-open"
+            }
+          }
+        ]
+      },
+      "within": 40,
+      "expect": "The run ends and the Overview offers Open pull request… beside Land"
+    },
+    {
+      "do": "snap",
+      "name": "offer",
+      "expect": "Land and Open pull request… side by side"
+    },
+    {
+      "do": "click",
+      "on": {
+        "key": "overview-pr-open"
+      }
+    },
+    {
+      "do": "wait",
+      "until": {
+        "see": {
+          "key": "pr-will"
+        }
+      },
+      "within": 10,
+      "expect": "The sheet opens"
+    },
+    {
+      "do": "assert",
+      "that": {
+        "see": {
+          "key": "pr-will",
+          "matches": "^Pushes neko/[a-z0-9]+ to origin and opens a pull request into main on github.com/acme/web\\.$"
+        }
+      },
+      "expect": "It says exactly what pressing Open does"
+    },
+    {
+      "do": "snap",
+      "name": "sheet",
+      "expect": "The title, the description Neko wrote, Ready for review or Draft, and what Open does"
+    },
+    {
+      "do": "click",
+      "on": {
+        "key": "pr-go"
+      }
+    },
+    {
+      "do": "wait",
+      "until": {
+        "all": [
+          {
+            "see": {
+              "label": "Opened acme/web#12"
+            }
+          },
+          {
+            "see": {
+              "key": "pane-pr"
+            }
+          }
+        ]
+      },
+      "within": 30,
+      "expect": "The card stands in the thread and the Overview has a Pull request row"
+    },
+    {
+      "do": "assert",
+      "that": {
+        "all": [
+          {
+            "sh": {
+              "run": "git -C origin.git for-each-ref --format='%(refname:short)' refs/heads | sort | tr '\\n' ' '",
+              "matches": "^main neko/[a-z0-9]+$"
+            }
+          },
+          {
+            "sh": {
+              "run": "grep -c '^pr create --repo acme/web --base main --head neko/' gh.log",
+              "is": "1"
+            }
+          }
+        ]
+      },
+      "expect": "The branch is on the remote and gh pr create ran once"
+    },
+    {
+      "do": "snap",
+      "name": "opened",
+      "expect": "Opened acme/web#12 with Open on GitHub, and Watching acme/web#12 · Stop watching"
+    },
+    {
+      "do": "clock",
+      "minutes": 2
+    },
+    {
+      "do": "allow-until",
+      "until": {
+        "see": {
+          "key": "pane-pr-push"
+        }
+      },
+      "within": 40,
+      "expect": "The woken run's step asks, as every command does while nobody is there: it is allowed, the agent fixes it, and the row offers Push"
+    },
+    {
+      "do": "assert",
+      "that": {
+        "see": {
+          "label": "CI failing on #12 at"
+        }
+      },
+      "expect": "The centred note before the run that read it: CI failing on #12"
+    },
+    {
+      "do": "snap",
+      "name": "failing-fixed",
+      "expect": "CI failing note, the agent's fix, and Push on the row"
+    },
+    {
+      "do": "click",
+      "on": {
+        "key": "pane-pr-push"
+      }
+    },
+    {
+      "do": "wait",
+      "until": {
+        "sh": {
+          "run": "test \"$(git -C origin.git rev-parse $(git -C origin.git for-each-ref --format='%(refname)' refs/heads/neko/))\" = \"$(git -C files/acme-web rev-parse $(git -C files/acme-web for-each-ref --format='%(refname)' refs/heads/neko/))\" && echo same",
+          "is": "same"
+        }
+      },
+      "within": 30,
+      "expect": "Push sent the fix to the remote"
+    },
+    {
+      "do": "clock",
+      "minutes": 10
+    },
+    {
+      "do": "wait",
+      "until": {
+        "see": {
+          "text": "Checks passing"
+        }
+      },
+      "within": 40,
+      "expect": "The next look sees CI passing"
+    },
+    {
+      "do": "snap",
+      "name": "passing",
+      "expect": "Checks passing"
+    },
+    {
+      "do": "run",
+      "cmd": "touch gh.json.merged"
+    },
+    {
+      "do": "clock",
+      "minutes": 40
+    },
+    {
+      "do": "wait",
+      "until": {
+        "see": {
+          "label": "Merged acme/web#12"
+        }
+      },
+      "within": 40,
+      "expect": "The thread notices it was merged"
+    },
+    {
+      "do": "snap",
+      "name": "merged",
+      "expect": "Merged acme/web#12, no longer watched"
+    },
+    {
+      "do": "assert",
+      "that": {
+        "sh": {
+          "run": "grep -c -E '^(pr (merge|close|edit|ready|comment|review)|api -X)' gh.log; true",
+          "is": "0"
+        }
+      },
+      "expect": "gh was never asked to merge"
+    }
+  ]
+}

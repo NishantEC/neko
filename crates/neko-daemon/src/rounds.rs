@@ -214,7 +214,7 @@ fn watch(shared: &Arc<Shared>) {
             crate::subagents::poke(shared);
         }
         // Timers and watches (docs/knowledge/waits.md): the same thread, the same clock, the same sleep.
-        let waits_wake = crate::waits::pass(shared);
+        let waits_wake = [crate::waits::pass(shared), crate::pr::pass(shared)].into_iter().flatten().min();
         let now_ms = env(shared).now;
         let wake_at = [wake_at, waits_wake].into_iter().flatten().min().map(|t| (t - now_ms).max(0));
         last = (Instant::now(), SystemClock.now_ms());
