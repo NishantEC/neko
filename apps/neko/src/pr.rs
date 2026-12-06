@@ -28,6 +28,8 @@ pub struct PrSheet {
     pub task: TaskId,
     pub plan: PrPlan,
     pub title: TextEdit,
+    /// The description, as Neko wrote it and the person edits it.
+    pub body: TextEdit,
     pub draft: bool,
     pub base: String,
     /// What the daemon (or git, or gh) said when it did not open one, plainly.
@@ -75,8 +77,8 @@ impl App {
             return;
         }
         let Some(plan) = self.pr_offer(task).cloned() else { return };
-        let (title, draft, base) = (TextEdit::new(&plan.title), plan.draft, plan.base.clone());
-        self.ship.pr.sheet = Some(PrSheet { task: task.clone(), plan, title, draft, base, error: None, busy: false });
+        let (title, body, draft, base) = (TextEdit::new(&plan.title), TextEdit::new(&plan.body), plan.draft, plan.base.clone());
+        self.ship.pr.sheet = Some(PrSheet { task: task.clone(), plan, title, body, draft, base, error: None, busy: false });
     }
 
     pub fn close_pr_sheet(&mut self) {
@@ -102,7 +104,7 @@ impl App {
         if title.is_empty() || sheet.busy {
             return;
         }
-        let (task, body, base, draft) = (sheet.task.clone(), sheet.plan.body.clone(), sheet.base.clone(), sheet.draft);
+        let (task, body, base, draft) = (sheet.task.clone(), sheet.body.text.trim().to_owned(), sheet.base.clone(), sheet.draft);
         if let Some(id) = self.send(Request::OpenPr { task: task.clone(), title, body, base, draft }) {
             self.asked.insert(id, Asked::OpenPr(task));
             if let Some(s) = &mut self.ship.pr.sheet {

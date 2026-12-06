@@ -11,7 +11,7 @@ use rune_ui_style::{ButtonVariant, Size, weight};
 use crate::pane_view::section;
 use crate::state::App;
 use crate::ui::agent::mono;
-use crate::ui::base::Theme;
+use crate::ui::base::{Shape, Theme};
 use crate::ui::button::Button;
 use crate::ui::dialog::Dialog;
 use crate::ui::input::Input;
@@ -155,25 +155,24 @@ pub fn open_row(s: &App, t: &Theme, root: &TaskId, prefix: &str) -> Option<El> {
     Some(c)
 }
 
-/// The first lines of the body Neko wrote, as the sheet shows it.
-fn preview(body: &str) -> String {
-    let lines: Vec<&str> = body.lines().collect();
-    let shown = lines.iter().take(9).copied().collect::<Vec<_>>().join("\n");
-    if lines.len() > 9 { format!("{shown}\n\u{2026}") } else { shown }
-}
-
 /// The Open sheet: the title (editable), the description Neko wrote, Ready for review or Draft, the base, and exactly what pressing Open does.
 pub fn sheet(s: &App, t: &Theme, layer: &mut Vec<El>) {
     let Some(sheet) = &s.ship.pr.sheet else { return };
     let plan = &sheet.plan;
-    let described = format!("Neko wrote this from the thread's title, its {} and the files they changed.", neko_protocol::words::plural(plan.commits as usize, "commit", "commits"));
+    let described = format!("Neko wrote this from the thread's title, its {} and the files they changed. Change anything.", neko_protocol::words::plural(plan.commits as usize, "commit", "commits"));
     let field = Input::new("pr-title", &sheet.title, |s: &mut App| &mut s.ship.pr.sheet.as_mut().expect("sheet").title).name("Title").placeholder("What this changes").on_submit(|s: &mut App| s.send_open_pr()).build(t);
-    let body = col()
-        .key("pr-body-box")
+    let editor = rune::text_input(&sheet.body, t.ty.sm)
+        .key("pr-body-input")
         .w_full()
-        .gap(t.space.at(1.0))
-        .child(text("Description").font(t.ty.sm).color(t.ink_muted()))
-        .child(text(preview(&plan.body)).key("pr-body").role("note").font(mono(t, t.ty.xs)).color(t.ink_muted()).wrap().min_w(0.0).selectable(true));
+        .h_full()
+        .color(t.ink())
+        .placeholder("What this changes and why", t.ink_faint())
+        .caret(t.ink(), t.c.accent.fg.alpha(0.28))
+        .label("Description")
+        .on_edit(rune::edit_access(|s: &mut App| &mut s.ship.pr.sheet.as_mut().expect("sheet").body));
+    let body = col().key("pr-body-box").w_full().gap(t.space.at(1.0)).child(text("Description").font(t.ty.sm).color(t.ink_muted())).child(
+        col().key("pr-body").w_full().h(150.0).px(t.space.at(2.5)).py(t.space.at(2.0)).radius(t.radius.md).round_as(t).border(0.5, t.c.line).scroll(rune::ScrollSpec { stick_bottom: false }).child(editor),
+    );
     let kind = SegmentedControl::<App>::new("pr-draft", "Open as", &["Ready for review", "Draft"], usize::from(sheet.draft)).full().on_change(|s: &mut App, i| s.set_pr_sheet_draft(i == 1)).build(t);
     let mut dialog = Dialog::<App>::new("pr", "Open a pull request").description(described).width(460.0).child(field).child(body).child(kind);
     if plan.bases.len() > 1 {
@@ -216,6 +215,7 @@ fn react_row(t: &Theme, ws: &str, key: &str, label: &str, what: &str, now: React
     });
     row()
         .key(format!("project-pr-{key}-row"))
+        .my(t.space.at(1.5))
         .role("group")
         .label(format!("{label}: {}", if now == Reaction::React { "React" } else { "Ignore" }))
         .w_full()
@@ -245,6 +245,7 @@ pub fn project_section(s: &App, t: &Theme, w: &Workspace) -> El {
     rows.push(
         row()
             .key("project-pr-open-as-row")
+            .my(t.space.at(1.5))
             .role("group")
             .label("Open pull requests as")
             .w_full()

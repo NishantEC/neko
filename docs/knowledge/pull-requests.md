@@ -21,7 +21,7 @@ Terminal." and "gh is not signed in: run gh auth login in Terminal."
 
 **The sheet:** a title (editable) and a description written with no model, from the thread's title (when it reads as a change, the rule of
 Commit…, `commit::title_of`), else the one commit's subject, else "First and 2 more"; the body lists the commits and the changed files and
-ends "Opened from Neko." It is shown, not edited, in this slice. **Ready for review / Draft** (remembered per project), the **base**
+ends "Opened from Neko." Both are editable in the sheet (the description is a multi-line field starting from Neko's text). **Ready for review / Draft** (remembered per project), the **base**
 (the branch the thread started from, `origin`'s default, `main`, `master`), and one line saying exactly what Open does: "Pushes neko/abc
 to origin and opens a pull request into main on github.com/acme/web."
 
@@ -98,9 +98,11 @@ woken by a pull request that already exists (tested).
 
 ## Not here yet
 
-- An editable description in the sheet (a multi-line field), reviewers and labels, and a template from the repository.
+- Reviewers and labels, and a template from the repository.
 - Hosts other than github.com; a remote not named `origin`.
-- The Project page section sits below the Checks section, out of the first screen of its scene.
-- Real `gh` and real GitHub were not touched by any test: what `gh pr checks --json` and `gh pr view --json` print on a real account is read
-  from their documented fields. Check once with a real pull request: `bucket` values, `reviewDecision`, `mergeable` turning `UNKNOWN` for a
-  moment after a push (it counts as "not known", never a conflict).
+- Real `gh` and real GitHub were not touched by any test. The fields Neko reads were checked **offline** against the installed gh 2.103.3
+  (`gh pr view --json` and `gh pr checks --json` with no field list print the available fields without the network): view reads `state`,
+  `isDraft`, `headRefOid`, `mergeable`, `reviewDecision`, `reviews`, `comments` (the fake also prints `number`, `url`, `baseRefName`,
+  `headRefName`); checks reads `name`, `bucket`, `link`. All exist. What the list cannot show is the sub-fields (`author.login`, a review's
+  `state`, a comment's `id`), which are read as documented, and `gh api` (REST: `id`, `user.login`, `path`, `line`, `body`). Check once with a
+  real pull request, and that `mergeable` turning `UNKNOWN` for a moment after a push counts as "not known", never a conflict.
