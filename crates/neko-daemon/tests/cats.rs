@@ -89,7 +89,8 @@ fn starts(record: &Path) -> Vec<(Vec<String>, Vec<String>)> {
 }
 
 fn appended(args: &[String]) -> Vec<&str> {
-    args.windows(2).filter(|w| w[0] == "--append-system-prompt").map(|w| w[1].as_str()).collect()
+    // Neko's house rules come first in the one argument (recipes.md); what these tests are about follows them.
+    args.windows(2).filter(|w| w[0] == "--append-system-prompt").map(|w| w[1].as_str().strip_prefix(&format!("{}\n\n", neko_protocol::recipes::HOUSE_RULES)).unwrap_or(w[1].as_str())).collect()
 }
 
 fn daemon(name: &str, env: &[(&str, &str)]) -> (Daemon, std::path::PathBuf) {

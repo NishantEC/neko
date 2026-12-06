@@ -41,8 +41,8 @@ impl Recipe {
     pub fn sentence(self) -> &'static str {
         match self {
             Recipe::JustBuild => "Claude works on it and stops.",
-            Recipe::BuildReview => "After Claude finishes, a second pass reviews the change and fixes what it finds.",
-            Recipe::PlanBuildReview => "Claude plans first and waits for your yes, then builds and reviews.",
+            Recipe::BuildReview => "A second pass reviews the change and fixes problems.",
+            Recipe::PlanBuildReview => "Claude plans, you approve, then it builds and reviews.",
         }
     }
 

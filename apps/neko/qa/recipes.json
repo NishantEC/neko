@@ -88,7 +88,7 @@
           },
           {
             "see": {
-              "text": "Claude plans first and waits for your yes, then builds and reviews."
+              "text": "Claude plans, you approve, then it builds and reviews."
             }
           }
         ]
