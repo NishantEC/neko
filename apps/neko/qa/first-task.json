@@ -171,10 +171,13 @@
       "do": "assert",
       "that": {
         "gone": {
-          "text": "$"
+          "text": "$",
+          "in": {
+            "key": "task"
+          }
         }
       },
-      "expect": "No money is on screen"
+      "expect": "No money is in the conversation (the pane's Usage row may say the cost as reported)"
     }
   ]
 }

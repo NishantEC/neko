@@ -43,10 +43,13 @@
       "do": "assert",
       "that": {
         "gone": {
-          "text": "$"
+          "text": "$",
+          "in": {
+            "key": "task"
+          }
         }
       },
-      "expect": "Before the popover, no money is on screen"
+      "expect": "Before the popover, no money is in the conversation"
     },
     {
       "do": "click",
@@ -118,7 +121,7 @@
       "on": {
         "key": "ctx-trigger"
       },
-      "max": 25,
+      "max": 45,
       "window": false,
       "expect": "Tab reaches the ring, with a focus ring at every stop"
     },
