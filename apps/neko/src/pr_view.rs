@@ -43,7 +43,8 @@ pub fn land_line(t: &Theme, prefix: &str, pr: &PullRequest) -> El {
         .center_y()
         .flex_wrap()
         .child(text(words).font(t.ty.sm).color(t.ink_muted()).wrap().min_w(0.0).shrink().a11y_hidden())
-        .child(open_on_github(t, format!("{key}-open"), pr.url.clone()))
+        // The Overview has a Pull request section right below with its own button: one, not two.
+        .children((prefix != "overview").then(|| open_on_github(t, format!("{key}-open"), pr.url.clone())))
 }
 
 /// "Watching acme/web#12" with Stop watching, or "Not watching" with Watch again.
@@ -79,7 +80,11 @@ pub fn card(s: &App, t: &Theme, p: &Part) -> Option<El> {
     let words = pr.line();
     let ink = if pr.state.over() { t.ink_faint() } else { t.ink_muted() };
     let mut line = row().key(key.clone()).role("group").label(words.clone()).w_full().min_h(t.control.md).gap(0.0).center_y().flex_wrap().child(text(words).font(t.ty.sm).color(ink).a11y_hidden());
-    line = line.child(dot(t)).child(open_on_github(t, format!("{key}-open"), pr.url.clone()));
+    // The Overview, when it is on screen, has the newest pull request's button and its watching line: said there, not twice.
+    let overview_shows = newest && s.pane_visible() && s.pane_root().is_some_and(|r| s.tab_of(&r) == crate::pane::Tab::Overview);
+    if !overview_shows {
+        line = line.child(dot(t)).child(open_on_github(t, format!("{key}-open"), pr.url.clone()));
+    }
     let mut out = col().w_full().gap(0.0).child(line);
     if newest && !pr.state.over() {
         let mut facts = pr.status_words();
@@ -87,7 +92,9 @@ pub fn card(s: &App, t: &Theme, p: &Part) -> Option<El> {
             facts = why.clone();
         }
         out = out.child(text(facts).key(format!("{key}-status")).role("note").font(t.ty.sm).color(if pr.trouble.is_some() { t.c.warning.fg } else { t.ink_faint() }).wrap().min_w(0.0));
-        out = out.children(watching_line(t, &key, &p.task, pr));
+        if !overview_shows {
+            out = out.children(watching_line(t, &key, &p.task, pr));
+        }
     }
     Some(crate::turn::settling(out).my(t.space.at(1.0)))
 }
