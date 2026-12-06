@@ -215,3 +215,50 @@ mod tests {
         assert_eq!(seq_of("task-words"), None);
     }
 }
+
+/// What a forked thread carries, under a fold: the source's turns up to the fork point, read only and dimmed ("Carried from Tidy the
+/// project · 3 turns"), or, for a fork from a summary, the summary that was sent as its first message.
+pub fn carried(s: &App, t: &Theme, thread: &neko_protocol::TaskId, title: &str, run: Option<&RunId>, summary: bool, sent: Option<&str>) -> Option<El> {
+    let name = crate::task_view::cut_middle(s.tasks.iter().find(|x| x.id == *thread).map_or(title, |x| x.title.as_str()), 44);
+    let key = crate::task_view::kk("carried".to_owned());
+    let mut body: Vec<El> = Vec::new();
+    let label;
+    let meta;
+    if summary {
+        label = format!("Summary from {name}");
+        meta = Some("sent as the first message".to_owned());
+        if let Some(w) = sent {
+            body.push(text(w.to_owned()).key(format!("{key}-summary")).font(t.ty.sm).color(t.ink_muted()).wrap().min_w(0.0).selectable(true));
+        }
+    } else {
+        let book = s.books.get(thread)?;
+        let upto = run.and_then(|r| book.runs.iter().position(|x| x.id == *r)).unwrap_or(book.runs.len().saturating_sub(1));
+        let included: Vec<&RunId> = book.runs.iter().take(upto + 1).map(|r| &r.id).collect();
+        let first = s.tasks.iter().find(|x| x.id == *thread).map(|x| x.words.clone()).unwrap_or_default();
+        let mut turns = 0;
+        if !first.trim().is_empty() {
+            turns += 1;
+            body.push(text(first).font(t.ty.sm).color(t.ink_muted()).wrap().min_w(0.0).selectable(true));
+        }
+        for p in book.parts.iter().filter(|p| p.run.as_ref().is_none_or(|r| included.contains(&r))) {
+            match &p.body {
+                PartBody::Person { text: w } if !w.trim().is_empty() => {
+                    turns += 1;
+                    body.push(text(format!("You: {w}")).font(t.ty.sm).color(t.ink_muted()).wrap().min_w(0.0).selectable(true));
+                }
+                PartBody::Agent { text: w, done: true } if !w.trim().is_empty() => body.push(text(w.clone()).font(t.ty.sm).color(t.ink_faint()).wrap().min_w(0.0).selectable(true)),
+                _ => {}
+            }
+        }
+        label = format!("Carried from {name}");
+        meta = Some(neko_protocol::words::plural(turns.max(1), "turn", "turns"));
+    }
+    let open = s.is_open(&key);
+    let k = key.clone();
+    let mut line = crate::ui::agent::FoldLine::<App>::new(key.clone(), label, open).indent(false).on_toggle(move |s: &mut App| s.flip(&k));
+    if let Some(m) = meta {
+        line = line.meta(m);
+    }
+    let inner = if open { vec![col().key(format!("{key}-body")).w_full().gap(t.space.at(2.0)).pl(t.space.at(3.0)).opacity(0.75).children(body)] } else { Vec::new() };
+    Some(line.build(t, inner))
+}

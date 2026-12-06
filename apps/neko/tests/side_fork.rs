@@ -157,3 +157,12 @@ fn every_finished_answer_and_message_has_a_fork_button_and_the_panel_fits_a_narr
     assert!(rt.elements().iter().any(|e| e.key.as_deref().is_some_and(|k| k.starts_with("fork-part-"))), "a Fork button on a message");
     assert!(has_key(&rt, "side-panel"));
 }
+
+#[test]
+fn a_fork_shows_what_it_carries_and_no_made_up_person_bubble() {
+    let rt = runtime((1200.0, 800.0), false, scene("fork-from-open"));
+    assert!(!has_key(&rt, "task-message"), "the title is not a message");
+    assert!(rt.elements().iter().any(|e| e.text.as_deref().is_some_and(|t| t.contains("I renamed the button"))), "the source's answer is drawn, open");
+    let rt = runtime((1200.0, 800.0), false, scene("fork-from-summary-open"));
+    assert!(rt.elements().iter().any(|e| e.key.as_deref() == Some("carried-summary")), "a summary fork shows the summary it sent");
+}

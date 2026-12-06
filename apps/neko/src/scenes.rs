@@ -148,6 +148,8 @@ pub const SCENES: &[Scene] = &[
     ("fork-menu-kitten", |s| { side_fork::kitten_menu(s); finish(s) }),
     ("fork-into", |s| { side_fork::into(s); finish(s) }),
     ("fork-from", |s| { side_fork::from(s); finish(s) }),
+    ("fork-from-open", |s| { side_fork::from_open(s); finish(s) }),
+    ("fork-from-summary-open", |s| { side_fork::from_summary_open(s); finish(s) }),
     ("fork-from-summary", |s| { side_fork::from_summary(s); finish(s) }),
     ("cattain-files", |s| { cattains::files(s); finish(s) }),
     ("cattain-files-editing", |s| { cattains::files_editing(s); finish(s) }),

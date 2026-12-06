@@ -2116,6 +2116,8 @@ impl App {
                 // Words that streamed in between are in the stored part or arrive as deltas after it: the whole replaces.
                 self.books.insert(id, Book::from(transcript));
                 self.ask_subagent_lines(&id_for_lines);
+                // A fork shows what it carries: the thread it came from is read too, once.
+                self.ask_fork_source(&id_for_lines);
                 return;
             }
             Reply::Runtimes { runtimes, settings } => {

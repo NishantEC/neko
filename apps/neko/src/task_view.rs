@@ -831,7 +831,11 @@ struct Plan {
 
 fn plan_of(s: &App, t: &Theme, task: &Task, book: &Book) -> Plan {
     // The task's own words first (their text keyed "task-words", as in S0). A Cattain's own thread has none: it opens on who it is.
-    let mut head = match s.cattain_of(&task.id) {
+    // A forked thread has no words of the person's own: its title is not a message. It opens on what it carries.
+    let forked = book.parts.iter().find_map(|p| if let PartBody::Forked { into: false, thread, title, run, summary, carried, .. } = &p.body { Some((thread.clone(), title.clone(), run.clone(), *summary, carried.clone())) } else { None });
+    let mut head = if let Some((thread, title, run, summary, carried)) = forked {
+        crate::side_view::carried(s, t, &thread, &title, run.as_ref(), summary, carried.as_deref()).into_iter().collect()
+    } else { match s.cattain_of(&task.id) {
         // A brief another thread's agent left is not a run: it opens on who it is too, then the brief.
         Some(c) if task.words.is_empty() && book.runs.is_empty() && book.parts.iter().all(|p| matches!(p.body, PartBody::Brief { .. })) => vec![crate::cattain_view::intro(t, c)],
         Some(_) if task.words.is_empty() => Vec::new(),
@@ -842,7 +846,7 @@ fn plan_of(s: &App, t: &Theme, task: &Task, book: &Book) -> Plan {
             None if task.subagent.is_some() => vec![turn::brief_from(s, t, "task-message", "task-words", &task.words, &crate::subagents::asked_whom(s.parent_of(task)))],
             None => vec![turn::person(s, t, "task-message", "task-words", &task.words)],
         },
-    };
+    } };
     if !task.cattain && book.loaded && book.runs.is_empty() && book.parts.is_empty() && task.status == neko_protocol::TaskStatus::New && task.subagent.is_none() {
         head.push(status_line(s, t, task));
     }

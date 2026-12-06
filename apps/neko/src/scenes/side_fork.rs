@@ -79,20 +79,48 @@ pub fn kitten_menu(s: &mut App) {
 
 fn forked(s: &mut App, into: bool, summary: bool) {
     task_done(s);
-    let Some(id) = s.open.clone() else { return };
-    let other = super::sample_tasks()[0].clone();
-    if let Some(b) = s.books.get_mut(&id) {
-        let mut sc = Script::new(&super::sample_tasks()[1], "run_1", 0);
-        sc.seq = b.parts.iter().map(|p| p.seq).max().unwrap_or(0);
-        sc.at = s.now_ms - 10 * 60_000;
-        sc.part(PartBody::Forked { into, thread: other.id.clone(), title: other.title.clone(), run: Some(RunId("run_1".into())), at_ms: s.now_ms - 12 * 60_000, summary, note: None }, 0, true);
+    let Some(source) = s.open.clone() else { return };
+    let (src_task, at) = (super::sample_tasks()[1].clone(), s.now_ms - 12 * 60_000);
+    let carried = summary.then(|| "<neko-fork-summary>\nThis conversation starts from a summary of an earlier thread, \u{201c}Rename the Settings button to Preferences across the app\u{201d}.\n\nWhat the person asked:\n- Rename the Settings button to Preferences across the app\n\nFiles changed:\n- src/toolbar.rs\n- src/menu.rs\n</neko-fork-summary>".to_owned());
+    let mut sc = Script::new(&src_task, "run_1", 0);
+    sc.at = s.now_ms - 10 * 60_000;
+    if into {
+        // The source: "Forked into Fork of ...".
+        let mut other = super::task(90, "Fork of Rename the Settings button", 10);
+        other.workspace = src_task.workspace.clone();
+        sc.seq = s.books.get(&source).map_or(0, |b| b.parts.iter().map(|p| p.seq).max().unwrap_or(0));
+        sc.part(PartBody::Forked { into: true, thread: other.id.clone(), title: other.title.clone(), run: Some(RunId("run_1".into())), at_ms: at, summary, note: None, carried: None }, 0, true);
         let mut p = sc.parts.remove(0);
         p.run = None;
-        b.parts.push(p);
-    }
-    if !s.tasks.iter().any(|t| t.id == other.id) {
+        if let Some(b) = s.books.get_mut(&source) {
+            b.parts.push(p);
+        }
         s.tasks.push(other);
+    } else {
+        // The new thread: no words of the person's, what it carries under a fold, then the line.
+        let mut fork = super::task(90, "Fork of Rename the Settings button", 10);
+        fork.title = "Fork of Rename the Settings button".into();
+        fork.status = neko_protocol::TaskStatus::New;
+        sc.task = fork.id.clone();
+        sc.part(PartBody::Forked { into: false, thread: source.clone(), title: src_task.title.clone(), run: Some(RunId("run_1".into())), at_ms: at, summary, note: None, carried }, 0, true);
+        let mut p = sc.parts.remove(0);
+        p.run = None;
+        s.books.insert(fork.id.clone(), crate::state::Book { loaded: true, parts: vec![p], ..crate::state::Book::default() });
+        s.open = Some(fork.id.clone());
+        s.tasks.push(fork);
     }
+}
+
+/// The new thread with the fold open: the source's turns up to the fork point, dimmed.
+pub fn from_open(s: &mut App) {
+    forked(s, false, false);
+    s.open_folds.insert("carried".into());
+}
+
+/// The summary fork with the fold open.
+pub fn from_summary_open(s: &mut App) {
+    forked(s, false, true);
+    s.open_folds.insert("carried".into());
 }
 
 /// The source: "Forked into Draft the release notes…".

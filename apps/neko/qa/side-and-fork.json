@@ -210,6 +210,43 @@
       "expect": "The new thread opens with its quiet line: Forked from the first thread"
     },
     {
+      "do": "wait",
+      "until": {
+        "all": [
+          {
+            "see": {
+              "key": "pane-branch",
+              "label": "Branch neko/"
+            }
+          },
+          {
+            "see": {
+              "key": "pane-folder-path",
+              "label": "its own copy"
+            }
+          },
+          {
+            "see": {
+              "text": "Carried from"
+            }
+          }
+        ]
+      },
+      "within": 15,
+      "window": false,
+      "expect": "The fork has its own copy and branch before any run, and carries the source's turns under a fold"
+    },
+    {
+      "do": "assert",
+      "that": {
+        "gone": {
+          "key": "task-message"
+        }
+      },
+      "window": false,
+      "expect": "No person bubble: the thread's title is not a message"
+    },
+    {
       "do": "snap",
       "name": "forked",
       "expect": "The forked thread, with its line and a link back; nothing has run in it yet"

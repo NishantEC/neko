@@ -118,6 +118,7 @@ pub fn fork(shared: &Arc<Shared>, task_id: &TaskId, run: Option<RunId>, summary:
             });
         }
     };
+    let carried = context.clone().filter(|_| summary);
     {
         let mut core = lock(&shared.core);
         let now = core.now();
@@ -130,8 +131,8 @@ pub fn fork(shared: &Arc<Shared>, task_id: &TaskId, run: Option<RunId>, summary:
         }
     }
     let at_ms = chosen.ended_ms.unwrap_or(chosen.started_ms);
-    part(shared, &task, PartBody::Forked { into: false, thread: source.id.clone(), title: source.title.clone(), run: Some(chosen.id.clone()), at_ms, summary, note: note.clone() });
-    part(shared, &source, PartBody::Forked { into: true, thread: task.id.clone(), title: task.title.clone(), run: Some(chosen.id.clone()), at_ms, summary, note });
+    part(shared, &task, PartBody::Forked { into: false, thread: source.id.clone(), title: source.title.clone(), run: Some(chosen.id.clone()), at_ms, summary, note: note.clone(), carried });
+    part(shared, &source, PartBody::Forked { into: true, thread: task.id.clone(), title: task.title.clone(), run: Some(chosen.id.clone()), at_ms, summary, note, carried: None });
     match lock(&shared.core).store.get_task(&task.id) {
         Ok(Some(t)) => Reply::Task { task: t },
         _ => Reply::Task { task },

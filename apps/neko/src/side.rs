@@ -219,6 +219,16 @@ impl App {
         e.focused = true;
     }
 
+    /// A forked thread's transcript has arrived: its source's is asked for when this window has not got it (the carried turns), and the
+    /// pane's overview is read again (its own copy and branch exist from the moment of the fork).
+    pub fn ask_fork_source(&mut self, task: &TaskId) {
+        let from = self.books.get(task).and_then(|b| b.parts.iter().find_map(|p| if let neko_protocol::PartBody::Forked { into: false, thread, summary: false, .. } = &p.body { Some(thread.clone()) } else { None }));
+        if let Some(src) = from.filter(|s| !self.books.contains_key(s)) {
+            self.send(Request::GetTranscript { task: src });
+        }
+        self.pane.overview.remove(task);
+    }
+
     /// The window's selection in the open thread's conversation changed.
     pub fn selection_changed(&mut self, text: Option<String>, run: Option<RunId>) {
         let Some(task) = self.open.clone() else { return };

@@ -847,6 +847,9 @@ pub enum PartBody {
         summary: bool,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         note: Option<String>,
+        /// For a fork from a summary, in the new thread: the summary that was sent as its first message, so the person can read what the agent starts from.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        carried: Option<String>,
     },
     /// The agent made a Cattain with Neko's `make_cattain` (version 22): the quiet note in the thread that asked, "Made a Cattain: yuzu
     /// · iOS work · Open". `cat` is its id; `name` and `purpose` are as it was made (the cat itself says how it is now).
