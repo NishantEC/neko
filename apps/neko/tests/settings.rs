@@ -160,16 +160,14 @@ fn command_f_goes_to_the_search_and_opening_settings_empties_it() {
 }
 
 #[test]
-fn searchs_settings_actions_open_each_page() {
+fn searchs_settings_rows_open_each_page() {
     let mut rt = runtime((1200.0, 800.0), false, scene("tasks-home"));
     for p in Page::ALL {
-        let id = format!("settings-{}", p.slug());
-        assert!(neko_app::search::ACTIONS.iter().any(|a| a.id == id), "Search offers {id}");
         rt.update(|s, _| {
             s.settings_open = false;
-            s.palette_choose(&format!("action:{id}"), false);
+            s.palette_choose(&format!("page:{}", p.slug()), false);
         });
-        assert!(rt.state.settings_open && rt.state.settings_page == p, "{id}");
+        assert!(rt.state.settings_open && rt.state.settings_page == p, "{}", p.slug());
     }
 }
 

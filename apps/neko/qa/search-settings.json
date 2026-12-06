@@ -1,0 +1,157 @@
+{
+  "name": "search-settings",
+  "title": "Search (⌘K) finds a setting by name, → reaches the Settings tab, and Return lands on the row",
+  "about": "⌘K opens the palette. Typing a setting's name lists it under All from Settings' own index. → at the end of the words moves to the next tab (five presses reach Settings). Return opens Settings at that page and marks the row.",
+  "cli": [
+    "fake"
+  ],
+  "window": false,
+  "steps": [
+    {
+      "do": "daemon",
+      "request": {
+        "type": "create_task",
+        "words": "Garden plan [fake:plain]"
+      },
+      "save_as": "garden"
+    },
+    {
+      "do": "wait",
+      "until": {
+        "see": {
+          "role": "option",
+          "label": "Garden plan",
+          "name": "unread"
+        }
+      },
+      "within": 20,
+      "expect": "A thread finishes, so the app is connected"
+    },
+    {
+      "do": "key",
+      "key": "cmd+k"
+    },
+    {
+      "do": "wait",
+      "until": {
+        "see": {
+          "key": "palette-input"
+        }
+      },
+      "within": 15,
+      "expect": "⌘K opens the palette on All"
+    },
+    {
+      "do": "type",
+      "text": "undo history"
+    },
+    {
+      "do": "wait",
+      "until": {
+        "see": {
+          "role": "option",
+          "label": "Undo history",
+          "in": {
+            "key": "palette"
+          }
+        }
+      },
+      "within": 15,
+      "expect": "Settings' own index answers under All: the option is listed"
+    },
+    {
+      "do": "key",
+      "key": "right"
+    },
+    {
+      "do": "wait",
+      "until": {
+        "see": {
+          "text": "No threads found for “undo history”."
+        }
+      },
+      "within": 10,
+      "expect": "One press of right at the end of the words moves to Threads, which has nothing for them and says so"
+    },
+    {
+      "do": "key",
+      "key": "right"
+    },
+    {
+      "do": "key",
+      "key": "right"
+    },
+    {
+      "do": "key",
+      "key": "right"
+    },
+    {
+      "do": "key",
+      "key": "right"
+    },
+    {
+      "do": "wait",
+      "until": {
+        "all": [
+          {
+            "see": {
+              "role": "option",
+              "label": "Undo history",
+              "in": {
+                "key": "palette"
+              }
+            }
+          },
+          {
+            "gone": {
+              "text": "No threads found for “undo history”."
+            }
+          }
+        ]
+      },
+      "within": 10,
+      "expect": "Four more presses reach the Settings tab, where the option is listed again"
+    },
+    {
+      "do": "sleep",
+      "secs": 1.0
+    },
+    {
+      "do": "snap",
+      "name": "settings-tab",
+      "expect": "The Settings tab with the option and its page"
+    },
+    {
+      "do": "key",
+      "key": "return"
+    },
+    {
+      "do": "wait",
+      "until": {
+        "all": [
+          {
+            "gone": {
+              "key": "palette"
+            }
+          },
+          {
+            "see": {
+              "key": "settings-undo-found"
+            }
+          }
+        ]
+      },
+      "within": 15,
+      "expect": "Return opened Settings at Storage with the Undo history row marked"
+    },
+    {
+      "do": "sleep",
+      "secs": 1.0
+    },
+    {
+      "do": "snap",
+      "name": "landed",
+      "expect": "Settings on Storage, the row marked"
+    }
+  ]
+}

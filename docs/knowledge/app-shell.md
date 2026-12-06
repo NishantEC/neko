@@ -75,7 +75,7 @@ The model is pure and tested (`menu.rs`): no key is taken twice.
   character on a Mac, so it opens nothing now). On a group's header ⌥⌘↑ and ⌥⌘↓ still move the group.
 - Right-clicking a thread's row opens its menu (the ⋯'s: Pin, Settle, Mark as unread, Archive, Remove thread…); it does not open the
   thread.
-- ⌘K opens Search, the palette (`search.md`); with it open ↑ ↓ move, ↩ opens, ⌘↩ opens beside, Tab makes a new thread of the text, Esc closes. The sidebar's band has a Search button beside Hide sidebar (the first Tab stop after the traffic lights is Search, then Hide sidebar).
+- ⌘K opens Search, the palette (`search.md`); with it open ← → switch category (only where they would do nothing in the field), ↑ ↓ move, ↩ opens, ⌘↩ opens beside, Tab makes a new thread of the text, Esc closes. The sidebar's band has a Search button beside Hide sidebar (the first Tab stop after the traffic lights is Search, then Hide sidebar).
 - ⌘N goes to New thread (the sidebar's New thread row is selected while it shows) with the keyboard in the composer, in the project of the thread in view. ⌘1 does the same. ⌘, opens Settings (Neko ▸ Settings…).
 
 ### Keyboard safety (roast batch 5)
@@ -434,6 +434,7 @@ and well-made Mac apps do. The segmented control is gone.
   first, then an option's name, then its other words; the list's order on a tie), so "undo" shows Storage though ⌘Z on Shortcuts also says
   undo. Return opens the best page. With no match the list says `No results for “…”` (`settings-no-results`) and the page stays. Escape
   in the field empties it first.
-- **Search (⌘K)** offers each page as an action (`settings-<slug>`, "Settings: Rounds & wakes").
+- **Search (⌘K)** has a Settings tab built from this same index (`settings_view::entries`): every page and option; choosing one opens the
+  page and marks the option (`App::settings_mark`, `search.md`).
 - **Not yet:** the auto-settle week as a choice, the right pane's default and Open at login need settings the daemon does not keep, so
   General says the week as a fact and has neither of the others; remapping a key.

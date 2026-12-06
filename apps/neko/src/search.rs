@@ -23,9 +23,83 @@ pub struct Reveal {
     pub step: u8,
 }
 
+/// The tabs across the top of the palette (docs/knowledge/search.md). Kittens are found under Threads.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Category {
+    #[default]
+    All,
+    Threads,
+    Cats,
+    Projects,
+    Actions,
+    Settings,
+}
+
+impl Category {
+    pub const ALL: [Category; 6] = [Category::All, Category::Threads, Category::Cats, Category::Projects, Category::Actions, Category::Settings];
+
+    pub fn label(self) -> &'static str {
+        match self {
+            Category::All => "All",
+            Category::Threads => "Threads",
+            Category::Cats => "Cats",
+            Category::Projects => "Projects",
+            Category::Actions => "Actions",
+            Category::Settings => "Settings",
+        }
+    }
+
+    pub fn index(self) -> usize {
+        Category::ALL.iter().position(|c| *c == self).unwrap_or(0)
+    }
+
+    /// The tab after (or before) this one; the strip wraps, as every tab strip does.
+    pub fn step(self, forward: bool) -> Category {
+        let n = Category::ALL.len();
+        Category::ALL[(self.index() + if forward { 1 } else { n - 1 }) % n]
+    }
+
+    /// Whether a row of this section (its `group`) belongs under the tab.
+    pub fn holds(self, group: &str) -> bool {
+        match self {
+            Category::All => true,
+            Category::Threads => group == "Threads" || group == "Kittens",
+            Category::Cats => group == "Cats",
+            Category::Projects => group == "Projects",
+            Category::Actions => group == "Actions",
+            Category::Settings => group == "Settings",
+        }
+    }
+
+    /// What the empty list says when nothing was typed and there is nothing to list.
+    pub fn none_yet(self) -> &'static str {
+        match self {
+            Category::Threads => "No threads yet.",
+            Category::Cats => "No cats yet.",
+            Category::Projects => "No projects yet.",
+            Category::All | Category::Actions | Category::Settings => "Nothing here yet.",
+        }
+    }
+
+    /// What the empty list says for typed words: what was searched, in Neko's words.
+    pub fn none_found(self, typed: &str) -> String {
+        let what = match self {
+            Category::All => "Nothing".to_owned(),
+            Category::Threads => "No threads".to_owned(),
+            Category::Cats => "No cats".to_owned(),
+            Category::Projects => "No projects".to_owned(),
+            Category::Actions => "No actions".to_owned(),
+            Category::Settings => "No settings".to_owned(),
+        };
+        format!("{what} found for “{typed}”.")
+    }
+}
+
 #[derive(Debug, Default)]
 pub struct Palette {
     pub open: bool,
+    /// The tab in view.
+    pub category: Category,
     pub query: TextEdit,
     /// The highlighted row among the rows shown.
     pub at: usize,
@@ -50,6 +124,10 @@ pub enum Row {
     Cattain(String),
     Project(String),
     Action(&'static str),
+    /// A page of Settings.
+    Page(crate::settings_view::Page),
+    /// An option on a page of Settings, by the key its page marks it with.
+    Setting(crate::settings_view::Page, String),
 }
 
 impl Row {
@@ -60,6 +138,8 @@ impl Row {
             Row::Cattain(id) => format!("cattain:{id}"),
             Row::Project(id) => format!("project:{id}"),
             Row::Action(a) => format!("action:{a}"),
+            Row::Page(p) => format!("page:{}", p.slug()),
+            Row::Setting(p, k) => format!("setting:{}:{k}", p.slug()),
         }
     }
 
@@ -71,6 +151,11 @@ impl Row {
             "cattain" => Row::Cattain(rest.to_owned()),
             "project" => Row::Project(rest.to_owned()),
             "action" => Row::Action(ACTIONS.iter().find(|a| a.id == rest)?.id),
+            "page" => Row::Page(crate::settings_view::Page::of_slug(rest)?),
+            "setting" => {
+                let (page, key) = rest.split_once(':')?;
+                Row::Setting(crate::settings_view::Page::of_slug(page)?, key.to_owned())
+            }
             _ => return None,
         })
     }
@@ -82,36 +167,25 @@ pub struct Action {
     pub label: &'static str,
     /// Words that find it without being shown.
     pub keywords: &'static str,
-    /// Its key, when it has one.
-    pub keys: Option<&'static str>,
+    /// The menu item it is, when it has one: its key is read from the menu's own table (`menu::key_of`), never written here twice.
+    pub menu: Option<&'static str>,
 }
 
 /// The actions, in the order they are listed. Whether each is on offer now is [`App::action_offered`].
 pub const ACTIONS: &[Action] = &[
-    Action { id: "new-thread", label: "New thread", keywords: "start create compose", keys: Some("⌘ N") },
-    Action { id: "needs-you", label: "Needs you", keywords: "waiting inbox questions requests", keys: Some("⌘ 2") },
-    Action { id: "briefing", label: "Briefing", keywords: "while you were away summary", keys: Some("⌘ 4") },
-    Action { id: "rounds", label: "Rounds", keywords: "schedule scheduled recurring", keys: Some("⌘ 3") },
-    Action { id: "pane", label: "Toggle right pane", keywords: "details changes overview kittens", keys: Some("⌥ ⌘ B") },
-    Action { id: "sidebar", label: "Toggle sidebar", keywords: "hide show threads", keys: Some("⌃ ⌘ S") },
-    Action { id: "pause-rounds", label: "Pause automatic work", keywords: "stop schedule rounds timers watches", keys: None },
-    Action { id: "resume-rounds", label: "Resume automatic work", keywords: "start schedule unpause rounds timers watches", keys: None },
-    Action { id: "show-archived", label: "Show archived threads", keywords: "view put away sleeping", keys: None },
-    Action { id: "hide-archived", label: "Hide archived threads", keywords: "view put away sleeping", keys: None },
-    Action { id: "show-settled", label: "Show settled threads", keywords: "view put away", keys: None },
-    Action { id: "hide-settled", label: "Fold settled threads", keywords: "view put away", keys: None },
-    Action { id: "settings", label: "Settings", keywords: "preferences options", keys: Some("⌘ ,") },
-    Action { id: "settings-general", label: "Settings: General", keywords: "steer queue group threads sidebar settle", keys: None },
-    Action { id: "settings-agents", label: "Settings: Agents & models", keywords: "claude runtime model cli", keys: None },
-    Action { id: "settings-permissions", label: "Settings: Permissions", keywords: "access ask full follow rules", keys: None },
-    Action { id: "settings-projects", label: "Settings: Projects", keywords: "folders workspaces", keys: None },
-    Action { id: "settings-cattains", label: "Settings: Cats", keywords: "cats rules faces clowder", keys: None },
-    Action { id: "settings-kittens", label: "Settings: Kittens", keywords: "kittens helpers limits", keys: None },
-    Action { id: "settings-rounds", label: "Settings: Rounds & wakes", keywords: "pause timers watches briefing morning notification", keys: None },
-    Action { id: "settings-notifications", label: "Settings: Notifications", keywords: "alerts badge", keys: None },
-    Action { id: "settings-plugins", label: "Settings: Plugins", keywords: "mcp servers tools", keys: None },
-    Action { id: "settings-shortcuts", label: "Settings: Shortcuts", keywords: "keyboard keys", keys: None },
-    Action { id: "settings-storage", label: "Settings: Storage", keywords: "undo checkpoints disk worktrees archived", keys: None },
+    Action { id: "new-thread", label: "New thread", keywords: "start create compose", menu: Some("neko-new-task") },
+    Action { id: "needs-you", label: "Needs you", keywords: "waiting inbox questions requests", menu: Some("neko-needs") },
+    Action { id: "briefing", label: "Briefing", keywords: "while you were away summary", menu: Some("neko-briefing") },
+    Action { id: "rounds", label: "Rounds", keywords: "schedule scheduled recurring", menu: Some("neko-rounds") },
+    Action { id: "pane", label: "Toggle right pane", keywords: "details changes overview kittens", menu: Some("neko-pane") },
+    Action { id: "sidebar", label: "Toggle sidebar", keywords: "hide show threads", menu: Some("neko-sidebar") },
+    Action { id: "pause-rounds", label: "Pause automatic work", keywords: "stop schedule rounds timers watches", menu: None },
+    Action { id: "resume-rounds", label: "Resume automatic work", keywords: "start schedule unpause rounds timers watches", menu: None },
+    Action { id: "show-archived", label: "Show archived threads", keywords: "view put away sleeping", menu: None },
+    Action { id: "hide-archived", label: "Hide archived threads", keywords: "view put away sleeping", menu: None },
+    Action { id: "show-settled", label: "Show settled threads", keywords: "view put away", menu: None },
+    Action { id: "hide-settled", label: "Fold settled threads", keywords: "view put away", menu: None },
+    Action { id: "settings", label: "Settings", keywords: "preferences options", menu: Some("neko-settings") },
 ];
 
 /// The words a text field holds once its filters (`project:acme`, `status:needs`, `cat:miso`, `since:2d`) are taken out.
@@ -235,7 +309,43 @@ impl App {
             Row::Cattain(id) => self.open_cattain(&id),
             Row::Project(id) => self.open_project(&id),
             Row::Action(a) => self.run_action(a),
+            Row::Page(page) => {
+                self.open_settings();
+                self.set_settings_page(page);
+            }
+            Row::Setting(page, key) => {
+                // The page, with the option marked as a found one is, and scrolled to once the page has been drawn.
+                self.open_settings();
+                self.set_settings_page(page);
+                self.settings_mark = Some(key.clone());
+                self.settings_reveal = Some((format!("{key}-found"), 0));
+            }
         }
+    }
+
+    /// Shows a tab. The new list starts at its first row, the keyboard stays in the field, and the choice is said to a screen reader.
+    pub fn set_category(&mut self, category: Category) {
+        if self.palette.category == category {
+            return;
+        }
+        self.palette.category = category;
+        self.palette.at = 0;
+        self.palette.query.focused = true;
+        self.say(format!("{} tab", category.label()), false);
+    }
+
+    /// ← or → in the field. They move the caret first; they switch tabs only when they would otherwise do nothing: the box is empty, or
+    /// the caret (with nothing selected) is already at the start for ← or at the end for →. So typing and editing never lose an arrow,
+    /// and a caret at the end of what was just typed has → free for the next tab. Says whether the key was taken.
+    pub fn palette_arrow(&mut self, forward: bool) -> bool {
+        let e = &self.palette.query;
+        let at_edge = e.text.is_empty() || (e.anchor == e.focus && e.focus == if forward { e.text.len() } else { 0 });
+        if !at_edge {
+            return false;
+        }
+        let to = self.palette.category.step(forward);
+        self.set_category(to);
+        true
     }
 
     fn run_action(&mut self, id: &str) {
@@ -251,12 +361,7 @@ impl App {
             "show-archived" | "hide-archived" => self.set_show_archived(id == "show-archived"),
             "show-settled" | "hide-settled" => self.set_show_settled(id == "show-settled"),
             "settings" => self.open_settings(),
-            other => {
-                if let Some(page) = other.strip_prefix("settings-").and_then(crate::settings_view::Page::of_slug) {
-                    self.open_settings();
-                    self.set_settings_page(page);
-                }
-            }
+            _ => {}
         }
     }
 
@@ -283,6 +388,17 @@ impl App {
     }
 
     fn advance_reveal(&mut self) {
+        // A chosen setting: the page is drawn a frame or two after it was chosen, then the scroll to its mark.
+        if let Some((key, step)) = self.settings_reveal.clone() {
+            if !self.settings_open {
+                self.settings_reveal = None;
+            } else if step < 2 {
+                self.settings_reveal = Some((key, step + 1));
+            } else {
+                self.effects.push(crate::state::Effect::ScrollTo(key));
+                self.settings_reveal = None;
+            }
+        }
         let Some(r) = self.palette.reveal.clone() else { return };
         // Gone elsewhere, or the thread is not in view any more: nothing to do.
         if self.open.as_ref() != Some(&r.task) {

@@ -638,6 +638,7 @@ Generated from `apps/neko/qa/*.json` (the docs lint, `crates/neko-core/tests/doc
 | `rounds` | Rounds: make one, run it now, see where its thread came from, switch it off, remove it | fake CLI |
 | `search-filters` | Search (⌘K) filters: status:needs, project: and a filter that cannot be read | fake CLI |
 | `search-new-thread` | Search (⌘K): Tab turns the typed text into a new thread, in the project a filter names | fake CLI |
+| `search-settings` | Search (⌘K): a setting found by name, → switches category (Threads, then on to Settings), Return opens its page with the row marked | fake CLI |
 | `search-words` | Search (⌘K) finds a thread by a word only the agent said, shows the words around it, and opens it | fake CLI |
 | `settings-deeplink` | Settings: a plugin's Open in Settings lands on it | fake CLI |
 | `settings-search` | Settings: the search narrows the page list and marks what it found | fake CLI |

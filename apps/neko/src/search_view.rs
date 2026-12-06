@@ -6,12 +6,13 @@
 //! snippet, and filters Cattains, projects and actions as the text is typed.
 
 use neko_protocol::{FoundBy, Task};
-use rune::{El, Key, KeyEvent, Tx, col, el};
+use rune::{El, Key, KeyEvent, Tx, col, el, row};
 
-use crate::search::{ACTIONS, LIMIT, Row};
+use crate::search::{ACTIONS, Category, LIMIT, Row};
 use crate::state::App;
 use crate::ui::base::Theme;
 use crate::ui::command::{Command, CommandItem};
+use crate::ui::tabs::{Tabs, TabsVariant};
 
 /// The longest a project's name is in a row's hint before it is cut: a long name must not take the title's room.
 const PROJECT_CHARS: usize = 16;
@@ -28,6 +29,8 @@ fn short(words: &str, max: usize) -> String {
 pub const WIDTH: f32 = 600.0;
 /// The most rows shown.
 const ROWS: usize = LIMIT as usize;
+/// The most rows a tab other than All shows (the list scrolls).
+const TAB_ROWS: usize = 60;
 
 /// How far down the window the sheet's top edge sits: about where its middle would be a little above the window's, and the same
 /// whatever is found, so the field never moves while results come and go. The tallest the sheet gets is about 450 points.
@@ -61,8 +64,29 @@ fn found_item(s: &App, t: &Theme, task: &Task, kitten: bool, by: FoundBy, snippe
     item
 }
 
-/// Every row the palette has for the text now in its field, in the order its sections are shown, and the keys of the recent ones.
-pub fn items(s: &App, t: &Theme) -> (Vec<CommandItem>, Vec<String>) {
+/// What the palette shows for the text now in its field: the rows of the tab in view, the keys of the recent ones, and how many
+/// rows each tab has for this text (Command's own matching, so a number is the rows its tab would show).
+pub struct Built {
+    pub items: Vec<CommandItem>,
+    pub recents: Vec<String>,
+    /// All first, then the tabs in order.
+    pub counts: [usize; 6],
+}
+
+/// Settings' rows, from Settings' own search index (`settings_view::entries`): each page, and each option a page marks. No second
+/// index is kept here; Command only does the matching and the marking of letters.
+fn settings_items(s: &App) -> Vec<CommandItem> {
+    use crate::settings_view::{Page, entries};
+    let mut out: Vec<CommandItem> = Page::ALL.iter().map(|p| CommandItem::new(Row::Page(*p).key(), p.title(), "Settings").icon(p.icon()).hint("Settings").keywords(format!("settings page {}", p.keywords()))).collect();
+    for e in entries(s) {
+        out.push(CommandItem::new(Row::Setting(e.page, e.key.clone()).key(), e.label.clone(), "Settings").icon(e.page.icon()).hint(e.page.title()).keywords(format!("setting {} {}", e.page.title(), e.keywords)));
+    }
+    out
+}
+
+/// Every row the palette has for the text now in its field, in the order its sections are shown, for the tab in view.
+pub fn built(s: &App, t: &Theme) -> Built {
+    use crate::ui::command::{Match, search};
     let typed = s.palette.query.text.trim();
     let mut threads: Vec<CommandItem> = Vec::new();
     let mut kittens: Vec<CommandItem> = Vec::new();
@@ -95,27 +119,47 @@ pub fn items(s: &App, t: &Theme) -> (Vec<CommandItem>, Vec<String>) {
         .filter(|a| s.action_offered(a.id))
         .map(|a| {
             let mut i = CommandItem::new(Row::Action(a.id).key(), a.label, "Actions").icon(action_icon(a.id)).keywords(a.keywords);
-            if let Some(k) = a.keys {
+            // The key is the menu bar's own (`menu::key_of`), so the two cannot disagree.
+            if let Some(k) = a.menu.and_then(crate::menu::key_of) {
                 i = i.shortcut(k);
             }
             i
         })
         .collect();
-    let mut all = Vec::new();
+    let settings = settings_items(s);
+    let mut pool = Vec::new();
     if typed.is_empty() {
         // The first thing a person does with nothing typed is go somewhere: the recent threads, then the verbs.
-        all.extend(threads);
-        all.extend(actions);
-        all.extend(cattains);
-        all.extend(projects);
+        pool.extend(threads);
+        pool.extend(actions);
+        pool.extend(cattains);
+        pool.extend(projects);
     } else {
-        all.extend(threads);
-        all.extend(kittens);
-        all.extend(cattains);
-        all.extend(projects);
-        all.extend(actions);
+        pool.extend(threads);
+        pool.extend(kittens);
+        pool.extend(cattains);
+        pool.extend(projects);
+        pool.extend(actions);
     }
-    (all, recents)
+    // The counts: each tab's rows that match. With nothing typed, All lists no option of Settings (they are found by typing), so it
+    // does not count them; the Settings tab lists them all.
+    let mut counts = [0usize; 6];
+    for (i, c) in Category::ALL.iter().enumerate().skip(1) {
+        let own: Vec<CommandItem> = if *c == Category::Settings { settings.clone() } else { pool.iter().filter(|r| c.holds(&r.group)).cloned().collect() };
+        counts[i] = search(&own, typed, Match::Fuzzy).len();
+    }
+    counts[0] = if typed.is_empty() { counts[1..5].iter().sum() } else { counts[1..].iter().sum() };
+    let c = s.palette.category;
+    let items = match c {
+        Category::All if typed.is_empty() => pool,
+        Category::All => {
+            pool.extend(settings);
+            pool
+        }
+        Category::Settings => settings,
+        c => pool.into_iter().filter(|i| c.holds(&i.group)).collect(),
+    };
+    Built { items, recents, counts }
 }
 
 fn action_icon(id: &str) -> &'static rune::Icon {
@@ -132,44 +176,71 @@ fn action_icon(id: &str) -> &'static rune::Icon {
     }
 }
 
+/// The tabs across the top: a real tab list, each tab named, the chosen one selected, each with the number of rows it has.
+fn tabs(t: &Theme, built: &Built, at: Category) -> El {
+    let mut tabs = Tabs::<App>::new("palette-tabs", "Search categories").variant(TabsVariant::Line).selected(at.index());
+    for (i, c) in Category::ALL.iter().enumerate() {
+        tabs = tabs.tab(c.label(), Some(built.counts[i]));
+    }
+    let tabs = tabs.on_change(|s: &mut App, i| s.set_category(Category::ALL[i.min(Category::ALL.len() - 1)])).build(t);
+    // Inside the panel, directly under the search line, in the panel's one surface (Command's `under_search`).
+    row().key("palette-tabs-bar").w_full().px(t.metrics.inset - 4.0).child(tabs)
+}
+
+/// The words of the empty list: a filter's problem, what was searched, or what there is not yet.
+fn nothing(s: &App) -> String {
+    if let Some(p) = s.palette.problem.clone().filter(|_| !s.palette_loading()) {
+        return p;
+    }
+    let typed = s.palette.query.text.trim();
+    if typed.is_empty() { s.palette.category.none_yet().to_owned() } else { s.palette.category.none_found(typed) }
+}
+
 /// The palette, mounted as a modal over the window while it is open.
 pub fn palette(s: &App, t: &Theme, window_height: f32, layer: &mut Vec<El>) {
     if !s.palette.open {
         return;
     }
-    let (items, recents) = items(s, t);
-    let empty = s.palette.problem.clone().filter(|_| !s.palette_loading()).unwrap_or_else(|| "No results".to_owned());
+    let built = built(s, t);
+    let (items, recents) = (&built.items, &built.recents);
+    let category = s.palette.category;
     let panel = Command::<App>::new("palette", &s.palette.query, |s: &mut App| &mut s.palette.query)
-        .items(&items)
-        .placeholder("Search threads, kittens, cats and actions")
+        .items(items)
+        .placeholder("Search threads, cats, projects, actions and settings")
         .highlight(s.palette.at)
-        .recents(&recents)
+        .under_search(tabs(t, &built, category))
+        .recents(recents)
         .recent_label("Recent")
         .loading(s.palette_loading())
-        .empty(empty)
-        .limit(ROWS)
+        .empty(nothing(s))
+        .limit(if category == Category::All { ROWS } else { TAB_ROWS })
         .width(WIDTH)
         .top(top(window_height))
         .hint("↩", "Open")
         .hint("⌘ ↩", "Open beside")
+        .hint("← →", "Category")
         .hint("Tab", "New thread")
         .hint("Esc", "Close")
         .on_highlight(|s: &mut App, i| s.palette.at = i)
         .on_select(|s: &mut App, key: &str| s.palette_choose(key, false))
         .on_alt(|s: &mut App, key: &str| s.palette_choose(key, true))
         .build(t);
-    // Tab turns the text into a new thread. The field would otherwise pass it on as a move of focus, so it is taken before it gets there;
-    // the rest is Command's own `dialog` (a scrim, the sheet placed from the top, focus trapped, Escape and a press outside close it).
-    let panel = panel.on_key_preview(|s: &mut App, k: &KeyEvent, tx: &mut Tx| {
+    // Tab turns the text into a new thread (also with nothing typed). The field would otherwise pass it on as a move of focus, so it is
+    // taken before it gets there. ← and → switch the tab only where they would do nothing in the field (`App::palette_arrow`). The rest
+    // is Command's own `dialog` (a scrim, the sheet placed from the top, focus trapped, Escape and a press outside close it).
+    let sheet = panel.on_key_preview(|s: &mut App, k: &KeyEvent, tx: &mut Tx| {
         let plain = !(k.mods.cmd || k.mods.shift || k.mods.alt || k.mods.ctrl);
         if k.key == Key::Tab && plain {
             s.palette_new_thread();
             tx.instant();
             return true;
         }
+        if plain && matches!(k.key, Key::Left | Key::Right) {
+            return s.palette_arrow(k.key == Key::Right);
+        }
         false
     });
-    let panel = panel.focus_return("content").modal(true, |s: &mut App| s.close_palette());
+    let sheet = sheet.focus_return("content").modal(true, |s: &mut App| s.close_palette());
     layer.push(el().key("palette-scrim").absolute(0.0, 0.0).w_full().h_full().fill(t.scrim_soft()).a11y_hidden());
-    layer.push(col().key("palette-layer").absolute(0.0, 0.0).w_full().h_full().pt(top(window_height)).items_center().child(panel));
+    layer.push(col().key("palette-layer").absolute(0.0, 0.0).w_full().h_full().pt(top(window_height)).items_center().child(sheet));
 }

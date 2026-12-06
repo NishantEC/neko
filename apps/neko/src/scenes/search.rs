@@ -122,8 +122,37 @@ pub fn loading(s: &mut App) {
 pub fn first_moment(s: &mut App) {
     with_workspaces(s);
     s.palette.open = true;
-    s.palette.query = TextEdit::new("login");
+    s.palette.query = TextEdit::new("qzx");
     s.palette.query.focused = true;
-    s.palette.sent = Some("login".into());
+    s.palette.sent = Some("qzx".into());
     s.palette.in_flight = Some(3);
+}
+
+/// "undo" under All: the threads and actions that match, then Settings' pages and options (from Settings' own index).
+pub fn settings_all(s: &mut App) {
+    open(s, "undo", Vec::new());
+}
+
+/// "undo" on the Settings tab: the option that is called that, and the shortcuts that say it.
+pub fn settings_tab(s: &mut App) {
+    open(s, "undo", Vec::new());
+    s.palette.category = crate::search::Category::Settings;
+}
+
+/// Nothing typed on the Settings tab: every page, then every option.
+pub fn settings_empty(s: &mut App) {
+    open(s, "", Vec::new());
+    s.palette.category = crate::search::Category::Settings;
+}
+
+/// "mo" on the Threads tab: only the threads and the kitten, and the other tabs' counts.
+pub fn threads_tab(s: &mut App) {
+    typing(s);
+    s.palette.category = crate::search::Category::Threads;
+}
+
+/// Nothing found on a tab: one plain line that says what was searched.
+pub fn none_tab(s: &mut App) {
+    open(s, "zzzz", Vec::new());
+    s.palette.category = crate::search::Category::Cats;
 }

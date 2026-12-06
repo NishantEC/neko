@@ -39,9 +39,9 @@ files = [
 
 [[item]]
 name = "command"
-version = "0.11.0"
+version = "0.11.1"
 files = [
-  { target = "src/ui/command.rs", sha256 = "1cd7a72debe58eef3e15be4aff132ff2530ae6887812a7777b4882cb611d2b0d" },
+  { target = "src/ui/command.rs", sha256 = "e0c4c319fd9ac23299c89f8c487e2f918e752c7d1e67c5d50f82294d2879d02f" },
 ]
 
 [[item]]

@@ -351,6 +351,11 @@ pub const SCENES: &[Scene] = &[
     ("search-put-away", |s| { search::put_away(s); finish(s) }),
     ("search-loading", |s| { search::loading(s); finish(s) }),
     ("search-first-moment", |s| { search::first_moment(s); finish(s) }),
+    ("search-settings-all", |s| { search::settings_all(s); finish(s) }),
+    ("search-settings", |s| { search::settings_tab(s); finish(s) }),
+    ("search-settings-empty", |s| { search::settings_empty(s); finish(s) }),
+    ("search-threads-tab", |s| { search::threads_tab(s); finish(s) }),
+    ("search-none-tab", |s| { search::none_tab(s); finish(s) }),
 ];
 
 mod asks;

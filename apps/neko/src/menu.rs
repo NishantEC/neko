@@ -126,6 +126,26 @@ pub fn model(sidebar: bool, pane: bool, full_screen: bool, safe: bool) -> Vec<It
     ]
 }
 
+/// A chord as the keys are written for people ("shift+cmd+g" is "⇧ ⌘ G"): control, option, shift, command, then the key.
+pub fn glyphs(chord: &str) -> String {
+    let parts: Vec<&str> = chord.split('+').collect();
+    let mut out: Vec<String> = Vec::new();
+    for (name, mark) in [("ctrl", "⌃"), ("alt", "⌥"), ("shift", "⇧"), ("cmd", "⌘")] {
+        if parts.contains(&name) {
+            out.push(mark.to_owned());
+        }
+    }
+    if let Some(key) = parts.last() {
+        out.push(key.to_uppercase());
+    }
+    out.join(" ")
+}
+
+/// The key a menu item has, as it is written for people, from the same table the menu bar is built from (Search's actions show it).
+pub fn key_of(id: &str) -> Option<String> {
+    model(true, false, false, false).iter().find(|i| i.id == id).and_then(|i| i.key).map(glyphs)
+}
+
 pub fn action(id: &str) -> fn(&mut App, &mut Tx) {
     match id {
         "neko-about" => |_, _| crate::about::show(),

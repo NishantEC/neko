@@ -10,7 +10,7 @@ only things with words in the store); the app's own lists answer for the rest.
   closes it. The keyboard is in its field.
 - **A centred sheet,** 600 points wide, rune-ui's Command in the floating material over a soft scrim; its top edge is fixed for a
   window size (`search_view::top`), so the field never moves while rows come and go.
-- **Nothing typed:** a **Recent** section (the six threads with the newest activity, put-away ones left out) and the **Actions**.
+- **Nothing typed (All):** a **Recent** section (the six threads with the newest activity, put-away ones left out) and the **Actions**.
 - **Typed:** sections in this order, empty ones left out: **Threads, Kittens, Cats, Projects, Actions**. At most 12 rows.
   - A thread's row: its status mark (`status_mark::bare_mark`: amber dot, red dot, working ring, still ring), its title, and at the
     right its project (cut to 16 characters; none for No project) and its age. A thread that is put away says `settled · ` or
@@ -18,7 +18,7 @@ only things with words in the store); the app's own lists answer for the rest.
   - A kitten's row is the same with its thread's name under the title ("Kitten 1 in Fix login").
   - A cat: its face and name. A project: a folder and its name, "New thread" at the right. An action: its icon, its name and its
     key. The letters that matched are semibold (Command's own fuzzy matching, in titles and in snippets).
-- **Keys:** ↑ ↓ move, Return opens, ⌘Return opens beside, Tab turns the text into a new thread, Escape closes; the footer says so.
+- **Keys:** ← → switch category (above), ↑ ↓ move, Return opens, ⌘Return opens beside, Tab turns the text into a new thread, Escape closes; the footer says so.
   - Return on a thread opens it; on a message hit the conversation scrolls to that message once the transcript is there (a finished
     run's folded work is opened first when the words are inside it). A thread's first words (not a part of its transcript) scroll to
     the top.
@@ -29,7 +29,37 @@ only things with words in the store); the app's own lists answer for the rest.
     project a `project:` filter names. The keyboard is in the composer.
 - **Loading:** the field shows a spinner while the daemon has not answered the text now in it, and the rows already there stay put
   until it does. With no rows it says "Searching…". Nothing waits: the request is sent from `poll`, the answer arrives on a later frame.
-- **No rows** says "No results"; a filter that cannot be read says why ("“sleepy” is not a status. Try working, waiting, …").
+- **No rows** says what was searched (see Categories); a filter that cannot be read says why ("“sleepy” is not a status. Try working, waiting, …").
+
+## Categories (the tabs)
+
+- **A tab list** sits inside the panel, directly under the search line, in its one surface (rune-ui's Tabs, line look: the chosen tab has
+  the first ink and an underline; `search_view::tabs`, handed to Command's `under_search`): **All, Threads, Cats, Projects, Actions,
+  Settings**, each with its count for the text now in the field (Command's own matching, so a count is the rows its tab shows).
+  Kittens are listed under Threads. It is a real `tab-list` named "Search categories"; each tab is a `tab` and the chosen one is
+  `selected`. Choosing a tab (a press, or the keys below) is also said politely to a screen reader ("Settings tab"). Command's `under_search` slot is a rune-ui
+  change (command 0.11.1, `rune-ui update command`); the upstream patch must land in rune-ui before this does.
+- **← and →** switch tab only where they would do nothing in the field (`App::palette_arrow`): the box is empty (both keys), or the caret
+  with nothing selected is at the **start** (←) or at the **end** (→). Anywhere else they move the caret, a selection is collapsed by them,
+  and ⌥/⇧/⌘ arrows are never taken. So typing and editing never lose an arrow, and a caret left at the end of what was just typed has →
+  free for the next tab. The strip wraps (← on All goes to Settings). A new tab starts at its first row, the keyboard stays in the field, and
+  a new palette always opens on All.
+- **Filters** (`project:`, `status:`, `cat:`, `since:`) stay as they were; they do not overlap the tabs (they narrow threads, the tabs choose
+  a kind of row), so nothing was folded. A filter typed under any tab still goes to the daemon; only Threads and All show its rows.
+- **Tab** (the key) stays "New thread", also with an empty box: it has no other meaning in the palette (focus is trapped in the sheet, and
+  `keyboard-checklist.md`'s Tab stop is the window's, not the palette's), so nothing conflicts.
+- **Settings tab:** every page and every option, from **Settings' own index** (`settings_view::entries`, the same `OPTIONS`, names of
+  agents, projects, cats, plugins and every shortcut; `Page::keywords`): no second index. Command does the matching and marks letters.
+  Page rows say "Settings" at the right, options say their page. With nothing typed the tab lists all of them (it scrolls; other tabs show up to
+  60 rows, All 12); under All they appear last and only once something is typed. The Settings pages are no longer actions (`settings-<slug>`
+  went); the "Settings" action (⌘,) stays.
+- **Choosing a Settings row** opens Settings at the page. An option is marked like a found one (`App::settings_mark`, lit by
+  `settings_view::find` while Settings' own field is empty, so the page list is not narrowed), and the page scrolls to it a couple of frames
+  after (`settings_reveal`, `<key>-found`). The mark goes when the person changes page or reopens Settings.
+- **Actions show their key** at the right, read from the menu bar's own table (`Action::menu` names the menu item; `menu::key_of` and
+  `menu::glyphs` write the chord), never typed twice. Only actions that are menu items have one.
+- **Nothing found:** one line saying what was searched: "Nothing found for “zzzz”." under All, "No cats found for “zzzz”." under a tab; an empty
+  tab with nothing typed says "No cats yet.", "No threads yet.", "No projects yet." A filter's problem still comes first.
 
 ## Filters and words
 
@@ -82,7 +112,7 @@ query to the spec's 50 ms, best of three (a development build's SQLite is built 
   projects and actions are filtered by Command as the text is typed. Row keys are `thread:<id>`, `kitten:<id>`, `cattain:<id>`,
   `project:<id>`, `action:<name>` (`search::Row`).
 - **Actions:** New thread, Needs you, Briefing, Rounds, Toggle right pane (when a thread is open), Toggle sidebar, Pause or Resume all
-  rounds, Show or Hide archived threads, Show or Fold settled threads, Settings and each of its pages. Pause and Resume, Show and Hide are
+  rounds, Show or Hide archived threads, Show or Fold settled threads, Settings. Pause and Resume, Show and Hide are
   offered as the one that would change something (`App::action_offered`). View ▸ Show archived stays (S8's stopgap): Search finds
   archived threads too, and nothing was removed.
 - Tab is taken in the palette's own `on_key_preview`, before the field would pass it on as a move of focus. ⌘K is taken in `on_key`.
@@ -91,7 +121,9 @@ query to the spec's 50 ms, best of three (a development build's SQLite is built 
 
 ## Not here yet
 
-- Searching a thread's tool output, files, branch or PR; settings pages' options (the pages themselves are actions); `>` to force actions.
+- Searching a thread's tool output, files, branch or PR; `>` to force actions.
+- The tab counts are not in the tabs' accessible names (rune-ui's Tabs hides the number); the chosen tab is announced.
+- A plugin chosen in the Settings tab opens its page and marks it; it does not open the plugin's detail (Settings' own Return does).
 - The row's project and age are not read by VoiceOver (Command hides its hint from assistive technology); the title and the words
   around a match are. An upstream ask: speak the hint (`rune-ui-in-neko.md`).
 - With the sidebar folded the band has no Search button: ⌘K and the menu item are the way.
@@ -102,7 +134,12 @@ query to the spec's 50 ms, best of three (a development build's SQLite is built 
 deletion, the migration from store 13, filters, recents, kittens), `crates/neko-daemon/tests/search.rs` (the request over the wire and
 the speed), `apps/neko/tests/search.rs` (the keys, the sections in order, a message hit's words, Return, ⌘Return, Tab, stale answers,
 the menu item), QA `search-words`, `search-filters`, `search-new-thread` (`qa.md`). Scenes: `search-empty`, `-typing`, `-message`,
-`-actions`, `-filter`, `-problem`, `-none`, `-put-away`, `-loading`, `-first-moment`.
+`-actions`, `-settings`, `-settings-all`, `-settings-empty`, `-threads-tab`, `-none-tab`, `-filter`, `-problem`, `-none`, `-put-away`, `-loading`, `-first-moment`.
 
 Since protocol 21 a cat's own thread is never in the threads the daemon finds (`t.cattain = 0` in every query): it is found as
 its cat, which opens it.
+
+## Speed of the tabs (2026-12-06, a development build)
+
+Building every row and counting all five tabs for a frame, with all of Settings' options (about 90 rows), takes about 1.1 ms
+(`building_the_rows_with_every_setting_stays_fast`, held to 16 ms). The daemon's times above are unchanged: the tabs ask it nothing new.

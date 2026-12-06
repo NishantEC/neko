@@ -13,6 +13,7 @@
 //! * **Keys.** Up and Down move (and wrap), Return chooses (`on_select`), Command+Return is the alternate (`on_alt`: "open in the
 //!   pane"), Escape closes. `hint(keys, words)` adds a footer that says so.
 //! * **Empty query.** `recents(&[keys])` shows those items first under "Recent" (in that order) before the rest.
+//! * **Under the search.** `under_search(el)` puts your own strip (category tabs) between the search line and the list, in the one surface.
 //! * **Loading.** `loading(true)` turns on a spinner in the field and keeps the rows that are there while slower ones arrive; with
 //!   no rows it says "Searching…" instead of "No results".
 //!
@@ -304,6 +305,7 @@ pub struct Command<'a, S: 'static> {
     recents: Vec<String>,
     recent_label: String,
     loading: bool,
+    under_search: Option<El>,
     hints: Vec<(String, String)>,
     move_to: Option<Choose<S>>,
     select: Option<Pick<S>>,
@@ -312,7 +314,7 @@ pub struct Command<'a, S: 'static> {
 
 impl<'a, S: 'static> Command<'a, S> {
     pub fn new(key: impl Into<String>, query: &'a TextEdit, access: impl for<'b> Fn(&'b mut S) -> &'b mut TextEdit + 'static) -> Command<'a, S> {
-        Command { key: key.into(), edit: query, access: Rc::new(access), placeholder: "Type a command or search…".to_owned(), items: &[], highlight: 0, empty: "No results".to_owned(), width: 520.0, top: 96.0, mode: Match::Fuzzy, limit: 50, recents: Vec::new(), recent_label: "Recent".to_owned(), loading: false, hints: Vec::new(), move_to: None, select: None, alt: None }
+        Command { key: key.into(), edit: query, access: Rc::new(access), placeholder: "Type a command or search…".to_owned(), items: &[], highlight: 0, empty: "No results".to_owned(), width: 520.0, top: 96.0, mode: Match::Fuzzy, limit: 50, recents: Vec::new(), recent_label: "Recent".to_owned(), loading: false, under_search: None, hints: Vec::new(), move_to: None, select: None, alt: None }
     }
 
     pub fn items(mut self, items: &'a [CommandItem]) -> Self {
@@ -374,6 +376,13 @@ impl<'a, S: 'static> Command<'a, S> {
     /// Slower results are still on their way: a spinner in the field, rows kept in place.
     pub fn loading(mut self, on: bool) -> Self {
         self.loading = on;
+        self
+    }
+
+    /// Your own element directly under the search line, inside the panel and its surface (a strip of category tabs): it gets the
+    /// panel's full width, and focus and Escape work as in the rest of the panel.
+    pub fn under_search(mut self, e: El) -> Self {
+        self.under_search = Some(e);
         self
     }
 
@@ -521,7 +530,11 @@ impl<'a, S: 'static> Command<'a, S> {
         close(section.take(), &mut sections);
         list = list.children(sections);
         let mut p = col().key(self.key.clone()).role("dialog").label("Command palette").w(self.width).radius(t.radius.xl).round_as(t).clip_rounded(t.radius.xl);
-        p = paint(p, &t.mat.floating.base).child(search).child(list);
+        p = paint(p, &t.mat.floating.base).child(search);
+        if let Some(e) = self.under_search.clone() {
+            p = p.child(e);
+        }
+        p = p.child(list);
         if !self.hints.is_empty() {
             let mut foot = row().key(format!("{}-hints", self.key)).w_full().h(t.control.md).px(t.metrics.inset - 4.0).gap(t.space.at(4.0)).center_y().border_sides([1.0, 0.0, 0.0, 0.0], t.c.line);
             for (j, (keys, words)) in self.hints.iter().enumerate() {

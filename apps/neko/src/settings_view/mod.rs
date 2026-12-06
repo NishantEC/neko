@@ -120,7 +120,7 @@ impl Page {
         format!("settings-page-{}", self.slug())
     }
 
-    fn icon(self) -> &'static Icon {
+    pub fn icon(self) -> &'static Icon {
         match self {
             Page::General => &crate::ui::icons::GEAR,
             Page::Agents => &crate::ui::icons::SPARKLE,
@@ -137,7 +137,7 @@ impl Page {
     }
 
     /// Words that find the page itself.
-    fn keywords(self) -> &'static str {
+    pub fn keywords(self) -> &'static str {
         match self {
             Page::General => "preferences sidebar threads",
             Page::Agents => "claude code cli runtime model",
@@ -296,7 +296,14 @@ pub fn find_in(query: &str, entries: &[Entry]) -> Found {
 
 /// What the search field finds now.
 pub fn find(s: &App) -> Found {
-    find_in(&s.settings_query.text, &entries(s))
+    let mut found = find_in(&s.settings_query.text, &entries(s));
+    // An option Search (⌘K) chose is marked like a found one while nothing is typed here.
+    if !found.searching()
+        && let Some(key) = &s.settings_mark
+    {
+        found.lit.insert(key.clone());
+    }
+    found
 }
 
 impl Found {
@@ -351,6 +358,7 @@ impl App {
     /// Shows a page of Settings. Notifications reads the system's permission again.
     pub fn set_settings_page(&mut self, page: Page) {
         self.settings_page = page;
+        self.settings_mark = None;
         if page == Page::Notifications {
             self.read_allowed_soon();
         }

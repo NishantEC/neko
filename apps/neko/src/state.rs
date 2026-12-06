@@ -229,6 +229,10 @@ pub struct App {
     pub settings_page: crate::settings_view::Page,
     /// The words in Settings' search field (emptied each time Settings opens).
     pub settings_query: TextEdit,
+    /// The option Search (⌘K) chose in Settings: marked on its page like a found option, until the page changes. And the scroll to it,
+    /// waiting a frame or two for the page to be drawn (`search.rs`).
+    pub settings_mark: Option<String>,
+    pub settings_reveal: Option<(String, u8)>,
     /// The agent CLIs and the settings, as the daemon last said.
     pub runtimes: Option<(Vec<RuntimeInfo>, Settings)>,
     /// The person's home folder, so paths under it read `~/…` (None: shown whole).
@@ -580,6 +584,8 @@ impl Default for App {
             settings_open: false,
             settings_page: crate::settings_view::Page::default(),
             settings_query: TextEdit::default(),
+            settings_mark: None,
+            settings_reveal: None,
             runtimes: None,
             home: None,
             reveals: HashMap::new(),
@@ -1521,6 +1527,7 @@ impl App {
         self.settings_open = true;
         self.project_open = None;
         self.settings_query = TextEdit::default();
+        self.settings_mark = None;
         if self.settings_page == crate::settings_view::Page::Notifications {
             self.read_allowed_soon();
         }
