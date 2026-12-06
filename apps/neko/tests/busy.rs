@@ -209,3 +209,15 @@ fn both_buttons_resume_the_thread_against_a_real_daemon() {
         assert!(!alive(pid), "the daemon stopped cleanly");
     }
 }
+
+/// A failed run whose notice already says why (a usage limit, not signed in) does not say it again in a red closing line.
+#[test]
+fn a_failure_with_its_own_card_is_not_said_again_under_it() {
+    for dark in [false, true] {
+        let rt = runtime((1200.0, 800.0), dark, scene("task-failed"));
+        let t = texts(&rt);
+        assert!(t.iter().any(|x| x == "Claude Code has reached its usage limit."), "the card says it: {t:?}");
+        let said = t.iter().filter(|x| x.contains("usage limit")).count();
+        assert_eq!(said, 1, "the reason is drawn once in the thread: {t:?}");
+    }
+}

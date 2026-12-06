@@ -31,9 +31,13 @@ pub fn live_words(r: &RetryNote) -> String {
     format!("Anthropic is busy \u{b7} trying again ({} try)", ordinal(r.attempt.max(1)))
 }
 
-/// Whether the run ended because the provider was busy: its notice says so, and the card stands for it.
+/// Whether the run ended with a card of its own that says why (the busy card, or an error notice with its fix): then the run's closing
+/// line does not say "Failed \u{b7} reason" a second time. The header and the row give the reason once; the card gives the details once.
 pub fn ended_busy(book: &Book, r: &neko_protocol::Run) -> bool {
-    r.status == RunStatus::Failed && book.parts.iter().any(|p| p.run.as_ref() == Some(&r.id) && matches!(&p.body, PartBody::Notice { failure: Some(neko_protocol::FailureKind::Busy), .. }))
+    r.status == RunStatus::Failed
+        && book.parts.iter().any(|p| {
+            p.run.as_ref() == Some(&r.id) && matches!(&p.body, PartBody::Notice { failure: Some(neko_protocol::FailureKind::Busy), .. } | PartBody::Notice { tone: neko_protocol::Tone::Error, .. })
+        })
 }
 
 /// The card for a notice of a busy provider, or None for any other notice.
