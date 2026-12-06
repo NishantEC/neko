@@ -73,7 +73,8 @@ fn the_row_and_the_activity_bar_do_not_say_more_kittens_work_than_do() {
 
 #[test]
 fn a_draft_has_its_prompt_to_change_and_start_and_discard_and_nothing_waits_on_it() {
-    let mut rt = runtime((1200.0, 800.0), false, scene("kittens-drafts"));
+    // The pane shut: its Kittens list says "Draft" too, and this counts the conversation's cards.
+    let mut rt = runtime((1200.0, 800.0), false, |s| { scene("kittens-drafts")(s); s.pane.choice = Some(false); });
     for n in ["1", "2"] {
         for key in [format!("draft-prompt-{n}"), format!("draft-start-{n}"), format!("draft-discard-{n}")] {
             assert!(has_key(&rt, &key), "{key}");
