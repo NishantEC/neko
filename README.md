@@ -46,9 +46,13 @@ You need macOS and Rust (stable, 1.89 or later).
 scripts/run.sh          # build from source and open Neko against a throwaway data folder (removed afterwards); tasks run your real CLI
 scripts/check.sh        # the gate: lints and every test, in both workspaces
 scripts/snap.sh [DIR]   # headless pictures of every screen, into DIR (default /tmp/neko-s0/)
-scripts/build-app.sh    # Neko.app (the daemon inside), signed ad hoc
+scripts/build-app.sh    # Neko.app (the daemon inside), signed with your identity if set, else ad hoc
 scripts/install.sh      # the gate, then Neko.app into /Applications
 ```
+
+To have macOS remember folder access and notification answers across builds, put a codesigning identity's name or SHA-1
+(`security find-identity -v -p codesigning`) in `~/.config/neko/sign-identity`, or set `NEKO_SIGN_IDENTITY`. Signed ad hoc, each
+build is a new app to macOS and it asks again.
 
 The daemon also runs on its own: `neko-daemon --data-dir DIR`. Its data lives in `~/Library/Application Support/neko` unless
 `NEKO_DATA_DIR` or `--data-dir` says otherwise. See `docs/architecture.md`.

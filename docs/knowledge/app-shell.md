@@ -177,6 +177,15 @@ In the debug test the first frame is 30 to 60 ms (the window built after 28 ms),
 beside it; `startup.rs` prints the split and the thread's CPU time, so a flake over the 1 s budget says whether the app worked or the
 machine waited. The flake in `flakes.log` has not been reproduced in about twenty runs, alone and loaded.
 
+## Signing and macOS permissions
+
+macOS remembers what the person allowed (Documents, Desktop and Downloads access, notifications) by the app's designated
+requirement. Signed ad hoc, that requirement is the exact hash of the build, so every build or install is a new app and macOS asks
+for folder access again at each start. `scripts/build-app.sh` therefore signs with a stable codesigning identity when one is given
+(`NEKO_SIGN_IDENTITY`, or the first line of `~/.config/neko/sign-identity`, outside the repository); the requirement becomes the
+bundle id plus the certificate, and answers survive rebuilds. The first start after switching asks once more. Neko and Neko Dev have
+different bundle ids, so each is asked once. With no identity, or one missing from the keychain, it signs ad hoc and says so.
+
 ## Data folder
 
 `NEKO_DATA_DIR`, else `~/Library/Application Support/neko`. Headless runs and tests never touch it, nor the prefs, nor the Dock.

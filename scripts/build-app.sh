@@ -1,5 +1,10 @@
 #!/bin/bash
-# Builds Neko.app: the app and the daemon beside it, signed ad hoc, with the version and commit in Info.plist.
+# Builds Neko.app: the app and the daemon beside it, signed, with the version and commit in Info.plist.
+#
+# Signing: with the identity in $NEKO_SIGN_IDENTITY, or else the first line of ~/.config/neko/sign-identity (a codesigning
+# identity's name or SHA-1 from `security find-identity -v -p codesigning`; kept outside the repository). A stable identity lets
+# macOS remember the person's answers (folder access, notifications) across builds. With none, the bundle is signed ad hoc, and
+# macOS sees each build as a new app and asks again.
 #
 #   scripts/build-app.sh [OUT_DIR]         (default: $NEKO_TARGET/bundle; prints the bundle's path)
 #   scripts/build-app.sh --dev [OUT_DIR]   a development bundle: the debug build, named "Neko Dev" with its own bundle id, so it
@@ -61,8 +66,14 @@ cp "$root/LICENSE" "$root/NOTICE" "$app/Contents/Resources/"
 cp -R "$root/THIRD_PARTY_LICENSES" "$app/Contents/Resources/"
 python3 "$root/scripts/licenses.py" --texts "$app/Contents/Resources/THIRD_PARTY_LICENSES/crate-licences.txt" >/dev/null
 plutil -lint "$app/Contents/Info.plist" >/dev/null
-# Ad hoc: the daemon first, then the bundle around it.
-codesign --force --sign - --timestamp=none "$app/Contents/MacOS/neko-daemon"
-codesign --force --sign - --timestamp=none "$app"
+# The daemon first, then the bundle around it.
+identity="${NEKO_SIGN_IDENTITY:-}"
+if [[ -z "$identity" && -f "$HOME/.config/neko/sign-identity" ]]; then identity="$(head -n 1 "$HOME/.config/neko/sign-identity")"; fi
+if [[ -n "$identity" ]] && ! security find-identity -v -p codesigning | grep -cF -- "$identity" >/dev/null; then
+  echo "build-app: signing identity not found in the keychain; signing ad hoc" >&2
+  identity=""
+fi
+codesign --force --sign "${identity:--}" --timestamp=none "$app/Contents/MacOS/neko-daemon"
+codesign --force --sign "${identity:--}" --timestamp=none "$app"
 codesign --verify --strict "$app"
 echo "$app"
