@@ -81,3 +81,57 @@ fn nothing_overlaps_in_the_frames_after_words_are_sent() {
         none_overlap(&format!("frame {n} after the words were sent"), &found);
     }
 }
+
+/// A thread before its first run with every chip chosen as wide as they get, words typed, the pane open or closed.
+fn widest_closed(s: &mut App) {
+    widest(s, false);
+}
+
+fn widest_open(s: &mut App) {
+    widest(s, true);
+}
+
+fn widest(s: &mut App, pane: bool) {
+    {
+        (scene("composer-typing"))(s);
+        s.runtimes = Some(neko_app::scenes::agents(true, neko_protocol::PermissionMode::Follow));
+        let id = s.open.clone().unwrap();
+        if let Some(t) = s.tasks.iter_mut().find(|t| t.id == id) {
+            t.choices.model = Some("sonnet".into());
+            t.choices.effort = Some(neko_protocol::Effort::Medium);
+            t.choices.access = Some(neko_protocol::PermissionMode::Ask);
+            t.choices.recipe = Some(neko_protocol::recipes::Recipe::PlanBuildReview);
+        }
+        if pane {
+            if let Some(root) = s.pane_root() {
+                s.pane.choice = Some(true);
+                s.pane.tab.insert(root, neko_app::pane::Tab::Overview);
+            }
+        }
+    }
+}
+
+#[test]
+fn no_chip_is_ever_cut_off_with_the_recipe_chip_the_pane_open_or_closed_at_760_1024_and_1280() {
+    for pane in [false, true] {
+        for size in [(760.0, 560.0), (1024.0, 700.0), (1280.0, 800.0)] {
+            let rt = runtime(size, false, if pane { widest_open } else { widest_closed });
+            let found = controls(&rt);
+            let what = format!("every chip chosen, pane {}, at {size:?}", if pane { "open" } else { "closed" });
+            for k in ["chip-recipe", "chip-model", "chip-effort", "chip-access", "reply-submit"] {
+                assert!(found.iter().any(|(n, _)| n == k), "{k} is shown ({what}): {found:?}");
+            }
+            none_overlap(&what, &found);
+            // Every chip ends before Send begins, and inside the window: none is cut off at an edge.
+            let send = found.iter().find(|(n, _)| n == "reply-submit").unwrap().1;
+            for (k, r) in found.iter().filter(|(k, _)| k.starts_with("chip-")) {
+                assert!(r[0] + r[2] <= send[0] + 0.5, "{k} {r:?} runs under Send {send:?} ({what})");
+                assert!(r[0] + r[2] <= size.0, "{k} {r:?} runs past the window ({what})");
+            }
+            // The full name stays in the accessible name whatever the chip shows.
+            let label = |key: &str| rt.elements().into_iter().find(|e| e.key.as_deref() == Some(key)).and_then(|e| e.label).unwrap_or_default();
+            assert_eq!(label("chip-recipe"), "Recipe: Plan, build, review", "{what}");
+            assert_eq!(label("chip-access"), "Access: Ask before risky steps", "{what}");
+        }
+    }
+}

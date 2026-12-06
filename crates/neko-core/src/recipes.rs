@@ -23,6 +23,32 @@ impl Store {
         Ok(())
     }
 
+    /// Marks a thread as owed its review pass (or takes the mark off): a `review_owed:<thread>` row, so a restart does not drop it.
+    /// Returns whether a mark was there.
+    pub fn set_review_owed(&mut self, task: &str, owed: bool) -> Result<bool, StoreError> {
+        let key = format!("review_owed:{task}");
+        let was = self.conn.query_row("SELECT 1 FROM settings WHERE key = ?1", [&key], |_| Ok(())).optional()?.is_some();
+        if owed {
+            self.conn.execute("INSERT INTO settings (key, value) VALUES (?1, 'yes') ON CONFLICT(key) DO UPDATE SET value = 'yes'", [&key])?;
+        } else if was {
+            self.conn.execute("DELETE FROM settings WHERE key = ?1", [&key])?;
+        }
+        Ok(was)
+    }
+
+    /// Every thread owed a review pass.
+    pub fn reviews_owed(&self) -> Result<Vec<String>, StoreError> {
+        let mut st = self.conn.prepare("SELECT key FROM settings WHERE key LIKE 'review_owed:%'")?;
+        let rows = st.query_map([], |r| r.get::<_, String>(0))?;
+        let mut out = Vec::new();
+        for r in rows {
+            if let Some(t) = r?.strip_prefix("review_owed:") {
+                out.push(t.to_owned());
+            }
+        }
+        Ok(out)
+    }
+
     /// The house rules: on, with Neko's text, until the person changed them.
     pub fn house_rules(&self) -> Result<HouseRules, StoreError> {
         let get = |k: &str| -> Result<Option<String>, StoreError> { Ok(self.conn.query_row("SELECT value FROM settings WHERE key = ?1", [k], |r| r.get(0)).optional()?) };

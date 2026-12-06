@@ -15,11 +15,10 @@ use neko_protocol::{ErrorCode, Reply, Request, RunId, Task, TaskId, Tone};
 
 use crate::server::{Shared, lock};
 
-/// Which threads owe a review pass, and which run next is one. In memory: a daemon that stops mid-chain interrupts the run, and the
-/// person sends what they want next.
+/// Which run next is a review pass (in memory: it lasts from the start of that run to its beginning). Which threads *owe* one is a
+/// settings row (`review_owed:<thread>`), so a daemon that stops between the build run and its review starts it at the next start.
 #[derive(Default)]
 pub struct Owing {
-    owed: Mutex<HashSet<TaskId>>,
     reviewing: Mutex<HashSet<TaskId>>,
 }
 
@@ -53,18 +52,20 @@ pub fn owe(shared: &Shared, task: &Task, owner: &TaskId, place: &Place, run: &Ru
     if !crate::checks::run_changed(shared, owner, place, run) {
         return false;
     }
-    lock(&shared.runs.owing.owed).insert(task.id.clone());
-    true
+    lock(&shared.core).store.set_review_owed(&task.id.0, true).is_ok()
 }
 
 /// A run starts: nothing is owed from before.
 pub fn clear(shared: &Shared, task: &TaskId) {
-    lock(&shared.runs.owing.owed).remove(task);
+    let _ = lock(&shared.core).store.set_review_owed(&task.0, false);
 }
 
 /// When a run has been released: starts the review it owes, if any. True when a run started.
 pub fn after_run(shared: &Arc<Shared>, task: &TaskId) -> bool {
-    if !lock(&shared.runs.owing.owed).remove(task) || shared.stopping.load(std::sync::atomic::Ordering::SeqCst) {
+    if shared.stopping.load(std::sync::atomic::Ordering::SeqCst) {
+        return false;
+    }
+    if !lock(&shared.core).store.set_review_owed(&task.0, false).unwrap_or(false) {
         return false;
     }
     let Some(t) = lock(&shared.core).store.get_task(task).ok().flatten() else { return false };
@@ -89,6 +90,24 @@ pub fn after_run(shared: &Arc<Shared>, task: &TaskId) -> bool {
                 }
             }
             false
+        }
+    }
+}
+
+/// At the daemon's start: a thread that was owed its review pass when the last daemon stopped gets it now. A thread that is not
+/// resting any more (the person wrote to it, it was removed) is not owed one.
+pub fn resume(shared: &Arc<Shared>) {
+    // Bound first: the lock must not be held while a review starts.
+    let owed = lock(&shared.core).store.reviews_owed().unwrap_or_default();
+    for task in owed {
+        let task = TaskId(task);
+        let resting = lock(&shared.core).store.get_task(&task).ok().flatten().is_some_and(|t| t.status == neko_protocol::TaskStatus::Waiting);
+        if resting {
+            // `after_run` takes the mark and starts the run.
+            let _ = lock(&shared.core).store.set_review_owed(&task.0, true);
+            after_run(shared, &task);
+        } else {
+            clear(shared, &task);
         }
     }
 }

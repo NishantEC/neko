@@ -59,3 +59,16 @@ pub fn house_rules_edited(s: &mut App) {
     s.recipes.rules = Some(HouseRules { on: true, text: HOUSE_RULES.into(), edited: false });
     s.recipes.edit = TextEdit::new("Answer in plain words. Say what you changed and why at the end.");
 }
+
+/// A thread with every chip chosen as wide as they get and its pane open: the chips show short values so none is cut off.
+pub fn chips_widest_pane(s: &mut App) {
+    super::task_done(s);
+    s.runtimes = Some(super::agents(true, PermissionMode::Follow));
+    if let Some(t) = s.open.clone().and_then(|id| s.tasks.iter_mut().find(|t| t.id == id)) {
+        t.choices = neko_protocol::Choices { model: Some("sonnet".into()), effort: Some(neko_protocol::Effort::Medium), access: Some(PermissionMode::Ask), recipe: Some(Recipe::PlanBuildReview) };
+    }
+    if let Some(root) = s.pane_root() {
+        s.pane.choice = Some(true);
+        s.pane.tab.insert(root, crate::pane::Tab::Overview);
+    }
+}

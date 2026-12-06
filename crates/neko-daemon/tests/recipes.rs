@@ -300,3 +300,37 @@ fn house_rules_reach_every_run_as_append_system_prompt_and_the_switch_and_text_c
     let too_long = "x".repeat(neko_protocol::recipes::HOUSE_RULES_MAX + 1);
     assert!(matches!(c.request(Request::SetHouseRules { on: true, text: Some(too_long) }).unwrap(), Reply::Error { .. }));
 }
+
+#[test]
+fn a_review_owed_when_the_daemon_stops_is_started_at_the_next_start() {
+    let mut r = rig("recipes-restart");
+    let data = r.d.dir.clone();
+    let record = r.record.to_string_lossy().into_owned();
+    let id = {
+        let mut c = r.client();
+        let ws = r.project(&mut c);
+        // A build run that ended well, as it stands the moment its review is owed: resting, with the mark.
+        let t = create(&mut c, "Tidy the README [fake:edit]", &ws, None);
+        rests(&mut c, &t.id);
+        assert_eq!(transcript(&mut c, &t.id).runs.len(), 1);
+        t.id
+    };
+    r.d.keep_dir = true;
+    r.d.stop();
+    {
+        let mut store = neko_core::Store::open(&data.join(neko_protocol::files::STORE)).unwrap();
+        store.set_task_status(&id, TaskStatus::Waiting, 1_800_000_000_000).unwrap();
+        assert!(!store.set_review_owed(&id.0, true).unwrap(), "no mark before");
+        assert_eq!(store.reviews_owed().unwrap(), vec![id.0.clone()]);
+    }
+    let mut d2 = Daemon::start_with(data.clone(), &[("NEKO_FAKE_RECORD", record.as_str())]);
+    let mut c = d2.client();
+    until("the review to start and end", || transcript(&mut c, &id).runs.len() == 2 && task(&mut c, &id).status == TaskStatus::Done);
+    let tr = transcript(&mut c, &id);
+    assert!(agent_words(&tr).iter().any(|w| w.contains(REVIEWED_CLEAN)), "{:?}", agent_words(&tr));
+    // Once only: the mark is gone, and nothing more starts.
+    std::thread::sleep(Duration::from_millis(500));
+    assert_eq!(transcript(&mut c, &id).runs.len(), 2);
+    assert!(neko_core::Store::open(&data.join(neko_protocol::files::STORE)).map(|s| s.reviews_owed().unwrap().is_empty()).unwrap_or(true));
+    d2.keep_dir = false;
+}

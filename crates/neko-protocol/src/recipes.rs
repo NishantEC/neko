@@ -28,6 +28,15 @@ impl Recipe {
         }
     }
 
+    /// The name in a few letters, for a chip with little room (the full name is its tooltip and accessible name).
+    pub fn short(self) -> &'static str {
+        match self {
+            Recipe::JustBuild => "Build",
+            Recipe::BuildReview => "Build+review",
+            Recipe::PlanBuildReview => "Plan+review",
+        }
+    }
+
     /// The one sentence under the name.
     pub fn sentence(self) -> &'static str {
         match self {

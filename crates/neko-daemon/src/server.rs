@@ -387,6 +387,7 @@ pub fn run(dir: &Path, port: u16) -> Result<(), StartError> {
     crate::folders::spawn(shared.clone())?;
     // A thread whose checks failed and whose follow-up was not sent before the last stop gets it now (docs/knowledge/checks.md).
     crate::checks::resume(&shared);
+    crate::recipes::resume(&shared);
     crate::rounds::spawn(shared.clone())?;
     crate::plugins::spawn(shared.clone())?;
     crate::subagents::spawn(shared.clone())?;

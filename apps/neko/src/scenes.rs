@@ -395,6 +395,7 @@ pub const SCENES: &[Scene] = &[
     ("recipe-menu-new-thread", |s| { recipes::menu_new_thread(s); finish(s) }),
     ("recipe-chip-new-thread", |s| { recipes::chip_new_thread(s); finish(s) }),
     ("recipe-menu-thread", |s| { recipes::menu_thread(s); finish(s) }),
+    ("recipe-chips-widest-pane", |s| { recipes::chips_widest_pane(s); finish(s) }),
     ("recipe-project", |s| { recipes::project(s); finish(s) }),
     ("recipe-overview", |s| { recipes::overview(s); finish(s) }),
     ("recipe-house-rules", |s| { recipes::house_rules(s); finish(s) }),

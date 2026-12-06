@@ -17,8 +17,9 @@ The review pass is an ordinary run: Undo, Proof (the checks run after it as afte
 Needs you and Stop all work. **A review pass is never reviewed**, nor is a run Neko started with words it wrote (a check's follow-up),
 a wake, a kitten, a round's run or a crew thread's. The thread rests as Waiting, not Done, between the build run and its review.
 A run that failed, was stopped, asked something, changed nothing or whose checks gave up owes no review. Queued words pre-empt an owed
-review (the queued run decides afresh). The owed review is kept in memory only: a daemon that stops in between leaves the person to
-send what they want next.
+review (the queued run decides afresh). **The owed review survives a restart:** it is a settings row, `review_owed:<thread>`, written when
+the build run ends and taken when the review starts; at the daemon's start a thread that is still resting with the row gets its review
+(`recipes::resume`, after `checks::resume`); one that is not resting any more loses the row.
 
 ## Where a recipe is chosen
 
@@ -30,6 +31,10 @@ send what they want next.
 - **A project's default for new threads**: the Project page's "Recipe for new threads" (a radio group), `get_project_recipe` and
   `set_project_recipe`, kept in the `settings` table as `recipe:<project>`. Just build until chosen.
 - **Rounds** always just build: a round's thread is made with no recipe and never takes the project's default (no per-round recipe yet).
+- **Narrow rows.** When the full chip words would not fit the room beside the sidebar and the pane (`chips::compact`), the chips show
+  short values: "Build+review", "Model", "Effort", "Ask" / "Rules" / "Full", and a chosen model or effort as it is ("Sonnet", "High").
+  The full name stays in the chip's accessible name ("Recipe: Plan, build, review") and its tooltip, and no chip is ever cut off
+  (`apps/neko/tests/composer_layout.rs`, at 760, 1024 and 1280, pane open and closed).
 - **The Overview** shows "Recipe" with the name and sentence for a thread that has one.
 
 ## House rules

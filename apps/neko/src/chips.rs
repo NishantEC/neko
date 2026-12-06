@@ -44,6 +44,15 @@ fn access_short(m: PermissionMode) -> &'static str {
     }
 }
 
+/// The access chip's shortest words, for a narrow toolbar.
+fn access_tiny(m: PermissionMode) -> &'static str {
+    match m {
+        PermissionMode::Follow => "Rules",
+        PermissionMode::Ask => "Ask",
+        PermissionMode::Full => "Full",
+    }
+}
+
 fn access_key(m: PermissionMode) -> &'static str {
     match m {
         PermissionMode::Follow => "follow",
@@ -216,12 +225,12 @@ impl App {
 }
 
 /// One chip's face: quiet text and a small chevron; flat until the pointer is on it, a hairline while its menu is open.
-fn face(t: &Theme, key: &str, name: &str, value: &str, chosen: bool, help: String, open: bool) -> El {
+fn face(t: &Theme, key: &str, name: &str, value: &str, shown: &str, chosen: bool, help: String, open: bool) -> El {
     let h = t.control.sm;
     let f = row().key(key.to_owned()).role("button").label(format!("{name}: {value}")).help(help).expanded(open).focusable(true).h(h).px(t.space.at(2.0)).gap(t.space.at(1.0)).center_y().radius(Radius::fit(t.radius.md, h)).round_as(t);
     let mat = if open { &t.mat.outline } else { &t.mat.ghost };
     paint_state(f, mat, states(None, false, false))
-        .child(text(value.to_owned()).font(t.ty.sm).color(if chosen { t.ink() } else { t.ink_muted() }).truncate().max_w(190.0).min_w(0.0).a11y_hidden())
+        .child(text(shown.to_owned()).font(t.ty.sm).color(if chosen { t.ink() } else { t.ink_muted() }).truncate().max_w(190.0).min_w(0.0).a11y_hidden())
         .child(glyph(&crate::ui::icons::CHEVRON_DOWN, t.control.icon_sm, t.ink_faint()))
 }
 
@@ -251,18 +260,51 @@ fn row_of(key: &str, label: &str, checked: bool, pick: Pick) -> DropdownMenuItem
     DropdownMenuItem::new(label.to_owned()).key(key.to_owned()).checked(checked).on_select(move |s: &mut App| pick(s))
 }
 
+/// The words each chip shows in full, in order: Recipe (where it is), Model, Effort (where the CLI has it), Access.
+fn full_values(s: &App, subject: &Subject) -> Vec<String> {
+    let mut v = Vec::new();
+    if s.recipe_chip_shown() {
+        v.push(s.recipe_shown().name().to_owned());
+    }
+    let own_default = subject.cat.filter(|_| subject.own).and_then(|c| c.model.clone());
+    v.push(match (&subject.choices.model, own_default) {
+        (Some(m), _) => model_words(m),
+        (None, Some(m)) => model_words(&m),
+        _ => "Default model".to_owned(),
+    });
+    if s.effort_supported() {
+        v.push(subject.choices.effort.map_or("Default effort", effort_words).to_owned());
+    }
+    v.push(access_short(s.access_in(subject).0).to_owned());
+    v
+}
+
+/// The room the content area has beside the sidebar and the pane (the composer's width before its own padding).
+fn room(s: &App) -> f32 {
+    s.width.map_or(f32::MAX, |w| w - if s.sidebar_shown() { crate::sidebar::outer_width() + 1.0 } else { 0.0 } - if s.pane_visible() && !s.pane_is_sheet() { s.pane_width_shown() + 1.0 } else { 0.0 })
+}
+
+/// Whether the chips must show short values ("Opus", "High", "Ask", "Build+review") so that none is ever cut off: the full words
+/// need more than the room the toolbar has (an estimate from the characters, with the `+`, the ring, the send mode and Send counted).
+fn compact(s: &App, subject: &Subject) -> bool {
+    let chips: f32 = full_values(s, subject).iter().map(|w| 40.0 + 7.4 * w.chars().count() as f32).sum();
+    let others = 40.0 + 60.0 + 90.0 + 56.0 + 64.0;
+    chips + others > room(s)
+}
+
 /// The three chips of the open thread, in one row for the composer's toolbar. None where the thread has no composer.
 pub fn chips(s: &App, t: &Theme, layer: &mut Vec<El>) -> Option<El> {
     let subject = s.subject()?;
     let open = s.composer.chip_open;
     let mut group = row().key("thread-choices").gap(t.space.at(0.5)).center_y();
+    let compact = compact(s, &subject);
 
     // Recipe: how the work is run, before the model it runs on.
     if s.recipe_chip_shown() {
         let shown = s.recipe_shown();
         let chosen = subject.choices.recipe.is_some();
         let help = format!("How this thread's work is run: {} (\u{2318}\u{21e7}R)", shown.sentence());
-        let face_r = face(t, "chip-recipe", "Recipe", shown.name(), chosen, help, open == Some(Chip::Recipe));
+        let face_r = face(t, "chip-recipe", "Recipe", shown.name(), if compact { shown.short() } else { shown.name() }, chosen, help, open == Some(Chip::Recipe));
         let rows: Vec<DropdownMenuItem<App>> = neko_protocol::recipes::Recipe::ALL
             .iter()
             .map(|r| {
@@ -281,7 +323,7 @@ pub fn chips(s: &App, t: &Theme, layer: &mut Vec<El>) -> Option<El> {
         _ => ("Default model".to_owned(), false),
     };
     let help = "The model for this thread's next message (⌘⇧M)".to_owned();
-    let face_m = face(t, "chip-model", "Model", &model_shown, model_chosen, help, open == Some(Chip::Model));
+    let face_m = face(t, "chip-model", "Model", &model_shown, if compact && !model_chosen && model_shown == "Default model" { "Model" } else { &model_shown }, model_chosen, help, open == Some(Chip::Model));
     let current = subject.choices.model.clone();
     let mut rows = vec![row_of("chip-model-default", "Default", current.is_none(), std::rc::Rc::new(|s: &mut App| s.choose(|c| c.model = None))).description("Claude Code's choice")];
     for (id, words) in MODELS {
@@ -298,7 +340,7 @@ pub fn chips(s: &App, t: &Theme, layer: &mut Vec<El>) -> Option<El> {
     if s.effort_supported() {
         let shown = subject.choices.effort.map_or("Default effort", effort_words);
         let help = "How hard the agent thinks on this thread's next message (⌘⇧E)".to_owned();
-        let face_e = face(t, "chip-effort", "Effort", shown, subject.choices.effort.is_some(), help, open == Some(Chip::Effort));
+        let face_e = face(t, "chip-effort", "Effort", shown, if compact && subject.choices.effort.is_none() { "Effort" } else { shown }, subject.choices.effort.is_some(), help, open == Some(Chip::Effort));
         let current = subject.choices.effort;
         let mut rows = vec![row_of("chip-effort-default", "Default", current.is_none(), std::rc::Rc::new(|s: &mut App| s.choose(|c| c.effort = None))).description("Claude Code's choice")];
         for e in [Effort::Low, Effort::Medium, Effort::High] {
@@ -312,7 +354,7 @@ pub fn chips(s: &App, t: &Theme, layer: &mut Vec<El>) -> Option<El> {
     let settings = s.settings_access();
     let limit = s.limit_of(&subject);
     let help = format!("What the agent may do without asking, on this thread ({}) (⌘⇧A)", access_words(mode));
-    let face_a = face(t, "chip-access", "Access", access_short(mode), chosen, help, open == Some(Chip::Access));
+    let face_a = face(t, "chip-access", "Access", access_short(mode), if compact { access_tiny(mode) } else { access_short(mode) }, chosen, help, open == Some(Chip::Access));
     // "As in Settings" says what then applies: Settings' mode, or, when the thread's cat has less, the cat's (the chip, the tick and
     // the run's real mode agree).
     let applies = match &limit {
