@@ -117,3 +117,11 @@ pub fn overview(s: &mut App) {
     s.term.dev.insert(root.clone(), DevServer { task: root.clone(), state: DevState::Off, command: Some("pnpm run dev".into()), source: Some(DevSource::Dev), custom: None, terminal: None, url: None });
     s.pane.tab.insert(root, Tab::Overview);
 }
+
+/// Overview with a shell open and no dev server found in the project: the line says where to set one.
+pub fn overview_no_dev(s: &mut App) {
+    let root = base(s);
+    s.term.lists.insert(root.clone(), vec![info(&root, "term_1", TerminalKind::Shell, "Terminal 1", None, true, None, None)]);
+    s.term.dev.insert(root.clone(), DevServer { task: root.clone(), state: DevState::Off, command: None, source: None, custom: None, terminal: None, url: None });
+    s.pane.tab.insert(root, Tab::Overview);
+}

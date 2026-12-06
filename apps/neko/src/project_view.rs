@@ -118,7 +118,7 @@ fn running(s: &App, t: &Theme, ws: &str) -> El {
         rows.push(cat_row(s, t, "project-running-cat", c, ws));
     }
     if rows.is_empty() {
-        rows.push(empty_line(t, "project-running-empty", "Nothing is running here."));
+        rows.push(empty_line(t, "project-running-empty", "Nothing is running here. A thread you start in this project shows here while it works."));
     }
     section(t, "project-running", "Running now", (!live.is_empty()).then_some(live.len()), rows)
 }
@@ -127,7 +127,7 @@ fn cats(s: &App, t: &Theme, ws: &str) -> El {
     let here = cats_here(s, ws);
     let mut rows: Vec<El> = here.iter().map(|c| cat_row(s, t, "project-cat", c, ws)).collect();
     if rows.is_empty() {
-        rows.push(empty_line(t, "project-cats-empty", "No cat has worked here yet."));
+        rows.push(empty_line(t, "project-cats-empty", "No cat has worked here yet. A cat that works in this project is listed here."));
     }
     section(t, "project-cats", "Cats here", (!here.is_empty()).then_some(here.len()), rows)
 }
@@ -142,7 +142,7 @@ fn threads_section(s: &App, t: &Theme, w: &Workspace) -> El {
         rows.push(row().child(Button::<App>::new("project-threads-more", format!("Show {} more", all.len() - take)).variant(ButtonVariant::Link).size(Size::Sm).on_press(move |s: &mut App| s.flip(&k)).build(t)));
     }
     if all.is_empty() {
-        rows.push(empty_line(t, "project-threads-empty", "No threads in this project yet."));
+        rows.push(empty_line(t, "project-threads-empty", "No threads in this project yet. Start one from New thread."));
         if w.is_active() && !w.missing && s.import_offer_in(&w.id) {
             rows.push(crate::import_view::offer(s, t, true, Some(&w.id)));
         }

@@ -391,7 +391,7 @@ fn file_body(s: &App, t: &Theme, c: &Cat, name: &str) -> El {
     body = body.child(text(about).key("cattain-file-about").font(t.ty.sm).color(t.ink_muted()).wrap().min_w(0.0));
     if !f.editable {
         if f.text.trim().is_empty() {
-            return body.child(text(format!("{} has not written {name} yet.", c.name)).key("cattain-file-empty").font(t.ty.sm).color(t.ink_faint()));
+            return body.child(text(format!("{} has not written {name} yet. It shows here once it does.", c.name)).key("cattain-file-empty").font(t.ty.sm).color(t.ink_faint()));
         }
         return body.child(paint_state(col().key("cattain-file-read").w_full().padding(t.space.at(3.0)).radius(t.radius.lg).round_as(t), &t.mat.well, States::default()).child(Response::new("cattain-file-words", demoted(&f.text)).selectable(true).column(crate::pane::MAX_WIDTH).build(t)));
     }

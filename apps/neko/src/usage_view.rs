@@ -115,7 +115,7 @@ fn totals(s: &App, t: &Theme, r: &UsageReport) -> El {
     let sum = &r.total;
     let sec = col().key("usage-totals").w_full().gap(t.space.at(3.0)).child(head(t, "usage-totals", "Tokens"));
     if sum.is_empty() {
-        return sec.child(text(format!("No runs {}.", s.usage_range.phrase())).key("usage-empty").font(t.ty.base).color(t.ink_muted()));
+        return sec.child(text(format!("No runs {}. Runs add up here once a thread has worked.", s.usage_range.phrase())).key("usage-empty").font(t.ty.base).color(t.ink_muted()));
     }
     let hit = hit_words(sum);
     let said = match &hit {

@@ -434,6 +434,9 @@ pub fn needs_view(s: &App, t: &Theme) -> El {
         let words = if waiting { "Loading…" } else { "Nothing needs you right now." };
         // It fades in once the last item has faded out, never over it (and over its "1 waiting").
         page = page.child(text(words).key("needs-empty").role("status").font(t.ty.base).color(t.ink_muted()).wrap().min_w(0.0).transition(rune::Transition::opacity()).enter_delay(EMPTY_AFTER));
+        if !waiting {
+            page = page.child(text("A request or a question from a thread shows here, and Neko tells you.").key("needs-empty-next").font(t.ty.sm).color(t.ink_faint()).wrap().min_w(0.0).transition(rune::Transition::opacity()).enter_delay(EMPTY_AFTER));
+        }
         return wrap(t, page.children(crate::draft_card::sent_section(s, t)));
     }
     // The daemon's order: groups by workspace, in the order of their oldest item.

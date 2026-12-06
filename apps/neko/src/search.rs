@@ -74,10 +74,10 @@ impl Category {
     /// What the empty list says when nothing was typed and there is nothing to list.
     pub fn none_yet(self) -> &'static str {
         match self {
-            Category::Threads => "No threads yet.",
-            Category::Cats => "No cats yet.",
-            Category::Projects => "No projects yet.",
-            Category::All | Category::Actions | Category::Settings => "Nothing here yet.",
+            Category::Threads => "No threads yet. Start one with \u{2318}N and it shows here.",
+            Category::Cats => "No cats yet. Make one in Settings, on the Cats page.",
+            Category::Projects => "No projects yet. Add a folder in Settings, on the Projects page.",
+            Category::All | Category::Actions | Category::Settings => "Nothing here yet. Type to search.",
         }
     }
 

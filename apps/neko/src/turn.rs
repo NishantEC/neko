@@ -119,9 +119,32 @@ pub fn hover_with(t: &Theme, key: &str, words: &str, width: f32, message: El, ex
 /// A step's mark, from the one mark per state (`status_mark`): the turning teal ring while it runs, a tick once done, a red dot for a
 /// tool that could not run; a denied step is rune-ui's neutral dash. Two points under the icon's size, so a step stays quiet.
 fn mark(t: &Theme, st: ToolState) -> El {
+    mark_for(t, st, false)
+}
+
+/// Claude Code's own questions and plan wait on the person while they run: nothing is working, so they get the Needs you mark
+/// (`status_mark::Mark::NeedsYou`) and no turning ring.
+pub fn waits_on_person(name: &str) -> bool {
+    matches!(name, "AskUserQuestion" | "ExitPlanMode")
+}
+
+/// The mark a step with this tool name and state has (a denied step draws rune-ui's dash instead, so Idle here).
+pub fn step_mark(name: &str, st: ToolState) -> crate::status_mark::Mark {
+    use crate::status_mark::Mark;
+    match st {
+        ToolState::Running if waits_on_person(name) => Mark::NeedsYou,
+        ToolState::Running => Mark::Working,
+        ToolState::Done => Mark::Done,
+        ToolState::Failed => Mark::Failed,
+        ToolState::Denied => Mark::Idle,
+    }
+}
+
+fn mark_for(t: &Theme, st: ToolState, waiting: bool) -> El {
     let i = t.control.icon;
     let under = t.c.page.bg;
     match st {
+        ToolState::Running if waiting => row().size(i, i).center().a11y_hidden().child(crate::status_mark::glyph(t, crate::status_mark::Mark::NeedsYou, i - 2.0, under)),
         ToolState::Running => row().size(i, i).center().a11y_hidden().child(crate::status_mark::glyph(t, crate::status_mark::Mark::Working, i - 2.0, under)),
         ToolState::Done => row().size(i, i).center().a11y_hidden().child(crate::status_mark::glyph(t, crate::status_mark::Mark::Done, i - 2.0, under)),
         ToolState::Failed => row().size(i, i).center().a11y_hidden().child(crate::status_mark::glyph(t, crate::status_mark::Mark::Failed, i - 2.0, under)),
@@ -139,7 +162,7 @@ pub fn step(s: &App, t: &Theme, key: &str, p: &Part, workdir: &str) -> Option<El
     let open = s.is_open(key);
     let k = key.to_owned();
     let words = text(label).font(t.ty.base).color(t.ink_muted()).min_w(0.0).shrink().truncate_middle();
-    let mut line = FoldLine::<App>::new(key.to_owned(), whole, open).words(words).lead(mark(t, *state)).truncate_middle(true).on_toggle(move |s: &mut App| s.flip(&k));
+    let mut line = FoldLine::<App>::new(key.to_owned(), whole, open).words(words).lead(mark_for(t, *state, waits_on_person(name))).truncate_middle(true).on_toggle(move |s: &mut App| s.flip(&k));
     match (state, exit) {
         (ToolState::Denied, _) => line = line.meta("Denied".to_owned()),
         (ToolState::Failed, _) => line = line.meta("Could not run".to_owned()),
@@ -531,4 +554,19 @@ pub fn step_count<'a>(parts: impl Iterator<Item = &'a Part>) -> usize {
 pub fn stopping(s: &App, t: &Theme) -> Option<El> {
     let r = s.book()?.runs.last()?;
     (r.status == RunStatus::Running && s.stopping.contains(&r.id)).then(|| text("Stopping…").key("run-stopping").role("status").label("Stopping").font(t.ty.sm).color(t.ink_muted()))
+}
+
+#[cfg(test)]
+mod waiting_tests {
+    use super::*;
+    use crate::status_mark::Mark;
+
+    #[test]
+    fn a_question_or_plan_waiting_on_the_person_has_the_needs_you_mark_not_a_ring() {
+        for name in ["AskUserQuestion", "ExitPlanMode"] {
+            assert_eq!(step_mark(name, ToolState::Running), Mark::NeedsYou, "{name}");
+            assert_eq!(step_mark(name, ToolState::Done), Mark::Done, "answered, it is a tick like any step");
+        }
+        assert_eq!(step_mark("Bash", ToolState::Running), Mark::Working, "other running steps keep the turning ring");
+    }
 }

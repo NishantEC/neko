@@ -235,3 +235,20 @@ fn every_settings_arrow_names_a_page_and_the_retire_dialog_links_to_it() {
 fn texts_joined(rt: &Runtime<App>) -> String {
     rt.elements().into_iter().filter_map(|e| e.text).collect::<Vec<_>>().join(" | ")
 }
+
+#[test]
+fn send_a_test_notification_posts_one_note_shaped_like_a_finished_thread() {
+    use neko_app::notify::{Notifier, Recorder, Sent};
+    let mut rt = settings();
+    let rec = Recorder::default();
+    rt.update(|s, _| {
+        s.notifier = Notifier::new(Box::new(rec.clone()));
+        s.set_settings_page(Page::Notifications);
+    });
+    settle(&mut rt);
+    click(&mut rt, "settings-notify-test");
+    let sent = rec.take();
+    assert_eq!(sent.len(), 1, "one press, one notification: {sent:?}");
+    let Sent::Post(note) = &sent[0] else { panic!("a post, not a withdrawal: {sent:?}") };
+    assert_eq!((note.title.as_str(), note.body.as_str()), ("Test", "This is how a finished thread will tell you."));
+}

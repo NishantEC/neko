@@ -101,3 +101,20 @@ fn send_output_to_claude_fills_the_message_box_and_sends_nothing() {
         assert!(s.replies.get(&root).unwrap().text.starts_with("Why does this fail?\n\nOutput from the terminal"));
     });
 }
+
+#[test]
+fn the_project_page_link_reads_as_one_sentence_with_the_full_stop_right_after_it() {
+    for (size, dark) in [((1200.0, 800.0), false), ((1200.0, 800.0), true), ((760.0, 560.0), false)] {
+        let mut rt = runtime(size, dark, scene("terminal-overview-no-dev"));
+        rt.update(|s, _| s.pane.sheet = true);
+        settle(&mut rt);
+        let els = rt.elements();
+        let lead = els.iter().find(|e| e.text.as_deref() == Some("No dev server found. Set one on the ")).expect("the sentence's start");
+        let link = els.iter().find(|e| e.text.as_deref() == Some("Project page")).expect("the link's words");
+        let stop = els.iter().find(|e| e.text.as_deref() == Some(".") && e.rect[1] >= link.rect[1] - 4.0 && e.rect[1] <= link.rect[1] + link.rect[3]).expect("the full stop");
+        let before = link.rect[0] - (lead.rect[0] + lead.rect[2]);
+        let after = stop.rect[0] - (link.rect[0] + link.rect[2]);
+        assert!(before.abs() <= 1.0, "the link follows the words at once, not {before} points on ({size:?}, dark {dark})");
+        assert!(after.abs() <= 1.0, "the full stop follows the link at once, not {after} points on ({size:?}, dark {dark})");
+    }
+}

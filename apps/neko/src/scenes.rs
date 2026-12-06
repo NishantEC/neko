@@ -244,6 +244,7 @@ pub const SCENES: &[Scene] = &[
     ("threads-back-from-snooze", |s| { threads_back_from_snooze(s); finish(s) }),
     ("threads-snooze-menu", |s| { threads_snooze_menu(s); finish(s) }),
     ("threads-snooze-dialog", |s| { threads_snooze_dialog(s); finish(s) }),
+    ("task-waiting-questions", |s| { task_waiting_questions(s); finish(s) }),
     ("thread-band-menu", |s| { thread_band_menu(s); finish(s) }),
     ("sparse-working", |s| { sparse_working(s); finish(s) }),
     ("sparse-needs-you", |s| { sparse_needs_you(s); finish(s) }),
@@ -415,6 +416,7 @@ pub const SCENES: &[Scene] = &[
     ("terminal-dev-stopped", |s| { terminal::dev_stopped(s); finish(s) }),
     ("terminal-dev-replace", |s| { terminal::dev_replace(s); finish(s) }),
     ("terminal-overview", |s| { terminal::overview(s); finish(s) }),
+    ("terminal-overview-no-dev", |s| { terminal::overview_no_dev(s); finish(s) }),
     ("import-sheet", |s| { import::sheet(s); finish(s) }),
     ("import-sheet-projects", |s| { import::sheet_projects(s); finish(s) }),
     ("import-sheet-other-folder", |s| { import::sheet_other_folder(s); finish(s) }),
@@ -1344,6 +1346,18 @@ fn task_working(s: &mut App) {
     steps(&mut sc);
     sc.tool("Edit", "src/menu.rs", "{\n  \"file_path\": \"src/menu.rs\"\n}", "The file was edited.", ToolState::Done, 2);
     sc.say("I renamed the button in the toolbar and the menu item. Now I am checking that the old label appears", false);
+    let r = run("run_1", task, RunStatus::Running, start(s), 0);
+    open_with(s, TaskStatus::Working, vec![r], vec![sc]);
+}
+
+/// The agent asked the person two questions and waits: the step wears the Needs you mark, not the turning ring.
+fn task_waiting_questions(s: &mut App) {
+    let task = &sample_tasks()[1];
+    let mut sc = Script::new(task, "run_1", start(s));
+    steps(&mut sc);
+    let qs = "{\n  \"questions\": [\n    {\"question\": \"Which branch?\"},\n    {\"question\": \"Rename the menu item too?\"}\n  ]\n}";
+    sc.tool("AskUserQuestion", "", qs, "", ToolState::Running, 0);
+    sc.tool("ExitPlanMode", "", "{}", "", ToolState::Running, 0);
     let r = run("run_1", task, RunStatus::Running, start(s), 0);
     open_with(s, TaskStatus::Working, vec![r], vec![sc]);
 }

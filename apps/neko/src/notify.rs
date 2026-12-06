@@ -345,9 +345,9 @@ impl Notifier {
         }
     }
 
-    /// Settings' "Send a test notification".
+    /// Settings' "Send a test notification": shaped like a finished thread's (the Mac adds "Neko" above the title).
     pub fn test(&mut self) {
-        self.poster.post(&Note { id: TEST_ID.into(), title: "Neko".into(), body: "Notifications from Neko look like this.".into(), info: Vec::new(), buttons: Vec::new() });
+        self.poster.post(&Note { id: TEST_ID.into(), title: "Test".into(), body: "This is how a finished thread will tell you.".into(), info: Vec::new(), buttons: Vec::new() });
     }
 
     /// Whether a notification for `task` is in Notification Center now.

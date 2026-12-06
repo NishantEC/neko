@@ -73,7 +73,7 @@ fn nothing_known_says_so_and_has_no_meter() {
     let rt = runtime((1200.0, 800.0), false, scene("usage-empty"));
     let t = texts(&rt);
     assert!(t.iter().any(|x| x.starts_with("Claude Code has not reported a limit yet")), "{t:?}");
-    assert!(t.iter().any(|x| x == "No runs today."), "{t:?}");
+    assert!(t.iter().any(|x| x == "No runs today. Runs add up here once a thread has worked."), "{t:?}");
     assert!(!has_key(&rt, "usage-meter"));
 }
 

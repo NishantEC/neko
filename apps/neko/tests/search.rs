@@ -423,7 +423,7 @@ fn nothing_found_says_what_was_searched_and_an_empty_tab_says_what_there_is_not_
         s.palette.sent = Some(String::new());
     });
     settle(&mut rt);
-    assert!(said(&rt, "No cats yet."));
+    assert!(said(&rt, "No cats yet. Make one in Settings, on the Cats page."));
 }
 
 #[test]

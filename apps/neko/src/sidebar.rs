@@ -801,7 +801,7 @@ fn group(s: &App, t: &Theme, g: &threads::Group<'_>, layer: &mut Vec<El>) -> El 
         if waiting || s.tasks.is_empty() {
             return sec;
         }
-        let none = text("No threads yet").key(format!("{key}-none")).font(t.ty.sm).color(t.ink_faint());
+        let none = text("No threads yet. Press \u{2318}N to start one.").key(format!("{key}-none")).font(t.ty.sm).color(t.ink_faint());
         return sec.child(row().h(row_1(t)).pl(indent).center_y().child(none));
     }
     if !g.threads.is_empty() {

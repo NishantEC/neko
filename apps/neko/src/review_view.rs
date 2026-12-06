@@ -149,7 +149,7 @@ const SOURCES: [DiffSource; 3] = [DiffSource::Run, DiffSource::Thread, DiffSourc
 fn nothing(source: DiffSource) -> &'static str {
     match source {
         DiffSource::Run => "This run changed nothing.",
-        DiffSource::Thread => "Nothing changed in this thread.",
+        DiffSource::Thread => "Nothing changed in this thread. Files it edits show here.",
         DiffSource::Uncommitted => "Nothing is waiting to be committed.",
     }
 }

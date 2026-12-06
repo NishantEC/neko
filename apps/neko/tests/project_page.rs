@@ -65,9 +65,9 @@ fn running_now_lists_the_working_thread_with_its_line_and_the_cats_with_their_st
 #[test]
 fn a_project_with_nothing_in_it_says_so_in_plain_words() {
     let rt = runtime((1200.0, 800.0), false, scene("project-page-empty"));
-    assert_eq!(text_of(&rt, "project-running-empty"), "Nothing is running here.");
-    assert_eq!(text_of(&rt, "project-cats-empty"), "No cat has worked here yet.");
-    assert_eq!(text_of(&rt, "project-threads-empty"), "No threads in this project yet.");
+    assert_eq!(text_of(&rt, "project-running-empty"), "Nothing is running here. A thread you start in this project shows here while it works.");
+    assert_eq!(text_of(&rt, "project-cats-empty"), "No cat has worked here yet. A cat that works in this project is listed here.");
+    assert_eq!(text_of(&rt, "project-threads-empty"), "No threads in this project yet. Start one from New thread.");
     assert!(text_of(&rt, "project-rounds-empty").starts_with("No rounds here."));
     assert_eq!(text_of(&rt, "project-brings-mcp-value"), "none (no .mcp.json servers)");
     assert!(!exists(&rt, "project-brings-review"), "nothing to review");

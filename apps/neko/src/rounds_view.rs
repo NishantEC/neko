@@ -74,7 +74,7 @@ fn history(s: &App, t: &Theme, r: &Round) -> El {
         let zone = s.zone();
         let mut list = col().key(format!("round-{}-history-list", r.id)).role("list").label(format!("History of {}", r.name)).w_full().gap(t.space.at(1.0)).pl(t.space.at(1.0));
         if lines.is_empty() {
-            list = list.child(text("Nothing yet: no time has come.").font(t.ty.sm).color(t.ink_faint()));
+            list = list.child(text("Nothing yet. Each time this round starts work, it is listed here.").font(t.ty.sm).color(t.ink_faint()));
         }
         for l in lines.iter().take(HISTORY_SHOWN) {
             let status = l.task.as_ref().and_then(|id| s.task_status(id));

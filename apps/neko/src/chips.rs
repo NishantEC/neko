@@ -58,6 +58,32 @@ fn effort_words(e: Effort) -> &'static str {
     }
 }
 
+/// One plain sentence for each menu item, what choosing it does (under its name).
+pub fn model_line(id: &str) -> Option<&'static str> {
+    Some(match id {
+        "opus" => "The most capable, and the slowest.",
+        "sonnet" => "Strong at most work, and quick.",
+        "haiku" => "The fastest, for small and simple jobs.",
+        _ => return None,
+    })
+}
+
+pub fn effort_line(e: Effort) -> &'static str {
+    match e {
+        Effort::Low => "Quick answers with little thinking.",
+        Effort::Medium => "A balance of thinking and speed.",
+        Effort::High => "Thinks the longest, best for hard problems.",
+    }
+}
+
+pub fn access_line(m: PermissionMode) -> &'static str {
+    match m {
+        PermissionMode::Ask => "Asks you first before anything that could do harm.",
+        PermissionMode::Follow => "Goes by the rules in Claude Code's own settings.",
+        PermissionMode::Full => "Goes ahead with every step without asking you.",
+    }
+}
+
 /// A model's words: its alias's name ("Sonnet"), else the name as the CLI takes it.
 pub fn model_words(model: &str) -> String {
     MODELS.iter().find(|(id, _)| *id == model).map_or_else(|| model.to_owned(), |(_, w)| (*w).to_owned())
@@ -229,7 +255,11 @@ pub fn chips(s: &App, t: &Theme, layer: &mut Vec<El>) -> Option<El> {
     let mut rows = vec![row_of("chip-model-default", "Default", current.is_none(), std::rc::Rc::new(|s: &mut App| s.choose(|c| c.model = None))).description("Claude Code's choice")];
     for (id, words) in MODELS {
         let pick = (*id).to_owned();
-        rows.push(row_of(&format!("chip-model-{id}"), words, current.as_deref() == Some(*id), std::rc::Rc::new(move |s: &mut App| s.choose(|c| c.model = Some(pick.clone())))));
+        let mut r = row_of(&format!("chip-model-{id}"), words, current.as_deref() == Some(*id), std::rc::Rc::new(move |s: &mut App| s.choose(|c| c.model = Some(pick.clone()))));
+        if let Some(line) = model_line(id) {
+            r = r.description(line);
+        }
+        rows.push(r);
     }
     group = group.child(menu(t, layer, "chip-model-menu", "Model", face_m, open == Some(Chip::Model), 200.0, rows));
 
@@ -241,7 +271,7 @@ pub fn chips(s: &App, t: &Theme, layer: &mut Vec<El>) -> Option<El> {
         let current = subject.choices.effort;
         let mut rows = vec![row_of("chip-effort-default", "Default", current.is_none(), std::rc::Rc::new(|s: &mut App| s.choose(|c| c.effort = None))).description("Claude Code's choice")];
         for e in [Effort::Low, Effort::Medium, Effort::High] {
-            rows.push(row_of(&format!("chip-effort-{}", e.flag()), effort_words(e), current == Some(e), std::rc::Rc::new(move |s: &mut App| s.choose(|c| c.effort = Some(e)))));
+            rows.push(row_of(&format!("chip-effort-{}", e.flag()), effort_words(e), current == Some(e), std::rc::Rc::new(move |s: &mut App| s.choose(|c| c.effort = Some(e)))).description(effort_line(e)));
         }
         group = group.child(menu(t, layer, "chip-effort-menu", "Effort", face_e, open == Some(Chip::Effort), 200.0, rows));
     }
@@ -262,6 +292,7 @@ pub fn chips(s: &App, t: &Theme, layer: &mut Vec<El>) -> Option<El> {
     for m in [PermissionMode::Ask, PermissionMode::Follow, PermissionMode::Full] {
         let wider = limit.as_ref().filter(|(cap, _)| m.rank() > cap.rank());
         let mut r = row_of(&format!("chip-access-{}", access_key(m)), access_words(m), chosen && subject.choices.access == Some(m), std::rc::Rc::new(move |s: &mut App| s.choose(|c| c.access = Some(m))));
+        r = r.description(access_line(m));
         if let Some((cap, who)) = wider {
             r = r.disabled(true).description(format!("{who} has \u{201c}{}\u{201d}", access_words(*cap)));
         }
@@ -279,6 +310,16 @@ mod tests {
     fn models_have_their_names_and_an_unknown_one_keeps_its_own() {
         assert_eq!(model_words("sonnet"), "Sonnet");
         assert_eq!(model_words("claude-opus-4-1"), "claude-opus-4-1");
+    }
+
+    #[test]
+    fn every_menu_item_says_in_a_short_sentence_what_it_does() {
+        let mut lines: Vec<&str> = MODELS.iter().map(|(id, _)| model_line(id).unwrap()).collect();
+        lines.extend([Effort::Low, Effort::Medium, Effort::High].map(effort_line));
+        lines.extend([PermissionMode::Ask, PermissionMode::Follow, PermissionMode::Full].map(access_line));
+        for l in lines {
+            assert!(l.split_whitespace().count() < 12 && l.ends_with('.'), "{l}");
+        }
     }
 
     #[test]

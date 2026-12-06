@@ -383,7 +383,9 @@ pub fn overview_section(s: &App, t: &Theme, root: &TaskId) -> El {
                 .center_y()
                 .flex_wrap()
                 .child(text("No dev server found. Set one on the ").font(t.ty.sm).color(t.ink_muted()).a11y_hidden())
-                .child(crate::controls::Control::<App>::new("pane-dev-project", "Project page".to_owned()).name("Open this project's page").variant(ButtonVariant::Link).size(Size::Sm).on_press(move |s: &mut App| s.open_project(&ws)).build(t))
+                // A link's button has the padding of a button; inline in a sentence it takes it back, so the words keep one space
+                // before it and the full stop follows it at once.
+                .child(crate::controls::Control::<App>::new("pane-dev-project", "Project page".to_owned()).name("Open this project's page").variant(ButtonVariant::Link).size(Size::Sm).on_press(move |s: &mut App| s.open_project(&ws)).build(t).ml(-t.metrics.pad_sm).mr(-t.metrics.pad_sm))
                 .child(text(".").font(t.ty.sm).color(t.ink_muted()).a11y_hidden()),
         );
     }
