@@ -508,6 +508,7 @@ impl Headless<'_> {
             self.pump();
             std::thread::sleep(Duration::from_millis(15));
         }
+        self.reveal(sel)?;
         let rt = self.rt()?;
         let all = rt.elements();
         let e = pick(&all, sel)?;
@@ -519,6 +520,34 @@ impl Headless<'_> {
         self.pump();
         self.pump();
         Ok(())
+    }
+
+    /// As a person would: an element that is not on screen (clipped by a scroll area, below the fold) is scrolled into view, the
+    /// area settles, and only then is it pressed. If it is still not visible, the step fails instead of clicking nothing.
+    fn reveal(&mut self, sel: &Value) -> Result<(), String> {
+        let hit = |all: &[ElementInfo], sel: &Value| -> Result<bool, String> {
+            let e = pick(all, sel)?;
+            // An element with no size has nothing to show; the click's own fallback (its rect) stays for those.
+            if e.rect[2] <= 0.0 || e.rect[3] <= 0.0 {
+                return Ok(true);
+            }
+            Ok(e.visible[2] > 1.0 && e.visible[3] > 1.0)
+        };
+        let all = self.rt()?.elements();
+        if hit(&all, sel)? {
+            return Ok(());
+        }
+        let key = pick(&all, sel)?.key.clone();
+        if let Some(key) = key {
+            self.rt()?.update(move |_, tx| tx.scroll_into_view(key.clone()));
+            self.settle();
+        }
+        let all = self.rt()?.elements();
+        if hit(&all, sel)? {
+            self.r.say(&format!("scrolled {} into view", describe(pick(&all, sel)?)));
+            return Ok(());
+        }
+        Err(format!("not visible on screen: {} is clipped away and scrolling did not bring it into view", describe(pick(&all, sel)?)))
     }
 
     fn key(&mut self, ev: KeyEvent) -> Result<(), String> {

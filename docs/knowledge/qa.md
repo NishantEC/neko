@@ -390,6 +390,10 @@ report says "Picture NN-name was taken while still moving" under its notes (also
 and is never hidden. Read those lines: a blinking caret or a looping spinner on screen can cause one, and so can a real
 animation that never ends.
 
+A `click` also acts as a person would (`Headless::reveal`): an element clipped away by a scroll area is scrolled into view
+(Rune's `scroll_into_view`, by key), the area settles, and then it is pressed. If it is still not visible the step fails with "not
+visible on screen" instead of clicking nothing (the Project page's Checks switch sat below the fold once the import offer was added).
+
 So a scenario does not `sleep` to let a transition finish. A `sleep` stays only where it waits for something else (a run's
 events from the daemon, a timer, a negative check that nothing happens); give it a reason in the step's `why` when it is not obvious.
 
