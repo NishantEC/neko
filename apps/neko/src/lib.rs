@@ -33,6 +33,7 @@ pub mod land_view;
 pub mod link;
 pub mod menu;
 pub mod needs_view;
+pub mod pager;
 pub mod new_thread;
 pub mod new_thread_view;
 pub mod notify;
@@ -206,8 +207,9 @@ fn digit(ev: &KeyEvent, tx: &Tx) -> Option<usize> {
 ///
 /// * ⌃1 … ⌃9 open the nth thread of the sidebar (⌥digit types a character on a Mac, so it is not used).
 /// * ⌘. stops the thread in view (Thread ▸ Stop), asking first when it would end kittens too.
-/// * With a request waiting in the thread in view: ⌘↩ allows it once (not a destructive one: that takes a press of its own
-///   button), ⌘⌫ denies it.
+/// * With asks waiting in the thread in view (`pager.rs`): ⌘↩ answers the one on show (allows a request once, not a destructive
+///   one: that takes a press of its own button; approves a plan; submits questions), ⌘⌫ denies a request, digits pick an answer,
+///   ⇧⌘. goes to the next ask.
 pub fn global_keys(s: &mut App, ev: &KeyEvent, tx: &mut Tx) -> bool {
     let m = ev.mods;
     if m.ctrl
@@ -247,24 +249,8 @@ pub fn global_keys(s: &mut App, ev: &KeyEvent, tx: &mut Tx) -> bool {
         }
         return true;
     }
-    if m.cmd
-        && !(m.shift || m.alt || m.ctrl)
-        && matches!(ev.key, Key::Enter | Key::Backspace)
-        && let Some(p) = s.request_in_view()
-    {
-        if tx.key_repeat() {
-            return true;
-        }
-        if p.draft.is_some() {
-            // Sending is the person's press on Send, and skipping is theirs on Skip: no key does either.
-            s.say("A draft is sent or skipped with its own buttons. No key does it.", false);
-        } else if ev.key == Key::Backspace {
-            s.decide(&p.id, neko_protocol::Decision::Deny);
-        } else if p.destructive {
-            s.say("This step cannot be undone, so no key allows it: press its Allow once button.", false);
-        } else {
-            s.decide(&p.id, neko_protocol::Decision::AllowOnce);
-        }
+    // The card above the composer (`pager.rs`): ⌘↩ and ⌘⌫ answer it, digits pick, ⇧⌘. goes to the next ask.
+    if pager::keys(s, ev, tx, digit(ev, tx)) {
         return true;
     }
     false
@@ -485,18 +471,20 @@ pub fn poll(s: &mut App, t: f64, tx: &mut Tx) -> bool {
     // A request appears in the thread in view. Words being typed keep the keyboard (the card's amber edge and its keycaps say ⌘↩
     // and ⌘⌫ answer it from there); otherwise the keyboard moves to the card, with no ring (a card that arrives by itself is not the
     // keyboard's doing: Tab, the arrows or ⌘2 show one), where Return presses nothing.
-    let asking = s.request_in_view().map(|p| p.id);
+    let asking = s.wait_focus_key();
     if asking != s.request_seen {
-        if let Some(id) = &asking {
+        if let Some(key) = &asking {
             if !s.typing_in_composer() {
                 if s.open.is_some() {
                     s.reply_mut().focused = false;
                 }
-                tx.focus(format!("perm-{}", id.0), false);
+                tx.focus(key.clone(), false);
             }
-            if let Some(words) = s.request_words(id) {
-                s.say(words, true);
-            }
+        }
+        if asking.is_some()
+            && let Some(words) = s.wait_announcement()
+        {
+            s.say(words, true);
         }
         s.request_seen = asking;
     }

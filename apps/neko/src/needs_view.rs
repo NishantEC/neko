@@ -233,7 +233,7 @@ pub(crate) fn item_row(s: &App, t: &Theme, item: &NeedsItem, workspace: &str, po
         }
         Need::Permission { permission } => match &permission.person {
             Some(PersonAsk::Questions { questions }) => {
-                body = body.child(crate::ask_card::askq_answers(s, t, &item.id, permission, questions, open.take()));
+                body = body.child(crate::ask_card::askq_answers(s, t, &item.id, permission, questions, open.take(), None));
                 own_controls = true;
             }
             Some(PersonAsk::Plan { plan }) => {
@@ -281,7 +281,7 @@ pub(crate) fn item_row(s: &App, t: &Theme, item: &NeedsItem, workspace: &str, po
             if !options.is_empty() {
                 body = body.child(text(asked.clone()).key(format!("{key}-what")).font(t.ty.base).color(t.ink()).wrap().min_w(0.0).selectable(true).a11y_hidden());
             }
-            body = body.child(crate::ask_card::question_answers(s, t, &item.id, &item.task, run, &item.title, options, open.take()));
+            body = body.child(crate::ask_card::question_answers(s, t, &item.id, &item.task, run, &item.title, options, open.take(), None));
             own_controls = true;
         }
         Need::Failure { failure, next, command, .. } => {

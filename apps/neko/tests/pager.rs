@@ -1,0 +1,252 @@
+//! The card above the composer (docs/knowledge/needs-you.md, "The card above the composer"): everything in a thread that waits for the
+//! person in one card, in the order it arrived, with a pager ("2 of 3", ‹ ›, ⇧⌘.), numbered answers picked with digits, a multi-select,
+//! "Other…", answers kept and sent together with one Submit, the keys that never act while words are typed, a kitten's question, a
+//! plan's approval and the Outbox's own rule (no key answers a draft), on scenes and against a real daemon with the fake CLI.
+
+mod support;
+use rune::{Key, Mods, Runtime};
+use support::*;
+
+use neko_app::state::App;
+
+fn scene(name: &str) -> fn(&mut App) {
+    scenes().iter().find(|s| s.0 == name).unwrap_or_else(|| panic!("no scene {name}")).1
+}
+
+fn has_key(rt: &Runtime<App>, key: &str) -> bool {
+    rt.elements().iter().any(|e| e.key.as_deref() == Some(key))
+}
+
+fn texts(rt: &Runtime<App>) -> Vec<String> {
+    rt.elements().into_iter().filter(|e| e.opacity > 0.0).filter_map(|e| e.text).collect()
+}
+
+fn node(rt: &Runtime<App>, key: &str) -> serde_json::Value {
+    nodes(&rt.accessibility_json()).into_iter().map(|(_, n)| n).find(|n| str_of(n, "key") == key).unwrap_or_else(|| panic!("{key} is not in the tree"))
+}
+
+fn focus(rt: &Runtime<App>) -> Option<String> {
+    rt.presented_focus_key().map(str::to_owned)
+}
+
+fn cmd() -> Mods {
+    Mods { cmd: true, ..Mods::default() }
+}
+
+fn typed(rt: &Runtime<App>) -> String {
+    rt.state.reply_box().map(|r| r.text.clone()).unwrap_or_default()
+}
+
+const REQUEST: &str = "perm:perm_run_1_bash";
+const QUESTIONS: &str = "perm:perm_run_1_AskUserQuestion";
+const PLAN: &str = "perm:perm_run_1_ExitPlanMode";
+
+fn items(rt: &Runtime<App>) -> Vec<String> {
+    rt.state.waits().iter().map(neko_app::pager::Wait::item).collect()
+}
+
+fn picks(rt: &Runtime<App>, item: &str, q: usize) -> Vec<usize> {
+    rt.state.ask_ui.get(item).and_then(|u| u.picks.get(&q)).map(|p| p.iter().copied().collect()).unwrap_or_default()
+}
+
+fn digit(rt: &mut Runtime<App>, n: char) {
+    press(rt, Key::Text(n.to_string()), Mods::default());
+    settled(rt);
+}
+
+/// Lets the card that left finish fading out (a card that arrives or leaves settles over a moment).
+fn settled(rt: &mut Runtime<App>) {
+    for _ in 0..8 {
+        rt.frame(0.3);
+    }
+}
+
+fn page(rt: &mut Runtime<App>, key: &str) {
+    click(rt, key);
+    settled(rt);
+}
+
+#[test]
+fn everything_waiting_in_a_thread_is_one_card_in_the_order_it_arrived() {
+    let rt = runtime((1200.0, 800.0), false, scene("task-pager"));
+    assert_eq!(items(&rt), [REQUEST, QUESTIONS, PLAN], "a request, then the questions, then the plan");
+    // One card, on its first page: the request. The others are not drawn, and nothing of them is in the transcript.
+    assert!(has_key(&rt, "waiting") && has_key(&rt, "perm-perm_run_1_bash"));
+    assert!(!has_key(&rt, "perm-perm_run_1_AskUserQuestion") && !has_key(&rt, "perm-perm_run_1_ExitPlanMode"));
+    assert_eq!(texts(&rt).iter().filter(|t| t.as_str() == "1 of 3").count(), 1);
+    let region = node(&rt, "waiting");
+    assert_eq!((str_of(&region, "role"), str_of(&region, "name")), ("region", "Waiting for you, 1 of 3"));
+    assert_eq!(texts(&rt).iter().filter(|t| t.contains("cargo test --package acme-app labels")).count(), 1, "what it asks is on screen once");
+}
+
+#[test]
+fn one_ask_has_no_pager_and_is_still_a_named_region() {
+    let rt = runtime((1200.0, 800.0), false, scene("task-needs-you"));
+    assert_eq!(rt.state.waits().len(), 1);
+    assert!(!has_key(&rt, "waiting-pager"));
+    assert_eq!(str_of(&node(&rt, "waiting"), "name"), "Waiting for you");
+}
+
+#[test]
+fn the_pager_pages_with_its_buttons_and_says_where_it_is() {
+    let mut rt = runtime((1200.0, 800.0), false, scene("task-pager"));
+    assert_eq!(str_of(&node(&rt, "waiting-prev"), "name"), "Previous ask");
+    page(&mut rt, "waiting-next");
+    assert!(texts(&rt).iter().any(|t| t == "2 of 3"));
+    assert!(has_key(&rt, "perm-perm_run_1_AskUserQuestion") && !has_key(&rt, "perm-perm_run_1_bash"));
+    assert_eq!(str_of(&node(&rt, "waiting"), "name"), "Waiting for you, 2 of 3");
+    page(&mut rt, "waiting-next");
+    assert!(has_key(&rt, "perm-perm_run_1_ExitPlanMode"));
+    page(&mut rt, "waiting-prev");
+    assert!(texts(&rt).iter().any(|t| t == "2 of 3"));
+}
+
+#[test]
+fn shift_command_period_goes_to_the_next_ask_then_to_the_next_thread() {
+    let mut rt = runtime((1200.0, 800.0), false, scene("task-pager"));
+    let here = rt.state.open.clone().unwrap();
+    let other = rt.state.tasks.iter().find(|t| t.id != here).unwrap().clone();
+    let item = |id: &str, task: &neko_protocol::TaskId, title: &str, since: i64| neko_protocol::NeedsItem {
+        id: id.into(),
+        task: task.clone(),
+        workspace: String::new(),
+        title: title.into(),
+        cat: String::new(),
+        cat_name: String::new(),
+        since_ms: since,
+        need: neko_protocol::Need::Failure { failure: neko_protocol::FailureKind::Crashed, text: "Stopped.".into(), next: None, command: None },
+        subagent: None,
+    };
+    let here_title = rt.state.open_task().unwrap().title.clone();
+    rt.update(move |s, _| s.needs = vec![item("failure:a", &here, &here_title, 1), item("failure:b", &other.id, &other.title, 2)]);
+    let chord = Mods { cmd: true, shift: true, ..Mods::default() };
+    press(&mut rt, Key::Command('.'), chord);
+    settled(&mut rt);
+    assert!(texts(&rt).iter().any(|t| t == "2 of 3"), "the next ask in this thread first");
+    press(&mut rt, Key::Command('.'), chord);
+    settled(&mut rt);
+    assert!(texts(&rt).iter().any(|t| t == "3 of 3"));
+    let first = rt.state.open.clone().unwrap();
+    press(&mut rt, Key::Command('.'), chord);
+    settled(&mut rt);
+    assert_ne!(rt.state.open.as_ref(), Some(&first), "this thread has no more: the next thread that needs the person opens");
+    assert!(rt.state.open_task().is_some());
+}
+
+#[test]
+fn digits_pick_the_numbered_answers_and_a_multi_select_toggles() {
+    let mut rt = runtime((1200.0, 800.0), false, scene("task-pager"));
+    page(&mut rt, "waiting-next");
+    // Numbered rows: the digit is drawn, the answer is still named by its words.
+    let key = format!("need-{QUESTIONS}");
+    assert_eq!(str_of(&node(&rt, &format!("{key}-q0-option-2")), "name"), "A new branch");
+    assert!(has_key(&rt, &format!("{key}-q0-option-2-digit")));
+    assert_eq!(str_of(&node(&rt, &format!("{key}-q0-options")), "role"), "radio-group");
+    assert_eq!(str_of(&node(&rt, &format!("{key}-q1-options")), "role"), "group", "a multi-select is a group of checkboxes");
+    // The first question that has no answer takes the digit; then the second, which toggles.
+    digit(&mut rt, '2');
+    assert_eq!(picks(&rt, QUESTIONS, 0), [1]);
+    digit(&mut rt, '1');
+    digit(&mut rt, '3');
+    assert_eq!(picks(&rt, QUESTIONS, 1), [0, 2]);
+    digit(&mut rt, '1');
+    assert_eq!(picks(&rt, QUESTIONS, 1), [2], "a second press takes the pick back");
+    // Nothing was sent by picking: the card is still here, with Submit ready.
+    assert!(has_key(&rt, "perm-perm_run_1_AskUserQuestion"));
+    assert!(has_key(&rt, &format!("{key}-send")));
+}
+
+#[test]
+fn the_digit_after_the_last_answer_opens_other_and_the_box_takes_the_next_keys() {
+    let mut rt = runtime((1200.0, 800.0), false, scene("task-pager"));
+    page(&mut rt, "waiting-next");
+    let key = format!("need-{QUESTIONS}");
+    assert!(!has_key(&rt, &format!("{key}-q0-other-reply")));
+    digit(&mut rt, '4');
+    assert!(has_key(&rt, &format!("{key}-q0-other-reply")), "Other… shows its box");
+    // The box has the keyboard: a digit is typed into it, not taken as a pick.
+    digit(&mut rt, '2');
+    assert_eq!(picks(&rt, QUESTIONS, 0), Vec::<usize>::new());
+}
+
+#[test]
+fn digits_are_not_taken_while_words_are_typed_in_the_composer() {
+    let mut rt = runtime((1200.0, 800.0), false, scene("task-pager"));
+    page(&mut rt, "waiting-next");
+    click(&mut rt, "reply-input");
+    press(&mut rt, Key::Text("abc".into()), Mods::default());
+    digit(&mut rt, '1');
+    assert_eq!(typed(&rt), "abc1", "the digit is typed");
+    assert!(picks(&rt, QUESTIONS, 0).is_empty(), "and picks nothing");
+    // With the composer empty (even focused) a digit picks.
+    rt.update(|s, _| *s.reply_mut() = rune::TextEdit::default());
+    digit(&mut rt, '1');
+    assert_eq!(picks(&rt, QUESTIONS, 0), [0]);
+    assert_eq!(typed(&rt), "");
+}
+
+#[test]
+fn a_request_page_answers_to_the_command_keys_only_and_digits_do_nothing() {
+    let mut rt = runtime((1200.0, 800.0), false, scene("task-pager"));
+    digit(&mut rt, '1');
+    assert!(rt.state.answers.is_empty(), "a digit never allows a request");
+    press(&mut rt, Key::Enter, cmd());
+    assert_eq!(rt.state.answers.last().map(|a| (a.0 .0.as_str(), a.1)), Some(("perm_run_1_bash", neko_protocol::Decision::AllowOnce)));
+}
+
+#[test]
+fn recommended_is_a_tag_beside_the_answer_and_the_answer_keeps_its_words() {
+    let mut rt = runtime((1200.0, 800.0), false, scene("task-pager-together"));
+    page(&mut rt, "waiting-prev");
+    let key = format!("need-{}", "perm:perm_run_1_AskUserQuestion");
+    assert_eq!(str_of(&node(&rt, &format!("{key}-q0-option-0")), "name"), "SQLite");
+    assert!(texts(&rt).iter().any(|t| t == "Recommended"));
+    assert!(!texts(&rt).iter().any(|t| t.contains("(Recommended)")));
+}
+
+#[test]
+fn several_questions_keep_their_answers_and_one_submit_waits_for_all_of_them() {
+    let mut rt = runtime((1200.0, 800.0), false, scene("task-pager-together"));
+    assert_eq!(rt.state.together_count(), 2);
+    assert!(texts(&rt).iter().any(|t| t == "Submit 2 answers"));
+    assert!(!rt.state.together_ready(), "the second question's other part is not answered");
+    // Paging away keeps what was picked.
+    page(&mut rt, "waiting-prev");
+    assert!(texts(&rt).iter().any(|t| t == "1 of 2"));
+    page(&mut rt, "waiting-next");
+    assert_eq!(picks(&rt, "perm:perm_run_1_AskUserQuestion_2", 0), [2]);
+    // ⌘↩ with one question open does not send: it goes to the one that is not answered.
+    page(&mut rt, "waiting-prev");
+    press(&mut rt, Key::Enter, cmd());
+    settled(&mut rt);
+    assert!(texts(&rt).iter().any(|t| t == "2 of 2"), "it went to the question with no answer");
+    assert_eq!(rt.state.waits().len(), 2, "nothing was answered");
+    digit(&mut rt, '1');
+    assert!(rt.state.together_ready());
+}
+
+#[test]
+fn a_kittens_question_passed_up_is_in_the_card_once() {
+    let rt = runtime((1200.0, 800.0), false, scene("question-to-person"));
+    let waits = rt.state.waits();
+    assert!(matches!(waits.as_slice(), [neko_app::pager::Wait::Question { .. }]), "{waits:?}");
+    let t = texts(&rt);
+    assert!(t.iter().any(|x| x == "Kitten 1 has a question"), "{t:?}");
+    assert_eq!(t.iter().filter(|x| x.starts_with("Which database should the migration target")).count(), 1, "the question is on screen once: {t:?}");
+    assert_eq!(str_of(&node(&rt, "waiting"), "name"), "Waiting for you");
+}
+
+#[test]
+fn a_draft_is_in_the_card_and_no_key_answers_it() {
+    let mut rt = runtime((1200.0, 800.0), false, scene("task-outbox-draft"));
+    let waits = rt.state.waits();
+    assert!(matches!(waits.as_slice(), [neko_app::pager::Wait::Draft(_)]), "{waits:?}");
+    let before = rt.state.answers.len();
+    press(&mut rt, Key::Enter, cmd());
+    press(&mut rt, Key::Backspace, cmd());
+    digit(&mut rt, '1');
+    press(&mut rt, Key::Escape, Mods::default());
+    assert_eq!(rt.state.answers.len(), before, "the Outbox's rule: only the person's own press on Send or Skip answers it");
+    assert_eq!(rt.state.waits().len(), 1);
+    let _ = focus(&rt);
+}

@@ -30,6 +30,16 @@ idle, typing, working and waiting, at 1280, 1100 and the 760 minimum (`tests/com
 "Steer the agent (⌥↩ to queue)". Escape stops the agent only from an empty box; with words typed it stops nothing (⌘. stops from
 anywhere, `app-shell.md`, "Keyboard safety"). It never answers a request.
 
+## The card for what waits on the person
+
+Above the box, and above the lines below, sits the one card of everything the thread waits on the person for (`needs-you.md`, "The
+card above the composer"): requests, questions, a plan, a draft. While a request waits the composer does not send (Return keeps the
+words) and Escape never stops the run; the card's keys are ⌘↩ (the primary answer), ⌘⌫ (deny a request), digits (pick a numbered
+answer) and ⇧⌘. (the next ask). The composer's tooltip says which ("Answer the request above the box. ⌘↩ allows it once, ⌘⌫ denies
+it." / "Answer the question above the box: a number picks, ⌘↩ submits."). **Typing is never hijacked:** ⌘ chords never type, so they
+answer from the box as before; a digit picks only when the composer has no words (an empty box, focused or not) and no box on the
+card has the keyboard. A draft's keys do nothing, in any state.
+
 ## What waits above the composer
 
 One block with a hairline between rows, each one line, in the order the messages were sent:

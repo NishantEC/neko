@@ -22,6 +22,8 @@ Own copy scenario: `copy-ready-to-run` (a placeholder JS project, acme-web, with
 
 `busy-provider` plays the fake CLI's `busy` script: the retrying line, the card, Needs you, and Try again ending in a finished run.
 
+Card scenarios (`needs-you.md`, "The card above the composer"): `pager-keys` (the fake CLI's `askmany` asks three things at once, two questions of Claude Code's own and a request; they are one card, "1 of 3", answered with keys only: digits, ⇧⌘., ⌘↩ twice; the agent's last words say what each answer was) and `pager-next-thread` (⇧⌘. from one thread to the next that needs the person, a plan approved with ⌘↩, a question answered with a digit).
+
 Approvals scenario: `approval-words` (Always allow names its rule, each answer leaves a line, Overview lists Rules in this thread and Remove makes the next request ask again).
 
 Plugins page scenarios: `plugins-list` (the compact list, the Add… menu, the Catalog with no network, a row's own switch, search opening a card), `plugins-remove-leaves-nothing` (Remove names what goes; the secrets file, the kept copies and the removal mark hold nothing after), `plugins-safe-mode` (the app menu's Start Without Plugins through the rig's `menu` step: banner, rows Off, switch inert, leaving) and `plugins-go-back`. The `menu` step runs a menu item's action by its id (`neko_app::menu::action`), since the headless window has no native menu.

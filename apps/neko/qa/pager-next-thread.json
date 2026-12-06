@@ -1,0 +1,207 @@
+{
+  "name": "pager-next-thread",
+  "title": "Shift-command-period goes to the next thread that needs you",
+  "about": "In ask mode two threads each wait on the person: the first on a plan, the second on a question. Shift-command-period from the second opens the first (Needs you's order wraps), command-return approves the plan, and shift-command-period again lands on the question, where a digit answers it. Keys only after the two messages. The real window's accessibility tree goes stale (voiceover.md), so a window run keeps the pictures and the daemon-side outcome; the words are checked headless.",
+  "cli": [
+    "fake"
+  ],
+  "window": true,
+  "size": [
+    1280,
+    800
+  ],
+  "steps": [
+    {
+      "do": "key",
+      "key": "cmd+,"
+    },
+    {
+      "do": "wait",
+      "until": {
+        "see": {
+          "key": "settings-page-permissions"
+        }
+      },
+      "within": 10,
+      "expect": "Settings opens"
+    },
+    {
+      "do": "click",
+      "on": {
+        "key": "settings-page-permissions"
+      }
+    },
+    {
+      "do": "wait",
+      "until": {
+        "see": {
+          "key": "settings-mode-1"
+        }
+      },
+      "within": 10,
+      "expect": "Settings lists the permission modes"
+    },
+    {
+      "do": "click",
+      "on": {
+        "key": "settings-mode-1"
+      }
+    },
+    {
+      "do": "sleep",
+      "secs": 0.5
+    },
+    {
+      "do": "key",
+      "key": "cmd+n"
+    },
+    {
+      "do": "click",
+      "on": {
+        "key": "composer-input"
+      }
+    },
+    {
+      "do": "type",
+      "text": "Plan the rename [fake:plan]"
+    },
+    {
+      "do": "key",
+      "key": "return"
+    },
+    {
+      "do": "wait",
+      "until": {
+        "see": {
+          "key": "waiting"
+        }
+      },
+      "within": 20,
+      "expect": "The first thread's plan is a card"
+    },
+    {
+      "do": "key",
+      "key": "cmd+n"
+    },
+    {
+      "do": "click",
+      "on": {
+        "key": "composer-input"
+      }
+    },
+    {
+      "do": "type",
+      "text": "Pick a branch [fake:askq]"
+    },
+    {
+      "do": "key",
+      "key": "return"
+    },
+    {
+      "do": "wait",
+      "until": {
+        "see": {
+          "text": "Which branch should it go on?"
+        }
+      },
+      "within": 20,
+      "expect": "The second thread's question is a card",
+      "window": false
+    },
+    {
+      "do": "sleep",
+      "secs": 1.5
+    },
+    {
+      "do": "snap",
+      "name": "second-thread",
+      "expect": "The question, numbered, in the second thread"
+    },
+    {
+      "do": "key",
+      "key": "cmd+shift+."
+    },
+    {
+      "do": "wait",
+      "until": {
+        "see": {
+          "label": "Has a plan for you to approve"
+        }
+      },
+      "within": 10,
+      "expect": "Shift-command-period opened the other thread, on its plan",
+      "window": false
+    },
+    {
+      "do": "sleep",
+      "secs": 1.5
+    },
+    {
+      "do": "snap",
+      "name": "first-thread",
+      "expect": "The plan card in the first thread"
+    },
+    {
+      "do": "key",
+      "key": "cmd+return"
+    },
+    {
+      "do": "wait",
+      "until": {
+        "see": {
+          "text": "The plan is approved, so I renamed the button and the tests pass."
+        }
+      },
+      "within": 20,
+      "expect": "Command-return approved the plan",
+      "window": false
+    },
+    {
+      "do": "sleep",
+      "secs": 1.5
+    },
+    {
+      "do": "key",
+      "key": "cmd+shift+."
+    },
+    {
+      "do": "wait",
+      "until": {
+        "see": {
+          "text": "Which branch should it go on?"
+        }
+      },
+      "within": 10,
+      "expect": "The next thread that needs the person is the question",
+      "window": false
+    },
+    {
+      "do": "sleep",
+      "secs": 1.5
+    },
+    {
+      "do": "key",
+      "key": "1"
+    },
+    {
+      "do": "wait",
+      "until": {
+        "see": {
+          "text": "You picked main. I'll go on with that."
+        }
+      },
+      "within": 20,
+      "expect": "A digit answered it",
+      "window": false
+    },
+    {
+      "do": "sleep",
+      "secs": 1.5
+    },
+    {
+      "do": "snap",
+      "name": "done",
+      "expect": "Nothing waits any more"
+    }
+  ]
+}

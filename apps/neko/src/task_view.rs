@@ -398,7 +398,8 @@ fn part_el(s: &App, t: &Theme, book: &Book, r: &Run, w: &Who, p: &Part, streamin
     match &p.body {
         PartBody::Thinking { .. } => turn::thought(s, t, &key, p),
         PartBody::Tool { .. } => turn::step(s, t, &key, p, &r.workdir),
-        PartBody::Permission { permission } => book.permissions.get(permission).map(|perm| turn::request(s, t, perm, &w.subject(), s.typing_in_composer())),
+        // A request still waiting is the card above the composer (`pager.rs`); the transcript keeps the line of its answer.
+        PartBody::Permission { permission } => book.permissions.get(permission).filter(|perm| perm.state != neko_protocol::PermissionState::Pending).map(|perm| turn::request(s, t, perm, &w.subject(), false)),
         PartBody::Agent { text: words, .. } if words.trim().is_empty() => None,
         PartBody::Agent { text: words, .. } => Some(answer(t, &key, words, streaming, last, muted)),
         PartBody::Notice { .. } => crate::busy_card::card(s, t, book, p).or_else(|| notice(t, p)),
@@ -945,11 +946,18 @@ pub fn task_view(s: &App, t: &Theme, layer: &mut Vec<El>) -> El {
     let mut foot = col().key("reply-area").w_full().max_w(COLUMN).gap(t.space.at(2.0));
     // A subagent is read, not talked to: no composer, a quiet line and the way back (and Stop while it works).
     if task.subagent.is_some() {
+        if let Some(w) = crate::pager::card(s, t, task) {
+            foot = foot.child(w);
+        }
         foot = foot.child(crate::subagents_view::readonly_foot(s, t, task));
     } else {
         // Claude Code is not installed or not signed in: the one band that says so, above everything the box carries.
         if let Some(b) = crate::account_band::band(s, t) {
             foot = foot.child(b);
+        }
+        // Everything that waits for the person, in one card, above everything else the box carries (`pager.rs`).
+        if let Some(w) = crate::pager::card(s, t, task) {
+            foot = foot.child(w);
         }
         // Above the box: what waits to be read or sent, then the one thin line of what still runs.
         if let Some(w) = crate::composer::waiting(s, t) {

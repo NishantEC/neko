@@ -19,6 +19,9 @@ approves", "⌃2 switches threads") and passes only once that lands: run it afte
 | 5 | ⌘. with focus anywhere while a run works | The run stops | not yet |
 | 6 | Tab through the window | A focus ring at every stop, in reading order, and no stop on something hidden | `keyboard` (headless) |
 | 7 | VoiceOver on (⌘F5): move to a request card | Its buttons read "Allow `<command>` once" and "Deny `<command>`" | `ax-request` (batch 5) |
+| 8 | A thread with three asks waiting (the fake CLI's `[fake:askmany]`): press 2, 1, 3, then ⇧⌘. , 2, ⇧⌘. , ⌘↩, ⌘↩ | One card, "1 of 3" to "3 of 3"; the request is allowed by the first ⌘↩ and both questions go back together by the second | `pager-keys` |
+| 9 | Type `abc` in the reply box while a question waits; press 1 | The box says `abc1`; nothing was picked | `pager` tests |
+| 10 | With two threads waiting, press ⇧⌘. | The other thread opens on its first ask; pressing it again comes back | `pager-next-thread` |
 
 ## How to run it
 

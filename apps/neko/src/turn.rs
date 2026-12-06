@@ -239,13 +239,21 @@ pub fn request(s: &App, t: &Theme, p: &Permission, name: &str, typing: bool) -> 
         }
         return line;
     }
+    // A request still waiting is not in the transcript: it is the card above the composer (`pager.rs`), which calls `request_card`.
+    request_card(s, t, p, name, typing, None, None)
+}
+
+/// A request that waits, as the card above the composer: its own card, with the pager's line at the top when other asks wait too
+/// (`pager`), and `together` when several questions wait and one Submit sends them all.
+pub fn request_card(s: &App, t: &Theme, p: &Permission, name: &str, typing: bool, pager: Option<El>, together: Option<bool>) -> El {
+    let key = format!("perm-{}", p.id.0);
     // A step that sends, posts or pays: a draft card, with the exact fields and Send, Edit and Skip (docs/knowledge/outbox.md).
     if let Some(d) = &p.draft {
-        return crate::draft_card::inline(s, t, p, d, name);
+        return crate::draft_card::inline(s, t, p, d, name, pager);
     }
     // Claude Code's own questions and plan have a card of their own, in the words of Needs you.
     if let Some(ask) = &p.person {
-        return person_card(s, t, p, ask, name);
+        return person_card(s, t, p, ask, name, pager, together);
     }
     let destructive = p.destructive;
     let id = p.id.clone();
@@ -299,7 +307,11 @@ pub fn request(s: &App, t: &Theme, p: &Permission, name: &str, typing: bool) -> 
                 .child(text(asks).font(weight(t.ty.sm, t.ty.semibold)).color(if destructive { t.c.danger.fg } else { t.c.warning.fg }).wrap().min_w(0.0).a11y_hidden())
                 .child(text(p.title.clone()).font(weight(t.ty.md, t.ty.semibold)).color(t.ink()).wrap().min_w(0.0)),
         );
-    let mut body = col().w_full().gap(t.space.at(3.0)).child(head);
+    let mut body = col().w_full().gap(t.space.at(3.0));
+    if let Some(p) = pager {
+        body = body.child(p);
+    }
+    body = body.child(head);
     let mut detail = col().w_full().pl(t.control.icon + t.space.at(2.5)).gap(t.space.at(3.0));
     if !p.why.is_empty() {
         detail = detail.child(text(format!("{name} asks because {}", lower_first(&p.why))).key(format!("{key}-why")).font(t.ty.sm).color(t.ink_muted()).wrap().min_w(0.0));
@@ -349,15 +361,15 @@ pub fn request(s: &App, t: &Theme, p: &Permission, name: &str, typing: bool) -> 
 
 /// Claude Code's own question or plan, in the thread where it waits: the same card as in Needs you (`ask_card.rs`). A kitten's is led
 /// by its name ("Kitten 1 has a question"), the agent's own by the verb ("Has a question").
-fn person_card(s: &App, t: &Theme, p: &Permission, ask: &neko_protocol::PersonAsk, name: &str) -> El {
+fn person_card(s: &App, t: &Theme, p: &Permission, ask: &neko_protocol::PersonAsk, name: &str, pager: Option<El>, together: Option<bool>) -> El {
     let item = crate::ask_card::perm_item(&p.id);
     let key = format!("perm-{}", p.id.0);
     let lead = |rest: &str| if name == "Claude" { crate::ask_card::first_upper(rest) } else { format!("{name} {rest}") };
     let (leader, body, label) = match ask {
         neko_protocol::PersonAsk::Plan { plan } => (lead("has a plan for you to approve"), crate::ask_card::plan_answers(s, t, &item, p, plan, None), "A plan to approve".to_owned()),
-        neko_protocol::PersonAsk::Questions { questions } => (lead("has a question"), crate::ask_card::askq_answers(s, t, &item, p, questions, None), questions.first().map_or_else(|| p.title.clone(), |q| q.question.clone())),
+        neko_protocol::PersonAsk::Questions { questions } => (lead("has a question"), crate::ask_card::askq_answers(s, t, &item, p, questions, None, together), questions.first().map_or_else(|| p.title.clone(), |q| q.question.clone())),
     };
-    crate::ask_card::inline_card(t, &key, &leader, None, format!("{leader}: {label}"), body)
+    crate::ask_card::paged_card(t, &key, &leader, None, format!("{leader}: {label}"), body, pager)
 }
 
 pub fn lower_first(s: &str) -> String {

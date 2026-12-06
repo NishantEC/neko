@@ -77,8 +77,10 @@ impl App {
         if self.settings_open || self.needs_open || self.rounds_open || self.briefing_open || self.usage_open {
             return None;
         }
-        let id = self.pending_request()?;
-        self.book()?.permissions.get(&id).cloned()
+        match self.wait_now()?.0 {
+            crate::pager::Wait::Request(p) | crate::pager::Wait::Ask(p) | crate::pager::Wait::Draft(p) => Some(p),
+            crate::pager::Wait::Question { .. } => None,
+        }
     }
 
     /// The person is typing in the thread's composer: it has the keyboard and words in it.

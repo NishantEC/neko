@@ -13,6 +13,7 @@
 //! | `permission` | Asks to run `cargo test` and waits; answers by what Neko said. |
 //! | `plan` | Calls Claude Code's own `ExitPlanMode` with a two-step plan (asked with `can_use_tool`) and waits: approved, it says it did the work; denied, it says "I'll keep planning." and the message it was sent. The answer is recorded (`{"person_answer": …}`). |
 //! | `askq` | Calls `AskUserQuestion` with one question ("Which branch should it go on?", main or release) and waits: allowed, it says the answers it found in `updatedInput.answers`. The answer is recorded. |
+//! | `askmany` | Asks three things at once, as parallel tool calls: `AskUserQuestion` with two questions (the second a multi-select), a second `AskUserQuestion` with one (its first answer ends "(Recommended)"), and a request to run `cargo test`; then waits for all three, in any order. The answers are recorded (`{"person_answer": …}` for each question call, `{"many": {"bash": "allow"|"deny"}}`) and the last words say each. |
 //! | `destructive` | Asks to run `rm -rf build`. |
 //! | `outside` | Asks to read `/etc/hosts`. |
 //! | `slow` | A word every 200 ms for ten minutes (to be stopped). |
@@ -476,6 +477,35 @@ impl Fake {
         response
     }
 
+    /// Several person-facing or ordinary tool calls asked at once, as parallel tool calls are: each announced and asked with
+    /// `can_use_tool` before any answer is read. Returns every response in the order asked. Answers may come in any order.
+    fn ask_at_once(&mut self, calls: Vec<(&str, Value)>) -> Vec<Value> {
+        let mut pending: Vec<(String, String)> = Vec::new();
+        for (name, input) in &calls {
+            let tool_id = self.id("toolu");
+            let msg = self.message();
+            out(json!({"type":"assistant","message":{"id":msg,"model":model(),"content":[{"type":"tool_use","id":tool_id,"name":name,"input":input}]},"parent_tool_use_id":null,"session_id":self.session}));
+            let req = self.id("req");
+            out(json!({"type":"control_request","request_id":req,"request":{"subtype":"can_use_tool","tool_name":name,"input":input,"tool_use_id":tool_id}}));
+            pending.push((req, tool_id));
+        }
+        let mut answers: Vec<Option<Value>> = vec![None; calls.len()];
+        while answers.iter().any(Option::is_none) {
+            let Ok(v) = self.input.recv() else { std::process::exit(0) };
+            if v["type"] == "control_response" && let Some(i) = pending.iter().position(|(req, _)| v["response"]["request_id"] == *req) {
+                answers[i] = Some(v["response"]["response"].clone());
+            } else {
+                self.queued.push(v);
+            }
+        }
+        let answers: Vec<Value> = answers.into_iter().flatten().collect();
+        for ((_, tool_id), response) in pending.iter().zip(&answers) {
+            let (content, error) = if response["behavior"] == "allow" { ("User has answered.".to_owned(), false) } else { (response["message"].as_str().unwrap_or("denied").to_owned(), true) };
+            out(json!({"type":"user","message":{"role":"user","content":[{"type":"tool_result","tool_use_id":tool_id,"is_error":error,"content":content}]},"parent_tool_use_id":null,"session_id":self.session}));
+        }
+        answers
+    }
+
     fn wait_answer(&mut self, req: &str) -> bool {
         loop {
             let Ok(v) = self.input.recv() else { std::process::exit(0) };
@@ -845,6 +875,24 @@ impl Fake {
                     Some(a) if response["behavior"] == "allow" => format!("You picked {}. I'll go on with that.", a.values().filter_map(Value::as_str).collect::<Vec<_>>().join(", ")),
                     _ => "I have no answer, so I stopped there.".to_owned(),
                 };
+                self.say(&text, 2, Duration::from_millis(10));
+                self.result(&text, false);
+            }
+            "askmany" => {
+                let first = json!([
+                    {"question": "Which branch should it go on?", "header": "Branch", "multiSelect": false, "options": [{"label": "main", "description": "The default branch"}, {"label": "release", "description": "Only for a fix that must go out now"}]},
+                    {"question": "Which checks should run?", "header": "Checks", "multiSelect": true, "options": [{"label": "Unit tests"}, {"label": "Lint"}, {"label": "The label audit", "description": "Finds the old label anywhere"}]}
+                ]);
+                let second = json!([{"question": "Which database should the migration target?", "header": "Database", "multiSelect": false, "options": [{"label": "SQLite (Recommended)", "description": "Nothing to install"}, {"label": "Postgres", "description": "Matches production"}]}]);
+                let responses = self.ask_at_once(vec![("AskUserQuestion", json!({"questions": first})), ("AskUserQuestion", json!({"questions": second})), ("Bash", json!({"command":"cargo test","description":"Run the tests"}))]);
+                keep(&json!({"person_answer": {"tool": "AskUserQuestion", "response": responses[0]}}));
+                keep(&json!({"person_answer": {"tool": "AskUserQuestion", "response": responses[1]}}));
+                keep(&json!({"many": {"bash": if responses[2]["behavior"] == "allow" { "allow" } else { "deny" }}}));
+                let said = |r: &Value| match r["updatedInput"]["answers"].as_object() {
+                    Some(a) if r["behavior"] == "allow" => a.values().filter_map(Value::as_str).collect::<Vec<_>>().join(" + "),
+                    _ => "no answer".to_owned(),
+                };
+                let text = format!("Got {} and {}; the tests were {}.", said(&responses[0]), said(&responses[1]), if responses[2]["behavior"] == "allow" { "allowed" } else { "refused" });
                 self.say(&text, 2, Duration::from_millis(10));
                 self.result(&text, false);
             }

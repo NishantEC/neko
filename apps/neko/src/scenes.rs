@@ -325,6 +325,9 @@ pub const SCENES: &[Scene] = &[
     ("needs-you-question-options", |s| { asks::needs_you_question_options(s); finish(s) }),
     ("task-plan-card", |s| { asks::task_plan_card(s); finish(s) }),
     ("task-askq-card", |s| { asks::task_askq_card(s); finish(s) }),
+    ("task-pager", |s| { asks::task_pager(s); finish(s) }),
+    ("task-pager-questions", |s| { asks::task_pager_questions(s); finish(s) }),
+    ("task-pager-together", |s| { asks::task_pager_together(s); finish(s) }),
     ("needs-you-stopped", |s| { asks::needs_you_stopped(s); finish(s) }),
     ("needs-you-drafts", |s| { asks::needs_you_drafts(s); finish(s) }),
     ("needs-you-account", |s| { asks::needs_you_account(s); finish(s) }),
@@ -1344,7 +1347,7 @@ fn task_needs_you(s: &mut App) {
 
 /// A request arrived while words were being typed: the keyboard and the draft stay in the composer, and the card's edge is amber.
 fn typing_over_request(s: &mut App) {
-    let pending = s.pending_request();
+    let pending = s.wait_focus_key();
     let draft = s.reply_mut();
     *draft = rune::TextEdit::new("Also check the help pages");
     draft.focused = true;

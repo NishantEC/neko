@@ -285,46 +285,22 @@ pub fn to_kitten_note(s: &App, t: &Theme, p: &Part, subject: &str) -> Option<El>
     Some(col().w_full().gap(0.0).child(centred_note(t, &crate::task_view::kk(format!("to-kitten-line-{}", p.seq)), &said)).child(fold.build(t, body)))
 }
 
-/// The question a conversation ends on while it waits for an answer, led by a small amber mark: a thread's that asked the person ("Kitten
-/// 1 asks (via Claude)", or "Claude asks"), and a kitten's tab while it waits on its parent ("Kitten 1 asks Claude"). Who has it
-/// is the quiet line under it. None when nothing is asked with Neko's tools.
-pub fn question_block(s: &App, t: &Theme, task: &Task, last: Option<&neko_protocol::Run>) -> Option<El> {
+/// The question a kitten's tab ends on while it waits for an answer, led by a small amber mark ("Kitten 1 asks Claude"). Who has it is
+/// the quiet line under it. None when nothing is asked with Neko's tools. The person's own question is not here: it is the card above
+/// the composer (`question_card`).
+pub fn question_block(s: &App, t: &Theme, task: &Task, _last: Option<&neko_protocol::Run>) -> Option<El> {
     if task.status != TaskStatus::Asked {
         return None;
     }
-    let (head, words, under) = match &task.subagent {
-        Some(of) => {
-            let q = of.question.as_ref()?;
-            let whom = crate::subagents::asked_whom(s.parent_of(task));
-            let under = match q.with {
-                neko_protocol::QuestionWith::Parent => format!("Waiting for {whom} to answer."),
-                neko_protocol::QuestionWith::Up => format!("{} passed it up.", capital(&whom)),
-                neko_protocol::QuestionWith::Person => format!("{} passed it to you in Needs you.", capital(&whom)),
-            };
-            (format!("{} asks {whom}", name(&of.number)), q.text.clone(), Some(under))
-        }
-        None => {
-            let run = last?;
-            let a = run.ask.as_ref().filter(|a| a.to == neko_protocol::AskTo::Person)?;
-            let (kitten, via) = match a.chain.split_first() {
-                Some((k, rest)) => (Some(k.as_str()), rest.to_vec()),
-                None => (None, Vec::new()),
-            };
-            // The question the person has: one card, as in Needs you (`ask_card.rs`), where it waits. The leader is a verb phrase.
-            let leader = match kitten {
-                Some(k) => format!("{} has a question", name(k)),
-                None => "Has a question".to_owned(),
-            };
-            let under = [crate::subagents::question_under(kitten, &via), a.unanswered.then(|| "Claude did not answer it, so Neko passed it to you.".to_owned())].into_iter().flatten().collect::<Vec<_>>().join(". ");
-            let item = crate::ask_card::question_item(&run.id);
-            let words = text(a.text.clone()).key(crate::task_view::kk("question-words".into())).font(t.ty.md).color(t.ink()).wrap().min_w(0.0).selectable(true);
-            let answers = crate::ask_card::question_answers(s, t, &item, &task.id, &run.id, &task.title, &a.options, None);
-            let body = col().w_full().gap(t.space.at(3.0)).child(words).child(answers);
-            let label = format!("{leader}: {}", a.text);
-            let under = (!under.is_empty()).then_some(under);
-            return Some(crate::ask_card::inline_card(t, &crate::task_view::kk("question-block".into()), &leader, under.as_deref(), label, body));
-        }
+    let of = task.subagent.as_ref()?;
+    let q = of.question.as_ref()?;
+    let whom = crate::subagents::asked_whom(s.parent_of(task));
+    let under = match q.with {
+        neko_protocol::QuestionWith::Parent => format!("Waiting for {whom} to answer."),
+        neko_protocol::QuestionWith::Up => format!("{} passed it up.", capital(&whom)),
+        neko_protocol::QuestionWith::Person => format!("{} passed it to you in Needs you.", capital(&whom)),
     };
+    let (head, words, under) = (format!("{} asks {whom}", name(&of.number)), q.text.clone(), Some(under));
     let label = match &under {
         Some(u) => format!("{head}: {words} {u}"),
         None => format!("{head}: {words}"),
@@ -340,6 +316,29 @@ pub fn question_block(s: &App, t: &Theme, task: &Task, last: Option<&neko_protoc
         lines = lines.child(text(u).font(t.ty.sm).color(t.ink_muted()).wrap().min_w(0.0).a11y_hidden());
     }
     Some(row().key(crate::task_view::kk("question-block".into())).role("note").label(label).w_full().pl(t.space.at(1.5)).py(t.space.at(1.0)).gap(t.metrics.gap).items_start().child(mark).child(lines))
+}
+
+/// The question the person has, as the card above the composer (`pager.rs`): one card, as in Needs you (`ask_card.rs`), led by a verb
+/// phrase, whose it is in the quiet line under it. `pager` is the line at its top when other asks wait; `together`: several questions
+/// wait and one Submit sends them all.
+pub fn question_card(s: &App, t: &Theme, task: &Task, run: &neko_protocol::Run, pager: Option<El>, together: bool) -> Option<El> {
+    let a = run.ask.as_ref().filter(|a| a.to == neko_protocol::AskTo::Person)?;
+    let (kitten, via) = match a.chain.split_first() {
+        Some((k, rest)) => (Some(k.as_str()), rest.to_vec()),
+        None => (None, Vec::new()),
+    };
+    let leader = match kitten {
+        Some(k) => format!("{} has a question", name(k)),
+        None => "Has a question".to_owned(),
+    };
+    let under = [crate::subagents::question_under(kitten, &via), a.unanswered.then(|| "Claude did not answer it, so Neko passed it to you.".to_owned())].into_iter().flatten().collect::<Vec<_>>().join(". ");
+    let item = crate::ask_card::question_item(&run.id);
+    let words = text(a.text.clone()).key(crate::task_view::kk("question-words".into())).font(t.ty.md).color(t.ink()).wrap().min_w(0.0).selectable(true);
+    let answers = crate::ask_card::question_answers(s, t, &item, &task.id, &run.id, &task.title, &a.options, None, Some(together));
+    let body = col().w_full().gap(t.space.at(3.0)).child(words).child(answers);
+    let label = format!("{leader}: {}", a.text);
+    let under = (!under.is_empty()).then_some(under);
+    Some(crate::ask_card::paged_card(t, &crate::task_view::kk("question-block".into()), &leader, under.as_deref(), label, body, pager))
 }
 
 fn capital(s: &str) -> String {

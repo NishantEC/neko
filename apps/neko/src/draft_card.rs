@@ -139,12 +139,12 @@ pub fn under(d: &Draft) -> String {
 }
 
 /// The card in the thread where the step waits.
-pub fn inline(s: &App, t: &Theme, p: &Permission, d: &Draft, who: &str) -> El {
+pub fn inline(s: &App, t: &Theme, p: &Permission, d: &Draft, who: &str, pager: Option<El>) -> El {
     let item = perm_item(&p.id);
     let key = format!("perm-{}", p.id.0);
     let lead = leader(who);
     let body = answers(s, t, &item, p, d, who, None, true);
-    crate::ask_card::inline_card(t, &key, &lead, Some(&under(d)), format!("{lead}: {}", outbox::lead(&d.input, 80)), body)
+    crate::ask_card::paged_card(t, &key, &lead, Some(&under(d)), format!("{lead}: {}", outbox::lead(&d.input, 80)), body, pager)
 }
 
 /// A draft's own words for Needs you's row: what it sends, in a line.

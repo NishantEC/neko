@@ -109,6 +109,89 @@ pub fn task_askq_card(s: &mut App) {
     ui.others.insert(1, TextEdit::new("Also the snapshot test"));
 }
 
+/// The thread, open, with every ask in `asks` waiting at once (the card above the composer pages through them), on page `page`.
+fn open_waiting(s: &mut App, asks: Vec<Permission>, page: usize) {
+    let task = super::sample_tasks()[1].clone();
+    let mut sc = Script::new(&task, "run_1", start(s));
+    steps(&mut sc);
+    for p in asks {
+        sc.perms.insert(p.id.clone(), p.clone());
+        sc.part(neko_protocol::PartBody::Permission { permission: p.id.clone() }, 6, true);
+    }
+    let r = run("run_1", &task, RunStatus::Running, start(s), 0);
+    open_with(s, TaskStatus::NeedsYou, vec![r], vec![sc]);
+    if page > 0
+        && let Some(open) = s.open.clone()
+    {
+        s.wait_go_quiet(&open, page);
+    }
+}
+
+fn request_permission(task: &Task, at: i64) -> Permission {
+    Permission {
+        id: PermissionId("perm_run_1_bash".into()),
+        task: task.id.clone(),
+        run: RunId("run_1".into()),
+        tool: "Bash".into(),
+        title: "Run a command".into(),
+        why: "Commands can change anything on this Mac.".into(),
+        detail: "cargo test --package acme-app labels".into(),
+        destructive: false,
+        always: "cargo test commands".into(),
+        never: String::new(),
+        removed: false,
+        state: PermissionState::Pending,
+        asked_ms: at,
+        answered_ms: None,
+        person: None,
+        draft: None,
+    }
+}
+
+fn database_question() -> Vec<AskQuestion> {
+    let opt = |label: &str, description: &str| AskOption { label: label.into(), description: description.into() };
+    vec![AskQuestion {
+        question: "Which database should the migration target?".into(),
+        header: "Database".into(),
+        options: vec![opt("SQLite (Recommended)", "Nothing to install, and the project already uses it in tests."), opt("Postgres", "Matches production, needs a running server.")],
+        multi: false,
+    }]
+}
+
+/// Three asks in one card, on its first page: a request, Claude Code's two questions, then its plan.
+pub fn task_pager(s: &mut App) {
+    let task = super::sample_tasks()[1].clone();
+    let at = start(s) + 60_000;
+    let questions = person_permission(&task, "run_1", "Ask you a question", PersonAsk::Questions { questions: branch_questions() }, "AskUserQuestion", at + 1_000);
+    let plan = person_permission(&task, "run_1", "Finish planning and start the work", PersonAsk::Plan { plan: PLAN.into() }, "ExitPlanMode", at + 2_000);
+    open_waiting(s, vec![request_permission(&task, at), questions, plan], 0);
+}
+
+/// The same card on its second page: Claude Code's two questions, numbered, one picked.
+pub fn task_pager_questions(s: &mut App) {
+    let task = super::sample_tasks()[1].clone();
+    let at = start(s) + 60_000;
+    let questions = person_permission(&task, "run_1", "Ask you a question", PersonAsk::Questions { questions: branch_questions() }, "AskUserQuestion", at + 1_000);
+    let plan = person_permission(&task, "run_1", "Finish planning and start the work", PersonAsk::Plan { plan: PLAN.into() }, "ExitPlanMode", at + 2_000);
+    let item = crate::ask_card::perm_item(&questions.id);
+    open_waiting(s, vec![request_permission(&task, at), questions, plan], 1);
+    let ui = s.ask_ui.entry(item).or_default();
+    ui.picks.insert(0, BTreeSet::from([0]));
+}
+
+/// Two questions waiting at once: their answers are kept, and one Submit sends both. The first is answered, the second is not.
+pub fn task_pager_together(s: &mut App) {
+    let task = super::sample_tasks()[1].clone();
+    let at = start(s) + 60_000;
+    let first = person_permission(&task, "run_1", "Ask you a question", PersonAsk::Questions { questions: database_question() }, "AskUserQuestion", at);
+    let mut second = person_permission(&task, "run_1", "Ask you a question", PersonAsk::Questions { questions: branch_questions() }, "AskUserQuestion", at + 1_000);
+    second.id = PermissionId("perm_run_1_AskUserQuestion_2".into());
+    let (a, b) = (crate::ask_card::perm_item(&first.id), crate::ask_card::perm_item(&second.id));
+    open_waiting(s, vec![first, second], 1);
+    s.ask_ui.entry(a).or_default().picks.insert(0, BTreeSet::from([0]));
+    s.ask_ui.entry(b).or_default().picks.insert(0, BTreeSet::from([2]));
+}
+
 /// Two threads whose run stopped unexpectedly: Retry, and Open thread.
 pub fn needs_you_stopped(s: &mut App) {
     with_workspaces(s);

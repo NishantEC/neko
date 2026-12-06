@@ -87,9 +87,9 @@ A row under New thread in the sidebar, with the count. ⌘1 is New thread and �
   thread's draft kittens. The account (Claude Code not installed, signed out, at its limit): one card for Neko in a group headed "Neko",
   with the line to copy, Open Terminal, and "Resets at 15:00" when it is known; no thread to open. A plugin's card says Allow and Deny.
 - A failure: what happened, what to do next, and the sign-in or install line with Copy.
-- The question and plan cards are drawn the same way inline in the thread where they wait (`ask_card.rs`), with the same keys, so what is
-  picked or typed in one is there in the other.
-- Open task, on every item, goes to the task (where the item waits: its newest part).
+- The question and plan cards are drawn the same way in the card above the composer (`ask_card.rs`, `pager.rs`), with the same keys, so what is
+  picked or typed in one is there in the other. Their answers are numbered rows here too (the digits act only in the card).
+- Open task, on every item, goes to the task, on that item's page of the card above the composer (`pager.rs`).
 - Keys, as in a Mac list (roast batch 5): the oldest item has the keyboard when the list opens, with its ring (a key acts on it).
   Up and Down move between items, across groups, and stop at the ends. Return opens or expands an item and never answers it: a
   request opens its thread (it stays pending), a question its reply box, a failure its thread, a plugin its page in Settings.
@@ -103,6 +103,47 @@ A row under New thread in the sidebar, with the count. ⌘1 is New thread and �
 - Empty: "Nothing needs you right now."
 - The rows are `listitem`s with their place in a named `list`. When an item leaves the list, the live region says how many are
   left; a task that starts needing the person is announced as before.
+
+## The card above the composer
+
+Everything in a thread that waits for the person is **one card above the composer** (`apps/neko/src/pager.rs`), in the order it
+arrived: permission requests, Claude Code's own `AskUserQuestion` and `ExitPlanMode`, a question the agent asked with `ask_person`
+(a kitten's, passed up, included, with whose it is in its second line), and the Outbox's drafts. Nothing waiting is drawn in the
+transcript any more; once answered, the thread keeps its quiet line for the answer (`permissions.md`), as it always did. The card is
+built from the pieces Needs you's rows use (`turn::request_card`, `ask_card.rs`, `draft_card.rs`), so what is picked or typed in one
+is there in the other, and the list (⌘2) goes on listing every item: **Open thread** on an item opens the thread on that item's page.
+
+- **The pager.** With more than one ask the card begins with "2 of 4", ‹ and › (off at the ends) and "⇧⌘. next". One ask has no
+  pager. The card is a `region` named "Waiting for you, 2 of 4" ("Waiting for you" alone); a page change is announced ("2 of 4. Claude
+  asks to run cargo test."). The page is kept for each thread by item, so a new ask arriving does not move the person; when the ask on
+  show is answered, the card stays on the same place (the next one slides into it). `App::waits` collects the items from the thread's
+  own transcript (pending permissions, and the last run's question while the thread is `asked`), sorted by when each arrived.
+- **⇧⌘. (Thread ▸ Next That Needs You)** goes to the next ask; at the last one of the thread, to the next thread in Needs you's order
+  (oldest group first, wrapping), on its first page. From Home, Settings or the list it opens the first thread that needs the
+  person. With nothing waiting anywhere it says so.
+- **Numbered answers.** A question's answers are rows with a digit, the answer, and what it means in a line. "Other…" is the row
+  after the last, and opens its box. Digits 1 to 9 pick; on a question with several parts the digit goes to the first part with no
+  answer. A multi-select toggles with each digit (a second press takes it back; Tab to a row and Space toggles it too). **Recommended**:
+  Claude Code has no field for it, but asks its model to end the label it recommends with "(Recommended)"; the card shows the label
+  without it and a "Recommended" tag, and sends the label as it was asked. Neko's `ask_person` has no such field either, and the same
+  ending is read there. Nothing else is invented.
+- **Several questions are answered together.** One question that takes one answer (a lone single-choice) answers at once, as a click
+  always did. Otherwise a pick is kept (in `ask_ui`, by item, so it is there in Needs you and when the person pages away and
+  back), a pick that completes a question moves the card to the next question with no answer, and **one Submit** ("Submit 2
+  answers", ⌘↩) sends every question's answers: Claude Code's questions through `answer_permission`, the agent's through
+  `follow_up` with `answering`, one request each and none before all have their answer. ⌘↩ with a question still open does not
+  send: the card goes to it and says so. A request is **not** held for the questions: Allow once sends at once, because the agent
+  is waiting on it.
+- **Keys** (`pager::keys`, read before a text field sees them): ⌘↩ is the primary answer (Allow once a request that can be undone, Approve a
+  plan, Submit questions), ⌘⌫ denies a request (a plan and a question have no "no" in a key: Keep planning needs words), Escape on the
+  card itself still denies a request, as it did; digits pick. **The rule: a chord with ⌘ never types, so it works whatever has the
+  keyboard (as before); a bare key (a digit) acts only when no text field has the keyboard**: not the composer with words in it, not
+  "Other…", a reply box, a note or a draft's field. An empty composer does not stop a digit from picking. A destructive request has no
+  key that allows it. A draft has no key at all (⌘↩, ⌘⌫, Escape and digits say so or do nothing): it is answered only by the
+  person's own press on Send or Skip, in every mode (`outbox.md`), and it is in the card for that reason alone.
+- **Not in the card (yet).** The busy-provider card (`transcript.md`), a kitten's merge conflict (`land_view`), Proposals and a
+  plugin's approval keep their own places: the first two are cards in the transcript with their own buttons, the others are
+  Settings pages. They are in Needs you's list as before. A checks-failing item arrives with the checks slice and joins the card then.
 
 ## The account band
 
@@ -204,6 +245,10 @@ Phone push, quiet hours, dismissing an item without answering it, per-workspace 
   switches, reading a click, the words ("miso asks" for a cat's own question and request only, "(miso's clowder)" for a clowder thread).
 - `apps/neko/tests/briefing.rs`: no Done for a cat's own turn; a clowder thread finishing posts nothing while its cat hears it.
 - QA `notify-words`: a clowder thread finishing posts nothing and miso's `ask_person` posts once, "miso asks" (`qa.md`).
+- `apps/neko/tests/pager.rs` (scenes) and `pager_daemon.rs` (a real daemon, the fake CLI's `askmany`): the order and the one card, the
+  pager, ⇧⌘. across threads, digits, a multi-select, Other…, answers kept and sent together, keys not acting while typing, a kitten's
+  question, a plan approved with ⌘↩, and no key answering a draft. QA: `pager-keys` (three asks with keys only) and
+  `pager-next-thread` (⇧⌘. into the second thread), headless and `--window`.
 - `apps/neko/tests/needs_you.rs`: the list's keys and structure, the counts and the badge, the link, and the whole flow against a
   real daemon with the fake CLI, notifications recorded.
 - `crates/neko-protocol/tests/round_trip.rs` pins the shapes.

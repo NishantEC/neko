@@ -1,0 +1,236 @@
+{
+  "name": "pager-keys",
+  "title": "Three asks in one card, answered with keys only",
+  "about": "In ask mode one thread asks three things at once: two questions of Claude Code's own (the first has two parts, the second is a multi-select) and a request to run cargo test. They are one card above the composer with a pager (1 of 3). Digits pick the numbered answers, shift-command-period pages to the next ask, command-return allows the request once, and a second command-return sends both questions together. The agent's last words say what each answer was. No click and no typing after the first message. The real window's accessibility tree goes stale (voiceover.md), so a window run keeps the pictures and the daemon-side outcome; the words are checked headless.",
+  "cli": [
+    "fake"
+  ],
+  "window": true,
+  "size": [
+    1280,
+    800
+  ],
+  "steps": [
+    {
+      "do": "key",
+      "key": "cmd+,"
+    },
+    {
+      "do": "wait",
+      "until": {
+        "see": {
+          "key": "settings-page-permissions"
+        }
+      },
+      "within": 10,
+      "expect": "Settings opens"
+    },
+    {
+      "do": "click",
+      "on": {
+        "key": "settings-page-permissions"
+      }
+    },
+    {
+      "do": "wait",
+      "until": {
+        "see": {
+          "key": "settings-mode-1"
+        }
+      },
+      "within": 10,
+      "expect": "Settings lists the permission modes"
+    },
+    {
+      "do": "click",
+      "on": {
+        "key": "settings-mode-1"
+      }
+    },
+    {
+      "do": "sleep",
+      "secs": 0.5
+    },
+    {
+      "do": "key",
+      "key": "cmd+n"
+    },
+    {
+      "do": "click",
+      "on": {
+        "key": "composer-input"
+      }
+    },
+    {
+      "do": "type",
+      "text": "Do three things [fake:askmany]"
+    },
+    {
+      "do": "key",
+      "key": "return"
+    },
+    {
+      "do": "wait",
+      "until": {
+        "see": {
+          "key": "waiting-pager"
+        }
+      },
+      "within": 20,
+      "expect": "The three asks are one card with a pager"
+    },
+    {
+      "do": "assert",
+      "that": {
+        "see": {
+          "text": "1 of 3"
+        }
+      },
+      "expect": "The pager says where the person is",
+      "window": false
+    },
+    {
+      "do": "assert",
+      "that": {
+        "see": {
+          "role": "region",
+          "label_is": "Waiting for you, 1 of 3"
+        }
+      },
+      "expect": "The card is a region named by its place",
+      "window": false
+    },
+    {
+      "do": "snap",
+      "name": "three-asks",
+      "expect": "One card above the composer: the first ask with its numbered answers, 1 of 3, and the keys"
+    },
+    {
+      "do": "key",
+      "key": "2"
+    },
+    {
+      "do": "key",
+      "key": "1"
+    },
+    {
+      "do": "key",
+      "key": "3"
+    },
+    {
+      "do": "snap",
+      "name": "first-answers-kept",
+      "expect": "Release is picked, and Unit tests and The label audit; nothing is sent yet"
+    },
+    {
+      "do": "key",
+      "key": "cmd+shift+."
+    },
+    {
+      "do": "wait",
+      "until": {
+        "see": {
+          "text": "2 of 3"
+        }
+      },
+      "within": 5,
+      "expect": "Shift-command-period goes to the next ask",
+      "window": false
+    },
+    {
+      "do": "sleep",
+      "secs": 1.5
+    },
+    {
+      "do": "key",
+      "key": "2"
+    },
+    {
+      "do": "snap",
+      "name": "second-ask",
+      "expect": "The database question with Postgres picked and a Recommended tag on SQLite"
+    },
+    {
+      "do": "key",
+      "key": "cmd+shift+."
+    },
+    {
+      "do": "wait",
+      "until": {
+        "see": {
+          "text": "3 of 3"
+        }
+      },
+      "within": 5,
+      "expect": "And to the last",
+      "window": false
+    },
+    {
+      "do": "sleep",
+      "secs": 1.5
+    },
+    {
+      "do": "snap",
+      "name": "the-request",
+      "expect": "The request to run cargo test, with Allow once and its keys"
+    },
+    {
+      "do": "key",
+      "key": "cmd+return"
+    },
+    {
+      "do": "wait",
+      "until": {
+        "see": {
+          "text": "2 of 2"
+        }
+      },
+      "within": 10,
+      "expect": "Allowing the request moves on to the questions",
+      "window": false
+    },
+    {
+      "do": "sleep",
+      "secs": 1.5
+    },
+    {
+      "do": "assert",
+      "that": {
+        "see": {
+          "text": "Submit 2 answers"
+        }
+      },
+      "expect": "One Submit sends both questions",
+      "window": false
+    },
+    {
+      "do": "snap",
+      "name": "submit",
+      "expect": "Two questions kept, one Submit"
+    },
+    {
+      "do": "key",
+      "key": "cmd+return"
+    },
+    {
+      "do": "wait",
+      "until": {
+        "see": {
+          "text": "Got release + Unit tests, The label audit and Postgres; the tests were allowed."
+        }
+      },
+      "within": 20,
+      "expect": "The agent's words say each answer went back, together",
+      "window": false
+    },
+    {
+      "do": "sleep",
+      "secs": 1.5
+    },
+    {
+      "do": "snap",
+      "name": "done",
+      "expect": "The card is gone and the thread has a line for each answer"
+    }
+  ]
+}

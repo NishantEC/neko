@@ -44,6 +44,35 @@ pub fn first_upper(s: &str) -> String {
     c.next().map_or_else(String::new, |f| f.to_uppercase().collect::<String>() + c.as_str())
 }
 
+/// A label's words and whether the asker marked it: Claude Code asks its model to end the label it recommends with "(Recommended)".
+/// The words are shown without it and a "Recommended" tag beside them; the answer sent stays the label as it was asked. Neko has no
+/// field of its own for this: only that convention is read.
+pub fn recommended(label: &str) -> (String, bool) {
+    const TAG: &str = "(recommended)";
+    let l = label.trim_end();
+    if l.len() > TAG.len() && l.is_char_boundary(l.len() - TAG.len()) && l[l.len() - TAG.len()..].eq_ignore_ascii_case(TAG) {
+        (l[..l.len() - TAG.len()].trim_end().to_owned(), true)
+    } else {
+        (l.to_owned(), false)
+    }
+}
+
+/// One numbered answer: its digit (the key that picks it, 1 to 9; none past nine), the pick itself, a "Recommended" tag when the
+/// asker marked it, and what it means in a line.
+pub fn option_line(t: &Theme, key: &str, n: usize, pick: El, help: &str, recommended: bool) -> El {
+    let digit = if n <= 9 { n.to_string() } else { String::new() };
+    let mut line = row().w_full().gap(t.space.at(2.5)).center_y();
+    line = line.child(row().key(format!("{key}-digit")).size(t.control.icon, t.control.icon).center().child(text(digit).font(rune_ui_style::tabular(weight(t.ty.sm, t.ty.medium))).color(t.ink_faint()).a11y_hidden()));
+    line = line.child(pick);
+    if recommended {
+        line = line.child(text("Recommended").key(format!("{key}-recommended")).font(weight(t.ty.xs, t.ty.medium)).color(t.c.success.fg));
+    }
+    if !help.is_empty() {
+        line = line.child(text(help.to_owned()).key(format!("{key}-help")).font(t.ty.sm).color(t.ink_muted()).wrap().min_w(0.0).shrink());
+    }
+    line
+}
+
 /// The item id of a pending request.
 pub fn perm_item(id: &PermissionId) -> String {
     format!("perm:{}", id.0)
@@ -228,41 +257,59 @@ fn typed_row(t: &Theme, key: &str, edit: &TextEdit, name: String, placeholder: &
     row().w_full().gap(t.space.at(2.0)).center_y().child(row().grow(1.0).min_w(200.0).child(field)).child(Button::<App>::new(format!("{key}-send"), "Send").size(Size::Sm).disabled(empty).on_press(move |s: &mut App| send(s)).build(t))
 }
 
-/// The answers of a question the agent asked: a button for each answer it offered, "Other…" for the person's own words, or only the
-/// box when it offered none. `open` goes at the end of the controls (Needs you's "Open thread"), none inline.
+/// The answers of a question the agent asked: a numbered row for each answer it offered, "Other…" for the person's own words, or only
+/// the box when it offered none. `open` goes at the end of the controls (Needs you's "Open thread"), none inline. `paged`: the card
+/// above the composer (`pager.rs`); `Some(true)` when other asks wait with it, so a pick is kept and one Submit sends them all.
 #[allow(clippy::too_many_arguments)]
-pub fn question_answers(s: &App, t: &Theme, item: &str, task: &TaskId, run: &RunId, title: &str, options: &[String], open: Option<El>) -> El {
+pub fn question_answers(s: &App, t: &Theme, item: &str, task: &TaskId, run: &RunId, title: &str, options: &[String], open: Option<El>, paged: Option<bool>) -> El {
     let key = need_key(item);
+    let together = paged == Some(true);
     let other = s.ask_ui.get(item).is_some_and(|u| u.other_open.contains(&0));
+    let picked = s.ask_ui.get(item).and_then(|u| u.picks.get(&0)).and_then(|p| p.iter().next().copied());
     let mut c = col().key(format!("{key}-ask")).w_full().gap(t.space.at(2.5));
     let reply = s.needs_replies.get(item).cloned().unwrap_or_default();
-    let (a, b) = (item.to_owned(), item.to_owned());
+    let a = item.to_owned();
     let (task, run) = (task.clone(), run.clone());
-    let (task2, run2) = (task.clone(), run.clone());
     if options.is_empty() {
-        let (a2, b2) = (a.clone(), b.clone());
-        let mut line = typed_row(t, &key, &reply, format!("Answer to {title}"), "Answer the question", move |s: &mut App| s.need_reply_mut(&a2), move |s: &mut App| s.answer_question_typed(&b2, &task2, &run2));
+        let a2 = a.clone();
+        let mut line = typed_row(t, &key, &reply, format!("Answer to {title}"), "Answer the question", move |s: &mut App| s.need_reply_mut(&a2), send_typed(item, together, task, run));
         if let Some(o) = open {
             line = line.child(o);
         }
         return c.child(line);
     }
-    let mut choices = row().key(format!("{key}-options")).w_full().gap(t.space.at(2.0)).flex_wrap();
+    let mut choices = col().key(format!("{key}-options")).w_full().gap(t.space.at(2.0));
+    if paged.is_some() {
+        choices = choices.role(if together { "group" } else { "radiogroup" }).label(format!("Answers to {title}"));
+    }
     for (i, o) in options.iter().enumerate() {
         let (id, task, run, words) = (item.to_owned(), task.clone(), run.clone(), o.clone());
-        choices = choices.child(answer(t, format!("{key}-option-{i}"), o, ButtonVariant::Secondary, true, move |s: &mut App| s.answer_question(&id, &task, &run, &words)));
+        let (shown, tagged) = recommended(o);
+        let ok = format!("{key}-option-{i}");
+        let on = picked == Some(i) && !other;
+        let pick = if paged.is_some() {
+            let id = id.clone();
+            selected_button(t, ok.clone(), &shown, on, move |s: &mut App| s.pager_pick(&id, 0, i))
+        } else {
+            answer(t, ok.clone(), &shown, ButtonVariant::Secondary, true, move |s: &mut App| s.answer_question(&id, &task, &run, &words))
+        };
+        choices = choices.child(option_line(t, &ok, i + 1, pick, "", tagged));
     }
     let id = item.to_owned();
-    choices = choices.child(selected_button(t, format!("{key}-other"), "Other…", other, move |s: &mut App| {
+    let other_button = selected_button(t, format!("{key}-other"), "Other…", other, move |s: &mut App| {
         if s.ask_ui.get(&id).is_some_and(|u| u.other_open.contains(&0)) {
             s.ask_toggle_other(&id, 0);
         } else {
             s.ask_open_other(&id, 0);
         }
-    }));
+    });
+    choices = choices.child(option_line(t, &format!("{key}-other"), options.len() + 1, other_button, "", false));
     c = c.child(choices);
     if other {
-        c = c.child(typed_row(t, &key, &reply, format!("Answer to {title}"), "Your answer", move |s: &mut App| s.need_reply_mut(&a), move |s: &mut App| s.answer_question_typed(&b, &task2, &run2)));
+        c = c.child(typed_row(t, &key, &reply, format!("Answer to {title}"), "Your answer", move |s: &mut App| s.need_reply_mut(&a), send_typed(item, together, task, run)));
+    }
+    if together {
+        c = c.child(submit_row(t, &key, s.together_count(), s.together_ready()));
     }
     if let Some(o) = open {
         c = c.child(row().w_full().child(el().grow(1.0)).child(o));
@@ -270,12 +317,28 @@ pub fn question_answers(s: &App, t: &Theme, item: &str, task: &TaskId, run: &Run
     c
 }
 
-/// The answers of Claude Code's own questions: each question with its header, its words and a pick for each answer (its description
-/// under it), "Other…" for the person's own words; Send when the answer is more than one click.
-pub fn askq_answers(s: &App, t: &Theme, item: &str, perm: &Permission, questions: &[AskQuestion], open: Option<El>) -> El {
+/// What Send does under a question's box: answers this question, or (with other asks waiting) sends every answer kept so far.
+fn send_typed(item: &str, together: bool, task: TaskId, run: RunId) -> impl Fn(&mut App) + Clone + 'static {
+    let item = item.to_owned();
+    move |s: &mut App| if together { s.pager_submit() } else { s.answer_question_typed(&item, &task, &run) }
+}
+
+/// Submit, with the keys that press it: one button that sends every answer kept, whichever page it is on.
+pub fn submit_row(t: &Theme, key: &str, count: usize, ready: bool) -> El {
+    let words = if count > 1 { format!("Submit {count} answers") } else { "Submit".to_owned() };
+    let b = crate::controls::Control::<App>::new(format!("{key}-submit"), words).keys("⌘↩").variant(ButtonVariant::Default).disabled(!ready).on_press(|s: &mut App| s.pager_submit()).build(t);
+    row().key(format!("{key}-submit-row")).w_full().gap(t.space.at(2.0)).center_y().child(el().grow(1.0)).child(b)
+}
+
+/// The answers of Claude Code's own questions: each question with its header, its words and a numbered pick for each answer (its
+/// description beside it, "Recommended" when the model marked one), "Other…" for the person's own words; Send when the answer is more
+/// than one click. `paged`: the card above the composer (`pager.rs`): picks are kept, digits pick, and one Submit sends them (all of
+/// the thread's asks together when `Some(true)`).
+pub fn askq_answers(s: &App, t: &Theme, item: &str, perm: &Permission, questions: &[AskQuestion], open: Option<El>, paged: Option<bool>) -> El {
     let key = need_key(item);
     let ui = s.ask_ui.get(item).cloned().unwrap_or_default();
-    let send = needs_send(questions, &ui);
+    let together = paged == Some(true);
+    let send = needs_send(questions, &ui) || together;
     let one_click = !send;
     let mut c = col().key(format!("{key}-ask")).w_full().gap(t.space.at(4.0));
     for (qi, q) in questions.iter().enumerate() {
@@ -287,25 +350,28 @@ pub fn askq_answers(s: &App, t: &Theme, item: &str, perm: &Permission, questions
         block = block.child(text(q.question.clone()).key(format!("{qkey}-question")).font(t.ty.md).color(t.ink()).wrap().min_w(0.0).selectable(true));
         let picked = ui.picks.get(&qi);
         let mut options = col().key(format!("{qkey}-options")).w_full().gap(t.space.at(2.0));
+        if paged.is_some() {
+            options = options.role(if q.multi { "group" } else { "radiogroup" }).label(if q.header.is_empty() { q.question.clone() } else { format!("{}: {}", q.header, q.question) });
+        }
         for (oi, o) in q.options.iter().enumerate() {
             let on = picked.is_some_and(|p| p.contains(&oi));
             let (id, pid, task, multi) = (item.to_owned(), perm.id.clone(), perm.task.clone(), q.multi);
             let answer_now = QuestionAnswer { question: q.question.clone(), answer: o.label.clone() };
-            let b = if one_click {
-                selected_button(t, format!("{qkey}-option-{oi}"), &o.label, false, move |s: &mut App| s.answer_person(&id, &pid, &task, Decision::AllowOnce, vec![answer_now.clone()], None))
+            let (shown, tagged) = recommended(&o.label);
+            let ok = format!("{qkey}-option-{oi}");
+            let b = if paged.is_some() {
+                selected_button(t, ok.clone(), &shown, on, move |s: &mut App| s.pager_pick(&id, qi, oi))
+            } else if one_click {
+                selected_button(t, ok.clone(), &shown, false, move |s: &mut App| s.answer_person(&id, &pid, &task, Decision::AllowOnce, vec![answer_now.clone()], None))
             } else {
-                selected_button(t, format!("{qkey}-option-{oi}"), &o.label, on, move |s: &mut App| s.ask_pick(&id, qi, oi, multi))
+                selected_button(t, ok.clone(), &shown, on, move |s: &mut App| s.ask_pick(&id, qi, oi, multi))
             };
-            // The answer, and what it means beside it in the second ink.
-            let mut line = row().w_full().gap(t.space.at(3.0)).center_y().child(b);
-            if !o.description.is_empty() {
-                line = line.child(text(o.description.clone()).key(format!("{qkey}-option-{oi}-help")).font(t.ty.sm).color(t.ink_muted()).wrap().min_w(0.0).shrink());
-            }
-            options = options.child(line);
+            options = options.child(option_line(t, &ok, oi + 1, b, &o.description, tagged));
         }
         let id = item.to_owned();
         let other_on = ui.other_open.contains(&qi);
-        options = options.child(row().child(selected_button(t, format!("{qkey}-other"), "Other…", other_on, move |s: &mut App| s.ask_toggle_other(&id, qi))));
+        let other_button = selected_button(t, format!("{qkey}-other"), "Other…", other_on, move |s: &mut App| s.ask_toggle_other(&id, qi));
+        options = options.child(option_line(t, &format!("{qkey}-other"), q.options.len() + 1, other_button, "", false));
         block = block.child(options);
         if other_on {
             let edit = ui.others.get(&qi).cloned().unwrap_or_default();
@@ -317,9 +383,15 @@ pub fn askq_answers(s: &App, t: &Theme, item: &str, perm: &Permission, questions
     }
     let mut controls = row().key(format!("{key}-answers")).w_full().gap(t.space.at(2.0)).center_y().flex_wrap();
     if send {
-        let (id, pid, task, qs) = (item.to_owned(), perm.id.clone(), perm.task.clone(), questions.to_vec());
-        let ready = answers_of(questions, &ui).is_some();
-        controls = controls.child(Button::<App>::new(format!("{key}-send"), "Send").size(Size::Sm).disabled(!ready).on_press(move |s: &mut App| s.send_questions(&id, &pid, &task, &qs)).build(t));
+        let ready = if together { s.together_ready() } else { answers_of(questions, &ui).is_some() };
+        if paged.is_some() {
+            let count = if together { s.together_count() } else { 1 };
+            let words = if count > 1 { format!("Submit {count} answers") } else { "Submit".to_owned() };
+            controls = controls.child(crate::controls::Control::<App>::new(format!("{key}-send"), words).keys("⌘↩").variant(ButtonVariant::Default).disabled(!ready).on_press(|s: &mut App| s.pager_submit()).build(t));
+        } else {
+            let (id, pid, task, qs) = (item.to_owned(), perm.id.clone(), perm.task.clone(), questions.to_vec());
+            controls = controls.child(Button::<App>::new(format!("{key}-send"), "Send").size(Size::Sm).disabled(!ready).on_press(move |s: &mut App| s.send_questions(&id, &pid, &task, &qs)).build(t));
+        }
     }
     controls = controls.child(el().grow(1.0));
     if let Some(o) = open {
@@ -358,6 +430,11 @@ pub fn plan_answers(s: &App, t: &Theme, item: &str, perm: &Permission, plan: &st
 /// A card in the thread where the question waits: led by what it is (the amber mark and the leader's words), what is asked, and the
 /// answers, in the raised card a request has.
 pub fn inline_card(t: &Theme, key: &str, leader: &str, under: Option<&str>, label: String, body: El) -> El {
+    paged_card(t, key, leader, under, label, body, None)
+}
+
+/// [`inline_card`] with the pager's line ("1 of 3", ‹ ›) at the top of the card (`pager.rs`).
+pub fn paged_card(t: &Theme, key: &str, leader: &str, under: Option<&str>, label: String, body: El, pager: Option<El>) -> El {
     let head = row()
         .w_full()
         .gap(t.space.at(2.5))
@@ -371,7 +448,11 @@ pub fn inline_card(t: &Theme, key: &str, leader: &str, under: Option<&str>, labe
             lines
         });
     let card = col().key(key.to_owned()).role("group").label(label).w_full().padding(t.space.at(4.0)).radius(t.radius.xl + 4.0).round_as(t).gap(t.space.at(3.0));
-    crate::turn::settling(raised(t, card).border(1.0, t.c.warning.solid.alpha(if t.dark { 0.45 } else { 0.4 })).child(head).child(col().w_full().pl(t.control.icon + t.space.at(2.5)).child(body)))
+    let mut card = raised(t, card).border(1.0, t.c.warning.solid.alpha(if t.dark { 0.45 } else { 0.4 }));
+    if let Some(p) = pager {
+        card = card.child(p);
+    }
+    crate::turn::settling(card.child(head).child(col().w_full().pl(t.control.icon + t.space.at(2.5)).child(body)))
 }
 
 #[cfg(test)]

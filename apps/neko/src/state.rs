@@ -281,7 +281,9 @@ pub struct App {
     /// The next focus move draws no ring: a page opened (by pointer or shortcut) puts the keyboard on its first item quietly.
     pub focus_quiet: bool,
     /// The request in the open task the window last moved the keyboard for (a new one takes it out of the composer).
-    pub request_seen: Option<PermissionId>,
+    pub request_seen: Option<String>,
+    /// The page of the card above the composer each thread shows (`pager.rs`): the item it is on and where that item stood.
+    pub pager: HashMap<TaskId, (String, usize)>,
     /// When the keyboard last moved to another Needs you item: ⌘↩ is ignored for a moment after, so a doubled key cannot approve
     /// the next request unread (`needs_view.rs`).
     pub needs_moved: Option<std::time::Instant>,
@@ -634,6 +636,7 @@ impl Default for App {
             focus_next: None,
             focus_quiet: false,
             request_seen: None,
+            pager: HashMap::new(),
             needs_moved: None,
             answers: Vec::new(),
             stops: Vec::new(),
@@ -984,6 +987,8 @@ impl App {
     pub fn open_need(&mut self, item: &str) {
         if let Some(task) = self.needs.iter().find(|i| i.id == item).map(|i| i.task.clone()) {
             self.open_task_id(&task);
+            // It lands on that item's page of the card above the composer.
+            self.wait_open_item(&task, item);
         }
     }
 
