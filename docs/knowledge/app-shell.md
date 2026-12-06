@@ -480,3 +480,20 @@ id (`neko-pin`); the window-only ones have words of their own (`step-up`, `threa
   `keymap.rs` and `menu.rs`, and the QA scenario `shortcuts-change` (`scripts/qa/run.sh shortcuts-change --window`). The keyboard
   checklist (`keyboard-checklist.md`) says what to try in a real window.
 * **A terminal tab with the keyboard** (`App::term.focused`) gets every key a shell can use. A command whose chord has no ⌘ (⌃1 … ⌃9, any ⌃ or ⌥ chord the person gives one) is skipped there (`keymap::dispatch`), and its "when" says so ("not in a terminal"). A chord with ⌘ is never sent to a shell, so every ⌘ command still works inside a terminal: ⌘J (show or hide it), ⌥⌘R, ⌥⇧⌘O and ⌥⇧⌘W (the dev server), ⌘K, ⌘N, ⌘., the panes, the pages. The terminal's keys are in their own group, Terminal (`terminal.md`).
+
+## An inactive window keeps updating (checked 2026-12-06, Rune 53f6d36)
+
+Question: does the window freeze while Neko is not the active app? **No.** Measured on a debug build with a throwaway data folder
+and the fake CLI streaming (`[fake:long:40]`), capturing only Neko's own window by id (`screencapture -l`), one second apart:
+
+- **Active:** 4 captures, 4 different pictures.
+- **Inactive but visible** (another app frontmost, grey traffic lights, window beside it): 6 captures, 6 different pictures, the
+  words advancing (word226 to word341 in five seconds). Nothing needs a click.
+- **Fully covered** by another app's window: 4 identical captures (the window pauses, which is macOS's normal power saving).
+  0.4 s after uncovering, the first capture already showed the current words.
+
+Where Rune decides: only occlusion. `window_occluded` / `surface_occluded` (`crates/rune/src/platform/macos/surface.rs`) read
+`NSWindow.occlusionState` and wgpu declines a drawable for an occluded window; `covered_step` (`window.rs`) runs updates and timers
+without painting and settles on uncovering. Focus and `isActive` are not consulted, so there is no setting to change and Neko needs no
+workaround. The earlier stale pictures of an "inactive" window most likely came from a window that was covered or from the
+accessibility tree (the finding in `qa.md`), not from the picture. Re-check after a Rune bump with the same steps.
