@@ -267,6 +267,11 @@ pub fn turn_ended(shared: &Arc<Shared>, task: &Task) {
     if summary.is_empty() {
         summary = run.reason.clone().unwrap_or_else(|| "It ended without saying anything.".to_owned());
     }
+    let busy = crate::subagents::busy_summary(&core, task, &summary);
+    let status = if busy.is_some() { "busy".to_owned() } else { kittens::status_word(task.status).to_owned() };
+    if let Some(s) = busy {
+        summary = s;
+    }
     let question = if task.status == TaskStatus::Asked { core.store.question_of(&task.id).ok().flatten() } else { None };
     let w = WakeRow {
         id: core.new_id("wake"),
@@ -274,7 +279,7 @@ pub fn turn_ended(shared: &Arc<Shared>, task: &Task) {
         subagent: task.id.clone(),
         number: String::new(),
         title: task.title.clone(),
-        status: kittens::status_word(task.status).to_owned(),
+        status,
         summary,
         files,
         branch: None,

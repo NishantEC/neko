@@ -281,3 +281,18 @@ fn only_a_cattains_own_thread_is_offered_the_crew_tools() {
     assert!(r.mcp_calls("crew")[0]["error"] == true);
     assert!(tasks(&mut c).iter().all(|t| t.started_by.is_none()), "nothing was started");
 }
+
+#[test]
+fn a_crew_thread_that_ended_because_the_provider_was_busy_says_so_to_its_cattain() {
+    let r = rig("crew-busy", &[]);
+    let mut c = r.client();
+    let own = miso(&mut c);
+    write(&mut c, &own.id, &["tools own".into(), start_crew("Fix test one", "Fix the first flaky test [fake:busy:1:20]")]);
+    until("the crew thread", || crew_of_miso(&mut c).len() == 1);
+    until("the crew thread to fail", || crew_of_miso(&mut c).iter().all(|t| t.status == TaskStatus::Failed));
+    until("miso to read it", || crew_wakes(&transcript(&mut c, &own.id)).len() == 1);
+    let wakes = crew_wakes(&transcript(&mut c, &own.id));
+    assert_eq!(wakes[0].1, "busy", "not a generic failure: {wakes:?}");
+    assert!(wakes[0].2.contains("Anthropic was busy") && wakes[0].2.contains("start it again"), "{wakes:?}");
+    until("miso to be woken", || r.said().iter().any(|m| m.contains("<neko-wake kind=\"clowder\" status=\"busy\"")));
+}

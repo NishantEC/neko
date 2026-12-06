@@ -626,7 +626,7 @@ fn run_block(s: &App, t: &Theme, book: &Book, r: &Run, parts: &[&Part], task: &T
     }
     // A Cattain's own runs change only its own files, which keep their own previous version (Files): no change line, no Review.
     if !task.cattain
-        && let Some(line) = turn::change_line(t, r, &offer, own_changes(r), task.subagent.is_some(), commit_here(s, t, book, r))
+        && let Some(line) = turn::change_line(t, r, &offer, own_changes(r), task.subagent.is_some(), crate::busy_card::ended_busy(book, r), commit_here(s, t, book, r))
         && let Some(c) = chunks.last_mut()
     {
         c.push(line);

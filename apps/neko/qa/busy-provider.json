@@ -76,6 +76,34 @@
       "expect": "The card says how many times it tried, and offers only Try again and Try again with Opus; Claude Code's own error line is not shown"
     },
     {
+      "do": "wait",
+      "expect": "The header and the sidebar row say what really happened, in the card's words (Needs you · Anthropic is busy right now)",
+      "until": {
+        "all": [
+          {
+            "see": {
+              "key": "band-state",
+              "label": "Needs you · Anthropic is busy right now"
+            }
+          },
+          {
+            "see": {
+              "matches": "Anthropic is busy right now",
+              "in": {
+                "key": "ws-default-list"
+              }
+            }
+          },
+          {
+            "gone": {
+              "text": "not signed in"
+            }
+          }
+        ]
+      },
+      "within": 10
+    },
+    {
       "do": "snap",
       "name": "card",
       "expect": "The busy card at the end of the run"
@@ -88,7 +116,7 @@
       "do": "wait",
       "until": {
         "see": {
-          "text": "Anthropic was busy"
+          "text": "Anthropic is busy right now"
         }
       },
       "within": 10,

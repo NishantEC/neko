@@ -1359,6 +1359,22 @@ fn task_busy(s: &mut App) {
     let mut r = run("run_1", task, RunStatus::Failed, start(s), 49);
     r.reason = Some("Anthropic is busy right now.".into());
     open_with(s, TaskStatus::Failed, vec![r], vec![sc]);
+    // What the daemon derives: a failure to act on is the thread's Needs you item, so the header and the row say "Needs you \u{b7} Anthropic
+    // is busy right now", the card's own words.
+    s.tasks[1].failure_line = "Anthropic is busy right now.".into();
+    s.tasks[1].needs_you = true;
+    let t = s.tasks[1].clone();
+    s.needs = vec![neko_protocol::NeedsItem {
+        id: "failure:busy".into(),
+        task: t.id.clone(),
+        workspace: t.workspace.clone(),
+        title: t.title.clone(),
+        cat: String::new(),
+        cat_name: String::new(),
+        since_ms: s.now_ms - 60_000,
+        need: neko_protocol::Need::Failure { failure: neko_protocol::FailureKind::Busy, text: "Anthropic is busy right now.".into(), next: Some("Try again in a moment, or with another model.".into()), command: None },
+        subagent: None,
+    }];
 }
 
 fn task_busy_retrying(s: &mut App) {

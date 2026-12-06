@@ -371,8 +371,11 @@ pub fn file_figures(t: &Theme, added: u32, removed: u32) -> Vec<El> {
 /// files, the folder and the branch, is in the right pane's Overview). A failed run says so first, in red; a stopped or interrupted
 /// one says how far it got; an undone run says "now undone" and offers Redo. A run that changed nothing and did not fail has no line,
 /// only the one quiet sentence undo sometimes has. A kitten's line has no buttons: its changes are read, and undone through its thread.
-pub fn change_line(t: &Theme, r: &Run, o: &Offer, changed: Option<neko_protocol::Changes>, kitten: bool, commit_button: Option<El>) -> Option<El> {
-    let failed = r.status == RunStatus::Failed;
+///
+/// A run that ended because the provider was busy (`busy`) has a card of its own that says so (`busy_card.rs`): its line never says
+/// "Failed" and has nothing to say when nothing changed.
+pub fn change_line(t: &Theme, r: &Run, o: &Offer, changed: Option<neko_protocol::Changes>, kitten: bool, busy: bool, commit_button: Option<El>) -> Option<El> {
+    let failed = r.status == RunStatus::Failed && !busy;
     let key = format!("run-{}", r.id.0);
     let note = |line: &String| text(line.clone()).key(format!("{key}-note")).role("note").font(t.ty.sm).color(t.ink_faint()).wrap().min_w(0.0);
     if changed.is_none() && !failed {
@@ -390,7 +393,7 @@ pub fn change_line(t: &Theme, r: &Run, o: &Offer, changed: Option<neko_protocol:
     // A failure says what every surface says of one: its word and its cause (`neko_protocol::status`), then what it changed.
     let failure = || crate::briefing::end_words(neko_protocol::briefing::FinishedEnd::Failed, r.reason.as_deref().filter(|w| !w.is_empty()));
     let only_commit = changed.is_some_and(|c| c.files == 0 && c.generated == 0) && commit.is_some();
-    let words = match (r.status, changed) {
+    let words = match (if busy { RunStatus::Done } else { r.status }, changed) {
         (RunStatus::Failed, Some(c)) => format!("{} \u{b7} changed {}", failure(), what(c)),
         (RunStatus::Failed, None) => failure(),
         (RunStatus::Stopped, Some(c)) => format!("Stopped after changing {}", what(c)),

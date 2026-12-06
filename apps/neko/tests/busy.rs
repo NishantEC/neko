@@ -20,6 +20,10 @@ fn texts(rt: &Runtime<App>) -> Vec<String> {
     rt.elements().into_iter().filter_map(|e| e.text.clone()).collect()
 }
 
+fn has_key(rt: &Runtime<App>, key: &str) -> bool {
+    rt.elements().iter().any(|e| e.key.as_deref() == Some(key))
+}
+
 fn named(rt: &Runtime<App>, suffix: &str) -> Option<rune::ElementInfo> {
     rt.elements().into_iter().find(|e| e.key.as_deref().is_some_and(|k| k.starts_with("busy-card-") && k.ends_with(suffix)))
 }
@@ -47,6 +51,12 @@ fn a_busy_end_is_a_quiet_card_with_two_ways_on_not_a_failed_run() {
         assert_eq!(named(&rt, "-again").and_then(|e| e.label.clone()).as_deref(), Some("Try again"));
         assert_eq!(named(&rt, "-other").and_then(|e| e.label.clone()).as_deref(), Some("Try again with Sonnet"), "the run was Opus");
         assert!(!t.iter().any(|x| x.contains("could not finish") || x.contains("stopped unexpectedly")), "no generic failure: {t:?}");
+        // The card says it: the run's own closing "Failed" line is not repeated under it, and the header and the row say the same, as
+        // the daemon derives them (a failure to act on is the thread's Needs you item).
+        assert!(!has_key(&rt, "run-run_1"), "no closing line under the card");
+        assert!(!t.iter().any(|x| x == "Failed \u{b7} Anthropic is busy right now."), "{t:?}");
+        let state = rt.elements().into_iter().find(|e| e.key.as_deref() == Some("band-state")).expect("the header's state");
+        assert_eq!(state.label.as_deref(), Some("Needs you \u{b7} Anthropic is busy right now"));
     }
 }
 
@@ -162,13 +172,14 @@ fn both_buttons_resume_the_thread_against_a_real_daemon() {
     let t2 = task.clone();
     rt.update(move |s, _| s.open_task_id(&t2));
     until(&mut rt, "the busy end", |rt| rt.state.tasks.iter().any(|t| t.id == task && t.status == TaskStatus::Failed) && named(rt, "-again").is_some());
-    assert!(rt.state.needs.iter().any(|i| i.task == task && matches!(i.need, Need::Failure { failure: FailureKind::Busy, .. })));
+    // The list is derived a moment after the card arrives (at most a second later).
+    until(&mut rt, "its Needs you item", |rt| rt.state.needs.iter().any(|i| i.task == task && matches!(i.need, Need::Failure { failure: FailureKind::Busy, .. })));
 
     // Try again: the same thread, a second run, done; nothing waits.
     let key = named(&rt, "-again").unwrap().key.clone().unwrap();
     click(&mut rt, &key);
     until(&mut rt, "the second run", |rt| rt.state.tasks.iter().any(|t| t.id == task && t.status == TaskStatus::Done) && rt.state.books[&task].runs.len() == 2);
-    assert!(rt.state.needs.iter().all(|i| i.task != task));
+    until(&mut rt, "its Needs you item to go", |rt| rt.state.needs.iter().all(|i| i.task != task));
     assert!(rt.state.books[&task].runs.iter().all(|r| r.status != RunStatus::Running));
 
     // The other model: busy again (the fake runs as no Opus, so the other one is Opus), then Try again with Opus sets the thread's model chip and runs on it.

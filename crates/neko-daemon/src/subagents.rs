@@ -552,6 +552,20 @@ fn copy_facts(shared: &Arc<Shared>, task: &Task) -> (Option<String>, String) {
     (exists.then_some(branch), note)
 }
 
+/// When `task` (a kitten, or a crew thread) failed because the provider was busy: what its report says instead of `summary`, which is
+/// kept after it as its last words. The agent reading it starts the work again, and does not fix what was never wrong.
+pub(crate) fn busy_summary(core: &Core, task: &Task, summary: &str) -> Option<String> {
+    if task.status != TaskStatus::Failed || !core.store.newest_error_notice(&task.id).ok().flatten().is_some_and(|p| matches!(&p.body, neko_protocol::PartBody::Notice { failure: Some(neko_protocol::FailureKind::Busy), .. })) {
+        return None;
+    }
+    let mut said = "It stopped because Anthropic was busy and Claude Code's retries ran out. Nothing was wrong with the task; start it again.".to_owned();
+    let before = summary.trim();
+    if !before.is_empty() && before != "It ended without saying anything." {
+        said.push_str(&format!(" Its last words before that: {before}"));
+    }
+    Some(said)
+}
+
 /// Stores the report of a subagent that ended, once. `said` stands in for its words (a kitten that never started).
 fn report(shared: &Arc<Shared>, task: &Task, said: Option<&str>) {
     let Some(of) = &task.subagent else { return };
@@ -588,14 +602,8 @@ fn report(shared: &Arc<Shared>, task: &Task, said: Option<&str>) {
         };
     }
     // Ended because the provider was busy: say so, so the agent starts it again instead of treating the work as wrong.
-    let busy = said.is_none() && task.status == TaskStatus::Failed && core.store.newest_error_notice(&task.id).ok().flatten().is_some_and(|p| matches!(&p.body, neko_protocol::PartBody::Notice { failure: Some(neko_protocol::FailureKind::Busy), .. }));
-    if busy {
-        let before = summary.trim().to_owned();
-        summary = "It stopped because Anthropic was busy and Claude Code's retries ran out. Nothing was wrong with the task; start it again.".to_owned();
-        if !before.is_empty() && before != "It ended without saying anything." {
-            summary.push_str(&format!(" Its last words before that: {before}"));
-        }
-    }
+    let busy = if said.is_none() { busy_summary(&core, task, &summary) } else { None };
+    let busy = busy.map(|s| summary = s).is_some();
     summary.push_str(&note);
     let w = WakeRow {
         id: core.new_id("wake"),

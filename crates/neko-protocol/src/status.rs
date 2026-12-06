@@ -135,7 +135,7 @@ pub fn failure_leader(f: FailureKind) -> &'static str {
         FailureKind::NotInstalled | FailureKind::NotSignedIn | FailureKind::UsageLimit => account_leader(f),
         FailureKind::FolderMissing => "Cannot find its folder",
         FailureKind::Crashed | FailureKind::Stalled | FailureKind::TimedOut => "Stopped unexpectedly",
-        FailureKind::Busy => "Anthropic was busy",
+        FailureKind::Busy => "Anthropic is busy right now",
     }
 }
 
