@@ -38,7 +38,7 @@ fn typed_words_turn_stop_into_send_and_show_the_mode_and_the_hints() {
     assert_eq!(str_of(&node(&rt, "reply-submit"), "name"), "Send", "words to send, so the button sends");
     assert_eq!(str_of(&node(&rt, "send-mode"), "name"), "Send as: Steer");
     assert!(!has_key(&rt, "reply-hints") && !has_key(&rt, "reply-hints-room"), "no line of hints is drawn: the keys are the mode's tooltip");
-    assert_eq!(neko_app::composer::keys_line(&rt.state), "Return steers · ⌥Return queues · ⌘Return sends now · ⇧⌘Return interrupts", "the keys are the send mode's tooltip");
+    assert_eq!(neko_app::composer::keys_line(&rt.state), "Return steers · ⌥Return queues · ⌘Return steers · ⇧⌘Return interrupts", "the keys are the send mode's tooltip");
     assert!(rt.elements().iter().any(|e| e.key.as_deref() == Some("send-mode") && e.help.as_deref().is_some_and(|h| h.starts_with("Return steers"))), "and it carries them");
 }
 

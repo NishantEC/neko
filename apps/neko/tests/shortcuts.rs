@@ -238,7 +238,7 @@ fn reset_all_asks_first_and_puts_every_key_back() {
 #[test]
 fn the_send_keys_can_be_given_out_in_any_order_and_say_so() {
     let mut rt = shortcuts();
-    assert_eq!(text_of(&rt, "send-keys-preview"), "Return steers · ⌥Return queues · ⌘Return sends now · ⇧⌘Return interrupts");
+    assert_eq!(text_of(&rt, "send-keys-preview"), "Return steers · ⌥Return queues · ⌘Return steers · ⇧⌘Return interrupts");
     rt.update(|s, _| {
         s.set_send_role(0, SendMode::Queue);
         s.set_send_role(1, SendMode::Steer);
@@ -246,7 +246,7 @@ fn the_send_keys_can_be_given_out_in_any_order_and_say_so() {
     settle(&mut rt);
     assert_eq!(rt.state.return_mode(), SendMode::Queue, "Return queues when set so");
     assert_eq!(rt.state.option_return_mode(), SendMode::Steer);
-    assert_eq!(text_of(&rt, "send-keys-preview"), "Return queues · ⌥Return steers · ⌘Return sends now · ⇧⌘Return interrupts");
+    assert_eq!(text_of(&rt, "send-keys-preview"), "Return queues · ⌥Return steers · ⌘Return steers · ⇧⌘Return interrupts");
     rt.update(|s, _| s.set_send_role(2, SendMode::Interrupt));
     settle(&mut rt);
     assert_eq!(text_of(&rt, "send-keys-preview"), "Return queues · ⌥Return steers · ⌘Return interrupts · ⇧⌘Return interrupts");
