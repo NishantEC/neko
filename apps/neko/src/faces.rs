@@ -6,11 +6,13 @@
 //! ground. [`portrait_in`] puts it in its state: a turning ring while the cat works (still under Reduce Motion), a dot at its foot
 //! when it needs the person or could not go on.
 //!
-//! Development builds only: when `NEKO_CAT_ART` names a folder holding `<face>.png` (`ginger.png`, `calico.png`, …), that picture is
-//! drawn in place of the face. No artwork ships with Neko; a release build never reads the variable.
+//! The faces are the owner's illustrations (`apps/neko/assets/cats/<face>.png`, AI-generated: see the README there), cropped to the
+//! head at small sizes and scaled once per size. A missing or unreadable picture falls back to the drawn face, so there is never a
+//! hole. In a development build `NEKO_CAT_ART=<folder>` tries other art under the same file names.
 
 use std::cell::RefCell;
 use std::collections::HashMap;
+use std::rc::Rc;
 
 use neko_protocol::TaskStatus;
 use rune::{Color, El, LineCap, Pixels, Shape, el};
@@ -58,14 +60,14 @@ enum Marks {
 
 /// Every face the daemon knows, in its order.
 pub const COATS: &[Coat] = &[
-    Coat { id: "tabby", words: "Tabby", ground: "#a9cfe6", coat: "#a08a72", ear: "#e6b3a4", muzzle: "#e3d6c4", eyes: ("#d9a23a", "#d9a23a"), marks: Marks::Tabby("#5d4c3c"), ears: 5.0, cheeks: 0.8, ruff: true },
-    Coat { id: "ginger", words: "Ginger", ground: "#2f9c94", coat: "#ec9a4e", ear: "#f6c6a3", muzzle: "#f8e1c6", eyes: ("#93c24c", "#93c24c"), marks: Marks::Stripes("#c26a26"), ears: 5.0, cheeks: 0.3, ruff: false },
-    Coat { id: "tuxedo", words: "Tuxedo", ground: "#e48a6c", coat: "#2a292d", ear: "#5b4a4c", muzzle: "#f6f2ec", eyes: ("#cdd64c", "#cdd64c"), marks: Marks::Tuxedo, ears: 4.6, cheeks: 0.0, ruff: false },
-    Coat { id: "calico", words: "Calico", ground: "#f3abba", coat: "#f8f2e9", ear: "#f0b8b4", muzzle: "#fffaf3", eyes: ("#e0a23c", "#e0a23c"), marks: Marks::Patches, ears: 5.6, cheeks: 0.2, ruff: false },
-    Coat { id: "siamese", words: "Siamese", ground: "#bba8ea", coat: "#f1e5d1", ear: "#5a4034", muzzle: "#f1e5d1", eyes: ("#5aa8e8", "#5aa8e8"), marks: Marks::Points("#5a4034"), ears: 2.6, cheeks: -1.0, ruff: false },
-    Coat { id: "void", words: "Black", ground: "#8fb27f", coat: "#29262c", ear: "#54474f", muzzle: "#36323a", eyes: ("#d8d24c", "#d8d24c"), marks: Marks::Plain, ears: 3.8, cheeks: -0.5, ruff: false },
-    Coat { id: "snow", words: "White", ground: "#7894c6", coat: "#fcf9f4", ear: "#f3b5b3", muzzle: "#ffffff", eyes: ("#62a9ea", "#e3a33f"), marks: Marks::Plain, ears: 8.2, cheeks: 1.8, ruff: true },
-    Coat { id: "smoke", words: "Grey", ground: "#e4b23e", coat: "#9ba1a9", ear: "#d8c3c3", muzzle: "#cdd0d5", eyes: ("#d98f3a", "#d98f3a"), marks: Marks::Plain, ears: 6.8, cheeks: 1.2, ruff: false },
+    Coat { id: "tabby", words: "Tabby", ground: "#57bdfc", coat: "#a08a72", ear: "#e6b3a4", muzzle: "#e3d6c4", eyes: ("#d9a23a", "#d9a23a"), marks: Marks::Tabby("#5d4c3c"), ears: 5.0, cheeks: 0.8, ruff: true },
+    Coat { id: "ginger", words: "Ginger", ground: "#109290", coat: "#ec9a4e", ear: "#f6c6a3", muzzle: "#f8e1c6", eyes: ("#93c24c", "#93c24c"), marks: Marks::Stripes("#c26a26"), ears: 5.0, cheeks: 0.3, ruff: false },
+    Coat { id: "tuxedo", words: "Tuxedo", ground: "#8ddda1", coat: "#2a292d", ear: "#5b4a4c", muzzle: "#f6f2ec", eyes: ("#cdd64c", "#cdd64c"), marks: Marks::Tuxedo, ears: 4.6, cheeks: 0.0, ruff: false },
+    Coat { id: "calico", words: "Calico", ground: "#fdb0c0", coat: "#f8f2e9", ear: "#f0b8b4", muzzle: "#fffaf3", eyes: ("#e0a23c", "#e0a23c"), marks: Marks::Patches, ears: 5.6, cheeks: 0.2, ruff: false },
+    Coat { id: "siamese", words: "Siamese", ground: "#c2aeed", coat: "#f1e5d1", ear: "#5a4034", muzzle: "#f1e5d1", eyes: ("#5aa8e8", "#5aa8e8"), marks: Marks::Points("#5a4034"), ears: 2.6, cheeks: -1.0, ruff: false },
+    Coat { id: "void", words: "Black", ground: "#8caa7c", coat: "#29262c", ear: "#54474f", muzzle: "#36323a", eyes: ("#d8d24c", "#d8d24c"), marks: Marks::Plain, ears: 3.8, cheeks: -0.5, ruff: false },
+    Coat { id: "snow", words: "White", ground: "#fd6451", coat: "#fcf9f4", ear: "#f3b5b3", muzzle: "#ffffff", eyes: ("#62a9ea", "#e3a33f"), marks: Marks::Plain, ears: 8.2, cheeks: 1.8, ruff: true },
+    Coat { id: "smoke", words: "Grey", ground: "#e6b41e", coat: "#9ba1a9", ear: "#d8c3c3", muzzle: "#cdd0d5", eyes: ("#d98f3a", "#d98f3a"), marks: Marks::Plain, ears: 6.8, cheeks: 1.2, ruff: false },
 ];
 
 /// The coat of a face id; an unknown id (a face a newer daemon knows) gets the first.
@@ -215,31 +217,99 @@ pub fn drawing(face: &str, size: f32) -> El {
     el().size(size, size).shape(s).a11y_hidden()
 }
 
-thread_local! {
-    static ART: RefCell<Option<HashMap<&'static str, Pixels>>> = const { RefCell::new(None) };
+/// The square of a picture (x, y, side, in the picture's 1024 pixels) that shows the head, for small sizes: the ear tips to the chin,
+/// hat and all, never stretched. Chosen by eye on the renders of 20 to 28 point portraits.
+pub fn head_crop(face: &str) -> (u32, u32, u32) {
+    match face {
+        "tabby" => (130, 0, 780),
+        "ginger" => (90, 20, 800),
+        "tuxedo" => (140, 0, 800),
+        "calico" => (140, 0, 800),
+        "siamese" => (130, 10, 780),
+        "void" => (150, 20, 780),
+        "snow" => (140, 0, 800),
+        "smoke" => (120, 0, 820),
+        _ => (0, 0, 1024),
+    }
 }
 
-/// The development override: `NEKO_CAT_ART/<face>.png` for each face that has one. Empty in a release build.
-fn load_art() -> HashMap<&'static str, Pixels> {
-    let mut out = HashMap::new();
-    if !cfg!(debug_assertions) {
-        return out;
+/// Below this size a portrait shows the head; from it up, the head and shoulders (the whole picture).
+const HEAD_BELOW: f32 = 40.0;
+
+thread_local! {
+    /// The pictures, decoded once each (`None`: no readable file, so the drawn face stands in).
+    static SOURCES: RefCell<HashMap<&'static str, Option<Rc<image::RgbaImage>>>> = RefCell::new(HashMap::new());
+    /// A picture cropped and scaled for one size (in device pixels), made once.
+    static ART: RefCell<HashMap<(&'static str, u32), Option<Pixels>>> = RefCell::new(HashMap::new());
+}
+
+/// Where the illustrations are: `NEKO_CAT_ART` in a development build (to try other art), else `Contents/Resources/cats` in the
+/// app bundle, else the repository's `apps/neko/assets/cats` (tests, `scripts/snap.sh`, `cargo run`).
+fn art_dirs() -> Vec<std::path::PathBuf> {
+    let mut dirs = Vec::new();
+    if cfg!(debug_assertions) {
+        if let Some(d) = std::env::var_os("NEKO_CAT_ART").filter(|d| !d.is_empty()) {
+            dirs.push(std::path::PathBuf::from(d));
+        }
     }
-    let Some(dir) = std::env::var_os("NEKO_CAT_ART").filter(|d| !d.is_empty()) else { return out };
-    let dir = std::path::PathBuf::from(dir);
-    for c in COATS {
-        let Ok(bytes) = std::fs::read(dir.join(format!("{}.png", c.id))) else { continue };
-        let Ok(img) = rune::image::png_rgba8(&bytes) else { continue };
+    if let Ok(exe) = std::env::current_exe() {
+        if let Some(contents) = exe.parent().and_then(|m| m.parent()) {
+            dirs.push(contents.join("Resources").join("cats"));
+        }
+    }
+    dirs.push(std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("assets").join("cats"));
+    dirs
+}
+
+/// A face's picture, decoded from `<dir>/<face>.png` in the first folder that has a readable one.
+pub fn read_picture(dirs: &[std::path::PathBuf], face: &str) -> Option<image::RgbaImage> {
+    dirs.iter().find_map(|d| {
+        let bytes = std::fs::read(d.join(format!("{face}.png"))).ok()?;
+        rune::image::png_rgba8(&bytes).ok()
+    })
+}
+
+/// The picture of `face` for a tile of `size` points, cut to the head at small sizes and scaled to twice the tile's size in pixels
+/// (so a 1024 pixel picture is never handed to the painter), or `None` when there is no readable file.
+pub fn scaled_picture(dirs: &[std::path::PathBuf], face: &str, size: f32) -> Option<image::RgbaImage> {
+    let src = read_picture(dirs, face)?;
+    Some(cut_and_scale(&src, face, size))
+}
+
+fn cut_and_scale(src: &image::RgbaImage, face: &str, size: f32) -> image::RgbaImage {
+    let (w, h) = src.dimensions();
+    let (x, y, side) = if size < HEAD_BELOW {
+        let (x, y, side) = head_crop(face);
+        // A picture of another size (the development override) is cut in proportion, and always inside it.
+        let k = w.min(h) as f32 / 1024.0;
+        let side = ((side as f32 * k) as u32).clamp(1, w.min(h));
+        (((x as f32 * k) as u32).min(w - side), ((y as f32 * k) as u32).min(h - side), side)
+    } else {
+        let side = w.min(h);
+        ((w - side) / 2, (h - side) / 2, side)
+    };
+    let view = image::imageops::crop_imm(src, x, y, side, side).to_image();
+    let px = ((size * 2.0).round() as u32).clamp(8, side);
+    image::imageops::resize(&view, px, px, image::imageops::FilterType::Lanczos3)
+}
+
+/// The illustration for `face` at `size`, made once per size; `None` draws the face in vector instead.
+fn picture(face: &str, size: f32) -> Option<Pixels> {
+    let id = COATS.iter().find(|c| c.id == face)?.id;
+    let key = (id, (size * 2.0).round() as u32);
+    if let Some(hit) = ART.with(|a| a.borrow().get(&key).cloned()) {
+        return hit;
+    }
+    let src = SOURCES.with(|s| s.borrow_mut().entry(id).or_insert_with(|| read_picture(&art_dirs(), id).map(Rc::new)).clone());
+    let made = src.map(|src| {
+        let img = cut_and_scale(&src, id, size);
         let (w, h) = img.dimensions();
         let p = Pixels::new();
         p.set(w, h, img.into_raw());
-        out.insert(c.id, p);
-    }
-    out
-}
-
-fn art(face: &str) -> Option<Pixels> {
-    ART.with(|a| a.borrow_mut().get_or_insert_with(load_art).get(face).cloned())
+        p
+    });
+    ART.with(|a| a.borrow_mut().insert(key, made.clone()));
+    made
 }
 
 /// How far a wash is from the page, as the biggest step in any colour channel as the eye's encoding has it (0 to 1).
@@ -320,7 +390,7 @@ fn still_arc(c: f32, r: f32, sweep: f32) -> rune::Path {
 }
 
 fn tile(t: &Theme, key: &str, face: &str, size: f32, activity: Activity, ringed: bool, under: Color) -> El {
-    let px = art(face);
+    let px = picture(face, size);
     let p = Portrait::new(key, words(face), size).ground(hex(coat(face).ground)).state(activity).ringed(ringed).under(under).decorative(true);
     match &px {
         Some(px) => p.image(px),
@@ -347,6 +417,64 @@ mod tests {
             }
         }
         assert_eq!(coat("a-face-from-a-newer-daemon").id, "tabby", "an unknown face is still drawn");
+    }
+
+    fn repo_dirs() -> Vec<std::path::PathBuf> {
+        vec![std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("assets").join("cats")]
+    }
+
+    #[test]
+    fn every_face_has_a_picture_that_loads_and_a_crop_inside_it() {
+        for c in COATS {
+            let img = read_picture(&repo_dirs(), c.id).unwrap_or_else(|| panic!("{} has no readable picture", c.id));
+            assert_eq!(img.dimensions(), (1024, 1024), "{}", c.id);
+            let (x, y, side) = head_crop(c.id);
+            assert!(side >= 512 && x + side <= 1024 && y + side <= 1024, "{} crop {:?} is outside the picture", c.id, (x, y, side));
+            for size in [20.0, 28.0, 48.0, 76.0] {
+                let s = scaled_picture(&repo_dirs(), c.id, size).unwrap();
+                let want = (size * 2.0) as u32;
+                assert_eq!(s.dimensions(), (want, want), "{} at {size} stays square", c.id);
+            }
+        }
+    }
+
+    #[test]
+    fn a_missing_picture_is_none_so_the_drawn_face_stands_in() {
+        let nowhere = vec![std::path::PathBuf::from("/nonexistent-neko-cats")];
+        assert!(read_picture(&nowhere, "tabby").is_none());
+        assert!(scaled_picture(&nowhere, "tabby", 28.0).is_none());
+    }
+
+    #[test]
+    fn each_ground_is_its_pictures_background() {
+        for c in COATS {
+            let img = read_picture(&repo_dirs(), c.id).unwrap();
+            let g = hex(c.ground);
+            let enc = |v: f32| (rune::color::srgb_encode(v) * 255.0).round() as i32;
+            for (x, y) in [(2, 2), (1021, 2)] {
+                let p = img.get_pixel(x, y);
+                // Averaged over a patch in the generator, so a few steps either way.
+                assert!((p[0] as i32 - enc(g.r)).abs() <= 6 && (p[1] as i32 - enc(g.g)).abs() <= 6 && (p[2] as i32 - enc(g.b)).abs() <= 6, "{} ground {} is not its picture's background {:?}", c.id, c.ground, p);
+            }
+        }
+    }
+
+    #[test]
+    fn no_image_is_written_into_the_source() {
+        // Pictures are files under assets/, never a data: URI or base64 blob (CLAUDE.md, "Assets in code").
+        let mut stack = vec![std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src")];
+        while let Some(dir) = stack.pop() {
+            for e in std::fs::read_dir(dir).unwrap().flatten() {
+                let p = e.path();
+                if p.is_dir() {
+                    stack.push(p);
+                } else if p.extension().is_some_and(|x| x == "rs") {
+                    let src = std::fs::read_to_string(&p).unwrap();
+                    let (uri, b64) = (["data", ":image"].concat(), ["iVBOR", "w0KGgo"].concat());
+                    assert!(!src.contains(&uri) && !src.contains(&b64), "{} inlines an image", p.display());
+                }
+            }
+        }
     }
 
     #[test]

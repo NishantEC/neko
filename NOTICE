@@ -15,6 +15,10 @@ Neko.app ships the following work by others, each under its own licence. The tex
 - vt100 (https://github.com/doy/vt100-rust), MIT: the daemon's terminal emulator (it parses what a shell prints into a screen of
   cells). It and its dependencies (vte, utf8parse, unicode-width, arrayvec; MIT or Apache-2.0) are in crates.md. Used as a
   dependency, not copied.
+- The cats' illustrations (apps/neko/assets/cats/, in the app's Resources/cats): AI-generated images the project owner made with
+  Figma's AI image generator. They are not MIT-licensed original work and are not covered by the MIT License above; Neko claims
+  only whatever rights the output carries. Each file keeps its embedded content credentials (a C2PA manifest). See
+  apps/neko/assets/cats/README.md.
 - The Rust crates listed in crates.md, each under the licence it names. Inside Neko.app, crate-licences.txt holds the
   licence files each crate carries; a crate that carries none is under the licence it names (Apache-2.0 text:
   Apache-2.0.txt).

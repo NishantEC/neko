@@ -203,22 +203,28 @@ message and a fill per row, which read as three small cards, so they became one 
 ## Faces
 
 The daemon gives each cat one of eight face ids (`neko_protocol::cats::FACES`); a new cat gets the first no active cat has, so a
-person's own cats get faces from the same set. `faces.rs` draws each on a 48 point square: shoulders cut by the foot, a head with
-its own silhouette (tall ears and a narrow head for the siamese, small ears and a broad ruffed head for the white long coat),
-markings (tabby M, ginger stripes, tuxedo blaze and bib, calico patches, siamese points), and eyes of its own colour. Each face has
-its own ground colour, so cats are told apart at 20 points by colour and at 76 by face. Whiskers, eye rims and highlights are drawn
-only at 36 points and up.
+person's own cats get faces from the same set. Each face is an illustration with shoulders, in `apps/neko/assets/cats/<face>.png`
+(1024 by 1024, the cat in a hat or glasses on a flat colour). They are **AI-generated** (the owner made them with Figma's AI image
+generator), are not MIT-licensed original work and are not covered by the MIT licence; `apps/neko/assets/cats/README.md` and
+`NOTICE` say so. Each file is shipped untouched, because its embedded content credentials (a C2PA manifest in a `caBX` chunk that
+names the generator and marks the image as AI-made) must stay and a resize would drop them. Neko scales at load time instead:
+`faces::picture` decodes a file once, cuts it, scales it to twice the tile's size in pixels and keeps the result per size, so
+nothing decodes per frame. Under 40 points the picture is cut to the head (`faces::head_crop`, a square per face chosen by eye so
+the ear tips, the hat and the chin stay in); from 40 points up it is the whole picture, head and shoulders. It is never stretched.
+Each face's ground colour is its picture's background, so the ring and the wash match the picture. The files are found in the app
+bundle's `Resources/cats` (`scripts/build-app.sh` copies them), else in the repository (tests, `scripts/snap.sh`). If a file is
+missing or unreadable, that face is drawn in vector as before (`faces::drawing`), so there is never a hole.
 
-| Face id | Words | Ground |
-| --- | --- | --- |
-| tabby | Tabby | #a9cfe6 |
-| ginger | Ginger | #2f9c94 |
-| tuxedo | Tuxedo | #e48a6c |
-| calico | Calico | #f3abba |
-| siamese | Siamese | #bba8ea |
-| void | Black | #8fb27f |
-| snow | White | #7894c6 |
-| smoke | Grey | #e4b23e |
+| Face id | Words | Picture | Ground |
+| --- | --- | --- | --- |
+| tabby | Tabby | red beanie | #57bdfc |
+| ginger | Ginger | beret | #109290 |
+| tuxedo | Tuxedo | monocle | #8ddda1 |
+| calico | Calico | crown | #fdb0c0 |
+| siamese | Siamese | bow tie | #c2aeed |
+| void | Black | round glasses | #8caa7c |
+| snow | White | chef hat | #fd6451 |
+| smoke | Grey | deerstalker | #e6b41e |
 
 A portrait in its state (`faces::portrait_in`, rune-ui's `Portrait` with `.ringed(true)` and `.state(..)`) takes the same room in
 every state: a turning ring in the identity colour while the cat works (at least 2.5 points of stroke, a still arc under Reduce
@@ -232,9 +238,9 @@ yellow (a fixed share of the ground made the cool grounds heavy).
 
 ### The `NEKO_CAT_ART` override (development builds only)
 
-`NEKO_CAT_ART=<folder>` holding `<face id>.png` (`ginger.png`, `calico.png`, …) draws those pictures in place of the drawn faces,
-for faces that have one. It is read only in a debug build (`cfg!(debug_assertions)`); a release build never reads it. No artwork is
-in the repository: the drawn faces are what Neko ships.
+`NEKO_CAT_ART=<folder>` holding `<face id>.png` files is looked at before the shipped illustrations, to try other art in the same
+file names (a picture of another size is cropped in proportion). It is read only in a debug build (`cfg!(debug_assertions)`);
+a release build never reads it.
 
 ## The harness's cyan rectangle
 

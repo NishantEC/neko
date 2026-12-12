@@ -64,6 +64,9 @@ cat > "$app/Contents/Info.plist" <<PLIST
 PLIST
 cp "$root/LICENSE" "$root/NOTICE" "$app/Contents/Resources/"
 cp -R "$root/THIRD_PARTY_LICENSES" "$app/Contents/Resources/"
+# The cats' illustrations, byte for byte (their embedded content credentials must stay; apps/neko/assets/cats/README.md).
+mkdir -p "$app/Contents/Resources/cats"
+cp "$root"/apps/neko/assets/cats/*.png "$root/apps/neko/assets/cats/README.md" "$app/Contents/Resources/cats/"
 python3 "$root/scripts/licenses.py" --texts "$app/Contents/Resources/THIRD_PARTY_LICENSES/crate-licences.txt" >/dev/null
 plutil -lint "$app/Contents/Info.plist" >/dev/null
 # The daemon first, then the bundle around it.
