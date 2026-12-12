@@ -148,3 +148,52 @@ pub static PENCIL: Icon = Icon {
     view: 16.0,
     body: r#"<path d="M10.6 3.1a1.4 1.4 0 0 1 2 0l.3.3a1.4 1.4 0 0 1 0 2L6.2 12.1l-3 .8.8-3z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><path d="m9.4 4.4 2.2 2.2" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>"#,
 };
+
+/// A pull request: two ends joined by a line, the arrow into the base (a thread's PR in the Sidebar lab's rows).
+pub static PULL_REQUEST: Icon = Icon {
+    name: "neko-pull-request",
+    view: 16.0,
+    body: r#"<circle cx="4.5" cy="3.75" r="1.5" fill="none" stroke="currentColor" stroke-width="1.5"/><circle cx="4.5" cy="12.25" r="1.5" fill="none" stroke="currentColor" stroke-width="1.5"/><circle cx="11.5" cy="12.25" r="1.5" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M4.5 5.25v5.5M11.5 10.75V6.25a2 2 0 0 0-2-2H7.25" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><path d="m8.75 2.75-1.5 1.5 1.5 1.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>"#,
+};
+
+/// A merged pull request: two lines meeting (the lab's merged PR).
+pub static MERGED: Icon = Icon {
+    name: "neko-merged",
+    view: 16.0,
+    body: r#"<circle cx="4.5" cy="3.75" r="1.5" fill="none" stroke="currentColor" stroke-width="1.5"/><circle cx="4.5" cy="12.25" r="1.5" fill="none" stroke="currentColor" stroke-width="1.5"/><circle cx="11.5" cy="8.75" r="1.5" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M4.5 5.25v5.5M4.5 5.75c0 2 1.5 3 5.5 3" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>"#,
+};
+
+/// A funnel: Filter.
+pub static FILTER: Icon = Icon {
+    name: "neko-filter",
+    view: 16.0,
+    body: r#"<path d="M2.75 3.5h10.5L9.25 8.4v3.85l-2.5 1.25V8.4Z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/>"#,
+};
+
+/// A dial with its needle: Usage, the limits.
+pub static GAUGE: Icon = Icon {
+    name: "neko-gauge",
+    view: 16.0,
+    body: r#"<path d="M2.9 11.75a5.5 5.5 0 1 1 10.2 0" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><path d="m8 9 2.4-2.6" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><circle cx="8" cy="9" r="1" fill="currentColor"/>"#,
+};
+
+/// A question mark in a circle: Help.
+pub static HELP: Icon = Icon {
+    name: "neko-help",
+    view: 16.0,
+    body: r#"<circle cx="8" cy="8" r="5.75" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M6.4 6.4a1.65 1.65 0 0 1 3.2.55c0 1.1-1.6 1.4-1.6 2.3" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><circle cx="8" cy="11.1" r="0.85" fill="currentColor"/>"#,
+};
+
+/// A crescent moon: snoozed, back later.
+pub static MOON: Icon = Icon {
+    name: "neko-moon",
+    view: 16.0,
+    body: r#"<path d="M12.9 9.6A5.25 5.25 0 0 1 6.4 3.1a5.25 5.25 0 1 0 6.5 6.5Z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/>"#,
+};
+
+/// A box with its lid: Settled, put away.
+pub static ARCHIVE_BOX: Icon = Icon {
+    name: "neko-archive-box",
+    view: 16.0,
+    body: r#"<rect x="2.25" y="3" width="11.5" height="3" rx="1" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M3.25 6v5.75a1.25 1.25 0 0 0 1.25 1.25h7a1.25 1.25 0 0 0 1.25-1.25V6M6.5 8.75h3" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>"#,
+};

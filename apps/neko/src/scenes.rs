@@ -18,6 +18,12 @@ use crate::state::{App, Book};
 pub type Scene = (&'static str, fn(&mut App));
 
 pub const SCENES: &[Scene] = &[
+    // The Sidebar lab (docs/knowledge/sidebar-lab.md): each option on the power-user preset, and the overlay folded to its pill.
+    ("sidebar-lab-a", |s| sidebar_lab(s, crate::sidebar_lab::Opt::A)),
+    ("sidebar-lab-b", |s| sidebar_lab(s, crate::sidebar_lab::Opt::B)),
+    ("sidebar-lab-c", |s| sidebar_lab(s, crate::sidebar_lab::Opt::C)),
+    ("sidebar-lab-d", |s| sidebar_lab(s, crate::sidebar_lab::Opt::D)),
+    ("sidebar-lab-pill", |s| { sidebar_lab(s, crate::sidebar_lab::Opt::A); if let Some(l) = s.lab.as_mut() { l.collapsed = true; } }),
     ("new-thread", |_| {}),
     ("new-thread-typed", |s| { new_thread_typed(s); finish(s) }),
     ("new-thread-folder", |s| { new_thread_folder(s); finish(s) }),
@@ -504,6 +510,13 @@ pub fn finish(s: &mut App) {
 }
 
 /// The starter cats as a new install has them, each with one placeholder purpose.
+/// The Sidebar lab open on option `o` with the power-user preset (fake data only).
+pub fn sidebar_lab(s: &mut App, o: crate::sidebar_lab::Opt) {
+    let mut lab = crate::sidebar_lab::Lab::new(crate::sidebar_lab::Preset::Power);
+    lab.option = o;
+    s.lab = Some(Box::new(lab));
+}
+
 pub fn sample_cats() -> Vec<Cat> {
     let cat = |id: &str, name: &str, face: &str, purpose: Option<&str>| Cat {
         id: id.into(),

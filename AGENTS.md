@@ -89,6 +89,7 @@ behaviour may inspire, never their code, text or art). Dependencies are MIT, Apa
 - [The QA rig](docs/knowledge/qa.md) — `scripts/qa/run.sh`: scripted journeys of the real app on a real daemon, recorded, with a verdict; honest checks, every send's fate, the real-CLI gate (`all.sh --real`, `real-gate.sh`), replay fixtures, temporary folders.
 - [The terminal and the dev server](docs/knowledge/terminal.md) — a real PTY shell in the thread's folder and one dev server per thread in the right pane (⌘J, ⌥⌘R): vt100 in the daemon, ended by pid with its session, found without a model, never the agent, Send to Claude.
 - [Import from Claude Code](docs/knowledge/import.md) — past sessions as threads, only when Import is pressed: one project's folder named (never searched), the last seven days ticked, runs and steps with no Undo, `--resume` on the first follow-up, never twice, a line that cannot be read is counted, nothing leaves the Mac.
+- [The Sidebar lab](docs/knowledge/sidebar-lab.md) — four sidebar designs on fake data in the real window (Help ▸ Sidebar Lab…, ⌥⌘⇧L): the overlay's controls, the option interface, never the daemon or the store.
 - [The keyboard checklist](docs/knowledge/keyboard-checklist.md) — what every keyboard slice checks in a real window, and `keys-real`.
 - [VoiceOver](docs/knowledge/voiceover.md) — the real accessibility tree goes stale in Rune: the report ready to file (not filed), and the `ax-request` window check.
 

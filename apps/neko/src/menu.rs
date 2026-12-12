@@ -7,7 +7,7 @@
 //! * Thread: **Stop ⌘.**, **Pin ⇧⌘P**, **Settle ⇧⌘S**, **Archive ⌃⌘A**, **Mark as Unread ⇧⌘U**, **Snooze… ⌥⌘Z**, **Previous Thread ⌘[**, **Next Thread ⌘]**, **Next Unread Thread ⌥⇧⌘↓**, **Previous Unread Thread ⌥⇧⌘↑**
 //!   (the thread in view; a thread's row has the same items on a right-click and under its ⋯)
 //! * Window: Minimize ⌘M, Zoom, Bring All to Front, the window list
-//! * Help: **Neko Help** (the public README), registered as the help menu so macOS adds its search field
+//! * Help: **Neko Help** (the public README), registered as the help menu so macOS adds its search field, and **Sidebar Lab… ⌥⌘⇧L** (docs/knowledge/sidebar-lab.md)
 //!
 //! Every key here is the key table's (`keymap.rs`); the person can change any of them in Settings ▸ Shortcuts, and the bar is rebuilt.
 //!
@@ -112,6 +112,8 @@ pub fn model(keys: &Keymap, sidebar: bool, pane: bool, full_screen: bool, safe: 
         // then the next thread that needs the person.
         item("neko-next-ask", "Next That Needs You", Some("Thread")),
         Item { keys_first: false, ..item("neko-help", "Neko Help", Some("Help")) },
+        // Four sidebar designs on fake data, for the owner to choose from (docs/knowledge/sidebar-lab.md).
+        item("neko-sidebar-lab", "Sidebar Lab…", Some("Help")),
     ];
     items.into_iter().map(|i| Item { key: keys.chord(i.id), ..i }).collect()
 }
@@ -254,6 +256,10 @@ pub fn action(id: &str) -> fn(&mut App, &mut Tx) {
                 tx.instant();
             }
         },
+        "neko-sidebar-lab" => |s, tx| {
+            s.toggle_lab();
+            tx.instant();
+        },
         "neko-help" => |_, tx| {
             let _ = tx.open_url_then(HELP_URL, |_: &mut App, _, _| {});
         },
@@ -383,7 +389,7 @@ mod tests {
         let lines: Vec<String> = default_model().iter().filter(|i| !i.separator).map(|i| format!("{} / {} / {}", i.menu.unwrap_or("Neko"), i.title, i.key.as_deref().unwrap_or("-"))).collect();
         assert_eq!(
             lines,
-            ["Neko / About Neko / -", "Neko / Settings… / cmd+,", "Neko / Start Without Plugins / -", "File / New Thread / cmd+n", "File / Search… / cmd+k", "File / Import from Claude Code… / -", "File / Close Window / cmd+w", "View / Home / cmd+1", "View / Needs You / cmd+2", "View / Rounds / cmd+3", "View / Briefing / cmd+4", "View / Usage / cmd+5", "View / Hide Sidebar / ctrl+cmd+s", "View / Show Pane / alt+cmd+b", "View / Changes / shift+cmd+g", "View / Terminal / cmd+j", "View / Start Dev Server / alt+cmd+r", "View / Dev Server Output / alt+shift+cmd+o", "View / Open Dev Server in Browser / alt+shift+cmd+w", "View / Enter Full Screen / ctrl+cmd+f", "Thread / Stop / cmd+.", "Thread / Pin / shift+cmd+p", "Thread / Settle / shift+cmd+s", "Thread / Archive / ctrl+cmd+a", "Thread / Mark as Unread / shift+cmd+u", "Thread / Side Question… / alt+cmd+s", "Thread / Fork from Here… / alt+cmd+f", "Thread / Comment on Selection / alt+cmd+c", "Thread / Snooze… / alt+cmd+z", "Thread / Previous Thread / cmd+[", "Thread / Next Thread / cmd+]", "Thread / Next Unread Thread / alt+shift+cmd+down", "Thread / Previous Unread Thread / alt+shift+cmd+up", "Thread / Next That Needs You / shift+cmd+.", "Help / Neko Help / -"]
+            ["Neko / About Neko / -", "Neko / Settings… / cmd+,", "Neko / Start Without Plugins / -", "File / New Thread / cmd+n", "File / Search… / cmd+k", "File / Import from Claude Code… / -", "File / Close Window / cmd+w", "View / Home / cmd+1", "View / Needs You / cmd+2", "View / Rounds / cmd+3", "View / Briefing / cmd+4", "View / Usage / cmd+5", "View / Hide Sidebar / ctrl+cmd+s", "View / Show Pane / alt+cmd+b", "View / Changes / shift+cmd+g", "View / Terminal / cmd+j", "View / Start Dev Server / alt+cmd+r", "View / Dev Server Output / alt+shift+cmd+o", "View / Open Dev Server in Browser / alt+shift+cmd+w", "View / Enter Full Screen / ctrl+cmd+f", "Thread / Stop / cmd+.", "Thread / Pin / shift+cmd+p", "Thread / Settle / shift+cmd+s", "Thread / Archive / ctrl+cmd+a", "Thread / Mark as Unread / shift+cmd+u", "Thread / Side Question… / alt+cmd+s", "Thread / Fork from Here… / alt+cmd+f", "Thread / Comment on Selection / alt+cmd+c", "Thread / Snooze… / alt+cmd+z", "Thread / Previous Thread / cmd+[", "Thread / Next Thread / cmd+]", "Thread / Next Unread Thread / alt+shift+cmd+down", "Thread / Previous Unread Thread / alt+shift+cmd+up", "Thread / Next That Needs You / shift+cmd+.", "Help / Neko Help / -", "Help / Sidebar Lab… / alt+shift+cmd+l"]
         );
         let folded = model(&Keymap::default(), false, true, true, false);
         assert!(folded.iter().any(|i| i.title == "Show Sidebar") && folded.iter().any(|i| i.title == "Hide Pane") && folded.iter().any(|i| i.title == "Exit Full Screen"), "titles follow the window");

@@ -100,7 +100,7 @@ pub fn panel(t: &Theme, inner: El) -> El {
 
 
 /// Search (⌘K), beside Hide sidebar in the band.
-fn search_button(t: &Theme) -> El {
+pub fn search_button(t: &Theme) -> El {
     let b = Button::new("search-open", "Search").variant(ButtonVariant::Ghost).size(Size::Sm).icon_only(&crate::ui::icons::SEARCH).on_press(|s: &mut App| s.toggle_palette()).build(t);
     Tooltip::new("Search").keys("⌘K").wrap(b)
 }

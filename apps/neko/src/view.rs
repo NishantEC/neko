@@ -251,7 +251,8 @@ pub fn live_tasks(s: &App) -> Vec<&neko_protocol::Task> {
 
 pub fn view(s: &App, cx: &mut Cx<App>) -> El {
     crate::trace::first_frame();
-    let t = theme(cx.system_dark(), cx.is_reduced_motion());
+    // The Sidebar lab may force light or dark for its comparisons; otherwise the system's appearance.
+    let t = theme(s.lab.as_ref().and_then(|l| l.dark()).unwrap_or_else(|| cx.system_dark()), cx.is_reduced_motion());
     LOOK.with(|l| l.set((t.dark, t.reduced_motion)));
     cx.help_look(crate::ui::tooltip::look(&t));
     let full_screen = cx.is_full_screen();
@@ -260,6 +261,9 @@ pub fn view(s: &App, cx: &mut Cx<App>) -> El {
     if let Some([w, _]) = cx.layout_size(ROOT) {
         // The width is the window's; the state follows it in `poll` (`lib.rs`), never from the view.
         crate::WIDTH.with(|c| c.set(Some(w)));
+    }
+    if let Some([_, h]) = cx.layout_size(ROOT) {
+        crate::sidebar_lab::HEIGHT.with(|c| c.set(h));
     }
     let shown = s.sidebar_shown();
     let mut layer = Vec::new();
@@ -272,7 +276,9 @@ pub fn view(s: &App, cx: &mut Cx<App>) -> El {
     if shown {
         // Above the content beside it (while it comes in it paints over it, never under it), but under a dialog's scrim: `raise` put
         // it above the whole window, so an open dialog left the sidebar undimmed.
-        root = root.child(crate::sidebar::panel(&t, crate::sidebar::sidebar(s, &t, lights, &mut layer)).paint_order(1));
+        // While the Sidebar lab is open its option stands here, fed by its own fake data; the real sidebar comes back when it closes.
+        let side = if s.lab.is_some() { crate::sidebar_lab::sidebar(s, &t, lights, &mut layer) } else { crate::sidebar::panel(&t, crate::sidebar::sidebar(s, &t, lights, &mut layer)) };
+        root = root.child(side.paint_order(1));
     }
     let page = if s.settings_open {
         crate::settings_view::settings_view(s, &t, &mut layer)
@@ -334,6 +340,10 @@ pub fn view(s: &App, cx: &mut Cx<App>) -> El {
         (top, Some((x, w, h))) => layer.push(col().key("toasts-in-column").absolute(x, 0.0).w(w).h(top.unwrap_or(h)).children(toasts)),
         (Some(top), None) => layer.push(col().key("toasts-above-composer").absolute(0.0, 0.0).w_full().h(top).children(toasts)),
         (None, None) => layer.extend(toasts),
+    }
+    // The Sidebar lab's controls: over everything, bottom right.
+    if let Some(lab) = s.lab.as_deref() {
+        layer.push(crate::sidebar_lab::overlay::overlay(s, lab, &t));
     }
     crate::ui::base::overlay_root(root.child(main), layer)
 }

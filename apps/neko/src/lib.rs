@@ -67,6 +67,7 @@ pub mod import;
 pub mod import_view;
 pub mod snooze;
 pub mod sidebar;
+pub mod sidebar_lab;
 pub mod side;
 pub mod side_view;
 pub mod edit;
@@ -368,6 +369,18 @@ pub fn poll(s: &mut App, t: f64, tx: &mut Tx) -> bool {
                     rune_notify::bring_to_front();
                 }
             }
+        }
+        changed = true;
+    }
+    // The Sidebar lab's window changes: its width presets and its appearance (nothing else; it never reaches the daemon).
+    for fx in std::mem::take(&mut s.lab_fx) {
+        match fx {
+            sidebar_lab::LabFx::Resize(w, h) => tx.resize_window((w, h)),
+            sidebar_lab::LabFx::Scheme(d) => tx.set_color_scheme(match d {
+                Some(true) => rune::ColorScheme::Dark,
+                Some(false) => rune::ColorScheme::Light,
+                None => rune::ColorScheme::System,
+            }),
         }
         changed = true;
     }

@@ -408,6 +408,12 @@ pub struct App {
     /// Runs the person pressed Stop on that have not ended yet: a stop is polite first and may take a few seconds
     /// (docs/knowledge/run-guard.md), so the band says "Stopping…" meanwhile.
     pub stopping: std::collections::HashSet<neko_protocol::RunId>,
+    /// The Sidebar lab while it is open (`sidebar_lab`): fake data only, never sent anywhere. None: the real sidebar.
+    pub lab: Option<Box<crate::sidebar_lab::Lab>>,
+    /// What the lab asks of the window at the next poll (its size, its appearance).
+    pub lab_fx: Vec<crate::sidebar_lab::LabFx>,
+    /// How many requests were handed to [`App::send`], connected or not (the lab's test proves it sends none).
+    pub sends_tried: std::cell::Cell<u64>,
 }
 
 impl Review {
@@ -742,6 +748,9 @@ impl Default for App {
             briefing_time: TextEdit::default(),
             palette: Default::default(),
             stopping: Default::default(),
+            lab: None,
+            lab_fx: Vec::new(),
+            sends_tried: std::cell::Cell::new(0),
         }
     }
 }
@@ -1662,7 +1671,8 @@ impl App {
 
     /// Whether the sidebar shows: the person's choice, else wide windows only.
     pub fn sidebar_shown(&self) -> bool {
-        self.sidebar_choice.unwrap_or(self.width.is_none_or(|w| w >= FOLD_BELOW))
+        // The Sidebar lab shows its sidebar at every width: it is there to be looked at.
+        self.lab.is_some() || self.sidebar_choice.unwrap_or(self.width.is_none_or(|w| w >= FOLD_BELOW))
     }
 
     pub fn toggle_sidebar(&mut self) {
@@ -1781,6 +1791,7 @@ impl App {
 
     /// Sends a request; None when there is no daemon to send it to.
     pub fn send(&self, r: Request) -> Option<u64> {
+        self.sends_tried.set(self.sends_tried.get() + 1);
         self.conn.as_ref().and_then(|c| c.send(r))
     }
 

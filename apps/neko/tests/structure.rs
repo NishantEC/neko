@@ -43,7 +43,8 @@ fn every_scene_holds_the_structure_rules() {
                         }
                         // The `@` and `/` menu floats over whatever lies under it (on New thread, at a narrow window, the project chip), as every
                         // popup does; its rows are the only controls that may sit on another's.
-                        let popup = |k: &Option<String>| k.as_deref().is_some_and(|k| k.starts_with("reply-mentions-") || k.starts_with("reply-commands-"));
+                        // The Sidebar lab's overlay floats over the window's corner the same way (docs/knowledge/sidebar-lab.md).
+                        let popup = |k: &Option<String>| k.as_deref().is_some_and(|k| k.starts_with("reply-mentions-") || k.starts_with("reply-commands-") || k.starts_with("lab-"));
                         if popup(&a.key) || popup(&b.key) {
                             continue;
                         }
@@ -59,7 +60,10 @@ fn every_scene_holds_the_structure_rules() {
                     assert!((mid - LINE).abs() <= 1.0, "{at}: {:?} is centred at {mid}, not on the band's line {LINE}", e.key);
                 }
                 let has = |k: &str| els.iter().any(|e| e.key.as_deref() == Some(k));
-                if size.0 < 1000.0 {
+                if name.starts_with("sidebar-lab") {
+                    // The lab shows its sidebar at every width: it is there to be looked at.
+                    assert!(has("lab-sidebar"), "{at}: the lab's sidebar shows");
+                } else if size.0 < 1000.0 {
                     assert!(!has("sidebar") && has("sidebar-show"), "{at}: the sidebar folds under 1000 and its button shows");
                     let show = els.iter().find(|e| e.key.as_deref() == Some("sidebar-show")).unwrap();
                     assert!(show.rect[0] >= 16.0 + 3.0 * 14.0, "{at}: the Show sidebar button is clear of the traffic lights: {:?}", show.rect);
