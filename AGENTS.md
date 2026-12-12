@@ -14,11 +14,11 @@ bottom; keep this file small.
 
 ## Other people's work
 
-Code, prompts, text and assets from projects under **MIT or Apache-2.0** may be copied or adapted (the owner's decision,
-2026-11-28), as long as their terms are kept: the licence text goes in `THIRD_PARTY_LICENSES/`, the project and what was taken go in
+Code, prompts, text and assets from projects under **MIT, Apache-2.0 or ISC** may be copied or adapted (the owner's decision,
+2026-11-28; ISC added 2026-12-13 for Lucide's icons), as long as their terms are kept: the licence text goes in `THIRD_PARTY_LICENSES/`, the project and what was taken go in
 `NOTICE`, a copied or adapted file keeps the original copyright line and says it was changed, and an Apache-2.0 project's own
 `NOTICE` is carried over. Nothing GPL, LGPL, AGPL, MPL, CC-BY-SA or unlicensed, and nothing from closed products (their
-behaviour may inspire, never their code, text or art). Dependencies are MIT, Apache-2.0 or OFL only.
+behaviour may inspire, never their code, text or art). Dependencies are MIT, Apache-2.0, ISC or OFL only.
 
 ## How work is done
 
