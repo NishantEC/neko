@@ -6,7 +6,7 @@
 /// The copyright line.
 pub const COPYRIGHT: &str = "Copyright © 2026 The Neko authors";
 /// The licence, under the copyright.
-pub const LICENCE: &str = "Released under the MIT License.";
+pub const LICENCE: &str = "Released under the MIT License.\n\nDesign adapted from T3 Code's MIT source; not affiliated with T3 Tools. Icons are Lucide (ISC).";
 
 /// What the panel shows.
 #[derive(Clone, Debug, PartialEq, Eq)]

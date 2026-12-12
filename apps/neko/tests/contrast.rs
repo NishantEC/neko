@@ -18,8 +18,9 @@ fn surfaces(t: &neko_app::ui::base::Theme) -> Vec<(&'static str, Color)> {
         ("sidebar panel", neko_app::sidebar::panel_bg(t)),
         ("raised", raised_fill(t)),
         ("well", t.c.input.bg),
-        // A selected row and a hovered one: the row material's wash over the panel.
-        ("selected row", over(neko_app::sidebar::panel_bg(t), t.c.selected)),
+        // A selected row (light: white with a hairline; dark: the wash over the black) and a hovered one (light: the page's own colour).
+        ("selected row", if t.dark { over(neko_app::sidebar::panel_bg(t), t.c.selected) } else { t.c.floating.bg }),
+        ("hovered row", if t.dark { over(neko_app::sidebar::panel_bg(t), t.c.hover) } else { t.c.page.bg }),
     ];
     let mut list: Vec<(&'static str, Color)> = list.into_iter().map(|(n, c)| (n, painted(c))).collect();
     // The wash behind a cat's hero, one per face: the name, state and purpose are set on it.

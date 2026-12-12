@@ -264,7 +264,7 @@ impl<'a, S: 'static> PromptInput<'a, S> {
         let disabled = self.phase == Phase::Disabled;
         let streaming = self.phase == Phase::Streaming;
         let st = states(None, disabled, false);
-        let mut well = col().key(self.key.clone()).role("group").label("Message composer").w_full().pt(t.space.at(2.5)).pb(t.space.at(2.0)).px(t.space.at(3.0)).gap(t.space.at(2.0)).radius(t.radius.xl).round_as(t);
+        let mut well = col().key(self.key.clone()).role("group").label("Message composer").w_full().pt(t.space.at(2.5)).pb(t.space.at(2.0)).px(t.space.at(3.0)).gap(t.space.at(2.0)).radius(t.radius.xxl).round_as(t);
         well = paint(well, &resolve(&parts.root, st));
         if !disabled && let Some((w, o, c)) = parts.root.live().focus_ring {
             well = well.focus_within_ring(w, o, c);
@@ -394,14 +394,15 @@ impl<'a, S: 'static> PromptInput<'a, S> {
         }
         bar = bar.children(std::mem::take(&mut self.tools)).child(row().grow(1.0));
         // The submit button: round, an arrow; Stop while streaming. With something to send it is ink. With nothing to send it is
-        // still a button you can see the shape of: the raised material at rest with a faint arrow, not ink dimmed to a flat grey
-        // disc. It is off either way (not focusable, no press, announced as disabled).
+        // a flat disc of the ink at 12% with a faint arrow. It is off either way (not focusable, no press, announced as disabled).
         let h = t.control.sm + 4.0;
         let key = format!("{}-submit", self.key);
         let live = if streaming { stop.is_some() } else { send.is_some() };
         let face = row().key(key.clone()).role("button").label(if streaming { "Stop" } else { "Send" }).help(if streaming { "Stop (Escape)" } else { "Send (Return)" }).focusable(live).size(h, h).center().radius(h / 2.0);
-        let (material, arrow) = if live { (&t.mat.ink, t.c.primary.fg) } else { (&t.mat.raised, t.ink_faint()) };
-        let mut face = paint_state(face, material, states(None, false, false)).child(glyph(if streaming { &icons::STOP } else { &icons::ARROW_UP }, t.control.icon, arrow));
+        let arrow = if live { t.c.primary.fg } else { t.ink_faint() };
+        // Off, it is a flat disc of the ink at 12% (T3 Code's disabled send button); on, the ink material.
+        let face = if live { paint_state(face, &t.mat.ink, states(None, false, false)) } else { face.fill(t.ink().alpha(0.12)) };
+        let mut face = face.child(glyph(if streaming { &icons::STOP } else { &icons::ARROW_UP }, t.control.icon, arrow));
         if !live {
             face = face.disabled(true);
         }

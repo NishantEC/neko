@@ -4,7 +4,7 @@
 //! the window. The lights' room comes from Rune (`Cx::titlebar_inset`, zero in full screen). Everything drawn here comes from
 //! rune-ui's copies (`crate::ui`) and the theme file; the only colours are the theme's.
 
-use rune::{Color, Cx, El, Shadow, Tx, col, el, row, text};
+use rune::{Color, Cx, El, Tx, col, el, row, text};
 use rune_ui_style::weight;
 
 use std::rc::Rc;
@@ -29,10 +29,10 @@ pub const BAND: f32 = 52.0;
 /// The sidebar's width.
 pub const SIDEBAR: f32 = 256.0;
 /// The reading column of a task, and Home's composer: code, cards, steps and the composer use its whole width.
-pub const COLUMN: f32 = 680.0;
+pub const COLUMN: f32 = 736.0;
 /// The measure of prose (the agent's answers, a report's summary): at most about 75 characters of 15 point Figtree a line, under the column
 /// so a long answer does not run to 100 characters a line.
-pub const MEASURE: f32 = 528.0;
+pub const MEASURE: f32 = 736.0;
 /// The key of the window's root (its size is the window's).
 pub const ROOT: &str = "neko-root";
 
@@ -41,95 +41,19 @@ thread_local! {
     pub static LOOK: std::cell::Cell<(bool, bool)> = const { std::cell::Cell::new((false, false)) };
 }
 
-/// The theme file (`themes/neko.json`): House's warm paper on a warm window ground, deep warm charcoal in dark, and one identity
-/// colour (a deep teal) for focus and work.
-pub const THEME: &str = include_str!("../themes/neko.json");
-
-/// Which surfaces the window is built of (docs/knowledge/design.md, "Surfaces"). The owner chose the hybrid: B's floating sidebar card
-/// is the one thing that floats, everything else is plain. A and B stay reachable in a development build for comparisons.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Surfaces {
-    /// The owner's pick (the default): the sidebar is B's inset card on its ground, with its texture and soft shadow; the content and
-    /// the right pane are one flat ground; cards are flat with a hairline; controls keep their lit edge; only overlays cast shadows.
-    Hybrid,
-    /// A: a flush, full-height sidebar ended by one hairline; in dark one ground for the sidebar, the content and the pane; no grain
-    /// and no gradient fills; controls keep their lit edge, and only what floats (menus, the palette, sheets, toasts) casts a shadow.
-    Flush,
-    /// B: the sidebar as an inset card on the window's ground, lifted a step in dark, lit from above, with its shadows.
-    Card,
-}
-
-thread_local! {
-    /// A test's choice of surfaces (none: the environment's, else A).
-    static SURFACES: std::cell::Cell<Option<Surfaces>> = const { std::cell::Cell::new(None) };
-}
-
-/// The surfaces in use: a test's choice, else `NEKO_SURFACES=card` (B) or `=flush` (A) in a development build, else the hybrid.
-pub fn surfaces() -> Surfaces {
-    SURFACES.with(std::cell::Cell::get).unwrap_or_else(|| {
-        static ENV: std::sync::OnceLock<Surfaces> = std::sync::OnceLock::new();
-        *ENV.get_or_init(|| {
-            let want = if cfg!(debug_assertions) { std::env::var("NEKO_SURFACES").unwrap_or_default().to_ascii_lowercase() } else { String::new() };
-            match want.as_str() {
-                "card" | "b" => Surfaces::Card,
-                "flush" | "a" => Surfaces::Flush,
-                _ => Surfaces::Hybrid,
-            }
-        })
-    })
-}
-
-/// Sets the surfaces for this thread (tests; `None` gives back the default).
-pub fn set_surfaces(s: Option<Surfaces>) {
-    SURFACES.with(|c| c.set(s));
-}
-
-/// Whether the sidebar is flush with the window (A only).
-pub fn flush() -> bool {
-    surfaces() == Surfaces::Flush
-}
-
-/// Whether everything but the sidebar card is plain (A and the hybrid): flat controls, flat cards with a hairline, one content ground.
-pub fn flat() -> bool {
-    surfaces() != Surfaces::Card
-}
-
-/// B's theme: the theme file with the materials it had before A (gradient fills on raised and ink controls, grain). The values are
-/// the old file's, kept here so both can be rendered side by side until the owner picks.
-fn card_theme_json() -> &'static str {
-    static JSON: std::sync::OnceLock<String> = std::sync::OnceLock::new();
-    JSON.get_or_init(|| {
-        let mut v: serde_json::Value = serde_json::from_str(THEME).expect("the theme file is JSON");
-        for (mode, part, key, value) in [
-            ("light", "component", "raised-top", serde_json::json!("{neutral.0}")),
-            ("light", "component", "raised-bottom", serde_json::json!("{neutral.100}")),
-            ("light", "component", "ink-top", serde_json::json!("{neutral.750}")),
-            ("dark", "component", "raised-top", serde_json::json!("{neutral.850}")),
-            ("dark", "component", "raised-bottom", serde_json::json!("{neutral.900}")),
-            ("dark", "component", "ink-top", serde_json::json!("{neutral.0}")),
-            ("light", "number", "grain", serde_json::json!(0.06)),
-            ("dark", "number", "grain", serde_json::json!(0.1)),
-            ("dark", "role", "surface", serde_json::json!({ "bg": { "$value": "{neutral.975}" }, "fg": { "$value": "{neutral.100}" } })),
-        ] {
-            if value.is_object() {
-                v["modes"][mode][part][key] = value;
-            } else {
-                v["modes"][mode][part][key]["$value"] = value;
-            }
-        }
-        v.to_string()
-    })
-}
+/// The theme file (`themes/slate.json`, rune-ui's Slate): a nearly colourless page (near-white in light, pure black in dark), flat
+/// surfaces split by hairlines, 14 and 12 point type, 8 point corners, and one identity colour (Neko's teal) for the send button,
+/// primary buttons, focus rings and links. Measurements adapted from T3 Code (MIT, Copyright (c) 2026 T3 Tools Inc.), see NOTICE.
+pub const THEME: &str = include_str!("../themes/slate.json");
 
 /// The theme in the system's appearance, with the person's Reduce Motion. House's type scale, its identity colour and its scrim are
 /// in the theme file. In A the controls' contact shadows become a hairline and the danger control's gradient a fill (upstream ask:
 /// a theme number for the controls' shadow, `docs/knowledge/rune-ui-in-neko.md`).
 pub fn theme(dark: bool, reduced_motion: bool) -> Theme {
-    let flat = flat();
-    let mut t = Theme::from_json(if flat { THEME } else { card_theme_json() }, dark).expect("the theme file is valid (tested)").with_reduced_motion(reduced_motion);
-    if flat {
-        flatten(&mut t);
-    }
+    let mut t = Theme::from_json(THEME, dark).expect("the theme file is valid (tested)").with_reduced_motion(reduced_motion);
+    flatten(&mut t);
+    // Icons are 16 points at a 1.75 stroke (T3's measure); the density ramp would round them to 15.
+    t.control.icon = 16.0;
     // A text field never rings: the caret says where typing goes, and a ring round the resting composer after a pointer press is
     // chrome (the well's focus and open rings are Rune's focus-within, drawn for the pointer too). Every other control keeps its ring,
     // which Rune draws only after Tab or an arrow key since the last pointer press.
@@ -140,14 +64,14 @@ pub fn theme(dark: bool, reduced_motion: bool) -> Theme {
 
 thread_local! {
     /// The theme of the last view, for a row built later than the view that made its list (`theme_now`).
-    static THEME_NOW: std::cell::RefCell<Option<((bool, bool, bool), Rc<Theme>)>> = const { std::cell::RefCell::new(None) };
+    static THEME_NOW: std::cell::RefCell<Option<((bool, bool), Rc<Theme>)>> = const { std::cell::RefCell::new(None) };
 }
 
 /// The theme the last view used, kept: a long conversation builds a row when it comes near the viewport, not in the view, and parsing
 /// the theme file again for each would cost more than the row.
 pub fn theme_now() -> Rc<Theme> {
     let (dark, reduced) = LOOK.with(std::cell::Cell::get);
-    let look = (dark, reduced, flat());
+    let look = (dark, reduced);
     THEME_NOW.with(|c| {
         let mut c = c.borrow_mut();
         match &*c {
@@ -182,32 +106,19 @@ fn flatten(t: &mut Theme) {
     flat(&mut t.mat.chip.base, true);
     flat(&mut t.mat.ink.base, false);
     flat(&mut t.mat.danger.base, false);
+    // A text field, and the composer, is a hairline round a fill (T3's input border); the well's inner shadow is gone with `well-blur` 0.
+    t.mat.well.base.layers.push(Layer::InnerRim { color: t.c.line, width: 1.0 });
 }
 
-/// The fill of a raised surface (a receipt, a request, a Needs you card, B's open sidebar row). A: the floating surface in light,
-/// the one ground in dark (a hairline sets it off, [`raised`]). B: in dark a small step above the sidebar's panel, lit from above.
+/// The fill of a raised surface (a receipt, a request, a Needs you card): the floating surface in light, the page in dark; a hairline
+/// sets it off ([`raised`]).
 pub fn raised_fill(t: &Theme) -> Color {
-    if !t.dark {
-        t.c.floating.bg
-    } else if flat() {
-        t.c.page.bg
-    } else {
-        rune_ui_style::mix(t.c.surface.bg, Color::WHITE, 0.105)
-    }
+    if t.dark { t.c.page.bg } else { t.c.floating.bg }
 }
 
-/// A raised surface (a receipt, a card that asks, B's open sidebar row). A: its fill and one hairline, flat, no shadow. B: the
-/// theme's raised material, lit from above in dark.
+/// A raised surface (a receipt, a card that asks): its fill and one hairline, flat, no shadow.
 pub fn raised(t: &Theme, e: El) -> El {
-    if flat() {
-        return e.fill(raised_fill(t)).border(1.0, t.c.line);
-    }
-    let e = paint(e, &t.mat.raised.base).fill(raised_fill(t));
-    if t.dark {
-        e.gradient(Color::WHITE.alpha(0.035), Color::WHITE.alpha(0.0)).box_shadow(Shadow { y: 1.0, inset: true, color: Color::WHITE.alpha(0.09), ..Shadow::default() })
-    } else {
-        e
-    }
+    e.fill(raised_fill(t)).border(1.0, t.c.line)
 }
 
 /// A secondary button's words in the danger ink: Allow on a request that cannot be undone, which stands beside Deny at the same
@@ -266,7 +177,7 @@ pub fn view(s: &App, cx: &mut Cx<App>) -> El {
     // A warm window ground, the sidebar an inset panel on it, the content on paper.
     // A: in dark the window's one ground is the page's colour (the theme's `surface` is a step off it, for code blocks and slabs);
     // in light the window's ground under the sidebar. B: the warm window ground the inset card floats on.
-    let ground = if flat() && t.dark { t.c.page.bg } else { t.c.surface.bg };
+    let ground = t.c.page.bg;
     // The keys that act from anywhere (⌃1 … ⌃9, ⌘., a request's ⌘↩ and ⌘⌫) are read before a focused field types them (`lib.rs`).
     let mut root = row().key(ROOT).w_full().h_full().fill(ground).color(t.ink()).on_key_preview(crate::key_preview).on_drop_files(|s: &mut App, files: &[std::path::PathBuf], _: &mut Tx| s.attach_paths(files));
     if shown {
@@ -425,7 +336,13 @@ fn content_band(s: &App, t: &Theme, lights: f32, layer: &mut Vec<El>) -> El {
         // A Cattain's own thread leads with who it is: its portrait, its name, its purpose (docs/knowledge/cats.md).
         band.child(crate::cattain_view::band_lead(s, t, c, TITLE_MIN))
     } else {
-        band.child(text(task.title.clone()).key("band-title").role("heading").level(1).font(weight(t.ty.lg, t.ty.semibold)).color(t.ink()).truncate().min_w(TITLE_MIN).shrink())
+        // The project's name, a slash, then the thread's title (T3 Code's band): `Acme / Rename the Settings button`.
+        if let Some(w) = s.workspace_of(&task.workspace) {
+            band = band
+                .child(text(w.name.clone()).key("task-workspace").role("note").label(format!("Project: {}", w.name)).font(t.ty.base).color(t.ink_muted()).truncate().min_w(0.0).shrink().max_w(if narrow { 90.0 } else { 160.0 }))
+                .child(text("/").font(t.ty.base).color(t.ink_faint()).a11y_hidden());
+        }
+        band.child(text(task.title.clone()).key("band-title").role("heading").level(1).font(weight(t.ty.base, t.ty.medium)).color(t.ink()).truncate().min_w(TITLE_MIN).shrink())
     };
     // Its state in words when it has one that needs saying, the words of the row's second line ("Failed · Claude Code is not signed
     // in."): a quiet line after the title. A thread that works, is done or is new says nothing here.
@@ -448,21 +365,6 @@ fn content_band(s: &App, t: &Theme, lights: f32, layer: &mut Vec<El>) -> El {
     // while Stop is being honoured does the band say so ("Stopping…").
     if let Some(w) = crate::turn::stopping(s, t) {
         band = band.child(w);
-    }
-    if let Some(w) = s.workspace_of(&task.workspace).filter(|_| own.is_none()) {
-        band = band.child(
-            text(w.name.clone())
-                .key("task-workspace")
-                .role("note")
-                .label(format!("Project: {}", w.name))
-                .font(weight(t.ty.sm, t.ty.medium))
-                .color(t.ink_muted())
-                .truncate()
-                // With room, the folder path (cut in its middle) gives way before the workspace's name does.
-                .min_w(if narrow { 0.0 } else { 72.0 })
-                .shrink()
-                .max_w(if narrow { 110.0 } else { 180.0 }),
-        );
     }
     // A subagent is removed with its thread, never alone: it has no menu. A Cattain's own thread is kept as long as the Cattain is: its
     // Profile has Retire.

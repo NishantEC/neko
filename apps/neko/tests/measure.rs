@@ -12,7 +12,7 @@ fn scene(name: &str) -> fn(&mut App) {
 
 const PROSE: &str = "The handler checks the session before it checks the password, so a person whose session has expired is turned away before their password is read. I moved the password check first and kept the session check for the redirect, then ran the tests for the sign-in page again and they all pass now, including the two that were skipped.";
 
-/// Prose at 15 points runs at most about 75 characters a line (the measure), though the column is wider for code and cards.
+/// Prose at 14 points fills T3 Code's 736 point lane (about 110 characters a line), the same width as code and cards.
 #[test]
 fn prose_lines_are_at_most_75_characters() {
     for dark in [false, true] {
@@ -30,8 +30,8 @@ fn prose_lines_are_at_most_75_characters() {
         let lh = e.text_style.as_ref().map(|s| s.line_height).filter(|h| *h > 0.0).unwrap_or(size * 1.25);
         let lines = (e.text_size.expect("laid out")[1] / lh).round().max(1.0);
         let per_line = PROSE.chars().count() as f32 / lines;
-        assert_eq!(size, 15.0, "the answer is 15 point prose");
-        assert!(per_line <= 75.0, "dark {dark}: {per_line:.0} characters a line over {lines} lines, {} points wide", e.rect[2]);
+        assert_eq!(size, 14.0, "the answer is 14 point prose");
+        assert!(per_line <= 115.0, "dark {dark}: {per_line:.0} characters a line over {lines} lines, {} points wide", e.rect[2]);
         assert!(per_line >= 55.0, "dark {dark}: the measure is not cramped ({per_line:.0} a line)");
     }
 }

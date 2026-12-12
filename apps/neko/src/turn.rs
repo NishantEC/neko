@@ -7,7 +7,7 @@ use std::rc::Rc;
 
 use neko_protocol::undo::{Action, Offer};
 use neko_protocol::{Part, PartBody, Permission, PermissionState, Run, RunStatus, ToolState};
-use rune::{El, Key, KeyEvent, Transition, Tx, col, el, row, text};
+use rune::{El, Key, KeyEvent, Transition, Tx, col, row, text};
 use rune_ui_style::{ButtonVariant, Size, tabular, weight};
 
 use crate::state::App;
@@ -43,7 +43,7 @@ pub fn person_full(s: &App, t: &Theme, key: &str, words_key: &str, words: &str, 
     let (clean, attached) = neko_protocol::attach::split(words);
     let said = text(clean.clone()).key(words_key.to_owned()).font(t.ty.md).color(t.ink()).wrap().min_w(0.0).selectable(true);
     let _ = s;
-    let mut message = Message::user(key.to_owned(), "You").bubble(Bubble::Well).column(COLUMN);
+    let mut message = Message::user(key.to_owned(), "You").bubble(Bubble::Filled).column(COLUMN);
     if !clean.trim().is_empty() || attached.is_empty() {
         message = message.child(said);
     }
@@ -369,7 +369,7 @@ pub fn request_card_with(s: &App, t: &Theme, p: &Permission, name: &str, typing:
         .w_full()
         .gap(t.space.at(2.5))
         .items_start()
-        .child(row().key(format!("{key}-mark")).size(t.control.icon, t.control.icon).center().child(el().size(8.0, 8.0).radius(4.0).fill(mark_ink)).a11y_hidden())
+        .child(row().key(format!("{key}-mark")).size(t.control.icon, t.control.icon).center().child(crate::ui::base::glyph(&crate::ui::icons::SHIELD, t.control.icon, mark_ink)).a11y_hidden())
         .child(
             col()
                 .grow(1.0)
@@ -416,12 +416,12 @@ pub fn request_card_with(s: &App, t: &Theme, p: &Permission, name: &str, typing:
         .focusable(true)
         .w_full()
         .padding(t.space.at(4.0))
-        .radius(t.radius.xl + 4.0)
+        .radius(t.radius.lg)
         .round_as(t);
     // While words are typed in the composer the card does not take the keyboard: its edge says it waits, in full amber.
-    let (width, alpha) = if typing { (2.0, 1.0) } else { (1.0, if t.dark { 0.45 } else { 0.4 }) };
+    let (width, edge) = if typing { (2.0, edge) } else { (1.0, t.c.line) };
     let f = decide.clone();
-    settling(raised(t, card).border(width, edge.alpha(alpha)).child(body)).on_key(move |s: &mut App, k: &KeyEvent, _: &mut Tx| match k.key {
+    settling(raised(t, card).border(width, edge).child(body)).on_key(move |s: &mut App, k: &KeyEvent, _: &mut Tx| match k.key {
         // Escape denies only here, on the card or its answers; anywhere else it never answers a request.
         Key::Escape if !(k.mods.cmd || k.mods.alt || k.mods.ctrl || k.mods.shift) => {
             f(s, neko_protocol::Decision::Deny);
