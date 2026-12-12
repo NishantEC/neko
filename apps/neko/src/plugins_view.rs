@@ -42,7 +42,7 @@ pub fn tile_ground(t: &Theme) -> rune::Color {
 
 /// The plug's own ink on that ground (tested for contrast).
 pub fn tile_ink(t: &Theme) -> rune::Color {
-    rune_ui_style::mix(t.ink_muted(), t.ink(), 0.4)
+    t.ink_muted()
 }
 
 /// The plug on a quiet ground: what leads a plugin where a cat's portrait leads a task. With `ringed` it takes the room a cat's

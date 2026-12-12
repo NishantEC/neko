@@ -439,7 +439,7 @@ pub fn paged_card(t: &Theme, key: &str, leader: &str, under: Option<&str>, label
         .w_full()
         .gap(t.space.at(2.5))
         .items_start()
-        .child(row().key(format!("{key}-mark")).size(t.control.icon, t.control.icon).center().child(crate::ui::base::glyph(&crate::ui::icons::SHIELD, t.control.icon, t.c.warning.fg)).a11y_hidden())
+        .child(row().key(format!("{key}-mark")).size(t.control.icon, t.control.icon).center().child(el().size(8.0, 8.0).radius(4.0).fill(t.c.warning.fg)).a11y_hidden())
         .child({
             let mut lines = col().grow(1.0).min_w(0.0).gap(2.0).pt(2.0).child(text(leader.to_owned()).font(weight(t.ty.sm, t.ty.semibold)).color(t.c.warning.fg).wrap().min_w(0.0).a11y_hidden());
             if let Some(u) = under {
@@ -447,8 +447,8 @@ pub fn paged_card(t: &Theme, key: &str, leader: &str, under: Option<&str>, label
             }
             lines
         });
-    let card = col().key(key.to_owned()).role("group").label(label).w_full().padding(t.space.at(4.0)).radius(t.radius.lg).round_as(t).gap(t.space.at(3.0));
-    let mut card = raised(t, card);
+    let card = col().key(key.to_owned()).role("group").label(label).w_full().padding(t.space.at(4.0)).radius(t.radius.xl + 4.0).round_as(t).gap(t.space.at(3.0));
+    let mut card = raised(t, card).border(1.0, t.c.warning.solid.alpha(if t.dark { 0.45 } else { 0.4 }));
     if let Some(p) = pager {
         card = card.child(p);
     }

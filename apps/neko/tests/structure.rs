@@ -28,9 +28,9 @@ fn every_scene_holds_the_structure_rules() {
                         && !text.trim().is_empty()
                     {
                         let family = style.family.clone().unwrap_or_default();
-                        // Code, commands and tool input are set in the system's monospaced face (rune-ui's `mono`); all else is the system font (Slate).
-                        let ok = family == "System Font" || family == ".SF NS Mono";
-                        assert!(ok, "{at}: {text:?} is set in {family:?}, not the system font (or its monospaced face for code)");
+                        // Code, commands and tool input are set in the system's monospaced face (rune-ui's `mono`); all else is Figtree.
+                        let ok = family.to_lowercase().contains("figtree") || family == ".SF NS Mono";
+                        assert!(ok, "{at}: {text:?} is set in {family:?}, not Figtree (or the system's monospaced face for code)");
                     }
                 }
                 // Controls never sit on one another where they can be seen (a hit area and the control it holds are one; a control
@@ -43,9 +43,7 @@ fn every_scene_holds_the_structure_rules() {
                         }
                         // The `@` and `/` menu floats over whatever lies under it (on New thread, at a narrow window, the project chip), as every
                         // popup does; its rows are the only controls that may sit on another's.
-                        // The side question's panel floats over the thread the same way: a message's own hover actions lie under it in a narrow window,
-                        // now that the lane (736) is wider than the window's content.
-                        let popup = |k: &Option<String>| k.as_deref().is_some_and(|k| k.starts_with("reply-mentions-") || k.starts_with("reply-commands-") || k.starts_with("side-"));
+                        let popup = |k: &Option<String>| k.as_deref().is_some_and(|k| k.starts_with("reply-mentions-") || k.starts_with("reply-commands-"));
                         if popup(&a.key) || popup(&b.key) {
                             continue;
                         }

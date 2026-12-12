@@ -39,7 +39,6 @@ pub const SCENES: &[Scene] = &[
     ("task-stopping-asking", |s| { task_stopping_asking(s); finish(s) }),
     ("task-needs-you", |s| { task_needs_you(s); finish(s) }),
     ("task-approvals", |s| { task_approvals(s, false); finish(s) }),
-    ("t3-compare", |s| { t3_compare(s); finish(s) }),
     ("task-approvals-protected", |s| { task_approvals(s, true); finish(s) }),
     ("pane-rules", |s| { pane_rules(s); finish(s) }),
     ("task-needs-you-destructive", |s| { task_needs_you_destructive(s); finish(s) }),
@@ -1478,19 +1477,6 @@ fn task_approvals(s: &mut App, protected: bool) {
     }
     let r = run("run_1", task, RunStatus::Running, start(s), 0);
     open_with(s, TaskStatus::NeedsYou, vec![r], vec![sc]);
-}
-
-/// The main window as it is compared with T3 Code's reference shots: a thread with the person's words, steps, an answer with a code
-/// block, a request that waits and the composer.
-fn t3_compare(s: &mut App) {
-    let task = &sample_tasks()[1];
-    let mut sc = Script::new(task, "run_1", start(s));
-    steps(&mut sc);
-    sc.say("The button is named in two places, so I changed both. The toolbar now reads:\n\n```rust\npub fn toolbar() -> El {\n    row().child(Button::new(\"preferences\", \"Preferences\"))\n}\n```\n\nBefore I run the tests I need your go-ahead for one command.", true);
-    sc.ask("Run a command", "Commands can change anything on this Mac.", "npm test && npm run lint", false, PermissionState::Pending);
-    let r = run("run_1", task, RunStatus::Running, start(s), 0);
-    open_with(s, TaskStatus::NeedsYou, vec![r], vec![sc]);
-    s.set_pane_open(false);
 }
 
 /// The thread's Overview with two rules it holds.

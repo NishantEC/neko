@@ -4,37 +4,11 @@ Neko's agents do the person's work; a cat is a named agent with standing rules, 
 ordinary thread has no face: its turns have no head, and its requests and Needs you cards are led by a small dot. Warm paper on a warm window ground, large confident type, one identity colour.
 This is the app's one design: there is no look switch.
 
-## Slate (2026-12-13): the main window in T3 Code's language
-
-The main window (sidebar, thread view, composer) is restyled in the design language of T3 Code, an MIT project; the rest of the app
-follows after the owner approves. Neko keeps its own name, logo, illustrated cats and its teal, which takes the place of T3's blue (send
-button, primary buttons, focus ring, links, selection). Design adapted from T3 Code's MIT source; not affiliated with T3 Tools (NOTICE).
-Only numbers and shapes were taken, as rune-ui theme data and constants; no T3 source, art, icon or wordmark.
-
-- **Theme:** `themes/slate.json` is rune-ui's `slate` theme (near-white `#fcfcfc` in light, pure black in dark, zinc neutrals, flat
-  surfaces, hairlines, 14 and 12 point type in the system font, a base radius of 7, round corners). The warm paper palette, Figtree and
-  the floating sidebar card are gone; `Surfaces` (hybrid, A, B) is gone with it.
-- **Sidebar:** flush, 256 wide, split from the content by one hairline; light `#fafafa`, dark black. Nav rows are 32 high; a thread is a
-  58 point two-line row (title 14 medium; under it the line 12 muted, the project and the age), its state at the right of the title as
-  a mark and a word ("Working", "Needs you", "Failed"). The open row is the selected wash.
-- **Thread:** a 736 lane. The person's words are a right-aligned bubble (the theme's `subtle` tint, corner 16, at most 80% of the
-  lane); the agent's text is plain; steps are the quiet one-line rows; a code block has a hairline in light. The band reads
-  `project / title` (14, the title medium). A request is a hairline card led by a shield and the amber label; only while words are
-  typed elsewhere does its edge turn amber (2 points).
-- **Composer:** the lane's width, corner 16, a hairline, the controls in the box's footer, a 32 point send in the teal (a flat disc at
-  12% when there is nothing to send). Icons are Lucide at 16 points and a 1.75 stroke.
-- **Not taken, on purpose:** T3's grain (Rune cannot draw it), the saturating backdrop blur, its pierre diff and Shiki themes, its
-  provider glyphs. Still different from T3: the right pane's tabs and the Overview are Neko's own and wait for the owner's yes; the
-  steps keep Neko's fold rows; the sidebar is grouped by project, where T3 lists threads flat with the project on each row.
-
-The sections below describe House, the design Slate replaces for the main window; where they disagree (the paper colours, Figtree, the
-sidebar card), Slate is right until the rest of the app follows.
-
 ## Where it lives
 
 | File | What |
 | --- | --- |
-| `themes/slate.json` (was `neko.json`; see Slate above) | The colours (warm neutrals; the deep teal is the theme's `identity` ramp and role, `blue` is the kit's blue), the type steps (`type.<step>`), the scrim (`number.scrim`), radius 9.6, continuous corners, Figtree. |
+| `themes/neko.json` | The colours (warm neutrals; the deep teal is the theme's `identity` ramp and role, `blue` is the kit's blue), the type steps (`type.<step>`), the scrim (`number.scrim`), radius 9.6, continuous corners, Figtree. |
 | `view.rs` | `theme()` (the theme file as it is), `raised` and `well` surfaces, `state_ink`. |
 | `faces.rs` | The drawn face per face id, its ground, the wash and the `NEKO_CAT_ART` override, given to rune-ui's `Portrait` (the tile, the working ring, the state dots). |
 | `sidebar.rs`, `new_thread_view.rs`, `turn.rs`, `cattain_view.rs`, `review_view.rs` | The sidebar (the floating card), New thread, a turn's pieces and the receipt, a cat's thread and pane. |

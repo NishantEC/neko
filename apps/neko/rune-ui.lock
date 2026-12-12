@@ -115,9 +115,9 @@ files = [
 
 [[item]]
 name = "icons"
-version = "0.9.0"
+version = "0.8.0"
 files = [
-  { target = "src/ui/icons.rs", sha256 = "a29256727fe1c39a235d621be84749ef81e27338a62d70de8f88db7f889cf2eb" },
+  { target = "src/ui/icons.rs", sha256 = "41ede2958876d002a8f4c7ba6e870f13bd5a1ee7743393aeb9d3a8f5b48fafed" },
 ]
 
 [[item]]
@@ -136,9 +136,9 @@ files = [
 
 [[item]]
 name = "message"
-version = "0.11.0"
+version = "0.10.0"
 files = [
-  { target = "src/ui/message.rs", sha256 = "8d745052f2e46b10b5582370290e462fb51e2da71ee2c7bae47ef386f6a2885c" },
+  { target = "src/ui/message.rs", sha256 = "6a9be7776cb9db7fb2dd399f0be9de9a388e0fd08035e78de15c27f9cdbb1ac7" },
 ]
 
 [[item]]
@@ -157,9 +157,9 @@ files = [
 
 [[item]]
 name = "prompt_input"
-version = "0.11.1"
+version = "0.10.0"
 files = [
-  { target = "src/ui/prompt_input.rs", sha256 = "346708b18243dfcaa561be730bdfe4731bb4e418ab85aaacf94a4a2464106e21" },
+  { target = "src/ui/prompt_input.rs", sha256 = "cddcab793506a117536965bc386441b654b0099c6d76b89aee1b0780adbd49b1" },
 ]
 
 [[item]]
@@ -192,9 +192,9 @@ files = [
 
 [[item]]
 name = "response"
-version = "0.11.0"
+version = "0.10.0"
 files = [
-  { target = "src/ui/response.rs", sha256 = "0547eb759a3bd78bf721e18968dee596c97ceac31fa22c7c71f851f1bdf8c7ce" },
+  { target = "src/ui/response.rs", sha256 = "f085fb63ce5cf0668e3ac64a8991247f1e86d0dc918e9919cd9962813f50cc6c" },
 ]
 
 [[item]]

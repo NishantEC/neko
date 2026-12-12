@@ -55,9 +55,6 @@ pub enum Bubble {
     Quiet,
     /// Sunken into the page like a text field's well, lit from above: a tint pressed in with a soft inner shadow, no heavy fill.
     Well,
-    /// A flat tint (the theme's `subtle` surface) with the largest corner, right-aligned like the others: the person's words as a
-    /// chat bubble, the look of T3 Code's message (adapted from its MIT source, see NOTICE of the app that installs this).
-    Filled,
 }
 
 /// Who is speaking.
@@ -195,7 +192,6 @@ impl Message {
                 let bubble = match self.bubble {
                     Bubble::Quiet => bubble.px(t.metrics.pad_md).py(t.space.at(2.5)).fill(t.c.muted.bg),
                     Bubble::Well => paint(bubble.px(t.space.at(4.0)).py(t.space.at(2.5)), &t.mat.well.base),
-                    Bubble::Filled => bubble.px(t.space.at(3.0)).py(t.space.at(2.5)).radius(t.radius.xxl).fill(t.c.subtle.bg),
                 };
                 stack = stack.items_end().child(bubble);
                 let mut outer = col().items_end().min_w(0.0).child(stack);

@@ -73,7 +73,7 @@ impl Response {
             .heading_font(2, heading(t.ty.md))
             .heading_font(3, heading(t.ty.base))
             .code_block_font(mono(t, t.ty.base))
-            .code_block(t.c.surface.bg, if t.dark { Color::TRANSPARENT } else { t.c.line })
+            .code_block(t.c.surface.bg, Color::TRANSPARENT)
             .inline_code_bg(t.c.muted.bg)
             .quote_rule(t.c.line)
             .rule(t.c.line)

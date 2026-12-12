@@ -7,13 +7,6 @@ Neko.app ships the following work by others, each under its own licence. The tex
   Its notification crate, rune-notify (Mac notifications), ships too, under the same licence.
 - rune-ui (https://github.com/NishantEC/rune-ui), MIT. Copyright (c) 2026 The rune-ui authors. Its components are copied <!-- privacy-ok: rune-ui's public repository -->
   into apps/neko/src/ui/ by its CLI. rune-ui-LICENSE.txt
-- T3 Code (https://github.com/pingdotgg/t3code), MIT. Copyright (c) 2026 T3 Tools Inc. Neko's "Slate" theme and the sizes of its
-  sidebar rows, message lane, composer, menus and dialogs are adapted from the colour, type, spacing, radius and shadow values in
-  its web app's stylesheet and components (apps/web). No T3 source code, art, icon or wordmark is copied. Design adapted from T3
-  Code's MIT source; not affiliated with T3 Tools. T3-Code-LICENSE.txt
-- Lucide (https://lucide.dev), ISC. Copyright (c) 2026 Lucide Icons and Contributors; some icons derive from Feather (MIT,
-  Copyright (c) 2013-present Cole Bemis), whose notice is in the same file. Neko's icons are Lucide's path data wrapped in a group
-  that sets the stroke, renamed to Neko's constants (changed). Lucide-LICENSE.txt
 - Figtree, SIL Open Font License 1.1. Copyright 2022 The Figtree Project Authors. Figtree-OFL.txt
 - Inter, SIL Open Font License 1.1. Copyright 2016 The Inter Project Authors. Inter-OFL.txt
 - SQLite (bundled by rusqlite), public domain.

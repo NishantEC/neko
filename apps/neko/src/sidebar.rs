@@ -8,7 +8,7 @@
 use std::rc::Rc;
 
 use neko_protocol::{NeedsItem, Task, TaskStatus, Workspace};
-use rune::{Color, El, Key, KeyEvent, col, el, row, text};
+use rune::{Color, El, Key, KeyEvent, Shadow, col, el, row, text};
 use rune_ui_style::{ButtonVariant, tabular, weight};
 
 use crate::icons;
@@ -21,10 +21,12 @@ use crate::ui::dropdown_menu::{DropdownMenu, DropdownMenuItem};
 use crate::ui::sidebar::SidebarItem;
 use crate::ui::tooltip::Tooltip;
 use crate::threads::{self, Grouping, Line};
-use crate::view::{BAND, SIDEBAR, lights_room, menu_named, toggle_button};
+use crate::view::{BAND, SIDEBAR, lights_room, menu_named, raised, toggle_button};
 
-/// The room right of the band's controls.
+/// How far the panel sits in from the window's edges.
 pub const INSET: f32 = 8.0;
+/// The panel's corner radius: the window's own corner less the inset, so the two curves run parallel.
+const PANEL_RADIUS: f32 = 14.0;
 /// A cat's portrait in a row (a Cattain's).
 const FACE: f32 = 28.0;
 
@@ -36,45 +38,66 @@ pub const SECTION_GAP_STEPS: f32 = 3.0;
 pub const GROUP_GAP_STEPS: f32 = 5.0;
 
 /// A one-line row's height (nav rows, Add project…, Show more).
-pub fn row_1(_: &Theme) -> f32 {
-    32.0
+pub fn row_1(t: &Theme) -> f32 {
+    t.metrics.row
 }
 
 /// A two-line row's height (a thread, a Cattain): the one-line row and one more step either side.
-pub fn row_2(_: &Theme) -> f32 {
-    58.0
+pub fn row_2(t: &Theme) -> f32 {
+    t.metrics.row + t.space.at(4.0)
 }
 
 /// A section header's height: a control high, because its buttons are.
-pub fn header(_: &Theme) -> f32 {
-    32.0
+pub fn header(t: &Theme) -> f32 {
+    t.control.sm
 }
 
-/// The panel's colour: flush with the window. Light: the theme's muted tint over the page (T3's `#fafafa` beside `#fcfcfc`); dark: the
-/// page's own pure black, split from the content by one hairline.
+/// The panel's colour: in light a step warmer than the page (the paper), as Mac sidebars sit beside their content. In dark, A: the
+/// window's one ground; B: the ground lifted a fixed step (the page and the ground are one colour in dark, so the lift is taken from
+/// the ground, never from the page).
 pub fn panel_bg(t: &Theme) -> Color {
-    if t.dark { t.c.page.bg } else { rune_ui_style::over(t.c.page.bg, t.c.muted.bg) }
+    if !t.dark {
+        rune_ui_style::mix(t.c.page.bg, t.c.surface.bg, 0.35)
+    } else if crate::view::flush() {
+        t.c.page.bg
+    } else {
+        // The card's lift is taken from the page's colour (the window's dark ground in every look).
+        rune_ui_style::mix(t.c.page.bg, Color::WHITE, 0.088)
+    }
 }
 
-/// The right pane's ground: the content's own.
+/// The right pane's ground: the content's own in A and the hybrid (one plain ground for the content and the pane), the panel's in B.
 pub fn pane_bg(t: &Theme) -> Color {
-    t.c.page.bg
+    if crate::view::flat() { t.c.page.bg } else { panel_bg(t) }
 }
 
-/// How far the sidebar's content sits from the window's edges: none, the sidebar is flush.
+/// How far the sidebar's content sits from the window's edges: B's inset, none in A.
 pub fn inset() -> f32 {
-    0.0
+    if crate::view::flush() { 0.0 } else { INSET }
 }
 
-/// The width the sidebar takes in the window: the sidebar and its hairline.
+/// The width the sidebar takes in the window (A: the sidebar and its hairline; B: the panel and its inset either side).
 pub fn outer_width() -> f32 {
-    SIDEBAR + 1.0
+    if crate::view::flush() { SIDEBAR + 1.0 } else { SIDEBAR + 2.0 * INSET }
 }
 
-/// The sidebar: flush with the window's edges, full height, ended by one hairline.
+/// The sidebar. A: flush with the window's edges, full height, ended by one hairline. B: an inset panel on the window's ground, a
+/// hairline, a soft shadow, lit from above in dark.
 pub fn panel(t: &Theme, inner: El) -> El {
-    col().key("sidebar-panel").w(SIDEBAR + 1.0).h_full().fill(panel_bg(t)).border_sides([0.0, 1.0, 0.0, 0.0], t.c.line).child(inner.w(SIDEBAR).h_full())
+    if crate::view::flush() {
+        return col().key("sidebar-panel").w(SIDEBAR + 1.0).h_full().fill(panel_bg(t)).border_sides([0.0, 1.0, 0.0, 0.0], t.c.line).child(inner.w(SIDEBAR).h_full());
+    }
+    let edge = if t.dark { Color::WHITE.alpha(0.08) } else { Color::BLACK.alpha(0.07) };
+    let mut p = inner.w_full().h_full().radius(PANEL_RADIUS).round_as(t).fill(panel_bg(t)).border(1.0, edge);
+    p = p
+        .box_shadow(Shadow { y: 1.0, blur: 3.0, color: Color::BLACK.alpha(if t.dark { 0.4 } else { 0.06 }), ..Shadow::default() })
+        .box_shadow(Shadow { y: 8.0, blur: 24.0, spread: -8.0, color: Color::BLACK.alpha(if t.dark { 0.5 } else { 0.12 }), ..Shadow::default() });
+    if t.dark {
+        p = p.box_shadow(Shadow { y: 1.0, inset: true, color: Color::WHITE.alpha(0.06), ..Shadow::default() });
+    }
+    col().key("sidebar-panel").w(SIDEBAR + 2.0 * INSET).h_full().padding(INSET).child(p.clip_rounded(PANEL_RADIUS))
 }
+
 
 /// Search (⌘K), beside Hide sidebar in the band.
 fn search_button(t: &Theme) -> El {
@@ -143,11 +166,10 @@ fn pill(t: &Theme, key: &str, n: usize) -> El {
 /// The surface a row sits on (the portrait's dot is ringed in it): A's open row is the selected wash over the panel, B's a raised
 /// pebble.
 fn under(t: &Theme, selected: bool) -> Color {
-    match (selected, t.dark) {
+    match (selected, crate::view::flat()) {
         (false, _) => panel_bg(t),
-        // Light: the open row is white with a hairline (T3 Code's selected thread); dark: a wash over the black.
-        (true, false) => t.c.floating.bg,
         (true, true) => rune_ui_style::over(panel_bg(t), t.c.selected),
+        (true, false) => crate::view::raised_fill(t),
     }
 }
 
@@ -168,25 +190,21 @@ fn row_frame(t: &Theme, key: String, title: &str, description: String, i: usize,
         .focus_selected(selected)
         .press_on_return()
         .h(row_2(t))
-        .px(10.0)
+        .pl(t.space.at(1.0))
+        .pr(t.space.at(2.0))
         .gap(t.space.at(2.0))
         .center_y()
-        .radius(t.radius.md)
+        .radius(t.radius.lg)
         .round_as(t)
         .hover_group();
     // A nested row (a Cattain's thread under the Cattain) steps in: the same row, narrower, so its pebble and its hit area start further in.
     r = if indent > 0.0 { r.ml(indent).w(SIDEBAR - 2.0 * t.space.at(2.0) - indent) } else { r.w_full() };
     // The row material gives hover and the focus ring in both states. The open row: A's selected wash (as a Mac sidebar), B's raised
     // pebble under it.
-    // Light: under the pointer a row is lighter, the page's own colour (T3 Code's `#fcfcfc`), so the second ink keeps its contrast on it.
-    let mut material = t.mat.row.clone();
-    if !t.dark {
-        material.hover = rune_ui_style::Delta::new().layer(rune_ui_style::Layer::Fill(t.c.page.bg));
+    if crate::view::flat() {
+        return paint_state(r, &t.mat.row, States { selected, ..States::default() });
     }
-    if selected && !t.dark {
-        return paint_state(r.fill(t.c.floating.bg).border(1.0, t.c.line), &material, States::default());
-    }
-    paint_state(r, &material, States { selected, ..States::default() })
+    paint_state(if selected { raised(t, r) } else { r }, &t.mat.row, States::default())
 }
 
 /// A Cattain's row: its portrait in its state, its name and a line under it, selected (A: the selected wash; B: a raised pebble).
@@ -253,7 +271,7 @@ pub fn thread_row(s: &App, t: &Theme, task: &Task, i: usize, n: usize, open: boo
     let tid = task.id.clone();
     let r = row_frame(t, key.clone(), &task.title, format!("{description}, {age}"), i, n, open, indent);
     let unread = task.unread();
-    let title = text(task.title.clone()).key(format!("{key}-title")).font(weight(t.ty.base, if unread { t.ty.semibold } else { t.ty.medium })).color(t.ink()).truncate().grow(1.0).shrink().min_w(0.0).a11y_hidden();
+    let title = text(task.title.clone()).key(format!("{key}-title")).font(weight(t.ty.sm, if unread { t.ty.semibold } else { t.ty.regular })).color(t.ink()).truncate().w_full().min_w(0.0).a11y_hidden();
     let mut second = row().w_full().gap(t.space.at(1.5)).center_y().min_w(0.0);
     let ink = match &line {
         Line::NeedsYou(_) => t.c.warning.fg,
@@ -267,21 +285,12 @@ pub fn thread_row(s: &App, t: &Theme, task: &Task, i: usize, n: usize, open: boo
         second = second.child(text(p.to_owned()).font(t.ty.xs).color(t.ink_faint()).truncate().min_w(0.0).shrink().max_w(project_w).a11y_hidden());
     }
     second = second.child(row().key(format!("{key}-age")).w(AGE_SLOT).justify_end().child(text(age).font(tabular(t.ty.xs)).color(t.ink_faint()).a11y_hidden()));
-    // The state at the right of the title's line, in its own ink: a mark and a word (T3 Code's "Working", "Approval", "Failed").
-    let mut first = row().w_full().gap(t.space.at(2.0)).center_y().min_w(0.0).child(title);
-    if let Some((word, ink)) = state_word(t, task) {
-        let mark = match crate::status_mark::mark_of(task) {
-            crate::status_mark::Mark::NeedsYou => el().size(12.0, 12.0).center().a11y_hidden().child(glyph(&crate::ui::icons::SHIELD, 12.0, ink)),
-            crate::status_mark::Mark::Failed => el().size(12.0, 12.0).center().a11y_hidden().child(glyph(&crate::ui::icons::CIRCLE_X, 12.0, ink)),
-            _ => crate::status_mark::bare_mark(t, &format!("{key}-mark"), task, under(t, open), 12.0),
-        };
-        first = first.child(row().key(format!("{key}-state")).gap(t.space.at(1.0)).center_y().child(mark).child(text(word).font(weight(t.ty.xs, t.ty.medium)).color(ink).a11y_hidden()));
-    }
-    let words = col().grow(1.0).min_w(0.0).gap(LINE_GAP).child(first).child(second);
+    let words = col().grow(1.0).min_w(0.0).gap(LINE_GAP).child(title).child(second);
+    let mark = crate::status_mark::status_mark(t, &format!("{key}-mark"), task, under(t, open));
     // The menu: over the title's right end, on the row's own ground under the pointer, so the title keeps its width at rest.
     let menu_open = s.menu_open.as_deref() == Some(format!("thread-menu-{}", task.id.0).as_str());
     let row_w = SIDEBAR - 2.0 * t.space.at(2.0) - indent;
-    let title_h = t.ty.base.line_height;
+    let title_h = t.ty.sm.line_height;
     let words_h = title_h + LINE_GAP + t.ty.xs.line_height;
     let menu_h = 20.0;
     let y = (row_2(t) - words_h) / 2.0 + (title_h - menu_h) / 2.0;
@@ -292,19 +301,7 @@ pub fn thread_row(s: &App, t: &Theme, task: &Task, i: usize, n: usize, open: boo
     }
     // A right-click opens the row's menu (the ⋯'s), as a Mac list's context menu does; it opens nothing else.
     let menu_key = format!("thread-menu-{}", task.id.0);
-    r.child(words).child(menu).on_press(move |s: &mut App| s.open_task_id(&tid)).on_secondary_press(move |s: &mut App, _: rune::PointerPress, _: &mut rune::Tx| s.menu_open = Some(menu_key.clone()))
-}
-
-/// The word a thread's state is said in, with its ink: only the states that need saying.
-fn state_word(t: &Theme, task: &Task) -> Option<(&'static str, Color)> {
-    use crate::status_mark::Mark;
-    match crate::status_mark::mark_of(task) {
-        Mark::NeedsYou => Some(("Needs you", t.c.warning.fg)),
-        Mark::Failed => Some(("Failed", t.c.danger.fg)),
-        Mark::Working => Some(("Working", t.c.accent.fg)),
-        Mark::Waiting => Some(("Waiting", t.ink_muted())),
-        _ => None,
-    }
+    r.child(mark).child(words).child(menu).on_press(move |s: &mut App| s.open_task_id(&tid)).on_secondary_press(move |s: &mut App, _: rune::PointerPress, _: &mut rune::Tx| s.menu_open = Some(menu_key.clone()))
 }
 
 /// A thread's menu: Pin, Settle, Mark as unread (or read), Archive, Snooze until…, Remove thread…. Shown on hover; ⌘⇧P and ⌘⇧S do the

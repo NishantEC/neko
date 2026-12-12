@@ -1,4 +1,4 @@
-# rune-ui in Neko (S0, 2026-11-26; v0.13.0 since 2026-12-07; Slate and Lucide from an unreleased rune-ui, below)
+# rune-ui in Neko (S0, 2026-11-26; v0.13.0 since 2026-12-07)
 
 rune-ui v0.13.0, on Rune `53f6d36a96439d357a6f2a2560383d7b9e9ec9c2`. Its components are copied into `apps/neko/src/ui/` by its CLI
 and recorded in `apps/neko/rune-ui.lock`.
@@ -42,13 +42,6 @@ and the context share in words. Rune stays at `53f6d36a`.
 (`under_search`) and `conversation` 0.11.0 (`Conversation::rows`, see long-threads.md) came from unreleased rune-ui branches; they are
 now in the tag. Both git dependencies on `tag = "v0.13.0"` (the CLI built from the published tag), `rune-ui update` changed no file
 (the copies already equalled the registry) and `rune-ui diff --check` says "no drift". Rune stays at `53f6d36a`.
-
-Slate and Lucide (2026-12-13, unreleased rune-ui): the main window's restyle needs `icons` 0.9.0 (Lucide), `message` 0.11.0 (`Bubble::Filled`),
-`prompt_input` 0.11.1 and `response` 0.11.0, which are on a rune-ui branch and not in a tag. Until they are released the copies were
-made from a local checkout: build the CLI from that checkout and run `rune-ui update <items> --registry <checkout>/registry`
-(the CLI's `--registry` flag reads a registry folder instead of the embedded one). The two git dependencies stay on `v0.13.0`
-because the style crate is unchanged; `apps/neko/themes/slate.json` is a copy of rune-ui's `crates/rune-ui-themes/themes/slate.json`.
-After the release, run `rune-ui update` against the tag and `rune-ui diff --check`.
 
 What 0.11 let Neko drop: the plug glyph it drew itself (`icons::PLUGIN`; `ui::icons::PLUG` is the kit's), the Add-server sheet's own
 150 point scroll for a long list of servers (`Dialog::scroll_body(true)`: the header and the buttons stay, the body scrolls), and

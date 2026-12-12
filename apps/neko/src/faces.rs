@@ -324,7 +324,7 @@ pub fn wash_step(page: Color, wash: Color) -> f32 {
 pub fn wash(t: &Theme, face: &str) -> Color {
     let (page, ground) = (t.c.page.bg, hex(coat(face).ground));
     let far = wash_step(page, ground).max(0.01);
-    let aim = if t.dark { 0.070 } else { 0.050 };
+    let aim = if t.dark { 0.070 } else { 0.078 };
     rune_ui_style::mix(page, ground, (aim / far).clamp(0.04, 0.30))
 }
 
