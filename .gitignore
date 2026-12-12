@@ -9,3 +9,4 @@
 /.worktrees/
 # QA results stay outside the repository (scripts/qa refuse an output path inside it).
 /neko-qa/
+!apps/neko/assets/cats/*.png
