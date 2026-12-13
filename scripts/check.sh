@@ -20,10 +20,11 @@ for option in "$@"; do
   esac
 done
 
-# Keep the machine cool: where the shared check exists, wait (up to ten minutes) until it says OK.
+# Keep the machine cool: where the shared check exists, wait (up to ten minutes) only while it says WAIT. WARM builds; the owner
+# asked that work not stall on a warm Mac (2026-12-13).
 if [[ -x "$HOME/.agents/bin/machine-ok" ]]; then
   waited=0
-  until verdict="$("$HOME/.agents/bin/machine-ok" 2>/dev/null | head -n 1)"; [[ "$verdict" == OK* ]]; do
+  until verdict="$("$HOME/.agents/bin/machine-ok" 2>/dev/null | head -n 1)"; [[ "$verdict" != WAIT* ]]; do
     if (( waited >= 600 )); then printf 'The machine is still busy (%s); building anyway.\n' "$verdict"; break; fi
     (( waited == 0 )) && printf 'Waiting for the machine to cool (%s)…\n' "$verdict"
     sleep 30; waited=$((waited + 30))
