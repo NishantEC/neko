@@ -45,6 +45,8 @@ pub mod option_a;
 pub mod option_b;
 pub mod option_c;
 pub mod option_d;
+pub mod option_e;
+pub mod option_f;
 pub mod overlay;
 pub mod placeholder;
 
@@ -67,16 +69,22 @@ pub enum Opt {
     C,
     /// Inbox by state.
     D,
+    /// V1: a places-only rail; Home shows Cats (top 6), Threads (top 6) and project cards.
+    E,
+    /// V2: a places-only rail; Home shows Now (top 6) and project cards; cats in their own place.
+    F,
 }
 
 impl Opt {
-    pub const ALL: [Opt; 4] = [Opt::A, Opt::B, Opt::C, Opt::D];
+    pub const ALL: [Opt; 6] = [Opt::A, Opt::B, Opt::C, Opt::D, Opt::E, Opt::F];
     pub fn letter(self) -> &'static str {
         match self {
             Opt::A => "A",
             Opt::B => "B",
             Opt::C => "C",
             Opt::D => "D",
+            Opt::E => "E",
+            Opt::F => "F",
         }
     }
     pub fn name(self) -> &'static str {
@@ -85,6 +93,8 @@ impl Opt {
             Opt::B => "Project cards",
             Opt::C => "Rail and panel",
             Opt::D => "Inbox by state",
+            Opt::E => "Rail, Home with cats",
+            Opt::F => "Rail, Home with Now",
         }
     }
     pub fn index(self) -> usize {
@@ -783,6 +793,8 @@ pub fn sidebar(s: &App, t: &Theme, lights: f32, layer: &mut Vec<El>) -> El {
         Opt::B => option_b::view(s, t, lab, lights, layer),
         Opt::C => option_c::view(s, t, lab, lights, layer),
         Opt::D => option_d::view(s, t, lab, lights, layer),
+        Opt::E => option_e::view(s, t, lab, lights, layer),
+        Opt::F => option_f::view(s, t, lab, lights, layer),
     };
     rune::col().key("lab-sidebar").role("group").label(format!("Sidebar lab, option {}", lab.option.letter())).h_full().child(v)
 }

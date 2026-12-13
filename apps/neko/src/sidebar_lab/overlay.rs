@@ -63,7 +63,7 @@ pub fn overlay(s: &App, lab: &Lab, t: &Theme) -> El {
                 .px(t.space.at(3.0))
                 .pb(t.space.at(3.0))
                 .gap(gap)
-                .child(SegmentedControl::new("lab-option", "Option", &["A", "B", "C", "D"], lab.option.index()).size(Size::Sm).full().on_change(|s: &mut App, i| if let Some(l) = s.lab.as_mut() { l.option = Opt::ALL[i.min(3)] }).build(t))
+                .child(SegmentedControl::new("lab-option", "Option", &["A", "B", "C", "D", "E", "F"], lab.option.index()).size(Size::Sm).full().on_change(|s: &mut App, i| if let Some(l) = s.lab.as_mut() { l.option = Opt::ALL[i.min(5)] }).build(t))
                 .child(caption(t, lab.option.name()))
                 .child(section(t, "Data"))
                 .child(SegmentedControl::new("lab-preset", "Data preset", &["Empty", "New", "Power", "Extreme"], lab.preset.index()).size(Size::Sm).full().on_change(|s: &mut App, i| if let Some(l) = s.lab.as_mut() { l.apply_preset(Preset::ALL[i.min(3)]) }).build(t))
@@ -124,7 +124,7 @@ fn keys(s: &mut App, ev: &KeyEvent, _: &mut rune::Tx) -> bool {
             true
         }
         Key::Text(ch) => match ch.as_str() {
-            "1" | "2" | "3" | "4" => {
+            "1" | "2" | "3" | "4" | "5" | "6" => {
                 let i: usize = ch.parse().unwrap_or(1);
                 if let Some(l) = s.lab.as_mut() {
                     l.option = Opt::ALL[i - 1];

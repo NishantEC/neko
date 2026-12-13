@@ -70,7 +70,7 @@ fn the_lab_survives_every_control_flipped_as_fast_as_frames_go_and_closing_mid_i
                 match pick {
                     0 => {
                         if let Some(l) = s.lab.as_mut() {
-                            l.option = Opt::ALL[(a % 4) as usize];
+                            l.option = Opt::ALL[(a % Opt::ALL.len() as u64) as usize];
                         }
                     }
                     1 => {
