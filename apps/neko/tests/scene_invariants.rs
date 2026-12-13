@@ -113,3 +113,32 @@ fn the_run_card_counts_the_files_the_changes_list_shows() {
     assert!(checked >= 2, "scenes with a run card and a Changes list were checked ({checked})");
     assert!(wrong.is_empty(), "{}", wrong.join("\n"));
 }
+
+/// A suggestion (a cat an agent suggested) is not a request: it never makes its thread "Needs you" (the row keeps its own state and
+/// mark) and never counts in its project's header (docs/knowledge/cats.md, "The card": never counted on the sidebar).
+#[test]
+fn a_suggestion_never_makes_a_thread_or_its_project_need_you() {
+    let mut checked = 0;
+    let mut wrong = Vec::new();
+    for &(name, scene) in scenes() {
+        let rt = runtime((1200.0, 800.0), false, scene);
+        let needs = rt.state.visible_needs();
+        for low in needs.iter().filter(|i| i.is_low()) {
+            if needs.iter().any(|i| !i.is_low() && (i.task == low.task || i.workspace == low.workspace)) {
+                continue;
+            }
+            let Some(task) = rt.state.tasks.iter().find(|t| t.id == low.task) else { continue };
+            checked += 1;
+            let d = rt.state.thread_described(task);
+            if d.state == neko_protocol::status::State::NeedsYou {
+                wrong.push(format!("{name}: the thread with only a suggestion says {:?}", d.line()));
+            }
+            let head = rt.elements().into_iter().find(|e| !e.exiting && e.key.as_deref() == Some(&format!("ws-{}", low.workspace)));
+            if let Some(said) = head.and_then(|e| e.description).filter(|d| d.contains("need")) {
+                wrong.push(format!("{name}: the project's header says {said:?} for a suggestion alone"));
+            }
+        }
+    }
+    assert!(checked >= 1, "a scene with a suggestion alone was checked");
+    assert!(wrong.is_empty(), "{}", wrong.join("\n"));
+}

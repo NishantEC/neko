@@ -672,10 +672,10 @@ fn snoozed(s: &App, t: &Theme, g: &threads::Group<'_>, layer: &mut Vec<El>) -> E
 }
 
 /// How many things in a project's group need the person: the project's items, less those of a crew thread nested under its
-/// Cattain (its row, and its count, are there).
+/// Cattain (its row, and its count, are there), and less suggestions (never counted on the sidebar).
 fn group_needs(s: &App, id: &str) -> usize {
     let nested = s.nested_crew();
-    s.visible_needs().iter().filter(|i| i.workspace == id && !nested.contains(&i.task)).count()
+    s.visible_needs().iter().filter(|i| i.workspace == id && !i.is_low() && !nested.contains(&i.task)).count()
 }
 
 /// What a group's header says about its project, after its name.

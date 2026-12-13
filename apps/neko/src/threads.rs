@@ -210,9 +210,9 @@ fn civil(days: i64) -> (i64, u32, u32) {
 
 impl App {
     /// The item in Needs you that is this thread's: its own, or one of its kittens' (the first, the oldest). None when nothing of it
-    /// waits.
+    /// waits. A suggestion (a cat its agent suggested) is not one: it never makes the thread "Needs you" (docs/knowledge/cats.md).
     pub fn thread_need(&self, task: &Task) -> Option<&NeedsItem> {
-        self.visible_needs().into_iter().find(|x| x.task == task.id || self.tasks.iter().any(|u| u.id == x.task && u.subagent.as_ref().is_some_and(|o| o.root == task.id)))
+        self.visible_needs().into_iter().filter(|x| !x.is_low()).find(|x| x.task == task.id || self.tasks.iter().any(|u| u.id == x.task && u.subagent.as_ref().is_some_and(|o| o.root == task.id)))
     }
 
     /// The thread's state in words, as every surface says it: the row's second line, the band, the notification, the Briefing.
