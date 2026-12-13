@@ -29,6 +29,8 @@ pub struct Cattains {
     pub opening: Option<(String, Tab)>,
     /// The Cattains made while the app has been open: they stay in the sidebar's Cattains until the app quits, napping or not.
     pub made_now: HashSet<String>,
+    /// Suggestions answered (Make cat or Not now) whose reply has not come yet, by their Needs you item: a second press does nothing.
+    pub suggesting: HashSet<String>,
 }
 
 /// What each file is for, in a line (the Files tab and the Overview's strip).
@@ -256,9 +258,16 @@ impl App {
 
     /// Make cat or Not now on a card in which a thread's agent suggested a cat (in the thread, or in Needs you as `item`): the daemon
     /// makes the cat as it was suggested, or closes the card. A refusal (the name is taken, the limit) is said in a toast.
+    /// A second press while the first is on its way does nothing (it was refused as "answered already", in a toast; stress test,
+    /// 2026-12-13).
     pub fn answer_cat_suggestion(&mut self, task: &TaskId, part: &neko_protocol::PartId, make: bool) {
+        let item = neko_protocol::cats::suggestion_need_id(part);
+        if self.cattains.suggesting.contains(&item) {
+            return;
+        }
         if let Some(id) = self.send(Request::AnswerCatSuggestion { task: task.clone(), part: part.clone(), make }) {
-            self.asked.insert(id, Asked::Shelf);
+            self.cattains.suggesting.insert(item.clone());
+            self.asked.insert(id, Asked::Suggestion { item });
         }
     }
 
@@ -289,6 +298,16 @@ impl App {
             }
             (Some(Asked::CattainFile), Reply::CattainFile { file }) => {
                 self.take_cattain_file(file.clone());
+                true
+            }
+            // The answer to a suggestion: either may be pressed again once it is back. A refusal (the name was taken meanwhile, sixteen
+            // at work) leaves the card waiting, so its Needs you item comes back too, and the toast says why.
+            (Some(Asked::Suggestion { item }), reply) => {
+                self.cattains.suggesting.remove(item);
+                if let Reply::Error { message, .. } = reply {
+                    self.needs_hidden.remove(item);
+                    self.shelf_refused(message.clone());
+                }
                 true
             }
             (Some(Asked::OpenCattain | Asked::CattainFile), Reply::Error { message, .. }) => {

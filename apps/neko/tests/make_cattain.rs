@@ -103,13 +103,24 @@ fn a_cat_an_agent_suggests_is_made_only_by_the_persons_press_and_not_now_makes_n
 
     // Make cat: yuzu is made as the agent asked; the card is one quiet line with Open; the toast says so, with Undo.
     let make = rt.elements().into_iter().find(|e| e.key.as_deref().is_some_and(|k| k.starts_with("cat-suggestion-") && k.ends_with("-make"))).unwrap().key.unwrap();
-    click(&mut rt, &make);
+    // Pressed twice, quickly (before the answer is back): the second press does nothing, and no toast says it was answered already.
+    let (x, y) = rt.find(&make).unwrap();
+    for _ in 0..2 {
+        rt.pointer_down(x, y);
+        rt.pointer_up(x, y);
+    }
+    rt.frame(0.0);
     until(&mut rt, "yuzu made and the quiet line", |rt| rt.state.cats.iter().any(|c| c.name == "yuzu") && has_key(rt, |k| k.starts_with("cat-suggestion-") && k.ends_with("-open")));
     let yuzu = rt.state.cats.iter().find(|c| c.name == "yuzu").unwrap().clone();
     assert_eq!(yuzu.made_in.as_ref(), Some(&thread));
     let note = rt.elements().into_iter().find(|e| e.role == "note" && e.label.as_deref().is_some_and(|l| l.starts_with("Made yuzu"))).expect("the quiet line");
     assert_eq!(note.label.as_deref(), Some("Made yuzu \u{b7} iOS work"));
     until(&mut rt, "the toast", |rt| toast_titles(rt) == ["Made yuzu"]);
+    for _ in 0..20 {
+        std::thread::sleep(Duration::from_millis(10));
+        rt.frame(0.0);
+    }
+    assert_eq!(toast_titles(&rt), ["Made yuzu"], "one press made it; the second said nothing");
     until(&mut rt, "the item gone from Needs you", |rt| rt.state.needs.iter().all(|i| !matches!(i.need, Need::CatSuggestion { .. })));
 
     // Open: yuzu's own thread, on who it is.

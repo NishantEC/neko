@@ -444,6 +444,8 @@ pub enum Asked {
     RemoveTask(TaskId),
     /// Pin, settle or archive (or their opposites): a refusal is said in a toast.
     Shelf,
+    /// Make cat or Not now on a suggestion, by its Needs you item (`cattain.rs`): a refusal is said in a toast and the item comes back.
+    Suggestion { item: String },
     /// A snooze: the toast says until when, with Undo; a refusal is said in a toast.
     Snooze,
     /// The import sheet's list of a folder's Claude Code sessions, or its Import.
