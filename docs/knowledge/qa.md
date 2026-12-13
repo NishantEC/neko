@@ -774,3 +774,24 @@ it: the newest turn is on screen at once and fewer than 60 rows are built; the `
 `times`, `pause`; the log names the slowest frame, in a debug build) takes it to the first words and back; ⌘K finds "walnut", said in
 run 120, Return jumps to it; the run's steps open there with the answer still in view; Jump to latest returns. A selector may say
 `"on_screen": true` to require that some of the element is in view, not only built.
+
+## Load
+
+A big store and the measurements over it, all ignored by default (no model is called; the fake CLI is `claude`):
+
+```text
+NEKO_LOAD_OUT=/tmp/neko-load cargo test -p neko-core --test load -- --ignored --nocapture       the store: 50 projects, 2,000 threads,
+                                                                                                20 cats (16 at work), 200 kittens, a thread of 5,000 parts
+NEKO_LOAD_DIR=/tmp/neko-load cargo test -p neko-daemon --test load -- --ignored --nocapture     the daemon on a copy: what each screen asks, timed
+NEKO_LOAD_DIR=/tmp/neko-load NEKO_DAEMON_BIN=… cargo test --release --test load -- --ignored --nocapture   (in apps/neko) the app headless:
+                                                                                                first frame, a whole rebuild, scrolling, ⌘K, pages, memory
+NEKO_DISK_DIR=/Volumes/<small image>/data cargo test -p neko-daemon --test disk_full -- --ignored --nocapture   a full disk
+```
+
+`NEKO_LOAD_MINUTES=N` samples memory each minute; `NEKO_LOAD_SPIN=N` (the app's) rebuilds for N seconds for `sample <pid> 5`. In the
+gate: `apps/neko/tests/sidebar_load.rs` (a whole build with 2,000 threads stays cheap), `apps/neko/tests/stress_ui.rs` (the Sidebar
+lab flipped as fast as frames go and closed mid-press; resizing 760 to 1600 and dark toggling every frame) and
+`crates/neko-daemon/tests/abuse.rs` (the CLI killed mid-stream, the daemon killed mid-run then Undo and Redo, words sent while a
+request waits, a tidied worktree never made again by looking). Measured 2026-12-13, release app: a whole rebuild 11 ms, ⌘K 36 ms a
+key, the long thread opened in 370 ms; debug daemon: the Briefing 0.2 s (4.9 s before store 38), search under 20 ms, memory flat over
+ten minutes (app 209 MB debug, daemon 41 MB).
