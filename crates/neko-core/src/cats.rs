@@ -579,7 +579,19 @@ impl Core {
                 self.name_free(&n, None)?;
                 n
             }
-            None => pool_name(|n| all.iter().any(|c| name_key(&c.name) == name_key(n))),
+            // A name a card still waiting suggests is taken too: two threads suggesting at once get two names, so both can be made.
+            None => {
+                let waiting: Vec<String> = self
+                    .store
+                    .cat_suggestions()?
+                    .into_iter()
+                    .filter_map(|p| match p.body {
+                        neko_protocol::PartBody::CatSuggestion { name, state: cats::SuggestState::Waiting, .. } => Some(name_key(&name)),
+                        _ => None,
+                    })
+                    .collect();
+                pool_name(|n| all.iter().any(|c| name_key(&c.name) == name_key(n)) || waiting.contains(&name_key(n)))
+            }
         };
         let workspace = match ask.project.map(str::trim).filter(|p| !p.is_empty()) {
             Some(p) => Some(self.project_named(p)?),

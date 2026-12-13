@@ -374,3 +374,39 @@ fn undo_retires_a_cat_made_from_a_suggestion_while_it_has_no_work() {
     let Reply::Cat { cat: hand } = c.request(Request::CreateCat { name: "miso".into(), face: None, purpose: None, workspace: None }).unwrap() else { panic!("create") };
     assert!(matches!(c.request(Request::UndoMakeCattain { cat: hand.id }).unwrap(), Reply::Error { code: ErrorCode::Refused, message } if message.contains("made by hand")));
 }
+
+/// Many threads suggest a cat at once, none naming it (stress, 2026-12-13): each card names a different cat, so every one can be made.
+/// The person answers them quickly in a mixed order (Make cat, Not now); each answer holds, Needs you lets each go, and nothing is
+/// left waiting.
+#[test]
+fn many_threads_suggesting_at_once_each_get_a_cat_of_their_own_name_and_each_can_be_made() {
+    let r = rig("make-cattain-many");
+    let mut c = r.client();
+    let purposes = ["iOS work", "Docs upkeep", "Release notes", "Billing", "Search", "Onboarding"];
+    let threads: Vec<Task> = purposes.iter().map(|p| create(&mut c, &script(&[make(json!({"purpose": p}))]))).collect();
+    for t in &threads {
+        done(&mut c, &t.id);
+    }
+    let all: Vec<(TaskId, PartId, String)> = threads
+        .iter()
+        .map(|t| {
+            let (part, name, ..) = cards(&transcript(&mut c, &t.id)).remove(0);
+            (t.id.clone(), part, name)
+        })
+        .collect();
+    let mut names: Vec<&str> = all.iter().map(|(.., n)| n.as_str()).collect();
+    names.sort_unstable();
+    names.dedup();
+    assert_eq!(names.len(), purposes.len(), "each card names a different cat: {all:?}");
+    until("every suggestion in Needs you", || suggestion_items(&mut c).len() == purposes.len());
+    let make_it = [true, false, true, true, false, true];
+    for i in [0, 1, 5, 2, 4, 3] {
+        let (task, part, name) = &all[i];
+        assert_eq!(answer(&mut c, task, part, make_it[i]), Reply::Ok, "{name}: {}", if make_it[i] { "Make cat" } else { "Not now" });
+    }
+    let made: Vec<String> = cats(&mut c).into_iter().map(|x| x.name).collect();
+    for (i, (.., name)) in all.iter().enumerate() {
+        assert_eq!(made.contains(name), make_it[i], "{name} made {}: {made:?}", make_it[i]);
+    }
+    until("Needs you to let every suggestion go", || suggestion_items(&mut c).is_empty());
+}

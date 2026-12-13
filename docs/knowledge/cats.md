@@ -192,8 +192,8 @@ is somebody the person keeps for weeks; a fixture the chat leaves behind is the 
   - At 16 active it is refused with the house, one cat a line with its purpose and project, and what to ask the person. A taken name
     and an unknown project are refused in words too, so the card always shows a cat Neko can make.
   - Otherwise a **suggestion**: the part `cat_suggestion` in the asking thread, in the run that asked. It holds the name given, else the
-    first free name of the pool (`cats::NAME_POOL`: yuzu, kuro, sesame, azuki, kinako, … twenty in all; past it "yuzu 2"), the
-    purpose, the project (named, else the asking thread's when it is not No project), the rules given and the brief (16 KB at most),
+    first free name of the pool (`cats::NAME_POOL`: yuzu, kuro, sesame, azuki, kinako, … twenty in all; past it "yuzu 2"; a name a
+    card still waiting suggests is not free, so threads suggesting at once get different names and each can be made), the purpose, the project (named, else the asking thread's when it is not No project), the rules given and the brief (16 KB at most),
     and a state: `waiting`, `made {cat}` or `not_now`. The answer to the agent: "Suggested a cat: yuzu (iOS work) in the project
     acme-ios. Neko made nothing: the person was asked, and sees a card in this thread with Make cat and Not now. Do not wait for the
     answer: carry on, and Neko tells you how they answered."
