@@ -21,6 +21,12 @@ pub const SCENES: &[Scene] = &[
     // The Sidebar lab (docs/knowledge/sidebar-lab.md): each option on the power-user preset, and the overlay folded to its pill.
     ("sidebar-lab-a", |s| sidebar_lab(s, crate::sidebar_lab::Opt::A)),
     ("sidebar-lab-b", |s| sidebar_lab(s, crate::sidebar_lab::Opt::B)),
+    // Option B's own pictures (sidebar_lab/option_b.rs): each preset, and its states (a selected thread, a clowder open, a folded card).
+    ("sidebar-lab-b-empty", |s| crate::sidebar_lab::option_b::scene(s, crate::sidebar_lab::Preset::Empty)),
+    ("sidebar-lab-b-new", |s| crate::sidebar_lab::option_b::scene(s, crate::sidebar_lab::Preset::NewUser)),
+    ("sidebar-lab-b-power", |s| crate::sidebar_lab::option_b::scene(s, crate::sidebar_lab::Preset::Power)),
+    ("sidebar-lab-b-extreme", |s| crate::sidebar_lab::option_b::scene(s, crate::sidebar_lab::Preset::Extreme)),
+    ("sidebar-lab-b-states", crate::sidebar_lab::option_b::scene_states),
     ("sidebar-lab-c", |s| sidebar_lab(s, crate::sidebar_lab::Opt::C)),
     ("sidebar-lab-d", |s| sidebar_lab(s, crate::sidebar_lab::Opt::D)),
     ("sidebar-lab-pill", |s| { sidebar_lab(s, crate::sidebar_lab::Opt::A); if let Some(l) = s.lab.as_mut() { l.collapsed = true; } }),
