@@ -786,6 +786,13 @@ it: the newest turn is on screen at once and fewer than 60 rows are built; the `
 run 120, Return jumps to it; the run's steps open there with the answer still in view; Jump to latest returns. A selector may say
 `"on_screen": true` to require that some of the element is in view, not only built.
 
+## Mock data
+
+A scenario that wants fake data says `"setup": {"mock": "power"}` (empty, new, power or extreme): the rig runs `neko-mock-store`
+into the data folder, then starts the real daemon on it as always. Live states come from normal `daemon` steps (`create_task` with
+a fake-CLI script in the words). `mock-power`: the pill says 2 (the failed threads), two `[fake:permission]` threads make it 4. To
+look at it by hand, `scripts/mock.sh` (`mocking.md`).
+
 ## Load
 
 A big store and the measurements over it, all ignored by default (no model is called; the fake CLI is `claude`):
