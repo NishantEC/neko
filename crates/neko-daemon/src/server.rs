@@ -407,6 +407,8 @@ pub fn run(dir: &Path, port: u16) -> Result<(), StartError> {
     let first = neko_core::needs::derive(&core.store).unwrap_or_default();
     let needs = NeedsWatch { account: Mutex::new((Vec::new(), None)), dirty: Mutex::new(false), wake: Condvar::new(), last: Mutex::new(first), asking: Mutex::new(Default::default()) };
     let shared = Arc::new(Shared { core: CoreMutex::new(core), conns: Mutex::new(HashMap::new()), token, port, stopping: AtomicBool::new(false), runs, needs, rounds: crate::rounds::Hub::new(), briefing_last: Mutex::new(None), plugins: crate::plugins::Hub::new(), subagents: crate::subagents::Hub::new(), power: crate::power::Hub::new(), channels: crate::channels::Hub::new(), terminals: crate::terminals::Hub::new() });
+    // A run the last daemon was killed in the middle of gets its end checkpoint, so Review and Undo work on it, before any run starts.
+    crate::undo::finish_cut_off(&shared, &cut_off);
     let for_needs = shared.clone();
     std::thread::Builder::new().name("neko-needs".into()).spawn(move || watch_needs(for_needs))?;
     crate::folders::spawn(shared.clone())?;

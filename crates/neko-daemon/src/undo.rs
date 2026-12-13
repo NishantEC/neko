@@ -176,6 +176,18 @@ pub fn at_end(shared: &Shared, task: &TaskId, run: &RunId) {
     set(shared, &mut core, run, u);
 }
 
+/// Runs the last daemon cut off without ending them (it was killed, or crashed): they have a start checkpoint and no end, so they could
+/// be neither reviewed nor undone ("Neko cannot undo this run now."). Their end checkpoint is taken now, of the folder as they left it,
+/// before any run starts again (a thread that continues after the restart, `restart::resume`, would otherwise put its own files in it).
+pub fn finish_cut_off(shared: &Shared, tasks: &[TaskId]) {
+    for task in tasks {
+        let runs = lock(&shared.core).store.runs_of(task).unwrap_or_default();
+        for r in runs.iter().filter(|r| r.status != neko_protocol::RunStatus::Running && r.undo.as_ref().is_some_and(|u| u.state == UndoState::Taking)) {
+            at_end(shared, task, &r.id);
+        }
+    }
+}
+
 /// The folder as git itself sees it (a shadow repository's work tree is the person's own repository: its commits are read there).
 fn real_folder(f: &Folder) -> Folder {
     if f.kind == Kind::Shadow { Folder { kind: Kind::Repo, work: f.work.clone(), shadow: None } } else { f.clone() }

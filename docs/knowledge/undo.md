@@ -21,6 +21,10 @@ refs/neko/checkpoints/<task id>/<run id>/before_undo-<n>   (the folder just befo
 refs/neko/checkpoints/<task id>/<run id>/before_redo-<n>   (the folder just before a "Redo anyway")
 ```
 
+A run the daemon was killed or crashed in the middle of has a start and no end. The next daemon takes its end checkpoint at start,
+of the folder as the run left it, before any run starts again (`undo::finish_cut_off`); so it can be reviewed and undone like any
+interrupted run. Before 2026-12-13 it could not ("Neko cannot undo this run now"; stress test, `crates/neko-daemon/tests/abuse.rs`).
+
 Where it is kept:
 
 - **A task's worktree** (a git workspace): in the person's repository, under those refs. Worktrees share refs and objects.
