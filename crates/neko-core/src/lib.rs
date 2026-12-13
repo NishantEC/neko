@@ -29,6 +29,7 @@ pub mod outbox;
 pub use neko_protocol::paths;
 pub mod mcp;
 pub mod mentions;
+pub mod mock;
 pub mod plugins;
 pub mod projects;
 pub mod policy;

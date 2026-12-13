@@ -1,0 +1,84 @@
+{
+  "name": "mock-power",
+  "title": "Fake data, real code: the Power user's store under the real daemon and app, changed by real requests",
+  "about": "neko-mock-store writes a real store (the Power user preset: 8 projects, 120 threads, 6 cats, 2 rounds, 2 failed threads) into the data folder before the real debug daemon opens it, with the fake CLI as claude. The real, unchanged app is open on it: Needs you says 2 (the failed threads) and the sidebar lists the cats and the projects. Then two normal create_task requests start threads whose words carry the fake CLI's permission script: two real requests wait, and the pill rises to 4 as it would in life. Nothing here calls a model, and nothing is a mock request (docs/knowledge/mocking.md).",
+  "cli": [
+    "fake"
+  ],
+  "window": false,
+  "size": [
+    1280,
+    800
+  ],
+  "setup": {
+    "mock": "power"
+  },
+  "steps": [
+    {
+      "do": "wait",
+      "until": {
+        "see": {
+          "key": "needs-you-count",
+          "text": "2"
+        }
+      },
+      "within": 30,
+      "expect": "Needs you counts 2: the two failed threads of the stored Power user"
+    },
+    {
+      "do": "assert",
+      "that": {
+        "all": [
+          {
+            "see": {
+              "text": "acme-api"
+            }
+          },
+          {
+            "see": {
+              "text": "Add the status page incident banner"
+            }
+          }
+        ]
+      },
+      "expect": "The sidebar lists the first project, acme-api, and a thread of it that stopped unexpectedly"
+    },
+    {
+      "do": "snap",
+      "name": "power",
+      "expect": "The real sidebar full of the Power user's fake projects and threads"
+    },
+    {
+      "do": "daemon",
+      "request": {
+        "type": "create_task",
+        "words": "Run the checks for the release [fake:permission]",
+        "in_folder": true
+      }
+    },
+    {
+      "do": "daemon",
+      "request": {
+        "type": "create_task",
+        "words": "Run the checks for the docs [fake:permission]",
+        "in_folder": true
+      }
+    },
+    {
+      "do": "wait",
+      "until": {
+        "see": {
+          "key": "needs-you-count",
+          "text": "4"
+        }
+      },
+      "within": 30,
+      "expect": "Two real requests wait: the pill says 4 (2 requests and 2 failures), as the app would show in life"
+    },
+    {
+      "do": "snap",
+      "name": "four-need-you",
+      "expect": "Two threads ask the person and two have failed"
+    }
+  ]
+}

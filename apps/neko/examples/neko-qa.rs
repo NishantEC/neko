@@ -341,6 +341,14 @@ fn run(o: &Opts) -> Result<bool, String> {
             return Err(format!("the daemon could not seed the starter cats: {}", String::from_utf8_lossy(&done.stderr)));
         }
     }
+    if let Some(preset) = r.s.mock.clone() {
+        // Fake data, real code: the generator writes a real store before the real daemon opens it (docs/knowledge/mocking.md).
+        let generator = r.o.daemon.with_file_name("neko-mock-store");
+        let done = Command::new(&generator).arg("--preset").arg(&preset).arg("--out").arg(&r.places.data).stdin(Stdio::null()).output().map_err(|e| format!("neko-mock-store could not start ({}; build it with cargo build -p neko-core --bins): {e}", generator.display()))?;
+        if !done.status.success() {
+            return Err(format!("neko-mock-store failed: {}", String::from_utf8_lossy(&done.stderr)));
+        }
+    }
     r.start_daemon(&BTreeMap::new())?;
     let video = if o.window { window::run(&mut r) } else { headless(&mut r) };
     let usage = if o.real { r.usage() } else { None };

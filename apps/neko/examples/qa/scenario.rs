@@ -34,6 +34,8 @@ pub struct Scenario {
     /// Start from a store with miso, mochi and tofu in it, as an older Neko had them (a new store has no cats): for scenarios about what
     /// cats do, not about a new Neko. The debug daemon's `--seed-starter-cats`.
     pub starter_cats: bool,
+    /// Start the debug daemon in mock mode with this preset (`--mock`): fake data through the real protocol (docs/knowledge/mocking.md).
+    pub mock: Option<String>,
     pub steps: Vec<Step>,
 }
 
@@ -158,6 +160,7 @@ pub fn load(path: &Path, places: &Places) -> Result<Scenario, String> {
         claude_settings: v["setup"]["claude_settings"].as_object().map(|o| Value::Object(o.clone())),
         daemon_env,
         starter_cats: v["setup"]["starter_cats"].as_bool().unwrap_or(false),
+        mock: v["setup"]["mock"].as_str().map(str::to_owned),
         steps,
     })
 }
