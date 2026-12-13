@@ -23,17 +23,23 @@
       "do": "wait",
       "until": {
         "see": {
-          "role": "listitem",
+          "role": "group",
           "label_is": "mochi-site"
         }
       },
-      "expect": "The project is a section"
+      "expect": "The project is a card"
     },
     {
       "do": "click",
       "on": {
         "role": "button",
-        "label_is": "New thread in mochi-site"
+        "label_is": "Open mochi-site"
+      }
+    },
+    {
+      "do": "click",
+      "on": {
+        "key": "project-new-thread"
       }
     },
     {
@@ -64,10 +70,13 @@
       "expect": "A thread runs in it"
     },
     {
-      "do": "click",
+      "do": "right-click",
       "on": {
-        "role": "button",
-        "label_is": "mochi-site options"
+        "key": "ws-*-icon",
+        "in": {
+          "role": "group",
+          "label_is": "mochi-site"
+        }
       }
     },
     {
@@ -121,7 +130,7 @@
           "text": "Earlier, removed project"
         }
       },
-      "expect": "The section now reads Earlier, removed project"
+      "expect": "The card now reads Earlier, removed project"
     },
     {
       "do": "assert",
@@ -136,12 +145,12 @@
           {
             "gone": {
               "role": "button",
-              "label_is": "New thread in mochi-site"
+              "label_is": "Open mochi-site"
             }
           }
         ]
       },
-      "expect": "The folder on disk is untouched, and the section offers no new thread"
+      "expect": "The folder on disk is untouched, and the card offers no page to start a thread from"
     },
     {
       "do": "click",
@@ -204,7 +213,7 @@
           {
             "see": {
               "role": "button",
-              "label_is": "New thread in mochi-site"
+              "label_is": "Open mochi-site"
             }
           }
         ]

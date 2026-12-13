@@ -1,7 +1,7 @@
 {
   "name": "archive-wake",
   "title": "Archive takes a thread out of the lists; a message wakes it and it runs and is back in its group",
-  "about": "A finished thread is archived from its row's menu: a toast with Undo says so and the row leaves the list (no fold). View ▸ Show archived adds an Archived fold at the end, which is where it is found until Search exists. Opening it and sending a message wakes it: it runs, the fold goes (nothing is archived now) and the thread is a row of its group again.",
+  "about": "A finished thread is archived from its row's menu (a right-click): a toast with Undo says so and the row leaves the lists (nothing counts it). Search's \"Show archived threads\" brings it into Home's quiet line under the cards, open, as a row. Opening it and sending a message wakes it: it runs, the quiet line goes (nothing is archived now) and the thread is a row of its project's card again.",
   "cli": [
     "fake"
   ],
@@ -22,14 +22,14 @@
             "see": {
               "role": "option",
               "label": "Sleepy thread",
-              "name": "unread"
+              "name": "Unread"
             }
           },
           {
             "gone": {
               "role": "option",
               "label": "Sleepy thread",
-              "name": "working"
+              "name": "Working"
             }
           }
         ]
@@ -38,10 +38,10 @@
       "expect": "The thread finishes"
     },
     {
-      "do": "click",
+      "do": "right-click",
       "on": {
-        "role": "button",
-        "label": "Options for Sleepy thread"
+        "role": "option",
+        "label": "Sleepy thread"
       }
     },
     {
@@ -78,68 +78,87 @@
         "all": [
           {
             "gone": {
-              "key": "ws-default-settled"
+              "key": "side-rest"
             }
           },
           {
             "gone": {
-              "key": "archived-fold"
+              "role": "option",
+              "label": "Sleepy thread"
             }
           }
         ]
       },
-      "expect": "It is not in a Settled fold either, and no Archived fold is there until it is asked for"
+      "expect": "Nothing counts it: no quiet line until archived threads are asked for"
     },
     {
-      "do": "click",
-      "on": {
-        "key": "threads-view-button"
-      }
-    },
-    {
-      "do": "click",
-      "on": {
-        "role": "menuitemcheckbox",
-        "label_is": "Show archived"
-      }
+      "do": "key",
+      "key": "cmd+k"
     },
     {
       "do": "wait",
       "until": {
         "see": {
-          "key": "archived-fold"
+          "key": "palette-input"
         }
       },
-      "within": 5,
-      "expect": "View ▸ Show archived adds the Archived fold"
+      "within": 10
     },
     {
-      "do": "click",
-      "on": {
-        "key": "archived-fold"
-      }
+      "do": "type",
+      "text": "Show archived"
     },
     {
       "do": "wait",
       "until": {
         "see": {
           "role": "option",
-          "label": "Sleepy thread"
+          "label_is": "Show archived threads",
+          "in": {
+            "key": "palette"
+          }
         }
       },
+      "within": 10,
+      "expect": "Search offers Show archived threads"
+    },
+    {
+      "do": "key",
+      "key": "return"
+    },
+    {
+      "do": "wait",
+      "until": {
+        "all": [
+          {
+            "see": {
+              "key": "side-rest-words",
+              "text": "1 archived"
+            }
+          },
+          {
+            "see": {
+              "role": "option",
+              "label": "Sleepy thread",
+              "key": "rest-*"
+            }
+          }
+        ]
+      },
       "within": 5,
-      "expect": "Opened, the archived thread is a row"
+      "expect": "Show archived threads opens Home's quiet line, holding the thread as a row"
     },
     {
       "do": "snap",
       "name": "archived",
-      "expect": "The Archived fold open, holding the thread"
+      "expect": "The quiet line open, holding the archived thread"
     },
     {
       "do": "click",
       "on": {
         "role": "option",
-        "label": "Sleepy thread"
+        "label": "Sleepy thread",
+        "key": "rest-*"
       }
     },
     {
@@ -184,32 +203,29 @@
       "do": "wait",
       "until": {
         "gone": {
-          "key": "archived-fold"
+          "key": "side-rest"
         }
       },
       "within": 10,
-      "expect": "Nothing is archived now: the Archived fold is gone"
+      "expect": "Nothing is archived now: the quiet line is gone"
     },
     {
       "do": "assert",
       "that": {
-        "order": [
-          {
-            "role": "listitem",
-            "label_is": "No project"
-          },
-          {
-            "role": "option",
-            "label": "Sleepy thread"
+        "see": {
+          "role": "option",
+          "label": "Sleepy thread",
+          "in": {
+            "key": "ws-default-list"
           }
-        ]
+        }
       },
-      "expect": "The thread is a row of its group again"
+      "expect": "The thread is a row of its project's card again"
     },
     {
       "do": "snap",
       "name": "awake",
-      "expect": "Back in its group"
+      "expect": "Back in its card"
     }
   ]
 }

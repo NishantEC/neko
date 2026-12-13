@@ -1,7 +1,7 @@
 {
   "name": "subagents-limits",
   "title": "Five kittens asked: three work and two wait their turn",
-  "about": "The agent starts five kittens that each work for a few seconds. Three run at once (the limit for a thread) and two are queued; the cards say Working and Queued and the sidebar row and the activity bar say \"3 kittens working, 2 waiting their turn\". The queued two start as others finish, and all five reports wake the thread.",
+  "about": "The agent starts five kittens that each work for a few seconds. Three run at once (the limit for a thread) and two are queued; the cards say Working and Queued and the sidebar row says Working with its 5 kittens and the activity bar says \"3 kittens working, 2 waiting their turn\". The queued two start as others finish, and all five reports wake the thread.",
   "cli": [
     "fake"
   ],
@@ -60,7 +60,7 @@
             "see": {
               "role": "option",
               "label": "Check five things",
-              "name": "3 kittens working, 2 waiting their turn"
+              "matches": "Working, .*5 kittens"
             }
           },
           {
@@ -71,7 +71,7 @@
           }
         ]
       },
-      "expect": "The row and the activity bar say how many work and how many wait"
+      "expect": "The row says it works with 5 kittens; the activity bar says how many work and how many wait"
     },
     {
       "do": "snap",

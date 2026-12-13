@@ -31,7 +31,7 @@
       "do": "wait",
       "until": {
         "see": {
-          "role": "listitem",
+          "role": "group",
           "label_is": "acme-api"
         }
       },

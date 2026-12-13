@@ -59,11 +59,36 @@
     {
       "do": "assert",
       "that": {
-        "gone": {
-          "key": "cattains-section"
-        }
+        "all": [
+          {
+            "see": {
+              "key": "cat-cat_miso",
+              "role": "option",
+              "name": "Napping"
+            }
+          },
+          {
+            "see": {
+              "key": "cat-cat_mochi",
+              "role": "option",
+              "name": "Napping"
+            }
+          },
+          {
+            "see": {
+              "key": "cat-cat_tofu",
+              "role": "option",
+              "name": "Napping"
+            }
+          },
+          {
+            "gone": {
+              "key": "cat-cat_*-dot"
+            }
+          }
+        ]
       },
-      "expect": "No Cattain is at work: the sidebar has no Cattains section"
+      "expect": "No cat is at work: Home's Cats lists the three, each napping, none with a dot"
     },
     {
       "do": "click",
@@ -211,10 +236,12 @@
       "that": {
         "see": {
           "key": "cat-cat_*",
-          "label": "nori"
+          "role": "option",
+          "label": "nori",
+          "selected": true
         }
       },
-      "expect": "nori was made this session and its thread is open: it stays in the sidebar while it naps"
+      "expect": "nori is on Home's Cats, its row the open one"
     },
     {
       "do": "key",

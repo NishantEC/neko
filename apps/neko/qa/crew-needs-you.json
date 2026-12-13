@@ -106,8 +106,13 @@
         "all": [
           {
             "see": {
-              "key": "cat-cat_miso-count",
-              "text": "1"
+              "key": "cat-cat_miso",
+              "name": "Needs you"
+            }
+          },
+          {
+            "see": {
+              "key": "cat-cat_miso-dot"
             }
           },
           {
@@ -128,12 +133,12 @@
         ]
       },
       "within": 40,
-      "expect": "The amber count 1 on miso's row, and the request first in miso's Overview"
+      "expect": "miso's row on Home says Needs you with its amber dot, and the request is first in miso's Overview"
     },
     {
       "do": "snap",
       "name": "needs-you",
-      "expect": "miso's row with the amber count, its crew nested; Needs you first in its Overview"
+      "expect": "miso's row with the amber dot; Needs you first in its Overview"
     },
     {
       "do": "wait",
@@ -167,10 +172,8 @@
       "expect": "Told once, and the request still waits on the person"
     },
     {
-      "do": "click",
-      "on": {
-        "key": "needs-you"
-      }
+      "do": "key",
+      "key": "cmd+2"
     },
     {
       "do": "wait",
@@ -199,13 +202,13 @@
           },
           {
             "gone": {
-              "key": "cat-cat_miso-count"
+              "key": "cat-cat_miso-dot"
             }
           }
         ]
       },
       "within": 30,
-      "expect": "The person allowed it; the crew thread ran the command and ended; the count is gone"
+      "expect": "The person allowed it; the clowder thread ran the command and ended; miso's dot is gone"
     },
     {
       "do": "wait",

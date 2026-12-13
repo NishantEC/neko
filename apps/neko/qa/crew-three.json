@@ -72,13 +72,23 @@
       "key": "return"
     },
     {
+      "do": "click",
+      "on": {
+        "key": "rail-cats"
+      }
+    },
+    {
       "do": "wait",
       "until": {
         "all": [
           {
             "count": {
               "of": {
-                "key": "cattain-thread-*"
+                "key": "clowder-task_*",
+                "role": "option",
+                "in": {
+                  "key": "cats-row-cat_miso-clowder"
+                }
               },
               "min": 3
             }
@@ -106,7 +116,7 @@
     {
       "do": "snap",
       "name": "crew-at-work",
-      "expect": "miso with its crew at work: nested in the sidebar, Crew 3 in the Overview, the waiting line"
+      "expect": "miso with its clowder at work: nested under it in the Cats place, Crew 3 in the Overview, the waiting line"
     },
     {
       "do": "assert",

@@ -32,7 +32,7 @@
         "see": {
           "role": "option",
           "label": "Deploy the docs",
-          "name": "waiting"
+          "name": "Waiting"
         }
       },
       "within": 25,
@@ -128,7 +128,7 @@
             "gone": {
               "role": "option",
               "label": "Deploy the docs",
-              "name": "waiting"
+              "name": "Waiting"
             }
           },
           {

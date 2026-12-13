@@ -113,14 +113,14 @@
             "gone": {
               "role": "option",
               "label": "Check one",
-              "name": "working"
+              "name": "Working"
             }
           },
           {
             "gone": {
               "role": "option",
               "label": "Check one",
-              "name": "waiting"
+              "name": "Waiting"
             }
           },
           {
@@ -137,15 +137,34 @@
     {
       "do": "assert",
       "that": {
-        "count": {
-          "of": {
-            "role": "option",
-            "label": "Check one"
+        "all": [
+          {
+            "count": {
+              "of": {
+                "role": "option",
+                "label": "Check one",
+                "in": {
+                  "key": "side-threads-list"
+                }
+              },
+              "is": 1
+            }
           },
-          "is": 1
-        }
+          {
+            "count": {
+              "of": {
+                "role": "option",
+                "label": "Check one",
+                "in": {
+                  "key": "ws-*-list"
+                }
+              },
+              "is": 1
+            }
+          }
+        ]
       },
-      "expect": "One row in the sidebar"
+      "expect": "One row in Home's Threads and one in its project's card, none for the kitten"
     },
     {
       "do": "snap",

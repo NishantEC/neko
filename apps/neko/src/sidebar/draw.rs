@@ -27,7 +27,7 @@
 use rune::{Color, El, Key, KeyEvent, LineCap, Side as Edge, Tx, col, el, row, text};
 use rune_ui_style::{ButtonVariant, tabular, weight};
 
-use super::model::{ALL_KEY, Act, NeedRow, PrState, REST_KEY, Side, Source, Thread, ThreadState, clowder_key, hue, more_key, project_key};
+use super::model::{ALL_KEY, Act, NeedRow, PrState, REST_KEY, Side, Source, Thread, ThreadState, Trouble, clowder_key, hue, more_key, project_key};
 pub use super::model::Place;
 use crate::state::App;
 use crate::status_mark::{MARK, Mark};
@@ -496,16 +496,16 @@ fn threads_section(t: &Theme, v: &Side) -> El {
 /// Projects: a card each, then the quiet line of what is snoozed and settled. With no project of the person's, "Add project…".
 fn projects_section(t: &Theme, v: &Side) -> El {
     let mut s = col().key("side-projects").role("group").label("Projects").w_full().gap(ROW_GAP).child(section_head(t, v, "projects", "Projects", None));
-    if !v.data.projects.is_empty() {
+    if v.data.projects.iter().any(|p| p.card) {
         let mut cards = col().key("side-cards").role("list").label("Projects").w_full().gap(CARD_GAP).focus_group();
-        for pi in 0..v.data.projects.len() {
+        for pi in (0..v.data.projects.len()).filter(|&pi| v.data.projects[pi].card) {
             cards = cards.child(project_card(t, v, pi));
         }
         s = s.child(cards);
     }
     if !v.data.projects.iter().any(|p| p.page) {
         let add = quiet_row(t, v, "add-project", &crate::icons::FOLDER_PLUS, "Add project…", "a folder to work in", Act::AddProject);
-        s = s.child(if v.data.projects.is_empty() { add } else { add.mt(CARD_GAP - ROW_GAP) });
+        s = s.child(if v.data.projects.iter().any(|p| p.card) { add.mt(CARD_GAP - ROW_GAP) } else { add });
     }
     if let Some(q) = rest_line(t, v) {
         s = s.child(q.mt(6.0));
@@ -615,7 +615,7 @@ fn project_card(t: &Theme, v: &Side, pi: usize) -> El {
     if let Some(anchor) = v.menus.and_then(|m| m.project_menu(&p.id, &mut v.layer.borrow_mut())) {
         head = head.child(anchor.pin(None, Some(4.0), Some(ROW_PX), None));
     }
-    let tile = col()
+    let mut tile = col()
         .key(format!("{key}-card"))
         .role("group")
         .label(p.name.clone())
@@ -627,6 +627,9 @@ fn project_card(t: &Theme, v: &Side, pi: usize) -> El {
         .fill(tile_bg(t))
         .border(1.0, tile_edge(t))
         .child(head);
+    if let Some(trouble) = p.trouble {
+        tile = tile.child(trouble_line(t, v, &key, &p.id, trouble));
+    }
     // A right-click anywhere on the card opens the project's menu (the real app's).
     let mut tile = on_menu(v, tile, Act::ProjectMenu(p.id.clone()));
     if folded {
@@ -674,6 +677,29 @@ fn project_card(t: &Theme, v: &Side, pi: usize) -> El {
         tile = tile.child(more.child(text(words).font(t.ty.xs).color(t.ink_muted()).a11y_hidden()).on_press_tx(act(v, Act::Fold(more_key(&p.id)))));
     }
     tile
+}
+
+/// What is wrong with a project, under its card's header: "Folder not found" in the warning ink with Locate… and Remove, or "Earlier,
+/// removed project" in the faint ink.
+fn trouble_line(t: &Theme, v: &Side, key: &str, id: &str, trouble: Trouble) -> El {
+    let link = |k: String, words: &str, a: Act| {
+        let r = row().key(k).role("button").label(words.to_owned()).focusable(true).press_on_return().h(24.0).px(6.0).center_y().radius(t.radius.md).round_as(t);
+        paint_state(r, &t.mat.ghost, States::default()).child(text(words.to_owned()).font(weight(t.ty.xs, t.ty.medium)).color(t.ink_muted()).a11y_hidden()).on_press_tx(act(v, a))
+    };
+    let at = TEXT_X - BODY_X - TILE_PAD;
+    match trouble {
+        Trouble::Removed => row().key(format!("{key}-removed")).w_full().h(ROW_1).pl(at).center_y().child(text("Earlier, removed project").font(t.ty.xs).color(t.ink_faint()).truncate().min_w(0.0)),
+        Trouble::Missing => row()
+            .key(format!("{key}-missing"))
+            .w_full()
+            .h(ROW_1)
+            .pl(at)
+            .gap(4.0)
+            .center_y()
+            .child(text("Folder not found").role("status").font(weight(t.ty.xs, t.ty.medium)).color(t.c.warning.fg).grow(1.0).truncate().min_w(0.0))
+            .child(link(format!("{key}-locate"), "Locate…", Act::Locate(id.to_owned())))
+            .child(link(format!("{key}-remove"), "Remove", Act::RemoveProject(id.to_owned()))),
+    }
 }
 
 /// The amber count of things waiting.

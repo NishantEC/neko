@@ -32,7 +32,7 @@
         "see": {
           "role": "option",
           "label": "Plan the migration",
-          "name": "needs you"
+          "name": "Needs you"
         }
       },
       "within": 60,

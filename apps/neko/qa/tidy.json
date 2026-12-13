@@ -24,7 +24,7 @@
       "do": "wait",
       "until": {
         "see": {
-          "role": "listitem",
+          "role": "group",
           "label_is": "acme-api"
         }
       },
@@ -34,7 +34,13 @@
       "do": "click",
       "on": {
         "role": "button",
-        "label_is": "New thread in acme-api"
+        "label_is": "Open acme-api"
+      }
+    },
+    {
+      "do": "click",
+      "on": {
+        "key": "project-new-thread"
       }
     },
     {

@@ -130,7 +130,7 @@
         "see": {
           "role": "option",
           "label": "Plan the trip",
-          "name": "needs you"
+          "name": "Needs you"
         }
       },
       "within": 10,
@@ -140,12 +140,12 @@
       "do": "wait",
       "until": {
         "see": {
-          "key": "needs-you",
+          "key": "rail-needs-you",
           "name": "2 waiting"
         }
       },
       "within": 5,
-      "expect": "The Needs you row counts 2"
+      "expect": "The rail's Needs you counts 2"
     },
     {
       "do": "key",
@@ -187,7 +187,7 @@
           },
           {
             "see": {
-              "key": "needs-you",
+              "key": "rail-needs-you",
               "name": "2 waiting"
             }
           }
@@ -291,11 +291,11 @@
       "do": "assert",
       "that": {
         "focus": {
-          "key": "needs-you"
+          "key": "rail-needs-you"
         },
         "ring": false
       },
-      "expect": "After the last answer the keyboard is on the sidebar's Needs you row"
+      "expect": "After the last answer the keyboard is on the rail's Needs you"
     },
     {
       "do": "snap",

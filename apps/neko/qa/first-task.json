@@ -10,7 +10,7 @@
     {
       "do": "snap",
       "name": "new-thread-empty",
-      "expect": "New thread asks what to work on and the sidebar says where threads will appear"
+      "expect": "New thread asks what to work on and Home's Threads says how to start one"
     },
     {
       "do": "assert",
@@ -24,12 +24,12 @@
           },
           {
             "see": {
-              "text": "Threads you start appear here"
+              "key": "side-no-threads"
             }
           }
         ]
       },
-      "expect": "The question is shown and the sidebar says \"Threads you start appear here\""
+      "expect": "The question is shown and Home's Threads says there are none yet, start one with +"
     },
     {
       "do": "click",

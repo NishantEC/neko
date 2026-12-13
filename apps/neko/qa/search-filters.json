@@ -35,13 +35,13 @@
         "all": [
           {
             "see": {
-              "role": "listitem",
+              "role": "group",
               "label_is": "acme-api"
             }
           },
           {
             "see": {
-              "role": "listitem",
+              "role": "group",
               "label_is": "mochi-notes"
             }
           }
@@ -53,7 +53,13 @@
       "do": "click",
       "on": {
         "role": "button",
-        "label_is": "New thread in acme-api"
+        "label_is": "Open acme-api"
+      }
+    },
+    {
+      "do": "click",
+      "on": {
+        "key": "project-new-thread"
       }
     },
     {
@@ -88,7 +94,13 @@
       "do": "click",
       "on": {
         "role": "button",
-        "label_is": "New thread in mochi-notes"
+        "label_is": "Open mochi-notes"
+      }
+    },
+    {
+      "do": "click",
+      "on": {
+        "key": "project-new-thread"
       }
     },
     {

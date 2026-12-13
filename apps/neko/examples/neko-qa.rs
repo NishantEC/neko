@@ -534,6 +534,15 @@ impl Headless<'_> {
     }
 
     fn click(&mut self, sel: &Value) -> Result<(), String> {
+        self.press(sel, false)
+    }
+
+    /// A right-click (a thread row's menu, a project card's menu), as a person's secondary button would.
+    fn right_click(&mut self, sel: &Value) -> Result<(), String> {
+        self.press(sel, true)
+    }
+
+    fn press(&mut self, sel: &Value, secondary: bool) -> Result<(), String> {
         // As a person would: wait (up to a second) for the target to stop moving before pressing it.
         let end = Instant::now() + Duration::from_secs(1);
         while Instant::now() < end && {
@@ -550,8 +559,13 @@ impl Headless<'_> {
         let r = if e.visible[2] > 0.0 && e.visible[3] > 0.0 { e.visible } else { e.rect };
         let (x, y) = (r[0] + r[2] / 2.0, r[1] + r[3] / 2.0);
         rt.pointer_move(x, y);
-        rt.pointer_down(x, y);
-        rt.pointer_up(x, y);
+        if secondary {
+            rt.secondary_down(x, y);
+            rt.secondary_up(x, y);
+        } else {
+            rt.pointer_down(x, y);
+            rt.pointer_up(x, y);
+        }
         self.pump();
         self.pump();
         Ok(())
@@ -750,6 +764,7 @@ impl Headless<'_> {
                 return self.snap(&step.stem()).map(Some);
             }
             "click" => self.click(&v["on"])?,
+            "right-click" => self.right_click(&v["on"])?,
             "type" => self.key(KeyEvent { key: Key::Text(with_times(v["text"].as_str().unwrap_or(""))), mods: Mods::default() })?,
             "key" => {
                 let n = v["times"].as_u64().unwrap_or(1);
@@ -815,8 +830,14 @@ impl Headless<'_> {
                     // Home's composer: the workspace picker's "Add folder…" (the new workspace is then chosen).
                     self.click(&json!({"key": "workspace-picker"}))?;
                     self.click(&json!({"name": "Add folder…", "role": "menuitem"}))?;
-                } else {
+                } else if self.rt()?.elements().iter().any(|e| !e.exiting && e.key.as_deref() == Some("add-project")) {
+                    // The sidebar's Add project… (Home shows it only while the person has no project).
                     self.click(&json!({"key": "add-project"}))?;
+                } else {
+                    // With a project already there, Add project… is in Settings ▸ Projects (and the import sheet): the same request
+                    // for the folder panel, made here without opening Settings, so the screen stays where the scenario left it.
+                    self.rt()?.update(|s, tx| neko_app::pick_folder(s, neko_app::state::Pick::Add { select: false }, tx));
+                    self.r.say("Add project… as Settings ▸ Projects asks for it (the sidebar shows it only before the first project)");
                 }
                 self.pump();
                 self.rt()?.resolve_file_dialog(Some(PathBuf::from(&path))).map_err(|e| format!("the folder panel: {e:?}"))?;

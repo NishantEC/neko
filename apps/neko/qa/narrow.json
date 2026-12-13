@@ -1,7 +1,7 @@
 {
   "name": "narrow",
   "title": "The first thread in the smallest window",
-  "about": "At 760 by 560 points the sidebar is folded. The first-thread journey works; the sidebar can be shown and hidden again with the band's button.",
+  "about": "At 760 by 560 points the sidebar (the rail and its card) is folded. The first-thread journey works; the band's Show sidebar shows it, and ⌃⌘S hides it again.",
   "cli": [
     "fake"
   ],
@@ -21,7 +21,7 @@
         "all": [
           {
             "gone": {
-              "key": "sidebar"
+              "key": "rail"
             }
           },
           {
@@ -80,12 +80,21 @@
     {
       "do": "wait",
       "until": {
-        "see": {
-          "role": "option",
-          "label": "Water the plants"
-        }
+        "all": [
+          {
+            "see": {
+              "key": "rail"
+            }
+          },
+          {
+            "see": {
+              "role": "option",
+              "label": "Water the plants"
+            }
+          }
+        ]
       },
-      "expect": "Show sidebar shows it, with the thread"
+      "expect": "Show sidebar shows the rail and the card, with the thread"
     },
     {
       "do": "snap",
@@ -103,19 +112,31 @@
       "expect": "With the sidebar shown at 760 wide the band still shows the whole title"
     },
     {
-      "do": "click",
-      "on": {
-        "key": "sidebar-hide"
-      }
+      "do": "key",
+      "key": "ctrl+cmd+s"
     },
     {
       "do": "wait",
       "until": {
-        "gone": {
-          "key": "sidebar"
-        }
+        "all": [
+          {
+            "gone": {
+              "key": "rail"
+            }
+          },
+          {
+            "gone": {
+              "key": "sidebar"
+            }
+          },
+          {
+            "see": {
+              "key": "sidebar-show"
+            }
+          }
+        ]
       },
-      "expect": "Hide sidebar folds it again"
+      "expect": "⌃⌘S folds it again, and the band offers Show sidebar"
     }
   ]
 }

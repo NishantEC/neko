@@ -1,0 +1,374 @@
+{
+  "name": "sidebar-home-threads",
+  "title": "Home's Threads: one list across projects, newest first, each naming its project",
+  "about": "Two folders are added as projects; a thread is started in acme-api, one in mochi-notes, then one in No project, each a second apart. Home's Threads section is one list across projects (the old View ▸ Group by None is gone with the list sidebar): newest first, each row naming its project on its second line. Under Projects each thread is also in its own project's card. After a quit and relaunch the list is the same.",
+  "cli": [
+    "fake"
+  ],
+  "setup": {
+    "files": {
+      "acme-api": {
+        "files": {
+          "README.md": "# Acme\n"
+        }
+      },
+      "mochi-notes": {
+        "files": {
+          "notes.md": "Notes\n"
+        }
+      }
+    }
+  },
+  "steps": [
+    {
+      "do": "add-workspace",
+      "path": "$files/acme-api"
+    },
+    {
+      "do": "add-workspace",
+      "path": "$files/mochi-notes"
+    },
+    {
+      "do": "wait",
+      "until": {
+        "all": [
+          {
+            "see": {
+              "role": "group",
+              "label_is": "acme-api"
+            }
+          },
+          {
+            "see": {
+              "role": "group",
+              "label_is": "mochi-notes"
+            }
+          }
+        ]
+      },
+      "expect": "Both projects are cards"
+    },
+    {
+      "do": "click",
+      "on": {
+        "role": "button",
+        "label_is": "Open acme-api"
+      }
+    },
+    {
+      "do": "click",
+      "on": {
+        "key": "project-new-thread"
+      }
+    },
+    {
+      "do": "type",
+      "text": "Rename the button [fake:plain]"
+    },
+    {
+      "do": "key",
+      "key": "return"
+    },
+    {
+      "do": "wait",
+      "until": {
+        "all": [
+          {
+            "see": {
+              "key": "band-title",
+              "text": "Rename the button"
+            }
+          },
+          {
+            "see": {
+              "name": "Worked for"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "do": "sleep",
+      "secs": 1.0
+    },
+    {
+      "do": "click",
+      "on": {
+        "role": "button",
+        "label_is": "Open mochi-notes"
+      }
+    },
+    {
+      "do": "click",
+      "on": {
+        "key": "project-new-thread"
+      }
+    },
+    {
+      "do": "type",
+      "text": "Tidy the notes [fake:plain]"
+    },
+    {
+      "do": "key",
+      "key": "return"
+    },
+    {
+      "do": "wait",
+      "until": {
+        "all": [
+          {
+            "see": {
+              "key": "band-title",
+              "text": "Tidy the notes"
+            }
+          },
+          {
+            "see": {
+              "name": "Worked for"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "do": "sleep",
+      "secs": 1.0
+    },
+    {
+      "do": "key",
+      "key": "cmd+n"
+    },
+    {
+      "do": "click",
+      "on": {
+        "key": "workspace-picker"
+      }
+    },
+    {
+      "do": "click",
+      "on": {
+        "role": "menuitemcheckbox",
+        "label_is": "No project"
+      }
+    },
+    {
+      "do": "click",
+      "on": {
+        "key": "composer-input"
+      }
+    },
+    {
+      "do": "type",
+      "text": "Write a haiku [fake:plain]"
+    },
+    {
+      "do": "key",
+      "key": "return"
+    },
+    {
+      "do": "wait",
+      "until": {
+        "all": [
+          {
+            "see": {
+              "key": "band-title",
+              "text": "Write a haiku"
+            }
+          },
+          {
+            "see": {
+              "name": "Worked for"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "do": "sleep",
+      "secs": 1.0
+    },
+    {
+      "do": "assert",
+      "that": {
+        "all": [
+          {
+            "order": [
+              {
+                "role": "option",
+                "label": "Write a haiku",
+                "in": {
+                  "key": "side-threads-list"
+                }
+              },
+              {
+                "role": "option",
+                "label": "Tidy the notes",
+                "in": {
+                  "key": "side-threads-list"
+                }
+              },
+              {
+                "role": "option",
+                "label": "Rename the button",
+                "in": {
+                  "key": "side-threads-list"
+                }
+              }
+            ]
+          },
+          {
+            "see": {
+              "text": "mochi-notes",
+              "in": {
+                "key": "side-threads-list"
+              }
+            }
+          },
+          {
+            "see": {
+              "text": "acme-api",
+              "in": {
+                "key": "side-threads-list"
+              }
+            }
+          },
+          {
+            "see": {
+              "text": "No project",
+              "in": {
+                "key": "side-threads-list"
+              }
+            }
+          }
+        ]
+      },
+      "expect": "Home's Threads: one list by last activity, the newest first, each row naming its project"
+    },
+    {
+      "do": "assert",
+      "that": {
+        "all": [
+          {
+            "see": {
+              "role": "option",
+              "label": "Rename the button",
+              "in": {
+                "role": "group",
+                "label_is": "acme-api"
+              }
+            }
+          },
+          {
+            "see": {
+              "role": "option",
+              "label": "Tidy the notes",
+              "in": {
+                "role": "group",
+                "label_is": "mochi-notes"
+              }
+            }
+          },
+          {
+            "see": {
+              "role": "option",
+              "label": "Write a haiku",
+              "in": {
+                "role": "group",
+                "label_is": "No project"
+              }
+            }
+          }
+        ]
+      },
+      "expect": "Each thread is also in its own project's card"
+    },
+    {
+      "do": "snap",
+      "name": "home",
+      "expect": "Home: the threads across projects, newest first; the project cards under them"
+    },
+    {
+      "do": "quit-app"
+    },
+    {
+      "do": "start-app"
+    },
+    {
+      "do": "wait",
+      "until": {
+        "see": {
+          "role": "option",
+          "label": "Write a haiku",
+          "in": {
+            "key": "side-threads-list"
+          }
+        }
+      },
+      "within": 15,
+      "expect": "After a relaunch the threads are back"
+    },
+    {
+      "do": "assert",
+      "that": {
+        "all": [
+          {
+            "order": [
+              {
+                "role": "option",
+                "label": "Write a haiku",
+                "in": {
+                  "key": "side-threads-list"
+                }
+              },
+              {
+                "role": "option",
+                "label": "Tidy the notes",
+                "in": {
+                  "key": "side-threads-list"
+                }
+              },
+              {
+                "role": "option",
+                "label": "Rename the button",
+                "in": {
+                  "key": "side-threads-list"
+                }
+              }
+            ]
+          },
+          {
+            "see": {
+              "role": "option",
+              "label": "Rename the button",
+              "in": {
+                "role": "group",
+                "label_is": "acme-api"
+              }
+            }
+          },
+          {
+            "see": {
+              "role": "option",
+              "label": "Tidy the notes",
+              "in": {
+                "role": "group",
+                "label_is": "mochi-notes"
+              }
+            }
+          },
+          {
+            "see": {
+              "role": "option",
+              "label": "Write a haiku",
+              "in": {
+                "role": "group",
+                "label_is": "No project"
+              }
+            }
+          }
+        ]
+      },
+      "expect": "and in the same order, each in its card"
+    }
+  ]
+}

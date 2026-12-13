@@ -779,7 +779,7 @@ impl Lab {
     /// clowder, ages in seconds.
     pub fn view_data(&self) -> side::Data {
         let d = &self.data;
-        let projects = d.projects.iter().map(|p| side::Project { id: p.id.clone(), name: p.name.clone(), hue: p.hue, page: true }).collect();
+        let projects = d.projects.iter().map(|p| side::Project { id: p.id.clone(), name: p.name.clone(), hue: p.hue, page: true, card: true, trouble: None }).collect();
         let threads = d
             .threads
             .iter()
@@ -878,7 +878,7 @@ pub fn act(s: &mut App, a: &Act) {
         Act::Cat(id) => l.selected = Some(format!("cat:{id}")),
         Act::Project(id) => l.selected = Some(format!("project:{id}")),
         Act::Fold(key) => l.toggle_fold(key),
-        Act::ThreadMenu(_) | Act::ProjectMenu(_) => {}
+        Act::ThreadMenu(_) | Act::ProjectMenu(_) | Act::Locate(_) | Act::RemoveProject(_) => {}
     }
 }
 

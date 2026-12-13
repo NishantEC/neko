@@ -1,7 +1,7 @@
 {
   "name": "snooze-settle-unread",
   "title": "A snoozed thread leaves the list and comes back unread; a done thread is settled; one key walks the unread threads",
-  "about": "Three finished threads. One is snoozed until later today: it leaves the list and a Snoozed fold of 1 appears. The scheduler's clock (a debug daemon) moves on 200 minutes: the thread is back, unread and first in its group, with Back from snooze, and the fold is gone. The second thread is opened and settled with the keys: the group ends in a Settled fold of 1. Then ⌥⇧⌘↓ opens the next unread thread in list order, again, and a third time says Nothing unread and stays where it is.",
+  "about": "Three finished threads. One is snoozed until later today: it leaves the lists and Home's quiet line under the cards says 1 snoozed. The scheduler's clock (a debug daemon) moves on 200 minutes: the thread is back, unread and first, with Back from snooze, and the quiet line is gone. The second thread is opened and settled with the keys: the quiet line says 1 settled. Then ⌥⇧⌘↓ opens the next unread thread in list order, again, and a third time says Nothing unread and stays where it is.",
   "cli": [
     "fake"
   ],
@@ -43,42 +43,42 @@
             "see": {
               "role": "option",
               "label": "Alpha thread",
-              "name": "unread"
+              "name": "Unread"
             }
           },
           {
             "see": {
               "role": "option",
               "label": "Beta thread",
-              "name": "unread"
+              "name": "Unread"
             }
           },
           {
             "see": {
               "role": "option",
               "label": "Gamma thread",
-              "name": "unread"
+              "name": "Unread"
             }
           },
           {
             "gone": {
               "role": "option",
               "label": "Alpha thread",
-              "name": "working"
+              "name": "Working"
             }
           },
           {
             "gone": {
               "role": "option",
               "label": "Beta thread",
-              "name": "working"
+              "name": "Working"
             }
           },
           {
             "gone": {
               "role": "option",
               "label": "Gamma thread",
-              "name": "working"
+              "name": "Working"
             }
           }
         ]
@@ -108,29 +108,29 @@
           },
           {
             "see": {
-              "key": "snoozed-fold"
+              "key": "side-rest-words",
+              "text": "1 snoozed"
             }
           }
         ]
       },
       "within": 15,
-      "expect": "The snoozed thread has left the list and a Snoozed fold waits at the end"
+      "expect": "The snoozed thread has left the lists and the quiet line under the cards counts it"
     },
     {
       "do": "snap",
       "name": "snoozed",
-      "expect": "Beta and Gamma in the list, a closed Snoozed fold of 1 under it"
+      "expect": "Beta and Gamma listed, the quiet line \"1 snoozed\" under the cards"
     },
     {
       "do": "assert",
       "that": {
         "see": {
           "role": "button",
-          "label_is": "Snoozed",
-          "name": "1 thread"
+          "label_is": "1 snoozed"
         }
       },
-      "expect": "The fold says how many are inside, in words"
+      "expect": "The quiet line says how many, in words"
     },
     {
       "do": "clock",
@@ -144,23 +144,23 @@
             "see": {
               "role": "option",
               "label": "Alpha thread",
-              "name": "back from snooze"
+              "name": "Back from snooze"
             }
           },
           {
             "gone": {
-              "key": "snoozed-fold"
+              "key": "side-rest"
             }
           }
         ]
       },
       "within": 20,
-      "expect": "Three hours on, the thread is back, announced as back from snooze, and the fold is gone"
+      "expect": "Three hours on, the thread is back, announced as back from snooze, and the quiet line is gone"
     },
     {
       "do": "snap",
       "name": "back",
-      "expect": "Alpha first in its group, bold (unread), Back from snooze on its second line"
+      "expect": "Alpha first, bold (unread), Back from snooze on its second line"
     },
     {
       "do": "assert",
@@ -223,7 +223,8 @@
         "all": [
           {
             "see": {
-              "key": "ws-default-settled"
+              "key": "side-rest-words",
+              "text": "1 settled"
             }
           },
           {
@@ -235,18 +236,17 @@
         ]
       },
       "within": 15,
-      "expect": "Beta is settled: the group ends in a Settled fold"
+      "expect": "Beta is settled: out of the lists, counted in the quiet line"
     },
     {
       "do": "assert",
       "that": {
         "see": {
           "role": "button",
-          "label_is": "Settled",
-          "name": "1 thread"
+          "label_is": "1 settled"
         }
       },
-      "expect": "The Settled fold says 1 thread"
+      "expect": "The quiet line says 1 settled"
     },
     {
       "do": "key",

@@ -67,7 +67,7 @@
         "gone": {
           "role": "option",
           "label": "Plan the migration",
-          "name": "needs you"
+          "name": "Needs you"
         }
       },
       "expect": "The thread never needed the person"

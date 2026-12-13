@@ -1,7 +1,7 @@
 {
   "name": "settle-undo",
   "title": "Settle puts a thread in its group's Settled fold with an Undo toast; Undo and the toast's timing; settling again by key",
-  "about": "Two finished threads in No project. The open one is settled with ⌘⇧S: a toast says so with Undo (a polite status), the thread leaves the list and the group ends in a closed Settled fold that says 1 thread, and the thread stays open. ⌘Z takes it back: the fold is gone and the thread is back in its place, above the older one. Settled again, the toast goes by itself after the kit's 8 seconds and the fold stays; pressing the fold opens it in place; ⌘⇧S on the settled thread brings it back with no toast.",
+  "about": "Two finished threads in No project. The open one is settled with ⌘⇧S: a toast says so with Undo (a polite status), the thread leaves the lists and Home's quiet line under the project cards says 1 settled, and the thread stays open. ⌘Z takes it back: the quiet line is gone and the thread is back in its place, above the older one. Settled again, the toast goes by itself after the kit's 8 seconds and the quiet line stays; pressing it lists the settled thread as a row; ⌘⇧S on the settled thread brings it back with no toast.",
   "cli": [
     "fake"
   ],
@@ -20,7 +20,7 @@
         "see": {
           "role": "option",
           "label": "Older thread",
-          "name": "unread"
+          "name": "Unread"
         }
       },
       "within": 20,
@@ -44,7 +44,7 @@
         "see": {
           "role": "option",
           "label": "Newer thread",
-          "name": "unread"
+          "name": "Unread"
         }
       },
       "within": 20,
@@ -76,7 +76,7 @@
             "gone": {
               "role": "option",
               "label": "Newer thread",
-              "name": "working"
+              "name": "Working"
             }
           }
         ]
@@ -104,10 +104,10 @@
       "do": "assert",
       "that": {
         "gone": {
-          "key": "ws-default-settled"
+          "key": "side-rest"
         }
       },
-      "expect": "Nothing is settled: no Settled fold"
+      "expect": "Nothing is settled: no quiet line under the cards"
     },
     {
       "do": "key",
@@ -125,18 +125,19 @@
           },
           {
             "see": {
-              "key": "ws-default-settled"
+              "key": "side-rest-words",
+              "text": "1 settled"
             }
           }
         ]
       },
       "within": 10,
-      "expect": "Settling says so in a toast with Undo, and the group ends in a Settled fold"
+      "expect": "Settling says so in a toast with Undo, and Home's quiet line says 1 settled"
     },
     {
       "do": "snap",
       "name": "settled",
-      "expect": "The toast at the bottom, the fold under the group"
+      "expect": "The toast at the bottom, the quiet line under the cards"
     },
     {
       "do": "assert",
@@ -163,13 +164,12 @@
           {
             "see": {
               "role": "button",
-              "label_is": "Settled",
-              "name": "1 thread"
+              "label_is": "1 settled"
             }
           }
         ]
       },
-      "expect": "Undo is offered, the thread is out of the list but still open, and the fold counts it"
+      "expect": "Undo is offered, the thread is out of the lists but still open, and the quiet line counts it"
     },
     {
       "do": "key",
@@ -181,7 +181,7 @@
         "all": [
           {
             "gone": {
-              "key": "ws-default-settled"
+              "key": "side-rest"
             }
           },
           {
@@ -199,7 +199,7 @@
         ]
       },
       "within": 10,
-      "expect": "⌘Z takes it back: no fold, no toast, the thread is listed again"
+      "expect": "⌘Z takes it back: no quiet line, no toast, the thread is listed again"
     },
     {
       "do": "assert",
@@ -249,7 +249,8 @@
         "all": [
           {
             "see": {
-              "key": "ws-default-settled"
+              "key": "side-rest-words",
+              "text": "1 settled"
             }
           },
           {
@@ -265,7 +266,7 @@
     {
       "do": "click",
       "on": {
-        "key": "ws-default-settled"
+        "key": "side-rest"
       }
     },
     {
@@ -273,16 +274,17 @@
       "until": {
         "see": {
           "role": "option",
-          "label": "Newer thread"
+          "label": "Newer thread",
+          "key": "rest-*"
         }
       },
       "within": 5,
-      "expect": "Pressing the fold opens it: the settled thread is a row in place"
+      "expect": "Pressing the quiet line lists it: the settled thread is a row under it"
     },
     {
       "do": "snap",
       "name": "fold-open",
-      "expect": "The Settled fold open under its group"
+      "expect": "The quiet line open under the cards"
     },
     {
       "do": "key",
@@ -292,11 +294,11 @@
       "do": "wait",
       "until": {
         "gone": {
-          "key": "ws-default-settled"
+          "key": "side-rest"
         }
       },
       "within": 10,
-      "expect": "⌘⇧S on a settled thread brings it back: no fold"
+      "expect": "⌘⇧S on a settled thread brings it back: no quiet line"
     },
     {
       "do": "assert",

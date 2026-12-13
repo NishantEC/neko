@@ -1,7 +1,7 @@
 {
   "name": "sidebar-threads",
   "title": "Threads in the sidebar: groups, order, unread",
-  "about": "Two folders are added as projects. acme-api gets a thread that ends with a question (it needs the person) and a newer one that finishes; mochi-notes gets one that keeps working. While the person has the first one open, the working thread streams: its title is bold (unread). The groups follow the person's order with No project last; inside acme-api the thread that needs the person sits above the newer one. Opening the working thread reads it.",
+  "about": "Two folders are added as projects. acme-api gets a thread that ends with a question (it needs the person) and a newer one that finishes; mochi-notes gets one that keeps working. While the person has the first one open, the working thread streams: its title is bold (unread). Home's Threads list crosses projects: the thread that needs the person first, then the working one, then the finished one, though it is newer. Under Projects each project is a card holding its own threads, in the person's order; No project has no card while nothing is open in it. Opening the working thread reads it.",
   "cli": [
     "fake"
   ],
@@ -34,29 +34,35 @@
         "all": [
           {
             "see": {
-              "role": "listitem",
+              "role": "group",
               "label_is": "acme-api"
             }
           },
           {
             "see": {
-              "role": "listitem",
+              "role": "group",
               "label_is": "mochi-notes"
             }
           },
           {
             "see": {
-              "text": "Threads you start appear here"
+              "key": "side-no-threads"
             }
           }
         ]
       },
-      "expect": "Both projects are groups under Threads; with no thread yet, No project is not listed and the section says where threads will appear"
+      "expect": "Both projects are cards under Projects; with no thread yet, No project has no card and Threads says how to start one"
     },
     {
       "do": "assert",
       "that": {
         "all": [
+          {
+            "see": {
+              "key": "side-title",
+              "text": "Home"
+            }
+          },
           {
             "see": {
               "role": "heading",
@@ -65,7 +71,7 @@
           },
           {
             "see": {
-              "key": "threads-view-button"
+              "key": "search-open"
             }
           },
           {
@@ -75,13 +81,19 @@
           }
         ]
       },
-      "expect": "The Threads header has View and New thread"
+      "expect": "Home's header has Search and New thread, and a Threads section"
     },
     {
       "do": "click",
       "on": {
         "role": "button",
-        "label_is": "New thread in acme-api"
+        "label_is": "Open acme-api"
+      }
+    },
+    {
+      "do": "click",
+      "on": {
+        "key": "project-new-thread"
       }
     },
     {
@@ -98,7 +110,7 @@
         "see": {
           "role": "option",
           "label": "Rename the button",
-          "name": "needs you"
+          "name": "Needs you"
         }
       },
       "within": 20,
@@ -108,7 +120,13 @@
       "do": "click",
       "on": {
         "role": "button",
-        "label_is": "New thread in acme-api"
+        "label_is": "Open acme-api"
+      }
+    },
+    {
+      "do": "click",
+      "on": {
+        "key": "project-new-thread"
       }
     },
     {
@@ -145,7 +163,13 @@
       "do": "click",
       "on": {
         "role": "button",
-        "label_is": "New thread in mochi-notes"
+        "label_is": "Open mochi-notes"
+      }
+    },
+    {
+      "do": "click",
+      "on": {
+        "key": "project-new-thread"
       }
     },
     {
@@ -179,7 +203,7 @@
         "see": {
           "role": "option",
           "label": "Count slowly",
-          "name": "unread"
+          "name": "Unread"
         }
       },
       "within": 10,
@@ -191,7 +215,7 @@
         "see": {
           "role": "option",
           "label": "Count slowly",
-          "name": "working"
+          "name": "Working"
         }
       },
       "expect": "and its row says it is working"
@@ -204,34 +228,82 @@
     {
       "do": "assert",
       "that": {
-        "order": [
+        "all": [
           {
-            "role": "listitem",
-            "label_is": "acme-api"
+            "order": [
+              {
+                "key": "side-sec-threads"
+              },
+              {
+                "role": "option",
+                "label": "Rename the button",
+                "in": {
+                  "key": "side-threads-list"
+                }
+              },
+              {
+                "role": "option",
+                "label": "Count slowly",
+                "in": {
+                  "key": "side-threads-list"
+                }
+              },
+              {
+                "role": "option",
+                "label": "Check the API",
+                "in": {
+                  "key": "side-threads-list"
+                }
+              },
+              {
+                "role": "group",
+                "label_is": "acme-api"
+              },
+              {
+                "role": "group",
+                "label_is": "mochi-notes"
+              }
+            ]
           },
           {
-            "role": "option",
-            "label": "Rename the button"
+            "see": {
+              "role": "option",
+              "label": "Rename the button",
+              "in": {
+                "role": "group",
+                "label_is": "acme-api"
+              }
+            }
           },
           {
-            "role": "option",
-            "label": "Check the API"
+            "see": {
+              "role": "option",
+              "label": "Check the API",
+              "in": {
+                "role": "group",
+                "label_is": "acme-api"
+              }
+            }
           },
           {
-            "role": "listitem",
-            "label_is": "mochi-notes"
+            "see": {
+              "role": "option",
+              "label": "Count slowly",
+              "in": {
+                "role": "group",
+                "label_is": "mochi-notes"
+              }
+            }
           },
           {
-            "role": "option",
-            "label": "Count slowly"
-          },
-          {
-            "role": "listitem",
-            "label_is": "No project"
+            "gone": {
+              "role": "group",
+              "label_is": "No project"
+            }
           }
         ]
       },
-      "expect": "Groups: acme-api, mochi-notes, No project last; inside acme-api the thread that needs the person is first, though the other is newer"
+      "expect": "Home's Threads: the thread that needs the person first, then the working one, then the finished one though it is newer; each thread in its project's card, acme-api before mochi-notes; no card for No project"
     },
     {
       "do": "assert",
@@ -239,7 +311,7 @@
         "see": {
           "role": "option",
           "label": "Rename the button",
-          "name": "needs you"
+          "name": "Needs you"
         }
       },
       "expect": "The question's row still says it needs you"
@@ -250,7 +322,7 @@
         "gone": {
           "role": "option",
           "label": "Check the API",
-          "name": "unread"
+          "name": "Unread"
         }
       },
       "expect": "The finished thread was read while it was open: it is not bold"
@@ -282,7 +354,7 @@
         "gone": {
           "role": "option",
           "label": "Count slowly",
-          "name": "unread"
+          "name": "Unread"
         }
       },
       "expect": "Opening it reads it, and it stays read while it streams in view"

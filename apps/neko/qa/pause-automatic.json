@@ -32,7 +32,7 @@
         "see": {
           "role": "option",
           "label": "Look again later",
-          "name": "waiting"
+          "name": "Waiting"
         }
       },
       "within": 25,

@@ -15,7 +15,7 @@ use std::collections::{HashMap, HashSet};
 use neko_protocol::{Need, NeedsItem, Task, TaskId, TaskStatus, ThreadStatus};
 use rune::{El, Tx};
 
-use super::model::{Act, Cat, Data, Menus, NeedRow, Place, Pr, PrState, Project, Side, Source, Thread, ThreadState, lower_first, project_key};
+use super::model::{Act, Cat, Data, Menus, NeedRow, Place, Pr, PrState, Project, Side, Source, Thread, ThreadState, Trouble, lower_first, project_key};
 use crate::state::{App, CatState, Daemon, Pick};
 use crate::threads::{self, Line};
 use crate::ui::base::Theme;
@@ -143,12 +143,21 @@ pub fn data(s: &App) -> Data {
     // Archived threads are out of the lists; Search's "Show archived threads" brings them into Home's quiet line.
     let listed = |t: &&Task| t.listed() && (!t.archived || s.show_archived);
     for (i, w) in s.sections().into_iter().enumerate() {
-        let has = s.tasks.iter().filter(listed).any(|t| t.workspace == w.id && !t.settled && !t.snoozed() && !t.archived);
-        if w.is_general() && !has {
+        let open = s.tasks.iter().filter(listed).any(|t| t.workspace == w.id && !t.settled && !t.snoozed() && !t.archived);
+        let any = s.tasks.iter().filter(listed).any(|t| t.workspace == w.id);
+        // No project has a card only while it has threads open; with only snoozed, settled or archived ones it is still their project.
+        if w.is_general() && !any {
             continue;
         }
+        let trouble = if !w.is_active() {
+            Some(Trouble::Removed)
+        } else if w.missing {
+            Some(Trouble::Missing)
+        } else {
+            None
+        };
         index.insert(w.id.clone(), projects.len());
-        projects.push(Project { id: w.id.clone(), name: s.project_name(&w), hue: i, page: w.is_active() && !w.is_general() });
+        projects.push(Project { id: w.id.clone(), name: s.project_name(&w), hue: i, page: w.is_active() && !w.is_general(), card: !w.is_general() || open, trouble });
     }
     let cats: Vec<&neko_protocol::Cat> = s.active_cats();
     let cat_index: HashMap<&str, usize> = cats.iter().enumerate().map(|(i, c)| (c.id.as_str(), i)).collect();
@@ -173,7 +182,8 @@ pub fn data(s: &App) -> Data {
             ThreadState::Working
         } else if matches!(line, Line::Failed(_)) {
             ThreadState::Failed
-        } else if task.status == TaskStatus::Done && says.is_none() && !back {
+        } else if task.status == TaskStatus::Done && says.is_none() && !back && !task.neko_acted {
+            // Done, unless Neko acted on it since ("Landed in main", "Committed a1cfcc7"): then its line says what Neko did.
             // Done, unless its kittens have something to say ("2 draft kittens"): then its line says it.
             ThreadState::Done
         } else {
@@ -323,6 +333,8 @@ pub fn act(s: &mut App, a: &Act, tx: &mut Tx) {
             }
         },
         Act::ThreadMenu(id) => s.menu_open = Some(format!("thread-menu-{id}")),
+        Act::Locate(id) => crate::pick_folder(s, Pick::Locate(id.clone()), tx),
+        Act::RemoveProject(id) => s.ask_remove_workspace(id),
         Act::ProjectMenu(id) => {
             if s.workspace_of(id).is_some_and(|w| w.is_active() && !w.is_general()) {
                 s.menu_open = Some(format!("ws-menu-{id}"));

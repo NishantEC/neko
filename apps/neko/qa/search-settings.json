@@ -21,7 +21,7 @@
         "see": {
           "role": "option",
           "label": "Garden plan",
-          "name": "unread"
+          "name": "Unread"
         }
       },
       "within": 20,

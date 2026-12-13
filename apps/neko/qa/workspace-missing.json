@@ -23,11 +23,11 @@
       "do": "wait",
       "until": {
         "see": {
-          "role": "listitem",
+          "role": "group",
           "label_is": "tofu-notes"
         }
       },
-      "expect": "The project is a section"
+      "expect": "The project is a card"
     },
     {
       "do": "click",
@@ -54,7 +54,7 @@
         }
       },
       "within": 8,
-      "expect": "While the app runs, the section says Folder not found within a few seconds"
+      "expect": "While the app runs, the card says Folder not found within a few seconds"
     },
     {
       "do": "quit-app"
@@ -70,7 +70,7 @@
         }
       },
       "within": 15,
-      "expect": "After a relaunch, the section says Folder not found"
+      "expect": "After a relaunch, the card says Folder not found"
     },
     {
       "do": "assert",

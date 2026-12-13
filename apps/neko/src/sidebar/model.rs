@@ -98,6 +98,20 @@ pub struct Project {
     pub hue: usize,
     /// Whether its name opens a Project page (No project and a removed project have none).
     pub page: bool,
+    /// Whether it has a card on Home (No project has one only while it has threads open; its snoozed, settled and archived threads
+    /// are still in the quiet line).
+    pub card: bool,
+    /// What is wrong with it, said on its card: its folder is not found (with Locate… and Remove), or it was removed.
+    pub trouble: Option<Trouble>,
+}
+
+/// What a project's card says is wrong with it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Trouble {
+    /// "Folder not found", with Locate… and Remove.
+    Missing,
+    /// "Earlier, removed project": it still has threads.
+    Removed,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -215,6 +229,10 @@ pub enum Act {
     ThreadMenu(String),
     /// A right-click on a project's card: its menu.
     ProjectMenu(String),
+    /// A missing project's Locate…: choose where its folder is now.
+    Locate(String),
+    /// A missing project's Remove.
+    RemoveProject(String),
 }
 
 /// The fold keys.

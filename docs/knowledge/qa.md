@@ -21,7 +21,7 @@ Pull request scenario: `pr-ci-fix` (the fake `gh` as `$fake_gh` with `NEKO_GH_BI
 
 Own copy scenario: `copy-ready-to-run` (a placeholder JS project, acme-web, with a gitignored `node_modules` and `.env`: the thread's own copy has them cloned, the Overview says so, `node -e "require('tiny')"` works inside the copy, nothing cloned is among its changes; `workspaces.md`, "Ready to run").
 
-`usage` plays the fake CLI's `usage:` script (limit windows and cache figures as Claude Code reports them, and a kitten): the meter, the Usage page's bars, tokens, cache-hit rate, cost and the kitten under its thread (`usage.md`).
+`usage` plays the fake CLI's `usage:` script (limit windows and cache figures as Claude Code reports them, and a kitten): the rail's Usage tile (the page, its tile lit; the sidebar's foot meter is gone), the Usage page's bars, tokens, cache-hit rate, cost and the kitten under its thread (`usage.md`).
 
 `recipes` (the Recipe chip, its menu with the three recipes, Build, then review chosen, a task that edits files, then the review run: the Review pass note and "Reviewed: nothing to fix"; `recipes.md`).
 `model-costs` runs a thread seven times (default, three on Sonnet, three on Opus), opens the Model menu to read each model's own average and the footnote, and follows Compare to Usage's By model split (`composer.md`).
@@ -182,15 +182,26 @@ The driver has no window to focus, so Neko is never "in front" there; it sets `A
 
 Headless only (they use the driver's `order` check: the named elements are on screen from top to bottom in that order).
 
+The sidebar is option E (`app-shell.md`, "The sidebar"): a thread is a row in Home's Threads (`top-<id>`, in `side-threads-list`) and
+in its project's card (`thread-<id>`, in `ws-<id>-list`, the card a `group` named for the project), so a selector that means one list
+says `in`. A row's description says its state with a capital ("Unread", "Needs you: …", "Working", "Waiting · …", "Pinned"). A thread
+in a project is started from the card's name (`Open <project>`, the Project page) and its New thread in this project; a thread's menu
+and a project's menu open with the driver's `right-click` step. Snoozed, settled and archived threads are counted in Home's quiet line
+under the cards (`side-rest`, "1 snoozed · 1 settled"), which a press opens (`rest-<id>` rows); Search's "Show archived threads" opens
+it too. The driver's `add-workspace` presses the sidebar's Add project… while Home shows it (no project yet), else asks for the folder
+panel as Settings ▸ Projects' Add project… does, without opening Settings; `right-click` is a secondary press at the element's centre.
+
 `sidebar-threads` adds two projects, makes a thread that ends with a question and a newer one in acme-api and a slow one in mochi-notes,
-opens the first while the slow one streams, and checks the group order (acme-api, mochi-notes, No project last), that the thread that
-needs the person sits above the newer one, that the streaming thread is unread (its row says so) and working, and that opening it reads
-it and it stays read while it streams. `sidebar-status` switches Settings to ask mode and makes, in acme-api, a finished thread, a thread
-that crashes (marked unread from its menu while another thread is open, so it shows as failed), one that waits on a request and one that
-works; it checks each row's words and second line, that a thread that finishes while another works does not move the working row even
-after the working thread streams on, and that opening the failed thread clears Failed. `sidebar-group-none` checks View ▸ Group by None
-(one list, newest activity first, each row naming its project, no headings), that the choice survives a quit and relaunch, and that
-Project brings the groups back.
+opens the first while the slow one streams, and checks Home's Threads order (the thread that needs the person, then the working one,
+then the finished one though it is newer), each thread in its project's card (acme-api before mochi-notes, no card for No project while
+nothing is open in it), that the streaming thread is unread (its row says so) and working, and that opening it reads it and it stays read
+while it streams. `sidebar-status` switches Settings to ask mode and makes, in acme-api, a finished thread, a thread that crashes (marked
+unread from its menu, a right-click, while another thread is open, so it needs the person: Stopped unexpectedly), one that waits on a
+request and one that works; it checks each row's words, Home's order (what needs the person, the working thread, the rest), that a
+thread that finishes while another works does not move the working row in its card even after the working thread streams on, and that
+opening the failed thread clears Failed. `sidebar-home-threads` (it was `sidebar-group-none`, View ▸ Group by None, gone with the list
+sidebar) checks Home's Threads is one list across projects, newest activity first, each row naming its project, each thread also in its
+project's card, the same after a quit and relaunch.
 
 ## The plugin scenarios
 
@@ -305,13 +316,13 @@ yet a thread at rest (its run is still ending), so each scenario waits for "Work
 settles or archives: a thread that works is refused, correctly.
 
 `settle-undo`: two finished threads; ⌘⇧S settles the open one: a toast (a polite `status` named Settled) with Undo, the thread out of the
-list and still open, the group ending in a Settled fold that says 1 thread; ⌘Z takes it back (no fold, no toast, newest above the older);
-settled again the toast goes by itself after the kit's 8 seconds and the fold stays; pressing the fold opens it in place; ⌘⇧S brings the thread
-back with no toast. `auto-settle` starts the daemon with `NEKO_DEBUG_CLOCK=1`: an idle thread, a pinned one and one that ends with a
-question; the clock moves on eight days (`clock`, 11520 minutes): the idle one is settled (fold of 1), the pinned one stays in Pinned, the
-asking one stays listed and still needs you. `snooze-settle-unread` (debug clock): Alpha is snoozed until later today (a `snooze_task` request), leaves the list and a Snoozed fold of 1 appears; 200 minutes on it is back, first in its group, "back from snooze", no fold; Beta is opened and settled with ⇧⌘S (Settled fold of 1); ⌥⇧⌘↓ opens Alpha, then Gamma, then says Nothing unread. `shortcuts-change`: Settings ▸ Shortcuts is narrowed to "next unread", Edit on Next unread waits ("Press the new key"), ⌃⌘J becomes its key (the row is marked changed, with Reset); ⌥⇧⌘↓ then opens nothing and ⌃⌘J opens an unread thread; back in Settings, Reset clears the mark, ⌃⌘J does nothing and ⌥⇧⌘↓ opens an unread thread again. `archive-wake`: Archive from a row's menu (toast, the row leaves, no fold of either kind);
-View ▸ Show archived adds the Archived fold; it holds the thread; opening it and sending a message runs it again (a second "Worked for"),
-the fold goes and the thread is a row of its group. Two driver facts: a checked menu item has the role `menuitemcheckbox`, and a
+lists and still open, Home's quiet line saying 1 settled; ⌘Z takes it back (no quiet line, no toast, newest above the older);
+settled again the toast goes by itself after the kit's 8 seconds and the quiet line stays; pressing it lists the thread as a row; ⌘⇧S brings
+the thread back with no toast. `auto-settle` starts the daemon with `NEKO_DEBUG_CLOCK=1`: an idle thread, a pinned one and one that ends with a
+question; the clock moves on eight days (`clock`, 11520 minutes): the idle one is settled (1 settled), the pinned one stays pinned and leads
+its card, the asking one stays listed and still needs you. `snooze-settle-unread` (debug clock): Alpha is snoozed until later today (a `snooze_task` request), leaves the lists and the quiet line says 1 snoozed; 200 minutes on it is back, first, "Back from snooze", no quiet line; Beta is opened and settled with ⇧⌘S (1 settled); ⌥⇧⌘↓ opens Alpha, then Gamma, then says Nothing unread. `shortcuts-change`: Settings ▸ Shortcuts is narrowed to "next unread", Edit on Next unread waits ("Press the new key"), ⌃⌘J becomes its key (the row is marked changed, with Reset); ⌥⇧⌘↓ then opens nothing and ⌃⌘J opens an unread thread; back in Settings, Reset clears the mark, ⌃⌘J does nothing and ⌥⇧⌘↓ opens an unread thread again. `archive-wake`: Archive from a row's menu (a right-click; toast, the row leaves, nothing counts it);
+Search's "Show archived threads" opens Home's quiet line with "1 archived" and the thread as a row; opening it and sending a message runs it
+again (a second "Worked for"), the quiet line goes and the thread is a row of its card. Two driver facts: a checked menu item has the role `menuitemcheckbox`, and a
 `create_task` thread's title includes its `[fake:…]` tag.
 
 `pane-overview` waits, in its step 6, for Overview to say "5 files changed" with five files, not only for the run card's buttons: the card's
@@ -547,15 +558,15 @@ Headless, 1300 × 860, with `NEKO_FAKE_RECORD` and a short clowder batch (`NEKO_
 rewrites DIGEST.md and NOTES.md in its folder (the record keeps `{"digest": …}`).
 
 `crew-three`: in miso's own thread the person asks for three flaky tests, one thread each; the fake starts three clowder threads
-(`[fake:work:6]` to `:8`). Three rows nest under miso in the sidebar (`cattain-thread-*`), three list in its Overview, and miso's thread
+(`[fake:work:6]` to `:8`). Three rows nest under miso in the sidebar's Cats place (`clowder-task_*`), three list in its Overview, and miso's thread
 ends on "Waiting on its clowder"; the store has three tasks with `started_by = 'cat_miso'`. As they end, three "Woken by Fix test …" notes
 appear, DIGEST.md says "Fix test three: done", the record has at most two clowder wake messages, and the Digest tab shows the digest with its
 age.
 
 `crew-needs-you`: in "Ask before risky steps" miso starts two clowder threads, the second `[fake:hook-shell]`; miso's script stays in its turn
-(`stay 8`) so the request's news is steered into it. miso's sidebar row carries the amber count 1 (`cat-cat_miso-count`), its Overview has
+(`stay 8`) so the request's news is steered into it. miso's row on Home says Needs you with its amber dot (`cat-cat_miso-dot`), its Overview has
 Needs you above Clowder, the note "Run the tests needs you" appears, the record has exactly one `needs_you` clowder wake and the permission is
-still pending; the person's Allow once in Needs you lets the clowder thread finish, the count goes, and miso hears that turn end too.
+still pending; the person's Allow once in Needs you (⌘2) lets the clowder thread finish, the dot goes, and miso hears that turn end too.
 
 `crew-merge-only-when-asked`: miso starts one clowder thread, which ends; miso is woken and rewrites its digest, and the record has no
 `<neko-from>` message yet. The person writes "Merge it" in miso's thread and the fake passes it on with `message_crew` (by the thread's
@@ -703,8 +714,8 @@ Generated from `apps/neko/qa/*.json` (the docs lint, `crates/neko-core/tests/doc
 | `search-words` | Search (⌘K) finds a thread by a word only the agent said, shows the words around it, and opens it | fake CLI |
 | `settings-deeplink` | Settings: a plugin's Open in Settings lands on it | fake CLI |
 | `settings-search` | Settings: the search narrows the page list and marks what it found | fake CLI |
-| `settle-undo` | Settle puts a thread in its group's Settled fold with an Undo toast; Undo and the toast's timing; settling again by key | fake CLI |
-| `sidebar-group-none` | View: Group by None gives one list by last activity | fake CLI |
+| `settle-undo` | Settle takes a thread out of the lists into Home's quiet line (1 settled) with an Undo toast; Undo and the toast's timing; settling again by key | fake CLI |
+| `sidebar-home-threads` | Home's Threads: one list across projects by last activity, each row naming its project, each thread also in its card (was `sidebar-group-none`) | fake CLI |
 | `sidebar-status` | Thread status in the sidebar: working, failed, needs you | fake CLI |
 | `sidebar-threads` | Threads in the sidebar: groups, order, unread | fake CLI |
 | `steer` | Return while the agent works steers it | fake CLI |

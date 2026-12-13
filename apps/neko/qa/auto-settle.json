@@ -1,7 +1,7 @@
 {
   "name": "auto-settle",
   "title": "A week idle settles a thread by itself, never a pinned one or one that needs the person",
-  "about": "Three finished or waiting threads: one left idle, one pinned, one that ends with a question. The scheduler's clock (a debug daemon) is moved on eight days. The idle thread is settled by the housekeeping and the sidebar shows it in the Settled fold; the pinned thread stays in Pinned; the thread that needs the person stays listed and still needs the person.",
+  "about": "Three finished or waiting threads: one left idle, one pinned, one that ends with a question. The scheduler's clock (a debug daemon) is moved on eight days. The idle thread is settled by the housekeeping and Home's quiet line under the cards counts it; the pinned thread stays pinned and leads its card; the thread that needs the person stays listed and still needs the person.",
   "cli": [
     "fake"
   ],
@@ -43,21 +43,21 @@
             "see": {
               "role": "option",
               "label": "Idle thread",
-              "name": "unread"
+              "name": "Unread"
             }
           },
           {
             "see": {
               "role": "option",
               "label": "Pinned thread",
-              "name": "unread"
+              "name": "Unread"
             }
           },
           {
             "see": {
               "role": "option",
               "label": "Asking thread",
-              "name": "needs you"
+              "name": "Needs you"
             }
           }
         ]
@@ -77,16 +77,18 @@
       "do": "wait",
       "until": {
         "see": {
-          "key": "pinned-section"
+          "role": "option",
+          "label": "Pinned thread",
+          "name": "Pinned"
         }
       },
       "within": 10,
-      "expect": "The pinned thread is in Pinned"
+      "expect": "The pinned thread says it is pinned"
     },
     {
       "do": "snap",
       "name": "before",
-      "expect": "Pinned at the top, the idle and the asking threads in No project"
+      "expect": "The pinned thread leads No project's card; the idle and the asking threads are listed"
     },
     {
       "do": "clock",
@@ -98,7 +100,8 @@
         "all": [
           {
             "see": {
-              "key": "ws-default-settled"
+              "key": "side-rest-words",
+              "text": "1 settled"
             }
           },
           {
@@ -110,12 +113,12 @@
         ]
       },
       "within": 20,
-      "expect": "A week on, the idle thread is in the Settled fold"
+      "expect": "A week on, the idle thread is settled: out of the lists, counted in the quiet line"
     },
     {
       "do": "snap",
       "name": "after",
-      "expect": "The idle thread settled; Pinned and the asking thread untouched"
+      "expect": "The idle thread settled; the pinned and the asking threads untouched"
     },
     {
       "do": "assert",
@@ -124,8 +127,7 @@
           {
             "see": {
               "role": "button",
-              "label_is": "Settled",
-              "name": "1 thread"
+              "label_is": "1 settled"
             }
           },
           {
@@ -138,12 +140,14 @@
             "see": {
               "role": "option",
               "label": "Asking thread",
-              "name": "needs you"
+              "name": "Needs you"
             }
           },
           {
             "see": {
-              "key": "pinned-section"
+              "role": "option",
+              "label": "Pinned thread",
+              "name": "Pinned"
             }
           }
         ]
@@ -155,26 +159,28 @@
       "that": {
         "order": [
           {
-            "key": "pinned-section"
+            "key": "ws-default-card"
           },
           {
             "role": "option",
-            "label": "Pinned thread"
-          },
-          {
-            "role": "listitem",
-            "label_is": "No project"
+            "label": "Pinned thread",
+            "in": {
+              "key": "ws-default-list"
+            }
           },
           {
             "role": "option",
-            "label": "Asking thread"
+            "label": "Asking thread",
+            "in": {
+              "key": "ws-default-list"
+            }
           },
           {
-            "key": "ws-default-settled"
+            "key": "side-rest"
           }
         ]
       },
-      "expect": "In the order: Pinned, then the group, then its fold"
+      "expect": "In the order: the card, the pinned thread leading it, the asking thread, then the quiet line"
     }
   ]
 }

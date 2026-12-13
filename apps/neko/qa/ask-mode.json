@@ -85,7 +85,7 @@
         "see": {
           "role": "option",
           "label": "Run the checks",
-          "name": "needs you"
+          "name": "Needs you"
         }
       },
       "soft": true,

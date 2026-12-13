@@ -36,30 +36,36 @@
         "all": [
           {
             "see": {
-              "role": "listitem",
+              "role": "group",
               "label_is": "acme-api"
             }
           },
           {
             "see": {
-              "role": "listitem",
+              "role": "group",
               "label_is": "mochi-notes"
             }
           }
         ]
       },
-      "expect": "Both projects appear as groups (No project is listed once a thread exists)"
+      "expect": "Both projects appear as cards (No project has one once a thread is open in it)"
     },
     {
       "do": "snap",
       "name": "sections",
-      "expect": "The sidebar with two project groups"
+      "expect": "The sidebar with two project cards"
     },
     {
       "do": "click",
       "on": {
         "role": "button",
-        "label_is": "New thread in acme-api"
+        "label_is": "Open acme-api"
+      }
+    },
+    {
+      "do": "click",
+      "on": {
+        "key": "project-new-thread"
       }
     },
     {
@@ -117,7 +123,13 @@
       "do": "click",
       "on": {
         "role": "button",
-        "label_is": "New thread in mochi-notes"
+        "label_is": "Open mochi-notes"
+      }
+    },
+    {
+      "do": "click",
+      "on": {
+        "key": "project-new-thread"
       }
     },
     {
@@ -175,10 +187,26 @@
       "expect": "It sits under mochi-notes; the band and the window's title name it"
     },
     {
+      "do": "key",
+      "key": "cmd+n"
+    },
+    {
       "do": "click",
       "on": {
-        "role": "button",
-        "label_is": "New thread in No project"
+        "key": "workspace-picker"
+      }
+    },
+    {
+      "do": "click",
+      "on": {
+        "role": "menuitemcheckbox",
+        "label": "No project"
+      }
+    },
+    {
+      "do": "click",
+      "on": {
+        "key": "composer-input"
       }
     },
     {
@@ -235,18 +263,36 @@
     {
       "do": "click",
       "on": {
-        "key": "ws-*-fold"
+        "role": "button",
+        "label_is": "Hide the threads of acme-api"
       }
     },
     {
       "do": "wait",
       "until": {
-        "gone": {
-          "role": "option",
-          "label": "Check the API"
-        }
+        "all": [
+          {
+            "gone": {
+              "role": "option",
+              "label": "Check the API",
+              "in": {
+                "role": "group",
+                "label_is": "acme-api"
+              }
+            }
+          },
+          {
+            "see": {
+              "role": "option",
+              "label": "Check the API",
+              "in": {
+                "key": "side-threads-list"
+              }
+            }
+          }
+        ]
       },
-      "expect": "Pressing the acme-api header folds its section"
+      "expect": "Pressing acme-api's chevron folds its card (the thread stays in Home's Threads)"
     },
     {
       "do": "snap",
@@ -265,7 +311,7 @@
         "all": [
           {
             "see": {
-              "role": "listitem",
+              "role": "group",
               "label_is": "acme-api"
             }
           },
@@ -297,12 +343,26 @@
     {
       "do": "assert",
       "that": {
-        "gone": {
-          "role": "option",
-          "label": "Check the API"
-        }
+        "all": [
+          {
+            "gone": {
+              "role": "option",
+              "label": "Check the API",
+              "in": {
+                "role": "group",
+                "label_is": "acme-api"
+              }
+            }
+          },
+          {
+            "see": {
+              "role": "button",
+              "label_is": "Show the threads of acme-api"
+            }
+          }
+        ]
       },
-      "expect": "acme-api is still folded after the relaunch"
+      "expect": "acme-api's card is still folded after the relaunch"
     },
     {
       "do": "snap",

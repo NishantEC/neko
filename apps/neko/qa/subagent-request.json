@@ -71,7 +71,7 @@
       "do": "wait",
       "until": {
         "see": {
-          "key": "needs-you",
+          "key": "rail-needs-you",
           "name": "1 waiting"
         }
       },

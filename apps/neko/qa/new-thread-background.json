@@ -140,10 +140,10 @@
         "count": {
           "of": {
             "role": "option",
-            "label": "working",
             "in": {
               "key": "ws-default-list"
-            }
+            },
+            "name": "Working"
           },
           "is": 0
         }

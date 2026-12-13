@@ -78,8 +78,10 @@ the panel's place (`real::lit`).
 - **Projects:** a card each (the person's projects in their order, a removed one that still has threads, No project while it has
   threads open): the folder on the project's tint, the name (it opens the Project page), the chevron that folds the card (remembered,
   `App::folded`), an amber count when something waits; its three latest threads, then "and N more" that opens the card in place.
-  With no project of the person's, "Add project…". Under the cards one quiet line counts what is snoozed and settled; a press lists
-  them. Archived threads are out (Search finds them).
+  With no project of the person's, "Add project…". A project whose folder is not found says so on its card, in amber, with Locate…
+  and Remove; a removed project that still has threads says "Earlier, removed project". Under the cards one quiet line counts what is
+  snoozed and settled; a press lists them. Archived threads are out (Search finds them). A finished thread says "Done", unless Neko
+  acted on it since ("Landed in main"): then its line says what Neko did.
 - A thread is drawn at most twice on Home (in Threads and in its card). A kitten never has a row; a cat's own thread is the cat's row.
 
 **Cats:** "Cats" with New cat at the right; every active cat as a two-line row (face, name, state; its purpose), its clowder threads

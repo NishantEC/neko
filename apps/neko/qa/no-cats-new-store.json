@@ -19,12 +19,12 @@
         }
       },
       "within": 15,
-      "expect": "The quiet row in the sidebar"
+      "expect": "The quiet New cat… row on Home's Cats"
     },
     {
       "do": "snap",
       "name": "new-store",
-      "expect": "The sidebar with one New cat… row and no cats"
+      "expect": "Home with one New cat… row and no cats"
     },
     {
       "do": "assert",
@@ -32,7 +32,7 @@
         "all": [
           {
             "gone": {
-              "key": "cattains"
+              "key": "cat-cat_*"
             }
           },
           {
@@ -49,7 +49,7 @@
           }
         ]
       },
-      "expect": "No list of cats, none in the store, no folder"
+      "expect": "No cat rows, none in the store, no folder"
     },
     {
       "do": "click",

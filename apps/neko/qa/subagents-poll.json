@@ -51,7 +51,7 @@
         "see": {
           "role": "option",
           "label": "Check one",
-          "name": "waiting"
+          "name": "Waiting"
         }
       },
       "within": 20,
@@ -90,7 +90,7 @@
         "see": {
           "role": "option",
           "label": "Check one",
-          "name": "stopped"
+          "name": "Stopped"
         }
       },
       "within": 10,
