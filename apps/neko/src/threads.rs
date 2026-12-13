@@ -239,15 +239,38 @@ impl App {
 
     /// The crew threads the sidebar draws nested under their Cattain (two or more of one Cattain's crew at work, the Cattain at
     /// work). While they are there they leave their project's group and Pinned, so a thread is in exactly one row.
+    ///
+    /// The sidebar asks this for every project's group on every build, so it is one pass over the threads for all the cats (it was a
+    /// cat's state and its clowder for each cat, each a pass: 18 ms a build of 2,000 threads; stress test, 2026-12-13). The same rule
+    /// as [`App::cat_state`] and [`App::crew_at_work`].
     pub fn nested_crew(&self) -> Vec<TaskId> {
+        use std::collections::HashMap;
+        let active: Vec<&str> = self.cats.iter().filter(|c| c.is_active()).map(|c| c.id.as_str()).collect();
+        if active.is_empty() {
+            return Vec::new();
+        }
+        // Per cat: how many of its threads work (not napping), and its clowder at work.
+        let mut working: HashMap<&str, usize> = HashMap::new();
+        let mut crew: HashMap<&str, Vec<&Task>> = HashMap::new();
+        for t in self.tasks.iter().filter(|t| t.is_thread()) {
+            let Some(cat) = t.cat.as_deref() else { continue };
+            if t.status.is_active() {
+                *working.entry(cat).or_default() += 1;
+            }
+            if (t.status.is_active() || t.status == neko_protocol::TaskStatus::Asked) && t.crew_of() == Some(cat) {
+                crew.entry(cat).or_default().push(t);
+            }
+        }
+        let asking: Vec<&str> = self.visible_needs().into_iter().filter(|i| !i.is_low()).map(|i| i.cat.as_str()).collect();
         let mut out = Vec::new();
-        for c in self.active_cats() {
-            if self.cat_state(&c.id) == crate::state::CatState::Napping {
+        for c in active {
+            let napping = !asking.contains(&c) && working.get(c).copied().unwrap_or(0) == 0;
+            if napping {
                 continue;
             }
-            let crew = self.crew_at_work(&c.id);
-            if crew.len() >= 2 {
-                out.extend(crew.into_iter().map(|x| x.id.clone()));
+            if let Some(mut list) = crew.remove(c).filter(|l| l.len() >= 2) {
+                list.sort_by_key(|t| std::cmp::Reverse(t.created_ms));
+                out.extend(list.into_iter().map(|x| x.id.clone()));
             }
         }
         out
@@ -255,8 +278,7 @@ impl App {
 
     /// The threads of the section that are listed in a group: pinned ones are in Pinned, archived ones are out of the lists, and a
     /// crew thread nested under its Cattain is there only.
-    fn listed(&self, of: impl Fn(&Task) -> bool) -> (Vec<&Task>, Vec<&Task>) {
-        let nested = self.nested_crew();
+    fn listed(&self, nested: &[TaskId], of: impl Fn(&Task) -> bool) -> (Vec<&Task>, Vec<&Task>) {
         let mine = |t: &&Task| t.listed() && !t.pinned && !t.archived && !t.snoozed() && of(t) && !nested.contains(&t.id);
         let all: Vec<&Task> = self.tasks.iter().filter(mine).collect();
         let (settled, active): (Vec<&Task>, Vec<&Task>) = all.into_iter().partition(|t| t.settled);
@@ -269,17 +291,19 @@ impl App {
     pub fn thread_groups(&self) -> Vec<Group<'_>> {
         match self.grouping {
             Grouping::None => {
-                let (threads, settled) = self.listed(|_| true);
+                let (threads, settled) = self.listed(&self.nested_crew(), |_| true);
                 vec![Group { id: ALL.to_owned(), name: "Threads".to_owned(), workspace: None, threads, settled }]
             }
-            Grouping::Project => self
-                .sections()
-                .into_iter()
-                .map(|w| {
-                    let (threads, settled) = self.listed(|t| t.workspace == w.id);
-                    Group { id: w.id.clone(), name: self.project_name(&w), workspace: self.workspaces.iter().find(|x| x.id == w.id), threads, settled }
-                })
-                .collect(),
+            Grouping::Project => {
+                let nested = self.nested_crew();
+                self.sections()
+                    .into_iter()
+                    .map(|w| {
+                        let (threads, settled) = self.listed(&nested, |t| t.workspace == w.id);
+                        Group { id: w.id.clone(), name: self.project_name(&w), workspace: self.workspaces.iter().find(|x| x.id == w.id), threads, settled }
+                    })
+                    .collect()
+            }
         }
     }
 

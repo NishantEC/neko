@@ -243,15 +243,18 @@ impl App {
         if !task.is_thread() {
             return None;
         }
-        let live = self.live_subagents(&task.id);
+        // One pass over the tasks for its kittens: every sidebar row asks this on every build (stress test, 2026-12-13).
+        let mine = self.subagents_of(&task.id);
+        let live: Vec<&Task> = mine.iter().copied().filter(|t| t.is_live_subagent()).collect();
         let waiting = task.status == TaskStatus::Waiting;
-        let (working, queued) = self.kitten_counts(&task.id);
+        let queued = live.iter().filter(|t| t.status == TaskStatus::New).count();
+        let working = live.len() - queued;
         let first = live.first().and_then(|t| t.subagent_name());
         match (live.len(), first, waiting) {
             // Resting on its timers and watches: "Waiting until 18:00" (docs/knowledge/waits.md).
             (0, _, true) => Some(crate::waits::rest_words(task, self.now_ms, &*self.zone()).unwrap_or_else(|| "Reading the reports".to_owned())),
             (0, ..) => {
-                let drafts = self.draft_subagents(&task.id).len();
+                let drafts = mine.iter().filter(|t| t.subagent.as_ref().is_some_and(|s| s.draft)).count();
                 (drafts > 0).then(|| if drafts == 1 { "1 draft kitten".to_owned() } else { format!("{drafts} draft kittens") })
             }
             (1, Some(n), true) if queued == 0 => Some(format!("Waiting on {n}")),
