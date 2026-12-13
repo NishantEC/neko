@@ -150,7 +150,7 @@ fn build() -> Vec<Command> {
         c("neko-about", "About Neko", "Window", "Anywhere", Anywhere, Menu, None, "version"),
         c("neko-safe-mode", "Start with or without plugins", "Window", "Anywhere", Anywhere, Menu, None, "safe mode extensions"),
         c("neko-help", "Neko Help", "Window", "Anywhere", Anywhere, Menu, None, "readme"),
-        // The Sidebar lab (docs/knowledge/sidebar-lab.md): four sidebar designs on fake data, for choosing one. Opens and closes it.
+        // The Sidebar lab (docs/knowledge/sidebar-lab.md): the sidebar on fake data, to set every state. Opens and closes it.
         c("neko-sidebar-lab", "Sidebar Lab", "Window", "Anywhere", Anywhere, Window, Some("alt+shift+cmd+l"), "design options dev compare fake data"),
     ];
     // ⌃1 … ⌃9 and ⌥⌘1 … ⌥⌘9.

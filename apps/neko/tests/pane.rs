@@ -38,7 +38,7 @@ fn arrive(rt: &mut Runtime<App>) {
 }
 
 #[test]
-fn the_pane_is_open_from_1100_points_and_a_sheet_below_until_the_person_opens_it() {
+fn the_pane_is_open_from_1150_points_and_a_sheet_below_until_the_person_opens_it() {
     // A thread in view, at the three widths that decide it.
     let wide = runtime((1280.0, 800.0), false, scene("task-done"));
     assert!(has_key(&wide, "pane") && has_key(&wide, "pane-tabs") && has_key(&wide, "pane-hide"), "open by default at 1280");
@@ -47,7 +47,7 @@ fn the_pane_is_open_from_1100_points_and_a_sheet_below_until_the_person_opens_it
     assert!((w - 380.0).abs() < 1.0, "380 points by default: {w}");
 
     // The default window (1200) and the least that holds sidebar, conversation (440) and pane (380): the pane is open by itself.
-    for width in [1200.0, 1100.0] {
+    for width in [1200.0, neko_app::pane::OPEN_FROM] {
         let mid = runtime((width, 800.0), false, scene("task-done"));
         assert!(has_key(&mid, "pane") && has_key(&mid, "pane-hide"), "open by default at {width}");
         assert!(rect(&mid, "task")[2] >= 440.0, "the conversation keeps 440 at {width}: {}", rect(&mid, "task")[2]);
@@ -77,7 +77,7 @@ fn at_1024_with_the_pane_folded_land_stays_in_the_thread() {
 }
 
 #[test]
-fn under_1100_points_the_pane_is_a_sheet_that_escape_closes_and_the_title_keeps_its_room() {
+fn under_1150_points_the_pane_is_a_sheet_that_escape_closes_and_the_title_keeps_its_room() {
     let mut rt = runtime((1000.0, 700.0), false, scene("task-done"));
     assert!(!has_key(&rt, "pane") && !has_key(&rt, "pane-sheet") && has_key(&rt, "pane-show"), "a sheet is shut until it is asked for");
     assert!(rect(&rt, "band-title")[2] >= 140.0, "the title keeps its 140 points");
@@ -207,7 +207,7 @@ fn e_dup(rt: &Runtime<App>, key: &str) -> bool {
 fn the_pane_opens_by_itself_once_when_the_first_kitten_or_the_first_changes_come_and_never_over_a_close() {
     let mut rt = runtime((1200.0, 800.0), false, scene("task-done"));
     let root = rt.state.pane_root().unwrap();
-    assert!(has_key(&rt, "pane"), "open by default from 1100");
+    assert!(has_key(&rt, "pane"), "open by default from 1150");
     // The person shuts it: the first changes or kittens never open it over that.
     cmd_alt(&mut rt, 'b');
     assert!(!has_key(&rt, "pane"));

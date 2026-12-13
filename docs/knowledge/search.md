@@ -6,7 +6,7 @@ only things with words in the store); the app's own lists answer for the rest.
 
 ## What the person sees
 
-- **Open:** ⌘K, File ▸ Search…, or the magnifier beside Hide sidebar in the sidebar's band (its tooltip says ⌘K). ⌘K again or Escape
+- **Open:** ⌘K, File ▸ Search…, or the magnifier in the sidebar card's header on Home (its tooltip says ⌘K). ⌘K again or Escape
   closes it. The keyboard is in its field.
 - **A centred sheet,** 600 points wide, rune-ui's Command in the floating material over a soft scrim; its top edge is fixed for a
   window size (`search_view::top`), so the field never moves while rows come and go.

@@ -1,5 +1,5 @@
-//! No text in the sidebar runs past the sidebar's right edge (the empty line of a project with no threads wraps), at the narrowest
-//! window and a wide one, with the sidebar open in both.
+//! No text in the sidebar's card runs past its right edge (a project card with nothing open says so), at the narrowest window and a
+//! wide one, with the sidebar open in both.
 
 mod support;
 use support::*;
@@ -22,7 +22,7 @@ fn no_sidebar_text_overflows_its_column_at_760_and_1280() {
                 });
                 settle(&mut rt);
                 let els = rt.elements();
-                let Some(side) = els.iter().find(|e| e.key.as_deref() == Some("sidebar-panel")) else { continue };
+                let Some(side) = els.iter().find(|e| e.key.as_deref() == Some("sidebar-card")) else { continue };
                 // The panel's own edge: the window's margin (sidebar::INSET) is outside what the sidebar draws in.
                 let right = side.rect[0] + side.rect[2] - neko_app::sidebar::INSET;
                 for e in &els {
@@ -30,7 +30,7 @@ fn no_sidebar_text_overflows_its_column_at_760_and_1280() {
                     if e.rect[0] >= side.rect[0] && e.rect[0] < right && e.opacity > 0.0 && e.rect[2] > 0.0 {
                         assert!(e.rect[0] + e.rect[2] <= right + 0.5, "{name} at {}x{}: {t:?} runs past the sidebar's edge ({:?}, sidebar right {right})", size.0, size.1, e.rect);
                     }
-                    saw_empty_line |= t.starts_with("No threads yet. Press");
+                    saw_empty_line |= t == "Nothing open here";
                 }
             }
         }

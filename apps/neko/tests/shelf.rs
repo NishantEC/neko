@@ -1,5 +1,5 @@
-//! Pin, settle and archive in the window (docs/knowledge/threads.md): the Pinned group first, a closed Settled fold at the end of a
-//! group with its count that opens in place, archived threads out of the lists, the row menu, the keys, ⌘Z after a toast, and moving
+//! Pin, settle and archive in the window (docs/knowledge/threads.md): pinned threads first in their rank and their card, settled
+//! ones in Home's quiet line with their count that opens in place, archived threads out of the lists until asked for, the row menu, the keys, ⌘Z after a toast, and moving
 //! between threads by number and by step. The window here has no daemon, so what is checked is what the window shows and keeps;
 //! the requests and what the daemon does with them are in the daemon's tests and the QA scenarios.
 
@@ -32,121 +32,145 @@ fn top_of(rt: &rune::Runtime<App>, key: &str) -> f32 {
     rt.elements().into_iter().find(|e| e.key.as_deref() == Some(key)).unwrap_or_else(|| panic!("no element keyed {key}")).rect[1]
 }
 
+/// Every row a thread has in the sidebar (Home's Threads `top-`, a project card's `thread-`, the quiet line's `rest-`).
+fn rows_of(rt: &rune::Runtime<App>, id: &neko_protocol::TaskId) -> Vec<String> {
+    let mine = [format!("top-{}", id.0), format!("thread-{}", id.0), format!("rest-{}", id.0)];
+    // What is fading out is gone already.
+    rt.elements().into_iter().filter(|e| !e.exiting).filter_map(|e| e.key).filter(|k| mine.contains(k)).collect()
+}
+
+/// The quiet line's words ("3 snoozed · 4 settled").
+fn rest_words(rt: &rune::Runtime<App>) -> String {
+    rt.elements().into_iter().find(|e| e.key.as_deref() == Some("side-rest-words")).and_then(|e| e.text).unwrap_or_default()
+}
+
 fn cmd_shift() -> Mods {
     Mods { cmd: true, shift: true, ..Mods::default() }
 }
 
 #[test]
-fn pinned_threads_are_the_first_group_from_any_project_and_each_is_listed_once() {
+fn pinned_threads_lead_homes_threads_from_any_project_and_each_is_listed_once_there() {
     for dark in [false, true] {
-        let rt = runtime((1200.0, 800.0), dark, scene("threads-pinned"));
+        let rt = runtime((1200.0, 2400.0), dark, scene("threads-pinned"));
+        let data = neko_app::sidebar::real::data(&rt.state);
+        let rank = |id: &str| {
+            let t = data.threads.iter().find(|t| t.id == id).expect("a row's thread");
+            let r = match t.state {
+                neko_app::sidebar::model::ThreadState::NeedsYou => 0,
+                neko_app::sidebar::model::ThreadState::Working => 1,
+                _ => 2,
+            };
+            (r, t.pinned)
+        };
+        // Home's Threads, top to bottom: within each rank (needs you, working, the rest) the pinned ones come first.
+        let mut top: Vec<(f32, String)> = rt.elements().into_iter().filter_map(|e| e.key.clone().filter(|k| k.starts_with("top-task_") && !k["top-".len()..].contains('-')).map(|k| (e.rect[1], k["top-".len()..].to_owned()))).collect();
+        top.sort_by(|a, b| a.0.total_cmp(&b.0));
+        assert!(!top.is_empty());
+        for w in top.windows(2) {
+            let (x, y) = (rank(&w[0].1), rank(&w[1].1));
+            assert!(x.0 < y.0 || (x.0 == y.0 && (x.1 || !y.1)), "dark {dark}: {} {x:?} before {} {y:?}", w[0].1, w[1].1);
+        }
         let k = keys(&rt);
-        assert!(k.contains(&"pinned-section".to_owned()) && k.contains(&"pinned-heading".to_owned()));
-        assert!(top_of(&rt, "pinned-section") < top_of(&rt, "ws-ws_acme-section"), "Pinned is above the projects");
+        let pinned_shown: Vec<&String> = top.iter().map(|x| &x.1).filter(|id| rank(id).1).collect();
+        assert!(!pinned_shown.is_empty(), "dark {dark}: a pinned thread is on Home");
+        for id in &pinned_shown {
+            assert_eq!(k.iter().filter(|x| **x == format!("top-{id}")).count(), 1, "{id} is one row in Threads");
+        }
+        // Each pinned thread leads its project's card, as one row there.
         for starts in ["Find out why the nightly build", "Write the pricing page", "Answer the question about the retry limit"] {
             let key = row_key(&rt, starts);
-            assert_eq!(k.iter().filter(|x| **x == key).count(), 1, "{starts} is one row, in Pinned");
-            assert!(top_of(&rt, &key) < top_of(&rt, "ws-ws_acme-section"), "{starts} sits in Pinned");
+            assert_eq!(k.iter().filter(|x| **x == key).count(), 1, "{starts} is one row in its card");
         }
-        // The row names its project, as in the ungrouped list.
+        // A row in Threads names its project, as it crosses projects.
         assert!(texts(&rt).iter().any(|t| t == "acme-api"));
         let pinned_row = nodes(&rt.accessibility_json()).into_iter().find(|(_, n)| str_of(n, "name").starts_with("Find out why the nightly build")).map(|(_, n)| str_of(&n, "description").to_owned()).unwrap();
-        assert!(pinned_row.contains("pinned"), "{pinned_row}");
+        assert!(pinned_row.contains("Pinned"), "{pinned_row}");
     }
 }
 
-/// Pinned and Settled keep the sidebar's one rhythm: a header a control high, a row gap to its rows, rows a row gap apart, a section
-/// gap to the next group, and a fold line a control high a row gap under the last row of its group.
+/// A pinned thread leads its project's card (the sidebar has no Pinned group: E's cards are by project), and says it is pinned.
 #[test]
-fn pinned_and_settled_keep_the_sidebar_rhythm() {
-    use neko_app::sidebar::{ROW_GAP_STEPS, SECTION_GAP_STEPS, header, row_2};
+fn a_pinned_thread_leads_its_projects_card() {
     for dark in [false, true] {
-        rune_ui_style::fonts::install(neko_app::ui::FONTS);
-        let t = neko_app::view::theme(dark, false);
-        let (row_gap, section_gap) = (t.space.at(ROW_GAP_STEPS), t.space.at(SECTION_GAP_STEPS));
-        let rt = runtime((1200.0, 800.0), dark, scene("threads-settled"));
-        let rect = |k: &str| rt.elements().into_iter().find(|e| e.key.as_deref() == Some(k)).unwrap_or_else(|| panic!("no element keyed {k}")).rect;
-        let near = |a: f32, b: f32, what: &str| assert!((a - b).abs() < 0.51, "{what}: {a} is not {b}");
-        near(rect("pinned-head")[3], header(&t), "Pinned header height");
-        let pinned: Vec<[f32; 4]> = ["Answer the question about the retry limit", "Find out why the nightly build", "Write the pricing page"].iter().map(|w| rect(&row_key(&rt, w))).collect();
-        near(pinned[0][1] - (rect("pinned-head")[1] + rect("pinned-head")[3]), row_gap, "Pinned header to its first row");
-        for r in &pinned {
-            near(r[3], row_2(&t), "a pinned row is two lines");
-        }
-        for w in pinned.windows(2) {
-            near(w[1][1] - (w[0][1] + w[0][3]), row_gap, "pinned rows a row gap apart");
-        }
-        let (p, a) = (rect("pinned-section"), rect("ws-ws_acme-section"));
-        near(a[1] - (p[1] + p[3]), section_gap, "Pinned to the first project");
-        // A fold line is a control high and sits a row gap under its group's last row.
-        let fold = rect("ws-ws_web-settled");
-        near(fold[3], header(&t), "a Settled fold's height");
-        let last = rect(&row_key(&rt, "Make the hero image"));
-        near(fold[1] - (last[1] + last[3]), row_gap, "the Settled fold under its group's last row");
-        // The group after it is a section gap below the fold.
-        let next = rect("ws-ws_notes-section");
-        near(next[1] - (rect("ws-ws_web-section")[1] + rect("ws-ws_web-section")[3]), section_gap, "groups stay a section gap apart");
-        let _ = fold;
+        let rt = runtime((1200.0, 2400.0), dark, scene("threads-pinned"));
+        let pinned = row_key(&rt, "Find out why the nightly build");
+        let list = "ws-ws_acme-list";
+        let rows: Vec<(f32, String)> = {
+            let mut v: Vec<(f32, String)> = rt.elements().into_iter().filter_map(|e| e.key.clone().filter(|k| k.starts_with("thread-task_") && !k["thread-".len()..].contains('-')).map(|k| (e.rect[1], k))).collect();
+            v.sort_by(|a, b| a.0.total_cmp(&b.0));
+            v
+        };
+        let first_in_acme = rows.iter().find(|(y, _)| *y > top_of(&rt, list) - 0.5).map(|x| x.1.clone());
+        assert!(first_in_acme.is_some_and(|k| k == pinned || rt.state.tasks.iter().any(|t| k.ends_with(&t.id.0) && t.pinned)), "a pinned thread leads acme-api's card");
+        let said = nodes(&rt.accessibility_json()).into_iter().find(|(_, n)| str_of(n, "name").starts_with("Find out why the nightly build")).map(|(_, n)| str_of(&n, "description").to_owned()).unwrap();
+        assert!(said.contains("Pinned"), "{said}");
     }
 }
 
 #[test]
-fn nothing_pinned_shows_no_pinned_group() {
-    let rt = runtime((1200.0, 800.0), false, scene("workspaces"));
-    assert!(!keys(&rt).iter().any(|k| k.starts_with("pinned")), "Pinned is hidden when empty");
+fn nothing_pinned_shows_no_pinned_group_and_no_row_says_pinned() {
+    let rt = runtime((1200.0, 2400.0), false, scene("workspaces"));
+    assert!(!keys(&rt).iter().any(|k| k.starts_with("pinned")), "there is no Pinned group");
+    let said: Vec<String> = nodes(&rt.accessibility_json()).into_iter().filter(|(_, n)| str_of(n, "role") == "list-box-option").map(|(_, n)| str_of(&n, "description").to_owned()).collect();
+    assert!(!said.is_empty() && !said.iter().any(|d| d.contains("Pinned")), "nothing is pinned: {said:?}");
 }
 
 #[test]
-fn a_group_ends_in_a_closed_settled_fold_with_its_count_that_opens_in_place() {
-    let mut rt = runtime((1200.0, 800.0), false, scene("threads-settled"));
-    let settled_web = row_key(&rt, "Move the blog to the new layout");
-    let settled_acme = row_key(&rt, "Rename the Settings button");
-    assert!(keys(&rt).contains(&"ws-ws_web-settled".to_owned()) && keys(&rt).contains(&"ws-ws_acme-settled".to_owned()));
-    assert!(!keys(&rt).contains(&settled_web) && !keys(&rt).contains(&settled_acme), "closed: the settled threads are not rows");
-    let fold = nodes(&rt.accessibility_json()).into_iter().find(|(_, n)| n.get("name").and_then(|x| x.as_str()) == Some("Settled") && str_of(n, "description").contains("4")).map(|(_, n)| n);
-    assert!(fold.is_some(), "the fold says how many are inside, in words");
-    click(&mut rt, "ws-ws_web-settled");
-    assert!(keys(&rt).contains(&settled_web), "pressed open, they are rows in place");
-    assert!(top_of(&rt, "ws-ws_web-settled") < top_of(&rt, &settled_web));
-    assert!(!keys(&rt).contains(&settled_acme), "another group's fold stays shut");
-    click(&mut rt, "ws-ws_web-settled");
-    assert!(!keys(&rt).contains(&settled_web), "pressed again, shut");
+fn settled_threads_wait_in_homes_quiet_line_with_their_count_that_opens_in_place() {
+    let mut rt = runtime((1200.0, 2400.0), false, scene("threads-settled"));
+    let web = id_of(&rt, "Move the blog to the new layout");
+    let acme = id_of(&rt, "Rename the Settings button");
+    let settled = rt.state.tasks.iter().filter(|t| t.listed() && t.settled && !t.archived).count();
+    assert_eq!(settled, 5);
+    assert!(rows_of(&rt, &web).is_empty() && rows_of(&rt, &acme).is_empty(), "closed: the settled threads are not rows");
+    assert_eq!(rest_words(&rt), "5 settled", "the quiet line counts them");
+    let line = nodes(&rt.accessibility_json()).into_iter().find(|(_, n)| str_of(n, "key") == "side-rest").map(|(_, n)| n).expect("the quiet line");
+    assert_eq!(str_of(&line, "name"), "5 settled", "it says how many are inside, in words");
+    click(&mut rt, "side-rest");
+    for id in [&web, &acme] {
+        assert_eq!(rows_of(&rt, id), [format!("rest-{}", id.0)], "pressed open, each is one row under the line");
+        assert!(top_of(&rt, "side-rest") < top_of(&rt, &format!("rest-{}", id.0)));
+    }
+    click(&mut rt, "side-rest");
+    assert!(rows_of(&rt, &web).is_empty() && rows_of(&rt, &acme).is_empty(), "pressed again, shut");
 }
 
 #[test]
-fn view_show_settled_opens_every_fold_and_show_archived_adds_the_archived_fold() {
-    let mut rt = runtime((1200.0, 800.0), false, scene("threads-settled"));
-    let settled_acme = row_key(&rt, "Rename the Settings button");
+fn show_settled_opens_the_quiet_line_and_show_archived_adds_the_archived() {
+    let mut rt = runtime((1200.0, 2400.0), false, scene("threads-settled"));
+    let settled_acme = id_of(&rt, "Rename the Settings button");
     rt.update(|s, _| s.set_show_settled(true));
     settle(&mut rt);
-    assert!(keys(&rt).contains(&settled_acme), "Show settled: every fold is open");
+    assert_eq!(rows_of(&rt, &settled_acme), [format!("rest-{}", settled_acme.0)], "Show settled: the quiet line is open");
     rt.update(|s, _| {
         s.set_show_settled(false);
         let id = s.tasks.iter().find(|t| t.title.starts_with("Port the backup script")).map(|t| t.id.clone()).unwrap();
         s.tasks.iter_mut().find(|t| t.id == id).unwrap().archived = true;
     });
     settle(&mut rt);
-    let archived = row_key(&rt, "Port the backup script");
-    assert!(!keys(&rt).contains(&archived) && !keys(&rt).iter().any(|k| k == "archived-fold"), "archived threads are out of the lists, and there is no fold until it is asked for");
+    let archived = id_of(&rt, "Port the backup script");
+    assert!(rows_of(&rt, &archived).is_empty() && !rest_words(&rt).contains("archived"), "archived threads are out of the lists, and uncounted until asked for");
+    assert!(rows_of(&rt, &settled_acme).is_empty(), "Show settled off: the line is shut again");
     rt.update(|s, _| s.set_show_archived(true));
     settle(&mut rt);
-    assert!(keys(&rt).iter().any(|k| k == "archived-fold") && !keys(&rt).contains(&archived), "the fold is there, shut");
-    // The groups above are folded so the fold is in the window to be pressed.
-    rt.update(|s, _| s.folded = ["default", "ws_acme", "ws_web", "ws_notes", "ws_scripts"].iter().map(|x| (*x).to_owned()).collect());
-    settle(&mut rt);
-    click(&mut rt, "archived-fold");
-    assert!(keys(&rt).contains(&archived), "opened, the archived thread is a row");
+    assert!(rest_words(&rt).ends_with("1 archived"), "the line counts it: {}", rest_words(&rt));
+    assert_eq!(rows_of(&rt, &archived), [format!("rest-{}", archived.0)], "Show archived opens the line, and the archived thread is a row");
+    let said = nodes(&rt.accessibility_json()).into_iter().find(|(_, n)| str_of(n, "key") == format!("rest-{}", archived.0)).map(|(_, n)| str_of(&n, "description").to_owned()).unwrap();
+    assert!(said.contains("Archived"), "its row says so: {said}");
+    click(&mut rt, "side-rest");
+    assert!(rows_of(&rt, &archived).is_empty(), "a press still shuts it");
 }
 
 #[test]
 fn a_thread_that_is_pinned_and_archived_is_in_neither_place() {
-    let rt = runtime((1200.0, 800.0), false, |s| {
+    let rt = runtime((1200.0, 2400.0), false, |s| {
         scene("threads-pinned")(s);
         let id = s.tasks.iter().find(|t| t.title.starts_with("Write the pricing page")).map(|t| t.id.clone()).unwrap();
         s.tasks.iter_mut().find(|t| t.id == id).unwrap().archived = true;
     });
-    let key = row_key(&rt, "Write the pricing page");
-    assert!(!keys(&rt).contains(&key), "archiving keeps the pin, and the thread is out of the lists");
+    let id = id_of(&rt, "Write the pricing page");
+    assert!(rt.state.tasks.iter().any(|t| t.id == id && t.pinned), "archiving keeps the pin");
+    assert!(rows_of(&rt, &id).is_empty(), "and the thread is out of the lists: {:?}", rows_of(&rt, &id));
 }
 
 #[test]
@@ -239,9 +263,10 @@ fn a_thread_that_works_cannot_be_settled_and_the_toast_says_why() {
 #[test]
 fn the_keys_work_with_a_row_clicked_and_with_the_composer_focused() {
     // A person opens a thread by clicking its row (the row has focus), or has the keyboard in the composer.
-    let mut rt = runtime((1200.0, 800.0), false, scene("threads-pinned"));
+    let mut rt = runtime((1200.0, 2400.0), false, scene("threads-pinned"));
     let id = id_of(&rt, "Write the pricing page");
     click(&mut rt, &format!("thread-{}", id.0));
+    assert_eq!(rt.state.open.as_ref(), Some(&id), "the click opened it");
     press(&mut rt, Key::Command('p'), cmd_shift());
     assert_eq!(rt.state.toasts.items().map(|(_, s)| s.title.clone()).collect::<Vec<_>>(), ["Unpinned"], "after a click on the row");
     rt.update(|s, _| s.toasts.clear());

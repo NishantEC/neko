@@ -112,7 +112,7 @@ pub fn model(keys: &Keymap, sidebar: bool, pane: bool, full_screen: bool, safe: 
         // then the next thread that needs the person.
         item("neko-next-ask", "Next That Needs You", Some("Thread")),
         Item { keys_first: false, ..item("neko-help", "Neko Help", Some("Help")) },
-        // Four sidebar designs on fake data, for the owner to choose from (docs/knowledge/sidebar-lab.md).
+        // The sidebar's drawing on fake data, to set every state (docs/knowledge/sidebar-lab.md).
         item("neko-sidebar-lab", "Sidebar Lab…", Some("Help")),
     ];
     items.into_iter().map(|i| Item { key: keys.chord(i.id), ..i }).collect()
@@ -134,6 +134,7 @@ pub fn action(id: &str) -> fn(&mut App, &mut Tx) {
         "neko-new-task" => |s, tx| crate::new_thread(s, tx),
         "neko-home" => |s, tx| {
             s.go_new_thread();
+            s.side_place = crate::sidebar::model::Place::Home;
             tx.instant();
         },
         "neko-needs" => |s, tx| {

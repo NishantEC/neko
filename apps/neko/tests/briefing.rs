@@ -43,6 +43,9 @@ fn command_4_opens_the_briefing_and_the_sidebar_row_is_chosen() {
     press(&mut rt, Key::Command('4'), cmd());
     assert!(rt.state.briefing_open, "⌘4 opens it");
     assert_eq!(rt.state.window_title(), "Briefing");
+    assert_eq!(neko_app::sidebar::real::lit(&rt.state), neko_app::sidebar::model::Place::Briefing, "the rail lights Briefing");
+    let lit = nodes(&rt.accessibility_json()).into_iter().find(|(_, n)| str_of(n, "key") == "rail-briefing").map(|(_, n)| n).expect("the rail's Briefing");
+    assert!(has(&lit, "states", "selected"), "its tile is the chosen one: {lit}");
     press(&mut rt, Key::Command('1'), cmd());
     assert!(!rt.state.briefing_open, "Home leaves it");
     // Escape goes back to where the person came from.
@@ -132,8 +135,9 @@ fn tab_goes_through_the_page_in_reading_order_and_ends_on_mark_as_read() {
         }
         seen.push(k);
     }
-    // The cycle begins at the window's first stop.
-    let start = seen.iter().position(|k| k == "sidebar-hide").expect("the sidebar's button");
+    // The cycle begins at the window's first stop: the rail's places, on the lit one (Briefing).
+    let start = seen.iter().position(|k| k.starts_with("rail-")).expect("the rail");
+    assert_eq!(seen.iter().filter(|k| k.starts_with("rail-")).count(), 2, "the rail is two stops (its places, then Help and Settings): {seen:?}");
     seen.rotate_left(start);
     let at = |p: &dyn Fn(&str) -> bool| seen.iter().position(|k| p(k)).unwrap_or_else(|| panic!("no stop matches in {seen:?}"));
     let last = |p: &dyn Fn(&str) -> bool| seen.iter().rposition(|k| p(k)).unwrap_or_else(|| panic!("no stop matches in {seen:?}"));
@@ -147,9 +151,8 @@ fn tab_goes_through_the_page_in_reading_order_and_ends_on_mark_as_read() {
     let read = at(&|k| k == "briefing-read");
     assert!(need < need_end && need_end < digest && digest < fin && fin_end < round && round < working && working < read, "reading order: {seen:?}");
     assert_eq!(seen.iter().filter(|k| *k == "briefing-read").count(), 1, "once round");
-    // The sidebar's row for it is a stop of its own, right after Needs you.
-    let needs = at(&|k| k == "needs-you");
-    assert_eq!(seen[needs + 1], "briefing", "Needs you, then the Briefing row: {seen:?}");
+    // The rail's stop is the Briefing's tile, the lit one.
+    assert_eq!(seen[0], "rail-briefing", "the rail's places are one stop, on the page that is open: {seen:?}");
 }
 
 #[test]

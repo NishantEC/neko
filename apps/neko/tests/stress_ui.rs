@@ -1,11 +1,11 @@
-//! UI abuse (stress, 2026-12-13), headless: the Sidebar lab on Extreme with options, presets, counts, widths and looks flipped as fast
+//! UI abuse (stress, 2026-12-13), headless: the Sidebar lab on Extreme with places, presets, counts, widths and looks flipped as fast
 //! as frames go, closed mid-interaction; the window resized between 760 and 1600 points every frame; light and dark toggled
 //! mid-animation. Nothing may panic, and no frame may take long.
 
 mod support;
 use std::time::Instant;
 
-use neko_app::sidebar_lab::{Look, Opt, Preset};
+use neko_app::sidebar_lab::{Look, Place, Preset};
 use neko_app::state::App;
 use rune::{Key, KeyEvent, Mods, Runtime};
 use support::{runtime, scenes};
@@ -38,14 +38,14 @@ fn frame(rt: &mut Runtime<App>, worst: &mut f64) {
 fn the_lab_survives_every_control_flipped_as_fast_as_frames_go_and_closing_mid_interaction() {
     let mut rt = runtime((1280.0, 800.0), false, scene("threads-pinned"));
     let mut rng = Rng(0x5eed_1ab);
-    // Each option's first frame lays out text never seen before (0.8 to 2 s in a debug build, measured 2026-12-13): warm them first,
+    // Each place's first frame lays out text never seen before (0.8 to 2 s in a debug build, measured 2026-12-13): warm them first,
     // so the frames below measure the flipping.
     rt.update(|s, _| s.toggle_lab());
-    for o in Opt::ALL {
+    for p in [Place::Home, Place::Cats, Place::NeedsYou, Place::Threads] {
         rt.update(move |s, _| {
             if let Some(l) = s.lab.as_mut() {
                 l.apply_preset(Preset::Extreme);
-                l.option = o;
+                l.place = p;
             }
         });
         rt.frame(0.016);
@@ -70,7 +70,7 @@ fn the_lab_survives_every_control_flipped_as_fast_as_frames_go_and_closing_mid_i
                 match pick {
                     0 => {
                         if let Some(l) = s.lab.as_mut() {
-                            l.option = Opt::ALL[(a % Opt::ALL.len() as u64) as usize];
+                            l.place = [Place::Home, Place::Cats, Place::NeedsYou, Place::Threads][(a % 4) as usize];
                         }
                     }
                     1 => {
@@ -100,9 +100,8 @@ fn the_lab_survives_every_control_flipped_as_fast_as_frames_go_and_closing_mid_i
                         if let Some(l) = s.lab.as_mut() {
                             let n = l.data.threads.len().max(1);
                             l.selected = Some(format!("t-{}", a as usize % n));
-                            l.rail = ["home", "needs-you", "cat:c-0", "project:acme-api", "usage", "settings"][(b % 6) as usize].to_owned();
-                            l.filter = ["all", "cats", "project:acme-api"][(a % 3) as usize].to_owned();
-                            l.compact = b % 3 == 0;
+                            l.page = [None, Some(Place::Rounds), Some(Place::Usage), Some(Place::Settings)][(b % 4) as usize];
+                            l.toggle_fold(["project:acme-api", "more:acme-api", "clowder:miso", "rest", "all-threads"][(a % 5) as usize]);
                         }
                     }
                     7 => {
@@ -134,7 +133,7 @@ fn the_lab_survives_every_control_flipped_as_fast_as_frames_go_and_closing_mid_i
     for _ in 0..10 {
         frame(&mut rt, &mut worst);
     }
-    assert!(rt.elements().iter().any(|e| e.key.as_deref() == Some("threads-section")), "the real sidebar is back");
+    assert!(rt.elements().iter().any(|e| e.key.as_deref() == Some("sidebar-root")), "the real sidebar is back");
     assert_eq!(rt.state.sends_tried.get(), 0, "the lab sent nothing");
     println!("lab: 500 changes in {:.1} s, worst frame {worst:.1} ms at {worst_at}", started.elapsed().as_secs_f64());
     assert!(worst < 1500.0, "worst frame {worst:.0} ms");
@@ -169,7 +168,7 @@ fn resizing_between_760_and_1600_every_frame_and_flipping_dark_mid_animation_hol
 
 #[test]
 #[ignore = "a measurement"]
-fn measure_each_lab_option_first_and_again() {
+fn measure_each_lab_place_first_and_again() {
     let mut rt = runtime((1280.0, 800.0), false, scene("threads-pinned"));
     rt.update(|s, _| {
         s.toggle_lab();
@@ -178,10 +177,10 @@ fn measure_each_lab_option_first_and_again() {
         }
     });
     for pass in 0..3 {
-        for o in Opt::ALL {
+        for o in [Place::Home, Place::Cats, Place::NeedsYou, Place::Threads] {
             rt.update(move |s, _| {
                 if let Some(l) = s.lab.as_mut() {
-                    l.option = o;
+                    l.place = o;
                 }
             });
             let mut w = 0.0;
@@ -190,7 +189,7 @@ fn measure_each_lab_option_first_and_again() {
             for _ in 0..5 {
                 frame(&mut rt, &mut w2);
             }
-            println!("pass {pass} option {o:?}: first frame {w:.0} ms, next five worst {w2:.0} ms");
+            println!("pass {pass} place {o:?}: first frame {w:.0} ms, next five worst {w2:.0} ms");
         }
     }
 }

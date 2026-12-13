@@ -43,8 +43,10 @@ fn every_scene_holds_the_structure_rules() {
                         }
                         // The `@` and `/` menu floats over whatever lies under it (on New thread, at a narrow window, the project chip), as every
                         // popup does; its rows are the only controls that may sit on another's.
-                        // The Sidebar lab's overlay floats over the window's corner the same way (docs/knowledge/sidebar-lab.md).
-                        let popup = |k: &Option<String>| k.as_deref().is_some_and(|k| k.starts_with("reply-mentions-") || k.starts_with("reply-commands-") || k.starts_with("lab-"));
+                        // The Sidebar lab's overlay floats over the window's corner the same way (docs/knowledge/sidebar-lab.md), and a side
+                        // question's card floats over the conversation (docs/knowledge/side-and-fork.md): with the wider sidebar (the rail and
+                        // its card) the conversation at 1200 is narrower, and the card lies over a turn's Fork button.
+                        let popup = |k: &Option<String>| k.as_deref().is_some_and(|k| k.starts_with("reply-mentions-") || k.starts_with("reply-commands-") || k.starts_with("lab-") || k.starts_with("side-"));
                         if popup(&a.key) || popup(&b.key) {
                             continue;
                         }
@@ -68,7 +70,8 @@ fn every_scene_holds_the_structure_rules() {
                     let show = els.iter().find(|e| e.key.as_deref() == Some("sidebar-show")).unwrap();
                     assert!(show.rect[0] >= 16.0 + 3.0 * 14.0, "{at}: the Show sidebar button is clear of the traffic lights: {:?}", show.rect);
                 } else {
-                    assert!(has("sidebar") && has("sidebar-hide"), "{at}: wide windows show the sidebar");
+                    // The rail and its card; ⌃⌘S hides them (the band has Show sidebar only while they are hidden).
+                    assert!(has("sidebar") && has("rail") && !has("sidebar-show"), "{at}: wide windows show the sidebar");
                 }
             }
         }

@@ -172,12 +172,13 @@ fn the_list_is_grouped_one_column_and_says_how_long_each_item_waited() {
 fn the_sidebar_and_the_dock_count_what_needs_the_person() {
     let mut rt = runtime((1200.0, 800.0), false, scene("needs-you"));
     let all = nodes(&rt.accessibility_json());
-    let row = all.iter().map(|(_, n)| n).find(|n| str_of(n, "key") == "needs-you").expect("the sidebar's row");
+    let row = all.iter().map(|(_, n)| n).find(|n| str_of(n, "key") == "rail-needs-you").expect("the rail's Needs you");
     assert_eq!(str_of(row, "description"), "5 waiting");
-    let acme = all.iter().map(|(_, n)| n).find(|n| str_of(n, "key") == "ws-ws_acme").expect("acme-api's header");
-    assert_eq!(str_of(acme, "description"), "2 need you", "a section counts what needs the person there, not what works");
-    let web = all.iter().map(|(_, n)| n).find(|n| str_of(n, "key") == "ws-ws_web").unwrap();
-    assert_eq!(str_of(web, "description"), "1 needs you", "its working thread is not counted");
+    assert_eq!(rt.elements().into_iter().find(|e| e.key.as_deref() == Some("needs-you-count")).and_then(|e| e.text).as_deref(), Some("5"), "the amber count");
+    let acme = all.iter().map(|(_, n)| n).find(|n| str_of(n, "key") == "ws-ws_acme-open").expect("acme-api's card");
+    assert!(str_of(acme, "description").ends_with(", 2 need you"), "a card counts the threads that need the person there, not what works: {}", str_of(acme, "description"));
+    let web = all.iter().map(|(_, n)| n).find(|n| str_of(n, "key") == "ws-ws_web-open").unwrap();
+    assert!(str_of(web, "description").ends_with(", 1 needs you"), "its working thread is not counted: {}", str_of(web, "description"));
     assert_eq!(rt.state.badge_count(), 5);
     rt.update(|s, _| {
         let first = s.needs[0].id.clone();

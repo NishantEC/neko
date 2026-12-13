@@ -64,7 +64,8 @@ now; Today from local midnight).
 
 ## The meter
 
-One quiet line at the sidebar's foot: "Five-hour 62%" with a thin bar, opening the page. It shows only when a window is past half used,
+One quiet line at the foot of the sidebar's card: "Five-hour 62%" with a thin bar, opening the page (the rail's Usage tile, ⌘5,
+opens it too). It shows only when a window is past half used,
 or reported close or reached, and has not reset (`neko_protocol::usage::meter_worthy`); the most used one wins, a reached one first.
 Nothing known, no meter. Its accessible name is the whole sentence.
 

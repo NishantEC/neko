@@ -103,8 +103,12 @@ fn a_command_that_exits_non_zero_finished_and_a_denied_step_says_so() {
     let t = texts(&rt);
     assert!(t.iter().any(|x| x == "exit 1"), "{t:?}");
     assert!(t.iter().any(|x| x == "Denied"), "{t:?}");
-    assert!(!t.iter().any(|x| x == "Failed"), "nothing failed here: {t:?}");
-    assert!(!rt.elements().iter().any(|e| e.label.as_deref() == Some("Failed")), "no failed mark");
+    // The thread in view, right of the sidebar (another thread there may have failed: its row says so).
+    let side = neko_app::sidebar::outer_width();
+    let here: Vec<_> = rt.elements().into_iter().filter(|e| e.rect[0] >= side).collect();
+    let words: Vec<String> = here.iter().filter_map(|e| e.text.clone()).collect();
+    assert!(!words.iter().any(|x| x == "Failed"), "nothing failed here: {words:?}");
+    assert!(!here.iter().any(|e| e.label.as_deref() == Some("Failed")), "no failed mark");
 }
 
 #[test]
@@ -273,7 +277,7 @@ fn a_run_that_ends_with_a_question_says_needs_you() {
     let row = rt.elements().into_iter().find(|e| e.key.as_deref() == Some(&format!("thread-{}", open.0))).expect("the thread's row");
     let tree = nodes(&rt.accessibility_json());
     let node = tree.iter().find(|(_, n)| str_of(n, "key") == format!("thread-{}", open.0)).map(|(_, n)| n.clone()).expect("the row in the tree");
-    assert!(node.to_string().contains("needs you"), "the row says it needs you, not done: {node}");
+    assert!(str_of(&node, "description").starts_with("Needs you"), "the row says it needs you, not done: {node}");
     assert!(!rt.state.open_is_working(), "it is not working: the person can answer");
     assert!(row.rect[2] > 0.0);
     assert!(rt.accessibility_json().to_string().contains("Answer the question"), "the composer asks for the answer");

@@ -65,8 +65,8 @@ fn a_subagent_is_never_a_row_in_the_sidebar_and_the_thread_says_what_it_waits_on
         assert_eq!(str_of(&n, "role"), "list-box-option");
         assert_eq!(str_of(&n, "name"), "Fix login");
         let d = str_of(&n, "description");
-        assert!(d.contains("waiting") && d.contains("2 kittens working"), "{d}");
-        assert!(texts(&rt).iter().any(|t| t == "2 kittens working"), "the row's second line");
+        assert!(d.starts_with("Waiting \u{b7} 2 kittens working"), "its state, then what it rests on: {d}");
+        assert!(texts(&rt).iter().any(|t| t == "Waiting \u{b7} 2 kittens working"), "the row's second line: {:?}", texts(&rt));
     }
     // Exactly one live subagent: it is named; a thread that is only working says it differently.
     let mut rt = runtime((1200.0, 800.0), false, scene("subagents-waiting"));
@@ -427,12 +427,14 @@ fn a_subagents_request_turns_its_threads_mark_amber_and_the_right_side_says_the_
     let thread = rt.state.tasks.iter().find(|t| t.subagent.is_none() && t.status == TaskStatus::Waiting).expect("the waiting thread");
     assert!(thread.needs_you, "a request one of its subagents has waiting is the thread's to show");
     assert_eq!(neko_app::status_mark::mark_of(thread), neko_app::status_mark::Mark::NeedsYou, "the amber dot, not the still ring");
-    let all = texts(&rt);
-    assert!(all.iter().any(|t| t.starts_with("Needs you · ") && t.ends_with("· Kitten 1")), "the row's second line names the subagent: {all:?}");
-    // The right of a row says what its mark says: a thread behind an amber dot shows its age, never "Working".
+    // The row's second line says "Needs you"; what it says aloud names the subagent ("Needs you · Run a command · Kitten 1").
     let key = format!("thread-{}", thread.id.0);
     let n = node(&rt, &key);
-    assert!(!str_of(&n, "description").ends_with("working"), "{}", str_of(&n, "description"));
+    let d = str_of(&n, "description");
+    assert!(d.starts_with("Needs you \u{b7} ") && d.contains(" \u{b7} Kitten 1,"), "the row names the subagent: {d}");
+    assert!(rt.elements().into_iter().find(|e| e.key.as_deref() == Some(&format!("{key}-state"))).and_then(|e| e.text).as_deref() == Some("Needs you"), "its second line");
+    // The row says what its mark says: a thread behind an amber dot is never "Working".
+    assert!(!d.contains("Working") && !d.ends_with("working"), "{d}");
 }
 
 #[test]

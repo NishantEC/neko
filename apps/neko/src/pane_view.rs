@@ -4,7 +4,7 @@
 //! words are `pane.rs`.
 //!
 //! Docked, the pane is a region of the window (rune-ui's Split) on the sidebar's panel material with a hairline at its edge; in a
-//! window under 1100 points it is a sheet over the conversation's right edge. Either way the same header and body are drawn.
+//! window under 1150 points it is a sheet over the conversation's right edge. Either way the same header and body are drawn.
 
 use std::rc::Rc;
 
@@ -697,7 +697,7 @@ pub fn pane(s: &App, t: &Theme, root: &TaskId, layer: &mut Vec<El>) -> El {
     col().key("pane").role("complementary").label("Details").w_full().h_full().fill(crate::sidebar::pane_bg(t)).child(header(s, t, root, true, layer)).child(page)
 }
 
-/// The pane as a sheet over the conversation's right edge (a window under 1100 points): the same tabs and bodies under a close button.
+/// The pane as a sheet over the conversation's right edge (a window under 1150 points): the same tabs and bodies under a close button.
 pub fn sheet(s: &App, t: &Theme, root: &TaskId, layer: &mut Vec<El>) {
     let tabs = tab_strip(s, t, root, layer);
     let page = crate::view::page_swap(body(s, t, root, layer));

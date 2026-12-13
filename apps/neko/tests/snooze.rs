@@ -1,6 +1,6 @@
-//! Snooze, settle and the next unread thread in the window (docs/knowledge/threads.md): snoozed threads out of the lists and in a Snoozed
-//! fold, "Back from snooze" on a row, the row menu's snooze rows and letters, the Pick a time panel, the Settled fold as a real
-//! disclosure, the keys (⌥⌘Z, ⌥⇧⌘↓ and ⌥⇧⌘↑) and the setting. The window here has no daemon, so what is checked is what the window
+//! Snooze, settle and the next unread thread in the window (docs/knowledge/threads.md): snoozed threads out of the lists and under
+//! Home's quiet line, "Back from snooze" on a row, the row menu's snooze rows and letters, the Pick a time panel, the quiet line as a
+//! real disclosure, the keys (⌥⌘Z, ⌥⇧⌘↓ and ⌥⇧⌘↑) and the setting. The window here has no daemon, so what is checked is what the window
 //! shows and keeps; wake times, early wakes and the settle rules are in the core's and the daemon's tests, and the whole journey in the
 //! QA scenario `snooze-settle-unread`.
 
@@ -25,8 +25,10 @@ fn id_of(rt: &rune::Runtime<App>, starts: &str) -> neko_protocol::TaskId {
     rt.state.tasks.iter().find(|t| t.title.starts_with(starts)).map(|t| t.id.clone()).unwrap_or_else(|| panic!("no thread {starts}"))
 }
 
-fn row_key(rt: &rune::Runtime<App>, starts: &str) -> String {
-    format!("thread-{}", id_of(rt, starts).0)
+/// Every row a thread has in the sidebar (Home's Threads `top-`, a project card's `thread-`, the quiet line's `rest-`), not fading out.
+fn rows_of(rt: &rune::Runtime<App>, id: &neko_protocol::TaskId) -> Vec<String> {
+    let mine = [format!("top-{}", id.0), format!("thread-{}", id.0), format!("rest-{}", id.0)];
+    rt.elements().into_iter().filter(|e| !e.exiting).filter_map(|e| e.key).filter(|k| mine.contains(k)).collect()
 }
 
 fn alt_cmd() -> Mods {
@@ -38,21 +40,25 @@ fn alt_shift_cmd() -> Mods {
 }
 
 #[test]
-fn snoozed_threads_are_out_of_the_lists_and_wait_in_a_snoozed_fold_that_says_when_they_come_back() {
+fn snoozed_threads_are_out_of_the_lists_and_wait_in_homes_quiet_line_that_says_when_they_come_back() {
     for dark in [false, true] {
-        let rt = runtime((1200.0, 800.0), dark, scene("threads-snoozed"));
-        let k = keys(&rt);
-        let (a, b) = (row_key(&rt, "Move the blog to the new layout"), row_key(&rt, "Tidy the footer links"));
-        assert_eq!(k.iter().filter(|x| **x == a).count(), 1, "one row, in the Snoozed fold");
-        assert!(k.contains(&"snoozed-fold".to_owned()) && k.contains(&"snoozed-list".to_owned()));
-        let top = |key: &str| rt.elements().into_iter().find(|e| e.key.as_deref() == Some(key)).unwrap().rect[1];
-        assert!(top("snoozed-fold") > top("ws-ws_web-section"), "the fold is after the projects");
-        assert!(top(&a) < top(&b), "the soonest to come back is first");
+        let mut rt = runtime((1200.0, 2400.0), dark, scene("threads-snoozed"));
+        let (a, b) = (id_of(&rt, "Move the blog to the new layout"), id_of(&rt, "Tidy the footer links"));
+        assert!(rows_of(&rt, &a).is_empty() && rows_of(&rt, &b).is_empty(), "out of the lists while the line is shut");
+        let words = rt.elements().into_iter().find(|e| e.key.as_deref() == Some("side-rest-words")).and_then(|e| e.text).unwrap_or_default();
+        assert_eq!(words, "2 snoozed", "the quiet line counts them");
+        click(&mut rt, "side-rest");
+        assert_eq!(rows_of(&rt, &a), [format!("rest-{}", a.0)], "one row, under the quiet line");
+        assert_eq!(rows_of(&rt, &b), [format!("rest-{}", b.0)]);
+        let top = |key: &str| rt.elements().into_iter().find(|e| !e.exiting && e.key.as_deref() == Some(key)).unwrap().rect[1];
+        let last_card = rt.elements().into_iter().filter(|e| e.key.as_deref().is_some_and(|k| k.starts_with("ws-") && k.ends_with("-card"))).map(|e| e.rect[1]).fold(f32::MIN, f32::max);
+        assert!(top("side-rest") > last_card, "the line is after the projects");
+        assert!(top(&format!("rest-{}", a.0)) < top(&format!("rest-{}", b.0)), "the soonest to come back is first");
         let said = texts(&rt);
         assert!(said.iter().any(|t| t.starts_with("Snoozed until today")), "{said:?}");
         assert!(said.iter().any(|t| t.starts_with("Snoozed until tomorrow")), "{said:?}");
         let row = nodes(&rt.accessibility_json()).into_iter().find(|(_, n)| str_of(n, "name").starts_with("Move the blog")).map(|(_, n)| str_of(&n, "description").to_owned()).unwrap();
-        assert!(row.contains("snoozed"), "announced as snoozed: {row}");
+        assert!(row.contains("Snoozed until today"), "announced as snoozed, with when: {row}");
     }
 }
 
@@ -67,23 +73,31 @@ fn a_snoozed_thread_is_in_no_list_and_not_in_the_order() {
     assert!(!rt.state.thread_order().contains(&a), "shut, they are not");
     assert!(!rt.state.thread_groups().iter().any(|g| g.threads.iter().chain(g.settled.iter()).any(|t| t.id == a)), "no project lists it");
     assert!(!rt.state.pinned_group().is_some_and(|p| p.threads.iter().any(|t| t.id == a)));
-    // No snooze, no fold.
-    let rt = runtime((1200.0, 800.0), false, scene("threads-pinned"));
-    assert!(!keys(&rt).contains(&"snoozed-fold".to_owned()));
+    // Nothing snoozed or settled, no quiet line.
+    let rt = runtime((1200.0, 2400.0), false, scene("threads-pinned"));
+    assert!(!keys(&rt).contains(&"side-rest".to_owned()) && !keys(&rt).contains(&"snoozed-fold".to_owned()));
 }
 
 #[test]
 fn a_thread_back_from_a_snooze_says_so_quietly_and_is_announced_unread() {
-    let rt = runtime((1200.0, 800.0), false, scene("threads-back-from-snooze"));
-    assert!(texts(&rt).iter().any(|t| t.starts_with("Back from snooze")), "the mark is on its second line");
+    // Its card shows every thread (it came back behind newer ones, past "and N more").
+    let rt = runtime((1200.0, 2400.0), false, |s| {
+        scene("threads-back-from-snooze")(s);
+        s.side_open.insert(neko_app::sidebar::model::more_key("ws_web"));
+    });
+    assert!(texts(&rt).iter().any(|t| t.starts_with("Back from snooze")), "the mark is on its second line: {:?}", texts(&rt));
     let row = nodes(&rt.accessibility_json()).into_iter().find(|(_, n)| str_of(n, "name").starts_with("Add the spring launch banner")).map(|(_, n)| str_of(&n, "description").to_owned()).unwrap();
-    assert!(row.contains("back from snooze") && row.contains("unread"), "{row}");
+    assert!(row.contains("Back from snooze") && row.contains("Unread"), "{row}");
 }
 
 #[test]
 fn the_row_menu_has_the_snooze_rows_and_every_row_shows_its_letter() {
     for dark in [false, true] {
-        let rt = runtime((1200.0, 800.0), dark, scene("threads-snooze-menu"));
+        // The menu opens from the thread's row: its card is opened past "and N more", so the row is drawn.
+        let rt = runtime((1200.0, 2400.0), dark, |s| {
+            scene("threads-snooze-menu")(s);
+            s.side_open.insert(neko_app::sidebar::model::more_key("ws_web"));
+        });
         let said = texts(&rt);
         for words in ["Pin to top", "Settle", "Mark as unread", "Archive", "Snooze…", "Remove thread…"] {
             assert!(said.iter().any(|t| t == words), "the menu has {words}: {said:?}");
@@ -96,10 +110,19 @@ fn the_row_menu_has_the_snooze_rows_and_every_row_shows_its_letter() {
 
 #[test]
 fn a_snoozed_threads_menu_offers_unsnooze() {
-    let mut rt = runtime((1200.0, 800.0), false, scene("threads-snoozed"));
+    let mut rt = runtime((1200.0, 2400.0), false, scene("threads-snoozed"));
     let id = id_of(&rt, "Move the blog to the new layout");
-    rt.update(move |s, _| s.menu_open = Some(format!("thread-menu-{}", id.0)));
+    // Its row is under the quiet line; a right-click on it opens its menu.
+    click(&mut rt, "side-rest");
+    // Past the rows' fade in, so the pointer meets them.
+    for _ in 0..3 {
+        rt.frame(0.3);
+    }
+    let (x, y) = rt.find(&format!("rest-{}", id.0)).expect("its row");
+    rt.secondary_down(x, y);
+    rt.secondary_up(x, y);
     settle(&mut rt);
+    assert_eq!(rt.state.menu_open.as_deref(), Some(format!("thread-menu-{}", id.0).as_str()));
     let said = texts(&rt);
     assert!(said.iter().any(|t| t == "Unsnooze") && !said.iter().any(|t| t == "Snooze…"), "{said:?}");
 }
@@ -248,16 +271,15 @@ fn the_jump_opens_a_folded_project_and_skips_snoozed_and_settled_threads() {
 }
 
 #[test]
-fn the_settled_fold_is_a_real_disclosure() {
-    let mut rt = runtime((1200.0, 800.0), false, scene("threads-settled"));
-    let fold = |rt: &rune::Runtime<App>| nodes(&rt.accessibility_json()).into_iter().map(|(_, n)| n).find(|n| str_of(n, "name") == "Settled" && str_of(n, "role") != "group").unwrap();
-    let shut = fold(&rt);
+fn the_quiet_line_is_a_real_disclosure() {
+    let mut rt = runtime((1200.0, 2400.0), false, scene("threads-settled"));
+    let line = |rt: &rune::Runtime<App>| nodes(&rt.accessibility_json()).into_iter().map(|(_, n)| n).find(|n| str_of(n, "key") == "side-rest").unwrap();
+    let shut = line(&rt);
     assert_eq!(str_of(&shut, "role"), "button", "{shut}");
     assert!(has(&shut, "states", "collapsed") && has(&shut, "actions", "expand"), "it says it is shut, and can expand: {shut}");
-    assert!(str_of(&shut, "description").contains("thread"), "and how many are inside: {shut}");
-    click(&mut rt, "ws-ws_web-settled");
-    let open = nodes(&rt.accessibility_json()).into_iter().map(|(_, n)| n).find(|n| str_of(n, "name") == "Settled" && has(n, "states", "expanded"));
-    assert!(open.is_some(), "pressed, one says it is open");
+    assert_eq!(str_of(&shut, "name"), "5 settled", "and how many are inside: {shut}");
+    click(&mut rt, "side-rest");
+    assert!(has(&line(&rt), "states", "expanded"), "pressed, it says it is open");
 }
 
 #[test]

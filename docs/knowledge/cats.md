@@ -394,15 +394,16 @@ How it looks is in `design.md` ("A cat").
   suggestion), Open or Bring back. There is no switch for agents: they only suggest.
 - **A cat suggested by an agent:** the card in the thread that asked and in Needs you, then the quiet line and the toast with Undo
   ("Suggested by an agent" above).
-- **The sidebar's Cats.** With **no cat at all** the section is one quiet row, "New cat…" with "an assistant that keeps an area going"
-  under it, which opens the same naming dialog as Settings ▸ Cats ▸ New cat… (no fixtures, no empty list). Otherwise it lists only the
-  cats at work now (its own thread or a clowder thread working, a request or question waiting); a row's line says what needs the person,
-  the clowder thread it works on, "working on 2" with its clowder nested, or its own latest line. Kittens are never rows here, in the
+- **The sidebar's Cats** (`app-shell.md`, "The sidebar"). Home shows the top six cats, the busy ones first (needs you, could not go
+  on, working), then the most recent; the Cats place (the rail's paw) every cat with its clowder nested, napping ones last. A row's line
+  says its state and what it does: what needs the person, why it stopped, the clowder thread it works on, or its purpose. A press opens
+  the cat's page. With **no cat at all** both show one quiet row, "New cat…" ("an assistant that keeps an area going"), which opens the
+  same naming dialog as Settings ▸ Cats ▸ New cat…, as does New cat in the Cats place's header. Kittens are never rows here, in the
   Briefing or in Search's cats (they are tasks with a parent; `Task::is_thread` is false for them).
 - **New thread** in a clowder shows a chip with the face and "miso's clowder" (× takes the thread out of the clowder) and asks "What should
   miso's clowder work on?".
-- **Its clowder at work** (design.md, "A cat's clowder"): the sidebar's cat row nests its clowder threads at work (two or more, as
-  before) and carries the amber count of what of its clowder and itself waits on the person; its Overview lists them under Clowder with Needs
+- **Its clowder at work** (design.md, "A cat's clowder"): the sidebar's Cats place nests its clowder threads under the cat, and the
+  cat's row carries an amber dot when something of its clowder or itself waits on the person; its Overview lists them under Clowder with Needs
   you first. A clowder thread its cat started has "Started by miso" with Open miso above its conversation (where a round's thread says
   its round), opens on miso's brief led by miso's face ("From miso"), and shows miso's later messages the same way. In the cat's
   thread each clowder wake is a centred note, "Woken by Fix login · done", "Fix login asks you" or "Fix login needs you" (amber), with Open

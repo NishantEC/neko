@@ -18,72 +18,19 @@ use crate::state::{App, Book};
 pub type Scene = (&'static str, fn(&mut App));
 
 pub const SCENES: &[Scene] = &[
-    // The Sidebar lab (docs/knowledge/sidebar-lab.md): each option on the power-user preset, and the overlay folded to its pill.
-    ("sidebar-lab-a", |s| sidebar_lab(s, crate::sidebar_lab::Opt::A)),
-    ("sidebar-lab-b", |s| sidebar_lab(s, crate::sidebar_lab::Opt::B)),
-    // Option B's own pictures (sidebar_lab/option_b.rs): each preset, and its states (a selected thread, a clowder open, a folded card).
-    ("sidebar-lab-b-empty", |s| crate::sidebar_lab::option_b::scene(s, crate::sidebar_lab::Preset::Empty)),
-    ("sidebar-lab-b-new", |s| crate::sidebar_lab::option_b::scene(s, crate::sidebar_lab::Preset::NewUser)),
-    ("sidebar-lab-b-power", |s| crate::sidebar_lab::option_b::scene(s, crate::sidebar_lab::Preset::Power)),
-    ("sidebar-lab-b-extreme", |s| crate::sidebar_lab::option_b::scene(s, crate::sidebar_lab::Preset::Extreme)),
-    ("sidebar-lab-b-states", crate::sidebar_lab::option_b::scene_states),
-    ("sidebar-lab-c", |s| sidebar_lab(s, crate::sidebar_lab::Opt::C)),
-    ("sidebar-lab-d", |s| sidebar_lab(s, crate::sidebar_lab::Opt::D)),
-    ("sidebar-lab-pill", |s| { sidebar_lab(s, crate::sidebar_lab::Opt::A); if let Some(l) = s.lab.as_mut() { l.collapsed = true; } }),
-    // Option A on the other presets, and with a row selected, a cat folded open and a project's shelf open.
-    ("sidebar-lab-a-empty", |s| crate::sidebar_lab::option_a::scene(s, crate::sidebar_lab::Preset::Empty, false)),
-    ("sidebar-lab-a-new", |s| crate::sidebar_lab::option_a::scene(s, crate::sidebar_lab::Preset::NewUser, false)),
-    ("sidebar-lab-a-extreme", |s| crate::sidebar_lab::option_a::scene(s, crate::sidebar_lab::Preset::Extreme, false)),
-    ("sidebar-lab-a-states", |s| crate::sidebar_lab::option_a::scene(s, crate::sidebar_lab::Preset::Power, true)),
-    // Option D of the Sidebar lab, inbox by state (`sidebar_lab::option_d::scene`): each preset, the filters, every fold open, focus.
-    ("sidebar-lab-d-power", |s| crate::sidebar_lab::option_d::scene(s, "power")),
-    ("sidebar-lab-d-empty", |s| crate::sidebar_lab::option_d::scene(s, "empty")),
-    ("sidebar-lab-d-new", |s| crate::sidebar_lab::option_d::scene(s, "new")),
-    ("sidebar-lab-d-extreme", |s| crate::sidebar_lab::option_d::scene(s, "extreme")),
-    ("sidebar-lab-d-project", |s| crate::sidebar_lab::option_d::scene(s, "project")),
-    ("sidebar-lab-d-cats", |s| crate::sidebar_lab::option_d::scene(s, "cats")),
-    ("sidebar-lab-d-open", |s| crate::sidebar_lab::option_d::scene(s, "open")),
-    ("sidebar-lab-d-focus", |s| crate::sidebar_lab::option_d::scene(s, "focus")),
-    // Option C (rail and panel), each state it draws (`sidebar_lab::option_c::scene`).
-    ("sidebar-lab-c-home", |s| crate::sidebar_lab::option_c::scene(s, "home")),
-    ("sidebar-lab-c-project", |s| crate::sidebar_lab::option_c::scene(s, "project")),
-    ("sidebar-lab-c-cat", |s| crate::sidebar_lab::option_c::scene(s, "cat")),
-    ("sidebar-lab-c-needs", |s| crate::sidebar_lab::option_c::scene(s, "needs")),
-    ("sidebar-lab-c-briefing", |s| crate::sidebar_lab::option_c::scene(s, "briefing")),
-    ("sidebar-lab-c-usage", |s| crate::sidebar_lab::option_c::scene(s, "usage")),
-    ("sidebar-lab-c-rest", |s| crate::sidebar_lab::option_c::scene(s, "rest")),
-    ("sidebar-lab-c-compact", |s| crate::sidebar_lab::option_c::scene(s, "compact")),
-    ("sidebar-lab-c-empty", |s| crate::sidebar_lab::option_c::scene(s, "empty")),
-    ("sidebar-lab-c-new", |s| crate::sidebar_lab::option_c::scene(s, "new")),
-    ("sidebar-lab-c-extreme", |s| crate::sidebar_lab::option_c::scene(s, "extreme")),
-    // Option E (V1: a places-only rail, Home with cats, threads and project cards), each place and preset (`sidebar_lab::option_e::scene`).
-    ("sidebar-lab-e-home", |s| crate::sidebar_lab::option_e::scene(s, "home")),
-    ("sidebar-lab-e-cats", |s| crate::sidebar_lab::option_e::scene(s, "cats")),
-    ("sidebar-lab-e-threads", |s| crate::sidebar_lab::option_e::scene(s, "threads")),
-    ("sidebar-lab-e-needs", |s| crate::sidebar_lab::option_e::scene(s, "needs")),
-    ("sidebar-lab-e-rounds", |s| crate::sidebar_lab::option_e::scene(s, "rounds")),
-    ("sidebar-lab-e-briefing", |s| crate::sidebar_lab::option_e::scene(s, "briefing")),
-    ("sidebar-lab-e-usage", |s| crate::sidebar_lab::option_e::scene(s, "usage")),
-    ("sidebar-lab-e-states", |s| crate::sidebar_lab::option_e::scene(s, "states")),
-    ("sidebar-lab-e-empty", |s| crate::sidebar_lab::option_e::scene(s, "empty")),
-    ("sidebar-lab-e-empty-cats", |s| crate::sidebar_lab::option_e::scene(s, "empty-cats")),
-    ("sidebar-lab-e-new", |s| crate::sidebar_lab::option_e::scene(s, "new")),
-    ("sidebar-lab-e-extreme", |s| crate::sidebar_lab::option_e::scene(s, "extreme")),
-    ("sidebar-lab-e-extreme-cats", |s| crate::sidebar_lab::option_e::scene(s, "extreme-cats")),
-    // Option F (version 2: a places-only rail, Home with Now and project cards, Cats in its own place; `sidebar_lab::option_f::scene`).
-    ("sidebar-lab-f-home", |s| crate::sidebar_lab::option_f::scene(s, "home")),
-    ("sidebar-lab-f-cats", |s| crate::sidebar_lab::option_f::scene(s, "cats")),
-    ("sidebar-lab-f-needs", |s| crate::sidebar_lab::option_f::scene(s, "needs")),
-    ("sidebar-lab-f-rounds", |s| crate::sidebar_lab::option_f::scene(s, "rounds")),
-    ("sidebar-lab-f-briefing", |s| crate::sidebar_lab::option_f::scene(s, "briefing")),
-    ("sidebar-lab-f-usage", |s| crate::sidebar_lab::option_f::scene(s, "usage")),
-    ("sidebar-lab-f-states", |s| crate::sidebar_lab::option_f::scene(s, "states")),
-    ("sidebar-lab-f-empty", |s| crate::sidebar_lab::option_f::scene(s, "empty")),
-    ("sidebar-lab-f-empty-cats", |s| crate::sidebar_lab::option_f::scene(s, "empty-cats")),
-    ("sidebar-lab-f-new", |s| crate::sidebar_lab::option_f::scene(s, "new")),
-    ("sidebar-lab-f-extreme", |s| crate::sidebar_lab::option_f::scene(s, "extreme")),
-    ("sidebar-lab-f-extreme-cats", |s| crate::sidebar_lab::option_f::scene(s, "extreme-cats")),
-    ("sidebar-lab-pill",|s| { sidebar_lab(s, crate::sidebar_lab::Opt::A); if let Some(l) = s.lab.as_mut() { l.collapsed = true; } }),
+    // The Sidebar lab (docs/knowledge/sidebar-lab.md): the sidebar's own drawing on fake data, each place and preset, and the overlay
+    // folded to its pill (`sidebar_lab::scene`).
+    ("sidebar-lab-home", |s| crate::sidebar_lab::scene(s, "home")),
+    ("sidebar-lab-cats", |s| crate::sidebar_lab::scene(s, "cats")),
+    ("sidebar-lab-threads", |s| crate::sidebar_lab::scene(s, "threads")),
+    ("sidebar-lab-needs", |s| crate::sidebar_lab::scene(s, "needs")),
+    ("sidebar-lab-states", |s| crate::sidebar_lab::scene(s, "states")),
+    ("sidebar-lab-empty", |s| crate::sidebar_lab::scene(s, "empty")),
+    ("sidebar-lab-empty-cats", |s| crate::sidebar_lab::scene(s, "empty-cats")),
+    ("sidebar-lab-new", |s| crate::sidebar_lab::scene(s, "new")),
+    ("sidebar-lab-extreme", |s| crate::sidebar_lab::scene(s, "extreme")),
+    ("sidebar-lab-extreme-cats", |s| crate::sidebar_lab::scene(s, "extreme-cats")),
+    ("sidebar-lab-pill", |s| crate::sidebar_lab::scene(s, "pill")),
     ("new-thread", |_| {}),
     ("new-thread-typed", |s| { new_thread_typed(s); finish(s) }),
     ("new-thread-folder", |s| { new_thread_folder(s); finish(s) }),
@@ -573,12 +520,6 @@ pub fn finish(s: &mut App) {
 }
 
 /// The starter cats as a new install has them, each with one placeholder purpose.
-/// The Sidebar lab open on option `o` with the power-user preset (fake data only).
-pub fn sidebar_lab(s: &mut App, o: crate::sidebar_lab::Opt) {
-    let mut lab = crate::sidebar_lab::Lab::new(crate::sidebar_lab::Preset::Power);
-    lab.option = o;
-    s.lab = Some(Box::new(lab));
-}
 
 pub fn sample_cats() -> Vec<Cat> {
     let cat = |id: &str, name: &str, face: &str, purpose: Option<&str>| Cat {

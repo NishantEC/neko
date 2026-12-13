@@ -689,7 +689,9 @@ fn run_block(s: &App, t: &Theme, book: &Book, r: &Run, parts: &[&Part], task: &T
         }
         // Inside the fold every word is interim: quieter than the answer.
         let steps = if s.is_open(&key) { vec![col().key(format!("{key}-steps")).w_full().gap(t.space.at(BLOCK_GAP)).children(lay_out_folded(s, t, book, r, &w, &work))] } else { Vec::new() };
-        out.push(line.build(t, steps).description(model_note(r)));
+        // A control's width short of the column's right edge: the answer under it has its Copy button in its top right corner, over
+        // this line's end, and a long line ("3 steps · Watching build/deploy.log and a check") reached it in a narrow column.
+        out.push(row().key(format!("{key}-room")).w_full().pr(t.control.sm).child(line.build(t, steps).description(model_note(r)).grow(1.0).min_w(0.0)));
     }
     // The subagents it started stay in sight, as one card, outside the fold.
     let started: Vec<&Part> = parts.iter().copied().filter(|p| matches!(p.body, PartBody::Subagent { .. })).collect();
@@ -1162,7 +1164,7 @@ pub fn task_view(s: &App, t: &Theme, layer: &mut Vec<El>) -> El {
         if let Some(w) = crate::pager::card(s, t, task) {
             foot = foot.child(w);
         }
-        // The pane is folded into its sheet (under 1100 points): Land stays in the thread, as Commit does on the newest card.
+        // The pane is folded into its sheet (under 1150 points): Land stays in the thread, as Commit does on the newest card.
         if s.pane_is_sheet() && !s.pane_visible() && let Some(root) = s.pane_root() && let Some(w) = crate::land_view::land_row(s, t, &root, "thread") {
             foot = foot.child(crate::view::well(t, crate::ui::base::Shape::round_as(col().key("thread-land-card").w_full().px(t.space.at(4.0)).py(t.space.at(3.0)).radius(t.radius.lg), t)).child(w));
         }

@@ -117,10 +117,10 @@ fn a_thread_has_one_word_and_one_reason_on_every_surface() {
     assert_eq!(expected[1], "Needs you \u{b7} Stopped unexpectedly");
     assert_eq!(expected[2], "Needs you \u{b7} Run cargo test");
 
-    // 1. The sidebar's row: its second line, and the words it says for assistive technology.
+    // 1. The sidebar's row: its state word on its second line, and the word and its reason in what it says for assistive technology.
     let on_screen = texts(&rt);
-    for line in &expected {
-        assert!(on_screen.contains(line), "the sidebar's second line {line:?} in {on_screen:?}");
+    for word in ["Failed", "Needs you"] {
+        assert!(on_screen.iter().any(|t| t == word), "the sidebar's second line says {word:?}: {on_screen:?}");
     }
     let rows = names(&rt);
     let _ = rows;

@@ -81,11 +81,13 @@ fn every_scene_reads_well_to_assistive_technology() {
             if let Some(open) = &rt.state.open {
                 // A subagent has no row of its own: its thread's row is the chosen one.
                 let id = rt.state.tasks.iter().find(|t| &t.id == open).and_then(|t| t.subagent.as_ref().map(|s| s.root.clone())).unwrap_or_else(|| open.clone());
-                // A Cattain's own thread is not a row under Threads: its Cattain's row is the chosen one (an open Cattain stays in
-                // the Cattains, napping or not). A crew thread nested under its Cattain is chosen there, its one row.
+                // A cat's own thread is not a thread row: its cat's row is the chosen one (when the cat is among Home's top six). Any
+                // other thread always has its row in its project's card (`sidebar::draw::project_card`), and is chosen there.
                 let own = rt.state.cattain_of(&id).map(|c| c.id.clone());
-                let nested = rt.state.nested_crew().contains(&id);
-                let want = own.as_ref().map_or_else(|| format!("{}-{}", if nested { "cattain-thread" } else { "thread" }, id.0), |c| format!("cat-{c}"));
+                if own.as_ref().is_some_and(|c| !all.iter().any(|(_, n)| str_of(n, "key") == format!("cat-{c}"))) {
+                    continue;
+                }
+                let want = own.as_ref().map_or_else(|| format!("thread-{}", id.0), |c| format!("cat-{c}"));
                 let row = all.iter().find(|(_, n)| str_of(n, "key") == want).map(|(_, n)| n.clone());
                 if size.0 >= 1000.0 {
                     assert!(row.is_some_and(|r| has(&r, "states", "selected")), "{at}: the open thread's row is selected");

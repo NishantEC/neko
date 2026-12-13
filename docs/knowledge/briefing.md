@@ -128,8 +128,7 @@ a screen only as long as the daemon runs; Neko cannot wake the Mac. These are Ro
 
 ## The app
 
-- **The page** (⌘4, View ▸ Briefing, the sidebar row between New thread and Needs you, `neko://briefing`). Between New thread and Needs you
-  because the day reads in that order (where am I, what happened, what must I do), and ⌘1 to ⌘3 keep their keys.
+- **The page** (⌘4, View ▸ Briefing, the rail's Briefing tile, `neko://briefing`), under Rounds on the rail.
   - The heading is the window ("Since yesterday 18:00"; "Since 08:30" for today) over the date, and under it the headline.
     Only what waited before the window is left: the heading says "Nothing new since 08:01" and the line under it "2 still need you".
     **"You're caught up"** (and its check) shows only when nothing waits either: read, nothing new and nothing in Needs you.

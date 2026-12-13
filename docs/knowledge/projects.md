@@ -5,9 +5,9 @@ cats work here, and what the folder brings to a run.
 
 ## Opening it
 
-- **Click the project's name** in the sidebar (its group header). The chevron beside it folds the group, as the header's Return and arrow
-  keys still do; the project's menu has **Open project** for the keyboard; ⌘K lists each project and Return opens its page. "No project"
-  (General) has no folder and no page.
+- **Click the project's name** on its card in the sidebar (Home). The chevron beside it folds the card (Left and Right on the name do
+  too); the project's menu (a right-click on the card) has **Open project**; ⌘K lists each project and Return opens its page. "No
+  project" (General) has no folder and no page.
 - A page is a main view like Rounds or Briefing: opening a thread, Settings, Needs you, Rounds or New thread leaves it
   (`App.project_open`). The window's title is "acme-api — project".
 

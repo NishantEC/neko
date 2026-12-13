@@ -1,5 +1,6 @@
-//! The Threads section of the sidebar (docs/knowledge/threads.md): what each row says in words, the empty and ungrouped shapes, View,
-//! opening a thread reading it, and the order that keeps a working row in its place.
+//! The threads in the sidebar (docs/knowledge/threads.md, app-shell.md "The sidebar"): what each row says in words, the empty and
+//! loading shapes, Home's Threads naming each project, opening a thread reading it, and the order that keeps a working row in its
+//! place.
 
 mod support;
 use neko_protocol::{Change, Task, TaskId, ThreadStatus};
@@ -27,13 +28,13 @@ fn described(rt: &rune::Runtime<neko_app::state::App>, title: &str) -> String {
 fn each_row_says_its_state_its_line_and_its_age_in_words() {
     let rt = runtime((1200.0, 800.0), false, scene("sparse-status"));
     let working = described(&rt, "Draft the release notes");
-    assert!(working.contains("working"), "{working}");
+    assert!(working.starts_with("Working, 4m, in acme-api"), "its state, its age, its project: {working}");
     let failed = described(&rt, "Sync the changelog");
-    assert!(failed.contains("failed") && failed.contains("Failed · Claude Code is not signed in."), "{failed}");
+    assert!(failed.contains("Failed · Claude Code is not signed in."), "{failed}");
     let asks = described(&rt, "Find out why the nightly build");
-    assert!(asks.contains("needs you") && asks.contains("Needs you · Run cargo test"), "{asks}");
+    assert!(asks.contains("Needs you · Run cargo test"), "{asks}");
     let unread = described(&rt, "What changed this week");
-    assert!(unread.contains("unread"), "a finished thread nobody opened: {unread}");
+    assert!(unread.starts_with("Unread"), "a finished thread nobody opened: {unread}");
     // The needs-you thread is first, then the rest by last activity.
     let t = texts(&rt);
     let from = t.iter().position(|x| x == "Threads").unwrap();
@@ -52,62 +53,69 @@ fn no_row_is_led_by_a_cats_face() {
 #[test]
 fn with_no_thread_the_section_says_so_and_no_project_is_not_listed() {
     let rt = runtime((1200.0, 800.0), false, scene("sparse-empty"));
-    assert!(texts(&rt).iter().any(|t| t == "Threads you start appear here"));
-    assert!(!keys(&rt).iter().any(|k| k == "ws-default"), "an empty No project is not a group");
-    assert!(keys(&rt).iter().any(|k| k == "ws-ws_acme"), "the project the person added is");
+    assert!(keys(&rt).iter().any(|k| k == "side-no-threads") && texts(&rt).iter().any(|t| t == "No threads yet"), "Threads says there are none, and how to start one");
+    assert!(!keys(&rt).iter().any(|k| k == "ws-default-card"), "an empty No project is not a card");
+    assert!(keys(&rt).iter().any(|k| k == "ws-ws_acme-card"), "the project the person added is");
 }
 
 #[test]
 fn the_start_up_sidebar_has_one_loading_line_then_one_empty_line_never_two_at_once() {
     let count = |rt: &rune::Runtime<neko_app::state::App>, what: &str| texts(rt).iter().filter(|t| t.as_str() == what).count();
-    // The daemon's list is on its way: "Loading…" once, no group says it again, no "No threads yet".
+    // The daemon's list is on its way: "Loading…" once, no card says there is nothing, no "No threads yet".
     let loading = runtime((1200.0, 800.0), false, |s: &mut neko_app::state::App| {
         (scene("sparse-empty"))(s);
         s.tasks_loaded = false;
         s.daemon = neko_app::state::Daemon::Starting;
     });
     assert_eq!(count(&loading, "Loading…"), 1, "{:?}", texts(&loading));
-    assert_eq!(count(&loading, "No threads yet") + count(&loading, "Threads you start appear here"), 0, "{:?}", texts(&loading));
-    // Loaded, with no thread anywhere: the one empty line; the project shows its name only.
+    assert_eq!(count(&loading, "No threads yet") + count(&loading, "Nothing open here"), 0, "{:?}", texts(&loading));
+    // Loaded, with no thread anywhere: the one empty line; the project's card says it has nothing open.
     let empty = runtime((1200.0, 800.0), false, scene("sparse-empty"));
-    assert_eq!(count(&empty, "Threads you start appear here"), 1);
-    assert_eq!(count(&empty, "No threads yet") + count(&empty, "Loading…"), 0, "{:?}", texts(&empty));
-    assert!(keys(&empty).iter().any(|k| k == "ws-ws_acme"), "the project is still listed");
+    assert_eq!(count(&empty, "No threads yet"), 1);
+    assert_eq!(count(&empty, "Loading…"), 0, "{:?}", texts(&empty));
+    assert!(keys(&empty).iter().any(|k| k == "ws-ws_acme-card"), "the project is still listed");
 }
 
 #[test]
-fn view_groups_by_project_or_gives_one_list_naming_each_projects() {
-    let mut rt = runtime((1200.0, 800.0), false, scene("workspaces"));
-    assert!(keys(&rt).iter().any(|k| k == "ws-ws_acme"));
-    click(&mut rt, "threads-view-button");
-    assert!(rt.state.menu_open.as_deref() == Some("threads-view"));
-    settle(&mut rt);
-    for _ in 0..6 {
-        rt.frame(0.1);
+fn homes_threads_cross_projects_and_name_each_and_a_card_does_not() {
+    let rt = runtime((1200.0, 2400.0), false, scene("workspaces"));
+    let k = keys(&rt);
+    assert!(!k.iter().any(|x| x.starts_with("threads-view")), "the sidebar has no View menu: Home's Threads is one list by rank");
+    let tops: Vec<&String> = k.iter().filter(|x| x.starts_with("top-task_") && !x["top-".len()..].contains('-')).collect();
+    assert!(!tops.is_empty());
+    for row in &tops {
+        assert!(k.contains(&format!("{row}-project")), "{row} names its project");
     }
-    click(&mut rt, "threads-view-item3");
+    let projects: std::collections::HashSet<String> = rt.elements().into_iter().filter(|e| e.key.as_deref().is_some_and(|x| x.starts_with("top-task_") && x.ends_with("-project"))).filter_map(|e| e.text).collect();
+    assert!(projects.len() >= 2, "the list crosses projects: {projects:?}");
+    assert!(projects.contains("acme-api"), "each row names its project: {projects:?}");
+    // Under its project's card a row does not repeat the project.
+    assert!(k.iter().any(|x| x.starts_with("thread-task_") && !x["thread-".len()..].contains('-')));
+    assert!(!k.iter().any(|x| x.starts_with("thread-task_") && x.ends_with("-project")), "a card's rows leave the project out");
+}
+
+#[test]
+fn the_ungrouped_choice_leaves_the_sidebar_as_it_is_and_orders_the_keys_as_one_list() {
+    let rt = runtime((1200.0, 2400.0), true, scene("threads-ungrouped"));
     assert_eq!(rt.state.grouping, neko_app::threads::Grouping::None);
     let k = keys(&rt);
-    assert!(!k.iter().any(|x| x.starts_with("ws-ws_") && x.ends_with("-section")), "no group headings: {k:?}");
-    assert!(k.iter().any(|x| x == "all-list"), "the one list");
-    assert!(texts(&rt).iter().any(|t| t == "acme-api"), "each row names its project");
-}
-
-#[test]
-fn the_ungrouped_scene_is_one_list() {
-    let rt = runtime((1200.0, 800.0), true, scene("threads-ungrouped"));
-    assert!(keys(&rt).iter().any(|x| x == "all-list"));
+    assert!(k.iter().any(|x| x == "side-threads-list") && k.iter().any(|x| x == "ws-ws_acme-card"), "Home is the same: Threads, then the cards");
+    // ⌃1 … ⌃9 walk the one list by last activity, what needs the person first.
+    let order = rt.state.thread_order();
+    let all = rt.state.ordered(rt.state.tasks.iter().filter(|t| t.listed() && !t.pinned && !t.archived && !t.snoozed() && !t.settled).collect());
+    let all: Vec<_> = all.iter().map(|t| t.id.clone()).collect();
+    assert!(order.len() >= 8 && all.starts_with(&order), "the one list's order (its first rows): {order:?} of {all:?}");
 }
 
 #[test]
 fn opening_a_thread_reads_it_at_once() {
-    let mut rt = runtime((1200.0, 800.0), false, scene("workspaces"));
+    let mut rt = runtime((1200.0, 2400.0), false, scene("workspaces"));
     let id = rt.state.tasks.iter().find(|t| t.title.starts_with("Find out why the nightly build")).map(|t| t.id.clone()).unwrap();
     assert!(rt.state.tasks.iter().find(|t| t.id == id).unwrap().unread());
-    assert!(described(&rt, "Find out why the nightly build").contains("unread"));
+    assert!(described(&rt, "Find out why the nightly build").contains("Unread"));
     click(&mut rt, &format!("thread-{}", id.0));
     assert!(!rt.state.tasks.iter().find(|t| t.id == id).unwrap().unread(), "opened, so read");
-    assert!(!described(&rt, "Find out why the nightly build").contains("unread"));
+    assert!(!described(&rt, "Find out why the nightly build").contains("Unread"));
 }
 
 #[test]

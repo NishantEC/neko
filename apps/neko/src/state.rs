@@ -171,6 +171,11 @@ pub struct App {
     pub folded: HashSet<String>,
     /// Sections showing every task, not only the newest [`SECTION_ROWS`].
     pub show_all: HashSet<String>,
+    /// The place the sidebar's panel shows (Home, Threads, Cats or Needs you; `sidebar::model::Place`). Not remembered.
+    pub side_place: crate::sidebar::model::Place,
+    /// The sidebar's folds opened from rest: a project card's "and N more", a cat's clowder, the snoozed and settled, every thread
+    /// (`sidebar::model`'s fold keys; a project's own fold is [`App::folded`]). Not remembered.
+    pub side_open: HashSet<String>,
     /// The thread in view is read as its words arrive even when Neko is not in front. Only the QA rig sets it: it has no window to
     /// focus, and a real window that is behind another app must leave what arrives unread.
     pub read_unfronted: bool,
@@ -626,6 +631,8 @@ impl Default for App {
             composer: Default::default(),
             folded: HashSet::new(),
             show_all: HashSet::new(),
+            side_place: crate::sidebar::model::Place::Home,
+            side_open: HashSet::new(),
             read_unfronted: false,
             grouping: crate::threads::Grouping::default(),
             settled_open: HashSet::new(),
@@ -1016,8 +1023,8 @@ impl App {
         self.needs_notice = None;
         if let Some(at) = at {
             let next = shown.get(at + 1).or_else(|| at.checked_sub(1).and_then(|b| shown.get(b)));
-            // After the last one, the keyboard goes to the sidebar's Needs you row (its empty page has no control of its own).
-            self.focus_next = Some(next.map_or_else(|| "needs-you".to_owned(), |n| need_key(n)));
+            // After the last one, the keyboard goes to the rail's Needs you (its empty page has no control of its own).
+            self.focus_next = Some(next.map_or_else(|| "rail-needs-you".to_owned(), |n| need_key(n)));
             self.needs_moved = Some(std::time::Instant::now());
             self.say(left_words(shown.len() - 1), false);
         }

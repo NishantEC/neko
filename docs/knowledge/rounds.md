@@ -137,7 +137,7 @@ Per round the last 50 lines (`round_runs`), newest first: due time (None for Run
 
 Results read as short plain phrases, never a sentence inside a sentence: "Last: done, today at 09:00", "Last: skipped today at 13:45, the last run is still working", "Last: could not finish, today at 09:00", "Last: missed today at 09:00, Neko was not running, or this Mac was asleep" (`rounds::last_words`, tested for every outcome). The band's step chip and the run's fold both count a run's tool calls (`turn::step_count`).
 
-The Rounds page (⌘3, View ▸ Rounds, the sidebar row under Needs you): a card per round led by its cat's face, or by the Rounds mark
+The Rounds page (⌘3, View ▸ Rounds, the rail's Rounds tile): a card per round led by its cat's face, or by the Rounds mark
 in the same room for a round of nobody's: name, "mochi · Weekdays at 09:00" ("miso · in its own thread · Every day at 08:30" for a
 standing one, the schedule alone for nobody's), "Next: tomorrow 09:00" or why not ("Paused", "Off", "mochi is retired", "Folder missing"), "Last: Done · today
 at 09:00" with Open task, a switch, Run now and a menu (Edit…, Remove…), and a History fold. Pause automatic work / Resume automatic work, and a paused band ("Automatic work is paused. No round starts, and no timer or watch

@@ -277,7 +277,7 @@ pub fn view(s: &App, cx: &mut Cx<App>) -> El {
         // Above the content beside it (while it comes in it paints over it, never under it), but under a dialog's scrim: `raise` put
         // it above the whole window, so an open dialog left the sidebar undimmed.
         // While the Sidebar lab is open its option stands here, fed by its own fake data; the real sidebar comes back when it closes.
-        let side = if s.lab.is_some() { crate::sidebar_lab::sidebar(s, &t, lights, &mut layer) } else { crate::sidebar::panel(&t, crate::sidebar::sidebar(s, &t, lights, &mut layer)) };
+        let side = if s.lab.is_some() { crate::sidebar_lab::sidebar(s, &t, lights, &mut layer) } else { crate::sidebar::sidebar(s, &t, lights, &mut layer) };
         root = root.child(side.paint_order(1));
     }
     let page = if s.settings_open {

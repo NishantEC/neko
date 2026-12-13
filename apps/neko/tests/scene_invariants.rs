@@ -18,7 +18,8 @@ fn number_in(words: &str) -> Option<usize> {
 fn needs_you_counts_the_same_in_the_sidebar_the_list_and_its_heading() {
     let mut checked = 0;
     let mut wrong = Vec::new();
-    for &(name, scene) in scenes() {
+    // The Sidebar lab's count is its fake data's, not the app's: its scenes are not the app's records.
+    for &(name, scene) in scenes().iter().filter(|s| !s.0.starts_with("sidebar-lab")) {
         let mut rt = runtime((1200.0, 800.0), false, scene);
         let pill = text_of(&rt, "needs-you-count").and_then(|t| number_in(&t)).unwrap_or(0);
         // A suggestion (a cat an agent suggested) is listed and counted on the page, but not by the pill or the Dock: it is not a request.

@@ -12,7 +12,8 @@
 | `keyboard.rs`, `announce.rs`, `controls.rs` | Keyboard safety: what Stop and a waiting request act on, a request's names and words; the announcement queue; a button named by its target (until rune-ui's Button 0.9). |
 | `state.rs` | `App` and what each event changes. No drawing, no I/O. |
 | `view.rs` | The window: the warm ground, the theme and its type scale, the content band, the panels that ask (rename, remove, retire, undo anyway, new cat). |
-| `sidebar.rs` | The inset sidebar panel: New thread, Needs you, Briefing, Rounds; the cats (the ones at work; with no cat at all, one quiet New cat… row; absent when cats exist and none works); Threads with View and New thread, grouped by project (or one list), two-line thread rows led by a status mark; Add project…. |
+| `sidebar/` | The sidebar (see "The sidebar" below): `model.rs` the view model both the app and the Sidebar lab map onto, `draw.rs` the one drawing (the rail of places and the card beside it), `real.rs` the app's records as that model and what a press does, `mod.rs` the card's surface and the thread's and project's right-click menus. |
+| `sidebar_lab/` | The Sidebar lab (⌥⌘⇧L): the sidebar's own drawing on fake data, and the overlay that sets every state (`sidebar-lab.md`). |
 | `threads.rs`, `status_mark.rs` | The words and the order of the threads (age, second line, groups, the hold that keeps a working row in its place) and the status mark (`threads.md`). |
 | `new_thread_view.rs`, `new_thread.rs` | New thread, the screen the app opens on: the headline, the composer, the chips (Project, Its own copy / Your folder, branch); its state (the place, the branch, the held send, the quiet "Started" line) (`threads.md`). |
 | `task_view.rs`, `turn.rs` | The task view: the conversation, turns with no head, steps on a rail, requests led by a small dot, the receipt, the composer and its context ring. |
@@ -39,8 +40,8 @@
   (top-left 16, 19), so the band's centre line is y = 26. Everything in the band sits on that line (`tests/structure.rs`).
 - **Dragging.** Both halves of the band are `.window_drag()`; controls in it keep their presses. Double-click zooms (AppKit's own).
 - **The lights' room** is `Cx::titlebar_inset()`: where the lights end, 0 in full screen.
-- **Folding.** Under 1000 points wide the sidebar folds. ⌃⌘S, or the band's button, shows or hides it; that choice lasts until the
-  window crosses 1000 again. The minimum window is 760 × 560.
+- **Folding.** Under 1000 points wide the sidebar (the rail and its card) folds. ⌃⌘S hides or shows it; while it is hidden the
+  content's band has Show sidebar. That choice lasts until the window crosses 1000 again. The minimum window is 760 × 560.
 - **Where it was.** The normal frame is written to `~/Library/Application Support/dev.neko.app/prefs.json` (Rune's prefs, apart from
   the daemon's data) once it has been still for half a second, and at close and quit. The next launch puts it back, clamped to the
   displays present. Full screen, zoomed and minimised frames are never saved. First launch: 1200 × 800, centred.
@@ -48,6 +49,57 @@
   before 60 characters (`neko_protocol::title`, used by the daemon when it stores a task and by the app when a task arrives, so
   the sidebar, the band and the window's title always agree).
 - **Closing.** ⌘W closes the window and the app keeps running (`keep_running`); the Dock icon brings it back. ⌘Q quits.
+
+## The sidebar (option E, 2026-12-13)
+
+The owner chose option E of the Sidebar lab (`sidebar-lab.md`); it replaced the list sidebar. A 56 point **rail** of places stands on
+the window's ground under the traffic lights, and beside it House's floating **card** shows the place the rail selects. The drawing
+is `sidebar/draw.rs`; the real app maps its records onto `sidebar::model::Side` in `sidebar/real.rs`, and the lab maps its fake data
+onto the same model, so the two never differ. Design: `design.md`, "Sidebar".
+
+**The rail.** Home ⌘1, Needs you ⌘2 (the amber count: what waits, as on the Dock), Cats, Rounds ⌘3, Briefing ⌘4, Usage ⌘5; Help
+and Settings ⌘, at the foot. Every tile says its name and key in a tooltip. The lit tile is the page open in the main area, else
+the panel's place (`real::lit`).
+
+- **Home, Cats, Needs you** are list places: the panel shows them (`App::side_place`, not remembered). Pressing one while a page of
+  the rail (Needs you's page, Rounds, Briefing, Usage, Settings) is open gives the main area back to New thread; otherwise the open
+  thread stays.
+- **Rounds, Briefing, Usage, Settings** open their page in the main area (the menu's own actions); the panel stays on the last list
+  place and the rail lights the page. **Help** opens Neko Help, as Help ▸ Neko Help does.
+
+**Home** (the default): "Home" with Search (⌘K) and New thread (⌘N) at the right, then:
+
+- **Cats:** the top six active cats, the busy ones first (needs you, then could not go on, then working), then the most recent. A
+  cat that needs you or whose thread failed carries one dot. A press opens the cat's page (`App::open_cattain`). With no cat, one
+  quiet row, "New cat…", opens the naming panel (only the person makes cats). "All ›" opens the Cats place.
+- **Threads:** the top six threads across projects: what needs you, then what works, pinned first in each, then the newest
+  (`App::sort_ms`, so a working row does not move). A press opens the thread. "All ›" opens every thread (a page of Home, with a back
+  chevron), thirty at first.
+- **Projects:** a card each (the person's projects in their order, a removed one that still has threads, No project while it has
+  threads open): the folder on the project's tint, the name (it opens the Project page), the chevron that folds the card (remembered,
+  `App::folded`), an amber count when something waits; its three latest threads, then "and N more" that opens the card in place.
+  With no project of the person's, "Add project…". Under the cards one quiet line counts what is snoozed and settled; a press lists
+  them. Archived threads are out (Search finds them).
+- A thread is drawn at most twice on Home (in Threads and in its card). A kitten never has a row; a cat's own thread is the cat's row.
+
+**Cats:** "Cats" with New cat at the right; every active cat as a two-line row (face, name, state; its purpose), its clowder threads
+nested under it (folded for a napping cat), the busy ones under "At work", napping ones last under "Napping". With no cat, the
+"New cat… · an assistant that keeps an area going" row.
+
+**Needs you:** what waits, the same items as ⌘2's page (`App::visible_needs`), oldest first, then what could not go on (a failure, the
+account). A press opens the item's thread on its card (`App::open_need`), or for an item of no thread (a plugin's approval) the Needs
+you page on its card.
+
+**Menus.** A right-click on a thread's row opens its menu; on a project's card, the project's menu (see "Keyboard"). Nothing is shown
+for them at rest.
+
+**What else is drawn:** a quiet line at the card's foot while the daemon is not there ("Starting Neko…", "Reconnecting to Neko…",
+"Neko has not started"), and "Loading…" under Threads until the daemon's list arrives. The old sidebar's View menu (Group by, Show
+settled, Show archived), its Pinned, Snoozed and Archived folds and its usage meter are gone with it; the settled and snoozed are in
+Home's quiet line, the rest is in Search, the Thread menu and the Usage page.
+
+Tests: `tests/sidebar.rs` (the real app's Home, Cats, Needs you, the empty state, every press, the pages and the keys, the narrow
+window, the right-click menu, no button inside an option; and the drawing on the lab's data), `tests/sidebar_rhythm.rs` (the rhythm).
 
 ## Menus
 
@@ -61,24 +113,31 @@ The model is pure and tested (`menu.rs`): every key in it is the key table's (`k
 
 ## Keyboard
 
-- Tab goes once round every control in reading order: Hide sidebar, New thread, Needs you, Briefing, Rounds, the cats (one stop, when a cat is at work, or the New cat… row when there is no cat), Threads' View and New thread, the projects list (one stop), each
-  section's own buttons, Add workspace…, the composer on New thread, then its chips in order (Project, Its own copy / Your folder, the branch). In a task: copy buttons, fold lines, request answers, then the composer and its context ring.
+- Tab goes once round every control in reading order: the rail's places (one stop; the arrows move between them), Help and Settings
+  (one stop), the card's Search and New thread, then the panel's lists (Home: the cats, All ›, the threads, All ›, the project cards'
+  names and chevrons and their threads, "and N more", the snoozed and settled line), the composer on New thread, then its chips in
+  order (Project, Its own copy / Your folder, the branch). In a task: copy buttons, fold lines, request answers, then the composer and
+  its context ring.
   `App::tab_visits_controls(true)` makes this so whatever the Mac's Keyboard Navigation setting is.
-- In the workspaces list the arrow keys move through section headers and rows (`focus_group`), a typed name goes to it, Return
-  opens a row or folds a section; Left and Right fold and open; ⌥⌘↑ and ⌥⌘↓ move a section (`workspaces.md`).
+- In each of the sidebar's lists the arrow keys move through its rows (`focus_group`), a typed name goes to it, Return opens a row.
+  On a project card's name or chevron Left and Right fold and open the card, and ⌥⌘↑ and ⌥⌘↓ move the project (`workspaces.md`); on
+  a cat in the Cats place Left and Right fold and open its clowder.
 - In the composer Return sends, Shift+Return makes a new line. ⌘Return sends everywhere: in a thread it does its Settings job while the agent works (Steer by default), on New thread it starts the thread and opens it as Return does. ⇧⌘Return interrupts a working agent;
   ⌥⌘Return on New thread starts the thread without opening it (`threads.md`). Escape gives focus back.
-- ⌘1 is New thread, ⌘2 Needs you (`needs-you.md`), ⌘3 Rounds (`rounds.md`), ⌘4 the Briefing (`briefing.md`; ⌘↩ marks it read).
+- ⌘1 is Home (New thread in the main area, Home in the sidebar's panel), ⌘2 the Needs you page (`needs-you.md`), ⌘3 Rounds
+  (`rounds.md`), ⌘4 the Briefing (`briefing.md`; ⌘↩ marks it read), ⌘5 Usage. The rail lights the page that is open.
 - ⌘⇧M, ⌘⇧E and ⌘⇧A open the open thread's Model, Effort and Access chips (`composer.md`, "The chips"); they are window keys, not menu items.
 - ⌘U opens the file panel to attach to the message in the thread in view (`composer.md`, "Attachments, @ and /"). 
 - ⌘⇧P pins and ⌘⇧S settles the thread in view, ⌃⌘A archives it, ⇧⌘U marks it unread, ⌘Z takes back what the newest toast offers
   to undo, ⌃1 to ⌃9 open the nth thread of the sidebar and ⌘[ and ⌘] (or ⌘⌥↑ and ⌘⌥↓) the one before and after (`threads.md`,
   "Pin, settle, archive"). ⌃digit is read by the window's preview before a focused field could type anything (⌥digit types a
   character on a Mac, so it opens nothing now). On a group's header ⌥⌘↑ and ⌥⌘↓ still move the group.
-- Right-clicking a thread's row opens its menu (the ⋯'s: Pin, Settle, Mark as unread, Archive, Remove thread…); it does not open the
-  thread.
-- ⌘K opens Search, the palette (`search.md`); with it open ← → switch category (only where they would do nothing in the field), ↑ ↓ move, ↩ opens, ⌘↩ opens beside, Tab makes a new thread of the text, Esc closes. The sidebar's band has a Search button beside Hide sidebar (the first Tab stop after the traffic lights is Search, then Hide sidebar).
-- ⌘N goes to New thread (the sidebar's New thread row is selected while it shows) with the keyboard in the composer, in the project of the thread in view. ⌘1 does the same. ⌘, opens Settings (Neko ▸ Settings…).
+- Right-clicking a thread's row opens its menu (Pin, Settle, Mark as unread, Archive, Snooze…, Remove thread…), anchored once at
+  the row's right; it does not open the thread. Right-clicking a project's card opens the project's menu (Open project, Rename…,
+  Reveal in Finder, Locate…, Move up and down, Remove project…).
+- ⌘K opens Search, the palette (`search.md`); with it open ← → switch category (only where they would do nothing in the field), ↑ ↓ move, ↩ opens, ⌘↩ opens beside, Tab makes a new thread of the text, Esc closes. The card's header on Home has Search (⌘K) and New thread (⌘N).
+- ⌘N goes to New thread with the keyboard in the composer, in the project of the thread in view. ⌘1 does the same. ⌘, opens
+  Settings (Neko ▸ Settings…).
 
 ### Keyboard safety (roast batch 5)
 
@@ -325,9 +384,9 @@ view shows its thread's pane) and to no other page: New thread, Settings, Needs 
 - **Where it sits.** Docked, it is the right region of rune-ui's Split (`window-right`): 380 points at first, 320 to 560 and at most half
   the window, dragged by its edge (a hairline; double-click goes back to 380, the arrow keys move it), collapsing when dragged past the
   least. The conversation keeps at least 440. The pane is the sidebar's panel material, full height, with the hairline at its edge. It is
-  open from a window 1100 points wide until the person closes it (273 for the sidebar, 440 for the conversation and 380 for the pane make 1093; it was 1240 until 2026-12-07, which left the default 1200 window without it). The choice
-  (`pane-open`) and the width (`pane-width`) are in the prefs. Under 1100 points it is a rune-ui Sheet ("Details") over the conversation's
-  right edge, shut until the band's button opens it, closed by Escape, its close button or a press outside; it never opens by itself. While it is shut the thread keeps Land (the overview is read for it) above the box, as Commit… stays on the newest card, so neither is only in the pane; at 1024 the three columns cannot fit (1033 at the least). Crossing 1100
+  open from a window 1150 points wide until the person closes it (329 for the sidebar's rail and card, 440 for the conversation and 381 for the pane make 1150; it was 1100 with the list sidebar, and 1240 until 2026-12-07, which left the default 1200 window without it). The choice
+  (`pane-open`) and the width (`pane-width`) are in the prefs. Under 1150 points it is a rune-ui Sheet ("Details") over the conversation's
+  right edge, shut until the band's button opens it, closed by Escape, its close button or a press outside; it never opens by itself. While it is shut the thread keeps Land (the overview is read for it) above the box, as Commit… stays on the newest card, so neither is only in the pane; at 1024 the three columns cannot fit (1089 at the least). Crossing 1150
   shuts the sheet.
 - **The header** is on the band's 52 point line: rune-ui's Tabs in the Pane variant (the chosen tab semibold with a 2 point underline;
   tabs that do not fit fold into "More tabs", the chosen one staying), then the pane button (`pane-hide`, ⌥⌘B). While the pane is shut

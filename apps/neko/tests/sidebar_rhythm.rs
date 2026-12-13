@@ -1,14 +1,14 @@
-//! The sidebar's one vertical rhythm (docs/knowledge/design.md, "Sidebar rhythm"), measured from the laid-out tree so it cannot drift:
-//! one row height, one row gap, a header that sits closer to its own rows than to the section above, one value between groups (the
-//! nav, the Cattains when a cat is at work, the workspaces).
+//! The sidebar's one vertical rhythm (docs/knowledge/design.md, "Sidebar"), measured from the laid-out tree so it cannot drift: one
+//! height for each kind of row, one row gap, a header that sits closer to its own rows than to the section above, one gap between
+//! Home's sections and one between project cards.
 
 mod support;
-use neko_app::sidebar::{GROUP_GAP_STEPS, ROW_GAP_STEPS, SECTION_GAP_STEPS, header, row_1, row_2};
+use neko_app::sidebar::draw::{CARD_GAP, HEAD, ROW_1, ROW_2, ROW_CAT, ROW_GAP, SEC_HEAD, SECTION_GAP};
 use support::*;
 
 type Rects = std::collections::HashMap<String, [f32; 4]>;
 
-/// The rect of every keyed element, by key (the leftmost, when a page reuses a sidebar row's key: Home's page is keyed "home" too).
+/// The rect of every keyed element, by key (the leftmost, when a page reuses a key).
 fn rects(rt: &rune::Runtime<neko_app::state::App>) -> Rects {
     let mut out = Rects::new();
     for e in rt.elements() {
@@ -44,92 +44,64 @@ fn near(a: f32, b: f32, what: &str) {
     assert!((a - b).abs() < 0.51, "{what}: {a} is not {b}");
 }
 
+/// Rows keyed `prefix<id>`, top to bottom: each `h` high and a row gap apart, the first a row gap under `head`.
+fn run(r: &Rects, at: &str, prefix: &str, h: f32, head: Option<&str>) -> usize {
+    let mut rows: Vec<(String, f32, f32)> = r.iter().filter(|(k, _)| is_row(k, prefix)).map(|(k, v)| (k.clone(), v[1], v[1] + v[3])).collect();
+    rows.sort_by(|a, b| a.1.total_cmp(&b.1));
+    for (k, y, b) in &rows {
+        near(b - y, h, &format!("{at}: {k} height"));
+    }
+    if let (Some(head), Some(first)) = (head, rows.first()) {
+        near(first.1 - bottom(r, head), ROW_GAP, &format!("{at}: {head} to its first row {}", first.0));
+    }
+    rows.len()
+}
+
+/// Rows in one list are a row gap apart.
+fn apart(r: &Rects, at: &str, prefix: &str) {
+    let mut rows: Vec<(String, f32, f32)> = r.iter().filter(|(k, _)| is_row(k, prefix)).map(|(k, v)| (k.clone(), v[1], v[1] + v[3])).collect();
+    rows.sort_by(|a, b| a.1.total_cmp(&b.1));
+    for w in rows.windows(2) {
+        near(w[1].1 - w[0].2, ROW_GAP, &format!("{at}: gap between {} and {}", w[0].0, w[1].0));
+    }
+}
+
 fn check(scene: &str, dark: bool) {
-    rune_ui_style::fonts::install(neko_app::ui::FONTS);
-    let t = neko_app::view::theme(dark, false);
-    let (row_gap, section_gap, group_gap) = (t.space.at(ROW_GAP_STEPS), t.space.at(SECTION_GAP_STEPS), t.space.at(GROUP_GAP_STEPS));
-    // The values themselves: a 36 point row, a 52 point two-line row, a 32 point header, gaps of 2, 12 and 20.
-    assert_eq!((row_1(&t), row_2(&t), header(&t)), (36.0, 52.0, 32.0));
-    assert_eq!((row_gap, section_gap, group_gap), (2.0, 12.0, 20.0));
-    assert!(section_gap > row_gap && group_gap > section_gap, "a header sits closer to its rows than sections are to each other, and groups are further apart");
+    assert_eq!((ROW_1, ROW_CAT, ROW_2, SEC_HEAD, HEAD), (30.0, 32.0, 44.0, 28.0, 44.0));
+    assert_eq!((ROW_GAP, CARD_GAP, SECTION_GAP), (2.0, 8.0, 20.0));
+    assert!(SECTION_GAP > CARD_GAP && CARD_GAP > ROW_GAP, "a header sits closer to its rows than sections are to each other");
     let sc = scenes().iter().find(|s| s.0 == scene).unwrap_or_else(|| panic!("no scene {scene}")).1;
-    let rt = runtime((1200.0, 800.0), dark, sc);
+    let rt = runtime((1200.0, 2400.0), dark, sc);
     let r = rects(&rt);
     let at = format!("{scene} {}", if dark { "dark" } else { "light" });
-
-    // The nav: one row height, one gap.
-    let nav = ["new-thread", "needs-you", "briefing", "rounds"];
-    for k in nav {
-        near(height(&r, k), row_1(&t), &format!("{at}: nav row {k} height"));
+    near(height(&r, "side-head"), HEAD, &format!("{at}: the card's header"));
+    for k in ["side-sec-cats", "side-sec-threads", "side-sec-projects"] {
+        near(height(&r, k), SEC_HEAD, &format!("{at}: {k} height"));
     }
-    for w in nav.windows(2) {
-        near(top(&r, w[1]) - bottom(&r, w[0]), row_gap, &format!("{at}: gap {} to {}", w[0], w[1]));
+    // Home's three sections, a section gap apart.
+    near(top(&r, "side-threads") - bottom(&r, "side-cats"), SECTION_GAP, &format!("{at}: Cats to Threads"));
+    near(top(&r, "side-projects") - bottom(&r, "side-threads"), SECTION_GAP, &format!("{at}: Threads to Projects"));
+    // Cats: compact rows; Threads: two-line rows; each run a row gap under its header, its rows a row gap apart.
+    if !rt.state.active_cats().is_empty() {
+        assert!(run(&r, &at, "cat-cat_", ROW_CAT, Some("side-sec-cats")) > 0, "{at}: cats");
+        apart(&r, &at, "cat-cat_");
     }
-
-    // The workspaces: each header a control high; its first row a row gap under it; rows a row gap apart; sections a section gap
-    // apart; the first section a group gap under the nav; Add workspace… a row gap under the last row.
-    let mut sections: Vec<(String, f32, f32)> = rt
-        .elements()
-        .into_iter()
-        .filter_map(|e| e.key.as_deref().filter(|k| k.starts_with("ws-") && k.ends_with("-section")).map(|k| (k.trim_end_matches("-section").to_owned(), e.rect[1], e.rect[1] + e.rect[3])))
-        .collect();
-    sections.sort_by(|a, b| a.1.total_cmp(&b.1));
-    assert!(!sections.is_empty(), "{at}: the sidebar shows projects");
-    for (head, _, _) in &sections {
-        near(height(&r, head), header(&t), &format!("{at}: header {head} height"));
+    if r.contains_key("side-threads-list") {
+        assert!(run(&r, &at, "top-task_", ROW_2, Some("side-sec-threads")) > 0, "{at}: threads");
+        apart(&r, &at, "top-task_");
     }
-    // Threads: its header a control high, a group gap under the nav (or the Cattains), the first project a row gap under it.
-    near(height(&r, "threads-head"), header(&t), &format!("{at}: Threads header height"));
-    near(top(&r, "workspaces") - bottom(&r, "threads-head"), row_gap, &format!("{at}: the Threads header to its first group"));
-    for w in sections.windows(2) {
-        near(w[1].1 - w[0].2, section_gap, &format!("{at}: gap between sections {} and {}", w[0].0, w[1].0));
+    // Project cards, a card gap apart; their headers one line high; their rows two lines high.
+    let mut cards: Vec<(String, f32, f32)> = r.iter().filter(|(k, _)| k.starts_with("ws-") && k.ends_with("-card")).map(|(k, v)| (k.clone(), v[1], v[1] + v[3])).collect();
+    cards.sort_by(|a, b| a.1.total_cmp(&b.1));
+    assert!(!cards.is_empty(), "{at}: the sidebar shows projects");
+    for w in cards.windows(2) {
+        near(w[1].1 - w[0].2, CARD_GAP, &format!("{at}: gap between {} and {}", w[0].0, w[1].0));
     }
-    let mut task_rows: Vec<(String, f32, f32)> = r.iter().filter(|(k, _)| is_row(k, "thread-task_")).map(|(k, v)| (k.clone(), v[1], v[1] + v[3])).collect();
-    task_rows.sort_by(|a, b| a.1.total_cmp(&b.1));
-    assert!(!task_rows.is_empty(), "{at}: the sidebar shows threads");
-    for (k, y, b) in &task_rows {
-        near(b - y, row_2(&t), &format!("{at}: thread row {k} height"));
+    for (card, _, _) in &cards {
+        let head = card.trim_end_matches("-card");
+        near(height(&r, head), ROW_1, &format!("{at}: {head} height"));
     }
-    for (head, _, _) in &sections {
-        // The first row under this header (if the section is open) is a row gap under it.
-        if let Some((k, y, _)) = task_rows.iter().find(|(_, y, _)| *y > bottom(&r, head) - 0.5 && *y < bottom(&r, head) + 1.0 + row_gap) {
-            near(y - bottom(&r, head), row_gap, &format!("{at}: {head} to its first row {k}"));
-        }
-    }
-    for w in task_rows.windows(2) {
-        // Rows in one section are a row gap apart; the next section's header lies between rows of different sections.
-        let between = sections.iter().any(|(_, y, _)| *y >= w[0].2 - 0.5 && *y <= w[1].1);
-        if !between {
-            near(w[1].1 - w[0].2, row_gap, &format!("{at}: gap between thread rows {} and {}", w[0].0, w[1].0));
-        }
-    }
-    let last = sections.last().expect("a section");
-    near(top(&r, "add-project") - last.2, row_gap, &format!("{at}: Add project… under the last section"));
-    near(height(&r, "add-project"), row_1(&t), &format!("{at}: Add project… height"));
-
-    // The Cattains (only when a cat is at work): a group gap under the nav and over the workspaces, a header a control high, then the
-    // cats and, under a cat with several tasks, its tasks: all rows of two lines, a row gap apart. Add workspace… is the last thing.
-    let cattains = r.contains_key("cattains-section");
-    if cattains {
-        near(top(&r, "cattains-head") - bottom(&r, "rounds"), group_gap, &format!("{at}: nav to the Cattains"));
-        near(top(&r, "threads-head") - bottom(&r, "cattains-section"), group_gap, &format!("{at}: Cattains to Threads"));
-        near(height(&r, "cattains-head"), header(&t), &format!("{at}: Cattains header height"));
-        let mut crew: Vec<(String, f32, f32)> = r.iter().filter(|(k, _)| is_row(k, "cat-cat_") || is_row(k, "cattain-thread-task_")).map(|(k, v)| (k.clone(), v[1], v[1] + v[3])).collect();
-        crew.sort_by(|a, b| a.1.total_cmp(&b.1));
-        assert!(!crew.is_empty(), "{at}: the Cats list cats");
-        near(crew[0].1 - bottom(&r, "cattains-head"), row_gap, &format!("{at}: the Cattains header to its first row"));
-        for c in &crew {
-            near(c.2 - c.1, row_2(&t), &format!("{at}: Cats row {} height", c.0));
-        }
-        for w in crew.windows(2) {
-            near(w[1].1 - w[0].2, row_gap, &format!("{at}: gap between Cats rows {} and {}", w[0].0, w[1].0));
-        }
-        near(top(&r, "cattains-head") + header(&t) + row_gap, crew[0].1, &format!("{at}: the section is its header and its rows"));
-    } else {
-        near(top(&r, "threads-head") - bottom(&r, "rounds"), group_gap, &format!("{at}: nav to Threads"));
-        assert!(!r.contains_key("cattains-head") && !r.contains_key("cattains"), "{at}: no cat at work, no section, no header");
-    }
-    assert!(!r.contains_key("new-cat") && !r.contains_key("cats-head"), "{at}: the sidebar has no New cat… and no Cats section");
+    run(&r, &at, "thread-task_", ROW_2, None);
 }
 
 #[test]
@@ -141,79 +113,67 @@ fn the_sidebar_keeps_one_rhythm() {
     }
 }
 
-/// A section header is a label: no fill at rest, and not after a click either (the click gives it focus, not a ring or a wash). Its
-/// hover and press washes are removed in `sidebar::section` (the headless element tree does not show a hover wash, so that part is
-/// checked in a render with the pointer over it, not here).
+/// A project card's header is a label with two buttons (its name and its chevron): no fill at rest, and none after a click either.
 #[test]
-fn a_section_header_has_no_fill_at_rest() {
+fn a_cards_header_has_no_fill_at_rest() {
     let sc = scenes().iter().find(|s| s.0 == "sparse-new-thread").expect("the scene").1;
     for dark in [false, true] {
         let mut rt = runtime((1200.0, 800.0), dark, sc);
         let fill = |rt: &rune::Runtime<neko_app::state::App>| rt.elements().into_iter().find(|e| e.key.as_deref() == Some("ws-ws_acme")).expect("the header").fill;
         assert_eq!(fill(&rt).a, 0.0, "at rest");
-        click(&mut rt, "ws-ws_acme");
+        click(&mut rt, "ws-ws_acme-fold");
         assert_eq!(fill(&rt).a, 0.0, "after a click");
     }
 }
 
-/// A row's title has the row's width at rest: a 32 character title is not cut at the sidebar's 256 points, and the thread's menu (which
-/// lies over the title's end only under the pointer) takes none of it.
+/// A row's title takes the row's width beside its lead and its age; a long title is cut, and the whole title is the row's name.
 #[test]
-fn a_thread_title_of_32_characters_fits_and_the_menu_takes_no_width_at_rest() {
+fn a_long_title_is_cut_and_said_whole() {
     let sc = scenes().iter().find(|s| s.0 == "workspaces").expect("the scene").1;
-    let title = "Rewrite the install page for 0.2";
-    assert_eq!(title.chars().count(), 32);
-    assert_eq!(neko_app::view::SIDEBAR, 256.0);
+    let title = "Rewrite the install page for 0.2 and keep the old one working";
     for dark in [false, true] {
-        let mut rt = runtime((1200.0, 800.0), dark, sc);
-        let id = rt.state.tasks.iter().find(|t| t.is_thread() && t.listed() && !t.archived && !t.settled).expect("a thread").id.clone();
+        let mut rt = runtime((1200.0, 2400.0), dark, sc);
+        let id = rt.state.tasks.iter().find(|t| t.listed() && !t.archived && !t.settled && !t.snoozed()).expect("a thread").id.clone();
+        let key = id.0.clone();
         rt.update(move |s, _| s.tasks.iter_mut().find(|t| t.id == id).expect("it").title = title.to_owned());
         settle(&mut rt);
-        let e = rt.elements().into_iter().find(|e| e.key.as_deref().is_some_and(|k| k.starts_with("thread-") && k.ends_with("-title")) && e.text.as_deref() == Some(title)).expect("the title");
-        assert!(!e.text_cut, "dark {dark}: the title is cut in a {} point box", e.rect[2]);
-        assert!(e.rect[2] >= 200.0, "dark {dark}: the title's box is {} points at rest", e.rect[2]);
+        let e = rt.elements().into_iter().find(|e| e.key.as_deref().is_some_and(|k| (k.starts_with("thread-") || k.starts_with("top-")) && k.ends_with("-title")) && e.text.as_deref() == Some(title)).expect("the title");
+        assert!(e.rect[2] >= 150.0, "dark {dark}: the title's box is {} points", e.rect[2]);
+        let row = rt.elements().into_iter().find(|e| e.key.as_deref() == Some(&format!("thread-{key}")) || e.key.as_deref() == Some(&format!("top-{key}"))).expect("its row");
+        assert_eq!(row.label.as_deref(), Some(title), "the whole title is its name");
     }
 }
 
-/// A crew thread nested under its Cattain is in that one row: not also in its project's group, so one thread is one row and the open
-/// one is the one selected row. The nested row's mark starts where the Cattain's name does.
+/// A thread is drawn at most twice on Home (in Threads, and in its project's card), never as a kitten's or a cat's own row; and each
+/// list selects one row at most: the open thread's.
 #[test]
-fn a_crew_thread_is_in_exactly_one_row_and_its_mark_aligns_with_the_cattains_name() {
-    for scene in ["crew-thread", "crew-at-work", "sidebar-cattains"] {
+fn a_thread_is_in_at_most_two_rows_and_each_list_selects_one() {
+    for scene in ["crew-thread", "crew-at-work", "sidebar-cattains", "task-open"] {
         let sc = scenes().iter().find(|s| s.0 == scene).unwrap_or_else(|| panic!("no scene {scene}")).1;
         for dark in [false, true] {
-            let rt = runtime((1200.0, 800.0), dark, sc);
+            let rt = runtime((1200.0, 2400.0), dark, sc);
             let at = format!("{scene} dark {dark}");
             let mut seen = std::collections::HashMap::<String, usize>::new();
             for e in rt.elements() {
                 let Some(k) = e.key.as_deref() else { continue };
-                let id = k.strip_prefix("cattain-thread-").or_else(|| k.strip_prefix("thread-")).filter(|rest| rest.starts_with("task_") && !rest.contains('-'));
+                let id = k.strip_prefix("top-").or_else(|| k.strip_prefix("thread-")).filter(|rest| rest.starts_with("task_") && !rest.contains('-'));
                 if let Some(id) = id {
                     *seen.entry(id.to_owned()).or_default() += 1;
                 }
             }
             assert!(!seen.is_empty(), "{at}: rows");
             for (id, n) in &seen {
-                assert_eq!(*n, 1, "{at}: {id} is in {n} rows");
+                assert!(*n <= 2, "{at}: {id} is in {n} rows");
+                let t = rt.state.tasks.iter().find(|t| &t.id.0 == id).expect("a thread");
+                assert!(t.listed(), "{at}: {id} is a listed thread");
             }
             let all = nodes(&rt.accessibility_json());
-            let chosen = all.iter().filter(|(_, n)| str_of(n, "role") == "list-box-option" && has(n, "states", "selected")).count();
-            assert!(chosen <= 1, "{at}: {chosen} selected rows");
-            if rt.state.open.is_some() {
-                assert_eq!(chosen, 1, "{at}: the open thread's one row is selected");
-            }
-            // Every nested mark starts at its Cattain's name.
-            let r = rects(&rt);
-            let mut nested = 0;
-            for (k, v) in &r {
-                let Some(id) = k.strip_prefix("cattain-thread-").and_then(|x| x.strip_suffix("-mark")) else { continue };
-                let cat = rt.state.tasks.iter().find(|t| t.id.0 == id).and_then(|t| t.crew_of().map(str::to_owned)).expect("a crew thread");
-                let name = r.get(&format!("cat-{cat}-name")).unwrap_or_else(|| panic!("{at}: the name of {cat}"));
-                assert!((v[0] - name[0]).abs() <= 1.0, "{at}: the mark of {id} at x {} and {cat}'s name at x {}", v[0], name[0]);
-                nested += 1;
-            }
-            if scene != "sidebar-cattains" {
-                assert!(nested >= 2, "{at}: the crew is nested under its Cattain");
+            for (i, (_, list)) in all.iter().enumerate() {
+                if str_of(list, "role") != "list-box" {
+                    continue;
+                }
+                let chosen = all.iter().filter(|(p, n)| *p == Some(i) && str_of(n, "role") == "list-box-option" && has(n, "states", "selected")).count();
+                assert!(chosen <= 1, "{at}: {chosen} selected rows in {}", str_of(list, "name"));
             }
         }
     }
@@ -240,7 +200,7 @@ fn the_content_and_the_pane_are_one_ground_in_dark() {
                 assert!(delta_e(card, ground) > 1.0, "hybrid: the sidebar card floats off the ground");
             }
             Some(neko_app::view::Surfaces::Flush) => {
-                let worst = [fill("sidebar-panel"), content, pane].iter().map(|c| delta_e(*c, ground)).fold(0.0, f32::max);
+                let worst = [fill("sidebar-card"), content, pane].iter().map(|c| delta_e(*c, ground)).fold(0.0, f32::max);
                 assert!(worst < 1.0, "A: the sidebar, content and pane are one ground (ΔE {worst:.2})");
             }
             _ => assert!(delta_e(card, ground) > 1.0, "B: the card is lifted off the ground ({card:?} on {ground:?})"),

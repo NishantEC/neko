@@ -1,12 +1,12 @@
 //! The lab's dev overlay: a compact floating card pinned to the window's bottom-right corner (House's floating surface, a hairline
 //! and an overlay's shadow), draggable by its header, folding to a small pill. Every control changes only the lab ([`super::Lab`]):
-//! the option, the data preset, the shape, each state's count, long titles, the look, the window's width, the folds and Shuffle.
-//! Keys while it has focus: 1–4 choose A–D, Escape closes the lab.
+//! the data preset, the shape, each state's count, long titles, the look, the window's width, the folds and Shuffle. Escape, while
+//! it has focus, closes the lab.
 
 use rune::{Color, El, Key, KeyEvent, Phase, Shadow, col, row, text};
 use rune_ui_style::{ButtonVariant, tabular, weight};
 
-use super::{Lab, Look, Opt, Preset};
+use super::{Lab, Look, Preset};
 use crate::state::App;
 use crate::ui::base::{Shape, Size, Theme};
 use crate::ui::button::Button;
@@ -37,14 +37,14 @@ pub fn overlay(s: &App, lab: &Lab, t: &Theme) -> El {
         let pill = row()
             .key("lab-pill")
             .role("button")
-            .label(format!("Sidebar lab, option {}. Show the lab's controls", lab.option.letter()))
+            .label("Sidebar lab. Show the lab's controls")
             .focusable(true)
             .h(t.control.md)
             .px(t.space.at(3.0))
             .gap(t.space.at(2.0))
             .center_y()
             .child(text("Lab").font(weight(t.ty.sm, t.ty.semibold)).color(t.ink()).a11y_hidden())
-            .child(text(format!("{} · {}", lab.option.letter(), lab.option.name())).font(t.ty.sm).color(t.ink_muted()).a11y_hidden())
+            .child(text("fake data").font(t.ty.sm).color(t.ink_muted()).a11y_hidden())
             .on_press(Lab::press(|l| l.collapsed = false))
             .on_key(keys);
         return at(card(t, pill).radius(t.control.md / 2.0));
@@ -63,8 +63,6 @@ pub fn overlay(s: &App, lab: &Lab, t: &Theme) -> El {
                 .px(t.space.at(3.0))
                 .pb(t.space.at(3.0))
                 .gap(gap)
-                .child(SegmentedControl::new("lab-option", "Option", &["A", "B", "C", "D", "E", "F"], lab.option.index()).size(Size::Sm).full().on_change(|s: &mut App, i| if let Some(l) = s.lab.as_mut() { l.option = Opt::ALL[i.min(5)] }).build(t))
-                .child(caption(t, lab.option.name()))
                 .child(section(t, "Data"))
                 .child(SegmentedControl::new("lab-preset", "Data preset", &["Empty", "New", "Power", "Extreme"], lab.preset.index()).size(Size::Sm).full().on_change(|s: &mut App, i| if let Some(l) = s.lab.as_mut() { l.apply_preset(Preset::ALL[i.min(3)]) }).build(t))
                 .child(stepper(t, "lab-projects", "Projects", lab.projects, 20, |l, n| l.projects = n))
@@ -112,7 +110,7 @@ pub fn overlay(s: &App, lab: &Lab, t: &Theme) -> El {
     at(card(t, panel))
 }
 
-/// 1–4 choose the option, Escape closes the lab.
+/// Escape closes the lab.
 fn keys(s: &mut App, ev: &KeyEvent, _: &mut rune::Tx) -> bool {
     let m = ev.mods;
     if m.cmd || m.ctrl || m.alt {
@@ -123,16 +121,6 @@ fn keys(s: &mut App, ev: &KeyEvent, _: &mut rune::Tx) -> bool {
             s.toggle_lab();
             true
         }
-        Key::Text(ch) => match ch.as_str() {
-            "1" | "2" | "3" | "4" | "5" | "6" => {
-                let i: usize = ch.parse().unwrap_or(1);
-                if let Some(l) = s.lab.as_mut() {
-                    l.option = Opt::ALL[i - 1];
-                }
-                true
-            }
-            _ => false,
-        },
         _ => false,
     }
 }
@@ -144,10 +132,6 @@ fn width_index(s: &App, lab: &Lab) -> usize {
 
 fn section(t: &Theme, words: &str) -> El {
     text(words.to_owned()).role("heading").level(3).font(weight(t.ty.xs, t.ty.semibold)).color(t.ink_faint()).pt(t.space.at(1.0))
-}
-
-fn caption(t: &Theme, words: &str) -> El {
-    text(words.to_owned()).font(t.ty.xs).color(t.ink_muted()).mt(-t.space.at(1.5))
 }
 
 fn small(t: &Theme, key: &str, words: &str, f: impl Fn(&mut Lab) + 'static) -> El {

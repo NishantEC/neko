@@ -151,21 +151,21 @@ booleans `pinned`, `settled`, `archived` (none is written until it is true).
 - **Requests:** `pin_task {task, pinned}`, `settle_task {task, settled}`, `archive_task {task, archived}`; each answers `task` and every
   screen hears `task_updated`.
 
-What the person sees (`sidebar.rs`, `shelf.rs`):
+What the person sees (`sidebar/`, `shelf.rs`; the sidebar is option E since 2026-12-13, `app-shell.md`, "The sidebar"):
 
-- **Pinned** is the first group under the Threads header (a pin glyph and the word, no fold: it is gone when nothing is pinned). Its rows
-  are the ordinary rows and each names its project at the right of line 2, as in the ungrouped list.
-- **Settled (n)** ends a group: a chevron, the word and the count, a control high, a row gap under the last row. Pressing it opens the
-  settled threads in place as ordinary rows; View ▸ Show settled keeps every fold open. A group with only settled threads shows just
-  its fold.
-- **Archived threads** are in no list. Search (⌘K, `search.md`) finds them, marked "archived"; View ▸ Show archived stays and adds an **Archived** fold at the end of Threads,
-  with the threads as rows naming their projects. This is the one thing the spec did not ask for.
-- **The row's menu** (the three dots under the pointer; it shows no key hints, see below): Pin to top or Unpin, Settle (off while the thread works) or Bring back, Mark as
-  unread or read, Archive or Restore, Remove thread…. The band's menu has Pin, Settle, Archive, then All changes and Remove thread….
+- **Pinned** threads lead their rank on Home's Threads and their project's card, and say "Pinned" to VoiceOver. There is no Pinned
+  group any more.
+- **Settled and snoozed** threads are out of the lists. One quiet line under Home's project cards counts them ("3 snoozed · 12
+  settled"); pressing it lists them as ordinary rows. Search's "Show settled threads" opens that line.
+- **Archived threads** are in no list. Search (⌘K, `search.md`) finds them, marked "archived"; Search's "Show archived threads" adds
+  them to the quiet line ("2 archived"), as rows.
+- **The row's menu** (a right-click on the row; it shows no key hints, see below): Pin to top or Unpin, Settle (off while the thread
+  works) or Bring back, Mark as unread or read, Archive or Restore, Snooze… or Unsnooze, Remove thread…. The band's menu has Pin,
+  Settle, Archive, then All changes and Remove thread….
 - **Keys:** ⌘⇧P and ⌘⇧S pin and settle **the thread in view** (whatever has focus: when a row leaves the list the focus moves, and the
   key must not act on a row the person did not choose); ⌃⌘A archives it and ⇧⌘U marks it unread (Thread menu); ⌃1 to ⌃9 open the
-  nth thread of the sidebar in the order it is drawn (Pinned, then each open group, its rows and then its settled ones when that fold
-  is open), read before a focused field types anything; ⌘[ and ⌘] (or ⌘⌥↑ and ⌘⌥↓) step to the thread before and after, wrapping.
+  nth thread in the threads' order (`App::thread_order`: pinned, then each project that is not folded, newest first, what needs the
+  person first), read before a focused field types anything; ⌘[ and ⌘] (or ⌘⌥↑ and ⌘⌥↓) step to the thread before and after, wrapping.
   A right-click on a row opens its menu. (⌥1 … ⌥9 were the keys until roast batch 5: Option types a character on a Mac, and a field
   with the keyboard typed it before the window saw the key.) The menus do not print the keys beside Pin and Settle: rune-ui's menu row sets its shortcut text in Inter, which the font rule (`tests/structure.rs`) refuses, so this is an upstream ask (`rune-ui-in-neko.md`); the keys are in this page and in app-shell.md. A bare `a` for Archive was left out for the reason `u` was: the list jumps to a typed name.
 - **Toasts** (rune-ui's Toast, bottom centre, polite): Settled, Archived and Unpinned each say what happened, name the thread and offer

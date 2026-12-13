@@ -75,7 +75,8 @@ The app holds no list of its own. It hides an item it answered at once, until th
 
 A plugin's card (`plugins.md`, `app-shell.md`) is led by a plug, in a group headed "Plugins", shows the exact command and what the plugin is handed, and has Allow, Deny and Open in Settings (the requests are still `approve_plugin` and `decline_plugin`); its notification has no buttons.
 
-A row under New thread in the sidebar, with the count. ⌘1 is New thread and ⌘2 this list. View has both, with their keys.
+The rail's Needs you, with the amber count, shows the same items in the sidebar's panel (a press on one opens its thread on its
+card); ⌘2 opens this page, and the rail lights Needs you while it is open. ⌘1 is New thread. View has both, with their keys.
 
 - One column. A group per workspace, its name as a small heading. Each item: a mark, the task's title, how long it has waited,
   what is asked in a line or two, and its answers. The row's description says the workspace and the wait.
@@ -172,7 +173,8 @@ Briefing says "You're caught up" only when none of these waits (`briefing.md`).
 
 ## The sidebar and the Dock
 
-- Each task row keeps its one mark. A workspace section's count is how many items wait there (not what is working).
+- Each thread row keeps its one mark. A project card's amber count is how many of its threads need the person (not what is working).
+  The rail's count on Needs you is everything waiting, as the Dock's.
 - The Dock badge is the number of items (`WindowHandle::set_taskbar`), cleared at zero, off with its switch. A suggestion is not counted.
 
 ## Notifications

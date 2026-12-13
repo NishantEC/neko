@@ -11,7 +11,7 @@ This is the app's one design: there is no look switch.
 | `themes/neko.json` | The colours (warm neutrals; the deep teal is the theme's `identity` ramp and role, `blue` is the kit's blue), the type steps (`type.<step>`), the scrim (`number.scrim`), radius 9.6, continuous corners, Figtree. |
 | `view.rs` | `theme()` (the theme file as it is), `raised` and `well` surfaces, `state_ink`. |
 | `faces.rs` | The drawn face per face id, its ground, the wash and the `NEKO_CAT_ART` override, given to rune-ui's `Portrait` (the tile, the working ring, the state dots). |
-| `sidebar.rs`, `new_thread_view.rs`, `turn.rs`, `cattain_view.rs`, `review_view.rs` | The sidebar (the floating card), New thread, a turn's pieces and the receipt, a cat's thread and pane. |
+| `sidebar/draw.rs`, `new_thread_view.rs`, `turn.rs`, `cattain_view.rs`, `review_view.rs` | The sidebar (the rail and the floating card), New thread, a turn's pieces and the receipt, a cat's thread and pane. |
 
 ## Type scale (Figtree)
 
@@ -74,71 +74,76 @@ destructive) and says "Claude asks" ("Kitten 1 asks" for a kitten); a Needs you 
 plugin). A cat's portrait appears only where a cat is the subject: its own thread (band, turns, intro, Profile), a round's card, the cats, Settings ▸ Cats and a clowder chip. A task a cat was given shows
 the cat's name as quiet text in the band.
 
-## Sidebar rhythm
+## Sidebar
 
-One vertical rhythm for the whole sidebar, in steps of the theme's 4 point unit (`sidebar.rs`: `ROW_GAP_STEPS`, `SECTION_GAP_STEPS`,
-`GROUP_GAP_STEPS`, `row_1`, `row_2`, `header`; measured from the laid-out tree by `tests/sidebar_rhythm.rs`):
+Option E of the Sidebar lab, the owner's pick (2026-12-13; `app-shell.md`, "The sidebar"; drawn by `sidebar/draw.rs`, the same code
+for the app and the lab). Pictures: `scripts/snap.sh` (the scenes `sidebar-lab-*` and every app scene); the lab's renders are in the
+private design folder, `sidebar-study/option-e/`, and the real sidebar matches them pixel for pixel except the Cats tile (below).
+
+**The rail.** 56 points of the window's ground, under the traffic lights. Places only, as 16 point icons on one stroke in 36 point
+tiles 4 apart: Home, Needs you (inbox), Cats (a paw: the earlier cat's head read as a box at 16 points; there is no Lucide set in
+rune-ui and new art was not wanted, so the clearest glyph Neko already had), Rounds, Briefing (a sun rising), Usage (a dial); Help
+and Settings at the foot. The lit tile is a raised pebble in the card's colour with its hairline and a soft contact shadow, so the
+tile and the card it opens read as one surface; the others take the row material's wash under the pointer. Needs you's count is the
+amber solid, 16 high, over the tile's top right corner, ringed in what it sits on. The rail's first tile sits on the card header's
+centre line.
+
+**The card.** House's floating card (`sidebar::panel`: inset 8 from the window, radius 14, a hairline, a soft shadow, lit from above
+in dark), 256 points wide, starting under the lights (`draw::card_top`, 44). Its header is 44 high: the place's name in the base step,
+semibold, then its ghost buttons.
+
+**Filipiuk's rule.** "Home", every section's header, each row's lead (a face, a mark, a folder) and the quiet line's icon start at
+one x, 16 points from the card's left edge (`ICON_X`); every title, name and line starts at another, 44 (`TEXT_X`). The hover and
+selected pills reach 8 points left of the first. Ages end 16 points from the card's right, mirrored (tested).
+
+**Rhythm** (`draw.rs`; measured from the laid-out tree by `tests/sidebar_rhythm.rs`):
 
 | What | Value |
 | --- | --- |
-| A one-line row (New thread, Needs you, Briefing, Rounds, Add project…, Show more) | 36 (`metrics.row`) |
-| A two-line row (a thread, a cat in Cats) | 52 (a row and one step either side) |
-| A section or group header (Cats, Threads, a project) | 32 (`control.sm`: its buttons are this high) |
-| Gap between any two stacked rows (a cat and its nested threads too), a header and its first row (the Threads header and its first project too), a list and Add project… | 2 (half a step) |
-| Gap between project groups | 12 (3 steps) |
-| Gap between sections (the nav, the cats when a cat is at work, Threads with Add project…) | 20 (5 steps) |
+| A section's header (Cats, Threads, Projects) | 28 |
+| A cat on Home (face, name, state · what it does, one dot) | 32 |
+| A two-line row (a thread; a cat in the Cats place; a Needs you item) | 44 |
+| A one-line row (a project card's header, a clowder thread, a quiet row) | 30 |
+| Between stacked rows, and a header and its first row | 2 |
+| Between project cards | 8 |
+| Between Home's sections | 20 |
 
-So a header sits 2 points over its own rows and 12 under the section above: it belongs to what is below it. Add project… is a row like the others, a row gap under the list. A section header is a label, not a row: it has no wash at rest, under
-the pointer or when pressed (only the keyboard's focus ring), because a wash on a full-width pill reads as the selected row. The
-earlier build gave headers the row material, so a header the pointer rested on after a click (to fold or open it) looked selected,
-and its pill ran into the first thread row under it (a 1 point gap).
+A header sits 2 points over its rows and 20 under the section above: it belongs to what is below it. A section header is a label: no
+wash. A project card's header is a label holding two buttons (the name, the chevron): a faint wash under the pointer, none pressed,
+the focus ring for the keys.
 
-The sidebar is 256 points wide (`view::SIDEBAR`, fixed: a resizable split is an upstream ask).
+**A thread's row** is 44 points, two lines. It leads with one mark (`status_mark.rs`): the turning ring, the amber or red dot, or at
+rest the blue unread dot; an unread title is semibold either way. Line 1: the title in the sm step, cut with an ellipsis (its whole
+title is its name and its tooltip), its age in tabular xs at the right. Line 2 in xs: the project (where the list crosses projects) ·
+the state word (Needs you amber, Failed red, Working, Done, else its last line) · the pull request (its number, green while open) ·
+its kittens (a paw and the count), apart by faint middle dots. The open row is House's raised pebble (the selected wash where
+everything is flat).
 
-## Threads
+**A project's card** is a step lifted from the panel (`draw::tile_bg`), a hairline, radius 14 + 4: the folder in the project's tint
+(eight hues, taken toward the ink until they read), the name in sm semibold with its chevron, the amber count when something waits;
+its three latest threads; "and N more" in the second ink.
 
-The section under the cats (`sidebar::threads_section`, `threads.md`). Header: "Threads", the same small semibold second-ink step as
-"cats", with View (three lines of different lengths) and New thread (+) as ghost buttons at its right. Under it one group per
-project: the project's name in the sm medium step in the second ink, a chevron, an amber count when something waits, and on hover
-or focus its New thread and its menu; the group's header is a label, so it takes no wash. The header "Threads" and a project's name
-differ in weight only, because a second weight of colour would add chrome: the owner asked for less.
-
-A thread's row is 52 points, two lines, in the sidebar's own row material (hover, focus ring only for the keys, the open thread the
-selected wash). It leads with the **status mark** (`status_mark.rs`): 12 points in a 16 point slot, an amber dot for Needs you, a red
-dot for Failed, a small turning ring in the identity teal for Working, nothing for Idle. No cat's portrait leads a row any more: a
-face means a cat. Line 1 is the title in the sm step (13/18; semibold while unread) with the row's whole width at rest: a 32
-character title fits at 256 points (tested). Line 2 is the xs step (12/16): `Needs you: …` amber, `Failed: …` red, else the agent's
-last line in the second ink, and at its right, always, the age in tabular xs in a 28 point slot. No "Working" word: the ring says
-it. Under the pointer the thread's menu (three dots) lies over the title's right end on the row's own ground; it takes no width at
-rest. Where the row is not under its project (the one list, Pinned, a cat's clowder) the project's name sits before the age in the
-faint ink. The mark, the amber and the red are each taken toward their strong ink until they read against the panel (tested in both
-looks). Nothing in a row is a portrait, a card or a badge.
+**A cat on Home** is one compact line: the 20 point face (its ring turning while it works), the name in sm medium, the state word
+(Needs you amber, Stuck red, Working, Napping faint) · what it does, faint; one dot at the right when it needs the person or could
+not go on.
 
 ### Pinned, Settled and toasts (S8)
 
-**Pinned** is a group heading in the project headings' own step (sm medium, second ink) led by a pin glyph where a project has its chevron,
-so the glyph and the chevrons share a column; it has no fold, no count and no wash. Its rows are the ordinary two-line rows. **Settled (n)**
-is a fold line a control high in the faint ink (sm medium, the count tabular in xs at the right), set a row gap under its group's last row, so
-a group ends in one quiet line and the next group is a section gap away. Pressing it opens ordinary rows under it; nothing is dimmed, because
-a settled thread is put away, not disabled. Both keep the sidebar's one rhythm (`tests/shelf.rs`, `tests/sidebar_rhythm.rs`). The **toast** is
-rune-ui's floating card at the bottom centre: a title ("Settled"), the thread's title under it in the second ink, Undo as a secondary small
-button and a dismiss cross; it comes in from the bottom edge (not under Reduce Motion) and goes after the kit's 8 seconds. A refusal is the same card
-with a warning icon and one line. Pictures: the scenes `threads-pinned`, `threads-settled`, `threads-settled-open`, `threads-archived`,
-`threads-pinned-menu`, `threads-toast-settled` and `thread-band-menu`.
+A pinned thread leads its project's card and its rank on Home, and says "Pinned" to VoiceOver; there is no Pinned group. Settled and
+snoozed threads are out of the lists; one quiet line under the cards counts them ("3 snoozed · 12 settled", an archive box) and a
+press lists them as ordinary rows. The **toast** is rune-ui's floating card at the bottom centre: a title ("Settled"), the thread's
+title under it in the second ink, Undo as a secondary small button and a dismiss cross; it comes in from the bottom edge (not under
+Reduce Motion) and goes after the kit's 8 seconds. A refusal is the same card with a warning icon and one line. Pictures: the scenes
+`threads-pinned`, `threads-settled`, `threads-settled-open`, `threads-archived`, `threads-pinned-menu`, `threads-toast-settled` and
+`thread-band-menu`.
 
 ## The cats
 
-The sidebar's section for the cats at work, under the nav and above Threads (`sidebar::cattains`). Header: "Cats", the small
-semibold step in the second ink, a control high (32), no wash. A row is the 28 point portrait (ring while it works, amber dot when it
-needs the person), the cat's name (base, medium; semibold while its page is open, raised pebble) and one line in the xs step: the
-working task's title in the second ink, `needs you: Run a command` in amber, `working on 2` in the identity teal. A cat with several
-tasks at work nests them under it as the ordinary task rows, stepped in 12 points (narrower, so the pebble and the hit area step in
-too); they sit a row gap apart like every row. Napping cats are not listed and with none at work the section is absent: no header, no
-empty line, and Threads rises to a group gap under the nav. The word is the owner's: cats. A cat's nested threads are the ordinary thread rows (status mark, no portrait), stepped in
-so their mark starts where the cat's name does (`sidebar::nest_indent`). **A thread of a cat's clowder is in exactly one row:**
-while it is nested under its cat it leaves its project's group and Pinned (`App::nested_crew`) and names its project on line 2, so
-one thread is one row and the open one is the one selected row (tested). The open cat and one made this session stay in the
-section even while they nap; their line is their purpose.
+On Home, the top six cats as compact rows (see "Sidebar"); in the Cats place, every cat as a two-line row (the face, the name and its
+state word, its purpose), its clowder threads nested under it as one-line rows (the mark, the title, the age; folded for a napping
+cat, a chevron for the pointer that stays out of the accessibility tree, Left and Right for the keys), busy cats under "At work" and
+napping ones under "Napping". The word is the owner's: cats. With no cat, one quiet row: a dashed ring with a plus, "New cat…", and
+what a cat is.
 
 ## Rounds
 
@@ -268,7 +273,7 @@ the second ink, the chosen one semibold with a 2 point underline), the pane butt
 semibold, the second ink) with a faint count, 24 points apart; rows are 32 to 44 points, hover on the row material, with the right slot swapping its quiet state word or age for
 the row's actions under the pointer (as a thread's row does). Needs you leads with an amber dot, a kitten with its status mark and its number in semibold, the files in mono with
 only the figures that say something. Overview has no card around anything. Tabs share one body that fades in when it replaces
-another. The sheet under 1100 points is rune-ui's Sheet (the floating material, rounded on its free edges, a scrim) holding the same
+another. The sheet under 1150 points is rune-ui's Sheet (the floating material, rounded on its free edges, a scrim) holding the same
 tabs. Renders: `scripts/snap.sh` pictures `pane-overview*`, `review*`, `pane-changes-*` and `pane-kitten-*`.
 
 ## The search palette (S9)

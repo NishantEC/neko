@@ -56,7 +56,10 @@ fn a_thread_that_asked_the_person_ends_on_the_question_and_says_whose_it_is() {
     assert!(t.iter().any(|x| x == "Kitten 1 asked, through Claude"), "whose it is, in a second line: {t:?}");
     assert!(has_key(&rt, "question-block"));
     assert!(t.iter().any(|x| x.starts_with("Asks you (via Claude): ")), "the card says the person has it: {t:?}");
-    assert!(t.iter().any(|x| x.starts_with("Needs you · ") && x.ends_with(" · Kitten 1")), "the row says whose: {t:?}");
+    // The sidebar's row: "Needs you" on its second line, and whose it is in what it says ("Needs you · … · Kitten 1").
+    assert!(t.iter().any(|x| x == "Needs you"), "the row's word: {t:?}");
+    let said: Vec<String> = nodes(&rt.accessibility_json()).into_iter().filter(|(_, n)| str_of(n, "role") == "list-box-option").map(|(_, n)| str_of(&n, "description").to_owned()).collect();
+    assert!(said.iter().any(|d| d.contains("Needs you \u{b7} ") && d.contains(" \u{b7} Kitten 1")), "the row says whose: {said:?}");
 }
 
 #[test]

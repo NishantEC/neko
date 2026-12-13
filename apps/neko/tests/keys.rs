@@ -1,5 +1,5 @@
 //! The keyboard, with real key events through the real app: Tab once round every control in reading order, the arrows in the
-//! sidebar's list, Return to open, Return to send and Shift+Return for a new line, Escape to give focus back, ⌘N and ⌃⌘S; and its
+//! sidebar's lists and the rail, Return to open, Return to send and Shift+Return for a new line, Escape to give focus back, ⌘N and ⌃⌘S; and its
 //! safety: Escape never answers a request or stops a run from a composer with words, a request never takes the keyboard from them,
 //! ⌘↩ and ⌘⌫ answer it, ⌘. stops (asking first when kittens would stop too), ⌃1 … ⌃9 switch threads without typing.
 
@@ -19,7 +19,7 @@ fn focus(rt: &rune::Runtime<neko_app::state::App>) -> Option<String> {
 fn tab_reaches_every_control_once_in_reading_order() {
     let mut rt = runtime((1200.0, 800.0), false, scene("tasks-home"));
     let mut seen = Vec::new();
-    for _ in 0..20 {
+    for _ in 0..24 {
         tab(&mut rt, false);
         let Some(k) = focus(&rt) else { continue };
         if seen.first() == Some(&k) {
@@ -30,16 +30,15 @@ fn tab_reaches_every_control_once_in_reading_order() {
     assert_eq!(
         seen,
         [
+            "rail-home",
+            "rail-help",
             "search-open",
-            "sidebar-hide",
-            "new-thread",
-            "needs-you",
-            "briefing",
-            "rounds",
-            "threads-view-button",
             "threads-new",
-            "ws-default",
-            "ws-default-new",
+            "side-cats-all",
+            "cat-cat_miso",
+            "top-task_00000000000000000000000004",
+            "ws-default-fold",
+            "thread-task_00000000000000000000000004",
             "add-project",
             "composer-input",
             "reply-attach",
@@ -48,10 +47,10 @@ fn tab_reaches_every_control_once_in_reading_order() {
             "chip-access",
             "workspace-picker"
         ],
-        "Search then Hide sidebar (the band), New thread, then Needs you, the Briefing and Rounds (no thread has a cat, so no Cats stop); Threads' View and New thread are their own; the groups and their rows are one stop; a group's New thread is its own; there is no New cat…; the words, the + (attach), then the composer's Recipe, Model and Access chips (Effort only where Claude Code has the flag), then the project chip under the composer (the empty composer's Send is off, and No project offers no worktree or branch); no house, no cat tiles"
+        "the rail's places (one stop, on the lit Home), Help and Settings (one stop); the card's Search and New thread; Home's lists: Cats' All ›, the cats (one stop), the threads (one stop), No project's chevron (it has no page), its threads (one stop), Add project… (no project of the person's yet); then the composer's words, the + (attach), the Recipe, Model and Access chips (Effort only where Claude Code has the flag), then the project chip under the composer"
     );
     // Round once, the focus is back on the first control; Shift+Tab walks back the same way, wrapping.
-    assert_eq!(focus(&rt).as_deref(), Some("search-open"));
+    assert_eq!(focus(&rt).as_deref(), Some("rail-home"));
     tab(&mut rt, true);
     assert_eq!(focus(&rt).as_deref(), Some("workspace-picker"));
     tab(&mut rt, true);
@@ -61,65 +60,79 @@ fn tab_reaches_every_control_once_in_reading_order() {
 #[test]
 fn the_arrows_move_in_the_list_and_return_opens() {
     let mut rt = runtime((1200.0, 800.0), false, scene("tasks-home"));
-    for _ in 0..9 {
+    for _ in 0..7 {
         tab(&mut rt, false);
     }
-    assert_eq!(focus(&rt).as_deref(), Some("ws-default"), "with no thread open, the list's stop is the first section");
+    assert_eq!(focus(&rt).as_deref(), Some("top-task_00000000000000000000000004"), "with no thread open, Threads' stop is its first row");
     press(&mut rt, Key::Down, Mods::default());
-    assert_eq!(focus(&rt).as_deref(), Some("thread-task_00000000000000000000000004"), "Down goes from a section to its first row");
-    press(&mut rt, Key::Down, Mods::default());
-    assert_eq!(focus(&rt).as_deref(), Some("thread-task_00000000000000000000000003"), "Down moves to the next row");
+    let second = focus(&rt).expect("a row");
+    assert!(second.starts_with("top-task_") && second != "top-task_00000000000000000000000004", "Down moves to the next row: {second}");
     assert_eq!(rt.state.open, None, "moving does not open");
     press(&mut rt, Key::Enter, Mods::default());
-    assert_eq!(rt.state.open.as_ref().map(|t| t.0.as_str()), Some("task_00000000000000000000000003"), "Return opens the row");
+    assert_eq!(rt.state.open.as_ref().map(|t| format!("top-{}", t.0)), Some(second), "Return opens the row");
     press(&mut rt, Key::Escape, Mods::default());
     assert_eq!(focus(&rt), None, "Escape gives the focus back");
+    // The rail: one stop; the arrows move between the places and Return shows one.
+    let mut rt = runtime((1200.0, 800.0), false, scene("tasks-home"));
+    tab(&mut rt, false);
+    assert_eq!(focus(&rt).as_deref(), Some("rail-home"));
+    press(&mut rt, Key::Down, Mods::default());
+    assert_eq!(focus(&rt).as_deref(), Some("rail-needs-you"));
+    press(&mut rt, Key::Down, Mods::default());
+    assert_eq!(focus(&rt).as_deref(), Some("rail-cats"));
+    press(&mut rt, Key::Enter, Mods::default());
+    assert_eq!(rt.state.side_place, neko_app::sidebar::model::Place::Cats, "Return shows the place");
 }
 
 #[test]
-fn the_keys_move_through_sections_fold_them_and_type_to_select() {
-    let mut rt = runtime((1200.0, 800.0), false, scene("workspaces"));
-    // The list's one stop is its first header: acme-api (No project is the last group).
-    for _ in 0..30 {
-        if focus(&rt).as_deref() == Some("ws-ws_acme") {
+fn the_keys_fold_a_card_and_move_a_project() {
+    let mut rt = runtime((1200.0, 2400.0), false, scene("workspaces"));
+    // A card's name is a stop of its own; Left folds the card, Right opens it, Return opens the Project page.
+    for _ in 0..40 {
+        if focus(&rt).as_deref() == Some("ws-ws_acme-open") {
             break;
         }
         tab(&mut rt, false);
     }
-    assert_eq!(focus(&rt).as_deref(), Some("ws-ws_acme"), "Tab stops on the first project");
-    // acme-api has three threads; Down goes through them into the next header.
-    for _ in 0..4 {
-        press(&mut rt, Key::Down, Mods::default());
-    }
-    assert_eq!(focus(&rt).as_deref(), Some("ws-ws_web"), "Down crosses from one group into the next");
-    for _ in 0..4 {
-        press(&mut rt, Key::Up, Mods::default());
-    }
-    assert_eq!(focus(&rt).as_deref(), Some("ws-ws_acme"));
+    assert_eq!(focus(&rt).as_deref(), Some("ws-ws_acme-open"), "Tab reaches the first project's name");
     press(&mut rt, Key::Left, Mods::default());
-    assert!(rt.state.folded.contains("ws_acme"), "Left folds a section");
-    press(&mut rt, Key::Down, Mods::default());
-    assert_eq!(focus(&rt).as_deref(), Some("ws-ws_web"), "a folded section's rows are passed over");
-    press(&mut rt, Key::Up, Mods::default());
+    assert!(rt.state.folded.contains("ws_acme"), "Left folds a card");
     press(&mut rt, Key::Right, Mods::default());
     assert!(!rt.state.folded.contains("ws_acme"), "Right opens it again");
+    // The cards are one list for the keys: Down goes from the name to its chevron; Return there folds.
+    press(&mut rt, Key::Down, Mods::default());
+    assert_eq!(focus(&rt).as_deref(), Some("ws-ws_acme-fold"));
     press(&mut rt, Key::Enter, Mods::default());
-    assert!(rt.state.folded.contains("ws_acme"), "Return folds it too");
-    press(&mut rt, Key::Text("n".into()), Mods::default());
-    assert_eq!(focus(&rt).as_deref(), Some("ws-ws_notes"), "typing a name goes to it");
+    assert!(rt.state.folded.contains("ws_acme"), "Return on the chevron folds it");
+    press(&mut rt, Key::Enter, Mods::default());
+    assert!(!rt.state.folded.contains("ws_acme"));
+    press(&mut rt, Key::Down, Mods::default());
+    assert_eq!(focus(&rt).as_deref(), Some("ws-ws_web-open"), "Down goes on to the next card's name");
+    press(&mut rt, Key::Up, Mods::default());
+    press(&mut rt, Key::Up, Mods::default());
+    assert_eq!(focus(&rt).as_deref(), Some("ws-ws_acme-open"));
+    press(&mut rt, Key::Enter, Mods::default());
+    assert_eq!(rt.state.project_open.as_deref(), Some("ws_acme"), "Return on the name opens the Project page");
     assert!(rt.state.can_move("ws_web", -1) && !rt.state.can_move("ws_acme", -1), "Move up is there for all but the first");
 }
 
 #[test]
-fn the_section_button_starts_a_task_there_and_command_n_follows_the_task_in_view() {
+fn new_thread_follows_the_thread_in_view() {
     let mut rt = runtime((1200.0, 800.0), false, scene("workspace-task"));
     assert_eq!(rt.state.window_title(), "Rename the Settings button to Preferences across the app — acme-api");
     rt.update(|s, _| s.choose_workspace(neko_protocol::GENERAL));
     press(&mut rt, Key::Command('n'), Mods { cmd: true, ..Mods::default() });
     assert_eq!((rt.state.open.as_ref(), rt.state.workspace.as_str()), (None, "ws_acme"), "⌘N: a new thread in the project of the thread in view");
     assert_eq!(focus(&rt).as_deref(), Some("composer-input"));
-    click(&mut rt, "ws-ws_web-new");
-    assert_eq!(rt.state.workspace.as_str(), "ws_web", "a section's New thread picks its project");
+    // Open a thread of acme-web, then the card's New thread (+): the new thread is in acme-web.
+    let web = rt.state.tasks.iter().find(|t| t.listed() && t.workspace == "ws_web" && !t.settled && !t.archived && !t.snoozed()).expect("a thread of ws_web").id.clone();
+    rt.update(move |s, _| s.open_task_id(&web));
+    settle(&mut rt);
+    click(&mut rt, "threads-new");
+    assert_eq!((rt.state.open.as_ref(), rt.state.workspace.as_str()), (None, "ws_web"), "the + follows the thread in view");
+    // A frame past the page's fade, so New thread's picker can be pressed.
+    rt.frame(0.3);
+    settle(&mut rt);
     click(&mut rt, "workspace-picker");
     assert!(rt.state.picker_open);
     settle(&mut rt);
@@ -332,11 +345,11 @@ fn escape_stops_only_from_an_empty_composer_and_command_period_from_anywhere() {
     assert_eq!(rt.state.stops.len(), 2, "⌘. with nothing focused");
     for _ in 0..60 {
         tab(&mut rt, false);
-        if focus(&rt).is_some_and(|k| k.starts_with("ws-") || k.starts_with("thread-")) {
+        if focus(&rt).is_some_and(|k| k.starts_with("ws-") || k.starts_with("thread-") || k.starts_with("top-")) {
             break;
         }
     }
-    assert!(focus(&rt).is_some_and(|k| k.starts_with("ws-") || k.starts_with("thread-")), "{:?}", focus(&rt));
+    assert!(focus(&rt).is_some_and(|k| k.starts_with("ws-") || k.starts_with("thread-") || k.starts_with("top-")), "{:?}", focus(&rt));
     press(&mut rt, Key::Command('.'), cmd());
     assert_eq!(rt.state.stops.len(), 3, "⌘. from the sidebar");
 }
@@ -383,7 +396,7 @@ fn control_digits_switch_threads_without_typing_into_the_composer() {
 fn a_right_click_on_a_thread_row_opens_its_menu_and_nothing_else() {
     let mut rt = runtime((1200.0, 800.0), false, scene("tasks-home"));
     let id = rt.state.thread_order()[0].clone();
-    let (x, y) = rt.find(&format!("thread-{}", id.0)).expect("its row");
+    let (x, y) = rt.find(&format!("thread-{}", id.0)).or_else(|| rt.find(&format!("top-{}", id.0))).expect("its row");
     rt.secondary_down(x, y);
     rt.secondary_up(x, y);
     settle(&mut rt);
