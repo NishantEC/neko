@@ -24,6 +24,11 @@ pub const SCENES: &[Scene] = &[
     ("sidebar-lab-c", |s| sidebar_lab(s, crate::sidebar_lab::Opt::C)),
     ("sidebar-lab-d", |s| sidebar_lab(s, crate::sidebar_lab::Opt::D)),
     ("sidebar-lab-pill", |s| { sidebar_lab(s, crate::sidebar_lab::Opt::A); if let Some(l) = s.lab.as_mut() { l.collapsed = true; } }),
+    // Option A on the other presets, and with a row selected, a cat folded open and a project's shelf open.
+    ("sidebar-lab-a-empty", |s| crate::sidebar_lab::option_a::scene(s, crate::sidebar_lab::Preset::Empty, false)),
+    ("sidebar-lab-a-new", |s| crate::sidebar_lab::option_a::scene(s, crate::sidebar_lab::Preset::NewUser, false)),
+    ("sidebar-lab-a-extreme", |s| crate::sidebar_lab::option_a::scene(s, crate::sidebar_lab::Preset::Extreme, false)),
+    ("sidebar-lab-a-states", |s| crate::sidebar_lab::option_a::scene(s, crate::sidebar_lab::Preset::Power, true)),
     ("new-thread", |_| {}),
     ("new-thread-typed", |s| { new_thread_typed(s); finish(s) }),
     ("new-thread-folder", |s| { new_thread_folder(s); finish(s) }),
