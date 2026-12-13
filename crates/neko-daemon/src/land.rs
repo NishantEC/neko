@@ -339,8 +339,11 @@ fn fork_point(shared: &Shared, task: &TaskId) -> Option<String> {
     core.store.place(task).ok().flatten().and_then(|p| p.base_commit)
 }
 
+/// Looks only: the Overview and the Land row ask this every time a run ends, so a worktree tidied away after a run that changed
+/// nothing is not made again here (`plan_with` needs the branch, never the folder; a tidied branch is gone, so there is nothing to land).
+/// Ten such threads left eleven worktrees before (stress test, 2026-12-13).
 fn plan(shared: &Shared, task: &TaskId) -> Option<Plan> {
-    let own = own(shared, task).ok()?;
+    let own = own_quiet(shared, task)?;
     plan_with(shared, task, own)
 }
 
@@ -411,7 +414,7 @@ pub fn committed(shared: &Shared, task: &TaskId) -> Option<neko_protocol::undo::
 /// The Overview says "Committed on neko/…" with it once the branch has landed and no Land row shows.
 pub fn committed_landed(shared: &Shared, task: &TaskId) -> Option<neko_protocol::undo::Committed> {
     let (_, _, branch, _, before, _) = landings(shared, task).pop()?;
-    let own = own(shared, task).ok()?;
+    let own = own_quiet(shared, task)?;
     let repo = Git(own.repo.clone());
     let mb = repo.out(&["merge-base", &before, &branch])?;
     let folder = neko_core::checkpoint::Folder { kind: neko_core::checkpoint::Kind::Repo, work: own.repo.clone(), shadow: None };

@@ -191,3 +191,29 @@ fn words_sent_while_a_request_waits_are_kept_and_read_after_the_answer() {
         assert!(said.contains(w), "{w} was read: {said}");
     }
 }
+
+/// A thread in a git project that changes nothing leaves no worktree and no neko/ branch when its run ends, and looking at it (its
+/// Overview, its Land row: what the app asks when the run ends) never makes them again. The QA rig's `tidy` found eleven worktrees
+/// after ten such threads (stress test, 2026-12-13).
+#[test]
+fn a_thread_that_changes_nothing_leaves_no_worktree_and_looking_at_it_makes_none() {
+    let dir = temp_dir("abuse-tidy");
+    let r = repo(&dir);
+    let d = Daemon::start_in(dir.clone());
+    let mut c = client(&d);
+    let Reply::Workspace { workspace, .. } = c.request(Request::AddWorkspace { folder: r.to_string_lossy().into_owned() }).unwrap() else { panic!("add") };
+    let Reply::Task { task: t } = c.request(Request::CreateTask { crew: None, words: "Quick look [fake:plain]".into(), workspace: Some(workspace.id.clone()), in_folder: false, from_branch: None, choices: Default::default() }).unwrap() else { panic!("create") };
+    until("the run to end", || transcript(&mut c, &t.id).runs.last().is_some_and(|r| r.status == RunStatus::Done) && task(&mut c, &t.id).thread_status == ThreadStatus::Idle);
+    let end = Instant::now() + Duration::from_secs(5);
+    while git(&r, &["worktree", "list"]).lines().count() > 1 && Instant::now() < end {
+        std::thread::sleep(Duration::from_millis(50));
+    }
+    assert_eq!(git(&r, &["worktree", "list"]).lines().count(), 1, "{}", git(&r, &["worktree", "list"]));
+    assert_eq!(git(&r, &["branch", "--list", "neko/*"]).trim(), "");
+    for req in [Request::GetOverview { task: t.id.clone() }, Request::GetLand { task: t.id.clone() }, Request::GetLanded { task: t.id.clone() }] {
+        let _ = c.request(req).unwrap();
+    }
+    std::thread::sleep(Duration::from_millis(300));
+    assert_eq!(git(&r, &["worktree", "list"]).lines().count(), 1, "looking made a worktree: {}", git(&r, &["worktree", "list"]));
+    assert_eq!(git(&r, &["branch", "--list", "neko/*"]).trim(), "", "looking made a branch");
+}
