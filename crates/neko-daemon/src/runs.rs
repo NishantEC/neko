@@ -279,12 +279,33 @@ pub fn push(shared: &Shared, task: &TaskId, outs: Vec<Out>, control: Option<&Arc
 /// A notice outside a run, and the task's new status. `failure`: the kind the person can act on, if it is one ("Needs you").
 fn fail_before_run(shared: &Shared, task: &Task, text: String, next: Option<String>, failure: Option<FailureKind>) {
     let mut core = lock(&shared.core);
+    let line = neko_core::thread::failure_line(&text);
     if let Ok(outs) = conductor::standalone_notice(&mut core, task, Tone::Error, text, next, failure) {
         push(shared, &task.id, outs, None);
     }
     let now = core.now();
-    if let Ok((t, rev)) = core.store.set_task_status(&task.id, TaskStatus::Failed, now) {
-        shared.broadcast(&ServerMessage::Event { revision: rev, change: Change::TaskUpdated { task: t } });
+    match core.store.set_task_status(&task.id, TaskStatus::Failed, now) {
+        Ok((t, rev)) => shared.broadcast(&ServerMessage::Event { revision: rev, change: Change::TaskUpdated { task: t } }),
+        // The store cannot be written (a full disk): every screen still hears that it failed and why, though it is not kept, so the
+        // thread never sits there as if nothing had been asked (stress test, 2026-12-13).
+        Err(_) => {
+            let mut t = core.store.get_task(&task.id).ok().flatten().unwrap_or_else(|| task.clone());
+            t.status = TaskStatus::Failed;
+            t.thread_status = neko_protocol::ThreadStatus::Failed;
+            t.failure_line = line;
+            let rev = core.store.revision().unwrap_or(0);
+            shared.broadcast(&ServerMessage::Event { revision: rev, change: Change::TaskUpdated { task: t } });
+        }
+    }
+}
+
+/// Why a run could not be written, in the person's words: a full disk says so.
+fn store_failed(e: &neko_core::StoreError) -> String {
+    let said = e.to_string();
+    if said.contains("disk is full") || said.contains("disk I/O") {
+        "The disk is full, so Neko could not save this run. Free some space, then send it again.".to_owned()
+    } else {
+        format!("Neko could not write to its store: {said}.")
     }
 }
 
@@ -502,9 +523,12 @@ fn run(shared: &Arc<Shared>, task: &Task, words: Option<String>, wake: Option<Ve
             book
         })
     };
-    let Ok(book) = begun else {
-        fail_before_run(shared, task, "Neko could not write to its store.".into(), None, None);
-        return release(shared, &task.id, cancelled);
+    let book = match begun {
+        Ok(b) => b,
+        Err(e) => {
+            fail_before_run(shared, task, store_failed(&e), None, None);
+            return release(shared, &task.id, cancelled);
+        }
     };
     crate::subagents::touch_chain(shared, task, &asked_before);
     let mut book = book;
