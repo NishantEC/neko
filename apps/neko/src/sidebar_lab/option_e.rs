@@ -1092,7 +1092,9 @@ fn cat_card_row(t: &Theme, lab: &Lab, c: usize, i: usize, n: usize) -> El {
     };
     let words = col().grow(1.0).min_w(0.0).gap(2.0).child(line1).child(text(cat.purpose.clone()).key(format!("{key}-purpose")).font(t.ty.xs).color(t.ink_muted()).truncate().min_w(0.0).a11y_hidden());
     let id2 = cat.id.clone();
-    let chevron = row().key(format!("{key}-fold")).role("button").label(if shut { format!("Show {}'s threads", cat.name) } else { format!("Hide {}'s threads", cat.name) }).focusable(true).press_on_return().size(22.0, 22.0).center().radius(t.radius.md).round_as(t);
+    // The chevron is the pointer's way to fold; it stays out of the accessibility tree (a button inside an option is not allowed),
+    // and the row itself says whether it is expanded.
+    let chevron = row().key(format!("{key}-fold")).size(22.0, 22.0).center().radius(t.radius.md).round_as(t).a11y_hidden();
     let chevron = paint_state(chevron, &t.mat.ghost, States::default())
         .child(glyph(if shut { &crate::ui::icons::CHEVRON_RIGHT } else { &crate::ui::icons::CHEVRON_DOWN }, META_ICON, t.ink_faint()))
         .on_press(Lab::fold_press(clowder_key(&id2)));
