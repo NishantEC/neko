@@ -74,18 +74,40 @@ fn migrations_run_once_from_version_one_and_a_newer_store_is_left_alone() {
     let (path, _g) = temp();
     let s = Store::open(&path).unwrap();
     assert_eq!(s.version().unwrap(), SCHEMA_VERSION);
-    assert_eq!(SCHEMA_VERSION, 37);
+    assert_eq!(SCHEMA_VERSION, 38);
     let mode: String = s.connection().query_row("PRAGMA journal_mode", [], |r| r.get(0)).unwrap();
     assert_eq!(mode, "wal");
     drop(s);
     let s = Store::open(&path).unwrap();
-    assert_eq!(s.version().unwrap(), 37, "opening again changes nothing");
+    assert_eq!(s.version().unwrap(), 38, "opening again changes nothing");
     s.connection().pragma_update(None, "user_version", 99).unwrap();
     drop(s);
     match Store::open(&path) {
-        Err(StoreError::Newer { found: 99, known: 37 }) => {}
+        Err(StoreError::Newer { found: 99, known: 38 }) => {}
         Err(e) => panic!("wrong error: {e}"),
         Ok(_) => panic!("a store from a newer Neko must not be opened"),
+    }
+}
+
+/// The queries over every part that the Briefing (a run's final words, for each thread that finished) and Needs you (the suggestion and
+/// merge cards, on every change) make go through an index, not a scan of every part: on a store of 2,000 threads the Briefing took 4.9
+/// s in a debug build (stress test, 2026-12-13).
+#[test]
+fn the_briefing_and_needs_you_never_scan_every_part() {
+    let (path, _g) = temp();
+    let s = Store::open(&path).unwrap();
+    // Each with the index it must use: a run's final words by its run (the kind index would walk every agent part of every run).
+    for (q, index) in [
+        ("SELECT body FROM parts WHERE run_id = 'run_1' AND kind = 'agent' ORDER BY seq DESC LIMIT 5", "parts_by_run"),
+        ("SELECT id, body FROM parts WHERE run_id = 'run_1' AND ended_ms IS NULL", "parts_by_run"),
+        ("SELECT id FROM parts WHERE kind = 'cat_suggestion' ORDER BY seq", "parts_by_kind"),
+        ("SELECT id FROM parts WHERE kind = 'kitten_merge' ORDER BY seq", "parts_by_kind"),
+    ] {
+        let plan: Vec<String> = {
+            let mut st = s.connection().prepare(&format!("EXPLAIN QUERY PLAN {q}")).unwrap();
+            st.query_map([], |r| r.get::<_, String>(3)).unwrap().map(Result::unwrap).collect()
+        };
+        assert!(!plan.iter().any(|p| p.starts_with("SCAN parts")) && plan.iter().any(|p| p.contains(index)), "{q}: {plan:?}");
     }
 }
 

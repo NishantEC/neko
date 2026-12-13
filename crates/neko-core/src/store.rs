@@ -562,6 +562,11 @@ const MIGRATIONS: &[Migration] = &[
     // tofu) of an older store that nobody used are retired: no clowder thread, no word or run in their own thread, no round, no file
     // written, nothing set on them. A starter with any work stays as it is.
     Migration::Then("", crate::cats::retire_unused_starters),
+    // 38 (stress test, 2026-12-13): indexes for the queries over every part. The Briefing reads each finished run's final words by its
+    // run, and Needs you reads the suggestion and merge cards by their kind on every change: without these each was a scan of every
+    // part (4.9 s for the Briefing of 2,000 threads in a debug build).
+    Migration::Sql("CREATE INDEX parts_by_run ON parts(run_id, kind, seq);
+    CREATE INDEX parts_by_kind ON parts(kind, seq);"),
 ];
 
 /// Migration 9's step: each task's `latest_line` from its newest agent words.
