@@ -520,7 +520,6 @@ pub fn finish(s: &mut App) {
 }
 
 /// The starter cats as a new install has them, each with one placeholder purpose.
-
 pub fn sample_cats() -> Vec<Cat> {
     let cat = |id: &str, name: &str, face: &str, purpose: Option<&str>| Cat {
         id: id.into(),

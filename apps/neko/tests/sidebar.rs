@@ -372,21 +372,21 @@ fn the_rail_switches_places_and_all_jumps_in_the_lab() {
     // A page's tile is lit and the panel stays.
     click(&mut rt, "rail-cats");
     click(&mut rt, "rail-rounds");
-    assert_eq!((lab(&rt).place, lab(&rt).page), (Place::Cats, Some(Place::Rounds)));
+    assert_eq!((lab(&rt).place(), lab(&rt).page), (Place::Cats, Some(Place::Rounds)));
     assert_eq!(text_of(&rt, "side-title"), "Cats");
     click(&mut rt, "rail-needs-you");
     assert!(has_key(&rt, "side-needs-list") && has_key(&rt, "side-failed-list"));
     click(&mut rt, "rail-home");
     click(&mut rt, "side-cats-all");
-    assert_eq!(lab(&rt).place, Place::Cats);
+    assert_eq!(lab(&rt).place(), Place::Cats);
     for c in &lab(&rt).data.cats {
         assert!(has_key(&rt, &format!("cats-row-{}", c.id)), "every cat in the Cats place: {}", c.name);
     }
     click(&mut rt, "rail-home");
     click(&mut rt, "side-threads-all");
-    assert_eq!(lab(&rt).place, Place::Threads);
+    assert_eq!(lab(&rt).place(), Place::Threads);
     assert_eq!(text_of(&rt, "side-title"), "Threads");
-    let active = lab(&rt).data.threads.iter().filter(|x| Data::active(x)).count();
+    let active = lab(&rt).view_data().threads.iter().filter(|x| Data::active(x)).count();
     let shown = rects(&rt).keys().filter(|k| k.starts_with("all-t-") && !k["all-t-".len()..].contains('-')).count();
     assert_eq!(shown, active.min(30), "every open thread, thirty at first");
     click(&mut rt, "side-back");
@@ -399,44 +399,46 @@ fn homes_top_six_are_in_order() {
     for preset in ["sidebar-lab-home", "sidebar-lab-extreme"] {
         let rt = runtime((1280.0, 2400.0), false, scene(preset));
         let l = lab(&rt);
-        let v = l.side();
+        let d = l.view_data();
+        let v = l.side(&d);
         let r = rects(&rt);
         let top = draw::top_threads(&v);
-        assert_eq!(top.len(), 6.min(l.data.threads.iter().filter(|x| Data::active(x)).count()));
+        assert_eq!(top.len(), 6.min(d.threads.iter().filter(|x| Data::active(x)).count()));
         let rank = |s: ThreadState| match s {
             ThreadState::NeedsYou => 0,
             ThreadState::Working => 1,
             _ => 2,
         };
         assert!(top.windows(2).all(|w| (rank(w[0].state), w[0].idle_s) <= (rank(w[1].state), w[1].idle_s)), "{preset}: ordered");
-        let needs = l.data.threads.iter().filter(|x| Data::active(x) && x.state == ThreadState::NeedsYou).count();
+        let needs = d.threads.iter().filter(|x| Data::active(x) && x.state == ThreadState::NeedsYou).count();
         assert!(top.iter().take(needs.min(6)).all(|x| x.state == ThreadState::NeedsYou), "{preset}: what needs you leads");
         let mut drawn: Vec<(f32, String)> = r.iter().filter(|(k, _)| k.starts_with("top-t-") && !k["top-t-".len()..].contains('-')).map(|(k, v)| (v[1], k["top-".len()..].to_owned())).collect();
         drawn.sort_by(|a, b| a.0.total_cmp(&b.0));
         let drawn: Vec<String> = drawn.into_iter().map(|x| x.1).collect();
         assert_eq!(drawn, top.iter().map(|x| x.id.clone()).collect::<Vec<_>>(), "{preset}: drawn in that order");
         let cats = draw::top_cats(&v);
-        assert_eq!(cats.len(), l.data.cats.len().min(6));
-        let crank = |c: usize| match l.data.cats[c].state {
+        assert_eq!(cats.len(), d.cats.len().min(6));
+        let crank = |c: usize| match d.cats[c].state {
             ThreadState::NeedsYou => 0,
             ThreadState::Working => 1,
             ThreadState::Failed => 2,
             _ => 3,
         };
-        assert!(cats.windows(2).all(|w| (crank(w[0]), l.data.cats[w[0]].idle_s) <= (crank(w[1]), l.data.cats[w[1]].idle_s)), "{preset}: cats ordered");
-        let mut drawn: Vec<(f32, String)> = l.data.cats.iter().filter_map(|c| r.get(&format!("cat-{}", c.id)).map(|v| (v[1], c.id.clone()))).collect();
+        assert!(cats.windows(2).all(|w| (crank(w[0]), d.cats[w[0]].idle_s) <= (crank(w[1]), d.cats[w[1]].idle_s)), "{preset}: cats ordered");
+        let mut drawn: Vec<(f32, String)> = d.cats.iter().filter_map(|c| r.get(&format!("cat-{}", c.id)).map(|v| (v[1], c.id.clone()))).collect();
         drawn.sort_by(|a, b| a.0.total_cmp(&b.0));
-        assert_eq!(drawn.into_iter().map(|x| x.1).collect::<Vec<_>>(), cats.iter().map(|&c| l.data.cats[c].id.clone()).collect::<Vec<_>>(), "{preset}: cats drawn in order");
+        assert_eq!(drawn.into_iter().map(|x| x.1).collect::<Vec<_>>(), cats.iter().map(|&c| d.cats[c].id.clone()).collect::<Vec<_>>(), "{preset}: cats drawn in order");
     }
     let rt = runtime((1280.0, 2400.0), false, scene("sidebar-lab-extreme-cats"));
     let l = lab(&rt);
+    let d = l.view_data();
     let r = rects(&rt);
-    assert_eq!(l.data.cats.len(), 8);
-    let order = draw::cats_in_order(&l.side());
-    let ys: Vec<f32> = order.iter().map(|&c| r[&format!("cats-row-{}", l.data.cats[c].id)][1]).collect();
+    assert_eq!(d.cats.len(), 8);
+    let order = draw::cats_in_order(&l.side(&d));
+    let ys: Vec<f32> = order.iter().map(|&c| r[&format!("cats-row-{}", d.cats[c].id)][1]).collect();
     assert!(ys.windows(2).all(|w| w[0] < w[1]), "the Cats place keeps the order");
-    let first_nap = order.iter().position(|&c| l.data.cats[c].state == ThreadState::Idle).unwrap_or(order.len());
-    assert!(order[first_nap..].iter().all(|&c| l.data.cats[c].state == ThreadState::Idle), "napping cats last");
+    let first_nap = order.iter().position(|&c| d.cats[c].state == ThreadState::Idle).unwrap_or(order.len());
+    assert!(order[first_nap..].iter().all(|&c| d.cats[c].state == ThreadState::Idle), "napping cats last");
 }
 
 #[test]
@@ -452,9 +454,10 @@ fn icons_and_headers_share_one_x_and_titles_another() {
             near(k, x);
         }
         let l = lab(&rt);
-        let v = l.side();
+        let d = l.view_data();
+        let v = l.side(&d);
         for c in draw::top_cats(&v) {
-            let id = &l.data.cats[c].id;
+            let id = &d.cats[c].id;
             near(&format!("cat-{id}-face"), x);
             near(&format!("cat-{id}-name"), tx);
         }
@@ -466,7 +469,7 @@ fn icons_and_headers_share_one_x_and_titles_another() {
             near(&format!("ws-{}-icon", p.id), x);
             near(&format!("ws-{}-name", p.id), tx);
         }
-        for th in l.data.threads.iter().filter(|x| r.contains_key(&format!("thread-{}-title", x.id))) {
+        for th in d.threads.iter().filter(|x| r.contains_key(&format!("thread-{}-title", x.id))) {
             near(&format!("thread-{}-lead", th.id), x);
             near(&format!("thread-{}-title", th.id), tx);
         }
@@ -490,6 +493,7 @@ fn a_row_carries_one_mark_and_every_state_shows() {
     });
     let r = rects(&rt);
     let l = lab(&rt);
+    let d = l.view_data();
     let rows: Vec<&String> = r.keys().filter(|k| k.ends_with("-lead") && (k.starts_with("top-") || k.starts_with("thread-"))).collect();
     assert!(!rows.is_empty());
     for lead in rows {
@@ -497,7 +501,7 @@ fn a_row_carries_one_mark_and_every_state_shows() {
         assert!(!(r.contains_key(&format!("{base}-mark")) && r.contains_key(&format!("{base}-unread"))), "{base}: one mark a row");
     }
     for st in [ThreadState::Working, ThreadState::NeedsYou, ThreadState::Failed] {
-        let th = l.data.threads.iter().find(|x| x.state == st && Data::active(x)).unwrap();
+        let th = d.threads.iter().find(|x| x.state == st && Data::active(x)).unwrap();
         assert!(r.contains_key(&format!("thread-{}-mark", th.id)), "a {st:?} row draws its mark");
     }
     assert!(r.keys().any(|k| k.ends_with("-unread")), "an unread dot");
@@ -506,7 +510,7 @@ fn a_row_carries_one_mark_and_every_state_shows() {
     assert!(r.keys().any(|k| k.starts_with("rest-t-")), "the snoozed and settled list is open");
     assert!(r.keys().any(|k| k.starts_with("cat-") && k.ends_with("-dot")), "a cat that needs you has its dot");
     assert!(r.keys().any(|k| k.starts_with("cat-") && k.ends_with("-arc")), "a working cat's ring");
-    assert_eq!(text_of(&rt, "needs-you-count"), l.count(ThreadState::NeedsYou).to_string(), "the rail's amber count");
+    assert_eq!(text_of(&rt, "needs-you-count"), d.threads.iter().filter(|x| x.state == ThreadState::NeedsYou).count().to_string(), "the rail's amber count");
     let words = text_of(&rt, "side-rest-words");
     assert!(words.contains("snoozed") && words.contains("settled"), "the quiet line: {words}");
 }
@@ -523,7 +527,11 @@ fn cards_fold_and_show_more_and_a_row_selects_in_the_lab_only() {
     assert!(shown(&rt) > n, "and N more opens the card");
     click(&mut rt, &format!("ws-{p}-fold"));
     assert!(!has_key(&rt, &format!("ws-{p}-list")), "the chevron folds it");
-    let id = draw::top_threads(&lab(&rt).side())[0].id.clone();
+    let id = {
+        let l = lab(&rt);
+        let d = l.view_data();
+        draw::top_threads(&l.side(&d))[0].id.clone()
+    };
     click(&mut rt, &format!("top-{id}"));
     assert_eq!(lab(&rt).selected.as_deref(), Some(id.as_str()));
     click(&mut rt, "side-rest");

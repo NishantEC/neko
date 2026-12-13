@@ -5,7 +5,7 @@
 mod support;
 use std::time::Instant;
 
-use neko_app::sidebar_lab::{Look, Place, Preset};
+use neko_app::sidebar_lab::{Look, Preset};
 use neko_app::state::App;
 use rune::{Key, KeyEvent, Mods, Runtime};
 use support::{runtime, scenes};
@@ -41,11 +41,11 @@ fn the_lab_survives_every_control_flipped_as_fast_as_frames_go_and_closing_mid_i
     // Each place's first frame lays out text never seen before (0.8 to 2 s in a debug build, measured 2026-12-13): warm them first,
     // so the frames below measure the flipping.
     rt.update(|s, _| s.toggle_lab());
-    for p in [Place::Home, Place::Cats, Place::NeedsYou, Place::Threads] {
+    for p in ["home", "cats", "needs-you", "threads"] {
         rt.update(move |s, _| {
             if let Some(l) = s.lab.as_mut() {
                 l.apply_preset(Preset::Extreme);
-                l.place = p;
+                l.rail = p.to_owned();
             }
         });
         rt.frame(0.016);
@@ -70,7 +70,7 @@ fn the_lab_survives_every_control_flipped_as_fast_as_frames_go_and_closing_mid_i
                 match pick {
                     0 => {
                         if let Some(l) = s.lab.as_mut() {
-                            l.place = [Place::Home, Place::Cats, Place::NeedsYou, Place::Threads][(a % 4) as usize];
+                            l.rail = ["home", "cats", "needs-you", "threads", "project:acme-api"][(a % 5) as usize].to_owned();
                         }
                     }
                     1 => {
@@ -100,7 +100,9 @@ fn the_lab_survives_every_control_flipped_as_fast_as_frames_go_and_closing_mid_i
                         if let Some(l) = s.lab.as_mut() {
                             let n = l.data.threads.len().max(1);
                             l.selected = Some(format!("t-{}", a as usize % n));
-                            l.page = [None, Some(Place::Rounds), Some(Place::Usage), Some(Place::Settings)][(b % 4) as usize];
+                            l.page = [None, Some(neko_app::sidebar::model::Place::Rounds), Some(neko_app::sidebar::model::Place::Usage)][(b % 3) as usize];
+                            l.filter = ["all", "cats", "project:acme-api"][(a % 3) as usize].to_owned();
+                            l.compact = b % 3 == 0;
                             l.toggle_fold(["project:acme-api", "more:acme-api", "clowder:miso", "rest", "all-threads"][(a % 5) as usize]);
                         }
                     }
@@ -177,10 +179,10 @@ fn measure_each_lab_place_first_and_again() {
         }
     });
     for pass in 0..3 {
-        for o in [Place::Home, Place::Cats, Place::NeedsYou, Place::Threads] {
+        for o in ["home", "cats", "needs-you", "threads"] {
             rt.update(move |s, _| {
                 if let Some(l) = s.lab.as_mut() {
-                    l.place = o;
+                    l.rail = o.to_owned();
                 }
             });
             let mut w = 0.0;

@@ -6,6 +6,17 @@ Now) were deleted; their renders are in the private design folder's `sidebar-stu
 
 What is left is E's state tool: the real sidebar's own drawing, fed by fake data, with an overlay that sets every state, so the
 owner can look at any shape of data in the installed app. It is a development tool that ships in the release build, hidden in Help.
+Only the options' drawings, their tests and their scenes were deleted: the lab's whole mock data model stays (every preset, field,
+count, state and helper, Shuffle, and the deleted options' own state, `rail`, `compact` and `filter`), because the owner will use it
+again.
+
+## The mock data is for more than the sidebar
+
+`sidebar_lab::generate`, the presets (Empty, New user, Power user, Extreme), `Counts` and the types (`Data`, `LabProject`,
+`LabThread`, `LabCat`) are a seeded, placeholder-only model of a person's Neko: projects, threads in every state (needs you,
+working, failed, done, idle; unread, snoozed, settled; pull requests, kittens; where each works) and cats with their clowders. None
+of it is the sidebar's: another screen's lab or scene can take the same data and map it onto its own view model, as
+`Lab::view_data` maps it onto the sidebar's.
 
 ## Opening and closing
 
@@ -17,13 +28,13 @@ owner can look at any shape of data in the installed app. It is a development to
 
 ## One drawing
 
-The lab draws with `sidebar::draw`, the real sidebar's code. Both the app (`sidebar::real`) and the lab (`Lab::side`) map their data
-onto one view model, `sidebar::model::Side`: the places, the threads, the projects, the cats, the Needs you rows and the folds. A
+The lab draws with `sidebar::draw`, the real sidebar's code. Both the app (`sidebar::real`) and the lab (`Lab::view_data`, then
+`Lab::side`) map their data onto one view model, `sidebar::model::Side`: the places, the threads, the projects, the cats, the Needs you rows and the folds. A
 press names an `Act` (open a thread, a cat, a project, a place; fold; New thread…), and the `Side`'s source decides who does it:
 `sidebar::real::act` in the app, `sidebar_lab::act` in the lab. So the lab can never drift from what the app shows.
 
-In the lab a press changes only the lab: a list place (Home, Threads, Cats, Needs you) shows in the panel; Rounds, Briefing, Usage,
-Help and Settings light their tile and leave the panel where it was, as their pages do in the app (`Lab::page`); a row or a button is
+In the lab a press changes only the lab: a list place (Home, Threads, Cats, Needs you) shows in the panel (`Lab::rail`); Rounds,
+Briefing, Usage, Help and Settings light their tile and leave the panel where it was, as their pages do in the app (`Lab::page`); a row or a button is
 selected (`Lab::selected`); a fold flips. There are no menus in the lab.
 
 ## What it never does
@@ -45,7 +56,7 @@ once. The panel scrolls inside when the window is short. There is no option swit
 
 ## Code
 
-`apps/neko/src/sidebar_lab/`: `mod.rs` (the state, the presets, the generator of `sidebar::model::Data`, `Lab::side`, `act`, the
-scenes) and `overlay.rs`. Scenes: `sidebar-lab-home`, `-cats`, `-threads`, `-needs`, `-states` (a selected row, a folded card, a
+`apps/neko/src/sidebar_lab/`: `mod.rs` (the state, the presets, the mock data and its generator, `Lab::view_data` and `Lab::side`,
+`act`, the scenes) and `overlay.rs`. Scenes: `sidebar-lab-home`, `-cats`, `-threads`, `-needs`, `-states` (a selected row, a folded card, a
 card's "and N more" and the snoozed and settled list open), `-empty`, `-empty-cats`, `-new`, `-extreme`, `-extreme-cats`, `-pill`.
 Tests: `tests/sidebar.rs` (the drawing on the lab's data, and the real app's sidebar) and `tests/sidebar_lab.rs` (the lab itself).
