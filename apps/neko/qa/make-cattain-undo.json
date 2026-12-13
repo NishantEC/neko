@@ -1,7 +1,7 @@
 {
   "name": "make-cattain-undo",
-  "title": "Undo on the toast retires a Cattain an agent just made",
-  "about": "A thread's agent makes yuzu. The toast's Undo retires it at once (it has no work yet): the toast goes, the thread's note says it is retired, and Settings ▸ Cattains offers Bring back. The store has yuzu retired.",
+  "title": "Undo on the toast retires a cat made from a suggestion",
+  "about": "A thread's agent suggests yuzu and the person presses Make cat. The toast's Undo retires it at once (it has no work yet): the toast goes, the thread's line says it is retired, and Settings ▸ Cats offers Bring back. The store has yuzu retired.",
   "cli": [
     "fake"
   ],
@@ -34,6 +34,22 @@
       "do": "wait",
       "until": {
         "see": {
+          "key": "cat-suggestion-*-make"
+        }
+      },
+      "within": 30,
+      "expect": "The card with Make cat"
+    },
+    {
+      "do": "click",
+      "on": {
+        "key": "cat-suggestion-*-make"
+      }
+    },
+    {
+      "do": "wait",
+      "until": {
+        "see": {
           "role": "button",
           "label_is": "Undo"
         }
@@ -55,7 +71,7 @@
           {
             "see": {
               "role": "note",
-              "label": "Made a cat: yuzu · iOS work · retired"
+              "label": "Made yuzu · iOS work · retired"
             }
           },
           {

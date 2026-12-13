@@ -6,6 +6,7 @@
     "real"
   ],
   "setup": {
+    "starter_cats": true,
     "files": {}
   },
   "steps": [

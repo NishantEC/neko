@@ -21,9 +21,11 @@ fn needs_you_counts_the_same_in_the_sidebar_the_list_and_its_heading() {
     for &(name, scene) in scenes() {
         let mut rt = runtime((1200.0, 800.0), false, scene);
         let pill = text_of(&rt, "needs-you-count").and_then(|t| number_in(&t)).unwrap_or(0);
+        // A suggestion (a cat an agent suggested) is listed and counted on the page, but not by the pill or the Dock: it is not a request.
         let state = rt.state.visible_needs().len();
-        if pill != state {
-            wrong.push(format!("{name}: the sidebar's pill says {pill}, the app holds {state} waiting"));
+        let urgent = rt.state.visible_needs().iter().filter(|i| !i.is_low()).count();
+        if pill != urgent {
+            wrong.push(format!("{name}: the sidebar's pill says {pill}, the app holds {urgent} waiting"));
         }
         if state == 0 {
             continue;
@@ -32,8 +34,8 @@ fn needs_you_counts_the_same_in_the_sidebar_the_list_and_its_heading() {
         settle(&mut rt);
         let items = rt.elements().iter().filter(|e| !e.exiting && e.key.as_deref().is_some_and(|k| k.starts_with("need-")) && e.role == "listitem").count();
         let heading = text_of(&rt, "needs-count").and_then(|t| number_in(&t));
-        if items != pill || heading != Some(pill) {
-            wrong.push(format!("{name}: the sidebar says {pill} waiting, Needs you lists {items} and its heading says {heading:?}"));
+        if items != state || heading != Some(state) {
+            wrong.push(format!("{name}: the app holds {state} waiting, Needs you lists {items} and its heading says {heading:?}"));
         }
         checked += 1;
     }

@@ -1,7 +1,7 @@
 {
   "name": "make-cattain",
-  "title": "A thread's agent makes a Cattain by asking",
-  "about": "The person asks a thread for a Cattain for the iOS work. The fake CLI lists the Cattains and calls make_cattain through Neko's own MCP server. The thread shows the note \"Made a Cattain: yuzu · iOS work\" with Open, and the toast \"Made yuzu\" with Undo. The record has the tool's answer naming yuzu; RULES.md is seeded in yuzu's folder. Open takes the person to yuzu's own thread, which opens on who it is (its face and name, its purpose in the band). Settings ▸ Cattains lists yuzu, says the thread it was made in, and has \"Agents may make Cattains\".",
+  "title": "A thread's agent suggests a cat, and only Make cat makes it",
+  "about": "A new store has no cats: the sidebar has one quiet New cat… row. The person asks a thread for a cat for the iOS work. The fake CLI lists the cats and calls make_cattain through Neko's own MCP server. No cat is made and nothing is on disk: the thread shows the card \"Claude suggests a cat: yuzu\" with Make cat and Not now, and the agent's answer says the person was asked. Make cat makes yuzu: the card becomes the quiet line \"Made yuzu · iOS work\" with Open, the toast says \"Made yuzu\" with Undo, and RULES.md is seeded in yuzu's folder. Open takes the person to yuzu's own thread, which opens on who it is (its face and name, its purpose in the band). Settings ▸ Cats lists yuzu and says the thread it was made in, with no switch for agents.",
   "cli": [
     "fake"
   ],
@@ -16,6 +16,25 @@
     }
   },
   "steps": [
+    {
+      "do": "assert",
+      "that": {
+        "all": [
+          {
+            "see": {
+              "key": "new-cat"
+            }
+          },
+          {
+            "sh": {
+              "run": "/usr/bin/sqlite3 \"$data/neko.sqlite3\" \"SELECT COUNT(*) FROM cats\"",
+              "is": "0"
+            }
+          }
+        ]
+      },
+      "expect": "A new Neko: the quiet New cat… row, and no cat in the store"
+    },
     {
       "do": "click",
       "on": {
@@ -36,8 +55,88 @@
         "all": [
           {
             "see": {
+              "role": "group",
+              "label": "Claude suggests a cat: yuzu. iOS work"
+            }
+          },
+          {
+            "see": {
+              "key": "cat-suggestion-*-make"
+            }
+          },
+          {
+            "see": {
+              "key": "cat-suggestion-*-not-now"
+            }
+          }
+        ]
+      },
+      "within": 30,
+      "expect": "The card in the thread with Make cat and Not now"
+    },
+    {
+      "do": "snap",
+      "name": "suggested",
+      "expect": "The card between the steps and the agent's words"
+    },
+    {
+      "do": "assert",
+      "that": {
+        "all": [
+          {
+            "sh": {
+              "run": "/usr/bin/sqlite3 \"$data/neko.sqlite3\" \"SELECT COUNT(*) FROM cats\"",
+              "is": "0"
+            }
+          },
+          {
+            "sh": {
+              "run": "ls \"$data\"/cattains 2>/dev/null | wc -l | tr -d ' '",
+              "is": "0"
+            }
+          },
+          {
+            "sh": {
+              "run": "test \"$(grep -c 'The person has no cats yet' fake-record.jsonl)\" -ge 1 && echo yes || echo no",
+              "is": "yes"
+            }
+          },
+          {
+            "sh": {
+              "run": "test \"$(grep -c 'Suggested a cat: yuzu (iOS work)' fake-record.jsonl)\" -ge 1 && echo yes || echo no",
+              "is": "yes"
+            }
+          },
+          {
+            "sh": {
+              "run": "test \"$(grep -c 'Neko made nothing: the person was asked' fake-record.jsonl)\" -ge 1 && echo yes || echo no",
+              "is": "yes"
+            }
+          },
+          {
+            "gone": {
+              "role": "status",
+              "label": "Made yuzu"
+            }
+          }
+        ]
+      },
+      "expect": "No cat, no folder: the agent read the empty house and was told the person was asked"
+    },
+    {
+      "do": "click",
+      "on": {
+        "key": "cat-suggestion-*-make"
+      }
+    },
+    {
+      "do": "wait",
+      "until": {
+        "all": [
+          {
+            "see": {
               "role": "note",
-              "label": "Made a cat: yuzu · iOS work"
+              "label": "Made yuzu · iOS work"
             }
           },
           {
@@ -49,12 +148,12 @@
         ]
       },
       "within": 30,
-      "expect": "The note in the thread and the toast with Undo"
+      "expect": "The quiet line in the thread and the toast with Undo"
     },
     {
       "do": "snap",
       "name": "made",
-      "expect": "The note between the steps and the agent's words; the toast above the composer"
+      "expect": "The quiet line; the toast above the composer"
     },
     {
       "do": "assert",
@@ -68,14 +167,8 @@
           },
           {
             "sh": {
-              "run": "test \"$(grep -c 'Made a cat: yuzu (iOS work)' fake-record.jsonl)\" -ge 1 && echo yes || echo no",
-              "is": "yes"
-            }
-          },
-          {
-            "sh": {
-              "run": "test \"$(grep -c '3 of at most 16 cats are at work' fake-record.jsonl)\" -ge 1 && echo yes || echo no",
-              "is": "yes"
+              "run": "/usr/bin/sqlite3 \"$data/neko.sqlite3\" \"SELECT COUNT(*) FROM cats\"",
+              "is": "1"
             }
           },
           {
@@ -86,12 +179,12 @@
           }
         ]
       },
-      "expect": "The agent read the house, was told yuzu's name, and yuzu's RULES.md is in its folder"
+      "expect": "yuzu is made, and its RULES.md is in its folder"
     },
     {
       "do": "click",
       "on": {
-        "key": "cattain-made-*-open"
+        "key": "cat-suggestion-*-open"
       }
     },
     {
@@ -149,19 +242,19 @@
             }
           },
           {
-            "see": {
+            "gone": {
               "key": "settings-agents-make-cattains"
             }
           }
         ]
       },
       "within": 10,
-      "expect": "Settings ▸ Cattains lists yuzu with the thread it was made in, and the switch"
+      "expect": "Settings ▸ Cats lists yuzu with the thread it was made in, and has no switch for agents"
     },
     {
       "do": "snap",
       "name": "settings",
-      "expect": "Settings ▸ Cattains with yuzu"
+      "expect": "Settings ▸ Cats with yuzu"
     }
   ]
 }

@@ -206,6 +206,9 @@ pub const SCENES: &[Scene] = &[
     ("new-thread-crew", |s| { cattains::new_thread_crew(s); finish(s) }),
     ("sidebar-cattains-at-work", |s| { cattains::sidebar_at_work(s); finish(s) }),
     ("sidebar-cattains-quiet", |s| { cattains::sidebar_quiet(s); finish(s) }),
+    ("cat-suggested", |s| { make_cattain::suggested(s); finish(s) }),
+    ("cat-suggested-needs", |s| { make_cattain::suggested_needs(s); finish(s) }),
+    ("cat-suggested-not-now", |s| { make_cattain::not_now(s); finish(s) }),
     ("cattain-made", |s| { make_cattain::note(s); finish(s) }),
     ("cattain-made-toast", |s| { make_cattain::toast(s); finish(s) }),
     ("cattain-made-thread", |s| { make_cattain::first_thread(s); finish(s) }),
@@ -1696,7 +1699,7 @@ pub fn agents(signed_in: bool, mode: PermissionMode) -> (Vec<RuntimeInfo>, Setti
                 effort: false,
             },
         ],
-        Settings { runtime: "claude".into(), permission_mode: mode, own_mcp: false, queue_first: false, ask_first_subagent: false, cattains_by_hand: false, mac_may_sleep: false, resume_after_restart: false, settle_after_done: false },
+        Settings { runtime: "claude".into(), permission_mode: mode, own_mcp: false, queue_first: false, ask_first_subagent: false, mac_may_sleep: false, resume_after_restart: false, settle_after_done: false },
     )
 }
 

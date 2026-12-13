@@ -186,7 +186,7 @@ fn the_texts_the_agent_reads_do_not_change_between_runs_and_name_the_way_out() {
         assert!(p.contains(must), "{must}");
     }
     assert!(!p.contains("either word") && !p.contains("Subagent 1"), "the person's word is kitten, and the agent is told so");
-    assert!(subagents::instructions(None, Some(("1.2", "Fix login", None)), false).contains("You are Kitten 1.2 of \"Fix login\""));
+    assert!(subagents::instructions(None, Some(("1.2", "Fix login", None))).contains("You are Kitten 1.2 of \"Fix login\""));
 }
 
 #[test]

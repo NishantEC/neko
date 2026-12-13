@@ -143,6 +143,22 @@ pub fn derive(store: &Store) -> Result<Vec<NeedsItem>, StoreError> {
             subagent: None,
         });
     }
+    // A cat an agent suggested waits for Make cat or Not now: a suggestion, the lowest priority (protocol 56).
+    for part in store.cat_suggestions()? {
+        let PartBody::CatSuggestion { name, purpose, state: neko_protocol::cats::SuggestState::Waiting, .. } = &part.body else { continue };
+        let Some(t) = tasks.get(&part.task).filter(|t| !t.archived && !t.snoozed()) else { continue };
+        items.push(NeedsItem {
+            id: neko_protocol::cats::suggestion_need_id(&part.id),
+            task: t.id.clone(),
+            workspace: t.workspace.clone(),
+            title: t.title.clone(),
+            cat: cat_id(t),
+            cat_name: cat_name(t),
+            since_ms: part.at_ms,
+            need: Need::CatSuggestion { part: part.id.clone(), name: name.clone(), purpose: purpose.clone() },
+            subagent: None,
+        });
+    }
     // A plugin waiting to be approved (or approved again) belongs to no task or workspace: its group is the empty one.
     for p in store.plugins()? {
         if !matches!(p.approval, Approval::Waiting | Approval::Changed) || p.project.is_some() {
@@ -224,14 +240,22 @@ pub fn failure_of(part: &neko_protocol::Part) -> Option<FailureKind> {
     }
 }
 
-/// Oldest first, grouped by workspace: groups in the order of their oldest item, items in the order they began to wait.
+/// Oldest first, grouped by workspace: groups in the order of their oldest item, items in the order they began to wait. Suggestions
+/// (a cat an agent suggested) come after everything else, in the same order, so they never push a request down.
 pub fn order(mut items: Vec<NeedsItem>) -> Vec<NeedsItem> {
     let mut first: HashMap<String, i64> = HashMap::new();
-    for i in &items {
-        let e = first.entry(i.workspace.clone()).or_insert(i.since_ms);
-        *e = (*e).min(i.since_ms);
+    // A suggestion never pulls its project's group forward: groups are ordered by their requests; a group of suggestions only is
+    // ordered by those.
+    for low in [false, true] {
+        for i in items.iter().filter(|i| i.is_low() == low) {
+            if low && first.contains_key(&i.workspace) {
+                continue;
+            }
+            let e = first.entry(i.workspace.clone()).or_insert(i.since_ms);
+            *e = (*e).min(i.since_ms);
+        }
     }
-    items.sort_by(|a, b| (first[&a.workspace], &a.workspace, a.since_ms, &a.id).cmp(&(first[&b.workspace], &b.workspace, b.since_ms, &b.id)));
+    items.sort_by(|a, b| (a.is_low(), first[&a.workspace], &a.workspace, a.since_ms, &a.id).cmp(&(b.is_low(), first[&b.workspace], &b.workspace, b.since_ms, &b.id)));
     items
 }
 

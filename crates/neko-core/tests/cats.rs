@@ -9,7 +9,7 @@ use neko_core::conductor::{RunBook, Who};
 use neko_core::runtime::Outcome;
 use neko_core::store::SCHEMA_VERSION;
 use neko_core::{CatError, Core, FixedClock, NewTaskError, Place, SequentialIds, Store};
-use neko_protocol::cats::{MAX_ACTIVE, MAX_RULES, STARTERS, rules_hash};
+use neko_protocol::cats::{MAX_ACTIVE, MAX_RULES, rules_hash};
 use neko_protocol::{PartBody, PermissionMode, Pricing, TaskId};
 
 struct Gone(std::path::PathBuf);
@@ -29,7 +29,7 @@ fn dir() -> Gone {
 }
 
 fn open(d: &Gone) -> Core {
-    Core::open(&d.0.join("neko.sqlite3"), Box::new(FixedClock::new(1_764_000_000_000, 1000)), Box::new(SequentialIds::default())).unwrap()
+    { let path = d.0.join("neko.sqlite3"); neko_core::Store::open(&path).unwrap().seed_starter_cats(1_764_000_000_000).unwrap(); Core::open(&path, Box::new(FixedClock::new(1_764_000_000_000, 1000)), Box::new(SequentialIds::default())).unwrap() }
 }
 
 fn names(c: &Core) -> Vec<String> {
@@ -40,17 +40,78 @@ fn cat_of(c: &Core, t: &TaskId) -> String {
     c.store.get_task(t).unwrap().unwrap().cat.unwrap_or_default()
 }
 
+/// A store as a Neko with no cats leaves it: nothing seeded.
+fn open_bare(d: &Gone) -> Core {
+    Core::open(&d.0.join("neko.sqlite3"), Box::new(FixedClock::new(1_764_000_000_000, 1000)), Box::new(SequentialIds::default())).unwrap()
+}
+
 #[test]
-fn a_new_install_has_three_starter_cats_made_once() {
+fn a_new_install_has_no_cats_not_even_starters() {
     let d = dir();
-    let c = open(&d);
-    assert_eq!(names(&c), ["miso", "mochi", "tofu"]);
-    let cats = c.cats().unwrap();
-    assert!(cats.iter().all(|c| c.purpose.is_none() && c.workspace.is_none() && c.model.is_none() && c.access.is_none()), "starters have nothing set");
-    assert_eq!(cats.iter().map(|c| c.id.as_str()).collect::<Vec<_>>(), STARTERS.iter().map(|s| s.0).collect::<Vec<_>>());
+    let c = open_bare(&d);
+    assert!(c.cats().unwrap().is_empty(), "no miso, mochi or tofu");
+    assert!(!d.0.join("cattains").exists() || std::fs::read_dir(d.0.join("cattains")).unwrap().next().is_none(), "no folders either");
     drop(c);
-    let c = open(&d);
-    assert_eq!(c.cats().unwrap().len(), 3, "opening again makes none");
+    let mut c = open_bare(&d);
+    assert!(c.cats().unwrap().is_empty(), "opening again makes none");
+    // The person makes the first one, and it is the only one: the last cat may be retired, since none is needed.
+    let (first, _) = c.create_cat("yuzu", None, Some("iOS work"), None).unwrap();
+    assert_eq!(names(&c), ["yuzu"]);
+    assert!(!c.retire_cat(&first.id).unwrap().0.is_active());
+    assert!(names(&c).is_empty());
+}
+
+/// A store as Neko left it at version 36 with the three starter cats, `setup` applied to miso, opened by this Neko: whether miso was
+/// retired by store 37. Mochi and tofu are never touched, so they are always retired.
+fn miso_retired_after(setup: &dyn Fn(&rusqlite::Connection)) -> bool {
+    let d = dir();
+    let path = d.0.join("neko.sqlite3");
+    {
+        let mut s = Store::open_at(&path, 36).unwrap();
+        s.ensure_default_workspace(1).unwrap();
+        s.seed_starter_cats(1).unwrap();
+        setup(s.connection());
+    }
+    let c = open_bare(&d);
+    assert_eq!(c.store.version().unwrap(), SCHEMA_VERSION);
+    let cats = c.cats().unwrap();
+    assert_eq!(cats.len(), 3, "none is deleted");
+    for other in ["cat_mochi", "cat_tofu"] {
+        assert!(!cats.iter().find(|x| x.id == other).unwrap().is_active(), "{other} was never used");
+    }
+    !cats.iter().find(|x| x.id == "cat_miso").unwrap().is_active()
+}
+
+const CLOWDER_THREAD: &str = "INSERT INTO tasks (id, workspace_id, words, title, status, created_ms, cat_id) VALUES ('task_c', 'default', 'w', 'w', 'done', 1, 'cat_miso')";
+const OWN_THREAD: &str = "INSERT INTO tasks (id, workspace_id, words, title, status, created_ms, cat_id, cattain) VALUES ('task_own', 'default', '', 'miso', 'new', 1, 'cat_miso', 1); UPDATE cats SET thread_id = 'task_own' WHERE id = 'cat_miso'";
+
+#[test]
+fn the_migration_retires_starters_nobody_used() {
+    assert!(miso_retired_after(&|_| {}), "all three untouched: all three go");
+    // An own thread that was opened but never written in is not use.
+    assert!(miso_retired_after(&|c| c.execute_batch(OWN_THREAD).unwrap()));
+}
+
+#[test]
+fn the_migration_keeps_a_starter_with_any_work() {
+    assert!(!miso_retired_after(&|c| c.execute_batch(CLOWDER_THREAD).unwrap()), "a thread in its clowder");
+    assert!(
+        !miso_retired_after(&|c| c.execute_batch(&format!("{OWN_THREAD}; INSERT INTO parts (id, task_id, run_id, seq, kind, body, at_ms) VALUES ('part_1', 'task_own', NULL, 1, 'person', '{{\"kind\":\"person\",\"text\":\"hello\"}}', 1)")).unwrap()),
+        "words in its own thread"
+    );
+    assert!(
+        !miso_retired_after(&|c| c.execute_batch(&format!("{OWN_THREAD}; INSERT INTO runs (id, task_id, runtime, status, started_ms, workdir) VALUES ('run_1', 'task_own', 'claude', 'done', 1, '/tmp')")).unwrap()),
+        "a run of its own thread"
+    );
+    assert!(
+        !miso_retired_after(&|c| c
+            .execute_batch("INSERT INTO rounds (id, name, words, cat_id, workspace_id, schedule, enabled, anchor_ms, cursor_ms, created_ms, changed_ms) VALUES ('round_1', 'Morning', 'w', 'cat_miso', 'default', '{}', 0, 0, 0, 1, 1)")
+            .unwrap()),
+        "a round"
+    );
+    assert!(!miso_retired_after(&|c| c.execute_batch("UPDATE cattain_files SET content = 'Be brief.' WHERE cat_id = 'cat_miso' AND name = 'RULES.md'").unwrap()), "a file the person wrote");
+    assert!(!miso_retired_after(&|c| c.execute_batch("UPDATE cats SET purpose = 'Docs' WHERE id = 'cat_miso'").unwrap()), "a purpose the person gave");
+    assert!(!miso_retired_after(&|c| c.execute_batch("UPDATE cats SET name = 'Biscuit', name_key = 'biscuit' WHERE id = 'cat_miso'").unwrap()), "a cat the person renamed");
 }
 
 #[test]
@@ -77,7 +138,7 @@ fn names_are_one_to_forty_characters_and_unique_without_case() {
 }
 
 #[test]
-fn at_most_sixteen_are_active_and_at_least_one_stays() {
+fn at_most_sixteen_are_active_and_all_may_be_retired() {
     let d = dir();
     let mut c = open(&d);
     for i in 0..MAX_ACTIVE - 3 {
@@ -89,13 +150,12 @@ fn at_most_sixteen_are_active_and_at_least_one_stays() {
     assert!(matches!(c.bring_back_cat("cat_tofu"), Err(CatError::Refused(_))), "bringing back counts too");
     c.retire_cat(&extra.id).unwrap();
     assert!(c.bring_back_cat("cat_tofu").unwrap().0.is_active());
-    // Retire all but one: the last stays.
+    // Retire them all: no cat is needed (a new store has none).
     let active: Vec<String> = c.cats().unwrap().into_iter().filter(|x| x.is_active()).map(|x| x.id).collect();
-    for id in &active[1..] {
+    for id in &active {
         c.retire_cat(id).unwrap();
     }
-    assert!(matches!(c.retire_cat(&active[0]), Err(CatError::Refused(w)) if w.contains("only cat")));
-    assert_eq!(names(&c).len(), 1);
+    assert!(names(&c).is_empty());
 }
 
 #[test]

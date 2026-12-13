@@ -335,6 +335,12 @@ fn run(o: &Opts) -> Result<bool, String> {
     let mut r = Run { o: opts, s, places, log, began: Instant::now(), outcomes: Vec::new(), daemon: None, notes: Vec::new(), notes_info: Vec::new(), notes_marks: BTreeMap::new() };
     println!("{} ({}, {})", r.s.name, cli, if o.window { "window" } else { "headless" });
     let started_utc = utc_now();
+    if r.s.starter_cats {
+        let done = Command::new(&r.o.daemon).arg("--data-dir").arg(&r.places.data).arg("--seed-starter-cats").stdin(Stdio::null()).output().map_err(|e| format!("the daemon could not seed the starter cats: {e}"))?;
+        if !done.status.success() {
+            return Err(format!("the daemon could not seed the starter cats: {}", String::from_utf8_lossy(&done.stderr)));
+        }
+    }
     r.start_daemon(&BTreeMap::new())?;
     let video = if o.window { window::run(&mut r) } else { headless(&mut r) };
     let usage = if o.real { r.usage() } else { None };

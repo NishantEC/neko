@@ -449,6 +449,7 @@ fn the_whole_flow_against_a_real_daemon() {
 
     let mut rt = runtime((1200.0, 800.0), false, |_| {});
     let rec = Recorder::default();
+    seed_starter_cats(&bin, dir);
     let conn = neko_app::link::Conn::start(dir.to_path_buf(), Some(bin), || {});
     let r = rec.clone();
     rt.update(move |s, _| {

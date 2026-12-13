@@ -844,7 +844,7 @@ impl App {
 
     /// What a cat is doing now: something of it waits for the person, it works on some tasks, or it naps.
     pub fn cat_state(&self, id: &str) -> CatState {
-        if self.visible_needs().iter().any(|i| i.cat == id) {
+        if self.visible_needs().iter().any(|i| i.cat == id && !i.is_low()) {
             return CatState::NeedsYou;
         }
         match self.tasks.iter().filter(|t| t.is_thread() && t.cat.as_deref() == Some(id) && t.status.is_active()).count() {
@@ -929,7 +929,7 @@ impl App {
 
     /// How many things in the workspace need the person (the sidebar's quiet count): the daemon's items there.
     pub fn needs_in(&self, id: &str) -> usize {
-        self.visible_needs().iter().filter(|i| i.workspace == id).count()
+        self.visible_needs().iter().filter(|i| i.workspace == id && !i.is_low()).count()
     }
 
     /// The items the list shows: the daemon's, less those answered here and not yet gone from its list.
@@ -939,7 +939,7 @@ impl App {
 
     /// The count on the Dock icon: everything waiting, while its switch is on.
     pub fn badge_count(&self) -> u32 {
-        if self.notifier.switches.badge { self.visible_needs().len() as u32 } else { 0 }
+        if self.notifier.switches.badge { self.visible_needs().iter().filter(|i| !i.is_low()).count() as u32 } else { 0 }
     }
 
     /// Whether the system lets Neko post, as it last said.

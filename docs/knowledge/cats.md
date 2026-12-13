@@ -1,14 +1,29 @@
 # Cats (2026-11-28)
 
-A cat is a named agent with a face. It has a thread of its own that the person talks to, its own folder
-of four files, an optional project, a model and an access mode, and a **clowder** of threads that read its CLOWDER.md. Protocol 31,
-store 24 (cats came in protocol 8, store 6; threads lost their cat in protocol 14, store 11; cats came in protocol 21, store 17;
-making one by asking in protocol 22, store 18; running its clowder in protocol 23, store 19; the Briefing reading its digest in protocol
-24, no store change; the permission gate, Away, "May start work in" and proposals in protocol 27, store 21; CREW.md renamed CLOWDER.md in store 24, protocol 31).
+A cat is a named assistant with a face that keeps one area going for the person. It has a thread of its own that the person talks to,
+its own folder of four files, an optional project, a model and an access mode, and a **clowder** of threads that read its CLOWDER.md.
+**Only the person makes a cat.** A new Neko has none; an agent may only suggest one. Protocol 56,
+store 37 (cats came in protocol 8, store 6; threads lost their cat in protocol 14, store 11; cats came in protocol 21, store 17;
+making one by asking in protocol 22, store 18, which protocol 56 turned into a suggestion; running its clowder in protocol 23, store 19; the Briefing reading its digest in protocol
+24, no store change; the permission gate, Away, "May start work in" and proposals in protocol 27, store 21; CREW.md renamed CLOWDER.md in store 24, protocol 31;
+no starter cats, and a suggestion in place of an agent making one, in store 37, protocol 56).
+
+## The model in a line each
+
+| What | One line | Who makes it |
+| --- | --- | --- |
+| Project | The folder the work happens in. | The person |
+| Thread | One conversation with Claude about one piece of work. All work starts as a thread. | The person, a cat, or a round |
+| Kitten | A numbered helper a thread starts ("Kitten 2"). It lives and reports inside that thread, is never named and is **never shown as a cat**: not in the sidebar, the Briefing or Search's cats. | The agent |
+| Cat | A long-lived assistant with a name, a face and its files. It can do everything: code by opening threads in projects (its clowder) and hearing back, talk, browse, email, send through the Outbox, and run rounds. | **Only the person**: New cat…, or Make cat on an agent's suggestion. |
+| Round | A saved prompt on a schedule; each run is a thread, or a message into a cat. | The person (or a cat, when asked) |
+
+A new Neko has no cats, and nothing makes one by itself: not the install, not an agent. Promote to cat (a thread becoming a cat) comes
+next and is not here yet.
 
 ## Glossary
 
-- **cat**: a named agent that keeps working on one area for the person (miso, mochi, tofu), with a face, a thread of its own, files and an optional project.
+- **cat**: a named assistant that keeps an area going for the person (the examples here are miso, mochi and tofu), with a face, a thread of its own, files and an optional project. Only the person makes one.
 - **clowder**: the threads a cat runs ("miso's clowder", "Started by miso"): the threads miso started and keeps an eye on.
 - **kitten**: a helper a thread starts ("Kitten 1", "Kitten 1.2"), numbered in that thread (`subagents.md`).
 - **napping**: an idle cat ("mochi · napping"). **Napping until 18:00**: a thread resting on a timer; the time is the meaning.
@@ -31,9 +46,10 @@ Code names may stay plain (`cattain_*`, `crew`, `subagent`); what the person rea
 - Purpose: one line, at most 200 characters. Empty means none.
 - Model: one name such as `sonnet` (the Profile offers Default, Opus, Sonnet and Haiku, the CLI's aliases), at most 100 characters,
   never starting with `-`, so it can only ever be the value of `--model`.
-- At most 16 cats are active. At least one must stay active.
-- Three starter cats are made when a store has no cats: miso (`cat_miso`), mochi (`cat_mochi`), tofu (`cat_tofu`). They are
-  ordinary cats. Like General, making them writes no event.
+- At most 16 cats are active. Any of them may be retired, the last one too: a new store has none, and none is needed.
+- A new store has **no cats**: no starters, no folders. The first is the person's (New cat…). Stores made before store 37 had three
+  starters (miso `cat_miso`, mochi `cat_mochi`, tofu `cat_tofu`); store 37 retired the ones nobody used (below). Tests that need cats
+  start from `Store::seed_starter_cats`, which Neko itself never calls.
 
 ## Its own thread
 
@@ -152,55 +168,63 @@ server"); every other run is not offered them, and Neko refuses them in words if
 - **A restart.** Clowder news stored before a stop is delivered after it. A clowder run the stop interrupted leaves no news (it was not a turn
   end); the next run's end does.
 
-## Made by asking
+## Suggested by an agent
 
-The person can ask any thread for a cat ("make a cat for the iOS work"), and the thread's agent makes one with Neko's own MCP
-tool `make_cattain` (`subagents.md`, "Neko's own MCP server"). Making one by hand stays in Settings ▸ Cats (New cat…). Why: the
-person thinks of standing work while talking about it, and a cat made "on the fly, depending on the work" is the point of cats.
-`crates/neko-core/src/cats.rs` ("Making one by asking"), `crates/neko-daemon/src/cattains.rs`.
+An agent never makes a cat. When the person asks a thread for one ("make a cat for the iOS work"), or work clearly needs a standing
+owner, the thread's agent calls Neko's own MCP tool `make_cattain` (`subagents.md`, "Neko's own MCP server"); Neko **makes nothing**
+and shows the person a card. Only the person's press on **Make cat** (or New cat… in Settings or the sidebar) makes one. Why: a cat
+is somebody the person keeps for weeks; a fixture the chat leaves behind is the muddle slice 1 of the new model removed.
+`crates/neko-core/src/cats.rs` ("Making one by asking": `plan_cat`, `make_cattain`), `crates/neko-daemon/src/cattains.rs`.
 
-- **Who may.** A thread's own agent (a cat's own thread too), never a kitten: a kitten is not offered `make_cattain` or
-  `list_cattains` and is refused in words if it calls them. Settings ▸ Cats ▸ "Agents may make cats" (on; stored inverted as
-  `Settings.cattains_by_hand`, so a store from before reads as on) turns both tools and the paragraph below off.
+- **Who may suggest.** A thread's own agent (a cat's own thread or a clowder thread too), never a kitten: a kitten is not offered
+  `make_cattain` or `list_cattains` and is refused in words if it calls them. There is no setting for it ("Threads may make cats" is
+  gone; a stored `cattains_by_hand` is ignored).
 - **When.** The agent is told, in the tool's description and in one paragraph appended after the kittens one (threads only, the same
-  bytes every run): make one only when the person asks for one, or when they hand over long-running work in several parts that clearly
-  needs a standing owner, never for one task; call `list_cattains` first and use one whose purpose fits; a new one has no work until the
-  person writes to it; tell the person its name and what it is for.
-- **`make_cattain {purpose, name?, project?, rules?, brief?}`.** Answers at once:
-  - **Once per run.** Asked again in the same run for the same cat (the same name, or the same purpose when no name is given), it
-    gives the first call's answer word for word and makes nothing: a real run called it twice and then told the person "I didn't make
-    a duplicate" under the note "Made a cat: yuzu" (`RunBook::said_once`; `make_cattain.rs`).
-  - An active cat whose purpose is the same (case, spaces and end punctuation aside), with the same name when one was given, is
-    named instead and nothing is made ("yuzu already looks after this (iOS work), so no cat was made. Tell the person to write to
+  bytes every run): only the person makes a cat; suggest one only when the person asks, or when they hand over long-running work in
+  several parts that clearly needs a standing owner, never for one task; call `list_cattains` first and use one whose purpose fits; do
+  not wait for the answer and do not suggest it again unless asked.
+- **`make_cattain {purpose, name?, project?, rules?, brief?}`.** Checks what making it would do (`Core::plan_cat`) and answers at once:
+  - **Once per run.** Asked again in the same run for the same cat (the same name, or the same purpose when no name is given), it gives
+    the first call's answer word for word and writes no second card (`RunBook::said_once`).
+  - An active cat whose purpose is the same (case, spaces and end punctuation aside), with the same name when one was given, is named
+    instead and nothing is suggested ("yuzu already looks after this (iOS work), so nothing was suggested. Tell the person to write to
     yuzu in its own thread in Neko."). This holds even at the limit.
-  - At 16 active it is refused with the house, one cat a line with its purpose and project, and what to ask the person.
-  - Otherwise a new cat: the name given (the usual name rules; a taken one is refused), else the first free name of the pool
-    (`cats::NAME_POOL`: yuzu, kuro, sesame, azuki, kinako, … twenty in all; past it "yuzu 2"); the first face no active cat has; the
-    purpose; the project named (by its name, its folder or the folder's last part, without case; an unknown one is refused with the
-    projects there are), else the asking thread's project when it is not No project; `made_in`, the asking thread. Its RULES.md is the
-    rules given (16 KB at most), else one line, "Stay on your purpose (iOS work); ask the person before you take on other work.", with no
-    earlier version to restore. The answer: "Made a cat: yuzu (iOS work) in the project acme-ios. Address it as yuzu. … Tell the
-    person you made yuzu and what it is for."
-- **Nothing runs.** No thread is made and no run starts: like a cat made by hand, its own thread comes when it is first opened,
-  and opens on who it is. Making one costs nothing, and Undo has nothing to stop.
-- **A brief** (`brief`, 16 KB at most, protocol 28): what the asking agent hands it to start on. Its own thread is made then and opens
-  on who it is, then one `brief` part, "From the agent in “Plan the iOS release”", the brief, and **Start** (with "Nothing runs until
-  you start it."). Still nothing runs: Start (`start_brief`) runs its first turn told the brief (no words of the person's are written;
-  the part stands for them), and goes once the thread has run. A brief for a cat that is named instead (same purpose) lands in its
-  thread the same way. The answer tells the agent the brief waits for Start.
+  - At 16 active it is refused with the house, one cat a line with its purpose and project, and what to ask the person. A taken name
+    and an unknown project are refused in words too, so the card always shows a cat Neko can make.
+  - Otherwise a **suggestion**: the part `cat_suggestion` in the asking thread, in the run that asked. It holds the name given, else the
+    first free name of the pool (`cats::NAME_POOL`: yuzu, kuro, sesame, azuki, kinako, … twenty in all; past it "yuzu 2"), the
+    purpose, the project (named, else the asking thread's when it is not No project), the rules given and the brief (16 KB at most),
+    and a state: `waiting`, `made {cat}` or `not_now`. The answer to the agent: "Suggested a cat: yuzu (iOS work) in the project
+    acme-ios. Neko made nothing: the person was asked, and sees a card in this thread with Make cat and Not now. Do not wait for the
+    answer: carry on, and Neko tells you how they answered."
+  - Asked again later in the thread for the same cat (by name or purpose): while the card waits it says so and writes no second card;
+    once made it says the person made it; after Not now a new suggestion may be made (the agent is told not to unless asked).
+- **The card.** In the thread, outside the run's fold: "Claude suggests a cat: yuzu", under it "iOS work · in acme-ios", up to three
+  lines of the brief, and **Make cat** and **Not now**. Nothing is made until Make cat. After Make cat it is one quiet centred line,
+  "Made yuzu · iOS work" with Open; after Not now the card says "Not now." The same card waits in **Needs you** as a suggestion
+  (`suggest:<part id>`, `Need::CatSuggestion`) with the same two answers: the lowest priority, listed after everything else, never
+  notified, never counted on the sidebar's pill or the Dock icon, never sent to a chat (`NeedsItem::is_low`, `needs-you.md`), and a
+  suggestion in a cat's clowder does not make the cat "need you".
+- **Make cat** (`answer_cat_suggestion {task, part, make: true}`) makes the cat exactly as `make_cattain` did before the new model: the
+  name, the first face no active cat has, the purpose, the project, `made_in` the asking thread, RULES.md seeded with the rules given
+  (else one line, "Stay on your purpose (iOS work); ask the person before you take on other work.", with no earlier version to restore).
+  Nothing runs. A brief makes its own thread then, opening on who it is, then one `brief` part, "From the agent in “Plan the iOS release”",
+  the brief, and **Start** ("Nothing runs until you start it."); Start (`start_brief`) runs its first turn told the brief. If an active cat
+  has the same purpose by then, that cat is the answer and nothing is made. If the cat cannot be made (the name was taken meanwhile, 16
+  are active) the card stays and the refusal is said in a toast. **Not now** (`make: false`) closes the card and makes nothing.
+- **The agent hears the outcome** once, at the start of its next run in that thread, before the person's words: "Neko: the person made
+  the cat you suggested, yuzu (iOS work). It has its own thread in Neko, and it starts on your brief when the person presses Start
+  there." or "Neko: the person said Not now to the cat you suggested, yuzu (iOS work). Do not suggest it again unless they ask." (the
+  card's `told` flag, `cattains::news`). Neither is a message of the person's.
 - **`list_cattains {}`.** "3 of at most 16 cats are at work:" and a line each (name, purpose, project, working now or at rest, its
   clowder count). Read-only.
-- **What the person sees.**
-  - In the thread that asked, once, a quiet centred note between hairlines, outside the run's fold: "Made a cat: yuzu · iOS work",
-    with Open (its own thread). It reads the cat as it is now ("· retired" once retired). The steps read "Looked at the cats", "Made
-    yuzu · iOS work", "Found miso · iOS work" or "Could not make a cat · iOS work".
-  - A toast, "Made yuzu" with "A cat for iOS work" under it and **Undo** (⌘Z too), for the kit's 8 seconds, when a `cat_added` with
-    `made_in` arrives for a cat the window did not know. Toasts stand above a composer on screen, so this one never covers the box.
-  - Where cats are listed: Settings ▸ Cats (its line says "made in “…”" while that thread is there), Search, and the sidebar's
-    cats while it is at work.
+- **Where cats are listed:** Settings ▸ Cats (its line says "made in “…”" while that thread is there), Search, and the sidebar's cats
+  while one is at work. A toast, "Made yuzu" with **Undo** (⌘Z too), still follows Make cat on a cat with a `made_in`.
 - **Undo** (`undo_make_cattain`) retires it, while it has no work yet: its own thread never ran, no thread is in its clowder and no round is
   its. Refused for a cat made by hand, and once it has work ("…has work already, so it was kept. Retire it in its Profile instead."), in
   a warning toast. A retired one comes back from Settings ▸ Cats as any.
+- **The old note.** Transcripts written before protocol 56 hold the part `cattain_made` ("Made a cat: yuzu · iOS work · Open"); it is
+  still drawn, and nothing writes it any more.
 
 ## What a run is handed
 
@@ -289,8 +313,18 @@ untouched. `cats.rules` and its previous version stay in the table, unread.
 
 ## Migration (store 18)
 
-`cats` gains `made_in`, the thread whose agent made it with `make_cattain`. Every cat that exists was made by hand or is a starter, so
-none has one. Events: `cat_added` carries `made_in` for one made by asking; `cattain_file_seeded` is its first RULES.md.
+`cats` gains `made_in`, the thread whose agent suggested it (it made it, before protocol 56). Every cat that exists was made by hand or
+is a starter, so none has one. Events: `cat_added` carries `made_in` for one made from a suggestion; `cattain_file_seeded` is its first RULES.md.
+
+## Migration (store 37)
+
+No table changes. **The starter cats nobody used are retired** (`retire_unused_starters`, `cats.rs`): miso, mochi and tofu of an older
+store, each when it is exactly as Neko made it (its name and face, and no purpose, project, model, access, Away or "May start work in")
+**and** has no work: no thread in its clowder, no word or run in its own thread (a thread that was opened and never written in is not
+use; the intro the screen shows is drawn, never stored), no round, no file written or proposed (RULES.md, CLOWDER.md, NOTES.md and
+DIGEST.md still empty, no history row, no proposal). A starter with any work, renamed or edited stays as it is, active. Retired is not
+deleted: its threads, files and name stay, and it comes back from Settings ▸ Cats (its name stays taken meanwhile, as any retired cat's).
+A migration has no clock, so `retired_ms` is the cat's own `created_ms`. Tests: `crates/neko-core/tests/cats.rs`.
 
 ## Migration (store 21)
 
@@ -321,12 +355,14 @@ meanwhile is dropped.
 
 Requests: `list_cats`, `create_cat`, `rename_cat`, `set_cat_face`, `set_cat_purpose`, `set_cat_workspace`, `set_cat_model`,
 `set_cat_access`, `retire_cat`, `bring_back_cat` (replies `cats`, `cat`); `open_cattain` (reply `task`); `get_cattain_file`,
-`save_cattain_file`, `restore_cattain_file` (reply `cattain_file`). Errors `invalid_name`, `refused`, `not_found`. Events
+`save_cattain_file`, `restore_cattain_file` (reply `cattain_file`). Version 56: `answer_cat_suggestion {task, part, make}` (reply `ok`); the part
+`cat_suggestion {name, purpose, project?, project_name?, rules?, brief?, state, told?}` with `state` one of `waiting`, `made {cat}`, `not_now`;
+the need `cat_suggestion {part, name, purpose}`; `Settings.cattains_by_hand` is gone. Errors `invalid_name`, `refused`, `not_found`. Events
 `cat_added`, `cat_updated` (the whole cat), `cattain_file_changed` (the whole file). `create_task` takes `crew`. A task carries `cat`
 when it has one and `cattain` when it is a cat's own thread; a run carries `cat` and `rules_hash` (the version of what it was
 handed); `rules_changed` carries `file`. `save_cat_rules` and `restore_cat_rules` are gone. Version 22: a cat carries `made_in` (the
 thread whose agent made it); `undo_make_cattain {cat}` (reply `cat`, retired; `refused` for one made by hand or one with work); the part
-`cattain_made {cat, name, purpose?}` (the note); `Settings.cattains_by_hand`. Version 23: a task carries `started_by` (the cat whose agent started it); the part `crew_wake {thread,
+`cattain_made {cat, name, purpose?}` (the note; protocol 56 writes `cat_suggestion` instead). Version 23: a task carries `started_by` (the cat whose agent started it); the part `crew_wake {thread,
 title, status, summary, files?, question?}`; the cat's words to its clowder are a person part inside `<neko-from cat="…">`
 (`cats::from_cattain`, `cats::read_from_cattain`).
 
@@ -354,12 +390,15 @@ How it looks is in `design.md` ("A cat").
     **Works in** ("May start work in": its project checked, each other project a check to add or take off; "acme-api only" or
     "acme-api, acme-web"); its plugins (as before); Retire… (asks first) or Bring back.
 - **Settings ▸ Cats** (was Cats): what a cat is and how many of 16 are active, New cat… (its thread opens on its
-  Profile), "Agents may make cats" (a switch), and each cat with its face, name, purpose, state and clowder count (and "made in
-  “…”" for one an agent made), Open or Bring back.
-- **A cat made by asking:** the note in the thread that asked and the toast with Undo ("Made by asking" above).
-- **The sidebar's cats** list only the cats at work now (its own thread or a clowder thread working, a request or question
-  waiting), as before; a row's line says what needs the person, the clowder thread it works on, "working on 2" with its clowder nested,
-  or its own latest line.
+  Profile), and each cat with its face, name, purpose, state and clowder count (and "made in “…”" for one made from an agent's
+  suggestion), Open or Bring back. There is no switch for agents: they only suggest.
+- **A cat suggested by an agent:** the card in the thread that asked and in Needs you, then the quiet line and the toast with Undo
+  ("Suggested by an agent" above).
+- **The sidebar's Cats.** With **no cat at all** the section is one quiet row, "New cat…" with "an assistant that keeps an area going"
+  under it, which opens the same naming dialog as Settings ▸ Cats ▸ New cat… (no fixtures, no empty list). Otherwise it lists only the
+  cats at work now (its own thread or a clowder thread working, a request or question waiting); a row's line says what needs the person,
+  the clowder thread it works on, "working on 2" with its clowder nested, or its own latest line. Kittens are never rows here, in the
+  Briefing or in Search's cats (they are tasks with a parent; `Task::is_thread` is false for them).
 - **New thread** in a clowder shows a chip with the face and "miso's clowder" (× takes the thread out of the clowder) and asks "What should
   miso's clowder work on?".
 - **Its clowder at work** (design.md, "A cat's clowder"): the sidebar's cat row nests its clowder threads at work (two or more, as
@@ -376,7 +415,8 @@ How it looks is in `design.md` ("A cat").
 
 ## Not here yet, on purpose
 
-Promote to cat (a thread's history becoming a cat's thread); a cat made by asking
+Promote to cat and turn back into a thread (a thread's history becoming a cat's thread, and a cat's own thread as a full thread:
+archivable, searchable, with Undo; slice 2 of the new model); a cat made from a suggestion
 starting at once with the asking thread's request (it waits for the person instead: nothing runs by itself); `adopt_thread` and
 `release_thread` (moving a thread in or out of a clowder, by tool or by dragging a row onto a cat); a per-thread model for a clowder thread
 (S15); rounds that post into a cat's thread or wake it (S13); a clowder thread's line in Threads led
@@ -384,7 +424,8 @@ by its cat's face; the Needs you page filtered to one cat ("n more" opens it who
 
 ## Tests
 
-- `crates/neko-core/tests/cats.rs`: starters, name rules, the 16 limit and the last active cat, that a thread has no cat, every cat
+- `crates/neko-core/tests/cats.rs`: a new store with no cats, the migration that retires unused starters and keeps used ones (clowder
+  thread, words, run, round, edited file, purpose, rename), name rules, the 16 limit, that a thread has no cat, every cat
   a cat with its folder and its thread once opened, RULES.md and CLOWDER.md saved verbatim with one previous version, the
   cat's own edits taken in, what each thread is handed, model and access, retire and bring back, a clowder run's version and the
   changed line, the migrations from versions 5 and 16 (made in the test).
@@ -395,12 +436,14 @@ by its cat's face; the Needs you page filtered to one cat ("n more" opens it who
   pushed after the run, its access, an edited CLOWDER.md reaching a resumed run with the changed line, Needs you naming the cat, CLOWDER.md
   that cannot skip the check. The fake CLI records its arguments, the folder it started in and stdin (`NEKO_FAKE_RECORD`).
 - `apps/neko/tests/cats.rs`: end to end against a real daemon and the fake CLI.
-- Made by asking: `crates/neko-core/tests/make_cattain.rs` (the pool name, the first free face, the asking thread's project, RULES.md
-  seeded with no previous, a near-twin named, a taken name and an unknown project refused, the limit with the house, Undo with and
-  without work, the list, the migration from 17), `crates/neko-core/src/cats.rs` (the pool, same purpose),
-  `crates/neko-core/src/subagents.rs` and `crates/neko-daemon/src/mcp_server.rs` (only a thread that may is offered and told),
-  `crates/neko-daemon/tests/make_cattain.rs` (through the real MCP hop: the events, the note, a near-twin, Undo; a kitten neither
-  offered nor able; the setting off; refused at 16), `apps/neko/tests/make_cattain.rs` (the note, the toast, Open, Settings, ⌘Z), the step phrases in `task_view.rs`.
+- Suggested by an agent: `crates/neko-core/tests/make_cattain.rs` (the plan makes nothing; the pool name, the first free face, the asking
+  thread's project, RULES.md seeded with no previous, a near-twin named, a taken name and an unknown project refused, the limit with
+  the house, Undo with and without work, the list, the migration from 17), `crates/neko-core/src/cats.rs` (the pool, same purpose),
+  `crates/neko-core/src/subagents.rs` and `crates/neko-daemon/src/mcp_server.rs` (only a thread's agent is offered and told, and only
+  to suggest), `crates/neko-daemon/tests/make_cattain.rs` (through the real MCP hop: no cat is made, the card and its needs item, the
+  agent's answer, Make cat makes it, Not now closes it, the agent hears the outcome in its next run, a near-twin, Undo; a kitten neither
+  offered nor able; refused at 16), `apps/neko/tests/make_cattain.rs` (the card, its two answers, the Needs you row, Open, the toast, ⌘Z),
+  `apps/neko/tests/cats.rs` (the quiet row opens the naming dialog), the step phrases in `task_view.rs`.
 - The clowder: `crates/neko-core/tests/crew.rs` (a clowder thread's words, title, `started_by` and project; a retired cat and the limit of
   eight; a clowder wake once per run, read back as clowder, counted per hour; the migration from 18), `crates/neko-core/src/crew.rs` (the
   narrower access, the wrapper, the tools), `crates/neko-core/src/subagents.rs` (the clowder wake message), `crates/neko-core/src/cattains.rs`
@@ -409,7 +452,7 @@ by its cat's face; the Needs you page filtered to one cat ("n more" opens it who
   the person; `<neko-from>` and the question refused; access never above miso's; only a cat's own thread is offered the tools),
   `crates/neko-daemon/src/mcp_server.rs` (the tools listed), `apps/neko/src/crew_view.rs` (the words, the brief and messages never the
   person's, the waiting line), the scenes `crew-*`.
-- QA: `cattain-thread`, `cattain-files`, `cattain-migrate`, `cats`, `cat-rules-cannot-skip-checks`, `no-cat`, `make-cattain`,
+- QA: `cattain-thread`, `cattain-files`, `cattain-migrate`, `cats`, `cat-rules-cannot-skip-checks`, `no-cat`, `no-cats-new-store`, `make-cattain`,
   `make-cattain-undo`, `make-cattain-limit`, `crew-three`, `crew-needs-you`, `crew-merge-only-when-asked`, `briefing-digest`, `notify-words`
   (`qa.md`).
 - `crates/neko-protocol/tests/round_trip.rs` pins the shapes.

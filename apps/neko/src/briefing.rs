@@ -288,7 +288,7 @@ impl App {
 
     /// The daemon marked it read: the page says so, and the keyboard goes to the sidebar's row.
     pub fn caught_up(&mut self) {
-        let waiting = self.visible_needs().len();
+        let waiting = self.visible_needs().iter().filter(|i| !i.is_low()).count();
         self.say(if waiting == 0 { "You're caught up.".to_owned() } else { format!("Marked as read. {}.", neko_protocol::words::plural(waiting, "still needs you", "still need you")) }, false);
         if self.briefing_open {
             self.focus_next = Some("briefing".to_owned());

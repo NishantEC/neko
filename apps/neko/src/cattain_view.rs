@@ -112,6 +112,74 @@ pub fn made_note(s: &App, t: &Theme, p: &neko_protocol::Part) -> Option<El> {
     Some(line.child(hair()))
 }
 
+/// The card where a thread's agent suggested a cat (`make_cattain`): "Claude suggests a cat: yuzu", its purpose and project, a few
+/// lines of the brief it would start on, and Make cat or Not now. Nothing is made until Make cat. After the answer the card is one
+/// quiet line: "Made yuzu · Open" or "Not now".
+pub fn suggestion_card(s: &App, t: &Theme, p: &neko_protocol::Part) -> Option<El> {
+    use neko_protocol::cats::SuggestState;
+    let neko_protocol::PartBody::CatSuggestion { name, purpose, project_name, brief, state, .. } = &p.body else { return None };
+    let key = crate::task_view::kk(format!("cat-suggestion-{}", p.seq));
+    if let SuggestState::Made { cat } = state {
+        let now = s.cat(cat);
+        let mut said = format!("Made {}", now.map_or(name.as_str(), |c| c.name.as_str()));
+        if !purpose.is_empty() {
+            said.push_str(&format!(" \u{b7} {purpose}"));
+        }
+        if now.is_some_and(|c| !c.is_active()) {
+            said.push_str(" \u{b7} retired");
+        }
+        let hair = || el().grow(1.0).h(1.0).fill(t.c.line);
+        let mut line = row()
+            .key(key.clone())
+            .role("note")
+            .label(said.clone())
+            .w_full()
+            .h(t.control.md)
+            .gap(t.space.at(3.0))
+            .center_y()
+            .child(hair())
+            .child(text(said).font(t.ty.xs).color(t.ink_muted()).truncate().min_w(0.0).shrink().a11y_hidden());
+        if now.is_some() {
+            let id = cat.clone();
+            line = line.child(Button::new(format!("{key}-open"), "Open").variant(ButtonVariant::Link).size(Size::Sm).on_press(move |s: &mut App| s.open_cattain(&id)).build(t));
+        }
+        return Some(line.child(hair()));
+    }
+    let waiting = *state == SuggestState::Waiting;
+    let lead = format!("Claude suggests a cat: {name}");
+    let mut about = purpose.clone();
+    if let Some(w) = project_name.as_ref().filter(|w| !w.is_empty()) {
+        about.push_str(&format!(" \u{b7} in {w}"));
+    }
+    let mut card = col()
+        .key(key.clone())
+        .role("group")
+        .label(format!("{lead}. {about}{}", if waiting { "" } else { ". Not now" }))
+        .w_full()
+        .px(t.space.at(3.0))
+        .py(t.space.at(2.5))
+        .gap(t.space.at(1.5))
+        .radius(t.radius.lg)
+        .round_as(t)
+        .border(0.5, t.c.line)
+        .child(text(lead).key(format!("{key}-title")).font(weight(t.ty.base, t.ty.semibold)).color(t.ink()).wrap().min_w(0.0).a11y_hidden())
+        .child(text(about).key(format!("{key}-about")).font(t.ty.sm).color(t.ink_muted()).wrap().min_w(0.0).a11y_hidden());
+    if let Some(b) = brief.as_ref().filter(|b| !b.trim().is_empty()) {
+        let lines: Vec<&str> = b.lines().map(str::trim).filter(|l| !l.is_empty()).take(3).collect();
+        card = card.child(text(lines.join(" ")).key(format!("{key}-brief")).font(t.ty.sm).color(t.ink_faint()).wrap().min_w(0.0).max_lines(3).a11y_hidden());
+    }
+    if waiting {
+        let (task, part) = (p.task.clone(), p.id.clone());
+        let (task2, part2) = (task.clone(), part.clone());
+        let not_now = Button::new(format!("{key}-not-now"), "Not now").variant(ButtonVariant::Ghost).size(Size::Sm).on_press(move |s: &mut App| s.answer_cat_suggestion(&task, &part, false)).build(t);
+        let make = Button::new(format!("{key}-make"), "Make cat").variant(ButtonVariant::Default).size(Size::Sm).on_press(move |s: &mut App| s.answer_cat_suggestion(&task2, &part2, true)).build(t);
+        card = card.child(row().key(format!("{key}-actions")).w_full().gap(t.space.at(2.0)).center_y().child(el().grow(1.0)).child(not_now).child(make));
+    } else {
+        card = card.child(text("Not now.").key(format!("{key}-note")).role("note").font(t.ty.sm).color(t.ink_muted()));
+    }
+    Some(crate::turn::settling(card).my(t.space.at(1.0)))
+}
+
 /// What the agent of another thread handed this one when it made it (`make_cattain` with a brief): the well of words a thread's first
 /// message has, led by "From Claude in “Plan the release”", and Start while the thread has not run. Nothing runs before Start.
 pub fn brief(s: &App, t: &Theme, book: &crate::state::Book, p: &neko_protocol::Part) -> Option<El> {

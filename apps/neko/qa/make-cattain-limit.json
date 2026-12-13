@@ -1,7 +1,7 @@
 {
   "name": "make-cattain-limit",
-  "title": "At sixteen Cattains the agent is refused with the house listed",
-  "about": "Thirteen Cattains are made by request, so sixteen are at work. A thread's agent calls make_cattain: the record has the error, which lists the house; the step reads \"Could not make a Cattain · iOS work\"; no note, no toast, and still sixteen in the store.",
+  "title": "At sixteen cats the agent is refused with the house listed",
+  "about": "Sixteen cats are made by request (a new store has none), so sixteen are at work. A thread's agent calls make_cattain: the record has the error, which lists the house; the step reads \"Could not suggest a cat · iOS work\"; no card, no toast, and still sixteen in the store.",
   "cli": [
     "fake"
   ],
@@ -121,6 +121,30 @@
       }
     },
     {
+      "do": "daemon",
+      "request": {
+        "type": "create_cat",
+        "name": "ponzu",
+        "purpose": "Work 14"
+      }
+    },
+    {
+      "do": "daemon",
+      "request": {
+        "type": "create_cat",
+        "name": "daifuku",
+        "purpose": "Work 15"
+      }
+    },
+    {
+      "do": "daemon",
+      "request": {
+        "type": "create_cat",
+        "name": "kiku",
+        "purpose": "Work 16"
+      }
+    },
+    {
       "do": "click",
       "on": {
         "key": "composer-input"
@@ -154,7 +178,7 @@
       "do": "wait",
       "until": {
         "see": {
-          "name": "Could not make a cat · iOS work"
+          "name": "Could not suggest a cat · iOS work"
         }
       },
       "within": 10,
@@ -171,8 +195,8 @@
         "all": [
           {
             "gone": {
-              "role": "note",
-              "label": "Made a cat"
+              "role": "group",
+              "label": "Claude suggests a cat: yuzu"
             }
           },
           {
@@ -201,7 +225,7 @@
           }
         ]
       },
-      "expect": "No note and no toast; the fake got the error text with the house; still sixteen"
+      "expect": "No card and no toast; the fake got the error text with the house; still sixteen"
     }
   ]
 }

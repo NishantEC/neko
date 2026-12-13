@@ -48,7 +48,7 @@ pub fn rounds_here<'a>(s: &'a App, ws: &str) -> Vec<&'a Round> {
 /// What a cat does in this project now: working on n threads here, needing the person, or napping (until its next round here).
 pub fn cat_words(s: &App, c: &Cat, ws: &str) -> String {
     let live: Vec<&Task> = s.tasks.iter().filter(|t| is_running(t) && t.workspace == ws && t.cat.as_deref() == Some(c.id.as_str())).collect();
-    if s.visible_needs().iter().any(|i| i.cat == c.id && s.tasks.iter().any(|t| t.id == i.task && t.workspace == ws)) {
+    if s.visible_needs().iter().any(|i| i.cat == c.id && !i.is_low() && s.tasks.iter().any(|t| t.id == i.task && t.workspace == ws)) {
         return "needs you".to_owned();
     }
     if !live.is_empty() {

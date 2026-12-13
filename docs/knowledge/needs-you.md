@@ -4,7 +4,7 @@ One place that lists what waits for the person, and a Mac notification when some
 
 ## What counts
 
-Four things, and nothing else (the fourth belongs to no task):
+Four things (the fourth belongs to no task), and then one last kind that is not a request:
 
 1. A permission request still pending.
 2. A run that ended with a question: the task is `asked`. The question is the end of its last words, or what the agent put with
@@ -17,6 +17,13 @@ Four things, and nothing else (the fourth belongs to no task):
 
 4. A plugin waiting for the person to approve exactly what it will run (`waiting`), or to approve it again because its manifest changed
    (`changed`). A declined plugin is not asked about again until its manifest changes (`plugins.md`).
+
+The last kind waits at the end of the list: **a suggestion** (protocol 56). When a thread's agent suggests a cat with
+`make_cattain`, the item `suggest:<part id>` ("Claude suggests a cat: yuzu", its purpose, Make cat and Not now) waits under that thread
+until the person answers; it is the card in the thread too (`cats.md`, "Suggested by an agent"). It is the **lowest priority**
+(`NeedsItem::is_low`): listed after every request in every project, never a notification, never in the sidebar's count or the Dock
+badge, never a message in a chat channel, and it does not make a cat "need you" in the sidebar. It is not a request: nothing is blocked
+on it.
 
 A finished task that needs nothing is done, not "needs you". An interrupted task is not either: a follow-up carries on.
 
@@ -166,7 +173,7 @@ Briefing says "You're caught up" only when none of these waits (`briefing.md`).
 ## The sidebar and the Dock
 
 - Each task row keeps its one mark. A workspace section's count is how many items wait there (not what is working).
-- The Dock badge is the number of items (`WindowHandle::set_taskbar`), cleared at zero, off with its switch.
+- The Dock badge is the number of items (`WindowHandle::set_taskbar`), cleared at zero, off with its switch. A suggestion is not counted.
 
 ## Notifications
 

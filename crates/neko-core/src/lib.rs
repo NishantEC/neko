@@ -144,10 +144,9 @@ pub struct Core {
 impl Core {
     /// Opens (or makes) the store at `path` and makes sure the default workspace exists.
     pub fn open(path: &std::path::Path, clock: Box<dyn Clock>, ids: Box<dyn Ids>) -> Result<Core, StoreError> {
-        let mut store = Store::open(path)?;
+        let store = Store::open(path)?;
         let now = clock.now_ms();
         store.ensure_default_workspace(now)?;
-        store.ensure_starter_cats(now)?;
         let data_dir = path.parent().map(std::path::Path::to_path_buf).unwrap_or_default();
         let mut core = Core { store, clock, ids, data_dir };
         // Every cat is a Cattain with its folder and files (store 17).

@@ -6,6 +6,7 @@
     "fake"
   ],
   "setup": {
+    "starter_cats": true,
     "daemon_env": {
       "NEKO_SECRETS_FILE": "$work/secrets-test.json"
     },

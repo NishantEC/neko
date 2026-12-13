@@ -288,6 +288,10 @@ impl Notifier {
             if !self.notified.insert(item.id.clone()) {
                 continue;
             }
+            // A suggestion (a cat an agent suggested) waits in the list and never posts.
+            if item.is_low() {
+                continue;
+            }
             // The next draft of a batch that was already told about is not told again.
             if is_draft(item) && self.draft_batches.contains(&batch_of(item)) {
                 continue;
@@ -480,6 +484,8 @@ pub fn note_for(item: &NeedsItem, whose: &Whose) -> Note {
         Need::MergeConflict { kitten, files, .. } => (short(&format!("Needs you: {}: {}", crate::land_view::conflict_words(kitten, files.len()), files.join(", ")), BODY_CHARS), Vec::new()),
         // Starting kittens and signing in are the person's to do in Neko or in Terminal: the notification only opens it.
         Need::Drafts { .. } | Need::Account { .. } => (short(&format!("Needs you: {}", wants_words(item)), BODY_CHARS), Vec::new()),
+        // A suggestion is never posted (`NeedsItem::is_low`); the arm only keeps the match whole.
+        Need::CatSuggestion { name, purpose, .. } => (short(&format!("Claude suggests a cat: {name} \u{b7} {purpose}"), BODY_CHARS), Vec::new()),
     };
     // A Cattain's own question or request is the Cattain asking the person: its name asks, and what it asks is the whole body. (A
     // kitten's request in its thread stays the thread's: the kitten asks, not the Cattain.)

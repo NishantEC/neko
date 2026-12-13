@@ -254,12 +254,19 @@ impl App {
         }
     }
 
-    /// Settings ▸ Cattains: "Agents may make Cattains" (on unless the person keeps them to making by hand).
-    pub fn set_agents_make_cattains(&mut self, on: bool) {
-        if let Some((_, s)) = &self.runtimes {
-            let settings = neko_protocol::Settings { cattains_by_hand: !on, ..s.clone() };
-            self.send(Request::SetSettings { settings });
+    /// Make cat or Not now on a card in which a thread's agent suggested a cat (in the thread, or in Needs you as `item`): the daemon
+    /// makes the cat as it was suggested, or closes the card. A refusal (the name is taken, the limit) is said in a toast.
+    pub fn answer_cat_suggestion(&mut self, task: &TaskId, part: &neko_protocol::PartId, make: bool) {
+        if let Some(id) = self.send(Request::AnswerCatSuggestion { task: task.clone(), part: part.clone(), make }) {
+            self.asked.insert(id, Asked::Shelf);
         }
+    }
+
+    /// The same, from a Needs you item (`suggest:<part>`): the item leaves the list at once.
+    pub fn answer_suggestion_need(&mut self, item: &str, make: bool) {
+        let Some((task, part)) = self.needs.iter().find(|i| i.id == item).and_then(|i| if let neko_protocol::Need::CatSuggestion { part, .. } = &i.need { Some((i.task.clone(), part.clone())) } else { None }) else { return };
+        self.answer_cat_suggestion(&task, &part, make);
+        self.answered(item);
     }
 
     /// The replies this module asked for. True when the reply was one of them.

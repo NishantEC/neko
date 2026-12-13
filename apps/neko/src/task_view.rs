@@ -179,21 +179,24 @@ fn neko_phrase(name: &str, summary: &str, input: &str, output: Option<&str>, run
         // Questions go up: what was asked, and an answer passed down.
         "message_subagent" if !id.is_empty() => if running { format!("Writing to Kitten {id}") } else { format!("Wrote to Kitten {id}") },
         "message_subagent" => if running { "Writing to a kitten" } else { "Wrote to a kitten" }.to_owned(),
-        // A Cattain made by asking (docs/knowledge/cats.md): its name from the answer.
+        // A cat an agent suggested (docs/knowledge/cats.md, "Suggested by an agent"): its name from the answer. Older transcripts say it
+        // made one.
         "make_cattain" => {
             let purpose = v["purpose"].as_str().map(|p| p.split_whitespace().collect::<Vec<_>>().join(" ")).filter(|p| !p.is_empty()).unwrap_or_else(|| summary.to_owned());
             let about = |head: String| if purpose.is_empty() { head } else { format!("{head} \u{b7} {purpose}") };
             let out = output.unwrap_or("");
             if running {
-                about("Making a cat".to_owned())
+                about("Suggesting a cat".to_owned())
+            } else if let Some(name) = out.strip_prefix("Suggested a cat: ").and_then(|r| r.split(" (").next()).filter(|n| !n.is_empty()) {
+                about(format!("Suggested {name}"))
             } else if let Some(name) = out.strip_prefix("Made a cat: ").or_else(|| out.strip_prefix("Made a Cattain: ")).and_then(|r| r.split(" (").next()).filter(|n| !n.is_empty()) {
                 about(format!("Made {name}"))
             } else if let Some((name, _)) = out.split_once(" already looks after this") {
                 about(format!("Found {name}"))
             } else if out.is_empty() {
-                about("Made a cat".to_owned())
+                about("Suggested a cat".to_owned())
             } else {
-                about("Could not make a cat".to_owned())
+                about("Could not suggest a cat".to_owned())
             }
         }
         "list_cattains" => if running { "Looking at the cats" } else { "Looked at the cats" }.to_owned(),
@@ -491,6 +494,7 @@ fn part_el(s: &App, t: &Theme, book: &Book, r: &Run, w: &Who, p: &Part, streamin
         PartBody::Notice { .. } => crate::busy_card::card(s, t, book, p).or_else(|| notice(t, p)),
         PartBody::ToSubagent { .. } => crate::subagents_view::to_kitten_note(s, t, p, &w.subject()),
         PartBody::CattainMade { .. } => crate::cattain_view::made_note(s, t, p),
+        PartBody::CatSuggestion { .. } => crate::cattain_view::suggestion_card(s, t, p),
         PartBody::Forked { .. } => crate::side_view::forked_note(s, t, p),
         PartBody::Edited { .. } | PartBody::Person { .. } | PartBody::RulesChanged { .. } | PartBody::Subagent { .. } | PartBody::Wake { .. } | PartBody::CrewWake { .. } | PartBody::EventWake { .. } | PartBody::Brief { .. } | PartBody::KittenMerge { .. } | PartBody::Landed { .. } | PartBody::Checks { .. } | PartBody::PullRequest { .. } => None,
     }
@@ -639,7 +643,7 @@ fn run_block(s: &App, t: &Theme, book: &Book, r: &Run, parts: &[&Part], task: &T
     // The final answer is the words after the last step; notices stay in sight; everything else folds.
     let tail_from = parts.iter().rposition(|p| !matches!(p.body, PartBody::Agent { .. } | PartBody::Notice { .. })).map_or(0, |i| i + 1);
     let (work, tail) = parts.split_at(tail_from);
-    let work: Vec<&Part> = work.iter().copied().filter(|p| part_el(s, t, book, r, &w, p, false, false, false).is_some() && !matches!(p.body, PartBody::Notice { .. } | PartBody::ToSubagent { .. } | PartBody::CattainMade { .. })).collect();
+    let work: Vec<&Part> = work.iter().copied().filter(|p| part_el(s, t, book, r, &w, p, false, false, false).is_some() && !matches!(p.body, PartBody::Notice { .. } | PartBody::ToSubagent { .. } | PartBody::CattainMade { .. } | PartBody::CatSuggestion { .. })).collect();
     let key = format!("worked-{}", r.id.0);
     // The newest run of a thread that rests on its subagents says so on its own line, never "done": the thread is not.
     let resting = book
@@ -694,6 +698,8 @@ fn run_block(s: &App, t: &Theme, book: &Book, r: &Run, parts: &[&Part], task: &T
     out.extend(parts.iter().filter_map(|p| crate::subagents_view::to_kitten_note(s, t, p, &w.subject())));
     // And a Cattain it made, once: "Made a Cattain: yuzu · iOS work · Open".
     out.extend(parts.iter().filter_map(|p| crate::cattain_view::made_note(s, t, p)));
+    // And a cat it suggested: "Claude suggests a cat: yuzu · iOS work · Make cat · Not now".
+    out.extend(parts.iter().filter_map(|p| crate::cattain_view::suggestion_card(s, t, p)));
     // The answer, cut where steered words fell inside it; words read during the folded work stand after the fold, before the answer
     // they led to.
     let first_tail = tail.first().map(|p| p.seq);
@@ -1299,12 +1305,13 @@ mod tests {
         assert_eq!(step_phrase("mcp__neko__subagents", "2", "{\"id\": \"2\"}", None, false, w, home), "Read Kitten 2's report");
         assert_eq!(step_phrase("mcp__neko__stop_subagent", "2", "{\"id\": \"Kitten 2\"}", None, false, w, home), "Stopped Kitten 2");
         assert_eq!(step_phrase("mcp__neko__start_drafts", "", "{}", None, false, w, home), "Started the drafts");
-        // A Cattain made by asking: its name from the answer; a near-twin found; the limit.
+        // A cat an agent suggested: its name from the answer; a near-twin found; the limit; an older transcript's "Made a cat".
         let make = "{\"purpose\": \"iOS work\"}";
-        assert_eq!(step_phrase("mcp__neko__make_cattain", "iOS work", make, None, true, w, home), "Making a cat \u{b7} iOS work");
+        assert_eq!(step_phrase("mcp__neko__make_cattain", "iOS work", make, None, true, w, home), "Suggesting a cat \u{b7} iOS work");
+        assert_eq!(step_phrase("mcp__neko__make_cattain", "iOS work", make, Some("Suggested a cat: yuzu (iOS work). Neko made nothing."), false, w, home), "Suggested yuzu \u{b7} iOS work");
         assert_eq!(step_phrase("mcp__neko__make_cattain", "iOS work", make, Some("Made a cat: yuzu (iOS work). Address it as yuzu."), false, w, home), "Made yuzu \u{b7} iOS work");
-        assert_eq!(step_phrase("mcp__neko__make_cattain", "iOS work", make, Some("miso already looks after this (iOS work), so no cat was made."), false, w, home), "Found miso \u{b7} iOS work");
-        assert_eq!(step_phrase("mcp__neko__make_cattain", "iOS work", make, Some("Neko keeps at most 16 cats at work, and 16 are: miso"), false, w, home), "Could not make a cat \u{b7} iOS work");
+        assert_eq!(step_phrase("mcp__neko__make_cattain", "iOS work", make, Some("miso already looks after this (iOS work), so nothing was suggested."), false, w, home), "Found miso \u{b7} iOS work");
+        assert_eq!(step_phrase("mcp__neko__make_cattain", "iOS work", make, Some("Neko keeps at most 16 cats at work, and 16 are: miso"), false, w, home), "Could not suggest a cat \u{b7} iOS work");
         assert_eq!(step_phrase("mcp__neko__list_cattains", "", "{}", Some("3 of at most 16"), false, w, home), "Looked at the cats");
         assert_eq!(step_phrase("mcp__acme__find_issue", "ENG-123", "{}", None, false, w, home), "acme \u{b7} find issue ENG-123", "a plugin keeps its own reading");
         let long = phrase("Bash", "", &format!("git status --short && git log --oneline -5 --decorate && {}", "x ".repeat(40)), false, w, home);

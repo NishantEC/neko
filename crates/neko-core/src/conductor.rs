@@ -200,9 +200,15 @@ impl RunBook {
         self.new_part(core, PartBody::ToSubagent { number: number.to_owned(), text: text.to_owned(), answer }, now, true)
     }
 
-    /// The quiet note that this run's agent made a Cattain (`make_cattain`): "Made a Cattain: yuzu · iOS work · Open".
-    pub fn cattain_note(&mut self, core: &mut Core, cat: &neko_protocol::Cat, now: i64) -> Result<Vec<Out>, StoreError> {
-        self.new_part(core, PartBody::CattainMade { cat: cat.id.clone(), name: cat.name.clone(), purpose: cat.purpose.clone() }, now, true)
+    /// The card where this run's agent suggested a cat (`make_cattain`): "Claude suggests a cat: yuzu · iOS work · Make cat · Not now". It
+    /// is the person's to answer; nothing is made. Returns the part with the changes.
+    pub fn cat_suggestion(&mut self, core: &mut Core, body: PartBody, now: i64) -> Result<(neko_protocol::Part, Vec<Out>), StoreError> {
+        let outs = self.new_part(core, body, now, true)?;
+        let part = outs.iter().find_map(|o| match o {
+            Out::Change(_, Change::PartChanged { part }) => Some(part.clone()),
+            _ => None,
+        });
+        Ok((part.ok_or_else(|| StoreError::Files("the suggestion was not stored".into()))?, outs))
     }
 
     /// The plugins this run's agent was given: a request for one of their tools says it is a plugin.

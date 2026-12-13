@@ -562,23 +562,35 @@ still pending; the person's Allow once in Needs you lets the clowder thread fini
 title); by the record's order miso's `<neko-from>` words reach the clowder thread only after the person's message. The clowder thread shows
 "Started by miso" and both miso's brief and miso's message led by "From miso".
 
-## Making a cat by asking (S11)
+## A cat an agent suggests (S11, protocol 56)
 
 Headless, 1300 × 860, with `NEKO_FAKE_RECORD`. The fake CLI's `[fake:mcp]` script calls `list_cattains` and `make_cattain` through Neko's
 real MCP server, as it does the kitten tools; the record holds each call's answer (`mcp_call`, with `error`).
 
-`make-cattain`: the person asks a new thread for a cat for the iOS work. The note "Made a cat: yuzu · iOS work" (a `note`) with Open
-and the toast "Made yuzu" (a `status`) with Undo appear; the record has "3 of at most 16 cats are at work" and "Made a cat: yuzu (iOS
-work)"; exactly one RULES.md under `$data/cattains/` holds the seeded line. Open (`cattain-made-*-open`) opens yuzu's own thread on who it is
-(its name in the band, "iOS work" as the band's purpose, the intro). Settings ▸ Cats shows "made in" on yuzu's line and "Agents may make
-cats".
+**A new store has no cats.** Scenarios about a new Neko (`first-task`, `no-cats-new-store`, `make-cattain`, `make-cattain-limit`) start
+bare. A scenario about what cats do says `"setup": {"starter_cats": true}`: the rig first runs the debug daemon with `--seed-starter-cats`,
+which puts miso, mochi and tofu in the store as an older Neko had them, and then starts the daemon (`cats`, `cattain-*`, `crew-*`,
+`rounds*`, `briefing*`, `email-*`, `notify-words`, `project-page`, `settings-search`, `no-cat`, `cat-rules-cannot-skip-checks`, `real-cattain`,
+`real-crew`). The scenario's own words say which it is.
 
-`make-cattain-undo`: the toast's Undo retires yuzu: the note reads "… · retired", the toast is gone, the store has yuzu retired
+`no-cats-new-store`: the sidebar has one quiet "New cat…" row (`new-cat`) with "an assistant that keeps an area going" under it, no list of cats, nothing in
+the store and no folder under `$data/cattains`. The row opens the naming dialog; Cancel closes it with no cat. Settings ▸ Cats has New cat… and no cat.
+
+`make-cattain`: the person asks a new thread for a cat for the iOS work. The card "Claude suggests a cat: yuzu" (a `group`) with Make cat and Not
+now appears; **no cat is made** (the store has none, `$data/cattains` is empty) and the record has "The person has no cats yet" (the house), "Suggested a
+cat: yuzu (iOS work)" and "Neko made nothing: the person was asked". Make cat makes yuzu: the quiet line "Made yuzu · iOS work" (a `note`) with Open and
+the toast "Made yuzu" (a `status`) with Undo appear; exactly one RULES.md under `$data/cattains/` holds the seeded line. Open
+(`cat-suggestion-*-open`) opens yuzu's own thread on who it is (its name in the band, "iOS work" as the band's purpose, the intro). Settings ▸ Cats shows
+"made in" on yuzu's line and has no "Threads may make cats" switch.
+
+`make-cattain-undo`: after Make cat, the toast's Undo retires yuzu: the line reads "… · retired", the toast is gone, the store has yuzu retired
 (`/usr/bin/sqlite3`), and Settings ▸ Cats offers Bring back.
 
-`make-cattain-limit`: thirteen `create_cat` requests (the `daemon` step) make sixteen at work. The agent's `make_cattain` is refused: the
-step reads "Could not make a cat · iOS work" once the fold is open, there is no note and no toast, the record has the error with "at
+`make-cattain-limit`: sixteen `create_cat` requests (the `daemon` step) make sixteen at work. The agent's `make_cattain` is refused: the
+step reads "Could not suggest a cat · iOS work" once the fold is open, there is no card and no toast, the record has the error with "at
 most 16 cats at work, and 16 are", and the store still has sixteen active.
+
+`real-make-cattain` (real model calls): the real agent suggests a cat with the tool, the card shows, and asked again it says the person was asked already.
 
 ## The Settings scenarios (S16)
 

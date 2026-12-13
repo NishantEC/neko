@@ -12,7 +12,7 @@
 | `keyboard.rs`, `announce.rs`, `controls.rs` | Keyboard safety: what Stop and a waiting request act on, a request's names and words; the announcement queue; a button named by its target (until rune-ui's Button 0.9). |
 | `state.rs` | `App` and what each event changes. No drawing, no I/O. |
 | `view.rs` | The window: the warm ground, the theme and its type scale, the content band, the panels that ask (rename, remove, retire, undo anyway, new cat). |
-| `sidebar.rs` | The inset sidebar panel: New thread, Needs you, Briefing, Rounds; the cats (only the cats at work, absent when none is); Threads with View and New thread, grouped by project (or one list), two-line thread rows led by a status mark; Add project…. |
+| `sidebar.rs` | The inset sidebar panel: New thread, Needs you, Briefing, Rounds; the cats (the ones at work; with no cat at all, one quiet New cat… row; absent when cats exist and none works); Threads with View and New thread, grouped by project (or one list), two-line thread rows led by a status mark; Add project…. |
 | `threads.rs`, `status_mark.rs` | The words and the order of the threads (age, second line, groups, the hold that keeps a working row in its place) and the status mark (`threads.md`). |
 | `new_thread_view.rs`, `new_thread.rs` | New thread, the screen the app opens on: the headline, the composer, the chips (Project, Its own copy / Your folder, branch); its state (the place, the branch, the held send, the quiet "Started" line) (`threads.md`). |
 | `task_view.rs`, `turn.rs` | The task view: the conversation, turns with no head, steps on a rail, requests led by a small dot, the receipt, the composer and its context ring. |
@@ -61,7 +61,7 @@ The model is pure and tested (`menu.rs`): every key in it is the key table's (`k
 
 ## Keyboard
 
-- Tab goes once round every control in reading order: Hide sidebar, New thread, Needs you, Briefing, Rounds, the cats (one stop, only when a cat is at work), Threads' View and New thread, the projects list (one stop), each
+- Tab goes once round every control in reading order: Hide sidebar, New thread, Needs you, Briefing, Rounds, the cats (one stop, when a cat is at work, or the New cat… row when there is no cat), Threads' View and New thread, the projects list (one stop), each
   section's own buttons, Add workspace…, the composer on New thread, then its chips in order (Project, Its own copy / Your folder, the branch). In a task: copy buttons, fold lines, request answers, then the composer and its context ring.
   `App::tab_visits_controls(true)` makes this so whatever the Mac's Keyboard Navigation setting is.
 - In the workspaces list the arrow keys move through section headers and rows (`focus_group`), a typed name goes to it, Return
@@ -417,7 +417,7 @@ and well-made Mac apps do. The segmented control is gone.
   | Agents & models (`agents`) | The agent CLIs found, with install and sign-in lines; New threads use; Model (Neko chooses none: the CLI's own applies) |
   | Permissions (`permissions`) | The three modes, the line on what the person's Claude Code rules allow (in Follow), the full-access warning; Kittens: never more access than their thread (said, not a switch) |
   | Projects (`projects`) | Each project with its folder and thread count, Rename…, Reveal in Finder or Locate…, Remove…; Add project…; Worktree branches (`neko/…`) |
-  | Cats (`cattains`) | What a cat is and how many of 16 are active; New cat…; Agents may make cats; each cat with Open or Bring back |
+  | Cats (`cattains`) | What a cat is and how many of 16 are active; New cat…; each cat with Open or Bring back (agents only suggest cats; no switch) |
   | Kittens (`kittens`) | What a kitten is; Ask before a thread's first kitten; how many work at once |
   | Rounds & wakes (`rounds`) | Automatic work: Pause automatic work (the Rounds page's brake: rounds, timers and watches); Morning Briefing: what it shows, its switch and time (moved from the old Briefing page); Timers and watches: their limits, said (`waits.md`) |
   | Notifications (`notifications`) | As before: the system's permission in words, three switches, Send a test notification |

@@ -51,6 +51,7 @@ pub fn what(item: &NeedsItem) -> String {
         Need::Proposal { proposal } => format!("Change its {}", proposal.file),
         Need::MergeConflict { kitten, files, .. } => format!("{}. Nothing was merged.", crate::land_view::conflict_words(kitten, files.len())),
         Need::Drafts { .. } | Need::Account { .. } => neko_protocol::status::need_leader(item),
+        Need::CatSuggestion { purpose, .. } => purpose.clone(),
     }
 }
 
@@ -75,6 +76,8 @@ pub fn default_of(item: &NeedsItem) -> Default {
         Need::MergeConflict { .. } => Default::Open,
         // Return opens the thread whose kittens wait, or (the account) shows its card; Start and Open Terminal are their own buttons.
         Need::Drafts { .. } | Need::Account { .. } => Default::Open,
+        // The thread where it was suggested, with the card: Return opens it, never makes a cat.
+        Need::CatSuggestion { .. } => Default::Open,
     }
 }
 
@@ -337,6 +340,11 @@ pub(crate) fn item_row(s: &App, t: &Theme, item: &NeedsItem, workspace: &str, po
             // Applying changes what every run of the Cattain or its crew is handed: Return answers nothing, as on a plugin.
             controls = controls.child(answer(t, format!("{key}-apply"), "Apply", ButtonVariant::Default, false, move |s: &mut App| s.apply_proposal(&a)));
             controls = controls.child(answer(t, format!("{key}-discard"), "Discard", ButtonVariant::Secondary, false, move |s: &mut App| s.discard_proposal(&b)));
+        }
+        Need::CatSuggestion { .. } => {
+            let (a, b) = (id.clone(), id.clone());
+            controls = controls.child(answer(t, format!("{key}-make"), "Make cat", ButtonVariant::Default, false, move |s: &mut App| s.answer_suggestion_need(&a, true)));
+            controls = controls.child(answer(t, format!("{key}-not-now"), "Not now", ButtonVariant::Secondary, false, move |s: &mut App| s.answer_suggestion_need(&b, false)));
         }
         Need::MergeConflict { part, branch, files, .. } => {
             for (i, f) in files.iter().enumerate() {

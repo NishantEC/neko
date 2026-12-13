@@ -744,7 +744,7 @@ pub fn handle(shared: &Arc<Shared>, run: &McpRun, body: &Value) -> Value {
     if body["op"] == "info" {
         let core = lock(&shared.core);
         let depth = core.store.get_task(&run.task).ok().flatten().and_then(|t| t.subagent).map_or(0, |s| SubagentOf::depth(&s));
-        return json!({"depth": depth, "cattains": crate::cattains::may_make(&core, &run.task), "crew": crate::crew::may_run_crew(&core, &run.task), "waits": crate::waits::may_wait(&core, &run.task)});
+        return json!({"depth": depth, "crew": crate::crew::may_run_crew(&core, &run.task), "waits": crate::waits::may_wait(&core, &run.task)});
     }
     let args = &body["arguments"];
     match body["tool"].as_str().unwrap_or("") {

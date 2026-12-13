@@ -1,7 +1,9 @@
-//! A Cattain made by asking, from end to end, headless, against a real daemon on a temporary data folder and the fake CLI (which calls
-//! Neko's `make_cattain` through the real MCP hop): the thread shows the note with Open, the toast says "Made yuzu" with Undo, Open
-//! takes the person to yuzu's own thread on who it is, Settings ▸ Cattains lists it with where it was made and the switch, and Undo
-//! (⌘Z) retires it.
+//! A cat an agent suggested, from end to end, headless, against a real daemon on a temporary data folder with no cats and the fake CLI
+//! (which calls Neko's `make_cattain` through the real MCP hop): a new Neko has one quiet "New cat…" row that opens the naming dialog;
+//! the agent's call makes no cat, the thread shows the card and Needs you lists it last (no count on the Dock); Make cat makes yuzu
+//! (the card becomes a quiet line, the toast says "Made yuzu" with Undo), Open takes the person to yuzu's own thread on who it is,
+//! Settings ▸ Cats lists it with where it was made and no switch for agents, Undo (⌘Z) retires it; a second suggestion answered with
+//! Not now from Needs you makes nothing.
 //!
 //! Needs the daemon binary: `NEKO_DAEMON_BIN` (scripts/check.sh builds it and sets it). The daemon started here is stopped by the
 //! PID it wrote, pass or fail; the real data folder is never touched.
@@ -11,7 +13,7 @@ use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
 use neko_app::state::{App, Daemon};
-use neko_protocol::TaskStatus;
+use neko_protocol::{Need, TaskStatus};
 use rune::{Key, Mods, Runtime};
 use support::*;
 
@@ -49,7 +51,7 @@ fn toast_titles(rt: &Runtime<App>) -> Vec<String> {
 }
 
 #[test]
-fn a_cattain_made_by_asking_shows_its_note_and_toast_opens_on_who_it_is_and_undo_retires_it() {
+fn a_cat_an_agent_suggests_is_made_only_by_the_persons_press_and_not_now_makes_nothing() {
     let bin = PathBuf::from(std::env::var("NEKO_DAEMON_BIN").expect("set NEKO_DAEMON_BIN to a built neko-daemon (scripts/check.sh does)"));
     let fake = bin.with_file_name("neko-fake-claude");
     assert!(fake.is_file(), "build the fake CLI first ({} is missing)", fake.display());
@@ -69,32 +71,53 @@ fn a_cattain_made_by_asking_shows_its_note_and_toast_opens_on_who_it_is_and_undo
         s.daemon = Daemon::Starting;
         s.conn = Some(conn);
     });
-    until(&mut rt, "the app to connect and list the starter cats", |rt| rt.state.daemon == Daemon::Connected && rt.state.cats.len() == 3);
+    until(&mut rt, "the app to connect", |rt| rt.state.daemon == Daemon::Connected && rt.state.needs_loaded);
     folder.pid = neko_protocol::client::find(&dir).ok().map(|(i, _)| i.pid as i32);
 
-    // The person asks a thread; its agent makes yuzu through Neko's own tool.
+    // A new Neko has no cats: one quiet row in the sidebar, which opens the same naming dialog as Settings ▸ Cats ▸ New cat….
+    assert!(rt.state.cats.is_empty(), "no starter cats");
+    assert!(has_key(&rt, |k| k == "new-cat"), "the quiet row");
+    click(&mut rt, "new-cat");
+    assert!(rt.state.naming.as_ref().is_some_and(|(id, _)| id.is_none()), "the new-cat flow is open");
+    rt.update(|s, _| s.naming = None);
+
+    // The person asks a thread; its agent only suggests yuzu through Neko's own tool.
     rt.update(|s, _| s.go_new_thread());
     for _ in 0..4 {
         rt.frame(1.0);
     }
     click(&mut rt, "composer-input");
-    press(&mut rt, Key::Text("Make a cat for the iOS work [fake:mcp] mcp neko make_cattain {\"purpose\":\"iOS work\"}".into()), Mods::default());
+    press(&mut rt, Key::Text("Make a cat for the iOS work [fake:mcp] mcp neko list_cattains {} ; mcp neko make_cattain {\"purpose\":\"iOS work\"}".into()), Mods::default());
     press(&mut rt, Key::Enter, Mods::default());
     until(&mut rt, "the thread to finish", |rt| rt.state.open_task().is_some_and(|t| t.status == TaskStatus::Done));
     let thread = rt.state.open_task().unwrap().id.clone();
-    until(&mut rt, "yuzu in the house and the note in the thread", |rt| rt.state.cats.iter().any(|c| c.name == "yuzu") && has_key(rt, |k| k.starts_with("cattain-made-") && k.ends_with("-open")));
+    until(&mut rt, "the card in the thread and the item in Needs you", |rt| has_key(rt, |k| k.starts_with("cat-suggestion-") && k.ends_with("-make")) && rt.state.needs.iter().any(|i| matches!(i.need, Need::CatSuggestion { .. })));
+    assert!(rt.state.cats.is_empty(), "the agent made no cat");
+    let card = rt.elements().into_iter().find(|e| e.role == "group" && e.label.as_deref().is_some_and(|l| l.starts_with("Claude suggests a cat"))).expect("the card");
+    assert_eq!(card.label.as_deref(), Some("Claude suggests a cat: yuzu. iOS work"));
+    assert!(has_key(&rt, |k| k.starts_with("cat-suggestion-") && k.ends_with("-not-now")), "both answers");
+    assert!(toast_titles(&rt).is_empty(), "nothing was made, so no toast");
+    // A suggestion waits in Needs you but is not counted: not the sidebar's pill, not the Dock's.
+    assert_eq!(rt.state.badge_count(), 0);
+    assert!(!has_key(&rt, |k| k == "needs-you-count"));
+
+    // Make cat: yuzu is made as the agent asked; the card is one quiet line with Open; the toast says so, with Undo.
+    let make = rt.elements().into_iter().find(|e| e.key.as_deref().is_some_and(|k| k.starts_with("cat-suggestion-") && k.ends_with("-make"))).unwrap().key.unwrap();
+    click(&mut rt, &make);
+    until(&mut rt, "yuzu made and the quiet line", |rt| rt.state.cats.iter().any(|c| c.name == "yuzu") && has_key(rt, |k| k.starts_with("cat-suggestion-") && k.ends_with("-open")));
     let yuzu = rt.state.cats.iter().find(|c| c.name == "yuzu").unwrap().clone();
     assert_eq!(yuzu.made_in.as_ref(), Some(&thread));
-    let note = rt.elements().into_iter().find(|e| e.role == "note" && e.label.as_deref().is_some_and(|l| l.starts_with("Made a cat"))).expect("the note");
-    assert_eq!(note.label.as_deref(), Some("Made a cat: yuzu \u{b7} iOS work"));
-    assert_eq!(toast_titles(&rt), ["Made yuzu"], "the toast, once");
+    let note = rt.elements().into_iter().find(|e| e.role == "note" && e.label.as_deref().is_some_and(|l| l.starts_with("Made yuzu"))).expect("the quiet line");
+    assert_eq!(note.label.as_deref(), Some("Made yuzu \u{b7} iOS work"));
+    until(&mut rt, "the toast", |rt| toast_titles(rt) == ["Made yuzu"]);
+    until(&mut rt, "the item gone from Needs you", |rt| rt.state.needs.iter().all(|i| !matches!(i.need, Need::CatSuggestion { .. })));
 
     // Open: yuzu's own thread, on who it is.
-    let open = rt.elements().into_iter().find(|e| e.key.as_deref().is_some_and(|k| k.starts_with("cattain-made-") && k.ends_with("-open"))).unwrap().key.unwrap();
+    let open = rt.elements().into_iter().find(|e| e.key.as_deref().is_some_and(|k| k.starts_with("cat-suggestion-") && k.ends_with("-open"))).unwrap().key.unwrap();
     click(&mut rt, &open);
     until(&mut rt, "yuzu's own thread, on who it is", |rt| rt.state.open_cattain_cat().is_some_and(|c| c.name == "yuzu") && has_key(rt, |k| k == "cattain-intro") && rt.elements().iter().any(|e| e.key.as_deref() == Some("band-purpose") && e.text.as_deref() == Some("iOS work")));
 
-    // Settings ▸ Cattains lists it, says where it was made, and has the switch.
+    // Settings ▸ Cats lists it and says where it was made. There is no switch for agents.
     rt.update(|s, _| {
         s.settings_open = true;
         s.settings_page = neko_app::settings_view::Page::Cattains;
@@ -102,13 +125,30 @@ fn a_cattain_made_by_asking_shows_its_note_and_toast_opens_on_who_it_is_and_undo
     settle(&mut rt);
     let facts = rt.elements().into_iter().find(|e| e.key.as_deref() == Some(&format!("settings-cat-{}-facts", yuzu.id))).expect("yuzu in Settings");
     assert!(facts.text.as_deref().is_some_and(|t| t.contains("made in \u{201c}Make a cat for the iOS work")), "{:?}", facts.text);
-    assert!(has_key(&rt, |k| k == "settings-agents-make-cattains"));
+    assert!(!has_key(&rt, |k| k == "settings-agents-make-cattains"), "agents only suggest: no switch");
+    rt.update(|s, _| s.settings_open = false);
 
     // Undo (⌘Z with the toast showing): retired, and the toast is gone.
     assert!(rt.state.undo_toast(), "the newest toast has Undo");
     let id = yuzu.id.clone();
     until(&mut rt, "yuzu retired", move |rt| rt.state.cat(&id).is_some_and(|c| !c.is_active()));
     assert!(toast_titles(&rt).is_empty());
+
+    // A second suggestion, answered from Needs you with Not now: nothing is made.
+    rt.update(|s, _| s.go_new_thread());
+    for _ in 0..4 {
+        rt.frame(1.0);
+    }
+    click(&mut rt, "composer-input");
+    press(&mut rt, Key::Text("Make a cat for the Android work [fake:mcp] mcp neko make_cattain {\"purpose\":\"Android work\"}".into()), Mods::default());
+    press(&mut rt, Key::Enter, Mods::default());
+    until(&mut rt, "the second suggestion in Needs you", |rt| rt.state.needs.iter().any(|i| matches!(&i.need, Need::CatSuggestion { purpose, .. } if purpose == "Android work")));
+    rt.update(|s, _| s.open_needs());
+    settle(&mut rt);
+    let not_now = rt.elements().into_iter().find(|e| e.key.as_deref().is_some_and(|k| k.starts_with("need-suggest:") && k.ends_with("-not-now"))).expect("Not now on the Needs you row").key.unwrap();
+    click(&mut rt, &not_now);
+    until(&mut rt, "the item gone", |rt| rt.state.needs.iter().all(|i| !matches!(i.need, Need::CatSuggestion { .. })));
+    assert_eq!(rt.state.cats.len(), 1, "only yuzu (retired): Not now made nothing");
 
     rt.update(|s, _| s.conn = None);
     if let Some(pid) = folder.pid.take() {

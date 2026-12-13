@@ -31,7 +31,7 @@ fn open(d: &Gone) -> Core {
     // Each open starts the core's clock later, as a daemon that is started again does: the ids it makes then differ.
     static OPENS: std::sync::atomic::AtomicI64 = std::sync::atomic::AtomicI64::new(0);
     let n = OPENS.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-    Core::open(&d.0.join("neko.sqlite3"), Box::new(FixedClock::new(1_764_000_000_000 + n * 10_000_000, 1000)), Box::new(SequentialIds::default())).unwrap()
+    { let path = d.0.join("neko.sqlite3"); neko_core::Store::open(&path).unwrap().seed_starter_cats(1_764_000_000_000).unwrap(); Core::open(&path, Box::new(FixedClock::new(1_764_000_000_000 + n * 10_000_000, 1000)), Box::new(SequentialIds::default())).unwrap() }
 }
 
 const HOUR: i64 = 3_600_000;
@@ -470,11 +470,13 @@ fn the_migration_from_store_six_adds_rounds_and_changes_nothing_else() {
     }
     assert_eq!(Store::open_at(&path, 6).unwrap().version().unwrap(), 6);
     let mut core = Core::open(&path, Box::new(FixedClock::new(1_764_000_100_000, 1000)), Box::new(SequentialIds::default())).unwrap();
-    assert_eq!(core.store.version().unwrap(), 36, "every migration after 6 ran: rounds' own is the seventh");
-    assert_eq!(SCHEMA_VERSION, 36);
+    assert_eq!(core.store.version().unwrap(), 37, "every migration after 6 ran: rounds' own is the seventh");
+    assert_eq!(SCHEMA_VERSION, 37);
     let tasks: Vec<_> = core.store.all_tasks().unwrap().into_iter().filter(|t| t.listed()).collect();
     assert_eq!((tasks.len(), tasks[0].title.as_str(), tasks[0].round.clone()), (1, "Rename the sidebar label", None));
     assert!(core.rounds(env(0)).unwrap().0.is_empty());
     assert!(!core.store.rounds_paused().unwrap());
-    assert_eq!(core.create_round("A", "x", Some("cat_miso"), false, None, &Schedule::Manual, true, env(5)).unwrap().0.name, "A");
+    // A store as the last Neko left it had no cats worth keeping; the person makes one, and a round can belong to it.
+    let (biscuit, _) = core.create_cat("Biscuit", None, None, None).unwrap();
+    assert_eq!(core.create_round("A", "x", Some(&biscuit.id), false, None, &Schedule::Manual, true, env(5)).unwrap().0.name, "A");
 }

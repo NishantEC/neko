@@ -522,6 +522,7 @@ fn paste_approve_test_set_a_secret_choose_cats_switch_off_and_remove_against_a_r
     // Tall, so the whole card is on screen and every press lands.
     let mut rt = runtime((1200.0, 1600.0), false, |_| {});
     let rec = Recorder::default();
+    seed_starter_cats(&bin, dir);
     let conn = neko_app::link::Conn::start(dir.to_path_buf(), Some(bin), || {});
     let r = rec.clone();
     rt.update(move |s, _| {

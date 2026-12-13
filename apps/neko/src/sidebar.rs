@@ -114,7 +114,7 @@ pub fn sidebar(s: &App, t: &Theme, lights: f32, layer: &mut Vec<El>) -> El {
     let new = SidebarItem::new("new-thread", "New thread").icon(&icons::COMPOSE).selected(at_home).on_press(|s: &mut App| s.new_thread_here()).build(t);
     let new = Tooltip::new("New thread").keys("⌘N").wrap(new);
     // Everything waiting for the person, with how many (the same count as the Dock's).
-    let n = s.visible_needs().len();
+    let n = s.visible_needs().iter().filter(|i| !i.is_low()).count();
     let mut needs = SidebarItem::new("needs-you", "Needs you").icon(&crate::ui::icons::INBOX).selected(s.needs_open).on_press(|s: &mut App| s.open_needs());
     if n > 0 {
         // The count is the amber pill; the row says it in words ("3 waiting").
@@ -140,7 +140,7 @@ pub fn sidebar(s: &App, t: &Theme, lights: f32, layer: &mut Vec<El>) -> El {
     let rounds = Tooltip::new("Rounds").keys("⌘3").wrap(rounds.build(t));
     let row_gap = t.space.at(ROW_GAP_STEPS);
     let nav = col().key("nav").w_full().gap(row_gap).child(new).child(needs).child(briefing).child(rounds);
-    // The Cattains (the cats at work) sit under the nav, above the threads; with none at work there is no section at all.
+    // The Cats (the ones at work, or one quiet "New cat…" row when there are none) sit under the nav, above the threads.
     let mut body = col().w_full().px(t.space.at(2.0)).child(nav);
     if let Some(c) = cattains(s, t, layer) {
         body = body.child(c);
@@ -373,10 +373,10 @@ pub fn cat_words(s: &App, c: &neko_protocol::Cat) -> String {
     ch.next().map(|f| f.to_uppercase().collect::<String>() + ch.as_str()).unwrap_or_default()
 }
 
-/// The Cattains: only the ones at work now (its own thread or a crew thread working, a request or a question waiting for the
+/// The Cats: with none at all, one quiet row ("New cat…"). Otherwise only the ones at work now (its own thread or a crew thread working, a request or a question waiting for the
 /// person). Each is a two-line row, its portrait in its state, its name and one line of what it is doing: "Needs you · Run a
 /// command", the crew thread's title, "working on 2" with its crew threads nested under it, or its own latest line. A press opens its
-/// thread. A napping Cattain is not here; all of them are in Settings ▸ Cattains and in Search. With none at work the section is absent.
+/// thread. A napping Cattain is not here; all of them are in Settings ▸ Cats and in Search. With some but none at work the section is absent.
 fn cattains(s: &App, t: &Theme, layer: &mut Vec<El>) -> Option<El> {
     // At work, or its thread is the one open, or it was made while the app was open: those stay here.
     let shown_here = |c: &&neko_protocol::Cat| {
@@ -384,17 +384,23 @@ fn cattains(s: &App, t: &Theme, layer: &mut Vec<El>) -> Option<El> {
         s.cat_state(&c.id) != CatState::Napping || open || s.cattains.made_now.contains(&c.id)
     };
     let at_work: Vec<&neko_protocol::Cat> = s.active_cats().into_iter().filter(shown_here).collect();
-    if at_work.is_empty() {
-        return None;
-    }
     let head = row().key("cattains-head").w_full().h(header(t)).pl(t.metrics.gap).center_y().child(text("Cats").key("cattains-heading").role("heading").level(2).font(weight(t.ty.sm, t.ty.semibold)).color(t.ink_muted()));
+    if at_work.is_empty() {
+        // No cat at all (a new Neko makes none): one quiet row says what a cat is and opens the naming dialog. Cats that exist but
+        // rest are in Settings and Search, as before.
+        if !s.active_cats().is_empty() {
+            return None;
+        }
+        let new = SidebarItem::<App>::new("new-cat", "New cat…").icon(&crate::ui::icons::PLUS).subtitle("an assistant that keeps an area going").button(true).build(t).on_press(|s: &mut App| s.start_new_cat());
+        return Some(col().key("cattains-section").role("group").label("Cats").w_full().gap(t.space.at(ROW_GAP_STEPS)).pt(t.space.at(GROUP_GAP_STEPS)).child(head).child(new));
+    }
     let mut list = col().key("cattains").role("list").label("Cats").w_full().gap(t.space.at(ROW_GAP_STEPS)).focus_group();
     for c in at_work {
         let work = s.cat_work(&c.id);
         let crew: Vec<&Task> = s.crew_at_work(&c.id);
         let own = work.iter().copied().find(|x| x.cattain);
         let napping = s.cat_state(&c.id) == CatState::Napping;
-        let needs: Vec<&NeedsItem> = s.visible_needs().into_iter().filter(|i| i.cat == c.id).collect();
+        let needs: Vec<&NeedsItem> = s.visible_needs().into_iter().filter(|i| i.cat == c.id && !i.is_low()).collect();
         let (st, ink, said, line) = if let Some(first) = needs.first() {
             let line = if crew.len() >= 2 { format!("Needs you \u{b7} {}", neko_protocol::words::plural(crew.len(), "thread", "threads")) } else { format!("Needs you \u{b7} {}", threads::need_words(first)) };
             let said = if needs.len() == 1 { format!("{line}, 1 waiting") } else { format!("{line}, {} waiting", needs.len()) };

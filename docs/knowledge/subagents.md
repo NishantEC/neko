@@ -64,11 +64,11 @@ hook helper (`permissions.md`): a thin process that keeps nothing.
    | `message_subagent {id, text, mode?}` | writes to a kitten it started: at rest it starts again with the words, working it reads them as a steer, a queued message or an interrupt; a note in the agent's conversation | "Kitten 1 has your answer and is working again. …" (or "…reads your message at its next step."). Refused in words for a number it does not have, a draft, a discarded one, one not started yet |
    | `ask_parent {question, subagent?}` (kittens only) | the run carries the question and ends `asked`; with `subagent`, passes that one's question up | "Your question is with the agent that started you. End your turn now: Neko resumes you with the answer as your next message." |
    | `ask_person {question, subagent?}` (threads only) | the run carries the question for the person and ends `asked`: it is in Needs you | "The person has Kitten 1's question in Needs you. End your turn now: their answer is your next message. Then pass it on…" |
-   | `make_cattain {purpose, name?, project?, rules?}` (threads only, while "Agents may make cats" is on; protocol 22) | makes a cat, or names the active one with that purpose; the thread gets the note "Made a cat: yuzu · iOS work · Open" (`cats.md`, "Made by asking") | "Made a cat: yuzu (iOS work) in the project acme-ios. Address it as yuzu. … Tell the person you made yuzu and what it is for." (or "yuzu already looks after this…"); refused in words at 16 (the house listed), for a taken name, an unknown project, no purpose, a kitten, or the setting off |
+   | `make_cattain {purpose, name?, project?, rules?, brief?}` (threads only; protocol 22, a suggestion since 56) | **suggests** a cat and makes none, or names the active one with that purpose; the thread gets the card "Claude suggests a cat: yuzu · iOS work" with Make cat and Not now, and Needs you lists it (`cats.md`, "Suggested by an agent") | "Suggested a cat: yuzu (iOS work) in the project acme-ios. Neko made nothing: the person was asked … Do not wait for the answer" (or "yuzu already looks after this…"); refused in words at 16 (the house listed), for a taken name, an unknown project, no purpose, or a kitten |
    | `list_cattains {}` (the same) | lists the cats at work: name, purpose, project, working or at rest, clowder count | "3 of at most 16 cats are at work: …" |
    | `start_crew_thread {title, brief, project?, placement?}`, `crew {id?}`, `message_crew {id, text, mode?}` (a cat's own thread only; protocol 23) | a thread in its clowder, its clowder listed, a message to one; a clowder thread's turn end or request then wakes the cat with `<neko-wake kind="crew">` (`cats.md`, "The clowder") | "\"Fix login\" is started in your clowder… Do not poll or wait…"; refused in words for any other run |
 
-   The tools a run is offered depend on what `info` says of it: its depth, whether it may make cats (a thread, the setting on), and
+   The tools a run is offered depend on what `info` says of it: its depth, whether it is a thread's agent (offered `make_cattain` and `list_cattains`), and
    whether it is a cat's own thread (`crew`).
 
    The server's `initialize.instructions` carry the same guidance but did not visibly reach the model in the real probe, so the
@@ -87,9 +87,8 @@ needs no kittens; split only independent parts and write complete prompts; start
 after starting them, do not poll, Neko wakes you with a `<neko-wake>` message; you cannot approve a kitten's steps; kittens share
 your folder, so give two different files or start the second after the first reports; your own Agent tool is still fine for a quick
 read-only search), then for a kitten three lines saying whose it is and that its final message is its report, or for a thread whose
-agent may make cats one more paragraph on when to make one (`CATTAINS_PARAGRAPH`, `cats.md`, "Made by asking"). The same bytes every
-run, so a resumed run's cached prompt is not spoiled by wording that moved (turning "Agents may make cats" off or on changes them
-once).
+agent one more paragraph on when to suggest a cat (`CATTAINS_PARAGRAPH`, `cats.md`, "Suggested by an agent"). The same bytes every
+run, so a resumed run's cached prompt is not spoiled by wording that moved.
 
 ## Where a kitten works
 

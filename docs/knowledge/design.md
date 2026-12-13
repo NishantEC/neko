@@ -304,11 +304,11 @@ Where a cat's character lives: its own thread. Everywhere else it is a small fac
 - **Settings ▸ Cats:** each cat on the slab, its 40 point portrait (dimmed when retired), name, purpose, state and clowder count.
 - **A clowder thread's band** has a quiet "miso's clowder" with its 14 point face; New thread's clowder chip has the same face and an ×.
 
-- **Made by asking (S11):** no portrait anywhere: the character lives in its own thread. In the thread that asked, the note is the
-  conversation's between-turns line (xs, second ink, a hairline each side, as a kitten's wake) with Open as a small link before the right
+- **Suggested by an agent (protocol 56; it was "Made by asking", S11):** no portrait anywhere: the character lives in its own thread. In
+  the thread that asked, the card is a hairline-bordered group (title "Claude suggests a cat: yuzu", "iOS work · in acme-ios", up to three
+  lines of the brief, Not now and Make cat at the right); once made it is the conversation's between-turns line (xs, second ink, a hairline each side, as a kitten's wake) with Open as a small link before the right
   hairline; it stands outside the run's fold, between the steps and the agent's words. The toast is the house toast ("Made yuzu", "A cat
-  for iOS work" under it, Undo, ×), above the composer. Settings' line adds "made in “…”" to the faint facts; "Agents may make cats" is
-  a switch with its help under New cat…. The refused step is an ordinary failed step whose error lists the house one per line.
+  for iOS work" under it, Undo, ×), above the composer. Settings' line adds "made in “…”" to the faint facts. The refused step is an ordinary failed step whose error lists the house one per line.
   Renders: `cattain-made`, `cattain-made-toast`, `cattain-made-thread`, `cattain-made-settings`, `cattain-made-limit`.
 
 ## A cat's clowder (S12)

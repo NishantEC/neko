@@ -10,6 +10,9 @@
     860
   ],
   "window": false,
+  "setup": {
+    "starter_cats": true
+  },
   "steps": [
     {
       "do": "key",

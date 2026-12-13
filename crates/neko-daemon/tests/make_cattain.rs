@@ -1,12 +1,14 @@
-//! Making a Cattain by asking (docs/knowledge/cats.md, "Made by asking"), in the real daemon with the fake CLI as `claude` and Neko's own
-//! MCP server really started by it: a thread's agent lists the Cattains and makes one; every screen hears the cat (with the thread that
-//! made it) and its RULES.md; the thread gets the note; Undo retires it. A kitten is not offered the tool, and is refused if it calls it;
-//! the person can keep Cattains to making by hand; at 16 the agent is refused with the house listed. Every wait has a deadline.
+//! A cat an agent suggests (docs/knowledge/cats.md, "Suggested by an agent"), in the real daemon with the fake CLI as `claude` and Neko's
+//! own MCP server really started by it: a new store has no cats; a thread's agent calls `make_cattain` and no cat is made, the thread
+//! gets a card and Needs you an item (last); Make cat makes the cat exactly as asked, Not now closes the card; the agent is told the
+//! outcome at its next run, once; a brief waits for Start. A kitten is not offered the tool, and is refused if it calls it; at 16 the
+//! agent is refused with the house listed. Every wait has a deadline.
 
 mod support;
 use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
+use neko_protocol::cats::SuggestState;
 use neko_protocol::client::Client;
 use neko_protocol::*;
 use serde_json::{Value, json};
@@ -31,7 +33,8 @@ fn rig(name: &str) -> Rig {
     let dir = temp_dir(name);
     let record = dir.join("record.jsonl");
     let r = record.to_string_lossy().into_owned();
-    Rig { d: Daemon::start_with(dir, &[("NEKO_FAKE_RECORD", &r), ("NEKO_WAKE_BATCH_MS", "300")]), record }
+    // A new store has no cats; every test here starts from one.
+    Rig { d: Daemon::start_with(dir, &[("NEKO_FAKE_RECORD", &r), ("NEKO_WAKE_BATCH_MS", "300"), ("NEKO_TEST_NO_CATS", "1")]), record }
 }
 
 impl Rig {
@@ -113,8 +116,29 @@ fn make(args: Value) -> String {
     format!("mcp neko make_cattain {args}")
 }
 
-fn notes(t: &Transcript) -> Vec<(String, String, Option<String>)> {
-    t.parts.iter().filter_map(|p| if let PartBody::CattainMade { cat, name, purpose } = &p.body { Some((cat.clone(), name.clone(), purpose.clone())) } else { None }).collect()
+/// The suggestion cards of a thread: (the card's part, name, purpose, state).
+fn cards(t: &Transcript) -> Vec<(PartId, String, String, neko_protocol::cats::SuggestState)> {
+    t.parts.iter().filter_map(|p| if let PartBody::CatSuggestion { name, purpose, state, .. } = &p.body { Some((p.id.clone(), name.clone(), purpose.clone(), state.clone())) } else { None }).collect()
+}
+
+fn needs(c: &mut Client) -> Vec<NeedsItem> {
+    match c.request(Request::ListNeeds).unwrap() {
+        Reply::Needs { items } => items,
+        r => panic!("needs: {r:?}"),
+    }
+}
+
+fn suggestion_items(c: &mut Client) -> Vec<NeedsItem> {
+    needs(c).into_iter().filter(|i| matches!(i.need, Need::CatSuggestion { .. })).collect()
+}
+
+/// What each run of the fake CLI was told first, in order (the words of its first `user` message).
+fn told(r: &Rig) -> Vec<String> {
+    r.recorded().iter().filter(|v| v["stdin"]["type"] == "user").filter_map(|v| v["stdin"]["message"]["content"][0]["text"].as_str().map(str::to_owned)).collect()
+}
+
+fn answer(c: &mut Client, task: &TaskId, part: &PartId, make: bool) -> Reply {
+    c.request(Request::AnswerCatSuggestion { task: task.clone(), part: part.clone(), make }).unwrap()
 }
 
 fn events(c: &mut Client) -> Vec<Change> {
@@ -125,56 +149,131 @@ fn events(c: &mut Client) -> Vec<Change> {
     got
 }
 
-fn set_by_hand(c: &mut Client, by_hand: bool) {
-    let s = Settings { runtime: "claude".into(), permission_mode: PermissionMode::Follow, own_mcp: false, queue_first: false, ask_first_subagent: false, cattains_by_hand: by_hand, mac_may_sleep: false, resume_after_restart: false, settle_after_done: false };
-    assert_eq!(c.request(Request::SetSettings { settings: s.clone() }).unwrap(), Reply::Settings { settings: s });
+#[test]
+fn a_new_store_has_no_cats() {
+    let r = rig("make-cattain-new-store");
+    let mut c = r.client();
+    assert!(cats(&mut c).is_empty(), "no miso, mochi or tofu");
 }
 
 #[test]
-fn a_threads_agent_makes_a_cattain_every_screen_hears_it_the_thread_has_the_note_and_undo_retires_it() {
-    let r = rig("make-cattain");
+fn a_threads_agent_only_suggests_a_cat_nothing_is_made_and_needs_you_lists_it_last() {
+    let r = rig("make-cattain-suggest");
     let mut c = r.client();
     let mut watch = r.client();
     let t = create(&mut c, &script(&["tools d0".into(), "mcp neko list_cattains {}".into(), make(json!({"purpose": "iOS work"}))]));
     done(&mut c, &t.id);
-    // The agent was offered both tools, read the house, and was told the new one's name and to tell the person.
+    // The agent was offered both tools, read the (empty) house, and was told it only suggested.
     let offered = r.offered("d0");
     assert!(offered.iter().any(|n| n == "make_cattain") && offered.iter().any(|n| n == "list_cattains"), "{offered:?}");
     let listed = r.mcp_calls("list_cattains");
-    assert_eq!(listed.len(), 1);
-    assert!(listed[0]["text"].as_str().unwrap().starts_with("3 of at most 16 cats are at work:\n- miso: at rest"), "{}", listed[0]["text"]);
+    assert!(listed[0]["text"].as_str().unwrap().starts_with("The person has no cats yet. Only the person makes a cat"), "{}", listed[0]["text"]);
     let made = r.mcp_calls("make_cattain");
     assert_eq!((made.len(), made[0]["error"].as_bool()), (1, Some(false)), "{made:?}");
     let said = made[0]["text"].as_str().unwrap();
-    assert!(said.starts_with("Made a cat: yuzu (iOS work). Address it as yuzu.") && said.contains("Tell the person you made yuzu"), "{said}");
+    assert!(said.starts_with("Suggested a cat: yuzu (iOS work).") && said.contains("Neko made nothing: the person was asked") && said.contains("Do not wait for the answer"), "{said}");
     assert!(made[0]["ms"].as_u64().unwrap() < 2000, "it answers at once");
-    // The cat, with the thread that made it, the first free face and RULES.md on disk.
+    // No cat was made, and no screen heard one.
+    assert!(cats(&mut c).is_empty());
+    let heard = events(&mut watch);
+    assert!(!heard.iter().any(|ch| matches!(ch, Change::CatAdded { .. })), "no cat_added");
+    // The thread has the card, waiting, once; Needs you has the item.
+    let tr = transcript(&mut c, &t.id);
+    let card = cards(&tr);
+    assert_eq!(card.len(), 1);
+    assert_eq!((card[0].1.as_str(), card[0].2.as_str(), &card[0].3), ("yuzu", "iOS work", &SuggestState::Waiting));
+    assert!(heard.iter().any(|ch| matches!(ch, Change::PartChanged { part } if matches!(part.body, PartBody::CatSuggestion { .. }))), "every screen heard the card");
+    assert!(tr.parts.iter().any(|p| matches!(&p.body, PartBody::Tool { name, summary, .. } if name == "mcp__neko__make_cattain" && summary == "iOS work")));
+    until("the suggestion in Needs you", || !suggestion_items(&mut c).is_empty());
+    let items = suggestion_items(&mut c);
+    assert_eq!(items.len(), 1);
+    assert_eq!(items[0].id, format!("suggest:{}", card[0].0 .0));
+    assert!(items[0].is_low() && items[0].task == t.id);
+    assert!(matches!(&items[0].need, Need::CatSuggestion { name, purpose, .. } if name == "yuzu" && purpose == "iOS work"));
+    // Asked again in the same thread, it says where the suggestion stands and writes no second card.
+    let f = Request::FollowUp { task: t.id.clone(), words: script(&[make(json!({"purpose": "ios work"}))]), answering: None, mode: None };
+    assert!(matches!(c.request(f).unwrap(), Reply::Sent { .. }));
+    until("the second run to end", || r.mcp_calls("make_cattain").len() == 2);
+    done(&mut c, &t.id);
+    let again = r.mcp_calls("make_cattain")[1]["text"].as_str().unwrap().to_owned();
+    assert!(again.contains("The person was asked already and has not answered"), "{again}");
+    assert_eq!(cards(&transcript(&mut c, &t.id)).len(), 1, "one card");
+    // The thread's agent is told about cats; the words say only the person makes one.
+    let told = r.appended();
+    assert!(told[0].contains("Only the person makes a cat. You may suggest one with mcp__neko__make_cattain, only when the person asks for one"), "{}", told[0]);
+}
+
+#[test]
+fn make_cat_makes_the_cat_exactly_as_asked_and_the_agent_hears_it_once_in_its_next_run() {
+    let r = rig("make-cattain-make");
+    let mut c = r.client();
+    let mut watch = r.client();
+    let t = create(&mut c, &script(&[make(json!({"purpose": "iOS work", "rules": "Own the beta builds."}))]));
+    done(&mut c, &t.id);
+    let (part, ..) = cards(&transcript(&mut c, &t.id)).remove(0);
+    let _ = events(&mut watch);
+    assert_eq!(answer(&mut c, &t.id, &part, true), Reply::Ok);
+    // The cat, with the thread that asked, the first free face and RULES.md as the agent wrote it.
     let yuzu = cats(&mut c).into_iter().find(|x| x.name == "yuzu").expect("yuzu is in the house");
     assert_eq!((yuzu.face.as_str(), yuzu.purpose.as_deref(), yuzu.made_in.as_ref(), yuzu.thread.as_ref()), ("tabby", Some("iOS work"), Some(&t.id), None));
     let Reply::CattainFile { file } = c.request(Request::GetCattainFile { cat: yuzu.id.clone(), name: "RULES.md".into() }).unwrap() else { panic!("the file") };
-    assert_eq!((file.text.as_str(), file.previous), ("Stay on your purpose (iOS work); ask the person before you take on other work.\n", false));
-    // Every screen heard the cat and its file; the thread has the note, once, and the step.
+    assert_eq!((file.text.as_str(), file.previous), ("Own the beta builds.", false));
+    // Every screen heard the cat, its file and the card's new state; Needs you let the item go.
     let heard = events(&mut watch);
     assert!(heard.iter().any(|ch| matches!(ch, Change::CatAdded { cat } if cat.id == yuzu.id && cat.made_in.as_ref() == Some(&t.id))), "cat_added with made_in");
     assert!(heard.iter().any(|ch| matches!(ch, Change::CattainFileChanged { file } if file.cat == yuzu.id && file.name == "RULES.md")));
-    let tr = transcript(&mut c, &t.id);
-    assert_eq!(notes(&tr), [(yuzu.id.clone(), "yuzu".to_owned(), Some("iOS work".to_owned()))]);
-    assert!(tr.parts.iter().any(|p| matches!(&p.body, PartBody::Tool { name, summary, .. } if name == "mcp__neko__make_cattain" && summary == "iOS work")));
-    // The same purpose again names yuzu, and makes nothing.
-    let again = create(&mut c, &script(&[make(json!({"purpose": "ios work"}))]));
-    done(&mut c, &again.id);
-    let said = r.mcp_calls("make_cattain")[1]["text"].as_str().unwrap().to_owned();
-    assert!(said.starts_with("yuzu already looks after this (iOS work), so no cat was made."), "{said}");
-    assert!(notes(&transcript(&mut c, &again.id)).is_empty(), "no note when nothing was made");
-    assert_eq!(cats(&mut c).len(), 4);
-    // Undo: retired, and every screen hears it. A cat made by hand cannot be undone.
-    let Reply::Cat { cat } = c.request(Request::UndoMakeCattain { cat: yuzu.id.clone() }).unwrap() else { panic!("undo") };
-    assert!(!cat.is_active());
-    assert!(events(&mut watch).iter().any(|ch| matches!(ch, Change::CatUpdated { cat } if cat.id == yuzu.id && !cat.is_active())));
-    assert!(matches!(c.request(Request::UndoMakeCattain { cat: "cat_miso".into() }).unwrap(), Reply::Error { code: ErrorCode::Refused, message } if message.contains("made by hand")));
-    // The thread's agent is told about Cattains; the words say when to make one.
-    let told = r.appended();
-    assert!(told[0].contains("mcp__neko__make_cattain only when the person asks for one"), "{}", told[0]);
+    assert!(heard.iter().any(|ch| matches!(ch, Change::PartChanged { part: p } if p.id == part && matches!(&p.body, PartBody::CatSuggestion { state: SuggestState::Made { cat }, .. } if *cat == yuzu.id))));
+    assert_eq!(cards(&transcript(&mut c, &t.id))[0].3, SuggestState::Made { cat: yuzu.id.clone() });
+    until("the item to leave Needs you", || suggestion_items(&mut c).is_empty());
+    // Answered once.
+    assert!(matches!(answer(&mut c, &t.id, &part, false), Reply::Error { code: ErrorCode::Refused, message } if message.contains("answered already")));
+    assert_eq!(cats(&mut c).len(), 1);
+    // The agent hears it in its next run, before the person's words, and only once.
+    let first = told(&r).len();
+    let f = |w: &str| Request::FollowUp { task: t.id.clone(), words: format!("{w} [fake:plain]"), answering: None, mode: None };
+    assert!(matches!(c.request(f("Thanks")).unwrap(), Reply::Sent { .. }));
+    until("the follow-up to be told", || told(&r).len() > first);
+    done(&mut c, &t.id);
+    let words = told(&r).remove(first);
+    assert!(words.starts_with("Neko: the person made the cat you suggested, yuzu (iOS work)."), "{words}");
+    assert!(words.contains("Thanks"), "{words}");
+    assert!(matches!(c.request(f("Again")).unwrap(), Reply::Sent { .. }));
+    until("the next follow-up to be told", || told(&r).len() > first + 1);
+    assert!(!told(&r).remove(first + 1).contains("the person made the cat"), "told once");
+}
+
+#[test]
+fn not_now_closes_the_card_makes_nothing_and_the_agent_hears_it() {
+    let r = rig("make-cattain-not-now");
+    let mut c = r.client();
+    let t = create(&mut c, &script(&[make(json!({"purpose": "iOS work"}))]));
+    done(&mut c, &t.id);
+    let (part, ..) = cards(&transcript(&mut c, &t.id)).remove(0);
+    until("the item", || !suggestion_items(&mut c).is_empty());
+    assert_eq!(answer(&mut c, &t.id, &part, false), Reply::Ok);
+    assert_eq!(cards(&transcript(&mut c, &t.id))[0].3, SuggestState::NotNow);
+    until("the item to leave Needs you", || suggestion_items(&mut c).is_empty());
+    assert!(cats(&mut c).is_empty(), "Not now makes nothing");
+    let first = told(&r).len();
+    assert!(matches!(c.request(Request::FollowUp { task: t.id.clone(), words: "Ok [fake:plain]".into(), answering: None, mode: None }).unwrap(), Reply::Sent { .. }));
+    until("the follow-up to be told", || told(&r).len() > first);
+    let words = told(&r).remove(first);
+    assert!(words.starts_with("Neko: the person said Not now to the cat you suggested, yuzu (iOS work). Do not suggest it again unless they ask."), "{words}");
+}
+
+#[test]
+fn make_cat_that_cannot_be_made_keeps_the_card_waiting_and_says_why() {
+    let r = rig("make-cattain-taken");
+    let mut c = r.client();
+    let t = create(&mut c, &script(&[make(json!({"purpose": "iOS work", "name": "yuzu"}))]));
+    done(&mut c, &t.id);
+    let (part, ..) = cards(&transcript(&mut c, &t.id)).remove(0);
+    // The person made a cat of that name by hand meanwhile.
+    assert!(matches!(c.request(Request::CreateCat { name: "yuzu".into(), face: None, purpose: Some("Something else".into()), workspace: None }).unwrap(), Reply::Cat { .. }));
+    assert!(matches!(answer(&mut c, &t.id, &part, true), Reply::Error { code: ErrorCode::InvalidName, message } if message.contains("already a cat called yuzu")));
+    assert_eq!(cards(&transcript(&mut c, &t.id))[0].3, SuggestState::Waiting, "the card stays");
+    assert_eq!(cats(&mut c).len(), 1);
+    assert_eq!(answer(&mut c, &t.id, &part, false), Reply::Ok, "and Not now still works");
 }
 
 #[test]
@@ -191,34 +290,18 @@ fn a_kitten_is_not_offered_the_tool_and_is_refused_if_it_calls_it() {
     let calls: Vec<Value> = r.recorded().iter().filter_map(|v| v.get("mcp_call").cloned()).filter(|m| m["tool"].as_str().is_some_and(|n| n.contains("cattain"))).collect();
     assert_eq!(calls.len(), 2, "{calls:?}");
     assert!(calls.iter().all(|m| m["error"] == true && m["text"].as_str().unwrap().contains("No such tool available")), "{calls:?}");
-    assert_eq!(cats(&mut c).len(), 3, "nothing made");
-    // A kitten is never told about Cattains.
+    assert!(cats(&mut c).is_empty(), "nothing made");
+    assert!(suggestion_items(&mut c).is_empty(), "nothing suggested");
+    // A kitten is never told about cats.
     let told = r.appended();
     assert!(told.iter().any(|a| a.contains("You are Kitten 1") && !a.contains("make_cattain")));
 }
 
 #[test]
-fn the_person_can_keep_cattains_to_making_by_hand() {
-    let r = rig("make-cattain-by-hand");
-    let mut c = r.client();
-    set_by_hand(&mut c, true);
-    let t = create(&mut c, &script(&["tools d0".into(), make(json!({"purpose": "iOS work"}))]));
-    done(&mut c, &t.id);
-    assert!(!r.offered("d0").iter().any(|n| n.contains("cattain")), "not offered");
-    assert!(r.mcp_calls("make_cattain")[0]["text"].as_str().unwrap().contains("No such tool available"));
-    assert!(!r.appended()[0].contains("make_cattain"), "not told");
-    assert_eq!(cats(&mut c).len(), 3);
-    set_by_hand(&mut c, false);
-    let t = create(&mut c, &script(&["tools d1".into()]));
-    done(&mut c, &t.id);
-    assert!(r.offered("d1").iter().any(|n| n == "make_cattain"), "on again");
-}
-
-#[test]
-fn at_sixteen_the_agent_is_refused_with_the_house_listed_and_nothing_is_made() {
+fn at_sixteen_the_agent_is_refused_with_the_house_listed_and_no_card_is_written() {
     let r = rig("make-cattain-limit");
     let mut c = r.client();
-    for i in 0..13 {
+    for i in 0..16 {
         assert!(matches!(c.request(Request::CreateCat { name: format!("cat {i}"), face: None, purpose: Some(format!("Work {i}")), workspace: None }).unwrap(), Reply::Cat { .. }));
     }
     let t = create(&mut c, &script(&[make(json!({"purpose": "iOS work"}))]));
@@ -226,16 +309,16 @@ fn at_sixteen_the_agent_is_refused_with_the_house_listed_and_nothing_is_made() {
     let m = r.mcp_calls("make_cattain").remove(0);
     let said = m["text"].as_str().unwrap();
     assert_eq!(m["error"], true);
-    assert!(said.starts_with("Neko keeps at most 16 cats at work, and 16 are:\n- miso\n- mochi\n- tofu\n- cat 0 (Work 0)\n") && said.contains("No cat was made"), "{said}");
+    assert!(said.starts_with("Neko keeps at most 16 cats at work, and 16 are:\n- cat 0 (Work 0)\n") && said.contains("No cat was suggested"), "{said}");
     assert_eq!(cats(&mut c).len(), 16);
-    assert!(notes(&transcript(&mut c, &t.id)).is_empty());
+    assert!(cards(&transcript(&mut c, &t.id)).is_empty());
 }
 
-/// Asked twice in one run (a real run called it again and then said "I didn't make a duplicate"), make_cattain makes one cat and
-/// answers the same both times, with one note. With a brief, the cat's own thread opens on it, from the asking thread, and nothing
-/// runs until Start; Start runs it told the brief, and is refused once it has run.
+/// Asked twice in one run (a real run called it again and then said "I didn't make a duplicate"), make_cattain writes one card and
+/// answers the same both times. With a brief, Make cat opens the cat's own thread on it, from the asking thread, and nothing runs until
+/// Start; Start runs it told the brief, and is refused once it has run.
 #[test]
-fn twice_in_one_run_it_makes_one_cat_and_answers_the_same_and_a_brief_waits_for_start() {
+fn twice_in_one_run_it_writes_one_card_and_a_brief_waits_for_start_after_make_cat() {
     let r = rig("make-cattain-twice");
     let mut c = r.client();
     let yuzu = || make(json!({"purpose": "iOS work", "name": "yuzu"}));
@@ -244,15 +327,16 @@ fn twice_in_one_run_it_makes_one_cat_and_answers_the_same_and_a_brief_waits_for_
     let made = r.mcp_calls("make_cattain");
     assert_eq!(made.len(), 2);
     assert_eq!((made[0]["text"].as_str(), made[0]["error"].as_bool()), (made[1]["text"].as_str(), Some(false)), "the same answer twice: {made:?}");
-    assert!(made[0]["text"].as_str().unwrap().starts_with("Made a cat: yuzu (iOS work)."));
-    assert_eq!(cats(&mut c).iter().filter(|x| x.name == "yuzu").count(), 1, "one cat");
-    assert_eq!(notes(&transcript(&mut c, &t.id)).len(), 1, "one note");
-    // A brief.
+    assert!(made[0]["text"].as_str().unwrap().starts_with("Suggested a cat: yuzu (iOS work)."));
+    assert!(cats(&mut c).is_empty(), "no cat");
+    assert_eq!(cards(&transcript(&mut c, &t.id)).len(), 1, "one card");
+    // A brief: nothing happens to any cat until the person presses Make cat.
     let brief = "Keep the docs current. Start with the README's install steps.";
     let b = create(&mut c, &script(&[make(json!({"purpose": "Docs upkeep", "name": "kuro", "brief": brief}))]));
     done(&mut c, &b.id);
-    let said = r.mcp_calls("make_cattain")[2]["text"].as_str().unwrap().to_owned();
-    assert!(said.contains("your brief is there") && said.contains("presses Start"), "{said}");
+    assert!(cats(&mut c).is_empty(), "the brief makes no thread of its own yet");
+    let (part, ..) = cards(&transcript(&mut c, &b.id)).remove(0);
+    assert_eq!(answer(&mut c, &b.id, &part, true), Reply::Ok);
     let kuro = cats(&mut c).into_iter().find(|x| x.name == "kuro").expect("kuro is in the house");
     let own = kuro.thread.clone().expect("its own thread was made for the brief");
     let tr = transcript(&mut c, &own);
@@ -271,7 +355,22 @@ fn twice_in_one_run_it_makes_one_cat_and_answers_the_same_and_a_brief_waits_for_
     let tr = transcript(&mut c, &own);
     assert_eq!(tr.runs[0].id, run);
     assert!(!tr.parts.iter().any(|p| matches!(p.body, PartBody::Person { .. })), "the brief stands for the words: no person part");
-    let told: Vec<String> = r.recorded().iter().filter(|v| v["stdin"]["type"] == "user").filter_map(|v| v["stdin"]["message"]["content"][0]["text"].as_str().map(str::to_owned)).collect();
-    assert!(told.iter().any(|w| w.contains(brief)), "the run was told the brief");
+    assert!(told(&r).iter().any(|w| w.contains(brief)), "the run was told the brief");
     assert!(matches!(c.request(Request::StartBrief { task: own }).unwrap(), Reply::Error { code: ErrorCode::Refused, .. }), "once only");
+}
+
+#[test]
+fn undo_retires_a_cat_made_from_a_suggestion_while_it_has_no_work() {
+    let r = rig("make-cattain-undo");
+    let mut c = r.client();
+    let t = create(&mut c, &script(&[make(json!({"purpose": "iOS work"}))]));
+    done(&mut c, &t.id);
+    let (part, ..) = cards(&transcript(&mut c, &t.id)).remove(0);
+    assert_eq!(answer(&mut c, &t.id, &part, true), Reply::Ok);
+    let yuzu = cats(&mut c).remove(0);
+    let Reply::Cat { cat } = c.request(Request::UndoMakeCattain { cat: yuzu.id.clone() }).unwrap() else { panic!("undo") };
+    assert!(!cat.is_active());
+    // A cat the person made by hand cannot be undone.
+    let Reply::Cat { cat: hand } = c.request(Request::CreateCat { name: "miso".into(), face: None, purpose: None, workspace: None }).unwrap() else { panic!("create") };
+    assert!(matches!(c.request(Request::UndoMakeCattain { cat: hand.id }).unwrap(), Reply::Error { code: ErrorCode::Refused, message } if message.contains("made by hand")));
 }

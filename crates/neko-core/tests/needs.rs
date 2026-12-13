@@ -25,7 +25,7 @@ fn dir() -> Gone {
 }
 
 fn open(d: &Gone) -> Core {
-    Core::open(&d.0.join("neko.sqlite3"), Box::new(FixedClock::new(1_764_000_000_000, 1000)), Box::new(SequentialIds::default())).unwrap()
+    { let path = d.0.join("neko.sqlite3"); neko_core::Store::open(&path).unwrap().seed_starter_cats(1_764_000_000_000).unwrap(); Core::open(&path, Box::new(FixedClock::new(1_764_000_000_000, 1000)), Box::new(SequentialIds::default())).unwrap() }
 }
 
 fn who() -> Who {
@@ -206,6 +206,39 @@ fn the_list_is_oldest_first_grouped_by_workspace() {
     let got = needs::order(vec![item("a", "ws_web", 30), item("b", "default", 20), item("c", "ws_web", 10), item("d", "default", 40), item("e", "ws_api", 25)]);
     let ids: Vec<&str> = got.iter().map(|i| i.id.as_str()).collect();
     assert_eq!(ids, ["c", "a", "b", "d", "e"], "the workspace waiting longest first, its items in order");
+}
+
+#[test]
+fn a_suggestion_is_the_lowest_priority_after_every_request_in_every_workspace() {
+    let mut low = item("s", "default", 5);
+    low.need = Need::CatSuggestion { part: neko_protocol::PartId("part_s".into()), name: "yuzu".into(), purpose: "iOS work".into() };
+    assert!(low.is_low() && !item("a", "default", 1).is_low());
+    let got = needs::order(vec![low, item("a", "ws_web", 30), item("b", "default", 20), item("c", "ws_web", 10)]);
+    let ids: Vec<&str> = got.iter().map(|i| i.id.as_str()).collect();
+    assert_eq!(ids, ["c", "a", "b", "s"], "the oldest suggestion still comes last");
+}
+
+#[test]
+fn a_waiting_suggestion_is_an_item_until_it_is_answered_and_marks_nothing() {
+    let d = dir();
+    let mut core = open(&d);
+    let (task, _) = core.create_task("Make a cat for the iOS work").unwrap();
+    let mut b = begin(&mut core, &d, &task.id);
+    let now = core.now();
+    let body = |state| neko_protocol::PartBody::CatSuggestion { name: "yuzu".into(), purpose: "iOS work".into(), project: None, project_name: None, rules: None, brief: None, state, told: false };
+    let (part, _) = b.cat_suggestion(&mut core, body(neko_protocol::cats::SuggestState::Waiting), now).unwrap();
+    finish(&mut core, &mut b, Outcome::Done);
+    let items = derive(&core.store).unwrap();
+    assert_eq!(items.len(), 1);
+    assert_eq!(items[0].id, format!("suggest:{}", part.id.0));
+    assert_eq!(items[0].need, Need::CatSuggestion { part: part.id.clone(), name: "yuzu".into(), purpose: "iOS work".into() });
+    assert_eq!(neko_protocol::status::need_leader(&items[0]), "Claude suggests a cat: yuzu");
+    assert!(!core.store.get_task(&task.id).unwrap().unwrap().needs_you, "a suggestion does not make the thread need the person");
+    // Not now, or Make cat: the card changes in place and the item goes.
+    let mut closed = part.clone();
+    closed.body = body(neko_protocol::cats::SuggestState::NotNow);
+    core.store.update_part(&closed, now).unwrap();
+    assert!(derive(&core.store).unwrap().is_empty());
 }
 
 #[test]

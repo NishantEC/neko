@@ -189,7 +189,6 @@ const OPTIONS: &[(Page, &str, &str, &str)] = &[
     (Page::Projects, "settings-add-workspace", "Add project…", "folder add new"),
     (Page::Projects, "settings-branches", "Worktree branches", "neko/ branch worktree prefix git"),
     (Page::Cattains, "settings-new-cat", "New cat…", "make create cat"),
-    (Page::Cattains, "settings-agents-make-cattains", "Threads may make cats", "agent make automatically ask"),
     (Page::Cattains, "settings-cats-about", "At most 16 active", "limit retired bring back"),
     (Page::Kittens, "settings-ask-first-kitten", "Ask before a thread's first kitten", "draft start kitten"),
     (Page::Kittens, "settings-kitten-limits", "How many work at once", "limits depth parallel warm kittens"),

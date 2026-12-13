@@ -965,6 +965,7 @@ fn answer(text: &str, conn: u64, said_hello: &mut bool, shared: &Arc<Shared>) ->
         Request::RetireCat { cat } => one_cat(shared, |c| c.retire_cat(&cat)),
         Request::BringBackCat { cat } => one_cat(shared, |c| c.bring_back_cat(&cat)),
         Request::UndoMakeCattain { cat } => crate::cattains::undo_make(shared, &cat),
+        Request::AnswerCatSuggestion { task, part, make } => crate::cattains::answer_suggestion(shared, &task, &part, make),
         Request::ListRounds => crate::rounds::list(shared),
         Request::CreateRound { name, words, cat, standing, workspace, schedule, on } => crate::rounds::create(shared, &name, &words, cat.as_deref(), standing, workspace.as_deref(), &schedule, on),
         Request::UpdateRound { round, name, words, cat, standing, workspace, schedule } => crate::rounds::update(shared, &round, &name, &words, cat.as_deref(), standing, workspace.as_deref(), &schedule),

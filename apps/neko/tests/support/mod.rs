@@ -19,6 +19,13 @@ pub fn runtime(size: (f32, f32), dark: bool, scene: fn(&mut App)) -> Runtime<App
     rt
 }
 
+/// A new Neko has no cats (store 37). A test of what cats do starts from the store an older Neko left, with miso, mochi and tofu in it:
+/// the debug daemon puts them there (`--seed-starter-cats`) before the app starts it.
+pub fn seed_starter_cats(daemon: &std::path::Path, data: &std::path::Path) {
+    let done = std::process::Command::new(daemon).arg("--data-dir").arg(data).arg("--seed-starter-cats").output().expect("the daemon seeds the starter cats");
+    assert!(done.status.success(), "{}", String::from_utf8_lossy(&done.stderr));
+}
+
 pub fn settle(rt: &mut Runtime<App>) {
     for _ in 0..4 {
         rt.frame(0.0);

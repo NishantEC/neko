@@ -80,6 +80,7 @@ fn a_cattain_has_its_own_thread_its_files_and_a_crew_that_reads_crew_md() {
         std::env::set_var("NEKO_FAKE_RECORD", &record);
     }
     let mut rt = runtime((1300.0, 800.0), false, |_| {});
+    seed_starter_cats(&bin, &dir);
     let conn = neko_app::link::Conn::start(dir.clone(), Some(bin), || {});
     rt.update(move |s, _| {
         s.daemon = Daemon::Starting;

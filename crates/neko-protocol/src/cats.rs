@@ -50,7 +50,8 @@ pub const MODELS: &[(&str, &str)] = &[("opus", "Opus"), ("sonnet", "Sonnet"), ("
 /// The faces a cat may have, by id. The app draws each; the ids are the contract.
 pub const FACES: &[&str] = &["tabby", "ginger", "tuxedo", "calico", "siamese", "void", "snow", "smoke"];
 
-/// The three cats a new install starts with: their fixed ids, names and faces. Ordinary cats: they can be renamed or retired.
+/// The three cats older installs started with (miso, mochi, tofu): their fixed ids, names and faces. Neko makes none any more (store
+/// 37); the migrations that retire the unused ones know them by these ids.
 pub const STARTERS: &[(&str, &str, &str)] = &[("cat_miso", "miso", "ginger"), ("cat_mochi", "mochi", "snow"), ("cat_tofu", "tofu", "calico")];
 
 /// The names a Cattain an agent makes is given when the agent names none, in this order: the first no cat has (retired ones too,
@@ -89,7 +90,7 @@ pub struct Cat {
     /// When it was retired: its threads stay readable; it takes no new crew until it is brought back.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub retired_ms: Option<i64>,
-    /// The thread whose agent made it with Neko's `make_cattain` (version 22). None: made by hand, or a starter.
+    /// The thread whose agent suggested it with Neko's `make_cattain` and whose person pressed Make cat (version 22; a suggestion since 56). None: made by hand, or a starter.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub made_in: Option<crate::TaskId>,
     /// The mode for runs Neko starts by itself for it (version 27): its rounds, the crew threads its agent starts, wakes and kittens.
@@ -135,6 +136,23 @@ pub struct CattainFile {
     /// What the Cattain wrote that waits for the person (version 27): RULES.md and CLOWDER.md change only when the person applies it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub proposed: Option<String>,
+}
+
+/// Where a cat an agent suggested stands (`PartBody::CatSuggestion`, version 56).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "kind", rename_all = "snake_case")]
+pub enum SuggestState {
+    /// The person has not answered.
+    Waiting,
+    /// Make cat: the cat is `cat` (its id).
+    Made { cat: String },
+    /// Not now.
+    NotNow,
+}
+
+/// A suggestion's id in Needs you: `suggest:<part id>`.
+pub fn suggestion_need_id(part: &crate::PartId) -> String {
+    format!("suggest:{}", part.0)
 }
 
 /// A Cattain's edit of its RULES.md or CLOWDER.md, waiting for the person (version 27).

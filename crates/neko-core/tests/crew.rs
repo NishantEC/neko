@@ -29,7 +29,7 @@ fn dir() -> Gone {
 }
 
 fn open(d: &Gone) -> Core {
-    Core::open(&d.0.join("neko.sqlite3"), Box::new(FixedClock::new(1_764_000_000_000, 1000)), Box::new(SequentialIds::default())).unwrap()
+    { let path = d.0.join("neko.sqlite3"); neko_core::Store::open(&path).unwrap().seed_starter_cats(1_764_000_000_000).unwrap(); Core::open(&path, Box::new(FixedClock::new(1_764_000_000_000, 1000)), Box::new(SequentialIds::default())).unwrap() }
 }
 
 fn ask<'a>(title: &'a str, brief: &'a str) -> CrewAsk<'a> {
@@ -169,7 +169,7 @@ fn a_version_18_store_opens_with_no_thread_started_by_a_cattain_and_every_wake_a
         s.connection().execute("INSERT INTO wakes (id, task_id, subagent_id, status, summary, files, state, created_ms) VALUES ('wake_old', 'task_old', 'task_old', 'done', 'x', '[]', 'delivered', 1)", []).unwrap();
     }
     let c = open(&d);
-    assert_eq!((c.store.version().unwrap(), SCHEMA_VERSION), (36, 36));
+    assert_eq!((c.store.version().unwrap(), SCHEMA_VERSION), (37, 37));
     assert_eq!(c.store.get_task(&TaskId("task_old".into())).unwrap().unwrap().started_by, None);
     let kind: String = c.store.connection().query_row("SELECT kind FROM wakes WHERE id = 'wake_old'", [], |r| r.get(0)).unwrap();
     assert_eq!(kind, "subagent");

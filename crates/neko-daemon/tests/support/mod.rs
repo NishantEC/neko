@@ -47,12 +47,26 @@ pub fn home_of(dir: &Path) -> PathBuf {
 /// The daemon with the fake CLI and `env` (short run limits, a signed-out fake, …). Needs you is derived at most every 20 ms here
 /// (a second in the daemon): a test that waits for it does not wait a second for each change.
 pub fn spawn_with(dir: &Path, env: &[(&str, &str)]) -> Child {
+    seed_cats(dir, env);
     let mut c = Command::new(env!("CARGO_BIN_EXE_neko-daemon"));
     c.arg("--data-dir").arg(dir).arg("--exit-with-parent").arg(std::process::id().to_string()).env("NEKO_CLAUDE_BIN", fake_cli()).env("HOME", home_of(dir)).env("NEKO_HEAT", "ok").env("NEKO_NEEDS_DEBOUNCE_MS", "20").env_remove("CLAUDE_CONFIG_DIR").env_remove("NEKO_FAKE_AUTH").env_remove("NEKO_FAKE_SCRIPT").env_remove("NEKO_HOOK_EXPIRE_MS");
     for (k, v) in env {
         c.env(k, v);
     }
     c.stdout(Stdio::null()).stderr(Stdio::piped()).spawn().unwrap()
+}
+
+/// A new Neko has no cats (store 37). Most tests are about what cats do, so a daemon made here starts with miso, mochi and tofu in its
+/// store, as older stores had them, unless the test says `NEKO_TEST_NO_CATS` (a test of what a new store holds). Only a store that is
+/// not there yet is seeded.
+fn seed_cats(dir: &Path, env: &[(&str, &str)]) {
+    let path = dir.join(neko_protocol::files::STORE);
+    if env.iter().any(|(k, _)| *k == "NEKO_TEST_NO_CATS") || path.exists() {
+        return;
+    }
+    std::fs::create_dir_all(dir).unwrap();
+    let mut store = neko_core::Store::open(&path).unwrap();
+    store.seed_starter_cats(1_764_000_000_000).unwrap();
 }
 
 impl Daemon {

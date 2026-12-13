@@ -1,0 +1,134 @@
+{
+  "name": "no-cats-new-store",
+  "title": "A new Neko has no cats: one quiet row, which opens the new-cat flow",
+  "about": "A new store has no miso, mochi or tofu. The sidebar has one quiet row, \"New cat…\" with \"an assistant that keeps an area going\" under it, and no list of cats. Settings ▸ Cats has no cat card. Pressing the row opens the naming dialog (the same one as Settings ▸ Cats ▸ New cat…); Cancel leaves the store with no cat.",
+  "cli": [
+    "fake"
+  ],
+  "size": [
+    1300,
+    860
+  ],
+  "window": false,
+  "steps": [
+    {
+      "do": "wait",
+      "until": {
+        "see": {
+          "key": "new-cat"
+        }
+      },
+      "within": 15,
+      "expect": "The quiet row in the sidebar"
+    },
+    {
+      "do": "snap",
+      "name": "new-store",
+      "expect": "The sidebar with one New cat… row and no cats"
+    },
+    {
+      "do": "assert",
+      "that": {
+        "all": [
+          {
+            "gone": {
+              "key": "cattains"
+            }
+          },
+          {
+            "sh": {
+              "run": "/usr/bin/sqlite3 \"$data/neko.sqlite3\" \"SELECT COUNT(*) FROM cats\"",
+              "is": "0"
+            }
+          },
+          {
+            "sh": {
+              "run": "ls \"$data\"/cattains 2>/dev/null | wc -l | tr -d ' '",
+              "is": "0"
+            }
+          }
+        ]
+      },
+      "expect": "No list of cats, none in the store, no folder"
+    },
+    {
+      "do": "click",
+      "on": {
+        "key": "new-cat"
+      }
+    },
+    {
+      "do": "wait",
+      "until": {
+        "see": {
+          "key": "cat-name-input"
+        }
+      },
+      "within": 10,
+      "expect": "The naming dialog opens"
+    },
+    {
+      "do": "snap",
+      "name": "naming",
+      "expect": "The new-cat dialog"
+    },
+    {
+      "do": "click",
+      "on": {
+        "key": "cat-name-cancel"
+      }
+    },
+    {
+      "do": "wait",
+      "until": {
+        "gone": {
+          "key": "cat-name-input"
+        }
+      },
+      "within": 10,
+      "expect": "Cancel closes it"
+    },
+    {
+      "do": "key",
+      "key": "cmd+,"
+    },
+    {
+      "do": "click",
+      "on": {
+        "name": "Cats",
+        "in": {
+          "key": "settings-page"
+        }
+      }
+    },
+    {
+      "do": "wait",
+      "until": {
+        "all": [
+          {
+            "see": {
+              "key": "settings-new-cat"
+            }
+          },
+          {
+            "gone": {
+              "key": "settings-agents-make-cattains"
+            }
+          }
+        ]
+      },
+      "within": 10,
+      "expect": "Settings ▸ Cats has New cat… and no cat"
+    },
+    {
+      "do": "assert",
+      "that": {
+        "sh": {
+          "run": "/usr/bin/sqlite3 \"$data/neko.sqlite3\" \"SELECT COUNT(*) FROM cats\"",
+          "is": "0"
+        }
+      },
+      "expect": "Still no cat"
+    }
+  ]
+}

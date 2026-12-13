@@ -474,7 +474,7 @@ fn push_is_the_persons_press_after_new_commits_and_automatic_only_when_the_proje
 fn a_round_never_opens_a_pull_request_and_neko_never_asks_gh_to_merge() {
     let mut f = fx("pr-round", Setup::default());
     // A round's thread runs while nobody is there: Full access lets the fake CLI's commit go ahead without a question.
-    let settings = Settings { runtime: "claude".into(), permission_mode: PermissionMode::Full, own_mcp: false, queue_first: false, ask_first_subagent: false, cattains_by_hand: false, mac_may_sleep: false, resume_after_restart: false, settle_after_done: false };
+    let settings = Settings { runtime: "claude".into(), permission_mode: PermissionMode::Full, own_mcp: false, queue_first: false, ask_first_subagent: false, mac_may_sleep: false, resume_after_restart: false, settle_after_done: false };
     assert!(matches!(f.c.request(Request::SetSettings { settings }).unwrap(), Reply::Settings { .. }));
     let round = match f.c.request(Request::CreateRound { name: "Tidy".into(), words: "Add a changelog and open a pull request [fake:commit:1]".into(), cat: None, standing: false, workspace: Some(f.workspace.clone()), schedule: Schedule::Every { hours: 24 }, on: false }).unwrap() {
         Reply::Round { round } => round,

@@ -2,8 +2,9 @@
 //! its own folder of four files (`cattains.rs`), an optional project, a model and an access mode.
 //!
 //! - A cat has a name (1 to 40 characters, one line, unique among all cats without regard to case), a face from a fixed set, an
-//!   optional purpose line (200 characters) and an optional project. At most 16 are active; at least one always is.
-//! - Three starter cats (miso, mochi, tofu) are made on first open. They are ordinary cats.
+//!   optional purpose line (200 characters) and an optional project. At most 16 are active.
+//! - A new store has no cats. Only the person makes one (New cat…); an agent may only suggest one (`make_cattain`, a card the person
+//!   answers). Store 37 retired the three starter cats (miso, mochi, tofu) of older stores that nobody had used.
 //! - A thread the person starts has no cat, unless it is started in a Cattain's crew. A task made before version 14 keeps the cat it
 //!   was given, and a round's task has its round's cat: both are in that cat's crew now.
 //! - What a cat hands a run (its RULES.md to its own thread, its CREW.md to its crew) is words for the agent and nothing more: it never
@@ -131,6 +132,33 @@ fn insert_starters(tx: &Transaction<'_>, created_ms: i64) -> rusqlite::Result<()
     Ok(())
 }
 
+/// Migration 37's step (the new model, docs/knowledge/cats.md): the starter cats nobody used are retired. A starter is unused when it
+/// is exactly as Neko made it (its name, face and nothing else set) and has no work: no thread in its clowder, no run or word in its
+/// own thread, no round, no file written or proposed. A cat with any work stays as it is. Retired, not deleted: a retired cat is
+/// still in the store and can be brought back from Settings.
+pub(crate) fn retire_unused_starters(tx: &Transaction<'_>) -> rusqlite::Result<()> {
+    for (id, name, face) in STARTERS {
+        let unused: bool = tx.query_row(
+            "SELECT EXISTS (SELECT 1 FROM cats c WHERE c.id = ?1 AND c.name = ?2 AND c.face = ?3 AND c.retired_ms IS NULL
+                AND c.purpose IS NULL AND c.workspace_id IS NULL AND c.model IS NULL AND c.access IS NULL AND c.made_in IS NULL AND c.away IS NULL AND c.may_start_in = '[]'
+                AND NOT EXISTS (SELECT 1 FROM tasks t WHERE t.cat_id = c.id AND t.cattain = 0)
+                AND NOT EXISTS (SELECT 1 FROM parts p WHERE p.task_id = c.thread_id)
+                AND NOT EXISTS (SELECT 1 FROM runs r WHERE r.task_id = c.thread_id)
+                AND NOT EXISTS (SELECT 1 FROM rounds WHERE cat_id = c.id)
+                AND NOT EXISTS (SELECT 1 FROM cattain_files f WHERE f.cat_id = c.id AND (f.content != '' OR f.previous IS NOT NULL OR f.changed_ms IS NOT NULL))
+                AND NOT EXISTS (SELECT 1 FROM cattain_file_history h WHERE h.cat_id = c.id)
+                AND NOT EXISTS (SELECT 1 FROM cattain_proposals q WHERE q.cat_id = c.id))",
+            params![id, name, face],
+            |r| r.get(0),
+        )?;
+        if unused {
+            // A migration has no clock: it was retired as old as it was made.
+            tx.execute("UPDATE cats SET retired_ms = created_ms WHERE id = ?1", params![id])?;
+        }
+    }
+    Ok(())
+}
+
 /// Migration 6's step: when there are tasks, the starter cats are made (as old as the oldest task) and every task goes to one,
 /// oldest first, by the rule a new task followed then. No workspace had a default cat yet, so it is the least busy: a task still
 /// marked working counts as busy, and ties go to the cat given a task least recently. No clock and no randomness: the same store
@@ -174,9 +202,9 @@ impl Store {
         Ok(self.conn.query_row(&format!("SELECT {CAT_COLUMNS} FROM cats WHERE name_key = ?1"), [name_key(name)], cat_of).optional()?)
     }
 
-    /// Makes the starter cats when there are no cats at all (a new install). Like General, they are part of a new store, not a
-    /// change: no event is written.
-    pub fn ensure_starter_cats(&mut self, now_ms: i64) -> Result<(), StoreError> {
+    /// Makes miso, mochi and tofu as older Neko versions did, when there are no cats at all. Neko itself never calls it (a new store has
+    /// no cats); a test that needs cats to exist starts from it. No event is written.
+    pub fn seed_starter_cats(&mut self, now_ms: i64) -> Result<(), StoreError> {
         let none: bool = self.conn.query_row("SELECT COUNT(*) = 0 FROM cats", [], |r| r.get(0))?;
         if none {
             let tx = self.conn.transaction()?;
@@ -387,14 +415,11 @@ impl Core {
         self.write(&cat, "cat_projects")
     }
 
-    /// Retires a cat: it takes no new crew. Its threads stay readable. The last active cat cannot be retired.
+    /// Retires a cat: it takes no new crew. Its threads stay readable.
     pub fn retire_cat(&mut self, id: &str) -> Result<(Cat, u64), CatError> {
         let mut cat = self.cat(id)?;
         if !cat.is_active() {
             return Ok((cat, self.store.revision()?));
-        }
-        if self.active_count()? <= 1 {
-            return Err(CatError::Refused(format!("{} is your only cat at work. Make another one first.", cat.name)));
         }
         cat.retired_ms = Some(self.now());
         self.write(&cat, "cat_retired")
@@ -442,13 +467,31 @@ pub struct MakeAsk<'a> {
     pub rules: Option<&'a str>,
 }
 
-/// What `make_cattain` did.
+/// What the person's Make cat did.
 #[derive(Clone, Debug)]
 pub enum Made {
     /// A new Cattain, the revision of its making, and its RULES.md as written then (with that change's revision).
     New { cat: Cat, revision: u64, rules: (neko_protocol::CattainFile, u64) },
     /// An active Cattain already has that purpose (and that name, when one was asked for): no near-twin is made.
     Reused(Cat),
+}
+
+/// What a suggestion would make: a new cat as it would be, or the cat that already looks after this.
+#[derive(Clone, Debug)]
+pub enum Planned {
+    New(Plan),
+    Reused(Cat),
+}
+
+/// A new cat as `make_cattain` would make it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Plan {
+    pub name: String,
+    pub purpose: String,
+    /// Its project (a workspace's id), when it has one.
+    pub workspace: Option<String>,
+    /// Its RULES.md: the rules given, else one line.
+    pub rules: String,
 }
 
 /// RULES.md for a Cattain made by asking with no rules of its own: one line, the person's to change.
@@ -511,26 +554,31 @@ impl Core {
         }
     }
 
-    /// `make_cattain` from the agent of `asking`: an active Cattain with the same purpose is reused; otherwise a new one is made with a
-    /// name from the pool unless one was asked for, the first face no active Cattain has, the asking thread's project unless another
-    /// was named, and its RULES.md (the rules given, else one line). Refused at [`MAX_ACTIVE`], with the house listed.
-    pub fn make_cattain(&mut self, asking: &TaskId, ask: &MakeAsk<'_>) -> Result<Made, CatError> {
+    /// What `make_cattain` would make for the agent of `asking`, checked now and made nothing: an active Cattain with the same
+    /// purpose is named instead ([`Planned::Reused`]); otherwise a name from the pool unless one was asked for, the asking thread's
+    /// project unless another was named, and the rules given. Refused when the name is taken, the project is not there, or
+    /// [`MAX_ACTIVE`] are at work (with the house listed). The agent's suggestion shows this; the person's Make cat makes it
+    /// ([`Core::make_cattain`]).
+    pub fn plan_cat(&self, asking: &TaskId, ask: &MakeAsk<'_>) -> Result<Planned, CatError> {
         let purpose = clean_purpose(ask.purpose)?.ok_or_else(|| CatError::Refused("make_cattain needs a purpose: a few words on what the cat looks after.".into()))?;
         let name = ask.name.filter(|n| !n.trim().is_empty()).map(clean_name).transpose()?;
         let all = self.store.list_cats()?;
         let twin = all.iter().find(|c| c.is_active() && c.purpose.as_deref().is_some_and(|p| same_purpose(p, &purpose)) && name.as_deref().is_none_or(|n| name_key(n) == name_key(&c.name)));
         if let Some(c) = twin {
-            return Ok(Made::Reused(c.clone()));
+            return Ok(Planned::Reused(c.clone()));
         }
         let active = all.iter().filter(|c| c.is_active()).count();
         if active >= MAX_ACTIVE {
             return Err(CatError::Refused(format!(
-                "Neko keeps at most {MAX_ACTIVE} cats at work, and {active} are:\n{}\nNo cat was made.\nAsk the person whether one of these should take the work,\nor whether they will retire one in Settings ▸ Cats.",
+                "Neko keeps at most {MAX_ACTIVE} cats at work, and {active} are:\n{}\nNo cat was suggested.\nAsk the person whether one of these should take the work,\nor whether they will retire one in Settings ▸ Cats.",
                 self.house_lines()?.iter().map(|l| format!("- {l}")).collect::<Vec<_>>().join("\n")
             )));
         }
         let name = match name {
-            Some(n) => n,
+            Some(n) => {
+                self.name_free(&n, None)?;
+                n
+            }
             None => pool_name(|n| all.iter().any(|c| name_key(&c.name) == name_key(n))),
         };
         let workspace = match ask.project.map(str::trim).filter(|p| !p.is_empty()) {
@@ -542,8 +590,18 @@ impl Core {
             Some(r) => r.to_owned(),
             None => default_rules(&purpose),
         };
-        let (cat, revision) = self.insert_new_cat(&name, None, Some(&purpose), workspace.as_deref(), Some(asking.clone()))?;
-        let rules = self.seed_rules(&cat.id, &rules)?;
+        Ok(Planned::New(Plan { name, purpose, workspace, rules }))
+    }
+
+    /// The person's Make cat on an agent's suggestion: an active Cattain with the same purpose is reused; otherwise a new one is made
+    /// as [`Core::plan_cat`] says, with its project, a face and its RULES.md set.
+    pub fn make_cattain(&mut self, asking: &TaskId, ask: &MakeAsk<'_>) -> Result<Made, CatError> {
+        let plan = match self.plan_cat(asking, ask)? {
+            Planned::Reused(c) => return Ok(Made::Reused(c)),
+            Planned::New(p) => p,
+        };
+        let (cat, revision) = self.insert_new_cat(&plan.name, None, Some(&plan.purpose), plan.workspace.as_deref(), Some(asking.clone()))?;
+        let rules = self.seed_rules(&cat.id, &plan.rules)?;
         Ok(Made::New { cat, revision, rules })
     }
 
@@ -586,8 +644,11 @@ impl Core {
             lines.push(l);
         }
         let n = lines.len();
+        if n == 0 {
+            return Ok("The person has no cats yet. Only the person makes a cat: if one would help, suggest it with make_cattain and carry on.".to_owned());
+        }
         Ok(format!(
-            "{n} of at most {MAX_ACTIVE} cats are at work:\n{}\nThe person talks to each in its own thread in Neko. Reuse one whose purpose fits rather than making another.",
+            "{n} of at most {MAX_ACTIVE} cats are at work:\n{}\nThe person talks to each in its own thread in Neko. Reuse one whose purpose fits rather than suggesting another.",
             lines.join("\n")
         ))
     }

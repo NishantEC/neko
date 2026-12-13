@@ -10,6 +10,7 @@
     860
   ],
   "setup": {
+    "starter_cats": true,
     "daemon_env": {
       "NEKO_FAKE_RECORD": "$work/fake-record.jsonl"
     }

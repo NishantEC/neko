@@ -5,6 +5,9 @@
   "cli": [
     "fake"
   ],
+  "setup": {
+    "starter_cats": true
+  },
   "steps": [
     {
       "do": "key",

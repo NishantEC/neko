@@ -275,7 +275,8 @@ fn sync_needs(shared: &Arc<Shared>, bot: &Api, chat: i64) -> Result<(), ApiError
     for m in open.iter().filter(|m| !items.iter().any(|i| i.id == m.need_id)) {
         close(shared, bot, m, "No longer waiting.");
     }
-    let mut fresh: Vec<&NeedsItem> = items.iter().filter(|i| !sent_ids.contains(&i.id)).collect();
+    // A suggestion (a cat an agent suggested) is not urgent: it stays in the window, never a message.
+    let mut fresh: Vec<&NeedsItem> = items.iter().filter(|i| !sent_ids.contains(&i.id) && !i.is_low()).collect();
     fresh.sort_by_key(|i| i.since_ms);
     for item in fresh.iter().take(channel::MAX_CARDS) {
         let card = channel::card(item);

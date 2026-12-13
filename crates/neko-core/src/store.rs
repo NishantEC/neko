@@ -558,6 +558,10 @@ const MIGRATIONS: &[Migration] = &[
     );"),
     // 36 (recipes, docs/knowledge/recipes.md; protocol 52): a thread's recipe (`just_build`, `build_review`, `plan_build_review`); NULL is Just build.
     Migration::Sql("ALTER TABLE tasks ADD COLUMN recipe TEXT;"),
+    // 37 (the new model of cats, docs/knowledge/cats.md; protocol 56): a new store has no starter cats, and the starters (miso, mochi,
+    // tofu) of an older store that nobody used are retired: no clowder thread, no word or run in their own thread, no round, no file
+    // written, nothing set on them. A starter with any work stays as it is.
+    Migration::Then("", crate::cats::retire_unused_starters),
 ];
 
 /// Migration 9's step: each task's `latest_line` from its newest agent words.

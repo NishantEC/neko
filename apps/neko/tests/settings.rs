@@ -72,7 +72,7 @@ fn every_setting_there_was_is_on_its_page() {
         (Page::Agents, &["agent-claude", "settings-runtime", "settings-model"]),
         (Page::Permissions, &["settings-mode", "settings-rules", "settings-kitten-access"]),
         (Page::Projects, &["settings-add-workspace", "settings-branches"]),
-        (Page::Cattains, &["settings-new-cat", "settings-agents-make-cattains", "settings-cat-cat_miso"]),
+        (Page::Cattains, &["settings-new-cat", "settings-cat-cat_miso"]),
         (Page::Kittens, &["settings-ask-first-kitten", "settings-kitten-limits"]),
         (Page::Rounds, &["settings-rounds-pause", "settings-waits", "briefing-morning-on", "briefing-morning-time"]),
         (Page::Notifications, &["notify-needs", "notify-finished", "notify-badge", "settings-notify-test"]),

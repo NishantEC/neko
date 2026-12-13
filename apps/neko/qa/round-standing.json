@@ -11,6 +11,7 @@
   ],
   "window": false,
   "setup": {
+    "starter_cats": true,
     "daemon_env": {
       "NEKO_FAKE_RECORD": "$work/fake-record.jsonl",
       "NEKO_DEBUG_CLOCK": "1",

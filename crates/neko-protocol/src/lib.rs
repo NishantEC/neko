@@ -177,11 +177,15 @@ pub use waits::{EventKind, Wait, WaitKind};
 /// 54 (point at an element, docs/knowledge/browser.md; store unchanged): `browser_pick {task}` (reply `browser_picked {pick}`) gives the
 /// Browser tab a frozen look at the cat's page (a picture, the visible size and every visible element with a unique selector, its text,
 /// role, name and box), so the screen finds what the pointer is over itself.
+/// 56 (the new model of cats, docs/knowledge/cats.md; store 37): a new store has no cats, and an agent no longer makes one: `make_cattain` writes a suggestion
+/// (`PartBody::CatSuggestion`, state `waiting`) that the person answers with `answer_cat_suggestion {task, part, make}`; it waits in Needs you as
+/// `Need::CatSuggestion` (low priority: after everything else, no notification, no count on the Dock icon). `Settings.cattains_by_hand` ("Threads may
+/// make cats") is gone; a stored value is ignored.
 /// 55 (editing a message, docs/knowledge/composer.md "Editing a message you sent"; 54 is the browser lane's; no store change): `edit_message {task, run,
 /// words, attachments}` replaces the person's last message (the one that started `run`) after undoing that run, and starts a new run in a fork of the
 /// session before it (replies `sent`, or `refused` with words); `PartBody::Edited` is the quiet record that links the replaced run to the new one, so
 /// the screen can fold the older versions behind "‹ 2 of 2 ›". Nothing is stored beside the parts table.
-pub const PROTOCOL_VERSION: u32 = 55;
+pub const PROTOCOL_VERSION: u32 = 56;
 
 /// The WebSocket path, versioned with the contract.
 pub const WS_PATH: &str = "/v1/ws";
@@ -873,13 +877,32 @@ pub enum PartBody {
     /// started). Stored beside the new run's own parts; never drawn. The versions of one message are the chain of these links
     /// (`edits.rs`); only the newest is live.
     Edited { from_run: RunId, to_run: RunId },
-    /// The agent made a Cattain with Neko's `make_cattain` (version 22): the quiet note in the thread that asked, "Made a Cattain: yuzu
+    /// The agent made a Cattain with Neko's `make_cattain` (version 22; protocol 56 writes `cat_suggestion` instead, and this note is only read): the quiet note in the thread that asked, "Made a Cattain: yuzu
     /// · iOS work · Open". `cat` is its id; `name` and `purpose` are as it was made (the cat itself says how it is now).
     CattainMade {
         cat: String,
         name: String,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         purpose: Option<String>,
+    },
+    /// A thread's agent suggested a cat with Neko's `make_cattain` (version 56): the card "Claude suggests a cat: yuzu · iOS work",
+    /// with Make cat and Not now while `state` is `waiting`. Nothing was made. `brief` and `rules` are what the cat starts with if
+    /// the person makes it; `project` is the project's id and `project_name` its name when it had one.
+    CatSuggestion {
+        name: String,
+        purpose: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        project: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        project_name: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        rules: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        brief: Option<String>,
+        state: cats::SuggestState,
+        /// The agent was told how the person answered (in the words before its next run).
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        told: bool,
     },
     /// A Cattain's thread was woken by a thread of its crew (version 23): the centred note before the run that read it. `status` is
     /// how its turn ended (`done`, `failed`, `stopped`, `interrupted`, `asked`) or `needs_you` for a request waiting on the person;
@@ -1113,6 +1136,16 @@ pub enum Need {
     /// Neko tried to merge a kitten's branch into the thread's and it conflicts (version 29): the kitten, its branch and the files.
     /// The thread's branch was left as it was. Item id `merge:<part id>`.
     MergeConflict { part: PartId, kitten: String, branch: String, files: Vec<String> },
+    /// A thread's agent suggested a cat (version 56): Make cat or Not now. The lowest priority: it is listed after everything else, and
+    /// it never notifies or counts on the Dock icon. Item id `suggest:<part id>`; the item's `task` is the thread that asked.
+    CatSuggestion { part: PartId, name: String, purpose: String },
+}
+
+impl NeedsItem {
+    /// A suggestion, not a request: it waits at the end of the list, never notifies and never counts on the Dock icon.
+    pub fn is_low(&self) -> bool {
+        matches!(self.need, Need::CatSuggestion { .. })
+    }
 }
 
 /// One thing waiting for the person, derived by the daemon from what it stores (permissions, runs, notices). The list is oldest
@@ -1260,10 +1293,6 @@ pub struct Settings {
     /// Ask before a thread's first kitten (version 19): it is made a draft the person Starts. Off: kittens start by themselves.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub ask_first_subagent: bool,
-    /// Cattains are made by hand only (version 22): a thread's agent is not offered `make_cattain` and is not told about it. Off (the
-    /// default): "Agents may make Cattains" in Settings ▸ Cattains is on.
-    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
-    pub cattains_by_hand: bool,
     /// The Mac may sleep while Neko works (version 26). Off (the default): while a run works, or a round is due within five minutes,
     /// the daemon keeps the Mac from sleeping when it is left idle (docs/knowledge/run-guard.md, "Sleep").
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
@@ -1473,13 +1502,18 @@ pub enum Request {
     SaveCattainFile { cat: String, name: String, text: String },
     /// Puts the previous version of RULES.md or CREW.md back; the current one becomes the previous.
     RestoreCattainFile { cat: String, name: String },
-    /// Retire a cat: it takes no new tasks; its tasks stay readable. Refused for the last active cat.
+    /// Retire a cat: it takes no new tasks; its tasks stay readable. Any cat may be retired, the last one too.
     RetireCat { cat: String },
     /// Bring a retired cat back. Refused when [`cats::MAX_ACTIVE`] are active.
     BringBackCat { cat: String },
     /// Takes back a Cattain an agent made (version 22): it is retired, as the toast's Undo says. Refused for one made by hand and for
     /// one that has work already (its own thread ran, a thread in its crew, a round). Answers `cat`.
     UndoMakeCattain { cat: String },
+    /// The person's answer to a card in which a thread's agent suggested a cat (version 56): `make` makes the cat exactly as the agent
+    /// asked (its name, purpose, project, rules and brief), `false` is "Not now". Answers `ok`; the card changes in place (`part_changed`)
+    /// and the agent is told the outcome in its next run. Refused when the card was answered already, or the cat cannot be made (the
+    /// name is taken, the limit).
+    AnswerCatSuggestion { task: TaskId, part: PartId, make: bool },
     /// Every round, in the order they were made, and whether every round is paused.
     ListRounds,
     /// A new round. `workspace` None is General. It is on unless `on` is false.
@@ -2346,7 +2380,7 @@ impl PartBody {
             PartBody::EventWake { detail, .. } => detail,
             PartBody::Subagent { title, .. } => title,
             PartBody::ToSubagent { text, .. } | PartBody::Brief { text, .. } => text,
-            PartBody::CattainMade { name, .. } => name,
+            PartBody::CattainMade { name, .. } | PartBody::CatSuggestion { name, .. } => name,
             PartBody::Forked { title, .. } => title,
             PartBody::Permission { .. } | PartBody::RulesChanged { .. } | PartBody::Edited { .. } | PartBody::KittenMerge { .. } | PartBody::Landed { .. } | PartBody::Checks { .. } | PartBody::PullRequest { .. } => "",
         }

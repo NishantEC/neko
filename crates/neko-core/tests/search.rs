@@ -11,7 +11,7 @@ const T0: i64 = 1_764_000_000_000;
 const DAY: i64 = 24 * 3_600_000;
 
 fn open(d: &Temp) -> Core {
-    Core::open(&d.0.join("neko.sqlite3"), Box::new(FixedClock::new(T0, 1000)), Box::new(SequentialIds::default())).unwrap()
+    { let path = d.0.join("neko.sqlite3"); neko_core::Store::open(&path).unwrap().seed_starter_cats(1_764_000_000_000).unwrap(); Core::open(&path, Box::new(FixedClock::new(T0, 1000)), Box::new(SequentialIds::default())).unwrap() }
 }
 
 fn part(task: &TaskId, seq: u64, body: PartBody) -> Part {

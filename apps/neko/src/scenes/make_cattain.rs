@@ -1,6 +1,7 @@
-//! The scenes of a Cattain made by asking (docs/knowledge/cats.md, "Made by asking"; design.md, "A Cattain"): the thread whose agent
-//! made yuzu, with its note; the toast with Undo; yuzu's own thread before anyone wrote in it; Settings ▸ Cattains with yuzu; and the
-//! agent refused at sixteen. Placeholder data only.
+//! The scenes of a cat an agent suggested (docs/knowledge/cats.md, "Suggested by an agent"; design.md, "A Cattain"): the thread whose
+//! agent suggested yuzu, with the card (Make cat, Not now) and the same suggestion in Needs you; after Make cat, the quiet line and the
+//! toast with Undo; yuzu's own thread before anyone wrote in it; Settings ▸ Cats with yuzu; and the agent refused at sixteen.
+//! Placeholder data only.
 
 use neko_protocol::cats::{self, CattainFile};
 use neko_protocol::{Cat, PartBody, RunStatus, Task, TaskId, TaskStatus, ToolState};
@@ -45,31 +46,83 @@ fn yuzu(made_in: &TaskId, created_ms: i64) -> Cat {
     }
 }
 
-const MADE: &str = "Made a cat: yuzu (iOS work) in the project acme-ios. Address it as yuzu. The person sees it in Neko (Settings ▸ Cats, Search) and talks to it in its own thread; it has no work until they write to it there. Tell the person you made yuzu and what it is for.";
+const SUGGESTED: &str = "Suggested a cat: yuzu (iOS work) in the project acme-ios. Neko made nothing: the person was asked, and sees a card in this thread with Make cat and Not now. Do not wait for the answer: carry on, and Neko tells you how they answered. Tell the person you suggested yuzu and what it would be for.";
 
-const HOUSE: &str = "3 of at most 16 cats are at work:\n- miso: at rest\n- mochi (Writes and tidies the docs.): at rest\n- tofu (Runs the tests and fixes what breaks.): at rest\nThe person talks to each in its own thread in Neko. Reuse one whose purpose fits rather than making another.";
+const HOUSE: &str = "The person has no cats yet. Only the person makes a cat: if one would help, suggest it with make_cattain and carry on.";
 
-/// The thread whose agent looked at the house, made yuzu and said so: the note stands between its steps and its words.
-fn made(s: &mut App) -> TaskId {
+const RULES: &str = "Own the beta builds and the release notes.";
+
+/// The card as the agent wrote it, in the state the person left it.
+fn card(state: cats::SuggestState) -> PartBody {
+    PartBody::CatSuggestion {
+        name: "yuzu".into(),
+        purpose: "iOS work".into(),
+        project: Some("ws_ios".into()),
+        project_name: Some("acme-ios".into()),
+        rules: Some(RULES.into()),
+        brief: Some(BRIEF.into()),
+        state,
+        told: false,
+    }
+}
+
+/// The thread whose agent looked at the house and suggested yuzu: the card stands between its steps and its words, and nothing is made.
+fn suggest_thread(s: &mut App, state: cats::SuggestState) -> TaskId {
     ios(s);
     let t = asking(s);
     let at = start(s) + 41 * 60_000;
     let mut sc = Script::new(&t, "run_made", at);
     sc.tool("mcp__neko__list_cattains", "", "{}", HOUSE, ToolState::Done, 1);
-    sc.tool("mcp__neko__make_cattain", "iOS work", "{\n  \"purpose\": \"iOS work\",\n  \"project\": \"acme-ios\",\n  \"rules\": \"Own the beta builds and the release notes.\"\n}", MADE, ToolState::Done, 1);
-    sc.part(PartBody::CattainMade { cat: "cat_yuzu".into(), name: "yuzu".into(), purpose: Some("iOS work".into()) }, 0, true);
-    sc.say("I made **yuzu**, a cat for the iOS work in acme-ios. Its rules say it owns the beta builds and the release notes.\n\nWrite to yuzu in its own thread to give it work; until then it does nothing. You can change its rules in its Files tab.", true);
+    sc.tool("mcp__neko__make_cattain", "iOS work", "{\n  \"purpose\": \"iOS work\",\n  \"project\": \"acme-ios\",\n  \"rules\": \"Own the beta builds and the release notes.\"\n}", SUGGESTED, ToolState::Done, 1);
+    sc.part(card(state), 0, true);
+    sc.say("I suggested **yuzu**, a cat for the iOS work in acme-ios. Its rules say it owns the beta builds and the release notes.\n\nPress Make cat on the card if you want it; until then nothing is made.", true);
     let mut r = run("run_made", &t, RunStatus::Done, at, 9);
     r.changes = None;
     r.branch = None;
     r.workdir = "/Users/example/acme-ios".into();
     s.books.insert(t.id.clone(), Book { runs: vec![r], loaded: true, parts: sc.parts, ..Book::default() });
-    s.cats.push(yuzu(&t.id, at + 3000));
     s.open = Some(t.id.clone());
     t.id
 }
 
-/// The note in the thread that asked.
+/// The card waiting for the person: Make cat and Not now. There is no cat.
+pub fn suggested(s: &mut App) {
+    suggest_thread(s, cats::SuggestState::Waiting);
+}
+
+/// The same suggestion in Needs you, the last row, with the same two answers.
+pub fn suggested_needs(s: &mut App) {
+    let id = suggest_thread(s, cats::SuggestState::Waiting);
+    let t = s.tasks.iter().find(|t| t.id == id).cloned().expect("the asking thread");
+    s.needs = vec![neko_protocol::NeedsItem {
+        id: "suggest:part_suggest".into(),
+        task: t.id.clone(),
+        workspace: t.workspace.clone(),
+        title: t.title.clone(),
+        cat: String::new(),
+        cat_name: String::new(),
+        since_ms: s.now_ms - 12 * 60_000,
+        need: neko_protocol::Need::CatSuggestion { part: neko_protocol::PartId("part_suggest".into()), name: "yuzu".into(), purpose: "iOS work".into() },
+        subagent: None,
+    }];
+    s.open = None;
+    s.open_needs();
+}
+
+/// After Not now: the card says so, and still nothing is made.
+pub fn not_now(s: &mut App) {
+    suggest_thread(s, cats::SuggestState::NotNow);
+}
+
+/// After Make cat: the card is one quiet line, "Made yuzu · iOS work · Open", and yuzu is there.
+fn made(s: &mut App) -> TaskId {
+    let id = suggest_thread(s, cats::SuggestState::Made { cat: "cat_yuzu".into() });
+    let at = start(s) + 41 * 60_000;
+    s.cats.push(yuzu(&id, at + 3000));
+    id
+}
+
+/// The quiet line in the thread that asked.
 pub fn note(s: &mut App) {
     made(s);
 }
@@ -90,9 +143,9 @@ pub fn first_thread(s: &mut App) {
         t.workspace = "ws_ios".into();
     }
     s.books.insert(own.clone(), Book { loaded: true, ..Book::default() });
-    let rules = "Own the beta builds and the release notes.\n";
+    let rules = format!("{RULES}\n");
     for &name in cats::FILES {
-        let text = if name == cats::RULES { rules } else { "" };
+        let text = if name == cats::RULES { rules.as_str() } else { "" };
         let f = CattainFile { cat: "cat_yuzu".into(), name: name.into(), text: text.into(), cut: false, previous: false, proposed: None, changed_ms: (name == cats::RULES).then_some(s.now_ms - 60_000), path: format!("/Users/example/Library/Application Support/neko/cattains/cat_yuzu/{name}"), editable: cats::editable(name) };
         s.take_cattain_file(f);
     }
@@ -117,7 +170,7 @@ pub fn briefed(s: &mut App) {
     s.pane.sheet = false;
 }
 
-/// Settings ▸ Cattains with yuzu, made in that thread, and "Agents may make Cattains".
+/// Settings ▸ Cats with yuzu, made from that thread's suggestion. There is no switch for agents.
 pub fn settings(s: &mut App) {
     made(s);
     s.open = None;
@@ -141,10 +194,10 @@ pub fn limit(s: &mut App) {
     }
     let t = asking(s);
     let at = start(s) + 41 * 60_000;
-    let refused = "Neko keeps at most 16 cats at work, and 16 are:\n- miso\n- mochi (Writes and tidies the docs.)\n- tofu (Runs the tests and fixes what breaks.)\n- yuzu (Work 1)\n- kuro (Work 2)\n- sesame (Work 3)\n…\nNo cat was made.\nAsk the person whether one of these should take the work,\nor whether they will retire one in Settings ▸ Cats.";
+    let refused = "Neko keeps at most 16 cats at work, and 16 are:\n- miso\n- mochi (Writes and tidies the docs.)\n- tofu (Runs the tests and fixes what breaks.)\n- yuzu (Work 1)\n- kuro (Work 2)\n- sesame (Work 3)\n…\nNo cat was suggested.\nAsk the person whether one of these should take the work,\nor whether they will retire one in Settings ▸ Cats.";
     let mut sc = Script::new(&t, "run_limit", at);
     sc.tool_end("mcp__neko__make_cattain", "iOS work", "{\n  \"purpose\": \"iOS work\",\n  \"project\": \"acme-ios\"\n}", refused, ToolState::Failed, None, 1);
-    sc.say("I could not make a new cat: Neko keeps at most 16 at work, and you have 16.\n\nShould one of them take the iOS work, or will you retire one in Settings ▸ Cats? Then I'll make it.", true);
+    sc.say("I could not suggest a new cat: Neko keeps at most 16 at work, and you have 16.\n\nShould one of them take the iOS work, or will you retire one in Settings ▸ Cats? Then I'll suggest it again.", true);
     let mut r = run("run_limit", &t, RunStatus::Done, at, 7);
     r.changes = None;
     r.branch = None;

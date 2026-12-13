@@ -79,6 +79,7 @@ fn main() -> ExitCode {
     let mut data_dir = None;
     let mut port = 0u16;
     let mut make_store_at: Option<i64> = None;
+    let mut seed_starter_cats = false;
     let mut exit_with: Option<i32> = None;
     let mut args = std::env::args().skip(1);
     while let Some(a) = args.next() {
@@ -94,6 +95,9 @@ fn main() -> ExitCode {
             // Debug builds only: make the data folder's store as an older Neko left it (migrated no further than N) and stop. The QA rig
             // uses it to try a migration end to end (docs/knowledge/qa.md, `cattain-migrate`); a release build refuses it.
             "--make-store-at" if cfg!(debug_assertions) => make_store_at = args.next().and_then(|n| n.parse().ok()),
+            // Debug builds only: put miso, mochi and tofu in the data folder's store as an older Neko had them, and stop. A new store has
+            // no cats (store 37); the QA scenarios about what cats do say `"starter_cats": true` and start from this.
+            "--seed-starter-cats" if cfg!(debug_assertions) => seed_starter_cats = true,
             // Debug builds only, for a daemon a test or the QA rig started: stop (as on SIGTERM) once process N is gone, so a test
             // that died without stopping it leaves nothing behind (docs/knowledge/run-guard.md, "Test daemons"). A release build
             // refuses it: the installed daemon outlives the app on purpose.
@@ -122,6 +126,16 @@ fn main() -> ExitCode {
         eprintln!("neko-daemon: no data folder (pass --data-dir)");
         return ExitCode::from(2);
     };
+    if seed_starter_cats {
+        let _ = std::fs::create_dir_all(&data_dir);
+        return match neko_core::Store::open(&data_dir.join(neko_protocol::files::STORE)).and_then(|mut s| s.seed_starter_cats(neko_core::Clock::now_ms(&neko_core::SystemClock))) {
+            Ok(()) => ExitCode::SUCCESS,
+            Err(e) => {
+                eprintln!("neko-daemon: {e}");
+                ExitCode::FAILURE
+            }
+        };
+    }
     if let Some(n) = make_store_at {
         let _ = std::fs::create_dir_all(&data_dir);
         return match neko_core::Store::open_at(&data_dir.join(neko_protocol::files::STORE), n) {

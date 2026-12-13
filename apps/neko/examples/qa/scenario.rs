@@ -31,6 +31,9 @@ pub struct Scenario {
     pub claude_sessions: Vec<(String, String, Vec<String>)>,
     /// More environment for the daemon.
     pub daemon_env: BTreeMap<String, String>,
+    /// Start from a store with miso, mochi and tofu in it, as an older Neko had them (a new store has no cats): for scenarios about what
+    /// cats do, not about a new Neko. The debug daemon's `--seed-starter-cats`.
+    pub starter_cats: bool,
     pub steps: Vec<Step>,
 }
 
@@ -154,6 +157,7 @@ pub fn load(path: &Path, places: &Places) -> Result<Scenario, String> {
         claude_sessions,
         claude_settings: v["setup"]["claude_settings"].as_object().map(|o| Value::Object(o.clone())),
         daemon_env,
+        starter_cats: v["setup"]["starter_cats"].as_bool().unwrap_or(false),
         steps,
     })
 }

@@ -515,13 +515,13 @@ pub const REVIEW_PARAGRAPH: &str = "Neko shows the person what you changed (its 
 So do not tell the person to run git diff, git status or git commit, or to edit .gitignore, and do not end with advice like \"nothing is committed\", unless they ask. \
 Say what you changed and what you found; do not commit unless the person asks.";
 
-/// What a thread's agent is told about cats when it may make them (not a kitten; Settings ▸ Cats, "Threads may make cats", on),
-/// after the paragraph. The same bytes every time.
-pub const CATTAINS_PARAGRAPH: &str = "Neko also keeps cats: the person's named, standing agents (such as miso), each with a thread of its own, its own files, often a \
-project, and a clowder: the threads it starts and looks after. Make one with mcp__neko__make_cattain only when the person asks for one, or when they hand over long-running work in \
+/// What a thread's agent is told about cats (not a kitten), after the paragraph. The same bytes every time. Only the person makes a
+/// cat: the agent may suggest one, and Neko asks the person.
+pub const CATTAINS_PARAGRAPH: &str = "Neko also keeps cats: the person's named, standing assistants (such as miso), each with a thread of its own, its own files, often a \
+project, and a clowder: the threads it starts and looks after. Only the person makes a cat. You may suggest one with mcp__neko__make_cattain, only when the person asks for one, or when they hand over long-running work in \
 several parts that clearly needs a standing owner; never for one task, which you do yourself or with kittens. Call mcp__neko__list_cattains first and use one whose purpose fits \
-instead of making a near-twin. A new cat has no work until the person writes to it in its own thread. After you make one, tell the person its name and what it is for. When a \
-decision is the person's, ask it with mcp__neko__ask_person (with options when there are clear choices), not at the end of your words.";
+instead of suggesting a near-twin. A suggestion makes nothing: Neko shows the person a card with Make cat and Not now, so carry on with your work and do not wait for it; Neko tells you \
+how they answered. Do not suggest it again unless they ask. When a decision is the person's, ask it with mcp__neko__ask_person (with options when there are clear choices), not at the end of your words.";
 
 /// What a subagent is told about itself, after the paragraph. The same bytes on every run of that subagent. `branch` is the branch of
 /// its own copy, when it works in one.
@@ -542,8 +542,8 @@ siblings kittens (Kitten 1, Kitten 1.2), never subagents, and show them no ids o
 pub type Of<'a> = (&'a str, &'a str, Option<&'a str>);
 
 /// The whole text added to a run's system text for a task: the cat's own block, then the paragraph, then (for a subagent) its own,
-/// or (for a thread whose agent may make Cattains, `cattains`) the paragraph about them.
-pub fn instructions(cat_block: Option<&str>, subagent: Option<Of<'_>>, cattains: bool) -> String {
+/// or (for a thread) the paragraph about cats.
+pub fn instructions(cat_block: Option<&str>, subagent: Option<Of<'_>>) -> String {
     let mut parts: Vec<String> = Vec::new();
     if let Some(b) = cat_block.filter(|b| !b.is_empty()) {
         parts.push(b.to_owned());
@@ -555,9 +555,7 @@ pub fn instructions(cat_block: Option<&str>, subagent: Option<Of<'_>>, cattains:
             parts.push(REVIEW_PARAGRAPH.to_owned());
             // A thread may wait on a timer or a watch (docs/knowledge/waits.md); a subagent ends with its report instead.
             parts.push(crate::waits::PARAGRAPH.to_owned());
-            if cattains {
-                parts.push(CATTAINS_PARAGRAPH.to_owned());
-            }
+            parts.push(CATTAINS_PARAGRAPH.to_owned());
         }
     }
     parts.join("\n\n")
@@ -706,9 +704,9 @@ fn crew_element(w: &WakeRow, title: &str, summary: &str) -> String {
 }
 
 /// The tools of Neko's own server, as MCP's `tools/list` gives them. `depth` is how deep the asking run is: at the last level a
-/// subagent may not start more, so it is not offered the tool. `cattains`: a thread (depth 0) whose agent may make Cattains is
-/// offered `make_cattain` and `list_cattains`; a subagent never is.
-pub fn tools(depth: usize, cattains: bool) -> Vec<Value> {
+/// subagent may not start more, so it is not offered the tool. A thread (depth 0) is offered `make_cattain` (a suggestion) and
+/// `list_cattains`; a subagent never is.
+pub fn tools(depth: usize) -> Vec<Value> {
     let mut list = Vec::new();
     if depth < MAX_DEPTH {
         list.push(json!({
@@ -790,21 +788,21 @@ next message. To pass up a kitten's question, name the kitten, then give it the 
             }
         }));
     }
-    if depth == 0 && cattains {
+    if depth == 0 {
         list.push(json!({
             "name": "make_cattain",
-            "description": "Makes a cat: a named, standing agent of the person's (like miso), with a thread of its own, its own files, a project and a clowder of threads it runs. Only \
-when the person asks for one, or when they hand over long-running work in several parts that clearly needs a standing owner; never for one task. Returns at once with its name. If an \
-active cat already has this purpose it is returned instead. Call it once: asked again in the same turn it gives the same answer and makes nothing. Neko keeps at most 16 at work. A new one has no work \
-until the person writes to it, or presses Start on your brief. Tell the person its name and what it is for.",
+            "description": "Suggests a cat: a named, standing assistant of the person's (like miso), with a thread of its own, its own files, a project and a clowder of threads it runs. Only the person makes a cat: this makes \
+nothing, it shows them a card (Make cat or Not now) in this thread. Suggest one only when the person asks for one, or when they hand over long-running work in several parts that clearly \
+needs a standing owner; never for one task. Returns at once, and the answer says the person was asked. Do not wait for the answer: carry on, and Neko tells you how they answered. If an \
+active cat already has this purpose it is named instead. Call it once: asked again it says where the suggestion stands. Neko keeps at most 16 cats at work.",
             "inputSchema": {
                 "type": "object",
                 "properties": {
-                    "purpose": {"type": "string", "description": "What it looks after, in a few words (\"iOS work\"). At most 200 characters."},
-                    "name": {"type": "string", "description": "Only when the person gave one. Otherwise Neko picks a cat's name."},
+                    "purpose": {"type": "string", "description": "What it would look after, in a few words (\"iOS work\"). At most 200 characters."},
+                    "name": {"type": "string", "description": "Only when the person gave one. Otherwise Neko suggests a cat's name."},
                     "project": {"type": "string", "description": "The project it works in, by its name in Neko or its folder. Default: this thread's project."},
                     "rules": {"type": "string", "description": "Its standing rules (its RULES.md), when the person said how it should work. Default: one line about its purpose."},
-                    "brief": {"type": "string", "description": "What to hand it to start on: the work so far and what you want it to do first. It opens its own thread, from this one; nothing runs until the person presses Start. At most 16 KB."}
+                    "brief": {"type": "string", "description": "What to hand it to start on, if the person makes it: the work so far and what you want it to do first. It opens its own thread, from this one; nothing runs until the person presses Start. At most 16 KB."}
                 },
                 "required": ["purpose"],
                 "additionalProperties": false
@@ -812,7 +810,7 @@ until the person writes to it, or presses Start on your brief. Tell the person i
         }));
         list.push(json!({
             "name": "list_cattains",
-            "description": "Lists the person's cats at work: name, purpose, project, whether it works now and its clowder. Read-only and instant. Call it before make_cattain.",
+            "description": "Lists the person's cats at work: name, purpose, project, whether it works now and its clowder. Read-only and instant. Call it before suggesting one with make_cattain.",
             "inputSchema": { "type": "object", "properties": {}, "additionalProperties": false }
         }));
     }
@@ -867,7 +865,7 @@ mod tests {
 
     #[test]
     fn the_tool_names_are_every_tool_neko_serves() {
-        let mut served: Vec<String> = tools(0, true).into_iter().chain(tools(MAX_DEPTH, false)).chain(crate::crew::tools()).chain(crate::waits::tools()).chain(read_thread_tools()).filter_map(|t| t["name"].as_str().map(str::to_owned)).collect();
+        let mut served: Vec<String> = tools(0).into_iter().chain(tools(MAX_DEPTH)).chain(crate::crew::tools()).chain(crate::waits::tools()).chain(read_thread_tools()).filter_map(|t| t["name"].as_str().map(str::to_owned)).collect();
         served.sort();
         served.dedup();
         let mut named: Vec<String> = TOOL_NAMES.iter().map(|t| (*t).to_owned()).collect();
@@ -904,23 +902,23 @@ mod tests {
 
     #[test]
     fn a_subagent_at_the_last_level_is_not_offered_the_tool_to_start_more() {
-        let names = |d| tools(d, false).iter().map(|t| t["name"].as_str().unwrap().to_owned()).collect::<Vec<_>>();
-        assert_eq!(names(0), ["start_subagent", "start_drafts", "subagents", "message_subagent", "stop_subagent", "ask_person"]);
+        let names = |d| tools(d).iter().map(|t| t["name"].as_str().unwrap().to_owned()).collect::<Vec<_>>();
+        assert_eq!(names(0), ["start_subagent", "start_drafts", "subagents", "message_subagent", "stop_subagent", "ask_person", "make_cattain", "list_cattains"]);
         assert_eq!(names(MAX_DEPTH - 1), ["start_subagent", "start_drafts", "subagents", "message_subagent", "stop_subagent", "ask_parent"]);
         assert_eq!(names(MAX_DEPTH), ["subagents", "message_subagent", "stop_subagent", "ask_parent"]);
     }
 
     #[test]
-    fn only_a_threads_agent_that_may_is_offered_and_told_about_cattains() {
-        let names = |d, c| tools(d, c).iter().map(|t| t["name"].as_str().unwrap().to_owned()).collect::<Vec<_>>();
-        assert_eq!(names(0, true), ["start_subagent", "start_drafts", "subagents", "message_subagent", "stop_subagent", "ask_person", "make_cattain", "list_cattains"]);
-        assert!(!names(1, true).iter().any(|n| n.contains("cattain")), "a subagent never makes one");
-        let thread = instructions(None, None, true);
-        assert!(thread.ends_with(CATTAINS_PARAGRAPH) && CATTAINS_PARAGRAPH.contains("only when the person asks") && CATTAINS_PARAGRAPH.contains("tell the person"), "{thread}");
-        assert!(!instructions(None, Some(("1", "Fix login", None)), true).contains("make_cattain"));
-        assert!(!instructions(None, None, false).contains("make_cattain"), "the setting off: not a word of it");
-        let make = &tools(0, true)[6];
+    fn only_a_threads_agent_is_offered_and_told_about_cats_and_may_only_suggest() {
+        let names = |d| tools(d).iter().map(|t| t["name"].as_str().unwrap().to_owned()).collect::<Vec<_>>();
+        assert_eq!(names(0), ["start_subagent", "start_drafts", "subagents", "message_subagent", "stop_subagent", "ask_person", "make_cattain", "list_cattains"]);
+        assert!(!names(1).iter().any(|n| n.contains("cattain")), "a subagent never suggests one");
+        let thread = instructions(None, None);
+        assert!(thread.ends_with(CATTAINS_PARAGRAPH) && CATTAINS_PARAGRAPH.contains("Only the person makes a cat") && CATTAINS_PARAGRAPH.contains("Make cat and Not now"), "{thread}");
+        assert!(!instructions(None, Some(("1", "Fix login", None))).contains("make_cattain"));
+        let make = &tools(0)[6];
         assert_eq!(make["inputSchema"]["required"], json!(["purpose"]));
+        assert!(make["description"].as_str().unwrap().contains("makes nothing"), "the tool says it only suggests");
     }
 
     #[test]
@@ -971,13 +969,13 @@ mod tests {
     fn the_question_tools_tell_the_agent_to_end_its_turn() {
         assert!(asked_text(AskTo::Parent, None).contains("End your turn now"));
         assert!(asked_text(AskTo::Person, Some("1")).contains("pass it on to Kitten 1 with message_subagent"));
-        assert!(instructions(None, Some(("1", "Fix login", None)), false).contains("mcp__neko__ask_parent"));
+        assert!(instructions(None, Some(("1", "Fix login", None))).contains("mcp__neko__ask_parent"));
         assert!(PARAGRAPH.contains("Never make up such an answer") && PARAGRAPH.contains("approves no step"));
     }
 
     #[test]
     fn a_threads_agent_is_told_that_neko_shows_the_diff_undoes_and_lands() {
-        let thread = instructions(None, None, false);
+        let thread = instructions(None, None);
         for must in ["Review", "diff", "undo each of your runs", "Merge or Squash", "git diff", "git commit", ".gitignore", "nothing is committed"] {
             assert!(thread.contains(must), "the thread's text says {must:?}");
         }
@@ -986,16 +984,16 @@ mod tests {
         let args = crate::claude::arguments(None, neko_protocol::PermissionMode::Follow, None, Some(&thread), None, true, &[]);
         let at = args.iter().position(|a| a == "--append-system-prompt").expect("appended");
         assert!(args[at + 1].contains(REVIEW_PARAGRAPH));
-        assert!(!instructions(None, Some(("1", "Fix login", Some("neko/4f2a"))), false).contains(REVIEW_PARAGRAPH));
+        assert!(!instructions(None, Some(("1", "Fix login", Some("neko/4f2a")))).contains(REVIEW_PARAGRAPH));
     }
 
     #[test]
     fn the_text_is_the_same_bytes_every_time() {
-        assert_eq!(instructions(Some("Rules."), Some(("1.2", "Fix login", None)), true), instructions(Some("Rules."), Some(("1.2", "Fix login", None)), true));
-        assert!(instructions(None, None, false).starts_with("Neko can run parts of your work"));
-        assert!(instructions(Some("Rules."), None, false).starts_with("Rules.\n\nNeko can run"));
-        assert!(instructions(None, Some(("1", "Fix login", None)), false).contains("the same folder as the agent that started you, to look"));
-        let own = instructions(None, Some(("1", "Fix login", Some("neko/4f2a-1"))), false);
+        assert_eq!(instructions(Some("Rules."), Some(("1.2", "Fix login", None))), instructions(Some("Rules."), Some(("1.2", "Fix login", None))));
+        assert!(instructions(None, None).starts_with("Neko can run parts of your work"));
+        assert!(instructions(Some("Rules."), None).starts_with("Rules.\n\nNeko can run"));
+        assert!(instructions(None, Some(("1", "Fix login", None))).contains("the same folder as the agent that started you, to look"));
+        let own = instructions(None, Some(("1", "Fix login", Some("neko/4f2a-1"))));
         assert!(own.contains("on the branch neko/4f2a-1") && own.contains("Commit your work there"));
     }
 

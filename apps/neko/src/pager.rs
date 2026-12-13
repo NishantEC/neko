@@ -161,7 +161,7 @@ impl App {
             return true;
         }
         let mut threads: Vec<TaskId> = Vec::new();
-        for i in self.visible_needs() {
+        for i in self.visible_needs().into_iter().filter(|i| !i.is_low()) {
             if !i.task.0.is_empty() && !threads.contains(&i.task) {
                 threads.push(i.task.clone());
             }

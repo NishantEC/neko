@@ -421,7 +421,7 @@ fn run(shared: &Arc<Shared>, task: &Task, words: Option<String>, wake: Option<Ve
         let now = core.now();
         let _ = core.store.set_place(&task.id, &place, now);
     }
-    let settings = lock(&shared.core).store.settings().unwrap_or(neko_protocol::Settings { runtime: "claude".into(), permission_mode: Default::default(), own_mcp: false, queue_first: false, ask_first_subagent: false, cattains_by_hand: false, mac_may_sleep: false, resume_after_restart: false, settle_after_done: false });
+    let settings = lock(&shared.core).store.settings().unwrap_or(neko_protocol::Settings { runtime: "claude".into(), permission_mode: Default::default(), own_mcp: false, queue_first: false, ask_first_subagent: false, mac_may_sleep: false, resume_after_restart: false, settle_after_done: false });
     let Some(runtime) = shared.runs.runtimes.iter().find(|r| r.id() == settings.runtime).cloned() else {
         keep_words(&words);
         fail_before_run(shared, task, format!("Neko cannot run {} yet.", settings.runtime), Some("Choose Claude Code in Settings (⌘,), then send a follow-up.".into()), None);
@@ -628,6 +628,11 @@ fn run(shared: &Arc<Shared>, task: &Task, words: Option<String>, wake: Option<Ve
         Some(line) => format!("{line}\n\n{said}"),
         None => said,
     };
+    // How the person answered the cats this thread's agent suggested, told once.
+    let said = match crate::cattains::news(shared, task) {
+        Some(line) => format!("{line}\n\n{said}"),
+        None => said,
+    };
     let said = match pending_fork.as_ref().and_then(|f| f.context.as_deref()) {
         Some(context) => neko_core::forks::first_words(Some(context), &said),
         None => said,
@@ -636,7 +641,7 @@ fn run(shared: &Arc<Shared>, task: &Task, words: Option<String>, wake: Option<Ve
     // the words. After it, what Neko tells every agent about subagents, and a subagent's own few lines (docs/knowledge/subagents.md).
     let cat_block = handed.as_ref().map(|h| lock(&shared.core).block_for(h));
     let thread_title = task.subagent.as_ref().and_then(|s| lock(&shared.core).store.get_task(&s.root).ok().flatten()).map(|t| t.title);
-    let instructions = crate::recipes::instructions(shared, Some(neko_core::subagents::instructions(cat_block.as_deref(), task.subagent.as_ref().zip(thread_title.as_deref()).map(|(s, t)| (s.number.as_str(), t, s.branch.as_deref())), !settings.cattains_by_hand)));
+    let instructions = crate::recipes::instructions(shared, Some(neko_core::subagents::instructions(cat_block.as_deref(), task.subagent.as_ref().zip(thread_title.as_deref()).map(|(s, t)| (s.number.as_str(), t, s.branch.as_deref())))));
     // This run's own MCP server finds the daemon with a secret made for this run alone.
     let mcp_helper = neko_core::dev::var_os("NEKO_MCP_HELPER").map(PathBuf::from).or_else(|| std::env::current_exe().ok()).unwrap_or_default();
     let Some(mcp_secret) = crate::files::random_hex(32).ok() else {

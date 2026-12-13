@@ -104,26 +104,19 @@ pub fn proposal(shared: &Shared, cat: &str, name: &str, apply: bool) -> Reply {
     }
 }
 
-// ---- Making one by asking (version 22) ----------------------------------------------------------------------------------------
+// ---- A cat suggested by an agent (protocol 56) ----------------------------------------------------------------------------------
 
 fn answer(text: impl Into<String>, error: bool) -> serde_json::Value {
     serde_json::json!({"text": text.into(), "error": error})
 }
 
-/// A thread's agent may make Cattains: it is not a subagent, and the person did not keep them to making by hand.
-pub fn may_make(core: &neko_core::Core, task: &neko_protocol::TaskId) -> bool {
-    let thread = core.store.get_task(task).ok().flatten().is_some_and(|t| t.subagent.is_none());
-    thread && !core.store.settings().is_ok_and(|s| s.cattains_by_hand)
-}
-
-/// The longest brief an agent may hand a Cattain it makes.
+/// The longest brief an agent may hand a Cattain it suggests.
 pub const MAX_BRIEF: usize = 16 * 1024;
 
-/// Neko's `make_cattain` tool, from the run `run`: the Cattain is made (or one with that purpose is named), every screen hears it,
-/// and the thread that asked gets its note. The words tell the agent its name and to tell the person. Asked again in the same run for
-/// the same Cattain (its name, or its purpose when no name is given), it answers what it answered the first time and makes nothing
-/// (docs/knowledge/cats.md). A `brief` seeds the Cattain's own thread with it, from the asking thread, and nothing runs until the
-/// person presses Start.
+/// Neko's `make_cattain` tool, from the run `run`: it makes no cat. The thread shows a card, "Claude suggests a cat: yuzu · iOS work",
+/// with Make cat and Not now, and Needs you lists it (low priority). The words tell the agent the person was asked; how they answer
+/// reaches it at its next run (`news`), and asked again it says where the suggestion stands. Asked again in the same run for the same
+/// cat (its name, or its purpose when no name is given), it answers what it answered the first time (docs/knowledge/cats.md).
 pub fn make_tool(shared: &Shared, run: &crate::runs::McpRun, args: &serde_json::Value) -> serde_json::Value {
     let text = |k: &str| args[k].as_str();
     let Some(purpose) = text("purpose") else { return answer("make_cattain needs a purpose: a few words on what the cat looks after.", true) };
@@ -134,13 +127,13 @@ pub fn make_tool(shared: &Shared, run: &crate::runs::McpRun, args: &serde_json::
     if let Some((words, error)) = lock(&run.book).said_once.get(&key).cloned() {
         return answer(words, error);
     }
-    let said = make_once(shared, run, args, purpose);
+    let said = suggest_once(shared, run, args, purpose);
     if let (Some(words), Some(error)) = (said["text"].as_str(), said["error"].as_bool()) {
         let mut b = lock(&run.book);
         b.said_once.insert(key, (words.to_owned(), error));
         // The same cat asked for by its name answers the same too.
         if !error
-            && let Some(name) = made_name(words)
+            && let Some(name) = suggested_name(words)
         {
             b.said_once.entry(format!("make_cattain name {}", name.to_lowercase())).or_insert((words.to_owned(), error));
         }
@@ -148,76 +141,171 @@ pub fn make_tool(shared: &Shared, run: &crate::runs::McpRun, args: &serde_json::
     said
 }
 
-/// The name a `make_cattain` answer gave ("Made a cat: yuzu (…", "yuzu already looks after this …").
-fn made_name(words: &str) -> Option<&str> {
-    words.strip_prefix("Made a cat: ").and_then(|r| r.split(" (").next()).or_else(|| words.split(" already looks after this").next().filter(|n| n.len() < words.len()))
+/// The name a `make_cattain` answer gave ("Suggested a cat: yuzu (…", "yuzu already looks after this …").
+fn suggested_name(words: &str) -> Option<&str> {
+    words.strip_prefix("Suggested a cat: ").and_then(|r| r.split(" (").next()).or_else(|| words.split(" already looks after this").next().filter(|n| n.len() < words.len()))
 }
 
-fn make_once(shared: &Shared, run: &crate::runs::McpRun, args: &serde_json::Value, purpose: &str) -> serde_json::Value {
+/// The cards of a thread in which a cat was suggested, newest first.
+fn suggestions_of(shared: &Shared, task: &neko_protocol::TaskId) -> Vec<neko_protocol::Part> {
+    let mut all: Vec<_> = lock(&shared.core).store.parts_of(task).unwrap_or_default().into_iter().filter(|p| matches!(p.body, neko_protocol::PartBody::CatSuggestion { .. })).collect();
+    all.reverse();
+    all
+}
+
+fn suggest_once(shared: &Shared, run: &crate::runs::McpRun, args: &serde_json::Value, purpose: &str) -> serde_json::Value {
+    use neko_protocol::PartBody;
+    use neko_protocol::cats::SuggestState;
     let text = |k: &str| args[k].as_str();
     let brief = text("brief").map(str::trim).filter(|b| !b.is_empty());
     if brief.is_some_and(|b| b.len() > MAX_BRIEF) {
         return answer(format!("A brief can be at most {} KB. Make it shorter.", MAX_BRIEF / 1024), true);
     }
     let ask = neko_core::cats::MakeAsk { name: text("name"), purpose, project: text("project"), rules: text("rules") };
-    let made = {
+    let plan = {
         let core = &mut *lock(&shared.core);
         if core.store.get_task(&run.task).ok().flatten().is_some_and(|t| t.subagent.is_some()) {
-            return answer("Only a thread's own agent can make a cat, not a kitten. Say in your report that one is needed.", true);
+            return answer("Only a thread's own agent can suggest a cat, not a kitten. Say in your report that one would help.", true);
         }
-        if !may_make(core, &run.task) {
-            return answer("The person makes cats by hand only (Settings ▸ Cats). Tell them which one would help and why.", true);
+        match core.plan_cat(&run.task, &ask) {
+            Ok(p) => p,
+            Err(e) => return answer(e.to_string(), true),
         }
-        core.make_cattain(&run.task, &ask)
     };
-    match made {
-        Ok(neko_core::cats::Made::Reused(cat)) => {
-            let briefed = brief.is_some_and(|b| seed_brief(shared, run, &cat.id, b));
-            answer(
-                format!(
-                    "{} already looks after this ({}), so no cat was made.{} Tell the person to write to {} in its own thread in Neko.",
-                    cat.name,
-                    cat.purpose.clone().unwrap_or_default(),
-                    if briefed { " Your brief is in its own thread; it starts when the person presses Start." } else { "" },
-                    cat.name
-                ),
-                false,
-            )
+    let plan = match plan {
+        neko_core::cats::Planned::Reused(cat) => {
+            return answer(format!("{} already looks after this ({}), so nothing was suggested. Tell the person to write to {} in its own thread in Neko.", cat.name, cat.purpose.clone().unwrap_or_default(), cat.name), false);
         }
-        Ok(neko_core::cats::Made::New { cat, revision, rules: (file, file_rev) }) => {
-            shared.broadcast(&ServerMessage::Event { revision, change: Change::CatAdded { cat: cat.clone() } });
-            shared.broadcast(&ServerMessage::Event { revision: file_rev, change: Change::CattainFileChanged { file } });
-            {
-                let mut b = lock(&run.book);
-                let mut core = lock(&shared.core);
-                let now = core.now();
-                if let Ok(outs) = b.cattain_note(&mut core, &cat, now) {
-                    crate::runs::push(shared, &run.task, outs, run.control.as_ref());
-                }
+        neko_core::cats::Planned::New(p) => p,
+    };
+    // This thread was asked already: say where it stands, make no second card.
+    for part in suggestions_of(shared, &run.task) {
+        let PartBody::CatSuggestion { name, purpose: asked_for, state, .. } = &part.body else { continue };
+        if !(name.eq_ignore_ascii_case(&plan.name) || neko_core::cats::same_purpose(asked_for, &plan.purpose)) {
+            continue;
+        }
+        match state {
+            SuggestState::Waiting => return answer(format!("Suggested a cat: {name} ({asked_for}). The person was asked already and has not answered. Carry on; Neko tells you how they answer."), false),
+            SuggestState::Made { cat } => {
+                let now = lock(&shared.core).store.get_cat(cat).ok().flatten().map_or_else(|| name.clone(), |c| c.name);
+                return answer(format!("The person made the cat you suggested: {now} ({asked_for}). It has its own thread in Neko."), false);
             }
-            let project = cat.workspace.as_deref().and_then(|w| lock(&shared.core).store.get_workspace(w).ok().flatten()).map(|w| format!(" in the project {}", w.name)).unwrap_or_default();
-            let briefed = brief.is_some_and(|b| seed_brief(shared, run, &cat.id, b));
-            answer(
-                format!(
-                    "Made a cat: {} ({}){project}. Address it as {}. The person sees it in Neko (Settings ▸ Cats, Search) and talks to it in its own thread; {} Tell the person you made {} and what it is for.",
-                    cat.name,
-                    cat.purpose.clone().unwrap_or_default(),
-                    cat.name,
-                    if briefed { "your brief is there, and it starts on it when the person presses Start." } else { "it has no work until they write to it there." },
-                    cat.name
-                ),
-                false,
-            )
+            SuggestState::NotNow => {}
         }
-        Err(e) => answer(e.to_string(), true),
     }
+    let project_name = plan.workspace.as_deref().and_then(|w| lock(&shared.core).store.get_workspace(w).ok().flatten()).map(|w| w.name);
+    let body = PartBody::CatSuggestion {
+        name: plan.name.clone(),
+        purpose: plan.purpose.clone(),
+        project: plan.workspace.clone(),
+        project_name: project_name.clone(),
+        rules: text("rules").map(str::trim).filter(|r| !r.is_empty()).map(str::to_owned),
+        brief: brief.map(str::to_owned),
+        state: SuggestState::Waiting,
+        told: false,
+    };
+    {
+        let mut b = lock(&run.book);
+        let mut core = lock(&shared.core);
+        let now = core.now();
+        match b.cat_suggestion(&mut core, body, now) {
+            Ok((_, outs)) => crate::runs::push(shared, &run.task, outs, run.control.as_ref()),
+            Err(e) => return answer(format!("Neko could not write the suggestion: {e}"), true),
+        }
+    }
+    shared.needs_changed();
+    let project = project_name.map(|n| format!(" in the project {n}")).unwrap_or_default();
+    answer(
+        format!(
+            "Suggested a cat: {} ({}){project}. Neko made nothing: the person was asked, and sees a card in this thread with Make cat and Not now. Do not wait for the answer: carry on, and Neko tells you how they answered. Tell the person you suggested {} and what it would be for.",
+            plan.name, plan.purpose, plan.name
+        ),
+        false,
+    )
 }
 
-/// Seeds a Cattain's own thread with the brief the agent of `run`'s thread wrote: one part, "From the agent in “<thread>”", and no run.
+/// What the agent of `task` has not been told yet about the cats it suggested: how the person answered, in a line each. Each is told
+/// once (the card is marked), before the person's words of the run that starts now.
+pub fn news(shared: &Shared, task: &Task) -> Option<String> {
+    use neko_protocol::PartBody;
+    use neko_protocol::cats::SuggestState;
+    if task.subagent.is_some() {
+        return None;
+    }
+    let mut lines = Vec::new();
+    for mut part in suggestions_of(shared, &task.id).into_iter().rev() {
+        let PartBody::CatSuggestion { name, purpose, state, told: false, .. } = part.body.clone() else { continue };
+        let line = match &state {
+            SuggestState::Waiting => continue,
+            SuggestState::Made { cat } => {
+                let now = lock(&shared.core).store.get_cat(cat).ok().flatten().map_or(name.clone(), |c| c.name);
+                format!("Neko: the person made the cat you suggested, {now} ({purpose}). It has its own thread in Neko, and it starts on your brief when the person presses Start there.")
+            }
+            SuggestState::NotNow => format!("Neko: the person said Not now to the cat you suggested, {name} ({purpose}). Do not suggest it again unless they ask."),
+        };
+        lines.push(line);
+        if let PartBody::CatSuggestion { told, .. } = &mut part.body {
+            *told = true;
+        }
+        let mut core = lock(&shared.core);
+        let now = core.now();
+        if let Ok(revision) = core.store.update_part(&part, now) {
+            shared.broadcast(&ServerMessage::Event { revision, change: Change::PartChanged { part } });
+        }
+    }
+    (!lines.is_empty()).then(|| lines.join("\n"))
+}
+
+/// `answer_cat_suggestion`: the person's press on the card. Make cat makes the cat as it was suggested (every screen hears it, and its
+/// brief opens its own thread, from the asking one); Not now closes the card. Either way the card changes in place and the agent is
+/// told at its next run. Refused when the card was answered already or the cat cannot be made (the card stays as it was).
+pub fn answer_suggestion(shared: &Shared, task: &neko_protocol::TaskId, part: &neko_protocol::PartId, make: bool) -> Reply {
+    use neko_protocol::PartBody;
+    use neko_protocol::cats::SuggestState;
+    let Some(card) = lock(&shared.core).store.parts_of(task).unwrap_or_default().into_iter().find(|p| &p.id == part) else { return Reply::error(ErrorCode::NotFound, "There is no such card.") };
+    let PartBody::CatSuggestion { name, purpose, project, rules, brief, state, .. } = card.body.clone() else { return Reply::error(ErrorCode::Refused, "That is not a suggestion of a cat.") };
+    if state != SuggestState::Waiting {
+        return Reply::error(ErrorCode::Refused, "This suggestion was answered already.");
+    }
+    let new_state = if make {
+        let ask = neko_core::cats::MakeAsk { name: Some(&name), purpose: &purpose, project: project.as_deref(), rules: rules.as_deref() };
+        let made = lock(&shared.core).make_cattain(task, &ask);
+        match made {
+            Ok(neko_core::cats::Made::Reused(cat)) => SuggestState::Made { cat: cat.id },
+            Ok(neko_core::cats::Made::New { cat, revision, rules: (file, file_rev) }) => {
+                shared.broadcast(&ServerMessage::Event { revision, change: Change::CatAdded { cat: cat.clone() } });
+                shared.broadcast(&ServerMessage::Event { revision: file_rev, change: Change::CattainFileChanged { file } });
+                if let Some(b) = brief.as_deref() {
+                    seed_brief(shared, task, &cat.id, b);
+                }
+                SuggestState::Made { cat: cat.id }
+            }
+            Err(e) => return refused(e),
+        }
+    } else {
+        SuggestState::NotNow
+    };
+    let mut part = card;
+    if let PartBody::CatSuggestion { state, .. } = &mut part.body {
+        *state = new_state;
+    }
+    {
+        let mut core = lock(&shared.core);
+        let now = core.now();
+        part.ended_ms = Some(now);
+        if let Ok(revision) = core.store.update_part(&part, now) {
+            shared.broadcast(&ServerMessage::Event { revision, change: Change::PartChanged { part } });
+        }
+    }
+    shared.needs_changed();
+    Reply::Ok
+}
+
+/// Seeds a Cattain's own thread with the brief the agent of thread `from` wrote: one part, "From the agent in “<thread>”", and no run.
 /// Every screen hears the thread and the part. Whether it was seeded.
-fn seed_brief(shared: &Shared, run: &crate::runs::McpRun, cat: &str, brief: &str) -> bool {
+fn seed_brief(shared: &Shared, from_task: &neko_protocol::TaskId, cat: &str, brief: &str) -> bool {
     let mut core = lock(&shared.core);
-    let from = core.store.get_task(&run.task).ok().flatten().map(|t| t.title).unwrap_or_default();
+    let from = core.store.get_task(from_task).ok().flatten().map(|t| t.title).unwrap_or_default();
     let Ok((thread, cat, made)) = core.cattain_thread(cat) else { return false };
     if let Some(rev) = made {
         shared.broadcast(&ServerMessage::Event { revision: rev, change: Change::TaskCreated { task: thread.clone() } });
@@ -232,7 +320,7 @@ fn seed_brief(shared: &Shared, run: &crate::runs::McpRun, cat: &str, brief: &str
         seq,
         at_ms: now,
         ended_ms: Some(now),
-        body: neko_protocol::PartBody::Brief { from: run.task.clone(), thread: from, text: brief.to_owned() },
+        body: neko_protocol::PartBody::Brief { from: from_task.clone(), thread: from, text: brief.to_owned() },
     };
     let Ok(rev) = core.store.insert_part(&part, now) else { return false };
     shared.broadcast(&ServerMessage::Event { revision: rev, change: Change::PartChanged { part } });
