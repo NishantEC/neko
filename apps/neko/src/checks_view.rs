@@ -25,7 +25,7 @@ fn state_mark(t: &Theme, s: CheckState) -> El {
         CheckState::Failed | CheckState::TimedOut | CheckState::Broken => Mark::Failed,
         CheckState::Stopped => Mark::Waiting,
     };
-    crate::status_mark::glyph(t, m, t.control.icon, t.c.page.bg)
+    crate::status_mark::glyph(t, m, t.control.icon, crate::sidebar::panel_bg(t))
 }
 
 /// What a check's line says besides its name: how it ended, and how long.

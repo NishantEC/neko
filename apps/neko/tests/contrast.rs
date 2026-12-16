@@ -20,6 +20,8 @@ fn surfaces(t: &neko_app::ui::base::Theme) -> Vec<(&'static str, Color)> {
         ("well", t.c.input.bg),
         // A selected row and a hovered one: the row material's wash over the panel.
         ("selected row", over(neko_app::sidebar::panel_bg(t), t.c.selected)),
+        // The window's card, where the content and the pane sit now (the panel's colour), a raised card on it and a well in it.
+        ("well on the card", over(neko_app::sidebar::panel_bg(t), t.c.input.bg)),
     ];
     let mut list: Vec<(&'static str, Color)> = list.into_iter().map(|(n, c)| (n, painted(c))).collect();
     // The wash behind a cat's hero, one per face: the name, state and purpose are set on it.
@@ -78,16 +80,16 @@ fn marks_without_words_reach_three_to_one() {
     }
 }
 
-/// A cat's page puts its face on a wash of its ground: every wash is the same colour step from the page, so a deep ground (the
-/// white cat's blue) is no heavier than a pale one (the grey cat's yellow), and none vanishes into the page.
+/// A cat's page puts its face on a wash of its ground: every wash is the same colour step from the card the page lies on, so a deep
+/// ground (the white cat's blue) is no heavier than a pale one (the grey cat's yellow), and none vanishes into the card.
 #[test]
 fn every_cats_wash_sits_the_same_step_from_the_page() {
     rune_ui_style::fonts::install(neko_app::ui::FONTS);
     for dark in [false, true] {
         let t = theme(dark, false);
-        let steps: Vec<f32> = neko_protocol::cats::FACES.iter().map(|f| neko_app::faces::wash_step(t.c.page.bg, neko_app::faces::wash(&t, f))).collect();
+        let steps: Vec<f32> = neko_protocol::cats::FACES.iter().map(|f| neko_app::faces::wash_step(neko_app::sidebar::panel_bg(&t), neko_app::faces::wash(&t, f))).collect();
         let (lo, hi) = (steps.iter().copied().fold(f32::MAX, f32::min), steps.iter().copied().fold(0.0, f32::max));
         assert!(hi - lo < 0.006, "dark {dark}: the washes differ in strength, {steps:?}");
-        assert!(lo > 0.04, "dark {dark}: a wash vanishes into the page, {steps:?}");
+        assert!(lo > 0.04, "dark {dark}: a wash vanishes into the card, {steps:?}");
     }
 }

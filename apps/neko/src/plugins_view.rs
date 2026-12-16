@@ -37,7 +37,7 @@ fn rule(t: &Theme) -> El {
 
 /// The plug tile's ground: the page's paper taken a small step toward the ink, so no cat's colour is borrowed.
 pub fn tile_ground(t: &Theme) -> rune::Color {
-    rune_ui_style::mix(t.c.page.bg, t.ink(), if t.dark { 0.16 } else { 0.09 })
+    rune_ui_style::mix(crate::sidebar::panel_bg(t), t.ink(), if t.dark { 0.16 } else { 0.09 })
 }
 
 /// The plug's own ink on that ground (tested for contrast).

@@ -3,8 +3,8 @@
 //! and what it used. Changes is the diff (`review_view.rs`). A kitten's tab is its own conversation, read here. The state and the
 //! words are `pane.rs`.
 //!
-//! Docked, the pane is a region of the window (rune-ui's Split) on the sidebar's panel material with a hairline at its edge; in a
-//! window under 1134 points it is a sheet over the conversation's right edge. Either way the same header and body are drawn.
+//! Docked, the pane is a region of the window (rune-ui's Split) inside the window's grey card, a hairline at its edge; in a
+//! window under 1150 points it is a sheet over the conversation's right edge. Either way the same header and body are drawn.
 
 use std::rc::Rc;
 
@@ -690,14 +690,15 @@ fn body(s: &App, t: &Theme, root: &TaskId, layer: &mut Vec<El>) -> El {
     }
 }
 
-/// The pane, docked: a region on the sidebar's material.
+/// The pane, docked: a region of the window's card, with no fill of its own (the card's hairline at its left is the split's handle).
+/// Its band rises above the card onto the strip under the traffic lights, beside the content's, on the same line.
 pub fn pane(s: &App, t: &Theme, root: &TaskId, layer: &mut Vec<El>) -> El {
     // The body that replaces another is gone in that frame and the new one fades in (never two drawn over each other).
     let page = crate::view::page_swap(body(s, t, root, layer));
-    col().key("pane").role("complementary").label("Details").w_full().h_full().fill(crate::sidebar::pane_bg(t)).child(header(s, t, root, true, layer)).child(page)
+    col().key("pane").role("complementary").label("Details").w_full().h_full().child(header(s, t, root, true, layer).mt(-crate::sidebar::draw::card_top())).child(page)
 }
 
-/// The pane as a sheet over the conversation's right edge (a window under 1134 points): the same tabs and bodies under a close button.
+/// The pane as a sheet over the conversation's right edge (a window under 1150 points): the same tabs and bodies under a close button.
 pub fn sheet(s: &App, t: &Theme, root: &TaskId, layer: &mut Vec<El>) {
     let tabs = tab_strip(s, t, root, layer);
     let page = crate::view::page_swap(body(s, t, root, layer));

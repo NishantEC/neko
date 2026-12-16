@@ -318,11 +318,11 @@ pub fn wash_step(page: Color, wash: Color) -> f32 {
     (e(page.r) - e(wash.r)).abs().max((e(page.g) - e(wash.g)).abs()).max((e(page.b) - e(wash.b)).abs())
 }
 
-/// The quiet colour behind a cat's hero on its page: the face's ground mixed into the page until every wash is the same colour
-/// step from the page, so the deep blue of the white cat is no heavier than the yellow of the grey one (a fixed share of the
+/// The quiet colour behind a cat's hero on its page: the face's ground mixed into the card until every wash is the same colour
+/// step from the card, so the deep blue of the white cat is no heavier than the yellow of the grey one (a fixed share of the
 /// ground made the cool, dark grounds heavy and the pale ones faint). The share stays between a hint and a gentle tint.
 pub fn wash(t: &Theme, face: &str) -> Color {
-    let (page, ground) = (t.c.page.bg, hex(coat(face).ground));
+    let (page, ground) = (crate::sidebar::panel_bg(t), hex(coat(face).ground));
     let far = wash_step(page, ground).max(0.01);
     let aim = if t.dark { 0.070 } else { 0.078 };
     rune_ui_style::mix(page, ground, (aim / far).clamp(0.04, 0.30))
@@ -332,7 +332,7 @@ pub fn wash(t: &Theme, face: &str) -> Color {
 /// A cat's portrait: rune-ui's `Portrait` tile with the cat's drawn face on its ground (or the development art). Hidden from
 /// assistive technology: the row, turn or tile it sits in says the cat's name. `key` is the tile's own key (unique on the page).
 pub fn portrait(t: &Theme, key: &str, face: &str, size: f32) -> El {
-    tile(t, key, face, size, Activity::None, false, t.c.page.bg)
+    tile(t, key, face, size, Activity::None, false, crate::sidebar::panel_bg(t))
 }
 
 /// A portrait in its state: a calm turning ring in the identity colour while the cat works (a still arc under Reduce Motion), a

@@ -41,7 +41,7 @@ pub fn cattain_status(s: &App, c: &Cat) -> Option<TaskStatus> {
 /// The band's lead in a Cattain's thread: its 28 point portrait in its state, its name as the title, then its purpose as the band's
 /// quiet words, all on the band's line. The purpose gives way first when the room is short.
 pub fn band_lead(s: &App, t: &Theme, c: &Cat, min_title: f32) -> El {
-    let face = crate::faces::portrait_in(t, "band-face", &c.face, 28.0, cattain_status(s, c), t.c.page.bg).a11y_hidden();
+    let face = crate::faces::portrait_in(t, "band-face", &c.face, 28.0, cattain_status(s, c), crate::view::ground(t)).a11y_hidden();
     let mut lead = row()
         .key("band-cattain")
         .min_w(0.0)

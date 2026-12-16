@@ -62,6 +62,10 @@ fn every_scene_holds_the_structure_rules() {
                     assert!((mid - LINE).abs() <= 1.0, "{at}: {:?} is centred at {mid}, not on the band's line {LINE}", e.key);
                 }
                 let has = |k: &str| els.iter().any(|e| e.key.as_deref() == Some(k));
+                // The window's one card holds everything right of the rail (or the whole window, inset, while the sidebar is
+                // folded), and its top stays under the band's line, clear of the traffic lights.
+                let card = els.iter().find(|e| e.key.as_deref() == Some("window-card")).unwrap_or_else(|| panic!("{at}: no window card"));
+                assert!(card.rect[1] >= LINE + 7.0 + 8.0, "{at}: the card starts under the traffic lights: {:?}", card.rect);
                 if name.starts_with("sidebar-lab") {
                     // The lab shows its sidebar at every width: it is there to be looked at.
                     assert!(has("lab-sidebar"), "{at}: the lab's sidebar shows");

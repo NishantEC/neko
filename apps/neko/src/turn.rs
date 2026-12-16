@@ -159,7 +159,7 @@ pub fn step_mark(name: &str, st: ToolState) -> crate::status_mark::Mark {
 
 fn mark_for(t: &Theme, st: ToolState, waiting: bool) -> El {
     let i = t.control.icon;
-    let under = t.c.page.bg;
+    let under = crate::sidebar::panel_bg(t);
     match st {
         ToolState::Running if waiting => row().size(i, i).center().a11y_hidden().child(crate::status_mark::glyph(t, crate::status_mark::Mark::NeedsYou, i - 2.0, under)),
         ToolState::Running => row().size(i, i).center().a11y_hidden().child(crate::status_mark::glyph(t, crate::status_mark::Mark::Working, i - 2.0, under)),
@@ -219,7 +219,9 @@ pub fn thought(s: &App, t: &Theme, key: &str, p: &Part) -> Option<El> {
     }
     let secs = p.ended_ms.map_or(0.0, |e| (e - p.at_ms).max(0) as f64 / 1000.0);
     let k = key.to_owned();
-    Some(Reasoning::<App>::new(key.to_owned(), !*done, secs, s.is_open(key)).text(words.clone()).icon(None).on_toggle(move |s: &mut App| s.flip(&k)).build(t))
+    let r = Reasoning::<App>::new(key.to_owned(), !*done, secs, s.is_open(key)).text(words.clone()).icon(None).on_toggle(move |s: &mut App| s.flip(&k));
+    // While it thinks, its shimmer fades to the page's colour: on the card, the card's.
+    Some(if *done { r.build(t) } else { r.build(&crate::view::on_card(t)) })
 }
 
 /// Steps in a row hang on a rail: a hairline in the margin, twelve points left of the reading edge; the steps keep the edge.

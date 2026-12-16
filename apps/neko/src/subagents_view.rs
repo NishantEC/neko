@@ -24,12 +24,12 @@ const ROW_H: f32 = 56.0;
 /// What waiting looks like (the waiting line, a kitten whose question is with the agents above it): the pause glyph in the second
 /// ink, still, because a thread that waits is not busy (`status_mark::Mark::Waiting`).
 pub fn still_ring(t: &Theme, size: f32) -> El {
-    crate::status_mark::glyph(t, crate::status_mark::Mark::Waiting, size, t.c.page.bg).role("img").label("Waiting")
+    crate::status_mark::glyph(t, crate::status_mark::Mark::Waiting, size, crate::sidebar::panel_bg(t)).role("img").label("Waiting")
 }
 
 /// A task's mark by its status, `size` across: the one mark per state (`status_mark::glyph`).
 pub fn status_glyph(t: &Theme, st: TaskStatus, size: f32) -> El {
-    crate::status_mark::glyph(t, crate::status_mark::mark_of_status(st), size, t.c.page.bg)
+    crate::status_mark::glyph(t, crate::status_mark::mark_of_status(st), size, crate::sidebar::panel_bg(t))
 }
 
 /// The ink a card's status word is in: work in the identity colour, a request amber, a failure red, the rest quiet.

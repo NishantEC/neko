@@ -1166,7 +1166,7 @@ pub fn task_view(s: &App, t: &Theme, layer: &mut Vec<El>) -> El {
         if let Some(w) = crate::pager::card(s, t, task) {
             foot = foot.child(w);
         }
-        // The pane is folded into its sheet (under 1134 points): Land stays in the thread, as Commit does on the newest card.
+        // The pane is folded into its sheet (under 1150 points): Land stays in the thread, as Commit does on the newest card.
         if s.pane_is_sheet() && !s.pane_visible() && let Some(root) = s.pane_root() && let Some(w) = crate::land_view::land_row(s, t, &root, "thread") {
             foot = foot.child(crate::view::well(t, crate::ui::base::Shape::round_as(col().key("thread-land-card").w_full().px(t.space.at(4.0)).py(t.space.at(3.0)).radius(t.radius.lg), t)).child(w));
         }
@@ -1191,7 +1191,7 @@ pub fn task_view(s: &App, t: &Theme, layer: &mut Vec<El>) -> El {
     crate::side_view::fork_menu(s, t, layer);
     crate::side_view::selection_bar(s, t, layer);
     let from = from_round(s, t, task).or_else(|| crate::crew_view::started_by(s, t, task)).map(|line| {
-        row().key("task-round-strip").w_full().justify_center().px(inset).pt(t.space.at(2.0)).pb(t.space.at(2.0)).fill(t.c.page.bg).border_sides([0.0, 0.0, 1.0, 0.0], t.c.line).paint_order(1).child(col().w_full().max_w(COLUMN).child(line))
+        row().key("task-round-strip").w_full().justify_center().px(inset).pt(t.space.at(2.0)).pb(t.space.at(2.0)).fill(crate::sidebar::panel_bg(t)).border_sides([0.0, 0.0, 1.0, 0.0], t.c.line).paint_order(1).child(col().w_full().max_w(COLUMN).child(line))
     });
     let mut page = col().key("task").w_full().grow(1.0).min_h(0.0).items_center();
     if let Some(strip) = from {
@@ -1216,7 +1216,7 @@ fn status_line(s: &App, t: &Theme, task: &Task) -> El {
         .center_y()
         .justify_end()
         .pr(t.space.at(2.0))
-        .child(crate::status_mark::glyph(t, crate::status_mark::Mark::Queued, t.control.icon_sm, t.c.page.bg))
+        .child(crate::status_mark::glyph(t, crate::status_mark::Mark::Queued, t.control.icon_sm, crate::sidebar::panel_bg(t)))
         .child(text("Claude has not started yet").font(t.ty.sm).color(t.ink_muted()).a11y_hidden())
         .child(text(format!("· Added {added}")).font(t.ty.sm).color(t.ink_faint()).a11y_hidden())
 }

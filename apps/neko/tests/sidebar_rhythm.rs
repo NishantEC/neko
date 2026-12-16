@@ -197,33 +197,86 @@ fn a_thread_is_in_at_most_two_rows_and_each_list_selects_one() {
     }
 }
 
-/// One ground (ΔE under 1), light and dark, in every look: the rail, the sidebar's panel and the content all sit on the window's
-/// ground, with no fill of their own; the right pane is that ground too in the hybrid (the default) and in A, and B lifts it.
+/// The window's one card (the owner, 2026-12-16), light and dark, in every look: the rail stands on the window's ground; one grey
+/// rounded card, the panel's old colour, fills everything right of it, inset from the rail and the window's right and bottom edges,
+/// starting under the traffic lights; the panel, the content and the right pane lie on it with no fill of their own; the one hairline
+/// between the panel and the content, and the pane's, run only inside the card; the bands stand above it on the lights' line.
 #[test]
-fn the_rail_the_panel_and_the_content_are_one_ground() {
+fn one_card_holds_everything_right_of_the_rail() {
+    use neko_app::sidebar::{HAIRLINE, INSET, PANEL_RADIUS, draw::{RAIL, card_top}};
     rune_ui_style::fonts::install(neko_app::ui::FONTS);
     let sc = scenes().iter().find(|s| s.0 == "pane-overview").expect("the scene").1;
+    let (w, h) = (1200.0, 800.0);
     for surfaces in [None, Some(neko_app::view::Surfaces::Flush), Some(neko_app::view::Surfaces::Card)] {
         for dark in [false, true] {
             neko_app::view::set_surfaces(surfaces);
             assert!(surfaces.is_some() || neko_app::view::surfaces() == neko_app::view::Surfaces::Hybrid, "the hybrid is the default");
-            let rt = runtime((1200.0, 800.0), dark, sc);
-            let fill = |k: &str| rt.elements().into_iter().find(|e| e.key.as_deref() == Some(k)).unwrap_or_else(|| panic!("no {k}")).fill;
+            let rt = runtime((w, h), dark, sc);
+            let els = rt.elements();
+            let el = |k: &str| els.iter().find(|e| e.key.as_deref() == Some(k)).unwrap_or_else(|| panic!("no {k}"));
             let t = neko_app::view::theme(dark, false);
-            let (content, pane, ground) = (fill("content"), fill("pane"), fill("neko-root"));
             let at = format!("{surfaces:?} dark {dark}");
-            assert!(delta_e(neko_app::sidebar::panel_bg(&t), ground) < 1.0, "{at}: the sidebar's rows sit on the window's ground");
-            assert!(delta_e(content, ground) < 1.0, "{at}: the content is the window's ground");
-            for k in ["sidebar-root", "rail", "sidebar-card", "sidebar"] {
-                assert_eq!(fill(k).a, 0.0, "{at}: {k} has no fill of its own");
+            let (ground, card) = (el("neko-root").fill, el("window-card"));
+            assert!(delta_e(ground, neko_app::view::ground(&t)) < 1.0, "{at}: the rail stands on the window's ground");
+            assert!(delta_e(card.fill, neko_app::sidebar::panel_bg(&t)) < 1.0, "{at}: the card is the panel's old colour");
+            // A keeps its card the ground's colour in dark (its edge and shadow still draw it); every other look lifts it.
+            if surfaces != Some(neko_app::view::Surfaces::Flush) || !dark {
+                assert!(delta_e(card.fill, ground) > 1.0, "{at}: the card stands off the window's ground");
             }
-            match surfaces {
-                Some(neko_app::view::Surfaces::Card) => assert!(!dark || delta_e(pane, ground) > 1.0, "{at}: B lifts its pane"),
-                _ => assert!(delta_e(pane, ground) < 1.0, "{at}: the pane is the ground too"),
+            let near = |v: f32, want: f32, what: &str| assert!((v - want).abs() < 0.5, "{at}: {what} at {v}, want {want}");
+            let [x, y, cw, ch] = card.rect;
+            near(x, RAIL + INSET, "the card's left, the inset from the rail");
+            near(y, card_top(), "the card's top, under the traffic lights");
+            near(x + cw, w - INSET, "the card's right");
+            near(y + ch, h - INSET, "the card's foot");
+            assert!((card.radius - PANEL_RADIUS).abs() < 0.01, "{at}: the panel's old corner: {}", card.radius);
+            for k in ["sidebar-root", "rail", "sidebar-card", "sidebar", "content", "pane", "card-frame", "card-main"] {
+                assert_eq!(el(k).fill.a, 0.0, "{at}: {k} has no fill of its own");
+            }
+            // The panel and its one hairline inside the card; the content right after it.
+            near(el("sidebar-card").rect[0], x, "the panel, at the card's left");
+            let line = el("sidebar-line").rect;
+            near(line[0], x + neko_app::view::SIDEBAR, "the hairline, after the panel");
+            near(line[2], HAIRLINE, "the hairline's width");
+            near(line[1], y, "the hairline starts at the card's top");
+            near(line[1] + line[3], y + ch, "and ends at its foot");
+            assert_eq!(el("sidebar-line").fill, t.c.line, "{at}: House's line token");
+            near(el("content").rect[0], line[0] + HAIRLINE, "the content, after the hairline");
+            // The pane's handle (its hairline) runs inside the card too; the bands stand above it.
+            let handle = el("window-handle-right").rect;
+            near(handle[1], y, "the pane's hairline starts at the card's top");
+            near(handle[1] + handle[3], y + ch, "and ends at its foot");
+            near(el("pane").rect[0] + el("pane").rect[2], x + cw, "the pane ends at the card's right");
+            for band in ["content-band", "pane-band"] {
+                near(el(band).rect[1], 0.0, &format!("{band} at the window's top"));
             }
         }
     }
     neko_app::view::set_surfaces(None);
+}
+
+/// No line between the rail and the card, and none outside the card: the hairlines in the window are the panel's, the pane's and
+/// the card's own edge.
+#[test]
+fn nothing_but_the_card_stands_between_the_rail_and_the_main_area() {
+    rune_ui_style::fonts::install(neko_app::ui::FONTS);
+    for scene in ["sidebar-cattains", "usage"] {
+        let sc = scenes().iter().find(|s| s.0 == scene).expect("the scene").1;
+        let rt = runtime((1200.0, 800.0), true, sc);
+        let els = rt.elements();
+        let el = |k: &str| els.iter().find(|e| e.key.as_deref() == Some(k)).unwrap_or_else(|| panic!("{scene}: no {k}"));
+        assert!(el("sidebar-root").border_color.is_none(), "{scene}: no line after the rail");
+        assert!(el("rail").border_color.is_none(), "{scene}: no line on the rail");
+        let panel = rt.state.sidebar_panel_shown();
+        assert_eq!(els.iter().any(|e| e.key.as_deref() == Some("sidebar-line")), panel, "{scene}: the hairline only where there is a panel");
+        let card = el("window-card").rect[0];
+        let content = el("content").rect[0];
+        if panel {
+            assert!(content > card + 200.0, "{scene}: the panel in the card before the content");
+        } else {
+            assert!((content - card).abs() < 0.5, "{scene}: no panel: the main area is the card's whole width");
+        }
+    }
 }
 
 /// CIE76 ΔE between two opaque colours (Rune's colours are linear sRGB; D65).

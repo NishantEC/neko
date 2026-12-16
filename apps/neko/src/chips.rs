@@ -377,9 +377,9 @@ fn full_values(s: &App, subject: &Subject) -> Vec<String> {
     v
 }
 
-/// The room the content area has beside the sidebar and the pane (the composer's width before its own padding).
+/// The room the content area has beside the sidebar, the card's insets and the pane (the composer's width before its own padding).
 fn room(s: &App) -> f32 {
-    s.width.map_or(f32::MAX, |w| w - s.sidebar_width() - if s.pane_visible() && !s.pane_is_sheet() { s.pane_width_shown() + 1.0 } else { 0.0 })
+    s.width.map_or(f32::MAX, |w| w - s.frame_width() - if s.pane_visible() && !s.pane_is_sheet() { s.pane_width_shown() + 1.0 } else { 0.0 })
 }
 
 /// Whether the chips must show short values ("Opus", "High", "Ask", "Build+review") so that none is ever cut off: the full words

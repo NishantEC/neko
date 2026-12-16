@@ -1,7 +1,8 @@
 //! The sidebar's drawing (docs/knowledge/app-shell.md, "The sidebar"; docs/knowledge/design.md, "Sidebar"): option E of the Sidebar
-//! lab, the owner's pick. A 56 point rail of places and, where the place has one, the panel beside it showing that place; both on the
-//! window's one ground, and one hairline between them and the main area (the owner, 2026-12-16). It draws a [`Side`] and nothing
-//! else, so the real app ([`super::real`]) and the lab (`crate::sidebar_lab`) share it.
+//! lab, the owner's pick. A 56 point rail of places on the window's ground and, where the place has one, the panel beside it showing
+//! that place, inside the window's one grey card ([`super::card`]), which holds the main area too; one hairline in the card divides
+//! the panel from the main area (the owner, 2026-12-16). It draws a [`Side`] and nothing else, so the real app ([`super::real`]) and
+//! the lab (`crate::sidebar_lab`) share it.
 //!
 //! * **The rail:** places only, as 16 point icons on one stroke: Home, Needs you (the amber count), Cats, Rounds, Briefing and
 //!   Usage; Help and Settings at the foot. The lit place is a filled rounded tile (House's raised pebble); every tile says its name
@@ -83,9 +84,9 @@ pub const TOP: usize = 6;
 pub const CARD_ROWS: usize = 3;
 const CAP: usize = 30;
 
-/// How far from the window's top the panel's header starts: under the traffic lights, which stand over the rail.
+/// How far from the window's top the card, and the panel's header in it, start: under the traffic lights, which stand over the rail.
 pub fn card_top() -> f32 {
-    BAND - 8.0
+    BAND - super::INSET
 }
 
 /// A press: the act, done by the app or by the lab.
@@ -193,11 +194,12 @@ fn latest_in<'a>(v: &Side<'a>, p: usize) -> Vec<&'a Thread> {
 // ---------------------------------------------------------------------------------------------------------------------------------
 // The view.
 
-/// The whole sidebar as it stands in the window row: the rail, the panel where the place has one ([`Side::has_panel`]), and the one
-/// hairline that divides them from the main area. No line between the rail and the panel, and no card: one ground.
+/// The whole sidebar as it stands in the window row: the rail, the card's inset, and the panel where the place has one
+/// ([`Side::has_panel`]) with the one hairline that divides it from the main area. No line between the rail and the card; the card
+/// itself is drawn behind by the window ([`super::card`]), so the panel has no fill of its own.
 pub fn view(t: &Theme, v: &Side) -> El {
     let panel = v.has_panel();
-    let mut r = row().key("sidebar-root").w(super::outer_width(panel)).h_full().border_sides([0.0, super::HAIRLINE, 0.0, 0.0], t.c.line).child(rail(t, v));
+    let mut r = row().key("sidebar-root").w(super::outer_width(panel)).h_full().child(rail(t, v));
     if panel {
         r = r.child(card(t, v));
     }
@@ -240,7 +242,7 @@ fn rail(t: &Theme, v: &Side) -> El {
         .w(RAIL)
         .h_full()
         .pt(card_top() + (HEAD - TILE) / 2.0)
-        .pb(12.0)
+        .pb(super::INSET + 4.0)
         .child(top)
         .child(el().grow(1.0).w_full().window_drag())
         .child(foot)
@@ -266,8 +268,9 @@ fn tile(t: &Theme, v: &Side, p: Place, selected: bool, i: usize, n: usize, icon:
     paint_state(if selected { raised(t, r) } else { r }, &t.mat.row, States::default())
 }
 
+/// What a rail tile sits on: the lit one's pebble, else the window's ground (the rail is outside the card).
 fn tile_under(t: &Theme, selected: bool) -> Color {
-    if selected { raised_fill(t) } else { super::panel_bg(t) }
+    if selected { raised_fill(t) } else { crate::view::ground(t) }
 }
 
 /// The amber count on Needs you, over the tile's top right corner, ringed in what it sits on.
@@ -289,8 +292,9 @@ fn count_badge(t: &Theme, n: usize, under: Color) -> El {
 // ---------------------------------------------------------------------------------------------------------------------------------
 // The panel.
 
-/// The panel: the place's header and its list on the window's ground, no fill, no edge and no inset of its own (keyed
-/// `sidebar-card`, as the card it was).
+/// The panel: the place's header and its list on the card, [`super::INSET`] from the rail, with no fill of its own, and the one
+/// hairline at its right from the card's top to its foot (keyed `sidebar-card`). Above the card, under the traffic lights, its
+/// strip drags the window.
 fn card(t: &Theme, v: &Side) -> El {
     let p = v.place;
     let list = col().key("sidebar-scroll").w_full().grow(1.0).min_h(0.0).scroll(rune::ScrollSpec { stick_bottom: false }).scroll_edge_fade(16.0).child(body(t, v, p));
@@ -301,7 +305,17 @@ fn card(t: &Theme, v: &Side) -> El {
     if let Some(words) = &v.foot {
         inner = inner.child(row().w_full().px(ICON_X).py(t.space.at(3.0)).child(text(words.clone()).key("connection").role("status").font(t.ty.sm).color(t.ink_faint())));
     }
-    col().key("sidebar-card").w(SIDEBAR).h_full().pt(card_top()).child(inner).child(el().key("sidebar-strip").absolute(0.0, 0.0).w(SIDEBAR).h(card_top()).window_drag())
+    let line = el().key("sidebar-line").pin(Some(SIDEBAR), Some(card_top()), None, Some(super::INSET)).w(super::HAIRLINE).fill(t.c.line).a11y_hidden();
+    col()
+        .key("sidebar-card")
+        .ml(super::INSET)
+        .w(SIDEBAR + super::HAIRLINE)
+        .h_full()
+        .pt(card_top())
+        .pb(super::INSET)
+        .child(inner.w(SIDEBAR))
+        .child(line)
+        .child(el().key("sidebar-strip").absolute(0.0, 0.0).w(SIDEBAR).h(card_top()).window_drag())
 }
 
 /// A ghost icon button a small control high.

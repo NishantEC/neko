@@ -46,16 +46,18 @@ thread_local! {
 pub const THEME: &str = include_str!("../themes/neko.json");
 
 /// Which surfaces the window is built of (docs/knowledge/design.md, "Surfaces"). The owner chose the hybrid; since 2026-12-16 the
-/// sidebar is the window's one ground in every look (no card floats). A and B stay reachable in a development build for comparisons.
+/// window's one grey card (`sidebar::card`) holds everything right of the rail, the panel, the main area and the right pane, in every
+/// look. A and B stay reachable in a development build for comparisons.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Surfaces {
-    /// The owner's pick (the default): the sidebar, the content and the right pane are one flat ground; cards are flat with a
-    /// hairline; controls keep their lit edge; only overlays cast shadows.
+    /// The owner's pick (the default): the rail on the window's ground, everything else on the card, lifted off that ground in dark
+    /// and a warmer step in light; cards in it are flat with a hairline; controls keep their lit edge; only the card and overlays cast
+    /// shadows.
     Hybrid,
-    /// A: one ground for the sidebar, the content and the pane; no grain and no gradient fills; controls keep their lit edge, and only
+    /// A: the card is the window's ground in dark (no lift); no grain and no gradient fills; controls keep their lit edge, and only
     /// what floats (menus, the palette, sheets, toasts) casts a shadow; a raised control that lost its shadow gets a hairline rim.
     Flush,
-    /// B: textured controls and cards (gradient fills, grain), the right pane lifted a step in dark.
+    /// B: the hybrid's card with textured controls and cards (gradient fills, grain).
     Card,
 }
 
@@ -84,7 +86,7 @@ pub fn set_surfaces(s: Option<Surfaces>) {
     SURFACES.with(|c| c.set(s));
 }
 
-/// Whether the sidebar is flush with the window (A only).
+/// Whether the card is the window's own ground in dark (A only).
 pub fn flush() -> bool {
     surfaces() == Surfaces::Flush
 }
@@ -184,16 +186,30 @@ fn flatten(t: &mut Theme) {
     flat(&mut t.mat.danger.base, false);
 }
 
-/// The fill of a raised surface (a receipt, a request, a Needs you card, B's open sidebar row). A: the floating surface in light,
-/// the one ground in dark (a hairline sets it off, [`raised`]). B: in dark a small step above the sidebar's panel, lit from above.
+/// The fill of a raised surface (a receipt, a request, a Needs you card, a Usage card, the open sidebar row, the rail's lit tile): the
+/// floating surface in light; in dark a small step above the card ([`crate::sidebar::panel_bg`]) it sits on, as B's was above its
+/// panel (the page's colour, which it was while the content sat on the page, is darker than the card and would read as a hole). A
+/// hairline sets it off in A and the hybrid ([`raised`]); B lights it from above.
 pub fn raised_fill(t: &Theme) -> Color {
     if !t.dark {
         t.c.floating.bg
-    } else if flat() {
-        t.c.page.bg
     } else {
         rune_ui_style::mix(t.c.surface.bg, Color::WHITE, 0.105)
     }
+}
+
+/// The window's ground: what the rail and the band's strip above the card stand on. A and the hybrid: in dark the page's colour (the
+/// theme's `surface` is a step off it, for code blocks and slabs), in light the warm `surface`. B: the warm window ground.
+pub fn ground(t: &Theme) -> Color {
+    if flat() && t.dark { t.c.page.bg } else { t.c.surface.bg }
+}
+
+/// The theme with the page's colour set to the card's, for a rune-ui part that draws "on the page" from inside the card (the
+/// thinking line's shimmer fades to the page's colour). Neko's own drawing names the card's colour ([`crate::sidebar::panel_bg`]).
+pub fn on_card(t: &Theme) -> Theme {
+    let mut c = t.clone();
+    c.c.page.bg = crate::sidebar::panel_bg(t);
+    c
 }
 
 /// A raised surface (a receipt, a card that asks, B's open sidebar row). A: its fill and one hairline, flat, no shadow. B: the
@@ -267,11 +283,12 @@ pub fn view(s: &App, cx: &mut Cx<App>) -> El {
     }
     let shown = s.sidebar_shown();
     let mut layer = Vec::new();
-    // One ground: the rail, the sidebar's panel and the content are all on the page's colour, divided by one hairline (the owner,
-    // 2026-12-16).
-    let ground = t.c.page.bg;
+    // The rail on the window's ground; everything right of it (the sidebar's panel, the content and the right pane) inside one grey
+    // card, the panel divided from the main area by one hairline (the owner, 2026-12-16).
+    let ground = ground(&t);
     // The keys that act from anywhere (⌃1 … ⌃9, ⌘., a request's ⌘↩ and ⌘⌫) are read before a focused field types them (`lib.rs`).
     let mut root = row().key(ROOT).w_full().h_full().fill(ground).color(t.ink()).on_key_preview(crate::key_preview).on_drop_files(|s: &mut App, files: &[std::path::PathBuf], _: &mut Tx| s.attach_paths(files));
+    root = root.child(crate::sidebar::card(&t, if shown { crate::sidebar::draw::RAIL + crate::sidebar::INSET } else { crate::sidebar::INSET }));
     if shown {
         // Above the content beside it (while it comes in it paints over it, never under it), but under a dialog's scrim: `raise` put
         // it above the whole window, so an open dialog left the sidebar undimmed.
@@ -298,7 +315,8 @@ pub fn view(s: &App, cx: &mut Cx<App>) -> El {
         }
     };
     let page = page_swap(page);
-    let content = col().key("content").role("main").label(main_label(s)).grow(1.0).min_w(0.0).h_full().fill(t.c.page.bg).child(content_band(s, &t, lights, &mut layer)).child(page);
+    // No fill: the content lies on the card. Its band stands above the card, on the traffic lights' line, over the window's ground.
+    let content = col().key("content").role("main").label(main_label(s)).grow(1.0).min_w(0.0).h_full().child(content_band(s, &t, lights, &mut layer).mt(-crate::sidebar::draw::card_top())).child(page);
     // A thread's right pane: docked beside the conversation (a region the person can drag), or a sheet over its right edge.
     let main = match s.pane_root() {
         // Review expanded (⌥⌘↩): the pane takes the conversation's area, so a long diff line has the width of the content.
@@ -344,7 +362,16 @@ pub fn view(s: &App, cx: &mut Cx<App>) -> El {
     if let Some(lab) = s.lab.as_deref() {
         layer.push(crate::sidebar_lab::overlay::overlay(s, lab, &t));
     }
-    crate::ui::base::overlay_root(root.child(main), layer)
+    // The main area inside the card: from the card's top to its foot, the card's inset in from the window's right edge (and its left
+    // while the sidebar is hidden). The bands rise out of it onto the strip above the card (`content`, `pane_view::pane`), so the
+    // pane's hairline, like the panel's, runs only inside the card; its corners at the foot are the card's, so nothing drawn at its
+    // edge (a diff's row, a terminal) shows past the curve.
+    let inset = crate::sidebar::INSET;
+    let r = crate::sidebar::PANEL_RADIUS;
+    let card_left = !s.sidebar_panel_shown();
+    let inner = col().key("card-main").w_full().grow(1.0).min_h(0.0).pt(crate::sidebar::draw::card_top()).clip_corners([0.0, 0.0, r, if card_left { r } else { 0.0 }]).child(main);
+    let frame = col().key("card-frame").grow(1.0).min_w(0.0).h_full().pl(if shown { 0.0 } else { inset }).pr(inset).pb(inset).child(inner);
+    crate::ui::base::overlay_root(root.child(frame), layer)
 }
 
 /// How a page of the content (Home, a task's conversation, Review, a cat's page, Needs you, Settings) comes and goes: it fades in, and when another page replaces it, it is gone in
@@ -415,7 +442,7 @@ pub const TITLE_MIN: f32 = 140.0;
 fn content_band(s: &App, t: &Theme, lights: f32, layer: &mut Vec<El>) -> El {
     let mut band = row().key("content-band").w_full().h(BAND).center_y().px(12.0).gap(t.space.at(2.5)).window_drag();
     if !s.sidebar_shown() {
-        band = band.child(lights_room(lights).w(if lights > 0.0 { (lights - 4.0).max(0.0) } else { 0.0 })).child(toggle_button(t, false));
+        band = band.child(lights_room(lights).w(if lights > 0.0 { (lights - 4.0 - crate::sidebar::INSET).max(0.0) } else { 0.0 })).child(toggle_button(t, false));
     } else if lights + 8.0 > s.sidebar_width() + 12.0 {
         // The rail alone (a place with no panel) is narrower than the traffic lights: the band starts after them, as it does with the
         // sidebar hidden.
@@ -428,7 +455,7 @@ fn content_band(s: &App, t: &Theme, lights: f32, layer: &mut Vec<El>) -> El {
     let Some(task) = s.open_task().filter(|_| !s.settings_open && !s.needs_open && !s.rounds_open && !s.briefing_open && !s.usage_open) else { return band };
     let sub = task.subagent.is_some();
     // The title always wins the room: in a narrow content area the folder line goes first and the workspace's name shortens.
-    let room = s.width.map_or(f32::MAX, |w| w - s.sidebar_width() - if s.pane_visible() && !s.pane_is_sheet() { s.pane_width_shown() + 1.0 } else { 0.0 });
+    let room = s.width.map_or(f32::MAX, |w| w - s.frame_width() - if s.pane_visible() && !s.pane_is_sheet() { s.pane_width_shown() + 1.0 } else { 0.0 });
     let narrow = room < NARROW_BAND;
     let own = s.cattain_of(&task.id).filter(|_| !sub);
     band = if sub {

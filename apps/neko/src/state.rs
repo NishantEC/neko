@@ -1694,9 +1694,17 @@ impl App {
             }
     }
 
-    /// The width the sidebar takes in the window, its hairline included: the rail, the panel where it shows, none while it is hidden.
+    /// The width the sidebar takes in the window, where the main area starts: the rail, the card's inset beside it, and the panel and
+    /// its hairline where it shows; none while it is hidden.
     pub fn sidebar_width(&self) -> f32 {
         if self.sidebar_shown() { crate::sidebar::outer_width(self.sidebar_panel_shown()) } else { 0.0 }
+    }
+
+    /// What the window takes from the main area's width: the sidebar ([`Self::sidebar_width`]), or the card's inset from the window's
+    /// left edge while it is hidden, and the card's inset at the right.
+    pub fn frame_width(&self) -> f32 {
+        let inset = crate::sidebar::INSET;
+        if self.sidebar_shown() { self.sidebar_width() + inset } else { 2.0 * inset }
     }
 
     pub fn toggle_sidebar(&mut self) {

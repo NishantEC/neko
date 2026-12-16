@@ -630,7 +630,7 @@ pub fn activity_bar(s: &App, t: &Theme) -> Option<El> {
         .radius(t.radius.lg)
         .round_as(t)
         .hover(t.c.hover)
-        .child(crate::status_mark::glyph(t, crate::status_mark::Mark::Working, t.control.icon - 2.0, t.c.page.bg))
+        .child(crate::status_mark::glyph(t, crate::status_mark::Mark::Working, t.control.icon - 2.0, crate::sidebar::panel_bg(t)))
         .child(text(said).font(t.ty.sm).color(t.ink_muted()).truncate().grow(1.0).shrink().min_w(0.0).a11y_hidden())
         .child(glyph(if open { &crate::ui::icons::CHEVRON_DOWN } else { &crate::ui::icons::CHEVRON_UP }, t.control.icon_sm, t.ink_faint()))
         .on_press(|s: &mut App| s.composer.activity_open = !s.composer.activity_open);

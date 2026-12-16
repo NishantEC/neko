@@ -95,7 +95,7 @@ fn cat_row(s: &App, t: &Theme, key: &str, c: &Cat, ws: &str) -> El {
     };
     let id = c.id.clone();
     press_row(t, format!("{key}-{}", c.id), format!("{}, {words}", c.name), t.control.lg + 4.0)
-        .child(crate::faces::portrait_in(t, &format!("{key}-{}-face", c.id), &c.face, 24.0, status, t.c.page.bg).a11y_hidden())
+        .child(crate::faces::portrait_in(t, &format!("{key}-{}-face", c.id), &c.face, 24.0, status, crate::sidebar::panel_bg(t)).a11y_hidden())
         .child(text(c.name.clone()).font(weight(t.ty.sm, t.ty.medium)).color(t.ink()).truncate().min_w(0.0).grow(1.0).a11y_hidden())
         .child(text(words).key(format!("{key}-{}-words", c.id)).font(t.ty.xs).color(t.ink_faint()).a11y_hidden())
         .on_press(move |s: &mut App| s.open_cattain(&id))

@@ -196,7 +196,7 @@ fn needs_you_opens_its_page_and_hides_the_panel() {
     assert!(!has_key(&rt, "sidebar-card") && !has_key(&rt, "side-title"), "no panel");
     assert!(has_key(&rt, "rail"), "the rail stays");
     let r = rects(&rt);
-    assert!((r["content"][0] - neko_app::sidebar::outer_width(false)).abs() < 0.5, "the main area starts after the rail and the hairline: {}", r["content"][0]);
+    assert!((r["content"][0] - neko_app::sidebar::outer_width(false)).abs() < 0.5, "the main area starts after the rail and the card's inset: {}", r["content"][0]);
     for i in rt.state.visible_needs() {
         assert!(has_key(&rt, &neko_app::state::need_key(&i.id)), "{} is on the page", i.id);
     }
@@ -338,8 +338,8 @@ fn a_narrow_window_folds_the_sidebar() {
     let rt = runtime((1280.0, 800.0), false, scene("sidebar-cattains"));
     let r = rects(&rt);
     assert_eq!(r["rail"][2], RAIL, "the rail is 56 points");
-    assert!((r["content"][0] - neko_app::sidebar::outer_width(true)).abs() < 0.5, "the content starts after the rail, the panel and the hairline: {}", r["content"][0]);
-    assert_eq!(r["sidebar-card"][0], RAIL, "no line and no inset between the rail and the panel");
+    assert!((r["content"][0] - neko_app::sidebar::outer_width(true)).abs() < 0.5, "the content starts after the rail, the card's inset, the panel and the hairline: {}", r["content"][0]);
+    assert_eq!(r["sidebar-card"][0], RAIL + neko_app::sidebar::INSET, "the panel starts at the card's inset from the rail, no line between");
 }
 
 #[test]
@@ -409,7 +409,7 @@ fn every_place_draws_light_and_dark_wide_and_narrow() {
                 assert_eq!(text_of(&rt, "side-title"), title.unwrap_or_default(), "{name}: the header names the place");
                 let r = rects(&rt);
                 assert_eq!(r["rail"][2], RAIL, "the rail is 56 points wide");
-                assert_eq!(r["sidebar-root"][2], neko_app::sidebar::outer_width(title.is_some()), "{name}: the rail, the panel where it shows, one hairline");
+                assert_eq!(r["sidebar-root"][2], neko_app::sidebar::outer_width(title.is_some()), "{name}: the rail, the card's inset, the panel and its hairline where it shows");
                 assert!(!r.keys().any(|k| k.starts_with("rail-cat-") || k.starts_with("rail-project")), "places only");
             }
         }
@@ -535,7 +535,7 @@ fn icons_and_headers_share_one_x_and_titles_another() {
             near(&format!("thread-{}-lead", th.id), x);
             near(&format!("thread-{}-title", th.id), tx);
         }
-        let right = r["sidebar-card"][0] + r["sidebar-card"][2];
+        let right = r["sidebar"][0] + r["sidebar"][2];
         for th in draw::top_threads(&v) {
             let a = r[&format!("top-{}-age", th.id)];
             assert!(((right - (a[0] + a[2])) - ICON_X).abs() < 0.5, "an age ends {} from the card's right", right - (a[0] + a[2]));
