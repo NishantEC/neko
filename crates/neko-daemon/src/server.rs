@@ -412,7 +412,9 @@ pub fn run(dir: &Path, port: u16) -> Result<(), StartError> {
     // `NEKO_CODEX_BIN` likewise points at another `codex` (tests use the fake): Codex is the second runtime (docs/knowledge/codex.md).
     // A debug build pointed at a fake `claude` and given no fake `codex` finds none, so a test never runs the real one (not even to ask its version).
     let codex_bin = neko_core::dev::var_os("NEKO_CODEX_BIN").or_else(|| neko_core::dev::var_os("NEKO_CLAUDE_BIN").map(|_| "/nonexistent/codex".into())).map(std::path::PathBuf::from);
-    let runtimes: Vec<Arc<dyn Runtime>> = vec![Arc::new(neko_core::claude::ClaudeRuntime::new(claude_bin, guard.clone())), Arc::new(neko_core::codex::CodexRuntime::new(codex_bin, guard))];
+    // `NEKO_GEMINI_BIN` the same for `gemini`, the third runtime (docs/knowledge/gemini.md).
+    let gemini_bin = neko_core::dev::var_os("NEKO_GEMINI_BIN").or_else(|| neko_core::dev::var_os("NEKO_CLAUDE_BIN").map(|_| "/nonexistent/gemini".into())).map(std::path::PathBuf::from);
+    let runtimes: Vec<Arc<dyn Runtime>> = vec![Arc::new(neko_core::claude::ClaudeRuntime::new(claude_bin, guard.clone())), Arc::new(neko_core::codex::CodexRuntime::new(codex_bin, guard.clone())), Arc::new(neko_core::gemini::GeminiRuntime::new(gemini_bin, guard))];
     let runs = Runs::new(runtimes, dir.to_path_buf());
     let first = neko_core::needs::derive(&core.store).unwrap_or_default();
     let needs = NeedsWatch { account: Mutex::new((Vec::new(), None)), dirty: Mutex::new(false), wake: Condvar::new(), last: Mutex::new(first), asking: Mutex::new(Default::default()) };

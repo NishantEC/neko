@@ -215,6 +215,7 @@ fn vendor(id: &str) -> &'static str {
     match id {
         "claude" => "Claude",
         "codex" => "ChatGPT",
+        "gemini" => "Google",
         _ => "Agent",
     }
 }

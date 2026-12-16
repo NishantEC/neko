@@ -408,9 +408,11 @@ fn settings_list_the_agents_and_full_access_asks_nothing() {
     assert_eq!((claude.id.as_str(), claude.found, claude.version.as_deref(), claude.signed_in), ("claude", true, Some("9.9.9"), Some(true)));
     assert_eq!(claude.login.as_deref(), Some("Claude subscription (Max)"));
     let codex = runtimes.iter().find(|r| r.id == "codex").expect("Codex is listed"); assert!(codex.supported && codex.found && codex.install.contains("codex") && codex.signed_in == Some(true) && codex.version.as_deref() == Some("9.9.9") && codex.models.iter().any(|m| m.id == "gpt-fake-2"), "Codex is run now: found, its version and login from the CLI, its own models: {codex:?}");
+    let gemini = runtimes.iter().find(|r| r.id == "gemini").expect("Gemini is listed");
+    assert!(gemini.supported && gemini.found && gemini.install.contains("gemini") && gemini.signed_in == Some(true) && gemini.version.as_deref() == Some("9.9.9") && gemini.models.iter().any(|m| m.id == "flash") && !gemini.effort, "Gemini is run now: found, its version from the CLI, signed in by its login file, its own aliases, no effort flag: {gemini:?}");
     let full = Settings { runtime: "claude".into(), permission_mode: PermissionMode::Full, own_mcp: false, queue_first: false, ask_first_subagent: false, mac_may_sleep: false, resume_after_restart: false, settle_after_done: false };
     assert_eq!(c.request(Request::SetSettings { settings: full.clone() }).unwrap(), Reply::Settings { settings: full });
-    let refused = c.request(Request::SetSettings { settings: Settings { runtime: "gemini".into(), permission_mode: PermissionMode::Ask, own_mcp: false, queue_first: false, ask_first_subagent: false, mac_may_sleep: false, resume_after_restart: false, settle_after_done: false } }).unwrap();
+    let refused = c.request(Request::SetSettings { settings: Settings { runtime: "opencode".into(), permission_mode: PermissionMode::Ask, own_mcp: false, queue_first: false, ask_first_subagent: false, mac_may_sleep: false, resume_after_restart: false, settle_after_done: false } }).unwrap();
     assert!(matches!(refused, Reply::Error { code: ErrorCode::BadRequest, .. }));
     let task = create(&mut c, "[fake:destructive]", None);
     let changes = events_until(&mut c, "done", task_is(&task.id, TaskStatus::Done));

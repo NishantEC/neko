@@ -724,7 +724,7 @@ With after, it starts when that kitten is done, from its branch. With draft true
                     "after": {"type": "string", "description": "The number of a kitten you started: this one waits for it and starts from its branch."},
                     "draft": {"type": "boolean", "description": "Only write it down: the person starts it, or you call start_drafts."},
                     "access": {"type": "string", "enum": ["ask", "follow", "full"], "description": "How much the kitten may do without asking: ask (asks before risky steps), follow (Claude Code's own rules) or full. Never more than this thread has: a wider one is refused with escalation_denied. Default: ask, unless the person chose full access."},
-                    "runtime": {"type": "string", "enum": ["claude", "codex"], "description": "Which agent runs the kitten: claude (Claude Code) or codex (OpenAI's Codex). Default: the one this thread is on. Use it only when the person asked for it."},
+                    "runtime": {"type": "string", "enum": ["claude", "codex", "gemini"], "description": "Which agent runs the kitten: claude (Claude Code), codex (OpenAI's Codex) or gemini (Google's Gemini CLI). Default: the one this thread is on. Use it only when the person asked for it."},
                     "model": {"type": "string", "description": "A model of that runtime, as it takes it. Default: the runtime's own."}
                 },
                 "required": ["title", "prompt"],

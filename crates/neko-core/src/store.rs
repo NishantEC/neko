@@ -601,6 +601,10 @@ const MIGRATIONS: &[Migration] = &[
     // already records which runtime made each run.
     Migration::Sql("UPDATE accounts SET name = name || ' (Claude)', name_key = name_key || ' (claude)' WHERE name_key = 'codex';
     INSERT OR IGNORE INTO accounts (id, name, name_key, runtime, folder, created_ms) VALUES ('codex-default', 'Codex', 'codex', 'codex', NULL, 0);"),
+    // 41 (Gemini CLI as the third runtime, docs/knowledge/gemini.md; protocol 59): the account every Neko has for Gemini, `gemini-default`: Gemini CLI's own
+    // `~/.gemini`, no folder, `runtime = 'gemini'`. The same shape as 40, nothing else changes.
+    Migration::Sql("UPDATE accounts SET name = name || ' (Claude)', name_key = name_key || ' (claude)' WHERE name_key = 'gemini';
+    INSERT OR IGNORE INTO accounts (id, name, name_key, runtime, folder, created_ms) VALUES ('gemini-default', 'Gemini', 'gemini', 'gemini', NULL, 0);"),
 ];
 
 /// Migration 9's step: each task's `latest_line` from its newest agent words.

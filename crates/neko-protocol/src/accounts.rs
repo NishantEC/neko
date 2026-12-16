@@ -18,12 +18,24 @@ pub const CODEX: &str = "codex";
 pub const CODEX_DEFAULT: &str = "codex-default";
 /// What the Codex account is called until the person renames it.
 pub const CODEX_DEFAULT_NAME: &str = "Codex";
+/// The third runtime (docs/knowledge/gemini.md): Google's Gemini CLI.
+pub const GEMINI: &str = "gemini";
+/// The account every Neko has for Gemini (store 41): Gemini CLI's own `~/.gemini`, with no `GEMINI_CLI_HOME` set.
+pub const GEMINI_DEFAULT: &str = "gemini-default";
+/// What the Gemini account is called until the person renames it.
+pub const GEMINI_DEFAULT_NAME: &str = "Gemini";
+
+/// Whether `id` is the built-in account of a runtime other than Claude Code (`codex-default`, `gemini-default`).
+pub fn is_other_default(id: &str) -> bool {
+    id == CODEX_DEFAULT || id == GEMINI_DEFAULT
+}
 
 /// The account that is a runtime's own login (no folder): `default` for Claude Code, `codex-default` for Codex. None for a runtime Neko does not know.
 pub fn default_of(runtime: &str) -> Option<&'static str> {
     match runtime {
         CLAUDE => Some(DEFAULT),
         CODEX => Some(CODEX_DEFAULT),
+        GEMINI => Some(GEMINI_DEFAULT),
         _ => None,
     }
 }
@@ -32,6 +44,7 @@ pub fn default_of(runtime: &str) -> Option<&'static str> {
 pub fn runtime_words(runtime: &str) -> &'static str {
     match runtime {
         CODEX => "Codex",
+        GEMINI => "Gemini",
         _ => "Claude",
     }
 }
@@ -88,9 +101,9 @@ pub struct Account {
 }
 
 impl Account {
-    /// A runtime's own account: its own login place, no folder of Neko's (`default`, `codex-default`).
+    /// A runtime's own account: its own login place, no folder of Neko's (`default`, `codex-default`, `gemini-default`).
     pub fn is_default(&self) -> bool {
-        self.id == DEFAULT || self.id == CODEX_DEFAULT
+        self.id == DEFAULT || is_other_default(&self.id)
     }
 
     /// Whether both accounts log in to the same agent runtime.
@@ -138,9 +151,13 @@ pub fn proposed_folder(name: &str, home: &str) -> String {
     proposed_folder_for(CLAUDE, name, home)
 }
 
-/// The same for a runtime: `<home>/.claude-<slug>` or `<home>/.codex-<slug>`.
+/// The same for a runtime: `<home>/.claude-<slug>`, `<home>/.codex-<slug>` or `<home>/.gemini-<slug>`.
 pub fn proposed_folder_for(runtime: &str, name: &str, home: &str) -> String {
-    let dot = if runtime == CODEX { ".codex" } else { ".claude" };
+    let dot = match runtime {
+        CODEX => ".codex",
+        GEMINI => ".gemini",
+        _ => ".claude",
+    };
     format!("{}/{dot}-{}", home.trim_end_matches('/'), slug(name))
 }
 

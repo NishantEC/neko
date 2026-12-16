@@ -42,7 +42,7 @@ impl Store {
 
     /// Every account, the default one first, then in the order they were added. Nothing about sign-in or limits: the daemon fills those.
     pub fn accounts(&self) -> Result<Vec<Account>, StoreError> {
-        let mut st = self.conn.prepare_cached("SELECT id, name, folder, created_ms, runtime FROM accounts ORDER BY id != 'default', id != 'codex-default', created_ms, id")?;
+        let mut st = self.conn.prepare_cached("SELECT id, name, folder, created_ms, runtime FROM accounts ORDER BY id != 'default', id != 'codex-default', id != 'gemini-default', created_ms, id")?;
         let rows = st.query_map([], Self::account_row)?;
         let mut v = rows.collect::<Result<Vec<_>, _>>()?;
         for a in &mut v {
@@ -71,10 +71,10 @@ impl Store {
         self.add_account_for(id, accounts::CLAUDE, name, folder, now_ms)
     }
 
-    /// Adds an account of a runtime (`claude` or `codex`).
+    /// Adds an account of a runtime (`claude`, `codex` or `gemini`).
     pub fn add_account_for(&mut self, id: &str, runtime: &str, name: &str, folder: &str, now_ms: i64) -> Result<(Account, u64), AccountError> {
         let name = accounts::clean_name(name).ok_or_else(|| AccountError::Name("Give the account a name, such as Work or Personal.".to_owned()))?;
-        if self.accounts()?.iter().filter(|a| a.id != accounts::CODEX_DEFAULT).count() >= accounts::MAX_ACCOUNTS {
+        if self.accounts()?.iter().filter(|a| !accounts::is_other_default(&a.id)).count() >= accounts::MAX_ACCOUNTS {
             return Err(AccountError::Refused(format!("Neko keeps at most {} accounts.", accounts::MAX_ACCOUNTS)));
         }
         if self.conn.query_row("SELECT 1 FROM accounts WHERE name_key = ?1", [name_key(&name)], |_| Ok(())).optional()?.is_some() {
@@ -115,6 +115,9 @@ impl Store {
         }
         if id == accounts::CODEX_DEFAULT {
             return Err(AccountError::Refused("The Codex account is Codex's own and stays.".to_owned()));
+        }
+        if id == accounts::GEMINI_DEFAULT {
+            return Err(AccountError::Refused("The Gemini account is Gemini's own and stays.".to_owned()));
         }
         let Some(a) = self.account(id)? else { return Err(AccountError::Refused("There is no such account.".to_owned())) };
         if a.threads > 0 {

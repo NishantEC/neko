@@ -183,6 +183,8 @@ pub use waits::{EventKind, Wait, WaitKind};
 /// `sign_in_account` (a terminal of kind `sign_in` running `claude auth login` with the account's `CLAUDE_CONFIG_DIR`) and
 /// `continue_on_account` (the same thread goes on at once on another account, from a no-model summary when the run starts); the push `accounts_changed`; `Choices.account`;
 /// `LimitWindow.account`; `Need::Limit`, the card of a thread whose account ran out; a run on another account than its conversation lives in starts a session of its own (no `--resume`) and says "Continued on <name>" in one quiet notice.
+/// 59 (Gemini CLI as the third runtime, docs/knowledge/gemini.md; store 41): the built-in account `gemini-default`, `add_account {runtime: "gemini"}` (its folder is a
+/// `GEMINI_CLI_HOME`), `start_subagent {runtime: "gemini"}`, a Gemini model in `Choices.model`; nothing else on the wire changes.
 /// 58 (Codex as the second runtime, docs/knowledge/codex.md; store 40): accounts have a runtime (`add_account {runtime}`, the Codex account `codex-default` every
 /// Neko has), `RuntimeInfo.models` (what Codex's own catalogue lists) and `ModelChoice`; a thread is on Codex when its account is a Codex one, so the Provider
 /// choice is `set_account`; a kitten may be on another runtime (`start_subagent {runtime}`); a run is compared by runtime and account for "Continued on Codex".
@@ -194,7 +196,7 @@ pub use waits::{EventKind, Wait, WaitKind};
 /// words, attachments}` replaces the person's last message (the one that started `run`) after undoing that run, and starts a new run in a fork of the
 /// session before it (replies `sent`, or `refused` with words); `PartBody::Edited` is the quiet record that links the replaced run to the new one, so
 /// the screen can fold the older versions behind "‹ 2 of 2 ›". Nothing is stored beside the parts table.
-pub const PROTOCOL_VERSION: u32 = 58;
+pub const PROTOCOL_VERSION: u32 = 59;
 
 /// The WebSocket path, versioned with the contract.
 pub const WS_PATH: &str = "/v1/ws";
@@ -1338,7 +1340,7 @@ pub struct Settings {
 /// An agent CLI Neko knows, as found on this Mac.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct RuntimeInfo {
-    /// "claude", "codex".
+    /// "claude", "codex", "gemini".
     pub id: String,
     /// "Claude Code".
     pub name: String,
@@ -1979,7 +1981,7 @@ pub enum Request {
         name: String,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         folder: Option<String>,
-        /// Which runtime the account logs in to (version 58): `claude` when absent, or `codex`.
+        /// Which runtime the account logs in to (version 58): `claude` when absent, `codex` or `gemini`.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         runtime: Option<String>,
     },

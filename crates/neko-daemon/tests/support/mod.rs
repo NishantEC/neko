@@ -25,6 +25,13 @@ pub fn fake_codex() -> PathBuf {
     p
 }
 
+/// The fake `gemini` (its agent protocol), built beside the daemon.
+pub fn fake_gemini() -> PathBuf {
+    let p = Path::new(env!("CARGO_BIN_EXE_neko-daemon")).with_file_name("neko-fake-gemini");
+    assert!(p.is_file(), "build the fake CLI first: cargo build -p neko-core --bins ({} is missing)", p.display());
+    p
+}
+
 /// A folder of the test's own, removed when the test binary ends (kept, and its path printed, if the test failed): a folder kept
 /// for a second daemon (`keep_dir`) goes then too.
 pub fn temp_dir(name: &str) -> PathBuf {
@@ -48,6 +55,11 @@ pub fn spawn(dir: &Path) -> Child {
 pub fn home_of(dir: &Path) -> PathBuf {
     let h = dir.join("home");
     std::fs::create_dir_all(h.join(".claude")).unwrap();
+    // A Gemini login is a file in `~/.gemini`: the fake's own home is signed in, as the fake Claude's and Codex's are, unless a test removes it.
+    if !h.join(".gemini").exists() {
+        std::fs::create_dir_all(h.join(".gemini")).unwrap();
+        std::fs::write(h.join(".gemini/oauth_creds.json"), "{}").unwrap();
+    }
     h
 }
 
@@ -56,7 +68,7 @@ pub fn home_of(dir: &Path) -> PathBuf {
 pub fn spawn_with(dir: &Path, env: &[(&str, &str)]) -> Child {
     seed_cats(dir, env);
     let mut c = Command::new(env!("CARGO_BIN_EXE_neko-daemon"));
-    c.arg("--data-dir").arg(dir).arg("--exit-with-parent").arg(std::process::id().to_string()).env("NEKO_CLAUDE_BIN", fake_cli()).env("NEKO_CODEX_BIN", fake_codex()).env("HOME", home_of(dir)).env("NEKO_HEAT", "ok").env("NEKO_NEEDS_DEBOUNCE_MS", "20").env_remove("CLAUDE_CONFIG_DIR").env_remove("NEKO_FAKE_AUTH").env_remove("NEKO_FAKE_SCRIPT").env_remove("NEKO_HOOK_EXPIRE_MS");
+    c.arg("--data-dir").arg(dir).arg("--exit-with-parent").arg(std::process::id().to_string()).env("NEKO_CLAUDE_BIN", fake_cli()).env("NEKO_CODEX_BIN", fake_codex()).env("NEKO_GEMINI_BIN", fake_gemini()).env("HOME", home_of(dir)).env("NEKO_HEAT", "ok").env("NEKO_NEEDS_DEBOUNCE_MS", "20").env_remove("CLAUDE_CONFIG_DIR").env_remove("NEKO_FAKE_AUTH").env_remove("NEKO_FAKE_SCRIPT").env_remove("NEKO_HOOK_EXPIRE_MS");
     for (k, v) in env {
         c.env(k, v);
     }

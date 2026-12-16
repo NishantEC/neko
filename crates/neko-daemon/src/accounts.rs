@@ -40,7 +40,7 @@ fn forget(a: &Account) {
     lock(&STATUS).retain(|(key, _, _)| *key != k);
 }
 
-/// The runtime an account logs in to (`claude`, `codex`), or the first one Neko has when it is none Neko knows.
+/// The runtime an account logs in to (`claude`, `codex`, `gemini`), or the first one Neko has when it is none Neko knows.
 fn runtime_of(shared: &Shared, runtime: &str) -> Option<Arc<dyn neko_core::runtime::Runtime>> {
     shared.runs.runtimes.iter().find(|r| r.id() == runtime).or_else(|| shared.runs.runtimes.first()).cloned()
 }
@@ -49,6 +49,7 @@ fn runtime_of(shared: &Shared, runtime: &str) -> Option<Arc<dyn neko_core::runti
 fn vendor(runtime: &str) -> &'static str {
     match runtime {
         accounts::CODEX => "ChatGPT",
+        accounts::GEMINI => "Google",
         _ => "Claude",
     }
 }
@@ -218,10 +219,14 @@ fn add(shared: &Arc<Shared>, name: &str, folder: Option<&str>, runtime: &str) ->
         None => PathBuf::from(accounts::proposed_folder_for(runtime, &clean, &home.to_string_lossy())),
     };
     if !chosen.is_absolute() {
-        return refused(ErrorCode::InvalidFolder, if runtime == accounts::CODEX { "Give the folder as a full path, such as ~/.codex-work." } else { "Give the folder as a full path, such as ~/.claude-work." });
+        return refused(ErrorCode::InvalidFolder, match runtime {
+            accounts::CODEX => "Give the folder as a full path, such as ~/.codex-work.",
+            accounts::GEMINI => "Give the folder as a full path, such as ~/.gemini-work.",
+            _ => "Give the folder as a full path, such as ~/.claude-work.",
+        });
     }
     // The runtime's own folder is its default account's; the home folder itself is no account's.
-    if chosen == home.join(".claude") || chosen == home.join(".codex") || chosen == home || chosen == Path::new("/") {
+    if chosen == home.join(".claude") || chosen == home.join(".codex") || chosen == home.join(".gemini") || chosen == home || chosen == Path::new("/") {
         return refused(ErrorCode::Refused, "That folder is an agent's own, which is its default account. Choose another folder.");
     }
     if chosen.exists() && !chosen.is_dir() {

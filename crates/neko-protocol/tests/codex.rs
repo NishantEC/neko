@@ -11,7 +11,7 @@ fn pinned<T: Serialize + DeserializeOwned + PartialEq + std::fmt::Debug>(value: 
 
 #[test]
 fn codex_as_the_second_runtime_round_trips() {
-    assert_eq!(PROTOCOL_VERSION, 58);
+    assert_eq!(PROTOCOL_VERSION, 59);
     // An account is added on a runtime; none says Claude, as every older message did.
     pinned(ClientMessage { id: 1, request: Request::AddAccount { name: "Work".into(), folder: None, runtime: Some("codex".into()) } }, r#"{"id":1,"type":"add_account","name":"Work","runtime":"codex"}"#);
     pinned(ClientMessage { id: 2, request: Request::AddAccount { name: "Work".into(), folder: None, runtime: None } }, r#"{"id":2,"type":"add_account","name":"Work"}"#);
@@ -35,7 +35,7 @@ fn codex_as_the_second_runtime_round_trips() {
     );
     assert_eq!(accounts::default_of("codex"), Some("codex-default"));
     assert_eq!(accounts::default_of("claude"), Some("default"));
-    assert_eq!(accounts::default_of("gemini"), None);
+    assert_eq!(accounts::default_of("unknown"), None);
     assert_eq!(accounts::proposed_folder_for("codex", "Work", "/Users/example"), "/Users/example/.codex-work");
     assert_eq!(accounts::proposed_folder("Work", "/Users/example"), "/Users/example/.claude-work");
 }

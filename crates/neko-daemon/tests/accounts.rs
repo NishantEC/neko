@@ -128,8 +128,8 @@ fn an_account_is_added_signed_in_through_the_cli_and_its_folder_reaches_a_run_as
     let r = rig("accounts-env");
     let mut c = r.client();
     let list = accounts(&mut c, false);
-    assert_eq!(list.len(), 2, "Claude's default and Codex's, each with no folder");
-    assert_eq!(list[1].id, "codex-default");
+    assert_eq!(list.len(), 3, "Claude's default, Codex's and Gemini's, each with no folder");
+    assert_eq!((list[1].id.as_str(), list[2].id.as_str()), ("codex-default", "gemini-default"));
     assert!(list[0].is_default() && list[0].folder.is_none() && list[0].name == "Default");
 
     let personal = add(&mut c, "Personal");

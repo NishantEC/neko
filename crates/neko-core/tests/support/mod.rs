@@ -275,3 +275,16 @@ pub fn codex_on_fake() -> neko_core::codex::CodexRuntime {
     let home = HOME.get_or_init(|| scratch::dir("neko-fake-codex-home"));
     neko_core::codex::CodexRuntime::new(Some(PathBuf::from(env!("CARGO_BIN_EXE_neko-fake-codex"))), fake_cli()).with_env("HOME", &home.to_string_lossy())
 }
+
+/// The Gemini runtime on the fake Gemini CLI (its agent protocol), with the fake Claude as the run guard and a HOME of its own that holds a login
+/// (a Gemini login is a file in `~/.gemini`).
+pub fn gemini_on_fake() -> neko_core::gemini::GeminiRuntime {
+    static HOME: std::sync::OnceLock<PathBuf> = std::sync::OnceLock::new();
+    let home = HOME.get_or_init(|| {
+        let h = scratch::dir("neko-fake-gemini-home");
+        std::fs::create_dir_all(h.join(".gemini")).unwrap();
+        std::fs::write(h.join(".gemini/oauth_creds.json"), "{}").unwrap();
+        h
+    });
+    neko_core::gemini::GeminiRuntime::new(Some(PathBuf::from(env!("CARGO_BIN_EXE_neko-fake-gemini"))), fake_cli()).with_env("HOME", &home.to_string_lossy())
+}
