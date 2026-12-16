@@ -48,3 +48,11 @@ name = "neko-fake-gh"
 path = "src/bin/neko-fake-gh.rs"
 test = false
 doctest = false
+
+# A stand-in for the `codex` CLI: its app server (JSON-RPC on stdio), scripted by a token in the words like the fake Claude. Tests and the QA rig
+# use it, never the real `codex` and never a model. Built with the workspace's tests; never shipped.
+[[bin]]
+name = "neko-fake-codex"
+path = "src/bin/neko-fake-codex.rs"
+test = false
+doctest = false

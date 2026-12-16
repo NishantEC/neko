@@ -596,6 +596,11 @@ const MIGRATIONS: &[Migration] = &[
     INSERT INTO limits_by_account (account, kind, utilization, status, resets_at_ms, seen_ms) SELECT 'default', kind, utilization, status, resets_at_ms, seen_ms FROM limits;
     DROP TABLE limits;
     ALTER TABLE limits_by_account RENAME TO limits;"),
+    // 40 (Codex as the second runtime, docs/knowledge/codex.md; protocol 58): the account every Neko has for Codex, `codex-default`: Codex's own
+    // `~/.codex`, no folder, `runtime = 'codex'`. A thread is on Codex when its account is a Codex one. Nothing else changes: `runs.runtime`
+    // already records which runtime made each run.
+    Migration::Sql("UPDATE accounts SET name = name || ' (Claude)', name_key = name_key || ' (claude)' WHERE name_key = 'codex';
+    INSERT OR IGNORE INTO accounts (id, name, name_key, runtime, folder, created_ms) VALUES ('codex-default', 'Codex', 'codex', 'codex', NULL, 0);"),
 ];
 
 /// Migration 9's step: each task's `latest_line` from its newest agent words.

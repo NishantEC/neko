@@ -12,3 +12,8 @@ fn the_fake_runtime_keeps_the_contract() {
 fn claude_code_on_the_fake_cli_keeps_the_contract() {
     contract_suite(&claude_on_fake());
 }
+
+#[test]
+fn codex_on_the_fake_cli_keeps_the_contract() {
+    contract_suite(&codex_on_fake());
+}

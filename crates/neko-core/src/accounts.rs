@@ -42,7 +42,7 @@ impl Store {
 
     /// Every account, the default one first, then in the order they were added. Nothing about sign-in or limits: the daemon fills those.
     pub fn accounts(&self) -> Result<Vec<Account>, StoreError> {
-        let mut st = self.conn.prepare_cached("SELECT id, name, folder, created_ms, runtime FROM accounts ORDER BY id != 'default', created_ms, id")?;
+        let mut st = self.conn.prepare_cached("SELECT id, name, folder, created_ms, runtime FROM accounts ORDER BY id != 'default', id != 'codex-default', created_ms, id")?;
         let rows = st.query_map([], Self::account_row)?;
         let mut v = rows.collect::<Result<Vec<_>, _>>()?;
         for a in &mut v {
@@ -68,8 +68,13 @@ impl Store {
     /// Adds an account. `folder` is the configuration folder, already made absolute. The name is cleaned and must be new (without regard
     /// to case); the folder must not be another account's or Claude Code's own.
     pub fn add_account(&mut self, id: &str, name: &str, folder: &str, now_ms: i64) -> Result<(Account, u64), AccountError> {
+        self.add_account_for(id, accounts::CLAUDE, name, folder, now_ms)
+    }
+
+    /// Adds an account of a runtime (`claude` or `codex`).
+    pub fn add_account_for(&mut self, id: &str, runtime: &str, name: &str, folder: &str, now_ms: i64) -> Result<(Account, u64), AccountError> {
         let name = accounts::clean_name(name).ok_or_else(|| AccountError::Name("Give the account a name, such as Work or Personal.".to_owned()))?;
-        if self.accounts()?.len() >= accounts::MAX_ACCOUNTS {
+        if self.accounts()?.iter().filter(|a| a.id != accounts::CODEX_DEFAULT).count() >= accounts::MAX_ACCOUNTS {
             return Err(AccountError::Refused(format!("Neko keeps at most {} accounts.", accounts::MAX_ACCOUNTS)));
         }
         if self.conn.query_row("SELECT 1 FROM accounts WHERE name_key = ?1", [name_key(&name)], |_| Ok(())).optional()?.is_some() {
@@ -79,7 +84,7 @@ impl Store {
             return Err(AccountError::Refused("Another account already uses that folder.".to_owned()));
         }
         let tx = self.conn.transaction()?;
-        tx.execute("INSERT INTO accounts (id, name, name_key, folder, created_ms) VALUES (?1, ?2, ?3, ?4, ?5)", params![id, name, name_key(&name), folder, now_ms])?;
+        tx.execute("INSERT INTO accounts (id, name, name_key, runtime, folder, created_ms) VALUES (?1, ?2, ?3, ?4, ?5, ?6)", params![id, name, name_key(&name), runtime, folder, now_ms])?;
         let seq = crate::records::log_event(&tx, now_ms, id, "account_added", serde_json::json!({ "name": name }))?;
         tx.commit()?;
         let a = self.account(id)?.ok_or_else(|| AccountError::Store("the account was not kept".to_owned()))?;
@@ -107,6 +112,9 @@ impl Store {
     pub fn remove_account(&mut self, id: &str, now_ms: i64) -> Result<u64, AccountError> {
         if id == DEFAULT {
             return Err(AccountError::Refused("The default account is Claude Code's own and stays.".to_owned()));
+        }
+        if id == accounts::CODEX_DEFAULT {
+            return Err(AccountError::Refused("The Codex account is Codex's own and stays.".to_owned()));
         }
         let Some(a) = self.account(id)? else { return Err(AccountError::Refused("There is no such account.".to_owned())) };
         if a.threads > 0 {
@@ -146,6 +154,16 @@ impl Store {
         Ok(a.flatten())
     }
 
+    /// The runtime and the account the run that holds `session` used: a conversation lives in that runtime's own session files and in that
+    /// account's folder, so a run on another runtime or account cannot resume it (docs/knowledge/codex.md, accounts.md).
+    pub fn origin_of_session(&self, task: &TaskId, session: &str) -> Result<Option<(String, String)>, StoreError> {
+        let row: Option<(String, Option<String>)> = self.conn.query_row("SELECT runtime, account FROM runs WHERE task_id = ?1 AND session = ?2 ORDER BY started_ms DESC LIMIT 1", params![task.0, session], |r| Ok((r.get(0)?, r.get(1)?))).optional()?;
+        Ok(row.map(|(runtime, account)| {
+            let account = account.unwrap_or_else(|| accounts::default_of(&runtime).unwrap_or(DEFAULT).to_owned());
+            (runtime, account)
+        }))
+    }
+
     fn account_key(scope: accounts::AccountScope, id: &str) -> String {
         match scope {
             accounts::AccountScope::Cat => format!("account:cat:{id}"),
@@ -174,6 +192,13 @@ impl Store {
     /// The account a thread's next run uses: its own choice, else its cat's, else its project's, else the default one. A kitten has
     /// its thread's. An id that is no longer an account (removed) reads as the default.
     pub fn resolve_account(&self, task: &Task) -> Result<String, StoreError> {
+        // A kitten that was started on another runtime or account than its thread (`start_subagent {runtime}`) keeps its own.
+        if task.subagent.is_some()
+            && let Some(own) = task.choices.account.as_deref()
+            && self.conn.query_row("SELECT 1 FROM accounts WHERE id = ?1", [own], |_| Ok(())).optional()?.is_some()
+        {
+            return Ok(own.to_owned());
+        }
         let root;
         let task = match &task.subagent {
             Some(s) if s.root != task.id => {

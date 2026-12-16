@@ -26,6 +26,9 @@ pub struct Detection {
     pub login: Option<Login>,
     /// Its `--help` lists `--effort` (protocol 30): a thread's Effort chip is shown only then.
     pub effort: bool,
+    /// The models the CLI itself lists, when it has a catalogue to read for free (Codex: `codex debug models`); empty when the runtime's
+    /// models are known by heart (Claude Code's aliases).
+    pub models: Vec<neko_protocol::ModelChoice>,
 }
 
 /// Which login the CLI uses, as it says.

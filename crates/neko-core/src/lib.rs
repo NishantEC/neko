@@ -14,6 +14,7 @@ pub mod checkpoint;
 pub mod checks;
 pub mod recipes;
 pub mod claude;
+pub mod codex;
 pub mod clock;
 pub mod conductor;
 pub mod dev;

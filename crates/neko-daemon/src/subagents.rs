@@ -807,6 +807,32 @@ fn start(shared: &Arc<Shared>, run: &McpRun, args: &Value) -> Value {
             }
         }
     }
+    // Another runtime and model than its thread's (docs/knowledge/codex.md, "Kittens"): a kitten on Codex under a Claude thread, or the other way.
+    // The runtime's own account is the kitten's, kept on the kitten; its thread is not moved. Refused, in words, when it cannot run here.
+    let model = args["model"].as_str().map(str::trim).filter(|m| !m.is_empty()).map(str::to_owned);
+    if model.as_deref().is_some_and(|m| m.len() > 80 || m.chars().any(|c| c.is_control() || c.is_whitespace())) {
+        return answer("model is one word, as the runtime takes it.", true);
+    }
+    let account = match args["runtime"].as_str().map(str::trim).filter(|r| !r.is_empty()) {
+        None => None,
+        Some(rt) => match neko_protocol::accounts::default_of(rt) {
+            None => return answer(format!("Runtime {rt} is not one of claude and codex."), true),
+            Some(own) => {
+                let starter = lock(&shared.core).store.get_task(&run.task).ok().flatten();
+                let here = starter.as_ref().map(|t| crate::accounts::runtime_for(shared, t));
+                let Some(runtime) = shared.runs.runtimes.iter().find(|r| r.id() == rt).cloned() else { return answer(format!("Neko cannot run {rt} yet."), true) };
+                let found = shared.runs.detections(Duration::from_secs(60)).remove(rt).unwrap_or_default();
+                if !found.found {
+                    return answer(format!("{} is not installed on this Mac, so no kitten was started on it. Start the kitten without a runtime, or do this part yourself.", runtime.name()), true);
+                }
+                if found.signed_in == Some(false) {
+                    return answer(format!("{} is not signed in on this Mac, so no kitten was started on it.", runtime.name()), true);
+                }
+                // Its thread's own runtime: nothing to say, the kitten works on its thread's account as always.
+                (here.as_deref() != Some(rt)).then(|| own.to_owned())
+            }
+        },
+    };
     let mut draft = args["draft"].as_bool().unwrap_or(false);
     if shared.stopping.load(Ordering::SeqCst) {
         return answer("Neko is stopping.", true);
@@ -833,9 +859,10 @@ fn start(shared: &Arc<Shared>, run: &McpRun, args: &Value) -> Value {
         let mut core = lock(&shared.core);
         match core.create_subagent(&run.task, title, prompt, NewSubagent { placement, after, draft }) {
             Ok((mut sub, rev)) => {
-                if let Some(a) = access {
+                let own = neko_protocol::Choices { access, model: model.clone(), account: account.clone(), ..Default::default() };
+                if !own.is_empty() {
                     let now = core.now();
-                    if let Ok((t, _)) = core.store.set_choices(&sub.id, &neko_protocol::Choices { access: Some(a), ..Default::default() }, now) {
+                    if let Ok((t, _)) = core.store.set_choices(&sub.id, &own, now) {
                         sub = t;
                     }
                 }

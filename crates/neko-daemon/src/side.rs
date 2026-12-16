@@ -116,12 +116,12 @@ pub fn ask(shared: &Arc<Shared>, task_id: &TaskId, side: &str, question: &str) -
             neko_core::workplace::PlaceError::Other(w) => w,
         });
     }
-    let settings = lock(&shared.core).store.settings().ok();
-    let runtime_id = settings.as_ref().map_or("claude".to_owned(), |s| s.runtime.clone());
+    let fresh = lock(&shared.core).store.get_task(task_id).ok().flatten().unwrap_or_else(|| task.clone());
+    // On the runtime the thread is on now (its account's), asking the session its newest run made.
+    let runtime_id = crate::accounts::runtime_for(shared, &fresh);
     let Some(runtime) = shared.runs.runtimes.iter().find(|r| r.id() == runtime_id).cloned() else {
         return refused(format!("Neko cannot run {runtime_id} yet."));
     };
-    let fresh = lock(&shared.core).store.get_task(task_id).ok().flatten().unwrap_or_else(|| task.clone());
     let spec = StartSpec {
         words: question.to_owned(),
         workdir: PathBuf::from(&place.workdir),

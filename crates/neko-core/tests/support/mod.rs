@@ -206,7 +206,7 @@ impl Runtime for FakeRuntime {
         "fake install"
     }
     fn detect(&self) -> Detection {
-        Detection { found: true, path: None, version: Some("1.0".into()), signed_in: Some(true), login: None, effort: false }
+        Detection { found: true, path: None, version: Some("1.0".into()), signed_in: Some(true), login: None, effort: false, models: Vec::new() }
     }
     fn start(&self, spec: StartSpec) -> Result<Started, Failure> {
         if !spec.workdir.is_dir() {
@@ -267,4 +267,11 @@ pub fn claude_on_fake() -> neko_core::claude::ClaudeRuntime {
     static HOME: std::sync::OnceLock<PathBuf> = std::sync::OnceLock::new();
     let home = HOME.get_or_init(|| scratch::dir("neko-fake-home"));
     neko_core::claude::ClaudeRuntime::new(Some(fake_cli()), fake_cli()).with_env("HOME", &home.to_string_lossy())
+}
+
+/// The Codex runtime on the fake Codex CLI (its app server), with the fake Claude as the run guard (any of the fakes is one) and a HOME of its own.
+pub fn codex_on_fake() -> neko_core::codex::CodexRuntime {
+    static HOME: std::sync::OnceLock<PathBuf> = std::sync::OnceLock::new();
+    let home = HOME.get_or_init(|| scratch::dir("neko-fake-codex-home"));
+    neko_core::codex::CodexRuntime::new(Some(PathBuf::from(env!("CARGO_BIN_EXE_neko-fake-codex"))), fake_cli()).with_env("HOME", &home.to_string_lossy())
 }

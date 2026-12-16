@@ -40,17 +40,26 @@ fn forget(a: &Account) {
     lock(&STATUS).retain(|(key, _, _)| *key != k);
 }
 
-fn claude(shared: &Shared) -> Option<Arc<dyn neko_core::runtime::Runtime>> {
-    shared.runs.runtimes.iter().find(|r| r.id() == "claude").or_else(|| shared.runs.runtimes.first()).cloned()
+/// The runtime an account logs in to (`claude`, `codex`), or the first one Neko has when it is none Neko knows.
+fn runtime_of(shared: &Shared, runtime: &str) -> Option<Arc<dyn neko_core::runtime::Runtime>> {
+    shared.runs.runtimes.iter().find(|r| r.id() == runtime).or_else(|| shared.runs.runtimes.first()).cloned()
+}
+
+/// How a login is worded: "Claude subscription (Max)", "ChatGPT subscription".
+fn vendor(runtime: &str) -> &'static str {
+    match runtime {
+        accounts::CODEX => "ChatGPT",
+        _ => "Claude",
+    }
 }
 
 /// Whether an account is signed in and how, from the CLI, no older than `max_age`. The default account is detection's (Claude Code's own
 /// folder); another is the CLI asked with its folder. Never called with a lock held: it may run the CLI.
 fn status_of(shared: &Shared, a: &Account, max_age: Duration) -> Status {
-    let Some(runtime) = claude(shared) else { return (None, None) };
+    let Some(runtime) = runtime_of(shared, &a.runtime) else { return (None, None) };
     let Some(folder) = a.folder.as_deref().filter(|_| !a.is_default()) else {
         let d = shared.runs.detections(max_age).remove(runtime.id()).unwrap_or_default();
-        return (if d.found { d.signed_in } else { None }, d.login.map(|l| l.words("Claude")));
+        return (if d.found { d.signed_in } else { None }, d.login.map(|l| l.words(vendor(&a.runtime))));
     };
     let key = key_of(a);
     if let Some((_, at, s)) = lock(&STATUS).iter().find(|(k, _, _)| *k == key)
@@ -59,7 +68,7 @@ fn status_of(shared: &Shared, a: &Account, max_age: Duration) -> Status {
         return s.clone();
     }
     let (signed_in, login) = runtime.account_status(Path::new(folder));
-    let s: Status = (signed_in, login.map(|l| l.words("Claude")));
+    let s: Status = (signed_in, login.map(|l| l.words(vendor(&a.runtime))));
     let mut cache = lock(&STATUS);
     cache.retain(|(k, _, _)| *k != key);
     cache.push((key, Instant::now(), s.clone()));
@@ -158,7 +167,7 @@ pub fn handle(shared: &Arc<Shared>, conn: u64, request: Request) -> Reply {
             }
             Reply::Accounts { accounts: list(shared, FRESH) }
         }
-        Request::AddAccount { name, folder } => add(shared, &name, folder.as_deref()),
+        Request::AddAccount { name, folder, runtime } => add(shared, &name, folder.as_deref(), runtime.as_deref().unwrap_or(accounts::CLAUDE)),
         Request::RenameAccount { account, name } => {
             let made = {
                 let mut core = lock(&shared.core);
@@ -195,7 +204,10 @@ pub fn handle(shared: &Arc<Shared>, conn: u64, request: Request) -> Reply {
     }
 }
 
-fn add(shared: &Arc<Shared>, name: &str, folder: Option<&str>) -> Reply {
+fn add(shared: &Arc<Shared>, name: &str, folder: Option<&str>, runtime: &str) -> Reply {
+    if accounts::default_of(runtime).is_none() || !shared.runs.runtimes.iter().any(|r| r.id() == runtime) {
+        return refused(ErrorCode::Refused, format!("Neko cannot run {runtime} yet."));
+    }
     let Some(clean) = accounts::clean_name(name) else { return refused(ErrorCode::InvalidName, "Give the account a name, such as Work or Personal.") };
     let Some(home) = home() else { return refused(ErrorCode::Refused, "Neko cannot find your home folder to put the account's folder in.") };
     let chosen = match folder.map(str::trim).filter(|f| !f.is_empty()) {
@@ -203,14 +215,14 @@ fn add(shared: &Arc<Shared>, name: &str, folder: Option<&str>) -> Reply {
             Some(p) => p,
             None => return refused(ErrorCode::InvalidFolder, "That folder cannot be used."),
         },
-        None => PathBuf::from(accounts::proposed_folder(&clean, &home.to_string_lossy())),
+        None => PathBuf::from(accounts::proposed_folder_for(runtime, &clean, &home.to_string_lossy())),
     };
     if !chosen.is_absolute() {
-        return refused(ErrorCode::InvalidFolder, "Give the folder as a full path, such as ~/.claude-work.");
+        return refused(ErrorCode::InvalidFolder, if runtime == accounts::CODEX { "Give the folder as a full path, such as ~/.codex-work." } else { "Give the folder as a full path, such as ~/.claude-work." });
     }
-    // Claude Code's own folder is the default account; the home folder itself is no account's.
-    if chosen == home.join(".claude") || chosen == home || chosen == Path::new("/") {
-        return refused(ErrorCode::Refused, "That folder is Claude Code's own, which is the Default account. Choose another folder.");
+    // The runtime's own folder is its default account's; the home folder itself is no account's.
+    if chosen == home.join(".claude") || chosen == home.join(".codex") || chosen == home || chosen == Path::new("/") {
+        return refused(ErrorCode::Refused, "That folder is an agent's own, which is its default account. Choose another folder.");
     }
     if chosen.exists() && !chosen.is_dir() {
         return refused(ErrorCode::InvalidFolder, "That path is a file, not a folder.");
@@ -224,7 +236,7 @@ fn add(shared: &Arc<Shared>, name: &str, folder: Option<&str>) -> Reply {
         let mut core = lock(&shared.core);
         let now = core.now();
         let id = core.new_id("acct");
-        core.store.add_account(&id, &clean, &chosen.to_string_lossy(), now).map(|(a, _)| a)
+        core.store.add_account_for(&id, runtime, &clean, &chosen.to_string_lossy(), now).map(|(a, _)| a)
     };
     match made {
         Ok(a) => {
@@ -259,7 +271,19 @@ pub fn set_for_thread(shared: &Arc<Shared>, task: &TaskId, account: &str) -> Rep
     }
     let mut core = lock(&shared.core);
     let now = core.now();
-    match core.store.set_task_account(task, account, now) {
+    // The thread's runtime now: its pinned account's, else the one a run would use. A model belongs to one runtime: going to the other one
+    // drops it (the Provider menu then offers that runtime's own), so a Claude alias is never sent to Codex nor the other way.
+    let before = core.store.resolve_account(&t).ok().and_then(|id| core.store.account(&id).ok().flatten()).map(|a| a.runtime);
+    let after = core.store.account(account).ok().flatten().map(|a| a.runtime);
+    let changed_runtime = before != after;
+    match core.store.set_task_account(task, account, now).and_then(|(t, rev)| {
+        if changed_runtime && t.choices.model.is_some() {
+            let c = neko_protocol::Choices { model: None, ..t.choices.clone() };
+            core.store.set_choices(task, &c, now)
+        } else {
+            Ok((t, rev))
+        }
+    }) {
         Ok((task, revision)) => {
             drop(core);
             shared.broadcast(&ServerMessage::Event { revision, change: Change::TaskUpdated { task: task.clone() } });
@@ -335,15 +359,15 @@ fn set_default(shared: &Arc<Shared>, scope: AccountScope, id: &str, account: Opt
 /// themselves. Nothing typed or shown in it is read, kept or sent anywhere.
 fn sign_in(shared: &Arc<Shared>, conn: u64, account: &str, cols: Option<u16>, rows: Option<u16>) -> Reply {
     let Some(a) = lock(&shared.core).store.account(account).ok().flatten() else { return refused(ErrorCode::NotFound, "There is no such account.") };
-    let Some(runtime) = claude(shared) else { return refused(ErrorCode::Refused, "Claude Code is not installed on this Mac.") };
+    let Some(runtime) = runtime_of(shared, &a.runtime) else { return refused(ErrorCode::Refused, "That agent is not installed on this Mac.") };
     let Some(folder) = a.folder.as_deref().map(PathBuf::from) else {
-        // Claude Code's own folder: the person signs in as they always did, in Terminal.
-        return refused(ErrorCode::Refused, format!("The Default account is Claude Code's own. Run `{}` in Terminal to sign it in.", runtime.sign_in_line()));
+        // The agent's own folder: the person signs in as they always did, in Terminal.
+        return refused(ErrorCode::Refused, format!("The {} account is {}'s own. Run `{}` in Terminal to sign it in.", a.name, runtime.name(), runtime.sign_in_line()));
     };
     if !folder.exists() {
         let _ = make_private(&folder);
     }
-    let Some(cmd) = runtime.sign_in_command(&folder) else { return refused(ErrorCode::Refused, "Claude Code is not installed on this Mac.") };
+    let Some(cmd) = runtime.sign_in_command(&folder) else { return refused(ErrorCode::Refused, format!("{} is not installed on this Mac.", runtime.name())) };
     forget(&a);
     crate::terminals::open_sign_in(shared, conn, &a, &cmd, cols.unwrap_or(neko_protocol::terminal::DEFAULT_COLS), rows.unwrap_or(neko_protocol::terminal::DEFAULT_ROWS))
 }
@@ -358,9 +382,11 @@ pub fn resolve(shared: &Shared, task: &Task) -> String {
 pub fn pin_for_run(shared: &Arc<Shared>, task: &Task) -> (String, Option<PathBuf>) {
     let (id, folder, pinned) = {
         let mut core = lock(&shared.core);
+        // A kitten started on another runtime or account than its thread has one of its own (`start_subagent {runtime}`): it is pinned on the kitten.
+        let own = task.subagent.is_some() && core.store.get_task(&task.id).ok().flatten().is_some_and(|t| t.choices.account.is_some());
         let root = match &task.subagent {
-            Some(s) => core.store.get_task(&s.root).ok().flatten().unwrap_or_else(|| task.clone()),
-            None => core.store.get_task(&task.id).ok().flatten().unwrap_or_else(|| task.clone()),
+            Some(s) if !own => core.store.get_task(&s.root).ok().flatten().unwrap_or_else(|| task.clone()),
+            _ => core.store.get_task(&task.id).ok().flatten().unwrap_or_else(|| task.clone()),
         };
         let id = core.store.resolve_account(&root).unwrap_or_else(|_| DEFAULT.to_owned());
         let mut pinned = None;
@@ -392,16 +418,27 @@ pub struct Handoff {
 /// Whether the run about to start, on `account`, must start a session of its own: `resume` is the session it would resume, and the
 /// account whose run made it is read from the run. The same run-start path will carry a switch of runtime (Claude to another agent):
 /// the test is the same, the account (and then the runtime) of the conversation differs from the one the run is for.
-pub fn handoff(shared: &Arc<Shared>, task: &Task, resume: Option<&str>, account: &str) -> Option<Handoff> {
+pub fn handoff(shared: &Arc<Shared>, task: &Task, resume: Option<&str>, runtime: &str, account: &str) -> Option<Handoff> {
     let resume = resume?;
     let (runs, parts, from_name, to_name) = {
         let core = lock(&shared.core);
-        let from = core.store.account_of_session(&task.id, resume).ok().flatten().unwrap_or_else(|| DEFAULT.to_owned());
-        if from == account {
+        // The conversation lives in its runtime's own session files and its account's folder: a run on another runtime or another account
+        // starts a session of its own, from a summary.
+        let (from_runtime, from) = core.store.origin_of_session(&task.id, resume).ok().flatten().unwrap_or_else(|| (accounts::CLAUDE.to_owned(), DEFAULT.to_owned()));
+        if from == account && from_runtime == runtime {
             return None;
         }
-        let name = |id: &str| core.store.account(id).ok().flatten().map_or_else(|| id.to_owned(), |a| a.name);
-        let (from_name, to_name) = (name(&from), name(account));
+        // Another runtime is said by its name ("Codex"), with the account's when it is not that runtime's own; the same runtime, by the account's name.
+        let name = |rt: &str, id: &str| {
+            let a = core.store.account(id).ok().flatten();
+            match (from_runtime == runtime, a) {
+                (true, Some(a)) => a.name,
+                (false, Some(a)) if a.is_default() => accounts::runtime_words(rt).to_owned(),
+                (false, Some(a)) => format!("{} ({})", accounts::runtime_words(rt), a.name),
+                (_, None) => id.to_owned(),
+            }
+        };
+        let (from_name, to_name) = (name(&from_runtime, &from), name(runtime, account));
         (core.store.runs_of(&task.id).unwrap_or_default(), core.store.parts_of(&task.id).unwrap_or_default(), from_name, to_name)
     };
     let last = runs.last()?;
@@ -419,6 +456,13 @@ pub fn handoff(shared: &Arc<Shared>, task: &Task, resume: Option<&str>, account:
     Some(Handoff { to: to_name, context })
 }
 
+/// The runtime `task`'s next run is on: its account's (a Codex account is a thread on Codex), else Settings' runtime.
+pub fn runtime_for(shared: &Shared, task: &Task) -> String {
+    let core = lock(&shared.core);
+    let account = core.store.resolve_account(task).ok().and_then(|id| core.store.account(&id).ok().flatten());
+    account.map(|a| a.runtime).or_else(|| core.store.settings().ok().map(|s| s.runtime)).unwrap_or_else(|| accounts::CLAUDE.to_owned())
+}
+
 /// The folder `task`'s runs use, for what resumes its conversation without a run of its own (a side question). None: Claude Code's own.
 pub fn config_dir_of(shared: &Shared, task: &Task) -> Option<PathBuf> {
     let core = lock(&shared.core);
@@ -429,10 +473,10 @@ pub fn config_dir_of(shared: &Shared, task: &Task) -> Option<PathBuf> {
 /// Whether the CLI says this account is signed out (it must say so: unknown is not signed out). Asked at a run's start for an account other
 /// than the default one, which has the band for it.
 pub fn signed_out(shared: &Shared, id: &str) -> Option<String> {
-    if id == DEFAULT {
+    let a = lock(&shared.core).store.account(id).ok().flatten()?;
+    if a.is_default() {
         return None;
     }
-    let a = lock(&shared.core).store.account(id).ok().flatten()?;
     (status_of(shared, &a, FRESH).0 == Some(false)).then_some(a.name)
 }
 

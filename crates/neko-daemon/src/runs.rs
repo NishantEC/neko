@@ -185,7 +185,7 @@ impl Runs {
     /// Claude Code settings count too (the newest task's).
     pub fn infos(&self, fresh: Duration, folder: Option<&std::path::Path>) -> Vec<RuntimeInfo> {
         let found = self.detections(fresh);
-        let mut list: Vec<RuntimeInfo> = self
+        let list: Vec<RuntimeInfo> = self
             .runtimes
             .iter()
             .map(|r| {
@@ -203,29 +203,10 @@ impl Runs {
                     // What its own settings let it do without asking: read, never written.
                     rules: (r.id() == "claude" && d.found).then(|| std::env::var_os("HOME").map(|h| neko_core::claude::rules::summary(std::path::Path::new(&h), folder))).flatten(),
                     effort: d.effort,
+                    models: d.models,
                 }
             })
             .collect();
-        // Codex: listed so the person knows where it stands; this Neko cannot run it yet.
-        let codex = neko_core::find::find("codex", None);
-        let version = codex.as_ref().and_then(|p| {
-            let mut c = std::process::Command::new(p);
-            c.arg("--version").stdin(std::process::Stdio::null()).stderr(std::process::Stdio::null());
-            neko_core::find::run_for(c, Duration::from_secs(5)).and_then(|o| String::from_utf8_lossy(&o.stdout).lines().next().map(|l| l.trim().trim_start_matches("codex-cli").trim().to_owned()))
-        });
-        list.push(RuntimeInfo {
-            id: "codex".into(),
-            name: "Codex".into(),
-            found: codex.is_some(),
-            version,
-            signed_in: None,
-            login: None,
-            sign_in: "codex login".into(),
-            install: "npm install -g @openai/codex".into(),
-            supported: false,
-            rules: None,
-            effort: false,
-        });
         list
     }
 }
@@ -233,6 +214,7 @@ impl Runs {
 fn vendor(id: &str) -> &'static str {
     match id {
         "claude" => "Claude",
+        "codex" => "ChatGPT",
         _ => "Agent",
     }
 }
@@ -442,10 +424,15 @@ fn run(shared: &Arc<Shared>, task: &Task, words: Option<String>, wake: Option<Ve
         let now = core.now();
         let _ = core.store.set_place(&task.id, &place, now);
     }
+    // The thread's own choices (the composer's chips, protocol 30) are read now, so a choice made while the last run ended counts.
+    let fresh = lock(&shared.core).store.get_task(&task.id).ok().flatten().unwrap_or_else(|| task.clone());
+    // The account this run uses (docs/knowledge/accounts.md) says which runtime it is on: a Codex account is a thread on Codex (docs/knowledge/codex.md).
+    let wanted = crate::accounts::resolve(shared, &fresh);
+    let runtime_id = crate::accounts::runtime_for(shared, &fresh);
     let settings = lock(&shared.core).store.settings().unwrap_or(neko_protocol::Settings { runtime: "claude".into(), permission_mode: Default::default(), own_mcp: false, queue_first: false, ask_first_subagent: false, mac_may_sleep: false, resume_after_restart: false, settle_after_done: false });
-    let Some(runtime) = shared.runs.runtimes.iter().find(|r| r.id() == settings.runtime).cloned() else {
+    let Some(runtime) = shared.runs.runtimes.iter().find(|r| r.id() == runtime_id).cloned() else {
         keep_words(&words);
-        fail_before_run(shared, task, format!("Neko cannot run {} yet.", settings.runtime), Some("Choose Claude Code in Settings (⌘,), then send a follow-up.".into()), None);
+        fail_before_run(shared, task, format!("Neko cannot run {runtime_id} yet."), Some("Choose Claude Code in Settings (⌘,), then send a follow-up.".into()), None);
         return release(shared, &task.id, cancelled);
     };
     let detected = shared.runs.detections(Duration::from_secs(60)).remove(runtime.id()).unwrap_or_default();
@@ -496,11 +483,8 @@ fn run(shared: &Arc<Shared>, task: &Task, words: Option<String>, wake: Option<Ve
     let asked_before = lock(&shared.core).store.newest_ask(&task.id).ok().flatten().map(|a| a.chain).unwrap_or_default();
     let own = handed.as_ref().filter(|h| h.own);
     // Everything else a Cattain hands (its crew, and kittens working for it or its crew) never has more access than the Cattain.
-    // The thread's own choices (the composer's chips, protocol 30) are read now, so a choice made while the last run ended counts.
-    let fresh = lock(&shared.core).store.get_task(&task.id).ok().flatten().unwrap_or_else(|| task.clone());
-    // The Claude account this run uses (docs/knowledge/accounts.md): the thread's own choice, else its cat's, its project's, else the default
-    // one, pinned on the thread by its first run. One that the CLI says is signed out fails before anything starts, for that account alone.
-    let wanted = crate::accounts::resolve(shared, &fresh);
+    // The account is the thread's own choice, else its cat's, its project's, else the runtime's default one, pinned on the thread by its first
+    // run. One that the CLI says is signed out fails before anything starts, for that account alone.
     if let Some(name) = crate::accounts::signed_out(shared, &wanted) {
         keep_words(&words);
         fail_before_run(shared, task, format!("{name} has no sign-in yet."), Some("Sign it in under Settings \u{25b8} Accounts, then send a follow-up.".into()), None);
@@ -509,7 +493,7 @@ fn run(shared: &Arc<Shared>, task: &Task, words: Option<String>, wake: Option<Ve
     let (account_id, config_dir) = crate::accounts::pin_for_run(shared, &fresh);
     // When the account is not the one the conversation lives in, this run starts a session of its own on the new account, told what was
     // done so far; a run on the same account resumes as always (docs/knowledge/accounts.md, "Continuing on another account").
-    let handoff = crate::accounts::handoff(shared, &fresh, resume.as_deref(), &account_id);
+    let handoff = crate::accounts::handoff(shared, &fresh, resume.as_deref(), runtime.id(), &account_id);
     let (resume, forking) = if handoff.is_some() { (None, false) } else { (resume, forking) };
     let person_mode = crate::choices::thread_mode(shared, &fresh, settings.permission_mode);
     // What the thread has, for the runs Neko starts by itself in it: Settings' Full access counts, and so does the thread's own.
@@ -525,7 +509,8 @@ fn run(shared: &Arc<Shared>, task: &Task, words: Option<String>, wake: Option<Ve
     } else {
         person_mode
     };
-    let model = fresh.choices.model.clone().or_else(|| own.and_then(|h| h.cat.model.clone()));
+    // A model belongs to one runtime: a cat's model is a Claude alias, so a thread of it on another runtime has the runtime's own default.
+    let model = fresh.choices.model.clone().or_else(|| own.filter(|_| runtime.id() == "claude").and_then(|h| h.cat.model.clone()));
     let effort = fresh.choices.effort.map(|e| e.flag().to_owned());
     let read_too = handed.as_ref().map(|h| lock(&shared.core).read_too(h)).unwrap_or_default();
     let begun = {
@@ -710,11 +695,19 @@ fn run(shared: &Arc<Shared>, task: &Task, words: Option<String>, wake: Option<Ve
     let link = neko_core::runtime::McpLink { port: shared.port, secret: mcp_secret };
     let plugin_files = crate::plugins::for_run(shared, &shared.runs.data_dir, &handed.as_ref().map_or_else(|| task.cat.clone().unwrap_or_default(), |h| h.cat.id.clone()), &task.workspace, &run_id.0, &mcp_helper, &link);
 
+    // Codex is given Neko's own tools (the kittens) and nothing else: a plugin's tools, and the Outbox that holds the ones that send, work through
+    // Claude Code's hook, which Codex has not. Said in the thread, so nothing is quietly missing (docs/knowledge/codex.md).
+    let on_claude = runtime.id() == "claude";
+    let mut left_out = plugin_files.left_out.clone();
+    if !on_claude && !plugin_files.names.is_empty() {
+        left_out.push(format!("Plugins do not work on {} yet: {} {} left out of this run.", runtime.name(), plugin_files.names.join(", "), if plugin_files.names.len() == 1 { "was" } else { "were" }));
+    }
+    let (plugin_names, outbox) = if on_claude { (plugin_files.names.clone(), plugin_files.outbox.clone()) } else { (Vec::new(), Vec::new()) };
     {
         let mut b = lock(&book);
-        b.set_plugins(plugin_files.names.clone());
-        b.set_outbox(plugin_files.outbox.clone(), started_by_neko(task, words.as_deref(), wake.is_some()));
-        for words in &plugin_files.left_out {
+        b.set_plugins(plugin_names);
+        b.set_outbox(outbox.clone(), started_by_neko(task, words.as_deref(), wake.is_some()));
+        for words in &left_out {
             let mut core = lock(&shared.core);
             if let Ok(outs) = conductor::standalone_notice(&mut core, task, Tone::Warning, words.clone(), None, None) {
                 push(shared, &task.id, outs, None);
@@ -722,7 +715,7 @@ fn run(shared: &Arc<Shared>, task: &Task, words: Option<String>, wake: Option<Ve
         }
     }
     let disallowed: Vec<String> = if task.subagent.as_ref().is_some_and(|s| s.placement == neko_protocol::SubPlace::Shared) { neko_core::subagents::SHARED_READ_ONLY.iter().map(|s| (*s).to_owned()).collect() } else { Vec::new() };
-    let spec = StartSpec { words: said, workdir: PathBuf::from(&place.workdir), resume, mode, hook, instructions, mcp_config: plugin_files.config.clone(), own_mcp: settings.own_mcp, model, add_dirs: read_too, disallowed, effort, plan, fork: forking, outbox: plugin_files.outbox.clone(), config_dir };
+    let spec = StartSpec { words: said, workdir: PathBuf::from(&place.workdir), resume, mode, hook, instructions, mcp_config: plugin_files.config.clone(), own_mcp: settings.own_mcp, model, add_dirs: read_too, disallowed, effort, plan, fork: forking, outbox, config_dir };
     // From here the run owns its plugin config; `finish` drops it, and so does leaving this function by any other road.
     if let Ok(mut slot) = plugin_slot.lock() {
         *slot = Some(plugin_files);
@@ -823,7 +816,7 @@ fn run(shared: &Arc<Shared>, task: &Task, words: Option<String>, wake: Option<Ve
                 eprintln!("neko-daemon: Claude Code no longer has the session this thread resumed; starting a new one");
                 {
                     let mut core = lock(&shared.core);
-                    if let Ok(outs) = conductor::standalone_notice(&mut core, task, Tone::Info, "Started a new Claude Code session".into(), None, None) {
+                    if let Ok(outs) = conductor::standalone_notice(&mut core, task, Tone::Info, format!("Started a new {} session", who.name), None, None) {
                         push(shared, &task.id, outs, None);
                     }
                 }

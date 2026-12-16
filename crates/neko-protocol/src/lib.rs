@@ -183,6 +183,9 @@ pub use waits::{EventKind, Wait, WaitKind};
 /// `sign_in_account` (a terminal of kind `sign_in` running `claude auth login` with the account's `CLAUDE_CONFIG_DIR`) and
 /// `continue_on_account` (the same thread goes on at once on another account, from a no-model summary when the run starts); the push `accounts_changed`; `Choices.account`;
 /// `LimitWindow.account`; `Need::Limit`, the card of a thread whose account ran out; a run on another account than its conversation lives in starts a session of its own (no `--resume`) and says "Continued on <name>" in one quiet notice.
+/// 58 (Codex as the second runtime, docs/knowledge/codex.md; store 40): accounts have a runtime (`add_account {runtime}`, the Codex account `codex-default` every
+/// Neko has), `RuntimeInfo.models` (what Codex's own catalogue lists) and `ModelChoice`; a thread is on Codex when its account is a Codex one, so the Provider
+/// choice is `set_account`; a kitten may be on another runtime (`start_subagent {runtime}`); a run is compared by runtime and account for "Continued on Codex".
 /// 56 (the new model of cats, docs/knowledge/cats.md; store 37): a new store has no cats, and an agent no longer makes one: `make_cattain` writes a suggestion
 /// (`PartBody::CatSuggestion`, state `waiting`) that the person answers with `answer_cat_suggestion {task, part, make}`; it waits in Needs you as
 /// `Need::CatSuggestion` (low priority: after everything else, no notification, no count on the Dock icon). `Settings.cattains_by_hand` ("Threads may
@@ -191,7 +194,7 @@ pub use waits::{EventKind, Wait, WaitKind};
 /// words, attachments}` replaces the person's last message (the one that started `run`) after undoing that run, and starts a new run in a fork of the
 /// session before it (replies `sent`, or `refused` with words); `PartBody::Edited` is the quiet record that links the replaced run to the new one, so
 /// the screen can fold the older versions behind "‹ 2 of 2 ›". Nothing is stored beside the parts table.
-pub const PROTOCOL_VERSION: u32 = 57;
+pub const PROTOCOL_VERSION: u32 = 58;
 
 /// The WebSocket path, versioned with the contract.
 pub const WS_PATH: &str = "/v1/ws";
@@ -1361,6 +1364,19 @@ pub struct RuntimeInfo {
     /// Its `--help` lists an effort flag, so a thread's Effort chip can be shown (version 31).
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub effort: bool,
+    /// The models the CLI itself lists (version 58), for a runtime whose models Neko does not know by heart (Codex: read from its own
+    /// offline catalogue). Empty for Claude Code, whose aliases are `cats::MODELS`.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub models: Vec<ModelChoice>,
+}
+
+/// One model a runtime offers: the name the CLI takes, its words and one plain line.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ModelChoice {
+    pub id: String,
+    pub name: String,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub line: String,
 }
 
 /// What a day's runs used, as reported.
@@ -1963,6 +1979,9 @@ pub enum Request {
         name: String,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         folder: Option<String>,
+        /// Which runtime the account logs in to (version 58): `claude` when absent, or `codex`.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        runtime: Option<String>,
     },
     /// Rename an account (the default one too). Replies `account`.
     RenameAccount { account: String, name: String },

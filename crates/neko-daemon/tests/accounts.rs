@@ -65,7 +65,7 @@ fn accounts(c: &mut Client, fresh: bool) -> Vec<Account> {
 }
 
 fn add(c: &mut Client, name: &str) -> Account {
-    match c.request(Request::AddAccount { name: name.into(), folder: None }).unwrap() {
+    match c.request(Request::AddAccount { name: name.into(), folder: None, runtime: None }).unwrap() {
         Reply::Account { account } => account,
         r => panic!("add: {r:?}"),
     }
@@ -128,7 +128,8 @@ fn an_account_is_added_signed_in_through_the_cli_and_its_folder_reaches_a_run_as
     let r = rig("accounts-env");
     let mut c = r.client();
     let list = accounts(&mut c, false);
-    assert_eq!(list.len(), 1);
+    assert_eq!(list.len(), 2, "Claude's default and Codex's, each with no folder");
+    assert_eq!(list[1].id, "codex-default");
     assert!(list[0].is_default() && list[0].folder.is_none() && list[0].name == "Default");
 
     let personal = add(&mut c, "Personal");
@@ -136,8 +137,8 @@ fn an_account_is_added_signed_in_through_the_cli_and_its_folder_reaches_a_run_as
     assert_eq!(personal.folder.as_deref(), Some(want.as_str()), "~/.claude-<slug>, made empty");
     assert!(std::path::Path::new(&want).is_dir());
     assert_eq!(accounts(&mut c, true).iter().find(|a| a.id == personal.id).map(|a| a.signed_in), Some(Some(false)), "the CLI said so: its folder has no login");
-    assert!(matches!(c.request(Request::AddAccount { name: "personal".into(), folder: None }).unwrap(), Reply::Error { code: ErrorCode::InvalidName, .. }), "names are unique without case");
-    assert!(refused(c.request(Request::AddAccount { name: "Mine".into(), folder: Some(format!("{}/.claude", r.home())) }).unwrap()), "Claude Code's own folder is the Default account");
+    assert!(matches!(c.request(Request::AddAccount { name: "personal".into(), folder: None, runtime: None }).unwrap(), Reply::Error { code: ErrorCode::InvalidName, .. }), "names are unique without case");
+    assert!(refused(c.request(Request::AddAccount { name: "Mine".into(), folder: Some(format!("{}/.claude", r.home())), runtime: None }).unwrap()), "Claude Code's own folder is the Default account");
 
     // A thread on the account that is not signed in is held, never run.
     let held = create_with(&mut c, "Hold [fake:plain]", Choices { account: Some(personal.id.clone()), ..Default::default() });

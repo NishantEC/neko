@@ -12,6 +12,29 @@ pub const DEFAULT: &str = "default";
 /// The runtime every account has today. An account belongs to one agent runtime (`runtime`, a runtime id as in `Runtimes`); a card only offers
 /// accounts of the same one, because a conversation cannot go from one runtime to another by `--resume` and each has its own login.
 pub const CLAUDE: &str = "claude";
+/// The second runtime (docs/knowledge/codex.md): OpenAI's Codex CLI.
+pub const CODEX: &str = "codex";
+/// The account every Neko has for Codex (store 40): Codex's own `~/.codex`, with no `CODEX_HOME` set, as `default` is for Claude Code.
+pub const CODEX_DEFAULT: &str = "codex-default";
+/// What the Codex account is called until the person renames it.
+pub const CODEX_DEFAULT_NAME: &str = "Codex";
+
+/// The account that is a runtime's own login (no folder): `default` for Claude Code, `codex-default` for Codex. None for a runtime Neko does not know.
+pub fn default_of(runtime: &str) -> Option<&'static str> {
+    match runtime {
+        CLAUDE => Some(DEFAULT),
+        CODEX => Some(CODEX_DEFAULT),
+        _ => None,
+    }
+}
+
+/// The name a runtime goes by in a "Continued on ..." line and on the Provider menu.
+pub fn runtime_words(runtime: &str) -> &'static str {
+    match runtime {
+        CODEX => "Codex",
+        _ => "Claude",
+    }
+}
 
 fn claude() -> String {
     CLAUDE.to_owned()
@@ -65,8 +88,9 @@ pub struct Account {
 }
 
 impl Account {
+    /// A runtime's own account: its own login place, no folder of Neko's (`default`, `codex-default`).
     pub fn is_default(&self) -> bool {
-        self.id == DEFAULT
+        self.id == DEFAULT || self.id == CODEX_DEFAULT
     }
 
     /// Whether both accounts log in to the same agent runtime.
@@ -111,7 +135,13 @@ pub fn slug(name: &str) -> String {
 
 /// The folder Add account proposes: `<home>/.claude-<slug>`.
 pub fn proposed_folder(name: &str, home: &str) -> String {
-    format!("{}/.claude-{}", home.trim_end_matches('/'), slug(name))
+    proposed_folder_for(CLAUDE, name, home)
+}
+
+/// The same for a runtime: `<home>/.claude-<slug>` or `<home>/.codex-<slug>`.
+pub fn proposed_folder_for(runtime: &str, name: &str, home: &str) -> String {
+    let dot = if runtime == CODEX { ".codex" } else { ".claude" };
+    format!("{}/{dot}-{}", home.trim_end_matches('/'), slug(name))
 }
 
 /// A name the person typed, cleaned: spaces collapsed, at most [`MAX_NAME`] characters. None when nothing is left.
