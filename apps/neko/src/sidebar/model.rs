@@ -50,9 +50,11 @@ impl Place {
         }
     }
 
-    /// Whether the place is a list the panel shows (the others open a page in the main area, or do one thing).
-    pub fn is_list(self) -> bool {
-        matches!(self, Place::Home | Place::Threads | Place::NeedsYou | Place::Cats)
+    /// Whether the place shows the panel beside the rail: Home (and its Threads page) and Cats. Needs you, Rounds, Briefing, Usage,
+    /// Help and Settings open a page (or, Help, do one thing) and hide it: the rail, the hairline, then the main area, which takes the
+    /// panel's width. The one place this is decided: the drawing, the window's widths and the presses all ask it.
+    pub fn has_panel(self) -> bool {
+        matches!(self, Place::Home | Place::Threads | Place::Cats)
     }
 
     /// The rail's tile that is lit for this place (Threads is a page of Home).
@@ -180,23 +182,6 @@ impl Data {
     }
 }
 
-/// One row of the Needs you place: what waits, the same items as ⌘2's list.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct NeedRow {
-    /// The item's id (a thread's id in the lab).
-    pub id: String,
-    pub title: String,
-    /// What it needs, or why it could not go on.
-    pub line: String,
-    pub project: String,
-    pub age: String,
-    /// Its place in the list: smaller first.
-    pub order: u64,
-    pub unread: bool,
-    /// It could not go on (red), not a question or request (amber).
-    pub failed: bool,
-}
-
 /// Who acts on a press.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Source {
@@ -219,8 +204,6 @@ pub enum Act {
     Thread(String),
     /// Open a cat's page.
     Cat(String),
-    /// Open a Needs you item: its thread, or its card.
-    Need(String),
     /// Open a project's page.
     Project(String),
     /// Fold or open what a fold key names ([`project_key`], [`more_key`], [`clowder_key`], [`REST_KEY`], [`ALL_KEY`]).
@@ -259,9 +242,10 @@ pub trait Menus {
 /// Everything the sidebar draws.
 pub struct Side<'a> {
     pub src: Source,
-    /// The place the panel shows (a list place).
+    /// The place the panel shows (Home, Threads or Cats).
     pub place: Place,
-    /// The rail's lit tile: the page open in the main area, else the panel's place.
+    /// The rail's lit tile: the page open in the main area, else the panel's place. The panel shows only when it has one
+    /// ([`Side::has_panel`]).
     pub lit: Place,
     pub data: &'a Data,
     /// The open row: a thread's id, or `cat:<id>`.
@@ -272,8 +256,6 @@ pub struct Side<'a> {
     pub fold_all: Option<bool>,
     /// Folds flipped from how they rest.
     pub flipped: &'a HashSet<String>,
-    /// The Needs you place's rows.
-    pub needs: Vec<NeedRow>,
     /// The count on the rail's Needs you.
     pub waiting: usize,
     /// The threads are on their way from the daemon.
@@ -290,6 +272,11 @@ pub struct Side<'a> {
 }
 
 impl Side<'_> {
+    /// Whether the panel shows: the place in view has one ([`Place::has_panel`]).
+    pub fn has_panel(&self) -> bool {
+        self.lit.has_panel()
+    }
+
     pub fn is_selected(&self, id: &str) -> bool {
         self.selected.as_deref() == Some(id)
     }
@@ -354,6 +341,11 @@ mod tests {
     #[test]
     fn places_light_their_tile() {
         assert_eq!(Place::Threads.tile(), Place::Home);
-        assert!(Place::Cats.is_list() && !Place::Rounds.is_list());
+    }
+
+    #[test]
+    fn only_home_threads_and_cats_have_a_panel() {
+        let with: Vec<Place> = [Place::Home, Place::Threads, Place::NeedsYou, Place::Cats, Place::Rounds, Place::Briefing, Place::Usage, Place::Help, Place::Settings].into_iter().filter(|p| p.has_panel()).collect();
+        assert_eq!(with, [Place::Home, Place::Threads, Place::Cats]);
     }
 }

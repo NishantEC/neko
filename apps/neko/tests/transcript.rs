@@ -104,7 +104,7 @@ fn a_command_that_exits_non_zero_finished_and_a_denied_step_says_so() {
     assert!(t.iter().any(|x| x == "exit 1"), "{t:?}");
     assert!(t.iter().any(|x| x == "Denied"), "{t:?}");
     // The thread in view, right of the sidebar (another thread there may have failed: its row says so).
-    let side = neko_app::sidebar::outer_width();
+    let side = neko_app::sidebar::outer_width(true);
     let here: Vec<_> = rt.elements().into_iter().filter(|e| e.rect[0] >= side).collect();
     let words: Vec<String> = here.iter().filter_map(|e| e.text.clone()).collect();
     assert!(!words.iter().any(|x| x == "Failed"), "nothing failed here: {words:?}");

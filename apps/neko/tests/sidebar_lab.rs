@@ -60,9 +60,11 @@ fn the_key_opens_and_closes_the_lab_and_the_real_sidebar_comes_back_untouched() 
     assert!(rt.state.lab.is_some(), "⌥⌘⇧L opens the lab");
     assert!(has_key(&rt, "lab-sidebar") && has_key(&rt, "lab-overlay"), "the lab's sidebar and its overlay show");
     assert!(!has_key(&rt, "lab-option"), "one design: no option to switch");
-    // The lab draws the real sidebar's drawing: its rail and its card, on the lab's data.
+    // The lab draws the real sidebar's drawing: its rail and its panel, on the lab's data.
     assert!(has_key(&rt, "rail-home") && has_key(&rt, "sidebar-card"), "the sidebar's own drawing");
-    assert!(rt.state.lab.as_ref().unwrap().data.cats.iter().all(|c| has_key(&rt, &format!("cat-{}", c.id))), "the lab's cats, not the real ones");
+    let lab_cats: Vec<String> = rt.state.lab.as_ref().unwrap().data.cats.iter().map(|c| format!("cat-{}", c.id)).collect();
+    let drawn: Vec<String> = rt.elements().into_iter().filter_map(|e| e.key).filter(|k| k.starts_with("cat-") && k.matches('-').count() == 1).collect();
+    assert!(!drawn.is_empty() && drawn.iter().all(|k| lab_cats.contains(k)), "the lab's cats, not the real ones: {drawn:?}");
     // Selecting, folding and every kind of control: only the lab changes.
     click(&mut rt, "lab-shuffle");
     click(&mut rt, "lab-fold-all");
@@ -174,7 +176,8 @@ fn the_lab_s_code_has_no_way_to_the_daemon() {
 fn the_lab_shows_one_design_and_every_place_and_preset_draws() {
     for name in ["sidebar-lab-home", "sidebar-lab-cats", "sidebar-lab-threads", "sidebar-lab-needs", "sidebar-lab-states", "sidebar-lab-empty", "sidebar-lab-new", "sidebar-lab-extreme"] {
         let rt = runtime((1280.0, 800.0), false, scene(name));
-        assert!(has_key(&rt, "lab-sidebar") && has_key(&rt, "rail") && has_key(&rt, "sidebar-card"), "{name}: the sidebar's drawing");
+        assert!(has_key(&rt, "lab-sidebar") && has_key(&rt, "rail"), "{name}: the sidebar's drawing");
+        assert_eq!(has_key(&rt, "sidebar-card"), name != "sidebar-lab-needs", "{name}: the panel, except on Needs you");
         assert!(!has_key(&rt, "lab-option"), "{name}: no option switch");
     }
     let names: Vec<&str> = scenes().iter().map(|s| s.0).filter(|n| n.starts_with("sidebar-lab-")).collect();

@@ -79,7 +79,7 @@ fn each_state_has_one_mark() {
         let rt = runtime((1200.0, 800.0), false, *sc);
         let all = rt.elements();
         for (i, e) in all.iter().enumerate() {
-            if e.key.as_deref().is_some_and(|k| k.ends_with("-mark") && ["thread-", "top-", "rest-", "all-", "clowder-", "side-need-"].iter().any(|p| k.starts_with(p))) {
+            if e.key.as_deref().is_some_and(|k| k.ends_with("-mark") && ["thread-", "top-", "rest-", "all-", "clowder-"].iter().any(|p| k.starts_with(p))) {
                 let children = all.iter().filter(|c| c.parent == Some(i)).count();
                 assert!(children <= 1, "{name}: {:?} holds {children} drawings", e.key);
             }

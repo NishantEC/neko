@@ -1,12 +1,13 @@
-//! The sidebar (docs/knowledge/app-shell.md, "The sidebar"; docs/knowledge/design.md, "Sidebar"): a rail of places on the window's
-//! ground and House's floating card beside it (option E of the Sidebar lab, the owner's pick, 2026-12-13).
+//! The sidebar (docs/knowledge/app-shell.md, "The sidebar"; docs/knowledge/design.md, "Sidebar"): a rail of places and, where the
+//! place has one, a panel beside it, both on the window's one ground, ended by one hairline (option E of the Sidebar lab, the
+//! owner's pick, 2026-12-13; one surface and one line, 2026-12-16).
 //!
 //! * [`model`]: the view model, [`model::Side`], that both the real app and the lab map their data onto.
 //! * [`draw`]: the one drawing code, from a [`model::Side`].
 //! * [`real`]: the real app's data as a [`model::Side`], and what a press does in the app.
 //!
-//! Here: the card's surface (its colour, inset and shadows, shared by the pane and the pages), and the two menus only the real app
-//! has, a thread's and a project's, opened by a right-click on the row.
+//! Here: the ground the sidebar sits on and the width it takes, and the two menus only the real app has, a thread's and a project's,
+//! opened by a right-click on the row.
 
 pub mod draw;
 pub mod model;
@@ -15,18 +16,13 @@ pub mod real;
 pub use real::sidebar;
 
 use neko_protocol::{Task, Workspace};
-use rune::{Color, El, Shadow, col, el};
+use rune::{Color, El, el};
 
 use crate::shelf::Shelf;
 use crate::state::{App, Effect, Pick};
-use crate::ui::base::{Shape, Theme};
+use crate::ui::base::Theme;
 use crate::ui::dropdown_menu::{DropdownMenu, DropdownMenuItem};
 use crate::view::{SIDEBAR, menu_named};
-
-/// How far the panel sits in from the window's edges.
-pub const INSET: f32 = 8.0;
-/// The panel's corner radius: the window's own corner less the inset, so the two curves run parallel.
-const PANEL_RADIUS: f32 = 14.0;
 
 /// The vertical rhythm Settings' lists share with the shell, in steps of the theme's spacing unit (docs/knowledge/design.md):
 /// stacked rows `ROW_GAP_STEPS` apart, groups `SECTION_GAP_STEPS`, sections `GROUP_GAP_STEPS`.
@@ -34,52 +30,32 @@ pub const ROW_GAP_STEPS: f32 = 0.5;
 pub const SECTION_GAP_STEPS: f32 = 3.0;
 pub const GROUP_GAP_STEPS: f32 = 5.0;
 
-/// The panel's colour: in light a step warmer than the page (the paper), as Mac sidebars sit beside their content. In dark, A: the
-/// window's one ground; B: the ground lifted a fixed step (the page and the ground are one colour in dark, so the lift is taken from
-/// the ground, never from the page).
+/// What the sidebar sits on: the window's one ground, the page's colour, the same under the rail, the panel and the main area (the
+/// owner, 2026-12-16: one surface, one line). Its rows' marks and dots are measured against it.
 pub fn panel_bg(t: &Theme) -> Color {
-    if !t.dark {
-        rune_ui_style::mix(t.c.page.bg, t.c.surface.bg, 0.35)
-    } else if crate::view::flush() {
+    t.c.page.bg
+}
+
+/// The right pane's ground: the content's own in A and the hybrid (one plain ground for the content and the pane); B lifts it a
+/// step in dark and warms it in light, as B's card was.
+pub fn pane_bg(t: &Theme) -> Color {
+    if crate::view::flat() {
         t.c.page.bg
+    } else if !t.dark {
+        rune_ui_style::mix(t.c.page.bg, t.c.surface.bg, 0.35)
     } else {
-        // The card's lift is taken from the page's colour (the window's dark ground in every look).
         rune_ui_style::mix(t.c.page.bg, Color::WHITE, 0.088)
     }
 }
 
-/// The right pane's ground: the content's own in A and the hybrid (one plain ground for the content and the pane), the panel's in B.
-pub fn pane_bg(t: &Theme) -> Color {
-    if crate::view::flat() { t.c.page.bg } else { panel_bg(t) }
+/// The width the sidebar takes in the window, its hairline included: the rail, the panel where the place has one
+/// ([`model::Place::has_panel`]), and the one line that ends it.
+pub fn outer_width(panel: bool) -> f32 {
+    draw::RAIL + if panel { SIDEBAR } else { 0.0 } + HAIRLINE
 }
 
-/// How far the sidebar's content sits from the window's edges: B's inset, none in A.
-pub fn inset() -> f32 {
-    if crate::view::flush() { 0.0 } else { INSET }
-}
-
-/// The width the sidebar takes in the window: the rail, then the card (A: the card and its hairline; B: the card and its inset
-/// either side).
-pub fn outer_width() -> f32 {
-    draw::RAIL + if crate::view::flush() { SIDEBAR + 1.0 } else { SIDEBAR + 2.0 * INSET }
-}
-
-/// The card. A: flush with the window's edges, full height, ended by one hairline. B and the hybrid: an inset card on the window's
-/// ground, a hairline, a soft shadow, lit from above in dark.
-pub fn panel(t: &Theme, inner: El) -> El {
-    if crate::view::flush() {
-        return col().key("sidebar-panel").w(SIDEBAR + 1.0).h_full().fill(panel_bg(t)).border_sides([0.0, 1.0, 0.0, 0.0], t.c.line).child(inner.w(SIDEBAR).h_full());
-    }
-    let edge = if t.dark { Color::WHITE.alpha(0.08) } else { Color::BLACK.alpha(0.07) };
-    let mut p = inner.w_full().h_full().radius(PANEL_RADIUS).round_as(t).fill(panel_bg(t)).border(1.0, edge);
-    p = p
-        .box_shadow(Shadow { y: 1.0, blur: 3.0, color: Color::BLACK.alpha(if t.dark { 0.4 } else { 0.06 }), ..Shadow::default() })
-        .box_shadow(Shadow { y: 8.0, blur: 24.0, spread: -8.0, color: Color::BLACK.alpha(if t.dark { 0.5 } else { 0.12 }), ..Shadow::default() });
-    if t.dark {
-        p = p.box_shadow(Shadow { y: 1.0, inset: true, color: Color::WHITE.alpha(0.06), ..Shadow::default() });
-    }
-    col().key("sidebar-panel").w(SIDEBAR + 2.0 * INSET).h_full().padding(INSET).child(p.clip_rounded(PANEL_RADIUS))
-}
+/// The one line between the sidebar and the main area (House's `line` token).
+pub const HAIRLINE: f32 = 1.0;
 
 /// What a cat is doing, in a few words ("Needs you", "Working on 2", "Napping"): its Profile and Settings ▸ Cats say it.
 pub fn cat_words(s: &App, c: &neko_protocol::Cat) -> String {

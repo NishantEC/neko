@@ -88,10 +88,12 @@ fn a_cattain_has_its_own_thread_its_files_and_a_crew_that_reads_crew_md() {
     });
     until(&mut rt, "the app to start the daemon, connect and list the starter cats", |rt| rt.state.daemon == Daemon::Connected && rt.state.cats.len() == 3 && rt.state.cats[0].id == "cat_miso");
     folder.pid = neko_protocol::client::find(&dir).ok().map(|(i, _)| i.pid as i32);
-    // Home lists the cats, napping ones too (the top six); with cats there is no New cat… row.
+    // Home's row shows the cats, napping ones too (the first of the top six that fit), then "+ New cat" at its end.
     assert!(has_key(&rt, |k| k == "cat-cat_tofu") && has_key(&rt, |k| k == "cat-cat_miso"), "Home lists the starter cats");
-    assert_eq!(rt.elements().into_iter().find(|e| e.key.as_deref() == Some("cat-cat_tofu-state")).and_then(|e| e.text).as_deref(), Some("Napping"), "none is at work");
-    assert!(!has_key(&rt, |k| k == "new-cat"), "no New cat… row while cats exist");
+    assert!(!has_key(&rt, |k| k.starts_with("cat-cat_") && (k.ends_with("-dot") || k.ends_with("-arc"))), "none is at work: no ring, no dot");
+    let x = |k: &str| rt.elements().into_iter().find(|e| e.key.as_deref() == Some(k)).map_or(f32::NAN, |e| e.rect[0]);
+    assert!(x("new-cat") > x("cat-cat_tofu").max(x("cat-cat_miso")), "+ New cat ends the row");
+    assert!(!has_key(&rt, |k| k == "side-cats-all"), "three cats fit: no All ›");
 
     // New cat… (Settings ▸ Cats is where they are made): name it, and its own thread opens on its Profile.
     rt.update(|s, _| {

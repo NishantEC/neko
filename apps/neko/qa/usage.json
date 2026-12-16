@@ -1,7 +1,7 @@
 {
   "name": "usage",
   "title": "Usage at a glance: the rail's Usage, limit bars, the cache-hit rate and a kitten under its thread",
-  "about": "The fake CLI reports usage the way Claude Code does: a run that names the five-hour window 62 % used and the weekly one 30 %, then a thread that starts a kitten. The rail's Usage tile opens the page with the five-hour share and lights its tile (the sidebar's foot meter went with the list sidebar), Usage (⌘5) shows the two bars with their ticks and one sentence each, the tokens by kind with the cache-hit rate and the cost as reported, and the split with the kitten under its thread.",
+  "about": "The fake CLI reports usage the way Claude Code does: a run that names the five-hour window 62 % used and the weekly one 30 %, then a thread that starts a kitten. The rail's Usage tile opens the page with the five-hour share and lights its tile, the panel beside the rail hidden (the sidebar's foot meter went with the list sidebar), Usage (⌘5) shows the two bars with their ticks and one sentence each, the tokens by kind with the cache-hit rate and the cost as reported, and the split with the kitten under its thread.",
   "cli": ["fake"],
   "steps": [
     { "do": "click", "on": { "key": "composer-input" } },
@@ -9,7 +9,7 @@
     { "do": "key", "key": "return" },
     { "do": "wait", "until": { "see": { "name": "Worked for" } }, "within": 30, "expect": "The run that names the windows finishes" },
     { "do": "click", "on": { "key": "rail-usage" } },
-    { "do": "wait", "until": { "all": [ { "see": { "key": "usage-limit-five_hour-share", "text": "62%" } }, { "see": { "key": "rail-usage", "selected": true } } ] }, "within": 10, "expect": "The rail's Usage opens the page with the five-hour share, and its tile is lit" },
+    { "do": "wait", "until": { "all": [ { "see": { "key": "usage-limit-five_hour-share", "text": "62%" } }, { "see": { "key": "rail-usage", "selected": true } }, { "gone": { "key": "sidebar-card" } } ] }, "within": 10, "expect": "The rail's Usage opens the page with the five-hour share, its tile is lit, and the sidebar's panel steps aside" },
     { "do": "snap", "name": "rail-usage", "expect": "Usage from the rail, its tile lit" },
     { "do": "key", "key": "cmd+n" },
     { "do": "click", "on": { "key": "composer-input" } },

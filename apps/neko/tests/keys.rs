@@ -34,8 +34,8 @@ fn tab_reaches_every_control_once_in_reading_order() {
             "rail-help",
             "search-open",
             "threads-new",
-            "side-cats-all",
             "cat-cat_miso",
+            "new-cat",
             "top-task_00000000000000000000000004",
             "ws-default-fold",
             "thread-task_00000000000000000000000004",
@@ -47,7 +47,7 @@ fn tab_reaches_every_control_once_in_reading_order() {
             "chip-access",
             "workspace-picker"
         ],
-        "the rail's places (one stop, on the lit Home), Help and Settings (one stop); the card's Search and New thread; Home's lists: Cats' All ›, the cats (one stop), the threads (one stop), No project's chevron (it has no page), its threads (one stop), Add project… (no project of the person's yet); then the composer's words, the + (attach), the Recipe, Model and Access chips (Effort only where Claude Code has the flag), then the project chip under the composer"
+        "the rail's places (one stop, on the lit Home), Help and Settings (one stop); the panel's Search and New thread; Home's lists: the cats' faces (one stop), + New cat at the row's end (one cat fits, so no All ›), the threads (one stop), No project's chevron (it has no page), its threads (one stop), Add project… (no project of the person's yet); then the composer's words, the + (attach), the Recipe, Model and Access chips (Effort only where Claude Code has the flag), then the project chip under the composer"
     );
     // Round once, the focus is back on the first control; Shift+Tab walks back the same way, wrapping.
     assert_eq!(focus(&rt).as_deref(), Some("rail-home"));
@@ -82,6 +82,35 @@ fn the_arrows_move_in_the_list_and_return_opens() {
     assert_eq!(focus(&rt).as_deref(), Some("rail-cats"));
     press(&mut rt, Key::Enter, Mods::default());
     assert_eq!(rt.state.side_place, neko_app::sidebar::model::Place::Cats, "Return shows the place");
+}
+
+#[test]
+fn left_and_right_move_along_homes_cats_and_return_opens_one() {
+    let mut rt = runtime((1200.0, 800.0), false, scene("sidebar-cattains"));
+    for _ in 0..12 {
+        if focus(&rt).is_some_and(|k| k.starts_with("cat-cat_")) {
+            break;
+        }
+        tab(&mut rt, false);
+    }
+    let first = focus(&rt).expect("a cat");
+    assert_eq!(first, "cat-cat_yuzu", "the cats are one stop, on the first face");
+    press(&mut rt, Key::Right, Mods::default());
+    let second = focus(&rt).expect("a cat");
+    assert!(second.starts_with("cat-cat_") && second != first, "Right moves to the next face: {second}");
+    press(&mut rt, Key::Left, Mods::default());
+    assert_eq!(focus(&rt).as_deref(), Some(first.as_str()), "Left moves back");
+    press(&mut rt, Key::Left, Mods::default());
+    assert_eq!(focus(&rt).as_deref(), Some(first.as_str()), "and stops at the first");
+    press(&mut rt, Key::Down, Mods::default());
+    assert_eq!(focus(&rt).as_deref(), Some(second.as_str()), "Down moves along the row too");
+    // The row's end: + New cat, then All ›, each a stop of its own.
+    tab(&mut rt, false);
+    assert_eq!(focus(&rt).as_deref(), Some("new-cat"));
+    tab(&mut rt, false);
+    assert_eq!(focus(&rt).as_deref(), Some("side-cats-all"));
+    press(&mut rt, Key::Enter, Mods::default());
+    assert_eq!(rt.state.side_place, neko_app::sidebar::model::Place::Cats, "All › opens the Cats place");
 }
 
 #[test]

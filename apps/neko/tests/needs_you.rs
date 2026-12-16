@@ -175,6 +175,11 @@ fn the_sidebar_and_the_dock_count_what_needs_the_person() {
     let row = all.iter().map(|(_, n)| n).find(|n| str_of(n, "key") == "rail-needs-you").expect("the rail's Needs you");
     assert_eq!(str_of(row, "description"), "5 waiting");
     assert_eq!(rt.elements().into_iter().find(|e| e.key.as_deref() == Some("needs-you-count")).and_then(|e| e.text).as_deref(), Some("5"), "the amber count");
+    // The Needs you page has no panel; the project cards are Home's.
+    assert!(rt.state.needs_open && !all.iter().any(|(_, n)| str_of(n, "key") == "sidebar-card"), "the page hides the panel");
+    rt.update(|s, _| s.go_new_thread());
+    rt.frame(1.0);
+    let all = nodes(&rt.accessibility_json());
     let acme = all.iter().map(|(_, n)| n).find(|n| str_of(n, "key") == "ws-ws_acme-open").expect("acme-api's card");
     assert!(str_of(acme, "description").ends_with(", 2 need you"), "a card counts the threads that need the person there, not what works: {}", str_of(acme, "description"));
     let web = all.iter().map(|(_, n)| n).find(|n| str_of(n, "key") == "ws-ws_web-open").unwrap();

@@ -8,19 +8,20 @@
 //!   threads, and No project while it has threads open.
 //! * **Cats** are the active cats: needs you ([`App::cat_state`]), else could not go on (a thread of its own or of its clowder
 //!   failed), else working, else napping.
-//! * **Needs you** lists [`App::visible_needs`], the same items as ⌘2's page.
+//! * **The panel** shows on Home, Threads and Cats only ([`Place::has_panel`]); the rail's Needs you opens ⌘2's page, as Rounds,
+//!   Briefing, Usage and Settings open theirs, and the main area takes the panel's width.
 
 use std::collections::{HashMap, HashSet};
 
-use neko_protocol::{Need, NeedsItem, Task, TaskId, TaskStatus, ThreadStatus};
+use neko_protocol::{NeedsItem, Task, TaskId, TaskStatus, ThreadStatus};
 use rune::{El, Tx};
 
-use super::model::{Act, Cat, Data, Menus, NeedRow, Place, Pr, PrState, Project, Side, Source, Thread, ThreadState, Trouble, lower_first, project_key};
+use super::model::{Act, Cat, Data, Menus, Place, Pr, PrState, Project, Side, Source, Thread, ThreadState, Trouble, lower_first, project_key};
 use crate::state::{App, CatState, Daemon, Pick};
 use crate::threads::{self, Line};
 use crate::ui::base::Theme;
 
-/// The sidebar, for the window's row: the rail and the card.
+/// The sidebar, for the window's row: the rail, and the panel where the place has one.
 pub fn sidebar(s: &App, t: &Theme, _lights: f32, layer: &mut Vec<El>) -> El {
     let data = data(s);
     let flipped = flipped(s);
@@ -34,7 +35,6 @@ pub fn sidebar(s: &App, t: &Theme, _lights: f32, layer: &mut Vec<El>) -> El {
         menu_thread: s.menu_open.as_deref().and_then(|m| m.strip_prefix("thread-menu-")).map(str::to_owned),
         fold_all: None,
         flipped: &flipped,
-        needs: needs(s),
         waiting: s.visible_needs().iter().filter(|i| !i.is_low()).count(),
         loading: s.daemon != Daemon::Absent && !s.tasks_loaded,
         foot: connection(s).map(str::to_owned),
@@ -46,6 +46,11 @@ pub fn sidebar(s: &App, t: &Theme, _lights: f32, layer: &mut Vec<El>) -> El {
     let el = super::draw::view(t, &side);
     layer.extend(side.layer.take());
     el
+}
+
+/// Whether the panel shows beside the rail (the sidebar itself shown or not): the lit place has one.
+pub fn has_panel(s: &App) -> bool {
+    lit(s).has_panel()
 }
 
 /// The rail's lit tile: the page open in the main area, else the panel's place.
@@ -252,27 +257,6 @@ fn cat(s: &App, c: &neko_protocol::Cat, threads: &[Thread], need_of: &HashMap<Ta
     Cat { id: c.id.clone(), name: c.name.clone(), face: c.face.clone(), purpose, state, doing, idle_s: idle }
 }
 
-/// The Needs you place's rows: ⌘2's items, oldest first.
-fn needs(s: &App) -> Vec<NeedRow> {
-    s.visible_needs()
-        .into_iter()
-        .map(|i| {
-            let task = s.tasks.iter().find(|t| t.id == i.task);
-            NeedRow {
-                id: i.id.clone(),
-                title: if i.title.is_empty() { "Neko".to_owned() } else { i.title.clone() },
-                line: threads::need_words(i),
-                project: s.workspace_of(&i.workspace).map(|w| s.project_name(w)).unwrap_or_default(),
-                age: threads::age(s.now_ms, s.utc_offset_s, i.since_ms),
-                // Oldest first: the one that has waited longest leads.
-                order: u64::MAX - idle_s(s, i.since_ms),
-                unread: task.is_some_and(Task::unread),
-                failed: matches!(i.need, Need::Failure { .. } | Need::Account { .. }),
-            }
-        })
-        .collect()
-}
-
 /// What a press does in the app, for the acts that need no `Tx` (rune-ui's Button gives none): Search, New thread, New cat, a
 /// thread, a cat, a project, a fold, a list place. The others (Add project…, a page's tile) go through [`act`].
 pub fn act_plain(s: &mut App, a: &Act) {
@@ -290,15 +274,17 @@ pub fn act_plain(s: &mut App, a: &Act) {
 /// What a press does in the app.
 pub fn act(s: &mut App, a: &Act, tx: &mut Tx) {
     match a {
-        Act::Go(p) if p.is_list() => {
+        Act::Go(p) if p.has_panel() => {
             s.side_place = *p;
-            // A list place is shown beside what the person reads; a page of the rail's gives way to Home.
+            // A place with a panel is shown beside what the person reads; a page of the rail's gives way to Home.
             if s.settings_open || s.needs_open || s.rounds_open || s.briefing_open || s.usage_open {
                 s.go_new_thread();
             }
         }
         Act::Go(p) => {
+            // A place with no panel opens its page (⌘2's Needs you, Rounds, Briefing, Usage, Settings) and the panel steps aside.
             let id = match p {
+                Place::NeedsYou => "neko-needs",
                 Place::Rounds => "neko-rounds",
                 Place::Briefing => "neko-briefing",
                 Place::Usage => "neko-usage",
@@ -313,16 +299,6 @@ pub fn act(s: &mut App, a: &Act, tx: &mut Tx) {
         Act::AddProject => crate::pick_folder(s, Pick::Add { select: false }, tx),
         Act::Thread(id) => s.open_task_id(&TaskId(id.clone())),
         Act::Cat(id) => s.open_cattain(id),
-        Act::Need(id) => {
-            let has_task = s.needs.iter().find(|i| &i.id == id).is_some_and(|i| s.tasks.iter().any(|t| t.id == i.task));
-            if has_task {
-                s.open_need(id);
-            } else {
-                // An item of no thread's (a plugin's approval, the account): its card on the Needs you page.
-                s.open_needs();
-                s.focus_next = Some(crate::state::need_key(id));
-            }
-        }
         Act::Project(id) => s.open_project(id),
         Act::Fold(key) => match key.strip_prefix("project:") {
             Some(id) => s.toggle_fold(id),

@@ -253,6 +253,9 @@ pub const SCENES: &[Scene] = &[
     ("round-cat-menu", |s| { round_cat_menu(s); finish(s) }),
     ("task-from-round", |s| { task_from_round(s); finish(s) }),
     ("sidebar-cattains", |s| { sidebar_cattains(s); finish(s) }),
+    ("sidebar-twelve-cats", |s| { sidebar_twelve_cats(s); finish(s) }),
+    ("sidebar-cats-place", |s| { sidebar_cattains(s); s.side_place = crate::sidebar::model::Place::Cats; finish(s) }),
+    ("sidebar-no-cats", |s| { sparse_empty(s); s.cats.clear(); finish(s) }),
     ("sparse-new-thread", |s| { sparse_new_thread(s); finish(s) }),
     ("sparse-empty", |s| { sparse_empty(s); finish(s) }),
     ("sparse-status", |s| { sparse_status(s); finish(s) }),
@@ -934,6 +937,17 @@ fn sidebar_cattains(s: &mut App) {
     busy("Answer the question about the retry limit", "cat_yuzu");
     let retry = s.tasks.iter().find(|t| t.title.starts_with("Answer the question about the retry limit")).cloned().expect("the sample thread");
     s.needs = vec![permission_item(s, &retry, "Run a command", "cargo test --package acme-api retry", false, 30)];
+}
+
+/// Home in a house of twelve: more cats than Home's row has room for, so it ends in "+ New cat" and "All ›".
+fn sidebar_twelve_cats(s: &mut App) {
+    sidebar_cattains(s);
+    let more = [("cat_kuro", "kuro", "void"), ("cat_kinako", "kinako", "ginger"), ("cat_mugi", "mugi", "tabby"), ("cat_azuki", "azuki", "calico"), ("cat_ume", "ume", "snow"), ("cat_hana", "hana", "tuxedo")];
+    for (id, name, face) in more {
+        let mut c = s.cats[0].clone();
+        (c.id, c.name, c.face, c.purpose) = (id.into(), name.into(), face.into(), Some("Keeps an area going.".into()));
+        s.cats.push(c);
+    }
 }
 
 fn sparse_new_thread(s: &mut App) {

@@ -70,8 +70,11 @@ fn every_scene_holds_the_structure_rules() {
                     let show = els.iter().find(|e| e.key.as_deref() == Some("sidebar-show")).unwrap();
                     assert!(show.rect[0] >= 16.0 + 3.0 * 14.0, "{at}: the Show sidebar button is clear of the traffic lights: {:?}", show.rect);
                 } else {
-                    // The rail and its card; ⌃⌘S hides them (the band has Show sidebar only while they are hidden).
-                    assert!(has("sidebar") && has("rail") && !has("sidebar-show"), "{at}: wide windows show the sidebar");
+                    // The rail, and its panel exactly where the place has one (Home, Cats; not Needs you, Rounds, Briefing, Usage,
+                    // Help or Settings); ⌃⌘S hides them (the band has Show sidebar only while they are hidden).
+                    assert!(has("sidebar-root") && has("rail") && !has("sidebar-show"), "{at}: wide windows show the sidebar");
+                    let panel = rt.state.sidebar_panel_shown();
+                    assert_eq!(has("sidebar") && has("sidebar-card"), panel, "{at}: the panel shows exactly where the place has one");
                 }
             }
         }

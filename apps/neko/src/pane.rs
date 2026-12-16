@@ -20,12 +20,14 @@ pub const MAX_FRACTION: f32 = 0.5;
 /// The conversation keeps at least this much when the pane is dragged wide.
 pub const CENTER_MIN: f32 = 440.0;
 /// From this window width the pane is open until the person closes it.
-/// The sidebar (the rail and its card, 329 with the hairline), the conversation's 440 and the pane's 380 and its hairline make 1150:
-/// from 1150 all three fit, so the pane is docked and open by itself from where it can be docked at all (it was 1100 with the list
-/// sidebar of 273, and 1240 before that, which left the default 1200 window without it).
-pub const OPEN_FROM: f32 = 1150.0;
+/// The sidebar with its panel (the rail, the panel and the hairline, 313), the conversation's 440 and the pane's 380 and its hairline
+/// make 1134: from there all three fit, so the pane is docked and open by itself from where it can be docked at all (it was 1150 with
+/// the inset card, 1100 with the list sidebar of 273, and 1240 before that, which left the default 1200 window without it). The pane
+/// belongs to a thread, and a thread is always read beside the panel (the places that hide it open pages, which have no pane), so the
+/// widest sidebar is the one to count; where the panel is hidden (the lab) there is only more room.
+pub const OPEN_FROM: f32 = crate::sidebar::draw::RAIL + crate::view::SIDEBAR + crate::sidebar::HAIRLINE + CENTER_MIN + DEFAULT_WIDTH + 1.0;
 /// Under this window width the pane is a sheet over the conversation's right edge.
-pub const SHEET_BELOW: f32 = 1150.0;
+pub const SHEET_BELOW: f32 = OPEN_FROM;
 /// The prefs keys of the person's choice and the width they dragged it to.
 pub const OPEN_KEY: &str = "pane-open";
 pub const WIDTH_KEY: &str = "pane-width";
@@ -174,13 +176,13 @@ impl App {
     }
 
     /// The pane's width as drawn: Review widens it to the most it may take (diffs need the room) while the conversation keeps its
-    /// least ([`CENTER_MIN`]: with the rail and the card the sidebar is 329 wide, and at 1200 a 560 point Review left the conversation
-    /// 310, where its run line and copy buttons ran into each other); every other tab the person's width.
+    /// least ([`CENTER_MIN`]: the sidebar is as wide as it is drawn, 313 with its panel, and at 1200 a 560 point Review once left the
+    /// conversation 310, where its run line and copy buttons ran into each other); every other tab the person's width.
     pub fn pane_width_shown(&self) -> f32 {
         if !self.reviewing() {
             return self.pane.width;
         }
-        let side = if self.sidebar_shown() { crate::sidebar::outer_width() + 1.0 } else { 0.0 };
+        let side = self.sidebar_width();
         let room = self.width.map_or(MAX_WIDTH, |w| w - side - CENTER_MIN - 1.0);
         room.min(MAX_WIDTH).max(self.pane.width)
     }
@@ -190,7 +192,7 @@ impl App {
         if self.pane_is_sheet() {
             return DEFAULT_WIDTH.min(self.width.unwrap_or(DEFAULT_WIDTH) - 40.0);
         }
-        if self.review_expanded() { self.width.map_or(self.pane_width_shown(), |w| w - if self.sidebar_shown() { crate::sidebar::outer_width() + 1.0 } else { 0.0 }) } else { self.pane_width_shown() }
+        if self.review_expanded() { self.width.map_or(self.pane_width_shown(), |w| w - self.sidebar_width()) } else { self.pane_width_shown() }
     }
 
     /// Whether Review takes the conversation's area now.
@@ -578,15 +580,38 @@ mod tests {
     #[test]
     fn the_pane_follows_the_width_until_the_person_chooses() {
         let mut a = App::default();
+        assert_eq!(OPEN_FROM, 1134.0, "the rail, the panel, the hairline, the conversation's least and the pane");
         a.width = Some(1280.0);
-        assert!(a.pane_docked_open(), "open from 1150");
+        assert!(a.pane_docked_open(), "open from 1134");
         a.width = Some(1200.0);
-        assert!(a.pane_docked_open(), "open from 1150, where all three columns fit");
+        assert!(a.pane_docked_open(), "open from 1134, where all three columns fit");
         a.pane.choice = Some(false);
         assert!(!a.pane_docked_open(), "the person's choice wins");
         a.pane.choice = Some(true);
         assert!(a.pane_docked_open());
         a.width = Some(1000.0);
-        assert!(a.pane_is_sheet() && !a.pane_docked_open(), "under 1150 it is a sheet, never docked");
+        assert!(a.pane_is_sheet() && !a.pane_docked_open(), "under 1134 it is a sheet, never docked");
+        a.width = Some(OPEN_FROM - 1.0);
+        assert!(a.pane_is_sheet(), "a point under it, a sheet");
+    }
+
+    #[test]
+    fn the_sidebar_is_as_wide_as_it_is_drawn_with_and_without_its_panel() {
+        let mut a = App::default();
+        a.width = Some(1200.0);
+        assert!(a.sidebar_panel_shown(), "Home has the panel");
+        assert_eq!(a.sidebar_width(), 313.0, "the rail, the panel and the hairline");
+        // At the least docked width, with the panel, the conversation keeps its least beside the pane.
+        a.width = Some(OPEN_FROM);
+        assert!(OPEN_FROM - a.sidebar_width() - DEFAULT_WIDTH - 1.0 >= CENTER_MIN);
+        a.usage_open = true;
+        assert!(!a.sidebar_panel_shown(), "Usage hides it");
+        assert_eq!(a.sidebar_width(), 57.0, "the rail and the hairline: the main area takes the rest");
+        assert_eq!(a.pane_root(), None, "a page that hides the panel has no pane");
+        a.usage_open = false;
+        a.side_place = crate::sidebar::model::Place::Cats;
+        assert!(a.sidebar_panel_shown() && a.sidebar_width() == 313.0, "Cats has it");
+        a.width = Some(900.0);
+        assert_eq!(a.sidebar_width(), 0.0, "a narrow window folds the sidebar");
     }
 }

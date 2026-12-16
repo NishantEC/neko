@@ -1,33 +1,34 @@
 //! The sidebar's drawing (docs/knowledge/app-shell.md, "The sidebar"; docs/knowledge/design.md, "Sidebar"): option E of the Sidebar
-//! lab, the owner's pick. A 56 point rail of places on the window ground, and beside it House's floating card showing the place the
-//! rail selects. It draws a [`Side`] and nothing else, so the real app ([`super::real`]) and the lab (`crate::sidebar_lab`) share it.
+//! lab, the owner's pick. A 56 point rail of places and, where the place has one, the panel beside it showing that place; both on the
+//! window's one ground, and one hairline between them and the main area (the owner, 2026-12-16). It draws a [`Side`] and nothing
+//! else, so the real app ([`super::real`]) and the lab (`crate::sidebar_lab`) share it.
 //!
 //! * **The rail:** places only, as 16 point icons on one stroke: Home, Needs you (the amber count), Cats, Rounds, Briefing and
 //!   Usage; Help and Settings at the foot. The lit place is a filled rounded tile (House's raised pebble); every tile says its name
-//!   and its key in a tooltip to its right. Rounds, Briefing, Usage, Help and Settings open their page; the panel stays on the last
-//!   list place and the rail lights the page.
+//!   and its key in a tooltip to its right. Needs you, Rounds, Briefing, Usage, Help and Settings open their page and hide the panel
+//!   ([`Place::has_panel`]); the rail lights the page, and the main area takes the panel's width.
 //! * **Home** (the default): "Home" with Search and New thread at the right; then three sections, 20 points apart:
-//!   - **Cats:** the top six cats, the busy ones first (needs you, working, could not go on), then the most recent. One compact
-//!     row each: the 20 point face (its ring turning while it works), the name, the state word and what it is doing, and one
-//!     dot at the right when it needs the person (amber) or could not go on (red). "All ›" opens the Cats place.
+//!   - **Cats:** one row across the panel: the top six cats that fit, the busy ones first (needs you, working, could not go on),
+//!     then the most recent. Each is its 28 point face (its ring turning while it works, an amber or red dot when it needs the
+//!     person or could not go on) with its name under it. "+ New cat" ends the row; where more cats are than fit, "All ›" after it
+//!     opens the Cats place. With no cat, the row is the one compact "+ New cat" line.
 //!   - **Threads:** the top six threads across projects, needs you then working first, then the most recent. Two-line rows:
 //!     the title with its age at the right; the project · the state word · the PR · the kittens. "All ›" opens every thread.
 //!   - **Projects:** a card each: the folder on the project's hue, the name (it opens the Project page) and a chevron that folds
 //!     it; its three latest threads, then "and N more". Under the cards, one quiet line counts what is snoozed and settled.
 //! * **Cats:** "Cats" with "New cat" at the right; every cat as a two-line row (face, name, state; its purpose), its clowder
 //!   threads nested under it (folding), napping cats last.
-//! * **Needs you:** what waits (⌘2's items), then what could not go on.
 //! * **One mark a row:** a thread's lead is its status mark (the turning ring, the amber or red dot) or, at rest, its unread dot;
 //!   an unread title is semibold either way.
-//! * **Filipiuk's rule:** "Home", every section's header, each row's lead (face, mark, folder) and the quiet line's icon start at
-//!   one x, [`ICON_X`] from the card's left edge; every title, name and line starts at [`TEXT_X`].
+//! * **Filipiuk's rule:** "Home", every section's header, each row's lead (face, mark, folder), the first face of Home's cats and the
+//!   quiet line's icon start at one x, [`ICON_X`] from the panel's left edge; every title, name and line starts at [`TEXT_X`].
 //!
 //! No button sits inside a list option: a cat's fold chevron is the pointer's only and stays out of the accessibility tree.
 
 use rune::{Color, El, Key, KeyEvent, LineCap, Side as Edge, Tx, col, el, row, text};
 use rune_ui_style::{ButtonVariant, tabular, weight};
 
-use super::model::{ALL_KEY, Act, NeedRow, PrState, REST_KEY, Side, Source, Thread, ThreadState, Trouble, clowder_key, hue, more_key, project_key};
+use super::model::{ALL_KEY, Act, PrState, REST_KEY, Side, Source, Thread, ThreadState, Trouble, clowder_key, hue, more_key, project_key};
 pub use super::model::Place;
 use crate::state::App;
 use crate::status_mark::{MARK, Mark};
@@ -41,20 +42,20 @@ use crate::view::{BAND, SIDEBAR, raised, raised_fill};
 pub const RAIL: f32 = 56.0;
 /// A rail tile: a 36 point square, 10 points of ground either side.
 const TILE: f32 = 36.0;
-/// Every icon in the rail and the card.
+/// Every icon in the rail and the panel.
 const ICON: f32 = 16.0;
-/// The card's header ("Home" and its buttons).
+/// The panel's header ("Home" and its buttons).
 pub const HEAD: f32 = 44.0;
-/// How far the sections sit in from the card's edges, both sides.
+/// How far the sections sit in from the panel's edges, both sides.
 pub const BODY_X: f32 = 8.0;
 /// A row's own padding, both sides (the pill reaches this far past the icons and the ages).
 pub const ROW_PX: f32 = 8.0;
-/// Where every icon and every header's words start, from the card's left edge.
+/// Where every icon and every header's words start, from the panel's left edge.
 pub const ICON_X: f32 = BODY_X + ROW_PX;
 /// The lead column (a face, a mark, a folder) and the gap after it.
 pub const LEAD: f32 = 20.0;
 pub const LEAD_GAP: f32 = 8.0;
-/// Where every title, name and line starts, from the card's left edge.
+/// Where every title, name and line starts, from the panel's left edge.
 pub const TEXT_X: f32 = ICON_X + LEAD + LEAD_GAP;
 /// A project card's inner padding: its rows sit this far in, and pad this much less, so their icons stay on [`ICON_X`].
 const TILE_PAD: f32 = 4.0;
@@ -69,6 +70,12 @@ pub const ROW_GAP: f32 = 2.0;
 pub const CARD_GAP: f32 = 8.0;
 /// A cat's face in a row.
 const FACE: f32 = 20.0;
+/// Home's cats: a cell each ([`CELL`] wide, [`ROW_FACES`] high), the face [`FACE_CELL`] across with the name under it; [`CELLS`] cells
+/// fit across the panel, "+ New cat" and "All ›" among them.
+pub const CELL: f32 = 48.0;
+pub const FACE_CELL: f32 = 28.0;
+pub const ROW_FACES: f32 = 56.0;
+pub const CELLS: usize = 5;
 /// The icons on a meta line.
 const META_ICON: f32 = 12.0;
 /// How many cats and threads Home shows; how many threads a project card shows; the cap of a long list.
@@ -76,9 +83,9 @@ pub const TOP: usize = 6;
 pub const CARD_ROWS: usize = 3;
 const CAP: usize = 30;
 
-/// How far from the window's top the card starts: under the traffic lights, which stand on the ground over the rail.
+/// How far from the window's top the panel's header starts: under the traffic lights, which stand over the rail.
 pub fn card_top() -> f32 {
-    BAND - super::INSET
+    BAND - 8.0
 }
 
 /// A press: the act, done by the app or by the lab.
@@ -167,6 +174,15 @@ pub fn top_cats(v: &Side) -> Vec<usize> {
     l
 }
 
+/// The cats Home's row shows: the first of [`top_cats`] that fit beside "+ New cat", and whether "All ›" follows it (more cats than
+/// fit). The row has [`CELLS`] cells: up to four cats and "+ New cat"; past that, three, "+ New cat" and "All ›".
+pub fn row_cats(v: &Side) -> (Vec<usize>, bool) {
+    let mut l = top_cats(v);
+    let more = v.data.cats.len() + 1 > CELLS;
+    l.truncate(if more { CELLS - 2 } else { CELLS - 1 });
+    (l, more)
+}
+
 /// A project's latest active threads, pinned first, newest first.
 fn latest_in<'a>(v: &Side<'a>, p: usize) -> Vec<&'a Thread> {
     let mut l: Vec<&Thread> = v.data.threads_in(p).filter(|x| super::model::Data::active(x)).collect();
@@ -177,9 +193,15 @@ fn latest_in<'a>(v: &Side<'a>, p: usize) -> Vec<&'a Thread> {
 // ---------------------------------------------------------------------------------------------------------------------------------
 // The view.
 
-/// The whole sidebar as it stands in the window row: the rail and the card.
+/// The whole sidebar as it stands in the window row: the rail, the panel where the place has one ([`Side::has_panel`]), and the one
+/// hairline that divides them from the main area. No line between the rail and the panel, and no card: one ground.
 pub fn view(t: &Theme, v: &Side) -> El {
-    row().key("sidebar-root").h_full().child(rail(t, v)).child(card(t, v))
+    let panel = v.has_panel();
+    let mut r = row().key("sidebar-root").w(super::outer_width(panel)).h_full().border_sides([0.0, super::HAIRLINE, 0.0, 0.0], t.c.line).child(rail(t, v));
+    if panel {
+        r = r.child(card(t, v));
+    }
+    r
 }
 
 // ---------------------------------------------------------------------------------------------------------------------------------
@@ -218,13 +240,13 @@ fn rail(t: &Theme, v: &Side) -> El {
         .w(RAIL)
         .h_full()
         .pt(card_top() + (HEAD - TILE) / 2.0)
-        .pb(super::INSET + 4.0)
+        .pb(12.0)
         .child(top)
         .child(el().grow(1.0).w_full().window_drag())
         .child(foot)
 }
 
-/// A rail tile: the place's icon; the lit one a raised pebble (a small piece of the card), the pointer's a wash.
+/// A rail tile: the place's icon; the lit one House's raised pebble (as the open row is), the pointer's a wash.
 fn tile(t: &Theme, v: &Side, p: Place, selected: bool, i: usize, n: usize, icon: &'static rune::Icon) -> El {
     let ink = if selected { t.ink() } else { t.ink_muted() };
     let r = row()
@@ -241,19 +263,11 @@ fn tile(t: &Theme, v: &Side, p: Place, selected: bool, i: usize, n: usize, icon:
         .round_as(t)
         .child(glyph(icon, ICON, ink))
         .on_press_tx(act(v, Act::Go(p)));
-    paint_state(if selected { pebble(t, r) } else { r }, &t.mat.row, States::default())
-}
-
-/// The lit rail tile: the card's colour, its hairline edge and a soft contact shadow, so the tile and the card it opens read as one
-/// surface.
-fn pebble(t: &Theme, e: El) -> El {
-    let edge = if t.dark { Color::WHITE.alpha(0.08) } else { Color::BLACK.alpha(0.07) };
-    let e = e.fill(super::panel_bg(t)).border(1.0, edge).box_shadow(rune::Shadow { y: 1.0, blur: 2.0, color: Color::BLACK.alpha(if t.dark { 0.35 } else { 0.06 }), ..rune::Shadow::default() });
-    if t.dark { e.box_shadow(rune::Shadow { y: 1.0, inset: true, color: Color::WHITE.alpha(0.06), ..rune::Shadow::default() }) } else { e }
+    paint_state(if selected { raised(t, r) } else { r }, &t.mat.row, States::default())
 }
 
 fn tile_under(t: &Theme, selected: bool) -> Color {
-    if selected { super::panel_bg(t) } else { t.c.surface.bg }
+    if selected { raised_fill(t) } else { super::panel_bg(t) }
 }
 
 /// The amber count on Needs you, over the tile's top right corner, ringed in what it sits on.
@@ -273,8 +287,10 @@ fn count_badge(t: &Theme, n: usize, under: Color) -> El {
 }
 
 // ---------------------------------------------------------------------------------------------------------------------------------
-// The card.
+// The panel.
 
+/// The panel: the place's header and its list on the window's ground, no fill, no edge and no inset of its own (keyed
+/// `sidebar-card`, as the card it was).
 fn card(t: &Theme, v: &Side) -> El {
     let p = v.place;
     let list = col().key("sidebar-scroll").w_full().grow(1.0).min_h(0.0).scroll(rune::ScrollSpec { stick_bottom: false }).scroll_edge_fade(16.0).child(body(t, v, p));
@@ -285,7 +301,7 @@ fn card(t: &Theme, v: &Side) -> El {
     if let Some(words) = &v.foot {
         inner = inner.child(row().w_full().px(ICON_X).py(t.space.at(3.0)).child(text(words.clone()).key("connection").role("status").font(t.ty.sm).color(t.ink_faint())));
     }
-    super::panel(t, inner).key("sidebar-card").pt(card_top()).child(el().key("sidebar-strip").absolute(0.0, 0.0).w(SIDEBAR + 2.0 * super::INSET).h(card_top()).window_drag())
+    col().key("sidebar-card").w(SIDEBAR).h_full().pt(card_top()).child(inner).child(el().key("sidebar-strip").absolute(0.0, 0.0).w(SIDEBAR).h(card_top()).window_drag())
 }
 
 /// A ghost icon button a small control high.
@@ -295,7 +311,7 @@ fn icon_button(t: &Theme, v: &Side, key: &str, name: &str, icon: &'static rune::
     if keys.is_empty() { tip.wrap(b) } else { tip.keys(keys.to_owned()).wrap(b) }
 }
 
-/// The card's header: the place's name at [`ICON_X`] (a back chevron before it on Threads), its buttons at the right.
+/// The panel's header: the place's name at [`ICON_X`] (a back chevron before it on Threads), its buttons at the right.
 fn head(t: &Theme, v: &Side, p: Place) -> El {
     let mut h = row().key("side-head").w_full().h(HEAD).pl(ICON_X).pr(BODY_X + 2.0).gap(2.0).center_y().window_drag();
     if p == Place::Threads {
@@ -312,12 +328,6 @@ fn head(t: &Theme, v: &Side, p: Place) -> El {
             let b = Button::<App>::new("cats-new", "New cat").variant(ButtonVariant::Ghost).size(Size::Sm).icon(&crate::ui::icons::PLUS).on_press(act_plain(v, Act::NewCat)).build(t);
             h = h.child(Tooltip::new("New cat… · an assistant that keeps an area going").wrap(b));
         }
-        Place::NeedsYou => {
-            let n = v.needs.len();
-            if n > 0 {
-                h = h.child(text(n.to_string()).key("side-head-count").font(tabular(t.ty.sm)).color(t.ink_faint()).mr(ROW_PX - 2.0));
-            }
-        }
         _ => {}
     }
     h
@@ -328,7 +338,6 @@ fn body(t: &Theme, v: &Side, p: Place) -> El {
     match p {
         Place::Threads => all_threads(t, v, b),
         Place::Cats => cats_place(t, v, b),
-        Place::NeedsYou => needs_place(t, v, b),
         _ => home(t, v, b),
     }
 }
@@ -358,21 +367,92 @@ fn section_head(t: &Theme, v: &Side, key: &str, title: &str, all: Option<(String
     h
 }
 
-/// Cats: the top six, one compact row each; one quiet row to make the first.
+/// Cats: one row of faces, "+ New cat" at its end, "All ›" after it when more cats are than fit; with none, the one compact
+/// "+ New cat" line.
 fn cats_section(t: &Theme, v: &Side) -> El {
+    let s = col().key("side-cats").role("group").label("Cats").w_full().gap(ROW_GAP).child(section_head(t, v, "cats", "Cats", None));
+    if v.data.cats.is_empty() {
+        return s.child(new_cat_row(t, v, None));
+    }
+    let (shown, more) = row_cats(v);
+    let keys: Vec<String> = shown.iter().map(|&c| format!("cat-{}", v.data.cats[c].id)).collect();
+    let k = shown.len();
+    let mut list = row().key("side-cats-list").role("listbox").label("Cats").focus_group();
+    for (i, c) in shown.into_iter().enumerate() {
+        list = list.child(cat_cell(t, v, c, i, k, &keys));
+    }
+    // The first face starts at ICON_X, as every lead does: the cell's own air is taken from the section's inset.
+    let mut r = row().key("side-cats-row").ml(ICON_X - BODY_X - (CELL - FACE_CELL) / 2.0).child(list).child(new_cat_cell(t, v));
+    if more {
+        r = r.child(all_cell(t, v));
+    }
+    s.child(r)
+}
+
+/// A cell of Home's row: what a press does, the pointer's wash, the focus ring; the face (or the round mark) over its words.
+fn cell(t: &Theme, key: String, role: &'static str, mark: El, words: El) -> El {
+    let c = col().key(key).role(role).focusable(true).press_on_return().w(CELL).h(ROW_FACES).pt(6.0).gap(4.0).items_center().radius(t.radius.lg).round_as(t);
+    c.child(mark).child(words)
+}
+
+/// A cell's words: one short line under the face, cut where it is longer than the cell.
+fn cell_words(t: &Theme, key: String, words: &str, ink: Color) -> El {
+    text(words.to_owned()).key(key).font(t.ty.xs).color(ink).truncate().max_w(CELL - 2.0).min_w(0.0).a11y_hidden()
+}
+
+/// A cat in Home's row: its face (ringed while it works, its dot when it needs the person or could not go on) over its name. A press
+/// opens the cat; Left and Right move along the row as Up and Down do.
+fn cat_cell(t: &Theme, v: &Side, c: usize, i: usize, n: usize, keys: &[String]) -> El {
+    let cat = &v.data.cats[c];
+    let selected = v.is_selected(&format!("cat:{}", cat.id));
+    let under = row_under(t, selected);
+    let st = cat.state;
+    let (word, _, doing) = cat_doing(t, v, c);
+    let key = format!("cat-{}", cat.id);
+    let said = if doing.is_empty() { word.to_owned() } else { format!("{word}, {doing}") };
+    let mut face = el().size(FACE_CELL, FACE_CELL).child(face_in(t, &format!("{key}-face"), &cat.face, FACE_CELL, st == ThreadState::Working, under));
+    if let Some(d) = cat_dot(t, st, under) {
+        face = face.child(el().key(format!("{key}-dot")).absolute(FACE_CELL - 7.0, FACE_CELL - 7.0).size(8.0, 8.0).radius(4.0).fill(d).box_shadow(rune::Shadow { spread: 1.5, color: under, ..rune::Shadow::default() }).a11y_hidden());
+    }
+    let r = cell(t, key.clone(), "option", face, cell_words(t, format!("{key}-name"), &cat.name, t.ink()))
+        .label(cat.name.clone())
+        .description(said)
+        .help(if doing.is_empty() { format!("{} · {word}", cat.name) } else { format!("{} · {word} · {doing}", cat.name) })
+        .position_in_set(i + 1, n)
+        .focus_selected(selected);
+    let (back, ahead) = (i.checked_sub(1).map(|j| keys[j].clone()), keys.get(i + 1).cloned());
+    pill(t, r, selected)
+        .on_key(move |_: &mut App, ev: &KeyEvent, tx: &mut Tx| {
+            let m = ev.mods;
+            if m.alt || m.cmd || m.shift || m.ctrl {
+                return false;
+            }
+            let to = match ev.key {
+                Key::Left => back.clone(),
+                Key::Right => ahead.clone(),
+                _ => return false,
+            };
+            if let Some(k) = to {
+                tx.focus(k, true);
+            }
+            true
+        })
+        .on_press_tx(act(v, Act::Cat(cat.id.clone())))
+}
+
+/// "+ New cat" at the end of Home's row: a dashed round mark the size of a face, its words under it.
+fn new_cat_cell(t: &Theme, v: &Side) -> El {
+    let ghost = row().size(FACE_CELL, FACE_CELL).center().radius(FACE_CELL / 2.0).border(1.0, t.ink_faint()).border_dash(2.0, 2.0).child(glyph(&crate::ui::icons::PLUS, ICON, t.ink_muted()));
+    let c = cell(t, "new-cat".to_owned(), "button", ghost, cell_words(t, "new-cat-words".to_owned(), "New cat", t.ink_muted())).label("New cat…").description("An assistant that keeps an area going").help("New cat… · an assistant that keeps an area going");
+    paint_state(c, &t.mat.row, States::default()).on_press_tx(act(v, Act::NewCat))
+}
+
+/// "All ›" at the very end of Home's row, where more cats are than fit: it opens the Cats place.
+fn all_cell(t: &Theme, v: &Side) -> El {
     let n = v.data.cats.len();
-    let all = (n > 0).then(|| (format!("All {n} cats"), Place::Cats));
-    let s = col().key("side-cats").role("group").label("Cats").w_full().gap(ROW_GAP).child(section_head(t, v, "cats", "Cats", all));
-    if n == 0 {
-        return s.child(new_cat_row(t, v, "keeps an area going"));
-    }
-    let top = top_cats(v);
-    let k = top.len();
-    let mut list = col().key("side-cats-list").role("listbox").label("Cats").w_full().gap(ROW_GAP).focus_group();
-    for (i, c) in top.into_iter().enumerate() {
-        list = list.child(cat_row(t, v, c, i, k));
-    }
-    s.child(list)
+    let mark = row().size(FACE_CELL, FACE_CELL).center().radius(FACE_CELL / 2.0).fill(t.c.line).child(glyph(&crate::ui::icons::CHEVRON_RIGHT, ICON, t.ink_muted()));
+    let c = cell(t, "side-cats-all".to_owned(), "button", mark, cell_words(t, "side-cats-all-words".to_owned(), "All", t.ink_muted())).label(format!("All {n} cats")).help(format!("All {n} cats"));
+    paint_state(c, &t.mat.row, States::default()).on_press_tx(act(v, Act::Go(Place::Cats)))
 }
 
 /// A cat's state word, its ink, and what it is doing.
@@ -395,54 +475,9 @@ fn cat_dot(t: &Theme, st: ThreadState, under: Color) -> Option<Color> {
     }
 }
 
-/// A compact cat row: the face (ringed while it works), the name, the state word · what it is doing, the dot at the right.
-fn cat_row(t: &Theme, v: &Side, c: usize, i: usize, n: usize) -> El {
-    let cat = &v.data.cats[c];
-    let selected = v.is_selected(&format!("cat:{}", cat.id));
-    let under = row_under(t, selected);
-    let st = cat.state;
-    let (word, ink, doing) = cat_doing(t, v, c);
-    let loud = matches!(st, ThreadState::NeedsYou | ThreadState::Failed);
-    let key = format!("cat-{}", cat.id);
-    let said = if doing.is_empty() { word.to_owned() } else { format!("{word}, {doing}") };
-    let mut r = row()
-        .key(key.clone())
-        .role("option")
-        .label(cat.name.clone())
-        .description(said)
-        .help(if doing.is_empty() { format!("{} · {word}", cat.name) } else { format!("{} · {word} · {doing}", cat.name) })
-        .focusable(true)
-        .position_in_set(i + 1, n)
-        .focus_selected(selected)
-        .press_on_return()
-        .w_full()
-        .h(ROW_CAT)
-        .pl(ROW_PX)
-        .pr(ROW_PX)
-        .gap(LEAD_GAP)
-        .center_y()
-        .radius(t.radius.lg)
-        .round_as(t);
-    r = pill(t, r, selected);
-    let mut words = row()
-        .grow(1.0)
-        .min_w(0.0)
-        .gap(6.0)
-        .center_y()
-        .child(text(cat.name.clone()).key(format!("{key}-name")).font(weight(t.ty.sm, t.ty.medium)).color(t.ink()).a11y_hidden())
-        .child(text(word).key(format!("{key}-state")).font(weight(t.ty.xs, if loud { t.ty.medium } else { t.ty.regular })).color(ink).a11y_hidden());
-    if !doing.is_empty() {
-        words = words.child(text("·").font(t.ty.xs).color(t.ink_faint()).a11y_hidden()).child(text(doing).key(format!("{key}-doing")).font(t.ty.xs).color(t.ink_faint()).truncate().min_w(0.0).shrink().a11y_hidden());
-    }
-    r = r.child(face_in(t, &format!("{key}-face"), &cat.face, st == ThreadState::Working, under)).child(words);
-    if let Some(d) = cat_dot(t, st, under) {
-        r = r.child(el().key(format!("{key}-dot")).size(7.0, 7.0).radius(3.5).fill(d).a11y_hidden());
-    }
-    r.on_press_tx(act(v, Act::Cat(cat.id.clone())))
-}
-
-/// No cats yet: the one quiet row that makes the first (only the person makes cats).
-fn new_cat_row(t: &Theme, v: &Side, hint: &str) -> El {
+/// No cats yet: the one quiet row that makes the first (only the person makes cats); Home's says only "New cat…", the Cats place's
+/// adds what a cat is.
+fn new_cat_row(t: &Theme, v: &Side, hint: Option<&str>) -> El {
     let ghost = row().size(FACE, FACE).center().radius(FACE / 2.0).border(1.0, t.ink_faint()).border_dash(2.0, 2.0).child(glyph(&crate::ui::icons::PLUS, META_ICON, t.ink_muted()));
     let r = row()
         .key("new-cat")
@@ -459,18 +494,11 @@ fn new_cat_row(t: &Theme, v: &Side, hint: &str) -> El {
         .center_y()
         .radius(t.radius.lg)
         .round_as(t);
-    paint_state(r, &t.mat.row, States::default())
-        .child(ghost)
-        .child(
-            row()
-                .grow(1.0)
-                .min_w(0.0)
-                .gap(6.0)
-                .center_y()
-                .child(text("New cat…").font(weight(t.ty.sm, t.ty.medium)).color(t.ink()).a11y_hidden())
-                .child(text(hint.to_owned()).key("new-cat-hint").font(t.ty.xs).color(t.ink_faint()).truncate().min_w(0.0).shrink().a11y_hidden()),
-        )
-        .on_press_tx(act(v, Act::NewCat))
+    let mut words = row().grow(1.0).min_w(0.0).gap(6.0).center_y().child(text("New cat…").font(weight(t.ty.sm, t.ty.medium)).color(t.ink()).a11y_hidden());
+    if let Some(hint) = hint {
+        words = words.child(text(hint.to_owned()).key("new-cat-hint").font(t.ty.xs).color(t.ink_faint()).truncate().min_w(0.0).shrink().a11y_hidden());
+    }
+    paint_state(r, &t.mat.row, States::default()).child(ghost).child(words).on_press_tx(act(v, Act::NewCat))
 }
 
 /// Threads: the top six across projects.
@@ -959,13 +987,13 @@ fn clowder_row(t: &Theme, v: &Side, th: &Thread, i: usize, n: usize) -> El {
     on_menu(v, r, Act::ThreadMenu(th.id.clone()))
 }
 
-/// A cat's face at 20 points: the illustrated tile, and while it works a thin turning ring round it (outside the column, so the
+/// A cat's face at `size` points: the illustrated tile, and while it works a thin turning ring round it (outside its box, so the
 /// tile itself stays on [`ICON_X`]).
-fn face_in(t: &Theme, key: &str, face: &str, working: bool, under: Color) -> El {
-    let mut b = el().key(key.to_owned()).size(LEAD, FACE).a11y_hidden().child(crate::faces::portrait(t, &format!("{key}-tile"), face, FACE));
+fn face_in(t: &Theme, key: &str, face: &str, size: f32, working: bool, under: Color) -> El {
+    let mut b = el().key(key.to_owned()).size(size, size).a11y_hidden().child(crate::faces::portrait(t, &format!("{key}-tile"), face, size));
     if working {
         let (gap, stroke) = (1.5, 1.5);
-        let outer = FACE + 2.0 * (gap + stroke);
+        let outer = size + 2.0 * (gap + stroke);
         let r = outer / 2.0 - stroke / 2.0;
         let c = seen_on(t.identity().solid, t.identity().fg, under, RING_CONTRAST);
         let track = rune::Shape::new().stroke_path(&circle(outer / 2.0, r), stroke, LineCap::Round, c.alpha(if t.dark { 0.28 } else { 0.22 }));
@@ -1070,7 +1098,7 @@ fn show_more(t: &Theme, v: &Side, key: &str, words: String, fold: &str) -> El {
 /// the one row that makes the first.
 fn cats_place(t: &Theme, v: &Side, mut b: El) -> El {
     if v.data.cats.is_empty() {
-        return b.child(new_cat_row(t, v, "an assistant that keeps an area going"));
+        return b.child(new_cat_row(t, v, Some("an assistant that keeps an area going")));
     }
     let order = cats_in_order(v);
     let (busy, napping): (Vec<usize>, Vec<usize>) = order.into_iter().partition(|&c| v.data.cats[c].state != ThreadState::Idle);
@@ -1148,7 +1176,7 @@ fn cat_card_row(t: &Theme, v: &Side, c: usize, i: usize, n: usize) -> El {
     let chevron = paint_state(chevron, &t.mat.ghost, States::default())
         .child(glyph(if shut { &crate::ui::icons::CHEVRON_RIGHT } else { &crate::ui::icons::CHEVRON_DOWN }, META_ICON, t.ink_faint()))
         .on_press_tx(act(v, Act::Fold(fold.clone())));
-    let face = el().key(format!("{key}-lead")).w(LEAD).h(FACE).child(face_in(t, &format!("{key}-face"), &cat.face, st == ThreadState::Working, under)).a11y_hidden();
+    let face = el().key(format!("{key}-lead")).w(LEAD).h(FACE).child(face_in(t, &format!("{key}-face"), &cat.face, FACE, st == ThreadState::Working, under)).a11y_hidden();
     r = r.child(face).child(words);
     if k > 0 {
         r = r.child(chevron);
@@ -1182,71 +1210,6 @@ fn cat_card_row(t: &Theme, v: &Side, c: usize, i: usize, n: usize) -> El {
         }
     }
     g
-}
-
-/// Needs you: what waits for the person, then what could not go on; the second line says what each needs.
-fn needs_place(t: &Theme, v: &Side, mut b: El) -> El {
-    let pick = |failed: bool| -> Vec<&NeedRow> {
-        let mut l: Vec<&NeedRow> = v.needs.iter().filter(|x| x.failed == failed).collect();
-        l.sort_by_key(|x| x.order);
-        l
-    };
-    let (needs, failed) = (pick(false), pick(true));
-    if needs.is_empty() && failed.is_empty() {
-        return b.child(quiet_empty(t, v, "side-empty-needs", &crate::ui::icons::INBOX, "Nothing waits for you", "When a thread asks something or cannot go on, it shows here.", None));
-    }
-    let mut first = true;
-    for (key, title, l) in [("needs", "Waiting for you", needs), ("failed", "Could not go on", failed)] {
-        if l.is_empty() {
-            continue;
-        }
-        let n = l.len();
-        let mut list = col().key(format!("side-{key}-list")).role("listbox").label(title).w_full().gap(ROW_GAP).focus_group();
-        for (i, x) in l.into_iter().enumerate() {
-            list = list.child(ask_row(t, v, x, i, n));
-        }
-        let s = col().w_full().gap(ROW_GAP).child(section_head(t, v, key, title, None)).child(list);
-        b = b.child(if first { s } else { s.mt(SECTION_GAP) });
-        first = false;
-    }
-    b
-}
-
-/// A row in Needs you: the mark; the title and its age; what it needs (in the state's colour) · the project.
-fn ask_row(t: &Theme, v: &Side, x: &NeedRow, i: usize, n: usize) -> El {
-    let selected = v.is_selected(&x.id);
-    let under = row_under(t, selected);
-    let key = format!("side-need-{}", x.id);
-    let (m, ink) = if x.failed { (Mark::Failed, t.c.danger.fg) } else { (Mark::NeedsYou, t.c.warning.fg) };
-    let r = row()
-        .key(key.clone())
-        .role("option")
-        .label(x.title.clone())
-        .description(if x.project.is_empty() { format!("{}, {}", x.line, x.age) } else { format!("{}, {}, in {}", x.line, x.age, x.project) })
-        .help(x.title.clone())
-        .focusable(true)
-        .position_in_set(i + 1, n)
-        .focus_selected(selected)
-        .press_on_return()
-        .w_full()
-        .h(ROW_2)
-        .pl(ROW_PX)
-        .pr(ROW_PX)
-        .gap(LEAD_GAP)
-        .radius(t.radius.lg)
-        .round_as(t);
-    let lead = col().w(LEAD).h_full().child(el().key(format!("{key}-mark")).size(MARK, MARK).mt(9.0).child(crate::status_mark::glyph(t, m, MARK, under)).a11y_hidden());
-    let line1 = row()
-        .w_full()
-        .gap(LEAD_GAP)
-        .center_y()
-        .child(text(x.title.clone()).key(format!("{key}-title")).font(weight(t.ty.sm, if x.unread { t.ty.semibold } else { t.ty.regular })).color(t.ink()).truncate().grow(1.0).min_w(0.0).a11y_hidden())
-        .child(text(x.age.clone()).font(tabular(t.ty.xs)).color(t.ink_faint()).a11y_hidden());
-    let mut line2 = row().w_full().gap(5.0).center_y().min_w(0.0).child(text(x.line.trim_end_matches('.').to_owned()).key(format!("{key}-line")).font(weight(t.ty.xs, t.ty.medium)).color(ink).truncate().min_w(24.0).shrink().a11y_hidden());
-    if !x.project.is_empty() {
-        line2 = line2.child(text("·").font(t.ty.xs).color(t.ink_faint()).a11y_hidden()).child(text(x.project.clone()).font(t.ty.xs).color(t.ink_muted()).truncate().min_w(24.0).shrink().a11y_hidden());
-    }
-    pill(t, r, selected).child(lead).child(col().grow(1.0).min_w(0.0).h_full().justify_center().gap(2.0).child(line1).child(line2)).on_press_tx(act(v, Act::Need(x.id.clone())))
 }
 
 #[cfg(test)]

@@ -17,9 +17,9 @@
 //! # How it reaches the drawing
 //!
 //! [`Lab::view_data`] turns the lab's data into the sidebar's view model and [`Lab::side`] makes the `Side` the real sidebar is drawn
-//! from, with `Source::Lab`, so a press comes back here ([`act`]) and changes only the lab: a list place (Home, Threads, Cats, Needs
-//! you) goes in `rail`; Rounds, Briefing, Usage, Help and Settings light their tile (`page`) and leave the panel where it was, as their
-//! pages do in the app; a row or a button is selected; a fold flips.
+//! from, with `Source::Lab`, so a press comes back here ([`act`]) and changes only the lab: a place with a panel (Home, Threads, Cats)
+//! goes in `rail`; Needs you, Rounds, Briefing, Usage, Help and Settings light their tile (`page`) and hide the panel, as their pages
+//! do in the app (`rail` is kept for when a place with a panel is chosen again); a row or a button is selected; a fold flips.
 //!
 //! # The data
 //!
@@ -242,7 +242,7 @@ pub struct Lab {
     pub compact: bool,
     /// D: the filter chip (kept, unused).
     pub filter: String,
-    /// The rail's tile lit for a page (Rounds, Briefing, Usage, Help, Settings): the panel stays on `rail`.
+    /// The rail's tile lit for a page (Needs you, Rounds, Briefing, Usage, Help, Settings): the panel is hidden, `rail` kept.
     pub page: Option<crate::sidebar::model::Place>,
     /// The overlay folded to a pill; how far it was dragged from its corner (points left and up).
     pub collapsed: bool,
@@ -739,7 +739,7 @@ impl App {
     }
 }
 
-use crate::sidebar::model::{self as side, Act, NeedRow, Place as SidePlace, Side, Source};
+use crate::sidebar::model::{self as side, Act, Place as SidePlace, Side, Source};
 
 /// A lab thread's state as the sidebar's view model has it.
 pub fn side_state(s: ThreadState) -> side::ThreadState {
@@ -818,23 +818,9 @@ impl Lab {
         side::Data { projects, threads, cats }
     }
 
-    /// The Needs you place's rows: what waits and what could not go on, newest first.
-    pub fn needs(&self) -> Vec<NeedRow> {
-        self.data
-            .threads
-            .iter()
-            .filter(|x| Lab::active(x) && matches!(x.state, ThreadState::NeedsYou | ThreadState::Failed))
-            .map(|x| NeedRow {
-                id: x.id.clone(),
-                title: x.title.clone(),
-                line: x.line.clone(),
-                project: self.data.projects.get(x.project).map(|p| p.name.clone()).unwrap_or_default(),
-                age: age(x.age_min),
-                order: u64::from(x.age_min),
-                unread: x.unread,
-                failed: x.state == ThreadState::Failed,
-            })
-            .collect()
+    /// The rail's lit tile: the page's, else the place's. The panel shows only where it has one (`Place::has_panel`).
+    pub fn lit(&self) -> SidePlace {
+        self.page.unwrap_or(self.place())
     }
 
     /// The view model the real sidebar is drawn from, over `data` ([`Lab::view_data`]).
@@ -842,13 +828,12 @@ impl Lab {
         Side {
             src: Source::Lab,
             place: self.place(),
-            lit: self.page.unwrap_or(self.place()),
+            lit: self.lit(),
             data,
             selected: self.selected.clone(),
             menu_thread: None,
             fold_all: self.fold_all,
             flipped: &self.flipped,
-            needs: self.needs(),
             waiting: self.count(ThreadState::NeedsYou),
             loading: false,
             foot: None,
@@ -860,12 +845,12 @@ impl Lab {
     }
 }
 
-/// What a press in the lab's sidebar does: it changes only the lab. A list place shows; a page's tile is lit; a row or a button is
+/// What a press in the lab's sidebar does: it changes only the lab. A place with a panel shows; a page's tile is lit; a row or a button is
 /// selected; a fold flips. Nothing here reaches the daemon.
 pub fn act(s: &mut App, a: &Act) {
     let Some(l) = s.lab.as_mut() else { return };
     match a {
-        Act::Go(p) if p.is_list() => {
+        Act::Go(p) if p.has_panel() => {
             l.rail = p.id().to_owned();
             l.page = None;
         }
@@ -874,7 +859,7 @@ pub fn act(s: &mut App, a: &Act) {
         Act::NewThread => l.selected = Some("new-thread".to_owned()),
         Act::NewCat => l.selected = Some("new-cat".to_owned()),
         Act::AddProject => l.selected = Some("add-project".to_owned()),
-        Act::Thread(id) | Act::Need(id) => l.selected = Some(id.clone()),
+        Act::Thread(id) => l.selected = Some(id.clone()),
         Act::Cat(id) => l.selected = Some(format!("cat:{id}")),
         Act::Project(id) => l.selected = Some(format!("project:{id}")),
         Act::Fold(key) => l.toggle_fold(key),

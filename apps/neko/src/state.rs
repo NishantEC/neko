@@ -1684,6 +1684,21 @@ impl App {
         self.lab.is_some() || self.sidebar_choice.unwrap_or(self.width.is_none_or(|w| w >= FOLD_BELOW))
     }
 
+    /// Whether the sidebar's panel shows beside the rail: the sidebar shows and the place in view has one
+    /// (`sidebar::model::Place::has_panel`: Home, Threads, Cats). Needs you, Rounds, Briefing, Usage and Settings hide it.
+    pub fn sidebar_panel_shown(&self) -> bool {
+        self.sidebar_shown()
+            && match self.lab.as_deref() {
+                Some(l) => l.lit().has_panel(),
+                None => crate::sidebar::real::has_panel(self),
+            }
+    }
+
+    /// The width the sidebar takes in the window, its hairline included: the rail, the panel where it shows, none while it is hidden.
+    pub fn sidebar_width(&self) -> f32 {
+        if self.sidebar_shown() { crate::sidebar::outer_width(self.sidebar_panel_shown()) } else { 0.0 }
+    }
+
     pub fn toggle_sidebar(&mut self) {
         self.sidebar_choice = Some(!self.sidebar_shown());
     }

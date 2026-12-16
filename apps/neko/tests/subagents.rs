@@ -423,7 +423,10 @@ fn the_switch_sends_set_settings_with_own_mcp_and_keeps_the_other_fields() {
 
 #[test]
 fn a_subagents_request_turns_its_threads_mark_amber_and_the_right_side_says_the_same_as_the_mark() {
-    let rt = runtime((1200.0, 800.0), false, scene("needs-subagent"));
+    let mut rt = runtime((1200.0, 800.0), false, scene("needs-subagent"));
+    // The scene opens Needs you, a page with no panel; the thread's row is Home's.
+    rt.update(|s, _| s.go_new_thread());
+    rt.frame(1.0);
     let thread = rt.state.tasks.iter().find(|t| t.subagent.is_none() && t.status == TaskStatus::Waiting).expect("the waiting thread");
     assert!(thread.needs_you, "a request one of its subagents has waiting is the thread's to show");
     assert_eq!(neko_app::status_mark::mark_of(thread), neko_app::status_mark::Mark::NeedsYou, "the amber dot, not the still ring");

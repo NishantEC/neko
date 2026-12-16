@@ -1,9 +1,9 @@
 //! The sidebar's one vertical rhythm (docs/knowledge/design.md, "Sidebar"), measured from the laid-out tree so it cannot drift: one
 //! height for each kind of row, one row gap, a header that sits closer to its own rows than to the section above, one gap between
-//! Home's sections and one between project cards.
+//! Home's sections and one between project cards; Home's cats one row of cells, side by side.
 
 mod support;
-use neko_app::sidebar::draw::{CARD_GAP, HEAD, ROW_1, ROW_2, ROW_CAT, ROW_GAP, SEC_HEAD, SECTION_GAP};
+use neko_app::sidebar::draw::{CARD_GAP, CELL, HEAD, ROW_1, ROW_2, ROW_CAT, ROW_FACES, ROW_GAP, SEC_HEAD, SECTION_GAP};
 use support::*;
 
 type Rects = std::collections::HashMap<String, [f32; 4]>;
@@ -81,10 +81,28 @@ fn check(scene: &str, dark: bool) {
     // Home's three sections, a section gap apart.
     near(top(&r, "side-threads") - bottom(&r, "side-cats"), SECTION_GAP, &format!("{at}: Cats to Threads"));
     near(top(&r, "side-projects") - bottom(&r, "side-threads"), SECTION_GAP, &format!("{at}: Threads to Projects"));
-    // Cats: compact rows; Threads: two-line rows; each run a row gap under its header, its rows a row gap apart.
-    if !rt.state.active_cats().is_empty() {
-        assert!(run(&r, &at, "cat-cat_", ROW_CAT, Some("side-sec-cats")) > 0, "{at}: cats");
-        apart(&r, &at, "cat-cat_");
+    // Cats: one row of cells, a row gap under its header, side by side with "+ New cat" at its end (one compact line with none);
+    // Threads: two-line rows, a row gap under their header and a row gap apart.
+    if rt.state.active_cats().is_empty() {
+        near(height(&r, "new-cat"), ROW_CAT, &format!("{at}: + New cat alone is one compact line"));
+        near(top(&r, "new-cat") - bottom(&r, "side-sec-cats"), ROW_GAP, &format!("{at}: Cats' header to + New cat"));
+    } else {
+        let mut cells: Vec<(String, [f32; 4])> = r.iter().filter(|(k, _)| is_row(k, "cat-cat_")).map(|(k, v)| (k.clone(), *v)).collect();
+        assert!(!cells.is_empty(), "{at}: cats");
+        cells.push(("new-cat".to_owned(), r["new-cat"]));
+        if let Some(all) = r.get("side-cats-all") {
+            cells.push(("side-cats-all".to_owned(), *all));
+        }
+        cells.sort_by(|a, b| a.1[0].total_cmp(&b.1[0]));
+        assert_eq!(cells.last().map(|c| c.0.as_str()), Some(if r.contains_key("side-cats-all") { "side-cats-all" } else { "new-cat" }), "{at}: the row's end");
+        for (k, v) in &cells {
+            near(v[3], ROW_FACES, &format!("{at}: {k} height"));
+            near(v[2], CELL, &format!("{at}: {k} width"));
+            near(v[1] - bottom(&r, "side-sec-cats"), ROW_GAP, &format!("{at}: Cats' header to {k}"));
+        }
+        for w in cells.windows(2) {
+            near(w[1].1[0] - (w[0].1[0] + w[0].1[2]), 0.0, &format!("{at}: {} and {} side by side", w[0].0, w[1].0));
+        }
     }
     if r.contains_key("side-threads-list") {
         assert!(run(&r, &at, "top-task_", ROW_2, Some("side-sec-threads")) > 0, "{at}: threads");
@@ -179,31 +197,30 @@ fn a_thread_is_in_at_most_two_rows_and_each_list_selects_one() {
     }
 }
 
-/// One plain ground in dark for the content and the right pane (ΔE under 1) in the hybrid (the default) and in A; the hybrid's sidebar
-/// is the floating card, lifted off that ground; A's sidebar is the ground too; B lifts its card and its pane.
+/// One ground (ΔE under 1), light and dark, in every look: the rail, the sidebar's panel and the content all sit on the window's
+/// ground, with no fill of their own; the right pane is that ground too in the hybrid (the default) and in A, and B lifts it.
 #[test]
-fn the_content_and_the_pane_are_one_ground_in_dark() {
+fn the_rail_the_panel_and_the_content_are_one_ground() {
     rune_ui_style::fonts::install(neko_app::ui::FONTS);
     let sc = scenes().iter().find(|s| s.0 == "pane-overview").expect("the scene").1;
     for surfaces in [None, Some(neko_app::view::Surfaces::Flush), Some(neko_app::view::Surfaces::Card)] {
-        neko_app::view::set_surfaces(surfaces);
-        assert!(surfaces.is_some() || neko_app::view::surfaces() == neko_app::view::Surfaces::Hybrid, "the hybrid is the default");
-        let rt = runtime((1200.0, 800.0), true, sc);
-        let fill = |k: &str| rt.elements().into_iter().find(|e| e.key.as_deref() == Some(k)).unwrap_or_else(|| panic!("no {k}")).fill;
-        let t = neko_app::view::theme(true, false);
-        let card = neko_app::sidebar::panel_bg(&t);
-        let (content, pane, ground) = (fill("content"), fill("pane"), fill("neko-root"));
-        match surfaces {
-            None => {
-                let worst = [content, pane].iter().map(|c| delta_e(*c, ground)).fold(0.0, f32::max);
-                assert!(worst < 1.0, "hybrid: the content and the pane are one ground (ΔE {worst:.2})");
-                assert!(delta_e(card, ground) > 1.0, "hybrid: the sidebar card floats off the ground");
+        for dark in [false, true] {
+            neko_app::view::set_surfaces(surfaces);
+            assert!(surfaces.is_some() || neko_app::view::surfaces() == neko_app::view::Surfaces::Hybrid, "the hybrid is the default");
+            let rt = runtime((1200.0, 800.0), dark, sc);
+            let fill = |k: &str| rt.elements().into_iter().find(|e| e.key.as_deref() == Some(k)).unwrap_or_else(|| panic!("no {k}")).fill;
+            let t = neko_app::view::theme(dark, false);
+            let (content, pane, ground) = (fill("content"), fill("pane"), fill("neko-root"));
+            let at = format!("{surfaces:?} dark {dark}");
+            assert!(delta_e(neko_app::sidebar::panel_bg(&t), ground) < 1.0, "{at}: the sidebar's rows sit on the window's ground");
+            assert!(delta_e(content, ground) < 1.0, "{at}: the content is the window's ground");
+            for k in ["sidebar-root", "rail", "sidebar-card", "sidebar"] {
+                assert_eq!(fill(k).a, 0.0, "{at}: {k} has no fill of its own");
             }
-            Some(neko_app::view::Surfaces::Flush) => {
-                let worst = [fill("sidebar-card"), content, pane].iter().map(|c| delta_e(*c, ground)).fold(0.0, f32::max);
-                assert!(worst < 1.0, "A: the sidebar, content and pane are one ground (ΔE {worst:.2})");
+            match surfaces {
+                Some(neko_app::view::Surfaces::Card) => assert!(!dark || delta_e(pane, ground) > 1.0, "{at}: B lifts its pane"),
+                _ => assert!(delta_e(pane, ground) < 1.0, "{at}: the pane is the ground too"),
             }
-            _ => assert!(delta_e(card, ground) > 1.0, "B: the card is lifted off the ground ({card:?} on {ground:?})"),
         }
     }
     neko_app::view::set_surfaces(None);

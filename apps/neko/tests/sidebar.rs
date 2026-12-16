@@ -1,12 +1,13 @@
-//! The sidebar (`sidebar::draw`, option E of the lab, the owner's pick): the real app's data drawn as Home, Cats and Needs you; each
-//! press opens the right thing; the rail lights the page that is open; ⌘2, ⌘5 and ⌘K still work. And the drawing itself, on the lab's
-//! fake data: every place draws light and dark, wide and narrow; Home's top six are in order; every icon and header starts at one x
-//! and every title at another (Filipiuk); a row carries one mark at most; the lab's presses never reach the daemon.
+//! The sidebar (`sidebar::draw`, option E of the lab, the owner's pick): the real app's data drawn as Home and Cats; each press opens
+//! the right thing; the rail lights the page that is open, and only Home, Threads and Cats show the panel (Needs you, Rounds,
+//! Briefing, Usage and Settings hide it, the main area taking its width); ⌘2, ⌘5 and ⌘K still work. And the drawing itself, on the
+//! lab's fake data: every place draws light and dark, wide and narrow; Home's top six are in order; every icon and header starts at
+//! one x and every title at another (Filipiuk); a row carries one mark at most; the lab's presses never reach the daemon.
 
 mod support;
 use std::collections::HashMap;
 
-use neko_app::sidebar::draw::{self, CARD_ROWS, ICON_X, RAIL, TEXT_X};
+use neko_app::sidebar::draw::{self, CARD_ROWS, CELLS, ICON_X, RAIL, ROW_CAT, TEXT_X};
 use neko_app::sidebar::model::{Data, Place, ThreadState, more_key, project_key};
 use neko_app::sidebar::real;
 use neko_app::sidebar_lab::Lab;
@@ -88,18 +89,27 @@ fn home_draws_the_real_cats_threads_and_projects() {
         assert!(has_key(&rt, &format!("rail-{tile}")), "the rail's {tile}");
     }
     assert_eq!(text_of(&rt, "side-title"), "Home", "Home is where the sidebar starts");
-    // Cats: every active cat (six here), the one with a request first, with its amber dot.
+    // Cats: one row of faces, as many of the top six as fit, the one with a request first, with its amber dot; six are more than
+    // fit, so the row ends in "+ New cat" and "All ›".
     let cats = s.active_cats();
-    assert!(!cats.is_empty());
-    for c in cats.iter().take(6) {
-        assert!(has_key(&rt, &format!("cat-{}", c.id)), "{} has a row", c.name);
+    assert_eq!(cats.len(), 6);
+    let data = real::data(s);
+    let (shown, more) = draw::row_cats(&side(s, &data));
+    assert!(more && shown.len() == CELLS - 2, "{} cats, New cat and All: {shown:?}", shown.len());
+    let r = rects(&rt);
+    for &c in &shown {
+        let k = format!("cat-{}", data.cats[c].id);
+        assert!(has_key(&rt, &k), "{k} has a face");
+        assert!((r[&k][1] - r["cat-cat_yuzu"][1]).abs() < 0.5, "{k}: one row, every face on one line");
     }
-    let yuzu = rects(&rt)["cat-cat_yuzu"][1];
-    assert!(cats.iter().all(|c| rects(&rt).get(&format!("cat-{}", c.id)).is_none_or(|r| r[1] >= yuzu)), "the cat that needs you leads");
+    assert!(cats.iter().all(|c| r.get(&format!("cat-{}", c.id)).is_none_or(|x| x[0] >= r["cat-cat_yuzu"][0])), "the cat that needs you leads");
     assert!(has_key(&rt, "cat-cat_yuzu-dot"), "its amber dot");
     assert!(has_key(&rt, "cat-cat_miso-face-arc"), "a working cat's turning ring");
+    assert!(r["new-cat"][0] > r[&format!("cat-{}", data.cats[*shown.last().unwrap()].id)][0], "+ New cat after the faces");
+    assert!(r["side-cats-all"][0] > r["new-cat"][0], "All › ends the row");
+    assert_eq!(text_of(&rt, "cat-cat_yuzu-name"), "yuzu", "a face has its name under it");
+    assert!(r["cat-cat_yuzu-name"][1] > r["cat-cat_yuzu-face"][1] + 20.0, "under it");
     // Threads: the top six, the one that needs you first.
-    let data = real::data(s);
     let side_needs: Vec<&str> = data.threads.iter().filter(|t| t.state == ThreadState::NeedsYou && Data::active(t)).map(|t| t.id.as_str()).collect();
     assert!(!side_needs.is_empty(), "the scene has a thread that needs you");
     let tops: Vec<(f32, String)> = {
@@ -148,6 +158,9 @@ fn with_no_cats_the_cats_place_offers_the_first() {
         s.cats.clear();
     });
     assert!(has_key(&rt, "new-cat"), "Home: the quiet New cat row");
+    let r = rects(&rt);
+    assert!((r["new-cat"][3] - ROW_CAT).abs() < 0.5 && !has_key(&rt, "side-cats-list") && !has_key(&rt, "new-cat-hint"), "one compact line, just + New cat, not a block");
+    assert!(!has_key(&rt, "side-cats-all"), "nothing to see all of");
     click(&mut rt, "rail-cats");
     assert!(has_key(&rt, "new-cat"), "the Cats place: the same row");
     assert_eq!(text_of(&rt, "new-cat-hint"), "an assistant that keeps an area going");
@@ -169,7 +182,7 @@ fn the_empty_state_says_how_to_start() {
 }
 
 #[test]
-fn needs_you_lists_what_waits_and_a_press_opens_its_thread() {
+fn needs_you_opens_its_page_and_hides_the_panel() {
     let mut rt = runtime((1280.0, 2400.0), false, scene("needs-you"));
     rt.update(|s, _| s.go_new_thread());
     settle(&mut rt);
@@ -177,15 +190,19 @@ fn needs_you_lists_what_waits_and_a_press_opens_its_thread() {
     assert!(waiting > 0);
     assert_eq!(text_of(&rt, "needs-you-count"), waiting.min(99).to_string(), "the rail's amber count, as the Dock's");
     click(&mut rt, "rail-needs-you");
-    assert_eq!(rt.state.side_place, Place::NeedsYou);
-    assert!(!rt.state.needs_open, "the tile shows the list in the panel; ⌘2 is the page");
-    let items: Vec<(String, String)> = rt.state.visible_needs().iter().map(|i| (i.id.clone(), i.task.0.clone())).collect();
-    for (id, _) in &items {
-        assert!(has_key(&rt, &format!("side-need-{id}")), "{id} is listed");
+    assert!(rt.state.needs_open, "the tile opens ⌘2's page");
+    assert_eq!(real::lit(&rt.state), Place::NeedsYou, "and lights its tile");
+    assert_eq!(rt.state.side_place, Place::Home, "the panel's place is kept for when it comes back");
+    assert!(!has_key(&rt, "sidebar-card") && !has_key(&rt, "side-title"), "no panel");
+    assert!(has_key(&rt, "rail"), "the rail stays");
+    let r = rects(&rt);
+    assert!((r["content"][0] - neko_app::sidebar::outer_width(false)).abs() < 0.5, "the main area starts after the rail and the hairline: {}", r["content"][0]);
+    for i in rt.state.visible_needs() {
+        assert!(has_key(&rt, &neko_app::state::need_key(&i.id)), "{} is on the page", i.id);
     }
-    let (id, task) = items.iter().find(|(_, t)| rt.state.tasks.iter().any(|x| &x.id.0 == t)).cloned().expect("an item of a thread");
-    click(&mut rt, &format!("side-need-{id}"));
-    assert_eq!(rt.state.open.as_ref().map(|t| t.0.clone()), Some(task), "the item opens its thread");
+    // Home gives the panel back.
+    click(&mut rt, "rail-home");
+    assert!(!rt.state.needs_open && has_key(&rt, "sidebar-card") && text_of(&rt, "side-title") == "Home");
 }
 
 #[test]
@@ -228,7 +245,6 @@ fn side<'a>(s: &App, data: &'a Data) -> neko_app::sidebar::model::Side<'a> {
         menu_thread: None,
         fold_all: None,
         flipped: &NONE,
-        needs: Vec::new(),
         waiting: 0,
         loading: false,
         foot: None,
@@ -240,20 +256,56 @@ fn side<'a>(s: &App, data: &'a Data) -> neko_app::sidebar::model::Side<'a> {
 }
 
 #[test]
-fn pages_light_their_tile_and_leave_the_panel_where_it_was() {
+fn pages_light_their_tile_and_hide_the_panel() {
     let mut rt = runtime((1280.0, 800.0), false, scene("sidebar-cattains"));
     click(&mut rt, "rail-cats");
+    assert!(has_key(&rt, "cats-row-cat_miso"), "the Cats list");
     let pages: [(&str, Place, fn(&App) -> bool); 4] = [("rounds", Place::Rounds, |s| s.rounds_open), ("briefing", Place::Briefing, |s| s.briefing_open), ("usage", Place::Usage, |s| s.usage_open), ("settings", Place::Settings, |s| s.settings_open)];
     for (tile, place, open) in pages {
         click(&mut rt, &format!("rail-{tile}"));
         assert!(open(&rt.state), "{tile} opens its page");
         assert_eq!(real::lit(&rt.state), place, "the rail lights {tile}");
-        assert_eq!(rt.state.side_place, Place::Cats, "the panel stays on Cats");
-        assert_eq!(text_of(&rt, "side-title"), "Cats");
+        assert!(!place.has_panel() && !rt.state.sidebar_panel_shown(), "{tile} has no panel");
+        assert!(!has_key(&rt, "sidebar-card") && !has_key(&rt, "cats-row-cat_miso"), "{tile}: the Cats list is not left open beside it");
+        let r = rects(&rt);
+        assert!((r["content"][0] - neko_app::sidebar::outer_width(false)).abs() < 0.5, "{tile}: the main area takes the panel's width ({})", r["content"][0]);
+        assert_eq!(rt.state.side_place, Place::Cats, "the panel's place is kept");
     }
-    // A list place gives the main area back to Home.
+    // Cats brings its panel back, and Home gives the main area back to Home.
+    click(&mut rt, "rail-usage");
+    click(&mut rt, "rail-cats");
+    assert!(!rt.state.usage_open && text_of(&rt, "side-title") == "Cats", "Cats shows its list again");
+    click(&mut rt, "rail-settings");
     click(&mut rt, "rail-home");
     assert!(!rt.state.settings_open && real::lit(&rt.state) == Place::Home && text_of(&rt, "side-title") == "Home");
+    let r = rects(&rt);
+    assert!((r["content"][0] - neko_app::sidebar::outer_width(true)).abs() < 0.5);
+}
+
+/// A hidden panel is out of the keys' way and out of the accessibility tree: nothing of it is reached by Tab or read by VoiceOver.
+#[test]
+fn a_hidden_panel_is_neither_focused_nor_read() {
+    let mut rt = runtime((1280.0, 800.0), false, scene("sidebar-cattains"));
+    click(&mut rt, "rail-usage");
+    let tree = nodes(&rt.accessibility_json());
+    for (_, n) in &tree {
+        let k = str_of(n, "key");
+        assert!(k != "sidebar" && k != "sidebar-card" && !k.starts_with("side-") && !k.starts_with("cat-") && !k.starts_with("top-") && !k.starts_with("ws-"), "the hidden panel is read: {k}");
+    }
+    assert!(tree.iter().any(|(_, n)| str_of(n, "key") == "rail"), "the rail is still the navigation");
+    let mut seen = Vec::new();
+    for _ in 0..40 {
+        rt.key(rune::KeyEvent { key: Key::Tab, mods: Mods::default() });
+        settle(&mut rt);
+        if let Some(k) = rt.presented_focus_key().map(str::to_owned) {
+            if seen.first() == Some(&k) {
+                break;
+            }
+            seen.push(k);
+        }
+    }
+    assert!(!seen.is_empty());
+    assert!(seen.iter().all(|k| !k.starts_with("side-") && !k.starts_with("cat-") && !k.starts_with("top-") && !k.starts_with("ws-") && k != "search-open" && k != "threads-new"), "Tab reaches nothing of the hidden panel: {seen:?}");
 }
 
 #[test]
@@ -286,7 +338,8 @@ fn a_narrow_window_folds_the_sidebar() {
     let rt = runtime((1280.0, 800.0), false, scene("sidebar-cattains"));
     let r = rects(&rt);
     assert_eq!(r["rail"][2], RAIL, "the rail is 56 points");
-    assert!((r["content"][0] - neko_app::sidebar::outer_width()).abs() < 1.5, "the content starts after the rail and the card: {}", r["content"][0]);
+    assert!((r["content"][0] - neko_app::sidebar::outer_width(true)).abs() < 0.5, "the content starts after the rail, the panel and the hairline: {}", r["content"][0]);
+    assert_eq!(r["sidebar-card"][0], RAIL, "no line and no inset between the rail and the panel");
 }
 
 #[test]
@@ -329,17 +382,18 @@ fn no_button_sits_inside_a_list_option() {
 // -------------------------------------------------------------------------------------------------------------------------------
 // The drawing, on the lab's fake data.
 
-const LAB_SCENES: [(&str, &str); 10] = [
-    ("sidebar-lab-home", "Home"),
-    ("sidebar-lab-cats", "Cats"),
-    ("sidebar-lab-threads", "Threads"),
-    ("sidebar-lab-needs", "Needs you"),
-    ("sidebar-lab-states", "Home"),
-    ("sidebar-lab-empty", "Home"),
-    ("sidebar-lab-empty-cats", "Cats"),
-    ("sidebar-lab-new", "Home"),
-    ("sidebar-lab-extreme", "Home"),
-    ("sidebar-lab-extreme-cats", "Cats"),
+/// Each lab scene and the place its panel shows (None: Needs you, which has no panel).
+const LAB_SCENES: [(&str, Option<&str>); 10] = [
+    ("sidebar-lab-home", Some("Home")),
+    ("sidebar-lab-cats", Some("Cats")),
+    ("sidebar-lab-threads", Some("Threads")),
+    ("sidebar-lab-needs", None),
+    ("sidebar-lab-states", Some("Home")),
+    ("sidebar-lab-empty", Some("Home")),
+    ("sidebar-lab-empty-cats", Some("Cats")),
+    ("sidebar-lab-new", Some("Home")),
+    ("sidebar-lab-extreme", Some("Home")),
+    ("sidebar-lab-extreme-cats", Some("Cats")),
 ];
 
 #[test]
@@ -351,10 +405,11 @@ fn every_place_draws_light_and_dark_wide_and_narrow() {
                 for tile in RAIL_TILES {
                     assert!(has_key(&rt, &format!("rail-{tile}")), "{name} {size:?} dark {dark}: the rail's {tile}");
                 }
-                assert!(has_key(&rt, "sidebar-card"), "{name} {size:?}: the card");
-                assert_eq!(text_of(&rt, "side-title"), title, "{name}: the header names the place");
+                assert_eq!(has_key(&rt, "sidebar-card"), title.is_some(), "{name} {size:?}: the panel only where the place has one");
+                assert_eq!(text_of(&rt, "side-title"), title.unwrap_or_default(), "{name}: the header names the place");
                 let r = rects(&rt);
                 assert_eq!(r["rail"][2], RAIL, "the rail is 56 points wide");
+                assert_eq!(r["sidebar-root"][2], neko_app::sidebar::outer_width(title.is_some()), "{name}: the rail, the panel where it shows, one hairline");
                 assert!(!r.keys().any(|k| k.starts_with("rail-cat-") || k.starts_with("rail-project")), "places only");
             }
         }
@@ -365,17 +420,17 @@ fn every_place_draws_light_and_dark_wide_and_narrow() {
 fn the_rail_switches_places_and_all_jumps_in_the_lab() {
     let mut rt = runtime((1280.0, 800.0), false, scene("sidebar-lab-home"));
     let before = records(&rt.state);
-    for (tile, title) in [("needs-you", "Needs you"), ("cats", "Cats"), ("home", "Home")] {
+    for (tile, title) in [("cats", "Cats"), ("home", "Home")] {
         click(&mut rt, &format!("rail-{tile}"));
         assert_eq!(text_of(&rt, "side-title"), title);
     }
-    // A page's tile is lit and the panel stays.
+    // A page's tile is lit and the panel is hidden; the place is kept for when one with a panel is chosen.
     click(&mut rt, "rail-cats");
-    click(&mut rt, "rail-rounds");
-    assert_eq!((lab(&rt).place(), lab(&rt).page), (Place::Cats, Some(Place::Rounds)));
-    assert_eq!(text_of(&rt, "side-title"), "Cats");
-    click(&mut rt, "rail-needs-you");
-    assert!(has_key(&rt, "side-needs-list") && has_key(&rt, "side-failed-list"));
+    for (tile, page) in [("rounds", Place::Rounds), ("needs-you", Place::NeedsYou), ("usage", Place::Usage)] {
+        click(&mut rt, &format!("rail-{tile}"));
+        assert_eq!((lab(&rt).place(), lab(&rt).page), (Place::Cats, Some(page)));
+        assert!(!has_key(&rt, "sidebar-card") && !has_key(&rt, "cats-row-cat_miso"), "{tile}: no panel");
+    }
     click(&mut rt, "rail-home");
     click(&mut rt, "side-cats-all");
     assert_eq!(lab(&rt).place(), Place::Cats);
@@ -425,9 +480,13 @@ fn homes_top_six_are_in_order() {
             _ => 3,
         };
         assert!(cats.windows(2).all(|w| (crank(w[0]), d.cats[w[0]].idle_s) <= (crank(w[1]), d.cats[w[1]].idle_s)), "{preset}: cats ordered");
-        let mut drawn: Vec<(f32, String)> = d.cats.iter().filter_map(|c| r.get(&format!("cat-{}", c.id)).map(|v| (v[1], c.id.clone()))).collect();
+        // Home's row: the first of the top six that fit, left to right in that order.
+        let (row, more) = draw::row_cats(&v);
+        assert_eq!(more, d.cats.len() + 1 > CELLS, "{preset}: All › only where more cats are than fit");
+        assert!(row.len() <= 6 && cats.starts_with(&row), "{preset}: the row is the top six's first");
+        let mut drawn: Vec<(f32, String)> = d.cats.iter().filter_map(|c| r.get(&format!("cat-{}", c.id)).map(|v| (v[0], c.id.clone()))).collect();
         drawn.sort_by(|a, b| a.0.total_cmp(&b.0));
-        assert_eq!(drawn.into_iter().map(|x| x.1).collect::<Vec<_>>(), cats.iter().map(|&c| d.cats[c].id.clone()).collect::<Vec<_>>(), "{preset}: cats drawn in order");
+        assert_eq!(drawn.into_iter().map(|x| x.1).collect::<Vec<_>>(), row.iter().map(|&c| d.cats[c].id.clone()).collect::<Vec<_>>(), "{preset}: cats drawn in order");
     }
     let rt = runtime((1280.0, 2400.0), false, scene("sidebar-lab-extreme-cats"));
     let l = lab(&rt);
@@ -446,7 +505,7 @@ fn icons_and_headers_share_one_x_and_titles_another() {
     for dark in [false, true] {
         let rt = runtime((1280.0, 2400.0), dark, scene("sidebar-lab-home"));
         let r = rects(&rt);
-        let card = r["sidebar-card"][0] + neko_app::sidebar::INSET;
+        let card = r["sidebar-card"][0];
         let x = card + ICON_X;
         let tx = card + TEXT_X;
         let near = |k: &str, want: f32| assert!((r[k][0] - want).abs() < 0.5, "{k} at {} (want {want})", r[k][0]);
@@ -456,10 +515,13 @@ fn icons_and_headers_share_one_x_and_titles_another() {
         let l = lab(&rt);
         let d = l.view_data();
         let v = l.side(&d);
-        for c in draw::top_cats(&v) {
+        // Home's cats: the first face starts at the one x; each name is centred under its face.
+        let (row, _) = draw::row_cats(&v);
+        near(&format!("cat-{}-face", d.cats[row[0]].id), x);
+        for c in row {
             let id = &d.cats[c].id;
-            near(&format!("cat-{id}-face"), x);
-            near(&format!("cat-{id}-name"), tx);
+            let (f, n) = (r[&format!("cat-{id}-face")], r[&format!("cat-{id}-name")]);
+            assert!(((f[0] + f[2] / 2.0) - (n[0] + n[2] / 2.0)).abs() < 0.5, "{id}: its name is centred under its face");
         }
         for th in draw::top_threads(&v) {
             near(&format!("top-{}-lead", th.id), x);
@@ -473,7 +535,7 @@ fn icons_and_headers_share_one_x_and_titles_another() {
             near(&format!("thread-{}-lead", th.id), x);
             near(&format!("thread-{}-title", th.id), tx);
         }
-        let right = r["sidebar-card"][0] + r["sidebar-card"][2] - neko_app::sidebar::INSET;
+        let right = r["sidebar-card"][0] + r["sidebar-card"][2];
         for th in draw::top_threads(&v) {
             let a = r[&format!("top-{}-age", th.id)];
             assert!(((right - (a[0] + a[2])) - ICON_X).abs() < 0.5, "an age ends {} from the card's right", right - (a[0] + a[2]));
@@ -550,7 +612,7 @@ fn empty_lab_gives_helpful_empty_states() {
     }
     assert!(!has_key(&rt, "needs-you-badge"), "no count when nothing waits");
     click(&mut rt, "rail-needs-you");
-    assert!(has_key(&rt, "side-empty-needs"), "Needs you says what goes there");
+    assert!(!has_key(&rt, "sidebar-card"), "Needs you has no panel");
     click(&mut rt, "rail-cats");
     click(&mut rt, "new-cat");
     assert_eq!(lab(&rt).selected.as_deref(), Some("new-cat"));

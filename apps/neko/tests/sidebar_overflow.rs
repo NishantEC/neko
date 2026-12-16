@@ -23,8 +23,8 @@ fn no_sidebar_text_overflows_its_column_at_760_and_1280() {
                 settle(&mut rt);
                 let els = rt.elements();
                 let Some(side) = els.iter().find(|e| e.key.as_deref() == Some("sidebar-card")) else { continue };
-                // The panel's own edge: the window's margin (sidebar::INSET) is outside what the sidebar draws in.
-                let right = side.rect[0] + side.rect[2] - neko_app::sidebar::INSET;
+                // The panel's own edge: it has no inset of its own.
+                let right = side.rect[0] + side.rect[2];
                 for e in &els {
                     let Some(t) = &e.text else { continue };
                     if e.rect[0] >= side.rect[0] && e.rect[0] < right && e.opacity > 0.0 && e.rect[2] > 0.0 {

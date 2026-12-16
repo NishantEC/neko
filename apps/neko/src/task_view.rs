@@ -728,7 +728,9 @@ fn run_block(s: &App, t: &Theme, book: &Book, r: &Run, parts: &[&Part], task: &T
         && let Some(line) = turn::change_line(t, r, &offer, own_changes(r), task.subagent.is_some(), crate::busy_card::ended_busy(book, r), commit_here(s, t, book, r))
         && let Some(c) = chunks.last_mut()
     {
-        c.push(line);
+        // A control's width short of the column's right edge, as the fold's line above: the answer over it has Fork from here just
+        // under its Copy, which reaches past a one-line answer, over this line's end (its Undo, in a wide enough column).
+        c.push(row().key(format!("run-{}-room", r.id.0)).w_full().pr(t.control.sm).child(line.grow(1.0).min_w(0.0)));
     }
     assemble(chunks)
 }
@@ -1164,7 +1166,7 @@ pub fn task_view(s: &App, t: &Theme, layer: &mut Vec<El>) -> El {
         if let Some(w) = crate::pager::card(s, t, task) {
             foot = foot.child(w);
         }
-        // The pane is folded into its sheet (under 1150 points): Land stays in the thread, as Commit does on the newest card.
+        // The pane is folded into its sheet (under 1134 points): Land stays in the thread, as Commit does on the newest card.
         if s.pane_is_sheet() && !s.pane_visible() && let Some(root) = s.pane_root() && let Some(w) = crate::land_view::land_row(s, t, &root, "thread") {
             foot = foot.child(crate::view::well(t, crate::ui::base::Shape::round_as(col().key("thread-land-card").w_full().px(t.space.at(4.0)).py(t.space.at(3.0)).radius(t.radius.lg), t)).child(w));
         }

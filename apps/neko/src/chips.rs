@@ -379,7 +379,7 @@ fn full_values(s: &App, subject: &Subject) -> Vec<String> {
 
 /// The room the content area has beside the sidebar and the pane (the composer's width before its own padding).
 fn room(s: &App) -> f32 {
-    s.width.map_or(f32::MAX, |w| w - if s.sidebar_shown() { crate::sidebar::outer_width() + 1.0 } else { 0.0 } - if s.pane_visible() && !s.pane_is_sheet() { s.pane_width_shown() + 1.0 } else { 0.0 })
+    s.width.map_or(f32::MAX, |w| w - s.sidebar_width() - if s.pane_visible() && !s.pane_is_sheet() { s.pane_width_shown() + 1.0 } else { 0.0 })
 }
 
 /// Whether the chips must show short values ("Opus", "High", "Ask", "Build+review") so that none is ever cut off: the full words
