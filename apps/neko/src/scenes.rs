@@ -297,6 +297,13 @@ pub const SCENES: &[Scene] = &[
     ("limit-needs-two", |s| { accounts::needs_two(s); finish(s) }),
     ("limit-needs-one", |s| { accounts::needs_one(s); finish(s) }),
     ("usage-two-accounts", |s| { accounts::usage(s); finish(s) }),
+    ("codex-model-chip", |s| { codex::model_chip(s); finish(s) }),
+    ("codex-provider-chip", |s| { codex::provider_chip(s); finish(s) }),
+    ("codex-provider-chip-new", |s| { codex::provider_chip_new(s); finish(s) }),
+    ("codex-continued", |s| { codex::continued(s); finish(s) }),
+    ("codex-providers", |s| { codex::providers(s); finish(s) }),
+    ("codex-accounts", |s| { codex::accounts(s); finish(s) }),
+    ("codex-accounts-add", |s| { codex::accounts_add(s); finish(s) }),
     ("pane-overview-usage", |s| { usage::overview(s); finish(s) }),
     ("briefing-sparse", |s| { briefing::sparse_briefing(s); finish(s) }),
     ("briefing", |s| { briefing::briefing(s); finish(s) }),
@@ -480,6 +487,7 @@ pub const SCENES: &[Scene] = &[
 
 pub mod attach;
 mod accounts;
+mod codex;
 mod asks;
 mod briefing;
 mod browser;
@@ -1662,7 +1670,20 @@ fn task_interrupted(s: &mut App) {
     open_with(s, TaskStatus::Interrupted, vec![r], vec![sc, loose]);
 }
 
+/// The models Codex lists (placeholder names for the renders).
+pub fn codex_models() -> Vec<neko_protocol::ModelChoice> {
+    vec![
+        neko_protocol::ModelChoice { id: "gpt-5-codex".into(), name: "GPT-5 Codex".into(), line: "Tuned for long coding tasks.".into() },
+        neko_protocol::ModelChoice { id: "gpt-5-mini".into(), name: "GPT-5 mini".into(), line: "Quicker and cheaper, for small jobs.".into() },
+    ]
+}
+
 pub fn agents(signed_in: bool, mode: PermissionMode) -> (Vec<RuntimeInfo>, Settings) {
+    agents_with(signed_in, mode, false)
+}
+
+/// The agent list with Codex installed (`codex`) or not.
+pub fn agents_with(signed_in: bool, mode: PermissionMode, codex: bool) -> (Vec<RuntimeInfo>, Settings) {
     (
         vec![
             RuntimeInfo {
@@ -1677,19 +1698,21 @@ pub fn agents(signed_in: bool, mode: PermissionMode) -> (Vec<RuntimeInfo>, Setti
                 supported: true,
                 rules: Some("Your Claude Code settings allow Bash, Edit and Write without asking.".into()),
                 effort: true,
+                models: Vec::new(),
             },
             RuntimeInfo {
                 id: "codex".into(),
                 name: "Codex".into(),
-                found: false,
-                version: None,
-                signed_in: None,
-                login: None,
+                found: codex,
+                version: codex.then(|| "0.177.4".into()),
+                signed_in: codex.then_some(true),
+                login: codex.then(|| "ChatGPT".into()),
                 sign_in: "codex login".into(),
                 install: "npm install -g @openai/codex".into(),
-                supported: false,
+                supported: true,
                 rules: None,
-                effort: false,
+                effort: codex,
+                models: if codex { codex_models() } else { Vec::new() },
             },
         ],
         Settings { runtime: "claude".into(), permission_mode: mode, own_mcp: false, queue_first: false, ask_first_subagent: false, mac_may_sleep: false, resume_after_restart: false, settle_after_done: false },

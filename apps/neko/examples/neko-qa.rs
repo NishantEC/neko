@@ -184,7 +184,11 @@ impl Run {
             }
         }
         for (k, v) in &self.s.daemon_env {
-            c.env(k, v);
+            // `$fake_codex` is the fake Codex CLI beside the fake Claude one: only a scenario that asks for Codex has it.
+            match (v.as_str(), &self.o.fake) {
+                ("$fake_codex", Some(f)) => c.env(k, f.with_file_name("neko-fake-codex")),
+                _ => c.env(k, v),
+            };
         }
         for (k, v) in extra {
             c.env(k, v);

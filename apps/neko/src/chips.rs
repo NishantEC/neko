@@ -136,14 +136,43 @@ impl App {
         }
     }
 
-    /// Whether the installed Claude Code takes an effort flag (its help lists one).
+    /// The runtime the chips are about: the one its account belongs to, else Settings' choice for new threads.
+    pub fn chip_runtime(&self) -> String {
+        match self.subject() {
+            Some(sub) => self.account_runtime(&self.chip_account(&sub).0),
+            None => self.runtimes.as_ref().map_or_else(|| neko_protocol::accounts::CLAUDE.to_owned(), |(_, s)| s.runtime.clone()),
+        }
+    }
+
+    /// Whether the installed CLI of the thread's runtime takes an effort flag (its help lists one).
     pub fn effort_supported(&self) -> bool {
-        self.runtimes.as_ref().is_some_and(|(list, s)| list.iter().find(|r| r.id == s.runtime).is_some_and(|r| r.effort))
+        let runtime = self.chip_runtime();
+        self.runtimes.as_ref().is_some_and(|(list, _)| list.iter().find(|r| r.id == runtime).is_some_and(|r| r.effort))
+    }
+
+    /// The models the thread's runtime lists beside Default, when it is not Claude (Claude's are the three aliases).
+    fn other_models(&self) -> Option<Vec<neko_protocol::ModelChoice>> {
+        let runtime = self.chip_runtime();
+        if runtime == neko_protocol::accounts::CLAUDE {
+            return None;
+        }
+        let list = self.runtimes.as_ref()?.0.iter().find(|r| r.id == runtime)?;
+        Some(list.models.clone())
     }
 
     /// The access Settings gives a thread that chose none.
     fn settings_access(&self) -> PermissionMode {
         self.runtimes.as_ref().map(|(_, s)| s.permission_mode).unwrap_or_default()
+    }
+
+    /// A model's name for the chip: Claude's alias words, else the name the runtime's own list gives it, else the id as it is.
+    fn model_name(&self, model: &str) -> String {
+        if let Some((list, _)) = &self.runtimes
+            && let Some(m) = list.iter().flat_map(|r| r.models.iter()).find(|m| m.id == model)
+        {
+            return m.name.clone();
+        }
+        model_words(model)
     }
 
     fn subject(&self) -> Option<Subject<'_>> {
@@ -323,6 +352,21 @@ fn costs_of<'a>(costs: &'a [neko_protocol::ModelUsage], id: &str) -> Option<&'a 
     costs.iter().find(|m| m.model == id)
 }
 
+/// The Model menu of a runtime that is not Claude: Default, then the models the CLI lists, each with its own sentence. No costs here:
+/// Codex reports none, and Usage's comparison is Claude's.
+fn other_model_parts(current: Option<&str>, models: &[neko_protocol::ModelChoice], runtime: &str) -> Vec<Part> {
+    let mut parts = vec![Part::Row(row_of("chip-model-default", "Default", current.is_none(), std::rc::Rc::new(|s: &mut App| s.choose(|c| c.model = None))).description(format!("{}'s choice", neko_protocol::accounts::runtime_words(runtime))))];
+    for m in models {
+        let pick = m.id.clone();
+        let mut r = row_of(&format!("chip-model-{}", m.id), &m.name, current == Some(m.id.as_str()), std::rc::Rc::new(move |s: &mut App| s.choose(|c| c.model = Some(pick.clone()))));
+        if !m.line.is_empty() {
+            r = r.description(m.line.clone());
+        }
+        parts.push(Part::Row(r));
+    }
+    parts
+}
+
 /// The Model menu: Default, then each model with its sentence and its measured cost under it, then Compare and the footnote.
 fn model_parts(current: Option<&str>, costs: &[neko_protocol::ModelUsage]) -> Vec<Part> {
     let mut parts = vec![Part::Row(row_of("chip-model-default", "Default", current.is_none(), std::rc::Rc::new(|s: &mut App| s.choose(|c| c.model = None))).description("Claude Code's choice"))];
@@ -342,6 +386,11 @@ fn model_parts(current: Option<&str>, costs: &[neko_protocol::ModelUsage]) -> Ve
     // One note of two short lines: as two notes each took the gap of a row between them.
     parts.push(Part::Note(COST_FOOTNOTE.join("\n")));
     parts
+}
+
+/// A model's name for the chip: Claude's alias words, else the name the runtime's own list gives it, else the id as it is.
+fn self_name(s: &App, model: &str) -> String {
+    s.model_name(model)
 }
 
 /// Every word the Model menu shows, for the tests.
@@ -386,8 +435,8 @@ fn full_values(s: &App, subject: &Subject) -> Vec<String> {
     }
     let own_default = subject.cat.filter(|_| subject.own).and_then(|c| c.model.clone());
     v.push(match (&subject.choices.model, own_default) {
-        (Some(m), _) => model_words(m),
-        (None, Some(m)) => model_words(&m),
+        (Some(m), _) => s.model_name(m),
+        (None, Some(m)) => s.model_name(&m),
         _ => "Default model".to_owned(),
     });
     if s.effort_supported() {
@@ -439,14 +488,17 @@ pub fn chips(s: &App, t: &Theme, layer: &mut Vec<El>) -> Option<El> {
     // Model.
     let own_default = subject.cat.filter(|_| subject.own).and_then(|c| c.model.clone());
     let (model_shown, model_chosen) = match (&subject.choices.model, own_default) {
-        (Some(m), _) => (model_words(m), true),
-        (None, Some(m)) => (model_words(&m), false),
+        (Some(m), _) => (self_name(s, m), true),
+        (None, Some(m)) => (self_name(s, &m), false),
         _ => ("Default model".to_owned(), false),
     };
     let help = "The model for this thread's next message (⌘⇧M)".to_owned();
     let face_m = face(t, "chip-model", "Model", &model_shown, if compact && !model_chosen && model_shown == "Default model" { "Model" } else { &model_shown }, model_chosen, help, open == Some(Chip::Model));
     let current = subject.choices.model.clone();
-    let parts = model_parts(current.as_deref(), &s.model_costs);
+    let parts = match s.other_models() {
+        Some(models) => other_model_parts(current.as_deref(), &models, &s.chip_runtime()),
+        None => model_parts(current.as_deref(), &s.model_costs),
+    };
     group = group.child(menu_parts(t, layer, "chip-model-menu", "Model", face_m, open == Some(Chip::Model), 290.0, parts));
 
     // Account, only with more than one: changed at any time; on a thread that has started, the next message goes on there from a summary.
@@ -454,14 +506,16 @@ pub fn chips(s: &App, t: &Theme, layer: &mut Vec<El>) -> Option<El> {
         let (id, chosen) = s.chip_account(&subject);
         let name = s.account_name(&id);
         let started = s.account_started();
-        let help = "The Claude account this thread's next message runs on".to_owned();
+        let help = if s.codex_offered() { "The provider and account this thread's next message runs on" } else { "The Claude account this thread's next message runs on" }.to_owned();
         let face_a = face(t, "chip-account", "Account", &name, &name, chosen, help, open == Some(Chip::Account));
         let mut rows = Vec::new();
-        for a in &s.accounts.list {
+        for a in s.accounts.list.iter().filter(|a| s.account_offered(a)) {
             let pick = a.id.clone();
-            let mut r = row_of(&format!("chip-account-{}", a.id), &a.name, a.id == id, std::rc::Rc::new(move |s: &mut App| s.choose_account(&pick)));
+            let mut r = row_of(&format!("chip-account-{}", a.id), &s.account_name(&a.id), a.id == id, std::rc::Rc::new(move |s: &mut App| s.choose_account(&pick)));
             if a.signed_in == Some(false) {
                 r = r.description("Not signed in");
+            } else if s.codex_offered() {
+                r = r.description(if a.runtime == neko_protocol::accounts::CODEX { "Codex, from OpenAI" } else { "Claude Code, from Anthropic" });
             }
             rows.push(r);
         }
@@ -470,7 +524,7 @@ pub fn chips(s: &App, t: &Theme, layer: &mut Vec<El>) -> Option<El> {
             parts.push(Part::Rule);
             parts.push(Part::Note("The next message goes on in this thread on that\naccount, from a summary of what was done so far.".to_owned()));
         }
-        group = group.child(menu_parts(t, layer, "chip-account-menu", "Account", face_a, open == Some(Chip::Account), 300.0, parts));
+        group = group.child(menu_parts(t, layer, "chip-account-menu", if s.codex_offered() { "Provider" } else { "Account" }, face_a, open == Some(Chip::Account), 300.0, parts));
     }
 
     // Effort, only where Claude Code has the flag.

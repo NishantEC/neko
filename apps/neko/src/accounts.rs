@@ -30,6 +30,8 @@ enum Pending {
 pub struct Form {
     pub name: TextEdit,
     pub folder: TextEdit,
+    /// The runtime the account signs in to: `claude` (also when empty) or `codex`.
+    pub runtime: String,
 }
 
 /// A sign-in running in a terminal of Neko's own.
@@ -76,7 +78,22 @@ pub fn plain_resets(words: &str) -> String {
 impl App {
     /// More than one account: the Account chip, the per-account bars and the per-account choices only show then.
     pub fn accounts_many(&self) -> bool {
-        self.accounts.list.len() > 1
+        self.accounts.list.iter().filter(|a| self.account_offered(a)).count() > 1
+    }
+
+    /// Whether Codex is installed and supported, so its accounts are worth showing: with no Codex, Neko looks as it always did.
+    pub fn codex_offered(&self) -> bool {
+        self.runtimes.as_ref().is_some_and(|(list, _)| list.iter().any(|r| r.id == neko_protocol::accounts::CODEX && r.found && r.supported))
+    }
+
+    /// An account is listed in the chip unless it is Codex's and Codex is not here; one the person added themselves always is.
+    pub fn account_offered(&self, a: &Account) -> bool {
+        a.runtime != neko_protocol::accounts::CODEX || self.codex_offered() || !a.is_default()
+    }
+
+    /// The runtime an account belongs to (`claude` for one the window does not know).
+    pub fn account_runtime(&self, id: &str) -> String {
+        self.account_named(id).map_or_else(|| neko_protocol::accounts::CLAUDE.to_owned(), |a| a.runtime.clone())
     }
 
     pub fn account_named(&self, id: &str) -> Option<&Account> {
@@ -85,6 +102,10 @@ impl App {
 
     /// An account's name for a card or a bar; an id the window does not know (yet) is shown as it is.
     pub fn account_name(&self, id: &str) -> String {
+        if id == neko_protocol::accounts::DEFAULT && self.codex_offered() {
+            // Beside Codex the default account is Claude's, and says so.
+            return "Claude".to_owned();
+        }
         self.account_named(id).map_or_else(|| if id == neko_protocol::accounts::DEFAULT { neko_protocol::accounts::DEFAULT_NAME.to_owned() } else { id.to_owned() }, |a| a.name.clone())
     }
 
@@ -143,6 +164,13 @@ impl App {
         self.accounts.notice = None;
     }
 
+    /// The form's runtime: which CLI the new account signs in to.
+    pub fn set_form_runtime(&mut self, runtime: &str) {
+        if let Some(f) = &mut self.accounts.form {
+            f.runtime = runtime.to_owned();
+        }
+    }
+
     pub fn cancel_add_account(&mut self) {
         self.accounts.form = None;
     }
@@ -151,7 +179,8 @@ impl App {
     pub fn proposed_folder(&self) -> String {
         let name = self.accounts.form.as_ref().map(|f| f.name.text.as_str()).unwrap_or_default();
         let clean = neko_protocol::accounts::clean_name(name).unwrap_or_else(|| "name".to_owned());
-        neko_protocol::accounts::proposed_folder(&clean, "~")
+        let runtime = self.accounts.form.as_ref().map(|f| f.runtime.as_str()).filter(|r| !r.is_empty()).unwrap_or(neko_protocol::accounts::CLAUDE);
+        neko_protocol::accounts::proposed_folder_for(runtime, &clean, "~")
     }
 
     pub fn submit_add_account(&mut self) {
@@ -163,7 +192,8 @@ impl App {
         }
         let folder = Some(f.folder.text.trim().to_owned()).filter(|x| !x.is_empty());
         self.accounts.notice = None;
-        self.accounts_send(Request::AddAccount { name, folder }, Pending::Add);
+        let runtime = Some(f.runtime.clone()).filter(|r| !r.is_empty() && r != neko_protocol::accounts::CLAUDE);
+        self.accounts_send(Request::AddAccount { name, folder, runtime }, Pending::Add);
     }
 
     pub fn start_rename_account(&mut self, id: &str) {
