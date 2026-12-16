@@ -243,7 +243,8 @@ message, a run or unread activity.
 
 ## Sidebar width
 
-Fixed at 256 points. A resizable split (drag the edge between 208 and 360) is an upstream ask to rune-ui, listed in
+The panel is fixed at 256 points, beside the 56 point rail, with one hairline after them (313 in all); where a place has no panel
+(Needs you, Rounds, Briefing, Usage, Settings) the sidebar is the rail and the hairline, 57 (`app-shell.md`, "The sidebar"). A resizable split (drag the edge between 208 and 360) is an upstream ask to rune-ui, listed in
 `rune-ui-in-neko.md`.
 
 ## A cat's thread and its clowder (S10, protocol 21, store 17)

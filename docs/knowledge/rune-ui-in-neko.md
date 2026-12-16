@@ -101,7 +101,7 @@ only (tested by reading `lib.rs`).
   320 to 560 and at most half, the conversation never under 440, collapsible. It is built only while the pane is open (a collapsed
   Split leaves a grab handle on the window's edge, which `tests/structure.rs` rightly rejects).
 - **Tabs** (`pane_view::tab_strip`): the Pane variant, `permanent()` on Overview and Changes, `on_close` for kitten tabs, overflow into
-  "More tabs" with `TabsState` in `App::pane`. **Sheet** (`rune-ui add sheet`): the pane under 1150 points.
+  "More tabs" with `TabsState` in `App::pane`. **Sheet** (`rune-ui add sheet`): the pane under 1134 points.
 - **Dialog::scroll_body**, **Textarea::mono**, **icons::PLUG** (Add server). Not yet: `Command`, `SidebarItem::subtitle_el`/`trail_swap`/`indent` (the sidebar rows are Neko's own,
   below), and Open in editor.
 

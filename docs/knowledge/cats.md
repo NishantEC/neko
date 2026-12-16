@@ -394,11 +394,14 @@ How it looks is in `design.md` ("A cat").
   suggestion), Open or Bring back. There is no switch for agents: they only suggest.
 - **A cat suggested by an agent:** the card in the thread that asked and in Needs you, then the quiet line and the toast with Undo
   ("Suggested by an agent" above).
-- **The sidebar's Cats** (`app-shell.md`, "The sidebar"). Home shows the top six cats, the busy ones first (needs you, could not go
-  on, working), then the most recent; the Cats place (the rail's paw) every cat with its clowder nested, napping ones last. A row's line
-  says its state and what it does: what needs the person, why it stopped, the clowder thread it works on, or its purpose. A press opens
-  the cat's page. With **no cat at all** both show one quiet row, "New cat…" ("an assistant that keeps an area going"), which opens the
-  same naming dialog as Settings ▸ Cats ▸ New cat…, as does New cat in the Cats place's header. Kittens are never rows here, in the
+- **The sidebar's Cats** (`app-shell.md`, "The sidebar"). Home shows a horizontal row of faces, each with its name under it and a
+  small status dot (amber: needs the person; red: could not go on), the busy ones first (needs you, could not go on, working), then the
+  most recent; "+ New cat" ends the row, and where more cats are than fit (the first three of the top six are shown) "All ›" after it
+  opens the Cats place. Each face opens the cat's page and says the cat's name, its state and what it does. The Cats place (the rail's
+  paw) lists every cat with its clowder nested, napping ones last; a row's line says its state and what it does: what needs the person,
+  why it stopped, the clowder thread it works on, or its purpose. With **no cat at all** Home's row is just "+ New cat…", one compact
+  line, and the Cats place shows "New cat…" ("an assistant that keeps an area going"); both open the same naming dialog as Settings ▸
+  Cats ▸ New cat…, as does New cat in the Cats place's header. Kittens are never rows here, in the
   Briefing or in Search's cats (they are tasks with a parent; `Task::is_thread` is false for them).
 - **New thread** in a clowder shows a chip with the face and "miso's clowder" (× takes the thread out of the clowder) and asks "What should
   miso's clowder work on?".

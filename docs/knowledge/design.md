@@ -11,7 +11,7 @@ This is the app's one design: there is no look switch.
 | `themes/neko.json` | The colours (warm neutrals; the deep teal is the theme's `identity` ramp and role, `blue` is the kit's blue), the type steps (`type.<step>`), the scrim (`number.scrim`), radius 9.6, continuous corners, Figtree. |
 | `view.rs` | `theme()` (the theme file as it is), `raised` and `well` surfaces, `state_ink`. |
 | `faces.rs` | The drawn face per face id, its ground, the wash and the `NEKO_CAT_ART` override, given to rune-ui's `Portrait` (the tile, the working ring, the state dots). |
-| `sidebar/draw.rs`, `new_thread_view.rs`, `turn.rs`, `cattain_view.rs`, `review_view.rs` | The sidebar (the rail and the floating card), New thread, a turn's pieces and the receipt, a cat's thread and pane. |
+| `sidebar/draw.rs`, `new_thread_view.rs`, `turn.rs`, `cattain_view.rs`, `review_view.rs` | The sidebar (the rail and the panel beside it, one surface), New thread, a turn's pieces and the receipt, a cat's thread and pane. |
 
 ## Type scale (Figtree)
 
@@ -41,10 +41,11 @@ without drawing the focus ring; the ring shows once a key moves focus, as in Mac
 inset card sidebar with texture everywhere) in real renders and chose: "I want to use B, but not everywhere. Some of these make sense
 not to have a floating and texture; can be just plainer." The rule (`view::Surfaces::Hybrid`, the default):
 
-- **The sidebar is the one thing that floats:** B's inset rounded card on its ground (8 points in, radius 14), with its texture (lit
-  from above in dark, the ground lifted 8.8% toward white) and its soft shadow (`sidebar::panel`).
+- **The sidebar no longer floats** (the owner, 2026-12-16: "one surface, one line"): the inset rounded card, its texture and its shadow
+  are gone. The rail, the sidebar's panel and the main area share the window's single ground, and one hairline divides the sidebar
+  from the main area ("Sidebar", below). This holds in every look, A and B too.
 - **Everything else is plain:** the content area and the right pane are one flat ground, one colour per mode (`page.bg`; tested: ΔE
-  under 1 in dark in `tests/sidebar_rhythm.rs`, the sidebar card may differ); no grain, no gradient fills (the theme's `raised-top`
+  under 1, light and dark, for the rail, the panel, the content and the pane in `tests/sidebar_rhythm.rs`); no grain, no gradient fills (the theme's `raised-top`
   equals `raised-bottom`, `ink-top` equals `ink-bottom`, grain 0). Cards in the conversation and on pages (kitten cards, receipts and
   change lines, requests and questions, Needs you and Briefing cards, Settings sections) are their fill and one hairline, no shadow
   and no gradient (`view::raised`).
@@ -53,8 +54,8 @@ not to have a floating and texture; can be just plainer." The rule (`view::Surfa
 - The open sidebar row is the selected wash. The theme's dark `surface.bg` is a step off the ground (`neutral.950`) for code blocks
   and slabs only.
 
-A (flush sidebar) and B (texture everywhere) stay reachable in a development build for comparisons: `NEKO_SURFACES=flush` and
-`NEKO_SURFACES=card`.
+A (flat controls) and B (texture everywhere, a lifted right pane) stay reachable in a development build for comparisons:
+`NEKO_SURFACES=flush` and `NEKO_SURFACES=card`; the sidebar is the same one surface in both.
 
 ## New thread
 
@@ -77,32 +78,39 @@ the cat's name as quiet text in the band.
 ## Sidebar
 
 Option E of the Sidebar lab, the owner's pick (2026-12-13; `app-shell.md`, "The sidebar"; drawn by `sidebar/draw.rs`, the same code
-for the app and the lab). Pictures: `scripts/snap.sh` (the scenes `sidebar-lab-*` and every app scene); the lab's renders are in the
-private design folder, `sidebar-study/option-e/`, and the real sidebar matches them pixel for pixel except the Cats tile (below).
+for the app and the lab). One surface and one line, a panel only where a place needs one, and Home's cats as a row: the owner,
+2026-12-16. Pictures: `scripts/snap.sh` (the scenes `sidebar-lab-*`, `sidebar-no-cats`, `tasks-home`, `sidebar-cattains`,
+`sidebar-twelve-cats`, `sidebar-cats-place`, `usage`, `needs-you`, and every app scene).
+
+**One surface, one line.** The rail and the panel stand on the window's single ground, the page's colour, as the main area does: no
+fill, no rounded card, no inset, no shadow of their own (`sidebar::panel_bg` is that ground, what the rows' marks are measured on).
+One 1 point hairline in the theme's `line` colour ends the sidebar (`sidebar-root`'s right edge, `sidebar::HAIRLINE`); nothing
+divides the rail from the panel, and no other border or card divides the sidebar.
 
 **The rail.** 56 points of the window's ground, under the traffic lights. Places only, as 16 point icons on one stroke in 36 point
 tiles 4 apart: Home, Needs you (inbox), Cats (a paw: the earlier cat's head read as a box at 16 points; there is no Lucide set in
 rune-ui and new art was not wanted, so the clearest glyph Neko already had), Rounds, Briefing (a sun rising), Usage (a dial); Help
-and Settings at the foot. The lit tile is a raised pebble in the card's colour with its hairline and a soft contact shadow, so the
-tile and the card it opens read as one surface; the others take the row material's wash under the pointer. Needs you's count is the
-amber solid, 16 high, over the tile's top right corner, ringed in what it sits on. The rail's first tile sits on the card header's
-centre line.
+and Settings at the foot. The lit tile is House's raised pebble (`view::raised`, as the open row is); the others take the row
+material's wash under the pointer. Needs you's count is the amber solid, 16 high, over the tile's top right corner, ringed in what it
+sits on. The rail's first tile sits on the panel header's centre line.
 
-**The card.** House's floating card (`sidebar::panel`: inset 8 from the window, radius 14, a hairline, a soft shadow, lit from above
-in dark), 256 points wide, starting under the lights (`draw::card_top`, 44). Its header is 44 high: the place's name in the base step,
-semibold, then its ghost buttons.
+**The panel.** 256 points wide, directly beside the rail, starting under the lights (`draw::card_top`, 44; keyed `sidebar-card`).
+Its header is 44 high: the place's name in the base step, semibold, then its ghost buttons. It shows only on Home (and its Threads
+page) and Cats (`Place::has_panel`); Needs you, Rounds, Briefing, Usage, Help and Settings hide it and the main area takes its width.
 
 **Filipiuk's rule.** "Home", every section's header, each row's lead (a face, a mark, a folder) and the quiet line's icon start at
-one x, 16 points from the card's left edge (`ICON_X`); every title, name and line starts at another, 44 (`TEXT_X`). The hover and
-selected pills reach 8 points left of the first. Ages end 16 points from the card's right, mirrored (tested).
+one x, 16 points from the panel's left edge (`ICON_X`), and so does the first face of Home's cats; every title, name and line starts at
+another, 44 (`TEXT_X`). The hover and selected pills reach 8 points left of the first. Ages end 16 points from the panel's right,
+mirrored (tested).
 
 **Rhythm** (`draw.rs`; measured from the laid-out tree by `tests/sidebar_rhythm.rs`):
 
 | What | Value |
 | --- | --- |
 | A section's header (Cats, Threads, Projects) | 28 |
-| A cat on Home (face, name, state · what it does, one dot) | 32 |
-| A two-line row (a thread; a cat in the Cats place; a Needs you item) | 44 |
+| A cat on Home (a cell: the face over the name), 48 wide | 56 |
+| "+ New cat" alone on an empty Neko (one compact line) | 32 |
+| A two-line row (a thread; a cat in the Cats place) | 44 |
 | A one-line row (a project card's header, a clowder thread, a quiet row) | 30 |
 | Between stacked rows, and a header and its first row | 2 |
 | Between project cards | 8 |
@@ -123,9 +131,13 @@ everything is flat).
 (eight hues, taken toward the ink until they read), the name in sm semibold with its chevron, the amber count when something waits;
 its three latest threads; "and N more" in the second ink.
 
-**A cat on Home** is one compact line: the 20 point face (its ring turning while it works), the name in sm medium, the state word
-(Needs you amber, Stuck red, Working, Napping faint) · what it does, faint; one dot at the right when it needs the person or could
-not go on.
+**Home's cats** are one horizontal row of cells, side by side, each 48 wide and 56 high (`draw::CELL`, `draw::ROW_FACES`): the 28
+point illustrated face (its ring turning while it works; a small 8 point status dot at its lower right, ringed in what it sits on,
+amber when it needs the person, red when it could not go on, none at rest), the name under it in xs, centred, cut where longer than
+the cell. "+ New cat" ends the row as a cell of its own: a dashed ring with a plus, "New cat" under it in the second ink. With more
+cats than fit (five cells: `draw::CELLS`), the first three of the top six are shown and "All ›" ends the row: a round mark in the
+`line` colour with a chevron, "All" under it. With no cat the row is the compact "+ New cat…" line. The open cat's cell is the raised
+pebble.
 
 ### Pinned, Settled and toasts (S8)
 
@@ -139,7 +151,7 @@ Reduce Motion) and goes after the kit's 8 seconds. A refusal is the same card wi
 
 ## The cats
 
-On Home, the top six cats as compact rows (see "Sidebar"); in the Cats place, every cat as a two-line row (the face, the name and its
+On Home, a row of faces with names under them, "+ New cat" at its end (see "Sidebar"); in the Cats place, every cat as a two-line row (the face, the name and its
 state word, its purpose), its clowder threads nested under it as one-line rows (the mark, the title, the age; folded for a napping
 cat, a chevron for the pointer that stays out of the accessibility tree, Left and Right for the keys), busy cats under "At work" and
 napping ones under "Napping". The word is the owner's: cats. With no cat, one quiet row: a dashed ring with a plus, "New cat…", and
@@ -267,13 +279,13 @@ identity ramp, type steps and scrim. What Neko still builds itself, and what wou
 
 ## The right pane
 
-Native and calm: a hairline at its edge (rune-ui's Split handle), the sidebar's panel material full height (not an inset card, so it reads as
-part of the window's frame), no heavy cards inside it. Its header is the band's line: rune-ui's Tabs in the Pane variant (the words in
+Native and calm: a hairline at its edge (rune-ui's Split handle), the window's one ground full height (so it reads as part of the
+window's frame; B lifts it), no heavy cards inside it. Its header is the band's line: rune-ui's Tabs in the Pane variant (the words in
 the second ink, the chosen one semibold with a 2 point underline), the pane button at the right. Sections are a small heading (sm,
 semibold, the second ink) with a faint count, 24 points apart; rows are 32 to 44 points, hover on the row material, with the right slot swapping its quiet state word or age for
 the row's actions under the pointer (as a thread's row does). Needs you leads with an amber dot, a kitten with its status mark and its number in semibold, the files in mono with
 only the figures that say something. Overview has no card around anything. Tabs share one body that fades in when it replaces
-another. The sheet under 1150 points is rune-ui's Sheet (the floating material, rounded on its free edges, a scrim) holding the same
+another. The sheet under 1134 points is rune-ui's Sheet (the floating material, rounded on its free edges, a scrim) holding the same
 tabs. Renders: `scripts/snap.sh` pictures `pane-overview*`, `review*`, `pane-changes-*` and `pane-kitten-*`.
 
 ## The search palette (S9)

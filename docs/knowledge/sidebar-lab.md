@@ -29,12 +29,13 @@ of it is the sidebar's: another screen's lab or scene can take the same data and
 ## One drawing
 
 The lab draws with `sidebar::draw`, the real sidebar's code. Both the app (`sidebar::real`) and the lab (`Lab::view_data`, then
-`Lab::side`) map their data onto one view model, `sidebar::model::Side`: the places, the threads, the projects, the cats, the Needs you rows and the folds. A
+`Lab::side`) map their data onto one view model, `sidebar::model::Side`: the places, the threads, the projects, the cats and the folds. A
 press names an `Act` (open a thread, a cat, a project, a place; fold; New thread…), and the `Side`'s source decides who does it:
 `sidebar::real::act` in the app, `sidebar_lab::act` in the lab. So the lab can never drift from what the app shows.
 
-In the lab a press changes only the lab: a list place (Home, Threads, Cats, Needs you) shows in the panel (`Lab::rail`); Rounds,
-Briefing, Usage, Help and Settings light their tile and leave the panel where it was, as their pages do in the app (`Lab::page`); a row or a button is
+In the lab a press changes only the lab: a place with a panel (Home, Threads, Cats: `Place::has_panel`) shows in the panel
+(`Lab::rail`); Needs you, Rounds, Briefing, Usage, Help and Settings light their tile and hide the panel, as their pages do in the app
+(`Lab::page`; `Lab::rail` is kept for when a place with a panel comes back, and `sidebar-lab-needs` shows the rail alone); a row or a button is
 selected (`Lab::selected`); a fold flips. There are no menus in the lab.
 
 ## What it never does
