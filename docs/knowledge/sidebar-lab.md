@@ -35,7 +35,8 @@ press names an `Act` (open a thread, a cat, a project, a place; fold; New thread
 
 In the lab a press changes only the lab: a place with a panel (Home, Threads, Cats: `Place::has_panel`) shows in the panel
 (`Lab::rail`); Needs you, Rounds, Briefing, Usage, Help and Settings light their tile and hide the panel, as their pages do in the app
-(`Lab::page`; `Lab::rail` is kept for when a place with a panel comes back, and `sidebar-lab-needs` shows the rail alone); a row or a button is
+(`Lab::page`; `Lab::rail` is kept for when a place with a panel comes back, and `sidebar-lab-needs` shows the rail and the card
+holding only the main area); a row or a button is
 selected (`Lab::selected`); a fold flips. There are no menus in the lab.
 
 ## What it never does

@@ -11,7 +11,7 @@
 | `keymap.rs` | The key table: every command's id, name, group, when it works and default key; the person's changes (prefs); matching a key event; conflicts and reserved keys; recording a new key; running a command by id. |
 | `keyboard.rs`, `announce.rs`, `controls.rs` | Keyboard safety: what Stop and a waiting request act on, a request's names and words; the announcement queue; a button named by its target (until rune-ui's Button 0.9). |
 | `state.rs` | `App` and what each event changes. No drawing, no I/O. |
-| `view.rs` | The window: its one ground, the theme and its type scale, the content band, the panels that ask (rename, remove, retire, undo anyway, new cat). |
+| `view.rs` | The window: its ground and its one card, the theme and its type scale, the content band, the panels that ask (rename, remove, retire, undo anyway, new cat). |
 | `sidebar/` | The sidebar (see "The sidebar" below): `model.rs` the view model both the app and the Sidebar lab map onto, `draw.rs` the one drawing (the rail of places and the panel beside it), `real.rs` the app's records as that model and what a press does, `mod.rs` the ground it sits on, the width it takes and the thread's and project's right-click menus. |
 | `sidebar_lab/` | The Sidebar lab (⌥⌘⇧L): the sidebar's own drawing on fake data, and the overlay that sets every state (`sidebar-lab.md`). |
 | `threads.rs`, `status_mark.rs` | The words and the order of the threads (age, second line, groups, the hold that keeps a working row in its place) and the status mark (`threads.md`). |
@@ -50,13 +50,18 @@
   the sidebar, the band and the window's title always agree).
 - **Closing.** ⌘W closes the window and the app keeps running (`keep_running`); the Dock icon brings it back. ⌘Q quits.
 
-## The sidebar (option E, 2026-12-13; one surface, 2026-12-16)
+## The sidebar (option E, 2026-12-13; one card, 2026-12-16)
 
 The owner chose option E of the Sidebar lab (`sidebar-lab.md`); it replaced the list sidebar. A 56 point **rail** of places stands
-under the traffic lights, and beside it, where the place has one, the **panel** shows the place the rail selects. The rail, the panel
-and the main area are one surface, the window's single ground (the page's colour): the panel has no fill, no rounded card and no
-inset of its own. One 1 point hairline in House's `line` token divides the sidebar (the rail and the panel) from the main area; there
-is no line between the rail and the panel, and no other border or card divides the sidebar (the owner, 2026-12-16). The drawing
+on the window's ground under the traffic lights. Everything to its right sits in **one grey rounded card** (`sidebar::card`: the old
+panel card's colour, `sidebar::panel_bg`, its 14 point corner, hairline edge and soft shadow), inset 8 points from the rail and from
+the window's right and bottom edges, and starting under the lights (`draw::card_top`, 44, the old panel's top). Inside the card,
+where the place has one, the **panel** shows the place the rail selects, then the main area (the content, and a thread's right pane).
+The panel, the content and the pane have no fill of their own: they share the card's grey. One 1 point hairline in House's `line`
+token divides the panel from the main area, from the card's top to its foot (`sidebar-line`); it is the only divider, with no line
+between the rail and the card (the owner, 2026-12-16: "that gray background ... the rounded thing, but for everything on the right
+side"). The content's band and the pane's tab band stand above the card on the traffic lights' line (they rise out of their columns
+by the card's top, so the pane's hairline, too, runs only inside the card). The drawing
 is `sidebar/draw.rs`; the real app maps its records onto `sidebar::model::Side` in `sidebar/real.rs`, and the lab maps its fake data
 onto the same model, so the two never differ. Design: `design.md`, "Sidebar".
 
@@ -68,14 +73,16 @@ the panel's place (`real::lit`).
   show the panel (`App::side_place`, not remembered). Pressing one while a page of the rail (Needs you, Rounds, Briefing, Usage,
   Settings) is open gives the main area back to New thread; otherwise the open thread stays.
 - **Needs you, Rounds, Briefing, Usage, Settings** open their page in the main area (the menu's own actions, so the rail's Needs you is
-  ⌘2's page) and hide the panel: the rail, the hairline, then the main area, which takes the panel's width. The rail lights the page;
+  ⌘2's page) and hide the panel: the card holds only the main area, with no hairline, and the main area takes the panel's width. The rail lights the page;
   the panel's place is kept for when Home or Cats is chosen again. A hidden panel is not drawn, so neither Tab nor VoiceOver reaches
   anything of it. **Help** opens Neko Help, as Help ▸ Neko Help does (no page, so nothing in the window changes).
-- **Widths.** With the panel the sidebar is 313 points (56 + 256 + the hairline), without it 57 (`App::sidebar_width`, which the
-  pane, Review's width, the band and the composer's chips read). The right pane belongs to a thread, and a thread is always read beside
-  the panel, so its rules count the panel: docked and open from 1134 points (313 + the conversation's 440 + the pane's 380 and its
-  hairline), a sheet below (`pane::OPEN_FROM`, `pane::SHEET_BELOW`; it was 1150 with the inset card). Where the panel is hidden the
-  rail is narrower than the traffic lights, so the content's band starts after them, as it does with the sidebar hidden.
+- **Widths.** With the panel the main area starts 321 points in (56 + the card's 8 + 256 + the hairline), without it 64
+  (`App::sidebar_width`); the card's 8 at the right makes the window's frame 329 and 72 (`App::frame_width`, which the pane, Review's
+  width, the band and the composer's chips read; 16 while the sidebar is hidden, the card then inset 8 from both edges). The right
+  pane belongs to a thread, and a thread is always read beside the panel, so its rules count the panel: docked and open from 1150
+  points (329 + the conversation's 440 + the pane's 380 and its hairline), a sheet below (`pane::OPEN_FROM`, `pane::SHEET_BELOW`; it
+  was 1134 with no card). Where the panel is hidden the rail is narrower than the traffic lights, so the content's band starts after
+  them, as it does with the sidebar hidden.
 
 **Home** (the default): "Home" with Search (⌘K) and New thread (⌘N) at the right, then:
 
@@ -396,10 +403,10 @@ view shows its thread's pane) and to no other page: New thread, Settings, Needs 
 
 - **Where it sits.** Docked, it is the right region of rune-ui's Split (`window-right`): 380 points at first, 320 to 560 and at most half
   the window, dragged by its edge (a hairline; double-click goes back to 380, the arrow keys move it), collapsing when dragged past the
-  least. The conversation keeps at least 440. The pane is the window's one ground, full height, with the hairline at its edge. It is
-  open from a window 1134 points wide until the person closes it (313 for the sidebar's rail, panel and hairline, 440 for the conversation and 381 for the pane make 1134; it was 1150 with the inset card, 1100 with the list sidebar, and 1240 until 2026-12-07, which left the default 1200 window without it). The choice
-  (`pane-open`) and the width (`pane-width`) are in the prefs. Under 1134 points it is a rune-ui Sheet ("Details") over the conversation's
-  right edge, shut until the band's button opens it, closed by Escape, its close button or a press outside; it never opens by itself. While it is shut the thread keeps Land (the overview is read for it) above the box, as Commit… stays on the newest card, so neither is only in the pane; at 1024 the three columns cannot fit. Crossing 1134
+  least. The conversation keeps at least 440. The pane lies in the window's card with no fill of its own, the split's hairline at its edge running from the card's top to its foot; its tab band stands above the card on the band's line. It is
+  open from a window 1150 points wide until the person closes it (329 for the rail, the card's insets, the panel and its hairline, 440 for the conversation and 381 for the pane make 1150; it was 1134 with no card, 1150 with the panel's own inset card, 1100 with the list sidebar, and 1240 until 2026-12-07, which left the default 1200 window without it). The choice
+  (`pane-open`) and the width (`pane-width`) are in the prefs. Under 1150 points it is a rune-ui Sheet ("Details") over the conversation's
+  right edge, shut until the band's button opens it, closed by Escape, its close button or a press outside; it never opens by itself. While it is shut the thread keeps Land (the overview is read for it) above the box, as Commit… stays on the newest card, so neither is only in the pane; at 1024 the three columns cannot fit. Crossing 1150
   shuts the sheet.
 - **The header** is on the band's 52 point line: rune-ui's Tabs in the Pane variant (the chosen tab semibold with a 2 point underline;
   tabs that do not fit fold into "More tabs", the chosen one staying), then the pane button (`pane-hide`, ⌥⌘B). While the pane is shut

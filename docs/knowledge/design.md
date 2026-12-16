@@ -11,7 +11,7 @@ This is the app's one design: there is no look switch.
 | `themes/neko.json` | The colours (warm neutrals; the deep teal is the theme's `identity` ramp and role, `blue` is the kit's blue), the type steps (`type.<step>`), the scrim (`number.scrim`), radius 9.6, continuous corners, Figtree. |
 | `view.rs` | `theme()` (the theme file as it is), `raised` and `well` surfaces, `state_ink`. |
 | `faces.rs` | The drawn face per face id, its ground, the wash and the `NEKO_CAT_ART` override, given to rune-ui's `Portrait` (the tile, the working ring, the state dots). |
-| `sidebar/draw.rs`, `new_thread_view.rs`, `turn.rs`, `cattain_view.rs`, `review_view.rs` | The sidebar (the rail and the panel beside it, one surface), New thread, a turn's pieces and the receipt, a cat's thread and pane. |
+| `sidebar/draw.rs`, `new_thread_view.rs`, `turn.rs`, `cattain_view.rs`, `review_view.rs` | The sidebar (the rail, and the panel beside it in the window's card), New thread, a turn's pieces and the receipt, a cat's thread and pane. |
 
 ## Type scale (Figtree)
 
@@ -41,21 +41,26 @@ without drawing the focus ring; the ring shows once a key moves focus, as in Mac
 inset card sidebar with texture everywhere) in real renders and chose: "I want to use B, but not everywhere. Some of these make sense
 not to have a floating and texture; can be just plainer." The rule (`view::Surfaces::Hybrid`, the default):
 
-- **The sidebar no longer floats** (the owner, 2026-12-16: "one surface, one line"): the inset rounded card, its texture and its shadow
-  are gone. The rail, the sidebar's panel and the main area share the window's single ground, and one hairline divides the sidebar
-  from the main area ("Sidebar", below). This holds in every look, A and B too.
-- **Everything else is plain:** the content area and the right pane are one flat ground, one colour per mode (`page.bg`; tested: ΔE
-  under 1, light and dark, for the rail, the panel, the content and the pane in `tests/sidebar_rhythm.rs`); no grain, no gradient fills (the theme's `raised-top`
+- **One card floats: everything right of the rail** (the owner, 2026-12-16). The old panel card (inset 8, radius 14, its colour lifted
+  8.8% toward white from the dark ground and a warmer step than the paper in light, a hairline edge, a soft shadow, lit from above in
+  dark: `sidebar::card`, `sidebar::panel_bg`) now holds the panel, the content and the right pane; the rail and the band's strip
+  above the card stand on the window's ground (`view::ground`: the dark page colour, the warm `surface` in light). One hairline in the
+  card divides the panel from the main area ("Sidebar", below). This holds in every look; A keeps the card the ground's colour in dark.
+- **Everything else is plain:** the panel, the content and the right pane have no fill of their own, they are the card (tested in
+  `tests/sidebar_rhythm.rs`: the card is `panel_bg`, off the ground, and nothing inside it has a fill of its own); a mark, dot or ring
+  in it is measured against `panel_bg`. No grain, no gradient fills (the theme's `raised-top`
   equals `raised-bottom`, `ink-top` equals `ink-bottom`, grain 0). Cards in the conversation and on pages (kitten cards, receipts and
   change lines, requests and questions, Needs you and Briefing cards, Settings sections) are their fill and one hairline, no shadow
-  and no gradient (`view::raised`).
+  and no gradient (`view::raised`). On the card a raised surface is the floating white in light and, in dark, a small step above the
+  card (`view::raised_fill`, B's old step above its panel; the page colour they had on the page would read as holes in the grey).
+  Code blocks keep `surface.bg`, darker than the card in both modes. Text on the card keeps 4.5:1 (`tests/contrast.rs`).
 - **Controls keep their lit edge** (the textured send button stays); their contact shadow becomes a hairline rim (`view::flatten`).
 - **Only true overlays cast a shadow:** menus, popovers, the palette, sheets, toasts.
 - The open sidebar row is the selected wash. The theme's dark `surface.bg` is a step off the ground (`neutral.950`) for code blocks
   and slabs only.
 
-A (flat controls) and B (texture everywhere, a lifted right pane) stay reachable in a development build for comparisons:
-`NEKO_SURFACES=flush` and `NEKO_SURFACES=card`; the sidebar is the same one surface in both.
+A (flat controls, no lift in dark) and B (texture everywhere) stay reachable in a development build for comparisons:
+`NEKO_SURFACES=flush` and `NEKO_SURFACES=card`; the card holds everything right of the rail in both.
 
 ## New thread
 
@@ -78,14 +83,16 @@ the cat's name as quiet text in the band.
 ## Sidebar
 
 Option E of the Sidebar lab, the owner's pick (2026-12-13; `app-shell.md`, "The sidebar"; drawn by `sidebar/draw.rs`, the same code
-for the app and the lab). One surface and one line, a panel only where a place needs one, and Home's cats as a row: the owner,
-2026-12-16. Pictures: `scripts/snap.sh` (the scenes `sidebar-lab-*`, `sidebar-no-cats`, `tasks-home`, `sidebar-cattains`,
+for the app and the lab). One card for everything right of the rail with one line inside it, a panel only where a place needs one,
+and Home's cats as a row: the owner, 2026-12-16. Pictures: `scripts/snap.sh` (the scenes `sidebar-lab-*`, `sidebar-no-cats`, `tasks-home`, `sidebar-cattains`,
 `sidebar-twelve-cats`, `sidebar-cats-place`, `usage`, `needs-you`, and every app scene).
 
-**One surface, one line.** The rail and the panel stand on the window's single ground, the page's colour, as the main area does: no
-fill, no rounded card, no inset, no shadow of their own (`sidebar::panel_bg` is that ground, what the rows' marks are measured on).
-One 1 point hairline in the theme's `line` colour ends the sidebar (`sidebar-root`'s right edge, `sidebar::HAIRLINE`); nothing
-divides the rail from the panel, and no other border or card divides the sidebar.
+**One card, one line.** The rail stands on the window's ground. Right of it, one grey rounded card (`sidebar::card`, keyed
+`window-card`: `sidebar::panel_bg`, `sidebar::PANEL_RADIUS` 14, inset `sidebar::INSET` 8 from the rail and the window's right and
+bottom edges, its top at `draw::card_top`, 44, under the traffic lights) holds the panel and the main area; neither has a fill of
+its own. One 1 point hairline in the theme's `line` colour divides them, from the card's top to its foot (`sidebar-line`,
+`sidebar::HAIRLINE`); nothing divides the rail from the card. Where the place has no panel the card holds only the main area, with
+no hairline. The right pane is in the card too, behind the split's hairline.
 
 **The rail.** 56 points of the window's ground, under the traffic lights. Places only, as 16 point icons on one stroke in 36 point
 tiles 4 apart: Home, Needs you (inbox), Cats (a paw: the earlier cat's head read as a box at 16 points; there is no Lucide set in
@@ -94,7 +101,7 @@ and Settings at the foot. The lit tile is House's raised pebble (`view::raised`,
 material's wash under the pointer. Needs you's count is the amber solid, 16 high, over the tile's top right corner, ringed in what it
 sits on. The rail's first tile sits on the panel header's centre line.
 
-**The panel.** 256 points wide, directly beside the rail, starting under the lights (`draw::card_top`, 44; keyed `sidebar-card`).
+**The panel.** 256 points wide, at the card's left, 8 from the rail, starting at the card's top (`draw::card_top`, 44; keyed `sidebar-card`).
 Its header is 44 high: the place's name in the base step, semibold, then its ghost buttons. It shows only on Home (and its Threads
 page) and Cats (`Place::has_panel`); Needs you, Rounds, Briefing, Usage, Help and Settings hide it and the main area takes its width.
 
@@ -279,13 +286,13 @@ identity ramp, type steps and scrim. What Neko still builds itself, and what wou
 
 ## The right pane
 
-Native and calm: a hairline at its edge (rune-ui's Split handle), the window's one ground full height (so it reads as part of the
-window's frame; B lifts it), no heavy cards inside it. Its header is the band's line: rune-ui's Tabs in the Pane variant (the words in
+Native and calm: a hairline at its edge (rune-ui's Split handle), in the window's card with no fill of its own (so it reads as part
+of the window's frame), its tab band above the card on the band's line, no heavy cards inside it. Its header is the band's line: rune-ui's Tabs in the Pane variant (the words in
 the second ink, the chosen one semibold with a 2 point underline), the pane button at the right. Sections are a small heading (sm,
 semibold, the second ink) with a faint count, 24 points apart; rows are 32 to 44 points, hover on the row material, with the right slot swapping its quiet state word or age for
 the row's actions under the pointer (as a thread's row does). Needs you leads with an amber dot, a kitten with its status mark and its number in semibold, the files in mono with
 only the figures that say something. Overview has no card around anything. Tabs share one body that fades in when it replaces
-another. The sheet under 1134 points is rune-ui's Sheet (the floating material, rounded on its free edges, a scrim) holding the same
+another. The sheet under 1150 points is rune-ui's Sheet (the floating material, rounded on its free edges, a scrim) holding the same
 tabs. Renders: `scripts/snap.sh` pictures `pane-overview*`, `review*`, `pane-changes-*` and `pane-kitten-*`.
 
 ## The search palette (S9)
