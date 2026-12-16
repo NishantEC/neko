@@ -110,12 +110,12 @@ fn a_threads_choices_reach_its_next_run_stick_to_it_and_a_new_thread_starts_from
     let mut c = r.client();
     let a = create(&mut c, "Hello [fake:plain]");
     done_runs(&mut c, &a.id, 1);
-    assert!(task(&mut c, &a.id).choices.is_empty(), "no choice made: none stored");
+    assert!(Choices { account: None, ..task(&mut c, &a.id).choices }.is_empty(), "no choice made: none stored (but the account its first run pinned)");
     let first = r.starts().remove(0);
     assert!(flag(&first, "--model").is_none() && flag(&first, "--effort").is_none() && flag(&first, "--permission-mode").is_none(), "a thread with no choice passes none: {first:?}");
 
     let Reply::Task { task: t } = set(&mut c, &a.id, Some("sonnet"), Some(Effort::High), Some(PermissionMode::Ask)) else { panic!("set_choices") };
-    assert_eq!(t.choices, Choices { model: Some("sonnet".into()), effort: Some(Effort::High), access: Some(PermissionMode::Ask), recipe: None });
+    assert_eq!(t.choices, Choices { model: Some("sonnet".into()), effort: Some(Effort::High), access: Some(PermissionMode::Ask), recipe: None, account: Some("default".into()) });
     follow_up(&mut c, &a.id, "Again [fake:plain]");
     done_runs(&mut c, &a.id, 2);
     let second = r.starts().remove(1);
@@ -131,7 +131,7 @@ fn a_threads_choices_reach_its_next_run_stick_to_it_and_a_new_thread_starts_from
     done_runs(&mut c, &b.id, 1);
     let other = r.starts().remove(2);
     assert!(flag(&other, "--model").is_none() && flag(&other, "--effort").is_none() && flag(&other, "--permission-mode").is_none(), "a new thread: {other:?}");
-    assert!(task(&mut c, &b.id).choices.is_empty());
+    assert!(Choices { account: None, ..task(&mut c, &b.id).choices }.is_empty());
 
     // Back to the defaults: nothing is passed again.
     set(&mut c, &a.id, None, None, None);
@@ -227,10 +227,10 @@ fn a_kitten_or_a_clowder_thread_never_has_more_access_than_who_started_it() {
 fn a_new_threads_choices_reach_its_first_run_and_a_clowder_thread_is_not_made_wider_than_its_cat() {
     let r = rig("choices-create");
     let mut c = r.client();
-    let want = Choices { model: Some("opus".into()), effort: Some(Effort::Low), access: Some(PermissionMode::Ask), recipe: None };
+    let want = Choices { model: Some("opus".into()), effort: Some(Effort::Low), access: Some(PermissionMode::Ask), recipe: None, account: None };
     let Reply::Task { task: t } = c.request(Request::CreateTask { crew: None, words: "Hello [fake:plain]".into(), workspace: None, in_folder: false, from_branch: None, choices: want.clone() }).unwrap() else { panic!("create") };
     done_runs(&mut c, &t.id, 1);
-    assert_eq!(task(&mut c, &t.id).choices, want, "stored with the thread");
+    assert_eq!(task(&mut c, &t.id).choices, Choices { account: Some("default".into()), ..want.clone() }, "stored with the thread, and the account its first run pinned");
     let first = r.starts().remove(0);
     assert_eq!(flag(&first, "--model"), Some("opus"));
     assert_eq!(flag(&first, "--effort"), Some("low"));

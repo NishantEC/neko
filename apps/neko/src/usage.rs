@@ -287,7 +287,7 @@ mod tests {
     const UTC: Fixed = Fixed(0);
 
     fn win(kind: &str, used: Option<f64>, left_s: i64, status: &str) -> LimitWindow {
-        LimitWindow { kind: kind.into(), utilization: used, status: status.into(), resets_at_ms: Some(NOW + left_s * 1000), seen_ms: NOW }
+        LimitWindow { account: "default".into(), kind: kind.into(), utilization: used, status: status.into(), resets_at_ms: Some(NOW + left_s * 1000), seen_ms: NOW }
     }
 
     fn hhmm(ms: i64) -> String {

@@ -56,9 +56,12 @@ pub fn bar(t: &Theme, key: &str, fill: Option<f32>, tick: Option<f32>, ink: rune
     at
 }
 
-fn limit_card(t: &Theme, l: &LimitLine) -> El {
+fn limit_card(t: &Theme, l: &LimitLine, account: Option<&str>) -> El {
     let ink = heat_ink(t, l.heat);
-    let key = format!("usage-limit-{}", l.kind);
+    let key = match account {
+        Some(a) => format!("usage-limit-{a}-{}", l.kind),
+        None => format!("usage-limit-{}", l.kind),
+    };
     let mut name = format!("{}.", l.label);
     if let Some(share) = &l.share_text {
         name = format!("{} {share} used.", l.label);
@@ -91,8 +94,23 @@ fn limits(s: &App, t: &Theme) -> El {
         let said = if s.limits.is_empty() { "Claude Code has not reported a limit yet. It does while a thread runs." } else { "The limits Claude Code last reported have reset. It reports again while a thread runs." };
         return sec.child(text(said).key("usage-limits-none").font(t.ty.sm).color(t.ink_faint()).wrap().min_w(0.0));
     }
-    for w in windows {
-        sec = sec.child(limit_card(t, &limit_line(w, s.now_ms, &*zone)));
+    // With more than one account, each has its own bars under its name (Claude Code reports a limit for the account a run used).
+    if s.accounts_many() {
+        for a in &s.accounts.list {
+            let mine: Vec<&neko_protocol::LimitWindow> = windows.iter().copied().filter(|w| w.account == a.id).collect();
+            let mut group = col().key(format!("usage-account-{}", a.id)).w_full().gap(t.space.at(3.0)).child(text(a.name.clone()).key(format!("usage-account-{}-head", a.id)).role("heading").level(3).font(weight(t.ty.base, t.ty.medium)).color(t.ink_muted()));
+            if mine.is_empty() {
+                group = group.child(text("No limit reported yet. It is reported while a thread runs on this account.").key(format!("usage-account-{}-none", a.id)).font(t.ty.sm).color(t.ink_faint()).wrap().min_w(0.0));
+            }
+            for w in mine {
+                group = group.child(limit_card(t, &limit_line(w, s.now_ms, &*zone), Some(&a.id)));
+            }
+            sec = sec.child(group);
+        }
+    } else {
+        for w in windows {
+            sec = sec.child(limit_card(t, &limit_line(w, s.now_ms, &*zone), None));
+        }
     }
     sec.child(text("The tick is where steady use would be by now.").key("usage-limits-tick").font(t.ty.xs).color(t.ink_faint()).wrap().min_w(0.0))
 }

@@ -523,7 +523,14 @@ impl App {
                 self.term.focus_wanted = None;
             }
         }
-        // Its size: told when the layout measured another, at most ten times a second.
+        self.drive_terminal(&id, t, tx);
+        false
+    }
+
+    /// Keeps one shown terminal current: its size (told when the layout measured another, at most ten times a second) and its screen
+    /// (asked while it changes). The thread's pane drives its tab this way, and so does Settings ▸ Accounts for a sign-in.
+    pub(crate) fn drive_terminal(&mut self, id: &TerminalId, t: f64, tx: &mut Tx) {
+        let id = id.clone();
         let (cols, rows) = self.grid_size();
         if self.term.cell.is_some() && self.term.area.is_some() && self.term.sized.get(&id) != Some(&(cols, rows)) && t - self.term.sized_at >= 0.1 {
             if self.term.sized.contains_key(&id) || self.terminal_info(&id).is_some_and(|i| i.alive) {
@@ -538,7 +545,7 @@ impl App {
         let every = if self.term.still > 12 { IDLE_POLL_SECS } else { POLL_SECS };
         if self.term.screen_asking.contains(&id) {
             tx.wake_after(std::time::Duration::from_millis(60));
-            return false;
+            return;
         }
         if t - self.term.screen_asked >= every || !self.term.screens.contains_key(&id) {
             let scroll = self.term.scroll.get(&id).copied().unwrap_or(0);
@@ -550,7 +557,6 @@ impl App {
             }
         }
         tx.wake_after(std::time::Duration::from_secs_f64(every));
-        false
     }
 
     // ---- The daemon's answers ----------------------------------------------------------------------------------------------------

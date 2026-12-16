@@ -483,7 +483,7 @@ pub fn note_for(item: &NeedsItem, whose: &Whose) -> Note {
         // The merge is the person's to settle in the thread: the notification only opens it.
         Need::MergeConflict { kitten, files, .. } => (short(&format!("Needs you: {}: {}", crate::land_view::conflict_words(kitten, files.len()), files.join(", ")), BODY_CHARS), Vec::new()),
         // Starting kittens and signing in are the person's to do in Neko or in Terminal: the notification only opens it.
-        Need::Drafts { .. } | Need::Account { .. } => (short(&format!("Needs you: {}", wants_words(item)), BODY_CHARS), Vec::new()),
+        Need::Drafts { .. } | Need::Account { .. } | Need::Limit { .. } => (short(&format!("Needs you: {}", wants_words(item)), BODY_CHARS), Vec::new()),
         // A suggestion is never posted (`NeedsItem::is_low`); the arm only keeps the match whole.
         Need::CatSuggestion { name, purpose, .. } => (short(&format!("Claude suggests a cat: {name} \u{b7} {purpose}"), BODY_CHARS), Vec::new()),
     };

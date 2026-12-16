@@ -90,6 +90,26 @@ pub fn derive(store: &Store) -> Result<Vec<NeedsItem>, StoreError> {
                 let Some(part) = store.newest_error_notice(&t.id)? else { continue };
                 let Some(kind) = failure_of(&part) else { continue };
                 let PartBody::Notice { text, next, .. } = &part.body else { continue };
+                if kind == FailureKind::UsageLimit {
+                    // The thread's own account ran out (protocol 57): a card in this thread, with the other accounts to go on with (the
+                    // daemon adds them: it alone knows who is signed in). Waiting needs no answer: it is the thread's usual failure.
+                    let account_id = t.choices.account.clone().unwrap_or_else(|| neko_protocol::accounts::DEFAULT.to_owned());
+                    let account_name = store.account(&account_id)?.map_or_else(|| neko_protocol::accounts::DEFAULT_NAME.to_owned(), |a| a.name);
+                    let resets = next.as_deref().and_then(|n| n.strip_prefix("It resets ")).and_then(|r| r.split(". ").next()).map(|r| r.trim_end_matches('.').to_owned());
+                    let resets_ms = store.limits()?.into_iter().filter(|w| w.account == account_id && w.status == "rejected").filter_map(|w| w.resets_at_ms).max();
+                    items.push(NeedsItem {
+                        id: format!("limit:{}", part.id.0),
+                        task: t.id.clone(),
+                        workspace: t.workspace.clone(),
+                        title: t.title.clone(),
+                        cat: cat_id(t),
+                        cat_name: cat_name(t),
+                        since_ms: part.at_ms,
+                        need: Need::Limit { account: account_id, account_name, resets, resets_ms, options: Vec::new() },
+                        subagent: None,
+                    });
+                    continue;
+                }
                 if kind.is_account() {
                     // One item for Neko, whichever threads it stopped.
                     match account.iter_mut().find(|a| a.0 == kind) {

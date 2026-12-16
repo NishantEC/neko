@@ -3,6 +3,7 @@
 //! Logic here never reads the system clock or makes a random id itself: a [`Clock`] and an [`Ids`] are handed in, so the tests
 //! run the same every time. The daemon hands in [`SystemClock`] and [`RandomIds`].
 
+pub mod accounts;
 pub mod briefing;
 pub mod bundled;
 pub mod cats;

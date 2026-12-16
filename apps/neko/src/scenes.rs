@@ -286,6 +286,17 @@ pub const SCENES: &[Scene] = &[
     ("usage-today", |s| { usage::today(s); finish(s) }),
     ("usage-meter", |s| { usage::meter(s); finish(s) }),
     ("usage-meter-limited", |s| { usage::meter_limited(s); finish(s) }),
+    ("accounts-one", |s| { accounts::settings_one(s); finish(s) }),
+    ("accounts-two", |s| { accounts::settings_two(s); finish(s) }),
+    ("accounts-add", |s| { accounts::settings_add(s); finish(s) }),
+    ("accounts-signing-in", |s| { accounts::settings_signing_in(s); finish(s) }),
+    ("account-chip", |s| { accounts::chip(s); finish(s) }),
+    ("account-chip-started", |s| { accounts::chip_started(s); finish(s) }),
+    ("limit-card-two", |s| { accounts::card_two(s); finish(s) }),
+    ("limit-card-one", |s| { accounts::card_one(s); finish(s) }),
+    ("limit-needs-two", |s| { accounts::needs_two(s); finish(s) }),
+    ("limit-needs-one", |s| { accounts::needs_one(s); finish(s) }),
+    ("usage-two-accounts", |s| { accounts::usage(s); finish(s) }),
     ("pane-overview-usage", |s| { usage::overview(s); finish(s) }),
     ("briefing-sparse", |s| { briefing::sparse_briefing(s); finish(s) }),
     ("briefing", |s| { briefing::briefing(s); finish(s) }),
@@ -468,6 +479,7 @@ pub const SCENES: &[Scene] = &[
 ];
 
 pub mod attach;
+mod accounts;
 mod asks;
 mod briefing;
 mod browser;

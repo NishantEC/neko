@@ -35,6 +35,17 @@ once). `NEKO_CLAUDE_BIN` names another binary (tests use the fake).
 Detection runs `claude --version` and `claude auth status --json`. From the second it keeps only `loggedIn`, `authMethod`,
 `apiProvider` and `subscriptionType`, never the account's name or address. The daemon caches what it found for up to a minute.
 
+## Another account's folder (store 39)
+
+A run on an account other than Default has `CLAUDE_CONFIG_DIR=<its folder>` in the CLI's environment (`StartSpec.config_dir`); no run
+sets it for the default account, and `HOME` is never changed. `claude auth status --json` is run the same way to say whether that account
+is signed in (`ClaudeRuntime::account_status`), and `claude auth login` with the variable is what Settings ▸ Accounts runs in a terminal
+of Neko's own (`Runtime::sign_in_command`). Not proven on a second real login: that `auth status` and `auth login` honour the variable
+(see `accounts.md`). The fake CLI answers `auth status` by the variable: signed in when `<dir>/fake-login.json` exists, which its own
+`auth login` writes (and records `{"auth_login": {...}}`); with the variable unset it is signed in unless `NEKO_FAKE_AUTH=out`. Each run's
+first recorded line has `config_dir` and `home`. A `[fake:…]` tag inside a `<neko-fork-summary>` or `<neko-handoff>` block is never played.
+A session lives in its account's folder, so a run on another account than the one that made the session never gets `--resume`: it starts a session of its own, told by a `<neko-handoff>` summary (`accounts.md`, "Continuing on another account").
+
 ## How Claude Code is run
 
 ```text

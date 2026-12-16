@@ -567,6 +567,35 @@ const MIGRATIONS: &[Migration] = &[
     // part (4.9 s for the Briefing of 2,000 threads in a debug build).
     Migration::Sql("CREATE INDEX parts_by_run ON parts(run_id, kind, seq);
     CREATE INDEX parts_by_kind ON parts(kind, seq);"),
+    // 39 (accounts, docs/knowledge/accounts.md; protocol 57): `accounts` (a name, the runtime it belongs to (only `claude` today), and the runtime's configuration folder each; the default account,
+    // `default`, has no folder: Claude Code's own `~/.claude`), `tasks.account` and `runs.account` (the account a thread's runs use, and the one each run used: NULL until its first run
+    // pins one; every thread that has run is pinned to the default account) and `limits` kept for each account. A cat's and a project's
+    // account are `settings` rows (`account:cat:<id>`, `account:project:<id>`).
+    Migration::Sql("CREATE TABLE accounts (
+        id TEXT PRIMARY KEY,
+        name TEXT NOT NULL,
+        name_key TEXT NOT NULL UNIQUE,
+        runtime TEXT NOT NULL DEFAULT 'claude',
+        folder TEXT,
+        created_ms INTEGER NOT NULL
+    );
+    INSERT INTO accounts (id, name, name_key, folder, created_ms) VALUES ('default', 'Default', 'default', NULL, 0);
+    ALTER TABLE tasks ADD COLUMN account TEXT;
+    ALTER TABLE runs ADD COLUMN account TEXT;
+    UPDATE runs SET account = 'default';
+    UPDATE tasks SET account = 'default' WHERE id IN (SELECT task_id FROM runs);
+    CREATE TABLE limits_by_account (
+        account TEXT NOT NULL DEFAULT 'default',
+        kind TEXT NOT NULL,
+        utilization REAL,
+        status TEXT NOT NULL,
+        resets_at_ms INTEGER,
+        seen_ms INTEGER NOT NULL,
+        PRIMARY KEY (account, kind)
+    );
+    INSERT INTO limits_by_account (account, kind, utilization, status, resets_at_ms, seen_ms) SELECT 'default', kind, utilization, status, resets_at_ms, seen_ms FROM limits;
+    DROP TABLE limits;
+    ALTER TABLE limits_by_account RENAME TO limits;"),
 ];
 
 /// Migration 9's step: each task's `latest_line` from its newest agent words.
@@ -669,6 +698,7 @@ pub(crate) fn task_of(row: &rusqlite::Row<'_>) -> rusqlite::Result<Task> {
             effort: row.get::<_, Option<String>>(29)?.and_then(|e| status_of(&e).ok()),
             access: row.get::<_, Option<String>>(30)?.and_then(|a| status_of(&a).ok()),
             recipe: row.get::<_, Option<String>>(34)?.and_then(|a| status_of(&a).ok()),
+            account: row.get::<_, Option<String>>(35)?.filter(|a| !a.is_empty()),
         },
         subagent: match (row.get::<_, Option<String>>(14)?, row.get::<_, Option<String>>(15)?, row.get::<_, Option<String>>(16)?) {
             (Some(parent), Some(number), Some(root)) => {
@@ -690,7 +720,7 @@ pub(crate) fn task_of(row: &rusqlite::Row<'_>) -> rusqlite::Result<Task> {
 /// What a new task row writes (the rest of the columns begin empty).
 const INSERT_COLUMNS: &str = "id, workspace_id, words, title, status, created_ms, folder, cat_id, round_id, round_due_ms, round_name, last_read_ms, activity_ms, latest_line, parent_id, sub_number, root_id, in_folder, from_branch, sub_placement, sub_draft, sub_after, sub_branch, cattain, started_by";
 /// What a task is read from, in the order [`task_of`] takes it.
-pub(crate) const TASK_COLUMNS: &str = "id, workspace_id, words, title, status, created_ms, folder, cat_id, round_id, round_due_ms, round_name, last_read_ms, activity_ms, latest_line, parent_id, sub_number, root_id, in_folder, from_branch, pinned_ms, settled_ms, archived_ms, sub_placement, sub_draft, sub_after, sub_branch, cattain, started_by, model, effort, access, neko_acted, snoozed_until_ms, snooze_back, recipe";
+pub(crate) const TASK_COLUMNS: &str = "id, workspace_id, words, title, status, created_ms, folder, cat_id, round_id, round_due_ms, round_name, last_read_ms, activity_ms, latest_line, parent_id, sub_number, root_id, in_folder, from_branch, pinned_ms, settled_ms, archived_ms, sub_placement, sub_draft, sub_after, sub_branch, cattain, started_by, model, effort, access, neko_acted, snoozed_until_ms, snooze_back, recipe, account";
 
 /// Writes a new task and its `task_created` event inside `tx`. Returns the event's sequence number.
 pub(crate) fn insert_task(tx: &rusqlite::Transaction<'_>, task: &Task) -> Result<u64, StoreError> {
@@ -820,7 +850,7 @@ impl Store {
             && let Some(n) = self.newest_error_notice(&t.id)?
         {
             // An account problem is Neko's one item in Needs you, not each thread's (docs/knowledge/needs-you.md).
-            actionable = crate::needs::failure_of(&n).is_some_and(|k| !k.is_account());
+            actionable = crate::needs::failure_of(&n).is_some_and(|k| !k.is_account() || k == neko_protocol::FailureKind::UsageLimit);
             t.failure_line = crate::thread::failure_line(n.body.text());
         }
         t.thread_status = crate::thread::thread_status(t.status, t.last_read_ms, t.activity_ms);

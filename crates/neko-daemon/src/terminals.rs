@@ -339,6 +339,75 @@ fn open_term(shared: &Arc<Shared>, conn: u64, root: &TaskId, kind: TerminalKind,
     Ok(term)
 }
 
+/// An account's sign-in (docs/knowledge/accounts.md): the runtime's own sign-in command, started on a pseudo-terminal that belongs to no
+/// thread, so the person completes the browser sign-in themselves. Everything else about a terminal holds: the daemon owns the process and
+/// ends it by pid, with the window that opened it or with the daemon. When it ends, the CLI is asked afresh whether the account is signed in.
+pub fn open_sign_in(shared: &Arc<Shared>, conn: u64, account: &neko_protocol::accounts::Account, cmd: &neko_core::runtime::SignInCommand, cols: u16, rows: u16) -> Reply {
+    let root = TaskId(String::new());
+    {
+        let map = lock(&shared.terminals.map);
+        if map.len() >= MAX_TOTAL {
+            return error(ErrorCode::Refused, format!("Neko keeps at most {MAX_TOTAL} terminals open. Close one first."));
+        }
+        // One sign-in at a time for an account: a second press shows the one that is open.
+        if let Some(t) = map.values().find(|t| t.kind == TerminalKind::SignIn && t.title == format!("Sign in to {}", account.name) && t.alive()) {
+            return Reply::Terminal { terminal: t.info() };
+        }
+    }
+    let folder = account.folder.clone().unwrap_or_default();
+    let (cols, rows) = (cols.clamp(10, 400), rows.clamp(2, 200));
+    let program = cmd.program.to_string_lossy().into_owned();
+    let args: Vec<&str> = cmd.args.iter().map(String::as_str).collect();
+    let env: Vec<(&str, &str)> = cmd.env.iter().map(|(k, v)| (k.as_str(), v.as_str())).collect();
+    // Started in the person's home, as a shell opened there would be; the account's folder is only what `CLAUDE_CONFIG_DIR` names.
+    let cwd = std::env::var_os("HOME").map(std::path::PathBuf::from).filter(|h| h.is_dir()).unwrap_or_else(|| std::path::PathBuf::from("/"));
+    let (mut child, master) = match spawn_pty(&program, &args, &cwd, cols, rows, &env) {
+        Ok(x) => x,
+        Err(e) => return error(ErrorCode::Internal, format!("Neko could not start the sign-in: {e}")),
+    };
+    let pid = child.id() as libc::pid_t;
+    let reader = match master.try_clone() {
+        Ok(r) => r,
+        Err(e) => return error(ErrorCode::Internal, e.to_string()),
+    };
+    let order = shared.terminals.opened.fetch_add(1, Ordering::SeqCst) + 1;
+    let id = TerminalId(lock(&shared.core).new_id("term"));
+    let term = Arc::new(Term {
+        id,
+        task: root,
+        kind: TerminalKind::SignIn,
+        title: format!("Sign in to {}", account.name),
+        folder,
+        command: Some(format!("claude auth login")),
+        conn,
+        order,
+        pid,
+        master,
+        inner: Mutex::new(Inner { parser: vt100::Parser::new(rows, cols, SCROLLBACK), rev: 1, url: None, exit: None }),
+        done: AtomicBool::new(false),
+        closing: AtomicBool::new(false),
+        seen: Mutex::new(Descendants::default()),
+    });
+    lock(&shared.terminals.map).insert(term.id.0.clone(), term.clone());
+    let t = term.clone();
+    let _ = std::thread::Builder::new().name("neko-term-read".into()).spawn(move || read_loop(&t, reader));
+    let t = term.clone();
+    let _ = std::thread::Builder::new().name("neko-term-watch".into()).spawn(move || {
+        watch(&t, &mut child);
+    });
+    // When it ends, the CLI is asked afresh and every screen told.
+    let (t, s) = (term.clone(), shared.clone());
+    let _ = std::thread::Builder::new().name("neko-term-signed-in".into()).spawn(move || {
+        while t.alive() && !s.stopping.load(Ordering::SeqCst) {
+            std::thread::sleep(Duration::from_millis(100));
+        }
+        if !s.stopping.load(Ordering::SeqCst) {
+            crate::accounts::refresh(&s);
+        }
+    });
+    Reply::Terminal { terminal: term.info() }
+}
+
 /// What the process prints, parsed, until it closes its side or an end is asked for.
 fn read_loop(t: &Term, mut f: File) {
     let mut buf = [0u8; 16 * 1024];

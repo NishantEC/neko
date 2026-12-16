@@ -135,20 +135,20 @@ fn only_a_failure_the_person_can_act_on_needs_them() {
         account,
         vec![
             ("account:signed_out", FailureKind::NotSignedIn, Some("claude auth login".into())),
-            ("account:usage_limit", FailureKind::UsageLimit, None),
             ("account:not_installed", FailureKind::NotInstalled, Some("curl -fsSL https://claude.ai/install.sh | bash".into())),
         ]
     );
-    assert!(items.iter().all(|i| ![&signin, &limit, &missing].contains(&&i.task)), "not each thread's: {items:?}");
-    let Some(Need::Account { text, next, resets, .. }) = items.iter().find(|i| i.id == "account:usage_limit").map(|i| &i.need) else { unreachable!() };
-    assert_eq!((text.as_str(), next.as_deref(), resets.as_deref()), ("Claude Code has reached its usage limit.", Some("It resets at 17:00. Send a follow-up then to carry on."), Some("at 17:00")));
+    assert!(items.iter().all(|i| ![&signin, &missing].contains(&&i.task)), "not each thread's: {items:?}");
+    // The usage limit is its thread's own since version 39: it names the account, and the card offers the other accounts.
+    let Some(Need::Limit { account, resets, .. }) = items.iter().find(|i| i.task == limit).map(|i| &i.need) else { panic!("{items:?}") };
+    assert_eq!((account.as_str(), resets.as_deref()), ("default", Some("at 17:00")));
     // Each thread's own: its folder gone, and every run that stopped unexpectedly (a crash, a reported failure, a stall, the time
     // limit), to retry. A missing hook, an unchecked step and a stop need nothing.
     let threads: Vec<FailureKind> = items
         .iter()
         .filter_map(|i| match &i.need {
             Need::Failure { failure, .. } => Some(*failure),
-            Need::Account { .. } => None,
+            Need::Account { .. } | Need::Limit { .. } => None,
             n => panic!("only failures here: {n:?}"),
         })
         .collect();
@@ -158,7 +158,7 @@ fn only_a_failure_the_person_can_act_on_needs_them() {
     assert!(items.iter().any(|i| i.task == gone));
     // A follow-up that starts a run ends it; one that fails again for a crash is a thread's own, to retry.
     let mut b = begin(&mut core, &d, &limit);
-    assert!(derive(&core.store).unwrap().iter().all(|i| i.id != "account:usage_limit"), "the limit's only thread is working again");
+    assert!(derive(&core.store).unwrap().iter().all(|i| !matches!(i.need, Need::Limit { .. })), "the limit's only thread is working again");
     finish(&mut core, &mut b, Outcome::Failed(Failure::Crashed { code: None, words: String::new() }));
     let items = derive(&core.store).unwrap();
     assert!(items.iter().any(|i| i.task == limit && matches!(i.need, Need::Failure { failure: FailureKind::Crashed, .. })), "{items:?}");

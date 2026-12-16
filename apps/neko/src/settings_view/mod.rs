@@ -52,6 +52,7 @@ pub enum Page {
     #[default]
     General,
     Agents,
+    Accounts,
     Permissions,
     Projects,
     Cattains,
@@ -64,9 +65,10 @@ pub enum Page {
 }
 
 impl Page {
-    pub const ALL: [Page; 11] = [
+    pub const ALL: [Page; 12] = [
         Page::General,
         Page::Agents,
+        Page::Accounts,
         Page::Permissions,
         Page::Projects,
         Page::Cattains,
@@ -83,6 +85,7 @@ impl Page {
         match self {
             Page::General => "general",
             Page::Agents => "agents",
+            Page::Accounts => "accounts",
             Page::Permissions => "permissions",
             Page::Projects => "projects",
             Page::Cattains => "cattains",
@@ -103,6 +106,7 @@ impl Page {
         match self {
             Page::General => "General",
             Page::Agents => "Agents & models",
+            Page::Accounts => "Accounts",
             Page::Permissions => "Permissions",
             Page::Projects => "Projects",
             Page::Cattains => "Cats",
@@ -124,6 +128,7 @@ impl Page {
         match self {
             Page::General => &crate::ui::icons::GEAR,
             Page::Agents => &crate::ui::icons::SPARKLE,
+            Page::Accounts => &crate::icons::ACCOUNT,
             Page::Permissions => &crate::ui::icons::SHIELD,
             Page::Projects => &crate::ui::icons::FOLDER,
             Page::Cattains => &crate::icons::CAT,
@@ -141,6 +146,7 @@ impl Page {
         match self {
             Page::General => "preferences sidebar threads",
             Page::Agents => "claude code cli runtime model",
+            Page::Accounts => "claude login sign in personal work usage limit folder config",
             Page::Permissions => "access ask allow safety rules",
             Page::Projects => "workspaces folders repositories",
             Page::Cattains => "cats clowder rules faces",
@@ -184,6 +190,9 @@ const OPTIONS: &[(Page, &str, &str, &str)] = &[
     (Page::Agents, "settings-runtime", "New threads use", "default agent runtime"),
     (Page::Agents, "settings-model", "Model", "model effort default"),
     (Page::Agents, "settings-house-rules", "House rules", "rules system prompt commit push tests secrets claude.md agents.md instructions recipe"),
+    (Page::Accounts, "settings-accounts", "Claude accounts", "login sign in signed config folder"),
+    (Page::Accounts, "settings-add-account", "Add account…", "new second work personal sign in login"),
+    (Page::Accounts, "settings-account-defaults", "Which account", "project cat default thread"),
     (Page::Permissions, "settings-permissions", "How much Claude may do without asking", "follow claude code rules ask before risky steps full access mode"),
     (Page::Permissions, "settings-kitten-access", "Kittens' access", "kittens same access never more"),
     (Page::Projects, "settings-add-workspace", "Add project…", "folder add new"),
@@ -364,6 +373,9 @@ impl App {
         if page == Page::Notifications {
             self.read_allowed_soon();
         }
+        if page == Page::Accounts {
+            self.accounts_page_opened();
+        }
     }
 
     /// Return in the search field: the page that fits best.
@@ -469,6 +481,7 @@ fn page(s: &App, t: &Theme, found: &Found, layer: &mut Vec<El>) -> El {
     let body = match p {
         Page::General => general::page(s, t, found),
         Page::Agents => agents::page(s, t, found),
+        Page::Accounts => crate::accounts_view::page(s, t, found),
         Page::Permissions => permissions::page(s, t, found),
         Page::Projects => projects::page(s, t, found),
         Page::Cattains => cattains::page(s, t, found),

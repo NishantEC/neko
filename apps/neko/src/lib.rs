@@ -17,6 +17,8 @@ pub mod busy_card;
 pub mod browser;
 pub mod browser_view;
 pub mod terminal;
+pub mod accounts;
+pub mod accounts_view;
 pub mod terminal_view;
 pub mod cattain;
 pub mod cattain_view;
@@ -347,6 +349,7 @@ pub fn poll(s: &mut App, t: f64, tx: &mut Tx) -> bool {
     s.browser_sync();
     changed |= s.browser_tick(t, tx);
     changed |= s.term_tick(t, tx);
+    changed |= s.accounts_tick(t, tx);
     s.palette_poll();
     changed |= s.attach_poll();
     s.save_drafts(t, None);

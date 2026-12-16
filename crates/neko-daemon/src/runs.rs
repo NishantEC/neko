@@ -498,6 +498,19 @@ fn run(shared: &Arc<Shared>, task: &Task, words: Option<String>, wake: Option<Ve
     // Everything else a Cattain hands (its crew, and kittens working for it or its crew) never has more access than the Cattain.
     // The thread's own choices (the composer's chips, protocol 30) are read now, so a choice made while the last run ended counts.
     let fresh = lock(&shared.core).store.get_task(&task.id).ok().flatten().unwrap_or_else(|| task.clone());
+    // The Claude account this run uses (docs/knowledge/accounts.md): the thread's own choice, else its cat's, its project's, else the default
+    // one, pinned on the thread by its first run. One that the CLI says is signed out fails before anything starts, for that account alone.
+    let wanted = crate::accounts::resolve(shared, &fresh);
+    if let Some(name) = crate::accounts::signed_out(shared, &wanted) {
+        keep_words(&words);
+        fail_before_run(shared, task, format!("{name} has no sign-in yet."), Some("Sign it in under Settings \u{25b8} Accounts, then send a follow-up.".into()), None);
+        return release(shared, &task.id, cancelled);
+    }
+    let (account_id, config_dir) = crate::accounts::pin_for_run(shared, &fresh);
+    // When the account is not the one the conversation lives in, this run starts a session of its own on the new account, told what was
+    // done so far; a run on the same account resumes as always (docs/knowledge/accounts.md, "Continuing on another account").
+    let handoff = crate::accounts::handoff(shared, &fresh, resume.as_deref(), &account_id);
+    let (resume, forking) = if handoff.is_some() { (None, false) } else { (resume, forking) };
     let person_mode = crate::choices::thread_mode(shared, &fresh, settings.permission_mode);
     // What the thread has, for the runs Neko starts by itself in it: Settings' Full access counts, and so does the thread's own.
     let base = if crate::choices::thread_of(shared, &fresh).choices.access.is_some() { person_mode } else { settings.permission_mode };
@@ -530,6 +543,17 @@ fn run(shared: &Arc<Shared>, task: &Task, words: Option<String>, wake: Option<Ve
             return release(shared, &task.id, cancelled);
         }
     };
+    // The run records its account: a later run on another account cannot resume this one's conversation. The switch is one quiet line.
+    {
+        let mut core = lock(&shared.core);
+        let _ = core.store.set_run_account(&run_id, &account_id);
+        if let Some(h) = &handoff
+            && let Ok(outs) = conductor::standalone_notice(&mut core, task, Tone::Info, format!("Continued on {}", h.to), None, None)
+        {
+            drop(core);
+            push(shared, &task.id, outs, None);
+        }
+    }
     crate::subagents::touch_chain(shared, task, &asked_before);
     let mut book = book;
     book.set_read_too(read_too.clone());
@@ -657,6 +681,10 @@ fn run(shared: &Arc<Shared>, task: &Task, words: Option<String>, wake: Option<Ve
         Some(line) => format!("{line}\n\n{said}"),
         None => said,
     };
+    let said = match &handoff {
+        Some(h) => format!("{}\n\n{said}", h.context),
+        None => said,
+    };
     let said = match pending_fork.as_ref().and_then(|f| f.context.as_deref()) {
         Some(context) => neko_core::forks::first_words(Some(context), &said),
         None => said,
@@ -694,7 +722,7 @@ fn run(shared: &Arc<Shared>, task: &Task, words: Option<String>, wake: Option<Ve
         }
     }
     let disallowed: Vec<String> = if task.subagent.as_ref().is_some_and(|s| s.placement == neko_protocol::SubPlace::Shared) { neko_core::subagents::SHARED_READ_ONLY.iter().map(|s| (*s).to_owned()).collect() } else { Vec::new() };
-    let spec = StartSpec { words: said, workdir: PathBuf::from(&place.workdir), resume, mode, hook, instructions, mcp_config: plugin_files.config.clone(), own_mcp: settings.own_mcp, model, add_dirs: read_too, disallowed, effort, plan, fork: forking, outbox: plugin_files.outbox.clone() };
+    let spec = StartSpec { words: said, workdir: PathBuf::from(&place.workdir), resume, mode, hook, instructions, mcp_config: plugin_files.config.clone(), own_mcp: settings.own_mcp, model, add_dirs: read_too, disallowed, effort, plan, fork: forking, outbox: plugin_files.outbox.clone(), config_dir };
     // From here the run owns its plugin config; `finish` drops it, and so does leaving this function by any other road.
     if let Ok(mut slot) = plugin_slot.lock() {
         *slot = Some(plugin_files);
@@ -848,7 +876,7 @@ fn run(shared: &Arc<Shared>, task: &Task, words: Option<String>, wake: Option<Ve
             }
             Some(neko_core::runtime::AgentEvent::RateLimit { status, resets_at, windows }) => {
                 crate::subagents::rate_limit(shared, &status, resets_at);
-                crate::usage::limits_reported(shared, &windows);
+                crate::usage::limits_reported(shared, &account_id, &windows);
             }
             Some(neko_core::runtime::AgentEvent::Unchecked { tool_use }) => {
                 // Claude Code ran a step our hook could not check. Asking before risky steps, that run stops now.

@@ -1166,6 +1166,10 @@ pub fn task_view(s: &App, t: &Theme, layer: &mut Vec<El>) -> El {
         if let Some(w) = crate::pager::card(s, t, task) {
             foot = foot.child(w);
         }
+        // The thread's account is out of its usage limit: Continue on another account, or Wait (`accounts_view.rs`).
+        if let Some(w) = crate::accounts_view::limit_card(s, t, task) {
+            foot = foot.child(w);
+        }
         // The pane is folded into its sheet (under 1150 points): Land stays in the thread, as Commit does on the newest card.
         if s.pane_is_sheet() && !s.pane_visible() && let Some(root) = s.pane_root() && let Some(w) = crate::land_view::land_row(s, t, &root, "thread") {
             foot = foot.child(crate::view::well(t, crate::ui::base::Shape::round_as(col().key("thread-land-card").w_full().px(t.space.at(4.0)).py(t.space.at(3.0)).radius(t.radius.lg), t)).child(w));

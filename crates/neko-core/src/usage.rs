@@ -147,27 +147,33 @@ impl Store {
         Ok(())
     }
 
-    /// The newest report of each limit window, the short window first.
+    /// The newest report of each limit window of every account, the default account first and the short window first in each.
     pub fn limits(&self) -> Result<Vec<LimitWindow>, StoreError> {
-        let mut st = self.conn.prepare_cached("SELECT kind, utilization, status, resets_at_ms, seen_ms FROM limits ORDER BY kind")?;
-        let rows = st.query_map([], |r| Ok(LimitWindow { kind: r.get(0)?, utilization: r.get(1)?, status: r.get(2)?, resets_at_ms: r.get(3)?, seen_ms: r.get(4)? }))?;
+        let mut st = self.conn.prepare_cached("SELECT account, kind, utilization, status, resets_at_ms, seen_ms FROM limits")?;
+        let rows = st.query_map([], |r| Ok(LimitWindow { account: r.get(0)?, kind: r.get(1)?, utilization: r.get(2)?, status: r.get(3)?, resets_at_ms: r.get(4)?, seen_ms: r.get(5)? }))?;
         let mut windows = rows.collect::<Result<Vec<_>, _>>()?;
-        windows.sort_by_key(|w| match w.kind.as_str() {
+        let kind_rank = |k: &str| match k {
             "five_hour" => 0,
             "seven_day" => 1,
             "seven_day_opus" => 2,
             "seven_day_sonnet" => 3,
             "seven_day_overage_included" => 4,
             _ => 5,
-        });
+        };
+        windows.sort_by(|a, b| (a.account != neko_protocol::accounts::DEFAULT, &a.account, kind_rank(&a.kind)).cmp(&(b.account != neko_protocol::accounts::DEFAULT, &b.account, kind_rank(&b.kind))));
         Ok(windows)
     }
 
-    /// Keeps what a limit event said. A window not named is left as it was. Fields the event left out keep their earlier value, unless
-    /// the reset time moved: then it is a new window and the old share no longer says anything. Returns the store's revision when a
-    /// window changed (the screens are told), None when it only said the same again.
+    /// [`Store::record_limits_for`] for the default account.
     pub fn record_limits(&mut self, reports: &[LimitReport], now_ms: i64) -> Result<Option<u64>, StoreError> {
-        let before = self.limits()?;
+        self.record_limits_for(neko_protocol::accounts::DEFAULT, reports, now_ms)
+    }
+
+    /// Keeps what a limit event said for `account`. A window not named is left as it was. Fields the event left out keep their earlier
+    /// value, unless the reset time moved: then it is a new window and the old share no longer says anything. Returns the store's
+    /// revision when a window changed (the screens are told), None when it only said the same again.
+    pub fn record_limits_for(&mut self, account: &str, reports: &[LimitReport], now_ms: i64) -> Result<Option<u64>, StoreError> {
+        let before: Vec<LimitWindow> = self.limits()?.into_iter().filter(|w| w.account == account).collect();
         let tx = self.conn.transaction()?;
         let mut changed = false;
         for rep in reports {
@@ -181,17 +187,17 @@ impl Store {
             let utilization = rep.utilization.or(old.filter(|_| same_window).and_then(|o| o.utilization));
             let status = rep.status.clone().or(old.map(|o| o.status.clone())).unwrap_or_default();
             if old.is_some_and(|o| o.utilization == utilization && o.status == status && o.resets_at_ms == resets) {
-                tx.execute("UPDATE limits SET seen_ms = ?2 WHERE kind = ?1", params![rep.kind, now_ms])?;
+                tx.execute("UPDATE limits SET seen_ms = ?3 WHERE account = ?1 AND kind = ?2", params![account, rep.kind, now_ms])?;
                 continue;
             }
             changed = true;
             tx.execute(
-                "INSERT INTO limits (kind, utilization, status, resets_at_ms, seen_ms) VALUES (?1, ?2, ?3, ?4, ?5)
-                 ON CONFLICT(kind) DO UPDATE SET utilization = ?2, status = ?3, resets_at_ms = ?4, seen_ms = ?5",
-                params![rep.kind, utilization, status, resets, now_ms],
+                "INSERT INTO limits (account, kind, utilization, status, resets_at_ms, seen_ms) VALUES (?1, ?2, ?3, ?4, ?5, ?6)
+                 ON CONFLICT(account, kind) DO UPDATE SET utilization = ?3, status = ?4, resets_at_ms = ?5, seen_ms = ?6",
+                params![account, rep.kind, utilization, status, resets, now_ms],
             )?;
         }
-        let seq = if changed { Some(crate::records::log_event(&tx, now_ms, "limits", "limits_changed", serde_json::json!({}))?) } else { None };
+        let seq = if changed { Some(crate::records::log_event(&tx, now_ms, "limits", "limits_changed", serde_json::json!({ "account": account }))?) } else { None };
         tx.commit()?;
         Ok(seq)
     }

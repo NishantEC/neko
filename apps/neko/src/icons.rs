@@ -197,3 +197,10 @@ pub static ARCHIVE_BOX: Icon = Icon {
     view: 16.0,
     body: r#"<rect x="2.25" y="3" width="11.5" height="3" rx="1" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M3.25 6v5.75a1.25 1.25 0 0 0 1.25 1.25h7a1.25 1.25 0 0 0 1.25-1.25V6M6.5 8.75h3" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>"#,
 };
+
+/// A head and shoulders in a ring: a Claude account (Settings > Accounts, the Account chip).
+pub static ACCOUNT: Icon = Icon {
+    name: "neko-account",
+    view: 16.0,
+    body: r#"<circle cx="8" cy="8" r="6.25" fill="none" stroke="currentColor" stroke-width="1.5"/><circle cx="8" cy="6.5" r="2" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M4.25 12.5c.6-1.7 2-2.5 3.75-2.5s3.15.8 3.75 2.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>"#,
+};

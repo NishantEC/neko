@@ -139,8 +139,9 @@ pub fn ask(shared: &Arc<Shared>, task_id: &TaskId, side: &str, question: &str) -
         plan: true,
         fork: true,
         outbox: Vec::new(),
+        config_dir: crate::accounts::config_dir_of(shared, &fresh),
     };
-    let mut started = match runtime.start(spec) {
+    let started = match runtime.start(spec) {
         Ok(s) => s,
         Err(f) => {
             let who = neko_core::conductor::Who { id: runtime.id().to_owned(), name: runtime.name().to_owned(), sign_in: runtime.sign_in_line().to_owned(), install: runtime.install_line().to_owned(), pricing: neko_protocol::Pricing::Unknown };

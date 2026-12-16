@@ -166,11 +166,8 @@ pub fn selection_bar(s: &App, t: &Theme, layer: &mut Vec<El>) {
 pub fn forked_note(s: &App, t: &Theme, p: &Part) -> Option<El> {
     let PartBody::Forked { into, thread, title, at_ms, summary, note, .. } = &p.body else { return None };
     let now = crate::task_view::cut_middle(s.tasks.iter().find(|x| x.id == *thread).map_or(title.as_str(), |x| x.title.as_str()), 44);
-    let mut said = if *into {
-        format!("Forked into {now}")
-    } else {
-        format!("Forked from {now} \u{b7} {}", crate::clock::added(*at_ms, s.now_ms, s.utc_offset_s))
-    };
+    let when = crate::clock::added(*at_ms, s.now_ms, s.utc_offset_s);
+    let mut said = if *into { format!("Forked into {now}") } else { format!("Forked from {now} \u{b7} {when}") };
     if *summary {
         said.push_str(" \u{b7} from a summary");
     }

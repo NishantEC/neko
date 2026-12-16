@@ -22,6 +22,8 @@ pub enum Chip {
     Model,
     Effort,
     Access,
+    /// Which Claude account the thread runs on (`accounts.rs`): only with more than one account.
+    Account,
     /// How the thread's work is run (`recipes.rs`, docs/knowledge/recipes.md).
     Recipe,
 }
@@ -178,6 +180,23 @@ impl App {
         (shown, s.choices.access.is_some())
     }
 
+    /// The account the subject runs on (or will), and whether the person chose it for the thread: its own, else its cat's, else its
+    /// project's, else Default.
+    fn chip_account(&self, s: &Subject) -> (String, bool) {
+        let task = self.open_task();
+        let workspace = match task {
+            Some(t) => Some(t.workspace.as_str()),
+            None => Some(self.workspace.as_str()),
+        };
+        let own = s.choices.account.as_deref();
+        (self.account_of(task, own, s.cat.map(|c| c.id.as_str()), workspace), own.is_some())
+    }
+
+    /// Whether the open thread has started: a different account then takes it on from a summary, in the same thread.
+    pub(crate) fn account_started(&self) -> bool {
+        self.open_task().is_some_and(|t| t.status != neko_protocol::TaskStatus::New)
+    }
+
     /// The access this thread's next run has, and whether the person chose it for the thread: its own choice, else (a cat's own thread)
     /// the cat's, else Settings'; a thread in a cat's clowder never more than its cat.
     pub fn access_of(&self, t: &Task) -> (PermissionMode, bool) {
@@ -193,7 +212,7 @@ impl App {
 
     /// Opens (or closes) a chip's menu. False when there is nothing to open (no composer, or no effort flag).
     pub fn open_chip(&mut self, chip: Chip) -> bool {
-        if !self.chips_shown() || (chip == Chip::Effort && !self.effort_supported()) || (chip == Chip::Recipe && !self.recipe_chip_shown()) {
+        if !self.chips_shown() || (chip == Chip::Effort && !self.effort_supported()) || (chip == Chip::Recipe && !self.recipe_chip_shown()) || (chip == Chip::Account && !self.accounts_many()) {
             return false;
         }
         self.composer.mode_open = false;
@@ -347,6 +366,7 @@ fn open_press(key: &str) -> impl Fn(&mut App) + 'static {
         "chip-model-menu" => Chip::Model,
         "chip-effort-menu" => Chip::Effort,
         "chip-recipe-menu" => Chip::Recipe,
+        "chip-account-menu" => Chip::Account,
         _ => Chip::Access,
     };
     move |s: &mut App| {
@@ -372,6 +392,9 @@ fn full_values(s: &App, subject: &Subject) -> Vec<String> {
     });
     if s.effort_supported() {
         v.push(subject.choices.effort.map_or("Default effort", effort_words).to_owned());
+    }
+    if s.accounts_many() {
+        v.push(s.account_name(&s.chip_account(subject).0));
     }
     v.push(access_short(s.access_in(subject).0).to_owned());
     v
@@ -425,6 +448,30 @@ pub fn chips(s: &App, t: &Theme, layer: &mut Vec<El>) -> Option<El> {
     let current = subject.choices.model.clone();
     let parts = model_parts(current.as_deref(), &s.model_costs);
     group = group.child(menu_parts(t, layer, "chip-model-menu", "Model", face_m, open == Some(Chip::Model), 290.0, parts));
+
+    // Account, only with more than one: changed at any time; on a thread that has started, the next message goes on there from a summary.
+    if s.accounts_many() {
+        let (id, chosen) = s.chip_account(&subject);
+        let name = s.account_name(&id);
+        let started = s.account_started();
+        let help = "The Claude account this thread's next message runs on".to_owned();
+        let face_a = face(t, "chip-account", "Account", &name, &name, chosen, help, open == Some(Chip::Account));
+        let mut rows = Vec::new();
+        for a in &s.accounts.list {
+            let pick = a.id.clone();
+            let mut r = row_of(&format!("chip-account-{}", a.id), &a.name, a.id == id, std::rc::Rc::new(move |s: &mut App| s.choose_account(&pick)));
+            if a.signed_in == Some(false) {
+                r = r.description("Not signed in");
+            }
+            rows.push(r);
+        }
+        let mut parts: Vec<Part> = rows.into_iter().map(Part::Row).collect();
+        if started {
+            parts.push(Part::Rule);
+            parts.push(Part::Note("The next message goes on in this thread on that\naccount, from a summary of what was done so far.".to_owned()));
+        }
+        group = group.child(menu_parts(t, layer, "chip-account-menu", "Account", face_a, open == Some(Chip::Account), 300.0, parts));
+    }
 
     // Effort, only where Claude Code has the flag.
     if s.effort_supported() {

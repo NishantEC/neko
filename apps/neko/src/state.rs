@@ -372,6 +372,8 @@ pub struct App {
     pub telegram: crate::telegram::State,
     /// Email: whether it is on, the address, hosts and app password being typed, which cats may use it (`email.rs`).
     pub email: crate::email::State,
+    /// Claude accounts: the list, the add form, the sign-in terminal (`accounts.rs`).
+    pub accounts: crate::accounts::State,
     /// The rounds whose history shows on their card, and each one's lines (newest first) as the daemon last said.
     pub round_history_open: HashSet<String>,
     pub round_history: HashMap<String, Vec<neko_protocol::RoundRun>>,
@@ -736,6 +738,7 @@ impl Default for App {
             term: crate::terminal::State::default(),
             telegram: crate::telegram::State::default(),
             email: crate::email::State::default(),
+            accounts: crate::accounts::State::default(),
             round_history_open: HashSet::new(),
             round_history: HashMap::new(),
             briefing: None,
@@ -1868,6 +1871,7 @@ impl App {
                 self.send(Request::GetBriefing { from_ms: None, to_ms: None });
                 self.send(Request::GetBriefingSettings);
                 self.send(Request::GetLimits);
+                self.accounts_ask(false);
                 if self.usage_open {
                     self.ask_usage();
                 }
@@ -1888,6 +1892,7 @@ impl App {
                 self.terminal_link_lost();
                 self.telegram_link_lost();
                 self.email_link_lost();
+                self.accounts_link_lost();
                 self.daemon = Daemon::Lost(why);
                 self.waiting_since.get_or_insert_with(std::time::Instant::now);
                 // An answer that will never come: the words go back in the box.
@@ -2090,6 +2095,7 @@ impl App {
             Change::BriefingDue { counts } => self.briefing_due(&counts),
             Change::ChannelChanged { channel } => self.telegram_changed(channel),
             Change::EmailChanged { email } => self.email_changed(email),
+            Change::AccountsChanged { accounts } => self.accounts_changed(accounts),
             Change::QueueChanged { task, queued } => self.books.entry(task).or_default().queued = queued,
             Change::SideAnswer { task, side, text, state, note } => self.side_answer(&task, &side, text, state, note),
         }
@@ -2136,7 +2142,7 @@ impl App {
         if matches!(asked, Some(Asked::FollowUp(..))) {
             self.send_answered(id, &reply);
         }
-        if self.terminal_reply(id, &reply) || self.browser_reply(id, &reply) || self.telegram_reply(id, &reply) || self.email_reply(id, &reply) {
+        if self.accounts_reply(id, &reply) || self.terminal_reply(id, &reply) || self.browser_reply(id, &reply) || self.telegram_reply(id, &reply) || self.email_reply(id, &reply) {
             return;
         }
         if self.cattain_reply(&asked, &reply) || self.side_reply(&asked, &reply) || self.edit_reply(&asked, &reply) {

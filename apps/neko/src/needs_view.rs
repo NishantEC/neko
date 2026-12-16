@@ -51,6 +51,7 @@ pub fn what(item: &NeedsItem) -> String {
         Need::Proposal { proposal } => format!("Change its {}", proposal.file),
         Need::MergeConflict { kitten, files, .. } => format!("{}. Nothing was merged.", crate::land_view::conflict_words(kitten, files.len())),
         Need::Drafts { .. } | Need::Account { .. } => neko_protocol::status::need_leader(item),
+        Need::Limit { account_name, resets, .. } => neko_protocol::accounts::out_words(account_name, resets.as_deref().map(crate::accounts::plain_resets).as_deref()),
         Need::CatSuggestion { purpose, .. } => purpose.clone(),
     }
 }
@@ -68,7 +69,7 @@ pub enum Default {
 
 pub fn default_of(item: &NeedsItem) -> Default {
     match &item.need {
-        Need::Permission { .. } | Need::Failure { .. } => Default::Open,
+        Need::Permission { .. } | Need::Failure { .. } | Need::Limit { .. } => Default::Open,
         Need::Question { .. } => Default::Reply,
         Need::Plugin { .. } => Default::Settings,
         // A cat's rules change only when the person has read the change: Return opens the cat, never approves.
@@ -179,7 +180,7 @@ pub(crate) fn item_row(s: &App, t: &Theme, item: &NeedsItem, workspace: &str, po
     let asked = what(item);
     // Led by a small mark, not a face: amber for what needs the person, red for what could not go on (a plug for a plugin). What it
     // says is a verb phrase ("Wants to run cargo test", "Has a question", "Stopped unexpectedly"), and how long ago.
-    let failed = matches!(item.need, Need::Failure { .. } | Need::Account { .. });
+    let failed = matches!(item.need, Need::Failure { .. } | Need::Account { .. } | Need::Limit { .. });
     let says = match &item.need {
         Need::Proposal { .. } => format!("{} asks", item.cat_name),
         _ => neko_protocol::status::need_leader(item),
@@ -324,6 +325,14 @@ pub(crate) fn item_row(s: &App, t: &Theme, item: &NeedsItem, workspace: &str, po
             }
             // It is Neko's, not a thread's: nothing to open.
             open = None;
+        }
+        Need::Limit { account_name, resets, resets_ms, options, .. } => {
+            // "Work is out until 17:05. Continue on Personal?": one button for each other account, and Wait. Nothing is automatic.
+            let words = crate::accounts_view::limit_words(s, account_name, resets.as_deref(), *resets_ms, options);
+            body = body.child(text(words).key(format!("{key}-what")).font(t.ty.base).color(t.ink_muted()).wrap().min_w(0.0).a11y_hidden());
+            for b in crate::accounts_view::limit_buttons(t, &key, &item.id, &item.task, options) {
+                controls = controls.child(b);
+            }
         }
         Need::Drafts { .. } => {
             let titles: Vec<String> = s.draft_subagents(&item.task).iter().take(3).map(|k| format!("{} · {}", k.subagent_name().unwrap_or_default(), k.title)).collect();

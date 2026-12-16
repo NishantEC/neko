@@ -61,6 +61,19 @@ fn cut(s: &str, max: usize) -> String {
 /// kept when there are too many), the files the runs up to `upto` changed, and the last answer. Plain text for the agent, in a block.
 /// `parts` are the thread's parts in order, `runs` its runs; only what belongs to runs up to and including `upto` is told.
 pub fn summary(task: &Task, parts: &[Part], runs: &[Run], upto: &RunId, files: &[String]) -> String {
+    let intro = format!("This conversation starts from a summary of an earlier thread, \u{201c}{}\u{201d}. Its files are in this folder as that thread left them.", task.title);
+    compose("neko-fork-summary", &intro, task, parts, runs, upto, files)
+}
+
+/// What a thread tells its agent when its next run is on another account (docs/knowledge/accounts.md): the same summary a fork carries, in
+/// the same thread. The conversation itself stays in the first account's folder, so the new account's agent starts a session of its own
+/// from this and the files as the runs left them.
+pub fn handoff(task: &Task, parts: &[Part], runs: &[Run], upto: &RunId, files: &[String], from: &str, to: &str) -> String {
+    let intro = format!("This thread went on from {from} to {to}, and this is a new session: it starts from a summary of what was done so far. The files are in this folder as the earlier runs left them.");
+    compose("neko-handoff", &intro, task, parts, runs, upto, files)
+}
+
+fn compose(tag: &str, intro: &str, task: &Task, parts: &[Part], runs: &[Run], upto: &RunId, files: &[String]) -> String {
     let included: Vec<&RunId> = runs.iter().take_while(|r| &r.id != upto).map(|r| &r.id).chain(std::iter::once(upto)).collect();
     let mine = |p: &&Part| p.run.as_ref().is_none_or(|r| included.contains(&r));
     let mut asks: Vec<String> = parts
@@ -90,7 +103,7 @@ pub fn summary(task: &Task, parts: &[Part], runs: &[Run], upto: &RunId, files: &
         PartBody::Agent { text, .. } if !text.trim().is_empty() => Some(cut(text, ANSWER_CHARS)),
         _ => None,
     });
-    let mut out = format!("<neko-fork-summary>\nThis conversation starts from a summary of an earlier thread, \u{201c}{}\u{201d}. Its files are in this folder as that thread left them.\n", task.title);
+    let mut out = format!("<{tag}>\n{intro}\n");
     out.push_str(&format!("\nWhat the person asked{}:\n", if kept.len() < asks.len() { " (the earlier asks are left out)" } else { "" }));
     for a in &kept {
         out.push_str(&format!("- {}\n", a.replace('\n', " ")));
@@ -109,7 +122,7 @@ pub fn summary(task: &Task, parts: &[Part], runs: &[Run], upto: &RunId, files: &
     if let Some(l) = last {
         out.push_str(&format!("\nThe last answer:\n{l}\n"));
     }
-    out.push_str("</neko-fork-summary>");
+    out.push_str(&format!("</{tag}>"));
     out
 }
 

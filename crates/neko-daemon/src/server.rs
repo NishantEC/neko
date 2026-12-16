@@ -311,7 +311,14 @@ fn watch_needs(shared: Arc<Shared>) {
             reader = None;
             continue;
         };
-        if let Ok(items) = neko_core::needs::derive(store).map(|i| neko_core::needs::with(i, account, fine)) {
+        if let Ok(items) = neko_core::needs::derive(store).map(|i| neko_core::needs::with(i, account, fine)).map(|mut i| {
+            // A thread whose account ran out offers the other accounts that can take over (docs/knowledge/accounts.md): who is signed in is
+            // what the CLI says, asked here with nothing locked.
+            if i.iter().any(|x| matches!(x.need, neko_protocol::Need::Limit { .. })) {
+                crate::accounts::finish_needs(&mut i, &crate::accounts::list(&shared, std::time::Duration::from_secs(60)));
+            }
+            i
+        }) {
             let mut last = lock(&shared.needs.last);
             if *last != items {
                 *last = items.clone();
@@ -845,6 +852,7 @@ fn create_task(shared: &Arc<Shared>, words: String, workspace: Option<String>, i
             if choices.recipe.is_none() {
                 choices.recipe = crate::recipes::default_for_new(shared, &task.workspace);
             }
+            let account = choices.account.take();
             let task = if choices.is_empty() {
                 task
             } else {
@@ -852,6 +860,14 @@ fn create_task(shared: &Arc<Shared>, words: String, workspace: Option<String>, i
                     Reply::Task { task } => task,
                     _ => task,
                 }
+            };
+            // The account chosen on New thread (version 57): a thread's account is fixed before its first run.
+            let task = match account.filter(|a| task.choices.account.as_deref() != Some(a.as_str())) {
+                Some(a) => match crate::accounts::set_for_thread(shared, &task.id, &a) {
+                    Reply::Task { task } => task,
+                    _ => task,
+                },
+                None => task,
             };
             // Pictures and files: the thread's folder is made now, they are copied in, and the first run is told the words with them.
     let first = if attachments.is_empty() {
@@ -1113,6 +1129,14 @@ fn answer(text: &str, conn: u64, said_hello: &mut bool, shared: &Arc<Shared>) ->
         Request::ListClaudeSessions { workspace, folder } => crate::import::list(shared, &workspace, folder.as_deref()),
         Request::ImportClaudeSessions { workspace, sessions } => crate::import::import(shared, &workspace, &sessions),
         Request::SetChoices { task, model, effort, access, recipe } => crate::choices::set(shared, &task, model, effort, access, recipe),
+        r @ (Request::ListAccounts { .. }
+        | Request::AddAccount { .. }
+        | Request::RenameAccount { .. }
+        | Request::RemoveAccount { .. }
+        | Request::SetAccount { .. }
+        | Request::SetAccountDefault { .. }
+        | Request::SignInAccount { .. }
+        | Request::ContinueOnAccount { .. }) => crate::accounts::handle(shared, conn, r),
         Request::StopWaiting { task, wait } => crate::waits::stop_request(shared, &task, &wait),
         r @ (Request::GetChannel { .. } | Request::SetChannelOn { .. } | Request::SetChannelToken { .. } | Request::NewPairingCode { .. } | Request::UnpairChannel { .. } | Request::RemoveChannel { .. }) => crate::channels::handle(shared, r),
         r @ (Request::GetEmail | Request::SetEmailOn { .. } | Request::SaveEmail { .. } | Request::CheckEmail | Request::SetEmailCats { .. } | Request::RemoveEmail) => crate::email::handle(shared, r),
@@ -1175,7 +1199,9 @@ fn answer(text: &str, conn: u64, said_hello: &mut bool, shared: &Arc<Shared>) ->
             // The account as the Needs you thread last found it (detection may run the CLI; a request does not wait on it).
             Ok(items) => {
                 let (account, fine) = lock(&shared.needs.account).clone();
-                Reply::Needs { items: neko_core::needs::with(items, account, fine) }
+                let mut items = neko_core::needs::with(items, account, fine);
+                crate::accounts::finish_needs(&mut items, &crate::accounts::last());
+                Reply::Needs { items }
             }
             Err(e) => internal(e),
         },

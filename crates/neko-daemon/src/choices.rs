@@ -96,7 +96,8 @@ pub fn set(shared: &Arc<Shared>, task: &TaskId, model: Option<String>, effort: O
         return Reply::error(ErrorCode::InvalidName, "A model name is one word, as Claude Code takes it (sonnet, opus, haiku).");
     }
     // A recipe is never cleared: none here leaves it as it was.
-    let choices = Choices { model, effort, access, recipe: recipe.or(t.choices.recipe) };
+    // The account is never changed here: it is chosen with `set_account`, before the first run.
+    let choices = Choices { model, effort, access, recipe: recipe.or(t.choices.recipe), account: t.choices.account.clone() };
     if t.choices == choices {
         return Reply::Task { task: t };
     }

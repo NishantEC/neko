@@ -14,7 +14,7 @@ fn id(n: u32) -> TaskId {
 }
 
 fn window(s: &App, kind: &str, used: Option<f64>, status: &str, resets_in_ms: i64) -> LimitWindow {
-    LimitWindow { kind: kind.into(), utilization: used, status: status.into(), resets_at_ms: Some(s.now_ms + resets_in_ms), seen_ms: s.now_ms - 2 * 60_000 }
+    LimitWindow { account: "default".into(), kind: kind.into(), utilization: used, status: status.into(), resets_at_ms: Some(s.now_ms + resets_in_ms), seen_ms: s.now_ms - 2 * 60_000 }
 }
 
 /// A sum as Claude Code reported it: fresh input, output, cache read, cache write, cost.

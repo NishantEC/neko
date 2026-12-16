@@ -159,7 +159,7 @@ fn ground(t: &Theme) -> Color {
 }
 
 /// The grid of one terminal, with the keyboard, the wheel, the paste and the selection of a terminal.
-fn grid(s: &App, t: &Theme, id: &TerminalId, screen: Option<&TerminalScreen>, alive: bool, interactive: bool) -> El {
+pub(crate) fn grid(s: &App, t: &Theme, id: &TerminalId, screen: Option<&TerminalScreen>, alive: bool, interactive: bool) -> El {
     let style = mono(t, t.ty.sm);
     let (ink, ground) = (t.ink(), ground(t));
     let mut rows = col().w_full().gap(0.0).selection_group(true);

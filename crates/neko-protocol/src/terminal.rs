@@ -28,6 +28,9 @@ pub enum TerminalKind {
     Shell,
     /// The thread's dev server: a command run in a terminal of its own, with its output.
     Dev,
+    /// An account's sign-in (version 57): `claude auth login` with that account's `CLAUDE_CONFIG_DIR`, in a terminal that belongs to no thread
+    /// (its `task` is empty and its `folder` is the account's).
+    SignIn,
 }
 
 /// One terminal as the tab strip and the dev server's bar need it.

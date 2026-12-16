@@ -1295,6 +1295,18 @@ impl Fake {
 
 /// The script named in the words: `[fake:NAME]` or `[fake:NAME:ARG]`.
 fn pick(words: &str) -> (String, String) {
+    // A summary Neko put in front of a continued thread's first message is context, not a script: a tag inside it (the earlier
+    // thread's own `[fake:limit]`) is never played again.
+    let mut stripped = words.to_owned();
+    for tag in ["neko-fork-summary", "neko-handoff"] {
+        let (open, close) = (format!("<{tag}>"), format!("</{tag}>"));
+        if let (Some(a), Some(b)) = (stripped.find(&open), stripped.find(&close))
+            && a < b
+        {
+            stripped = format!("{}{}", &stripped[..a], &stripped[b + close.len()..]);
+        }
+    }
+    let words = stripped.as_str();
     let tag = words.find("[fake:").and_then(|i| words[i + 6..].find(']').map(|j| words[i + 6..i + 6 + j].to_owned())).or_else(|| std::env::var("NEKO_FAKE_SCRIPT").ok()).unwrap_or_else(|| "plain".into());
     match tag.split_once(':') {
         Some((a, b)) => (a.to_owned(), b.to_owned()),
@@ -1355,14 +1367,30 @@ fn main() {
         return;
     }
     if args.first().map(String::as_str) == Some("auth") {
-        if std::env::var("NEKO_FAKE_AUTH").as_deref() == Ok("out") {
+        // An account's folder (`CLAUDE_CONFIG_DIR`, docs/knowledge/accounts.md): signed in when `fake-login.json` is in it, which the fake's own
+        // `auth login` writes. Claude Code's own folder (the variable unset) is signed in unless `NEKO_FAKE_AUTH=out`.
+        let dir = std::env::var("CLAUDE_CONFIG_DIR").ok().filter(|d| !d.is_empty());
+        if args.get(1).map(String::as_str) == Some("login") {
+            keep(&json!({ "auth_login": { "CLAUDE_CONFIG_DIR": dir } }));
+            if let Some(d) = &dir {
+                let _ = std::fs::create_dir_all(d);
+                let _ = std::fs::write(std::path::Path::new(d).join("fake-login.json"), "{}");
+            }
+            println!("Opening the browser to sign in (the fake does not). Login successful.");
+            return;
+        }
+        let signed_in = match &dir {
+            Some(d) => std::path::Path::new(d).join("fake-login.json").exists(),
+            None => std::env::var("NEKO_FAKE_AUTH").as_deref() != Ok("out"),
+        };
+        if !signed_in {
             println!(r#"{{"loggedIn":false,"authMethod":"none","apiProvider":"firstParty"}}"#);
             std::process::exit(1);
         }
         println!(r#"{{"loggedIn":true,"authMethod":"claude.ai","apiProvider":"firstParty","subscriptionType":"max"}}"#);
         return;
     }
-    keep(&json!({ "argv": args, "cwd": std::env::current_dir().map(|d| d.to_string_lossy().into_owned()).unwrap_or_default() }));
+    keep(&json!({ "argv": args, "cwd": std::env::current_dir().map(|d| d.to_string_lossy().into_owned()).unwrap_or_default(), "config_dir": std::env::var("CLAUDE_CONFIG_DIR").ok(), "home": std::env::var("HOME").ok() }));
     // The MCP config files given, read now: the run's own copy goes when the run ends.
     let mut mcp = Vec::new();
     let mut mcp_specs = std::collections::HashMap::new();

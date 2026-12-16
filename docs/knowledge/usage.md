@@ -39,6 +39,14 @@ made, no OAuth token was read, and Anthropic's API was never called.
 - Requests `get_usage {from_ms}` (reply `usage`), `get_thread_usage {task}` (reply `thread_usage`), `get_limits` (reply `limits`) and
   the push `limits_changed` (stored, so a screen that connects later asks).
 
+## Per account (store 39, protocol 57)
+
+`limits` is kept by `(account, kind)` and `LimitWindow.account` says whose window it is (`default` when none is named, so an older daemon's
+words read the same). Claude Code reports a limit for the login a run used, so each run's windows are stored for the account that run was
+started on (`accounts.md`). The page draws each account's bars under its name when there is more than one account; with one it is as it
+was. A thread whose account hits a rejected window becomes a card with Continue on another account (`accounts.md`). The small meter
+still shows the most used window across accounts.
+
 ## The page (⌘5, View ▸ Usage, ⌘K "Usage")
 
 ⌘⇧U is Mark as Unread, so Usage is ⌘5, after Home, Needs you, Rounds and Briefing. Today, 7 days and 30 days (the last 7 or 30 days from

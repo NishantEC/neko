@@ -117,6 +117,9 @@ impl ClaudeRuntime {
     }
 }
 
+/// The variable that names the folder Claude Code keeps an account's login and conversations in (protocol 57).
+pub const CONFIG_DIR_ENV: &str = "CLAUDE_CONFIG_DIR";
+
 /// How long Claude Code waits for the hook helper, in seconds (its `timeout` field): a day. The person may answer late; the
 /// daemon denies before then.
 pub const HOOK_TIMEOUT_S: u64 = 86_400;
@@ -289,6 +292,20 @@ impl Runtime for ClaudeRuntime {
         Detection { found: true, path: Some(path), version, signed_in, login, effort }
     }
 
+    fn account_status(&self, config_dir: &Path) -> (Option<bool>, Option<Login>) {
+        let Some(path) = self.path() else { return (None, None) };
+        let mut c = Command::new(&path);
+        c.args(["auth", "status", "--json"]).stdin(Stdio::null()).stderr(Stdio::null()).env("PATH", find::child_path(&path)).env(CONFIG_DIR_ENV, config_dir);
+        find::run_for(c, PROBE_LIMIT).map(|o| read_auth(&o.stdout)).unwrap_or((None, None))
+    }
+
+    fn sign_in_command(&self, config_dir: &Path) -> Option<crate::runtime::SignInCommand> {
+        let path = self.path()?;
+        let mut env = vec![("PATH".to_owned(), find::child_path(&path)), (CONFIG_DIR_ENV.to_owned(), config_dir.to_string_lossy().into_owned())];
+        env.extend(self.env.iter().filter(|(k, _)| k != CONFIG_DIR_ENV).cloned());
+        Some(crate::runtime::SignInCommand { program: path, args: vec!["auth".to_owned(), "login".to_owned()], env })
+    }
+
     fn start(&self, spec: StartSpec) -> Result<Started, Failure> {
         let path = self.path().ok_or(Failure::NotInstalled)?;
         if !spec.workdir.is_dir() {
@@ -301,6 +318,11 @@ impl Runtime for ClaudeRuntime {
         }
         let mut env = vec![("PATH".to_owned(), find::child_path(&path))];
         env.extend(self.env.iter().cloned());
+        // An account other than Claude Code's own: its folder, as `CLAUDE_CONFIG_DIR`, and nothing else (never `HOME`).
+        if let Some(dir) = &spec.config_dir {
+            env.retain(|(k, _)| k != CONFIG_DIR_ENV);
+            env.push((CONFIG_DIR_ENV.to_owned(), dir.to_string_lossy().into_owned()));
+        }
         // The hook helper finds the daemon through these; Claude Code's hooks inherit its environment.
         let hook = spec.hook.as_ref().filter(|_| hooked);
         if let Some(h) = hook {

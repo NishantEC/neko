@@ -12,7 +12,7 @@ fn pinned<T: Serialize + DeserializeOwned + PartialEq + std::fmt::Debug>(value: 
 }
 
 fn window() -> LimitWindow {
-    LimitWindow { kind: "five_hour".into(), utilization: Some(0.62), status: "allowed".into(), resets_at_ms: Some(1_764_010_000_000), seen_ms: 1_764_000_000_000 }
+    LimitWindow { account: "default".into(), kind: "five_hour".into(), utilization: Some(0.62), status: "allowed".into(), resets_at_ms: Some(1_764_010_000_000), seen_ms: 1_764_000_000_000 }
 }
 
 const WINDOW_JSON: &str = r#"{"kind":"five_hour","utilization":0.62,"status":"allowed","resets_at_ms":1764010000000,"seen_ms":1764000000000}"#;

@@ -1,0 +1,184 @@
+{
+  "name": "accounts-limit",
+  "title": "Out of limit, one press: a second account takes the same thread on, only when asked",
+  "about": "Settings > Accounts adds Personal (the form proposes its folder) and signs it in through the fake CLI's own `auth login`, run in the app's terminal with CLAUDE_CONFIG_DIR set to the account's folder. A thread on the Default account then hits [fake:limit]: its card in the thread says the account is out and offers Continue on Personal and Wait. Nothing starts by itself. Pressing Continue goes on in the same thread on Personal: its next run starts a session of its own (no --resume) from a no-model summary, and the transcript says \"Continued on Personal\" once; the fake CLI's record shows that run was started with CLAUDE_CONFIG_DIR set to Personal's folder (and never HOME), while the first run had none.",
+  "cli": [
+    "fake"
+  ],
+  "window": false,
+  "setup": {
+    "daemon_env": {
+      "NEKO_FAKE_RECORD": "$work/fake-record.jsonl"
+    }
+  },
+  "steps": [
+    {
+      "do": "key",
+      "key": "cmd+,"
+    },
+    {
+      "do": "click",
+      "on": {
+        "key": "settings-page-accounts"
+      }
+    },
+    {
+      "do": "wait",
+      "until": {
+        "see": {
+          "key": "accounts-add"
+        }
+      },
+      "within": 10,
+      "expect": "Settings > Accounts lists the Default account and offers Add account"
+    },
+    {
+      "do": "click",
+      "on": {
+        "key": "accounts-add"
+      }
+    },
+    {
+      "do": "type",
+      "text": "Personal"
+    },
+    {
+      "do": "snap",
+      "name": "add-form",
+      "expect": "The form has the name typed and proposes ~/.claude-personal as its folder"
+    },
+    {
+      "do": "key",
+      "key": "return"
+    },
+    {
+      "do": "wait",
+      "until": {
+        "see": {
+          "role": "group",
+          "label_is": "Personal: Signed in"
+        }
+      },
+      "within": 30,
+      "expect": "The sign-in ran in the app's terminal and the CLI itself now says Personal is signed in"
+    },
+    {
+      "do": "assert",
+      "that": {
+        "sh": {
+          "run": "grep -c 'auth_login' fake-record.jsonl || true",
+          "is": "1"
+        }
+      },
+      "expect": "The fake CLI's `auth login` ran once, with CLAUDE_CONFIG_DIR set"
+    },
+    {
+      "do": "snap",
+      "name": "two-accounts",
+      "expect": "Two accounts, both signed in"
+    },
+    {
+      "do": "key",
+      "key": "cmd+n"
+    },
+    {
+      "do": "click",
+      "on": {
+        "key": "composer-input"
+      }
+    },
+    {
+      "do": "type",
+      "text": "Fix the build [fake:limit]"
+    },
+    {
+      "do": "key",
+      "key": "return"
+    },
+    {
+      "do": "wait",
+      "until": {
+        "see": {
+          "key": "waiting-limit-wait"
+        }
+      },
+      "within": 20,
+      "expect": "The thread hit its limit: a card above the composer, with Wait"
+    },
+    {
+      "do": "snap",
+      "name": "card",
+      "expect": "Default is out until a time, Continue on Personal and Wait"
+    },
+    {
+      "do": "assert",
+      "that": {
+        "sh": {
+          "run": "grep -c '\"argv\"' fake-record.jsonl || true",
+          "is": "1"
+        }
+      },
+      "expect": "Only the first run so far: nothing started by itself"
+    },
+    {
+      "do": "click",
+      "on": {
+        "role": "button",
+        "label": "Continue on Personal"
+      }
+    },
+    {
+      "do": "wait",
+      "until": {
+        "see": {
+          "key": "chip-account",
+          "label": "Account: Personal"
+        }
+      },
+      "within": 20,
+      "expect": "The same thread is open, now on Personal"
+    },
+    {
+      "do": "wait",
+      "until": {
+        "see": {
+          "role": "status",
+          "label_is": "Continued on Personal"
+        }
+      },
+      "within": 20,
+      "expect": "One quiet line in the transcript where the thread switched"
+    },
+    {
+      "do": "snap",
+      "name": "continued",
+      "expect": "The same thread, with its one line \"Continued on Personal\" and the run that followed"
+    },
+    {
+      "do": "assert",
+      "that": {
+        "all": [
+          {
+            "sh": {
+              "run": "grep -c '\"config_dir\":\"[^\"]*/.claude-personal\"' fake-record.jsonl || true",
+              "is": "1"
+            }
+          },
+          {
+            "sh": {
+              "run": "grep -c '\"config_dir\":null' fake-record.jsonl || true",
+              "is": "1"
+            }
+          },
+          {
+            "sh": {
+              "run": "grep '\"config_dir\":\"[^\"]*/.claude-personal\"' fake-record.jsonl | grep -c -e '--resume' || true",
+              "is": "0"
+            }
+          }
+        ]
+      },
+      "expect": "The first run had no CLAUDE_CONFIG_DIR; the run on Personal was started with Personal's folder and without --resume (a conversation cannot cross folders)"
+    }
+  ]
+}

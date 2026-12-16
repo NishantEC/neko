@@ -167,7 +167,9 @@ While Claude Code is not installed or not signed in, Needs you has its one accou
 every thread and on New thread (`account_band.rs`): what is wrong, what to do, the line to copy (`claude auth login`) and **Open
 Terminal** (`open -a Terminal`; the real window only). Sends stay possible. A send is refused before any run (`ErrorCode::Account`): no
 failed run, the words stay in the box (the thread's composer, or New thread's), and the daemon's message stands under it. The usage limit
-has no band: it is the one item in Needs you, with "Resets at 15:00" when the time is known. A crash, a stall or a time limit is an item
+has no band: since store 39 it is its thread's own item (`limit:<part id>`, "Work is out until 17:05. Continue on Personal?", with a
+button for each other signed-in account and Wait; with one account it says when the limit resets and offers Add account…), see
+`accounts.md`. A crash, a stall or a time limit is an item
 too ("Stopped unexpectedly", with Retry); kittens waiting for Start are one item per thread ("2 kittens ready to start"). The
 Briefing says "You're caught up" only when none of these waits (`briefing.md`).
 

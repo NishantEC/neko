@@ -14,6 +14,7 @@ use serde::{Deserialize, Serialize};
 pub mod client;
 #[cfg(feature = "ws")]
 pub mod pump;
+pub mod accounts;
 pub mod attach;
 pub mod briefing;
 pub mod browser;
@@ -177,6 +178,11 @@ pub use waits::{EventKind, Wait, WaitKind};
 /// 54 (point at an element, docs/knowledge/browser.md; store unchanged): `browser_pick {task}` (reply `browser_picked {pick}`) gives the
 /// Browser tab a frozen look at the cat's page (a picture, the visible size and every visible element with a unique selector, its text,
 /// role, name and box), so the screen finds what the pointer is over itself.
+/// 57 (Claude accounts and one-press switching, docs/knowledge/accounts.md; store 39): `list_accounts` (reply `accounts`), `add_account`,
+/// `rename_account`, `remove_account`, `set_account` (a thread's own, at any time), `set_account_default` (a cat's or a project's),
+/// `sign_in_account` (a terminal of kind `sign_in` running `claude auth login` with the account's `CLAUDE_CONFIG_DIR`) and
+/// `continue_on_account` (the same thread goes on at once on another account, from a no-model summary when the run starts); the push `accounts_changed`; `Choices.account`;
+/// `LimitWindow.account`; `Need::Limit`, the card of a thread whose account ran out; a run on another account than its conversation lives in starts a session of its own (no `--resume`) and says "Continued on <name>" in one quiet notice.
 /// 56 (the new model of cats, docs/knowledge/cats.md; store 37): a new store has no cats, and an agent no longer makes one: `make_cattain` writes a suggestion
 /// (`PartBody::CatSuggestion`, state `waiting`) that the person answers with `answer_cat_suggestion {task, part, make}`; it waits in Needs you as
 /// `Need::CatSuggestion` (low priority: after everything else, no notification, no count on the Dock icon). `Settings.cattains_by_hand` ("Threads may
@@ -185,7 +191,7 @@ pub use waits::{EventKind, Wait, WaitKind};
 /// words, attachments}` replaces the person's last message (the one that started `run`) after undoing that run, and starts a new run in a fork of the
 /// session before it (replies `sent`, or `refused` with words); `PartBody::Edited` is the quiet record that links the replaced run to the new one, so
 /// the screen can fold the older versions behind "‹ 2 of 2 ›". Nothing is stored beside the parts table.
-pub const PROTOCOL_VERSION: u32 = 56;
+pub const PROTOCOL_VERSION: u32 = 57;
 
 /// The WebSocket path, versioned with the contract.
 pub const WS_PATH: &str = "/v1/ws";
@@ -404,11 +410,15 @@ pub struct Choices {
     /// How its work is run (version 52): none is Just build, or the project's default for a thread made by a person.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub recipe: Option<recipes::Recipe>,
+    /// The Claude account its runs use (version 57), an id from `list_accounts`. None until chosen, or until its first run began: that run
+    /// pins the account the cat's, the project's or the default one gave. The person may change it at any time; the next run goes on there.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub account: Option<String>,
 }
 
 impl Choices {
     pub fn is_empty(&self) -> bool {
-        self.model.is_none() && self.effort.is_none() && self.access.is_none() && self.recipe.is_none()
+        self.model.is_none() && self.effort.is_none() && self.access.is_none() && self.recipe.is_none() && self.account.is_none()
     }
 }
 
@@ -1139,6 +1149,21 @@ pub enum Need {
     /// A thread's agent suggested a cat (version 56): Make cat or Not now. The lowest priority: it is listed after everything else, and
     /// it never notifies or counts on the Dock icon. Item id `suggest:<part id>`; the item's `task` is the thread that asked.
     CatSuggestion { part: PartId, name: String, purpose: String },
+    /// The thread's account ran out of its usage limit (version 57): "Work is out until 17:05. Continue on Personal?". One button for each
+    /// other account that is signed in and not known to be out (`options`), and Wait. Nothing happens by itself: the person's press on
+    /// one of the buttons goes on in the same thread on that account (`continue_on_account`); Wait leaves the thread as it is, to be sent to
+    /// again when the limit has reset. `resets` is Claude Code's own words for when ("at 17:05"); `resets_ms` the same as a time. Item
+    /// id `limit:<part id>`.
+    Limit {
+        account: String,
+        account_name: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        resets: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        resets_ms: Option<i64>,
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        options: Vec<accounts::AccountChoice>,
+    },
 }
 
 impl NeedsItem {
@@ -1925,6 +1950,47 @@ pub enum Request {
     GetThreadUsage { task: TaskId },
     /// The limit windows Claude Code last reported (version 45).
     GetLimits,
+    /// The Claude accounts (version 57), the default one first. `fresh` asks the CLI again whether each is signed in, instead of
+    /// answering from what it said a minute ago. Replies `accounts`.
+    ListAccounts {
+        #[serde(default)]
+        fresh: bool,
+    },
+    /// Add an account: a name, and a configuration folder (none: `~/.claude-<slug>`). The folder is made empty, and nothing in it is read.
+    /// Replies `account`; `invalid_name` for a name that is empty, long or taken, `refused` for a folder that is another account's or not
+    /// a place a folder can be made.
+    AddAccount {
+        name: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        folder: Option<String>,
+    },
+    /// Rename an account (the default one too). Replies `account`.
+    RenameAccount { account: String, name: String },
+    /// Take an account off the list. Its folder is left as it is, and never read. The default account, and one that threads are on, are
+    /// refused with words. Replies `ok`.
+    RemoveAccount { account: String },
+    /// A thread's own account, before its first run. Once a run has started the thread stays where it is (`refused`). Replies `task`.
+    SetAccount { task: TaskId, account: String },
+    /// The account a cat's or a project's new threads use; none: the default account. Replies `ok`.
+    SetAccountDefault {
+        scope: accounts::AccountScope,
+        id: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        account: Option<String>,
+    },
+    /// Sign an account in: opens a terminal that runs `claude auth login` with `CLAUDE_CONFIG_DIR` set to the account's folder, so the
+    /// person completes the browser sign-in themselves. Replies `terminal`. The terminal belongs to no thread.
+    SignInAccount {
+        account: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        cols: Option<u16>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        rows: Option<u16>,
+    },
+    /// The out-of-limit card's Continue: a new thread on `account` that starts from a summary of this one (no model writes it), in the
+    /// same folder or its own copy, with a line on each thread pointing to the other. Only a person's press asks it. Replies `task`
+    /// (the new thread), or `refused` with words.
+    ContinueOnAccount { task: TaskId, account: String },
     /// Everything waiting for the person now ("Needs you").
     ListNeeds,
     /// What a run changed, between its start and end checkpoints: the files, with their counts (no lines yet). No run: the whole
@@ -2104,6 +2170,10 @@ pub enum Reply {
     ModelCosts { from_ms: i64, models: Vec<ModelUsage> },
     ThreadUsage { totals: ThreadTotals },
     Limits { limits: Vec<LimitWindow> },
+    /// The Claude accounts (version 57), the default one first.
+    Accounts { accounts: Vec<accounts::Account> },
+    /// One account, after an add or a rename.
+    Account { account: accounts::Account },
     Workspaces { workspaces: Vec<Workspace> },
     /// One workspace; `existed` when the folder added was already one.
     Workspace {
@@ -2282,6 +2352,8 @@ pub enum Change {
     BriefingChanged { briefing: Briefing },
     /// Claude Code reported a limit window (version 45): every window kept, whole. Stored, so a screen that connects later asks `get_limits`.
     LimitsChanged { limits: Vec<LimitWindow> },
+    /// The accounts changed (added, renamed, removed, signed in or out, out of a limit or back): the whole list (version 57).
+    AccountsChanged { accounts: Vec<accounts::Account> },
     BriefingSettingsChanged { settings: BriefingSettings },
     /// It is the morning time and the window has news: the screen posts the notification. Sent once a day at most, and not stored
     /// (`revision` is the last stored change). A daemon with no screen connected keeps it until one is, for that day.

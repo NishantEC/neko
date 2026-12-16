@@ -105,6 +105,9 @@ pub struct StartSpec {
     /// The plugins whose sending steps the Outbox holds (docs/knowledge/outbox.md). When there are any, the run has its hook in every
     /// mode, for those tools at least.
     pub outbox: Vec<crate::outbox::Rule>,
+    /// The Claude account's configuration folder (protocol 57): set as `CLAUDE_CONFIG_DIR` in this run's environment, and nothing else
+    /// about the environment changes (`HOME` is never touched, so the keychain paths stay intact). None: the CLI's own folder.
+    pub config_dir: Option<PathBuf>,
 }
 
 /// What a run's own MCP server needs to reach the daemon (docs/knowledge/subagents.md): written into Neko's own entry of the run's
@@ -353,6 +356,25 @@ pub trait Runtime: Send + Sync {
     fn detect(&self) -> Detection;
     /// Runs it. An error is a failure before anything ran (not installed, the folder gone).
     fn start(&self, spec: StartSpec) -> Result<Started, Failure>;
+    /// Whether the account whose configuration folder is `config_dir` is signed in, and how, as the CLI itself says. Spends nothing and
+    /// reads no credential: it is the same status line `detect` reads, with the account's folder in its environment. `(None, None)`
+    /// when the CLI cannot say, or has no accounts.
+    fn account_status(&self, _config_dir: &std::path::Path) -> (Option<bool>, Option<Login>) {
+        (None, None)
+    }
+    /// The program, arguments and environment that sign in the account whose folder is `config_dir`, run in Neko's own terminal so the
+    /// person finishes the sign-in themselves. None when the runtime has no such step.
+    fn sign_in_command(&self, _config_dir: &std::path::Path) -> Option<SignInCommand> {
+        None
+    }
+}
+
+/// A sign-in to run in a terminal.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct SignInCommand {
+    pub program: PathBuf,
+    pub args: Vec<String>,
+    pub env: Vec<(String, String)>,
 }
 
 /// Shortens `s` to at most `max` bytes at a character boundary, saying how much was left out.

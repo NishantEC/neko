@@ -127,6 +127,7 @@ pub fn need_leader(item: &NeedsItem) -> String {
         Need::MergeConflict { kitten, files, .. } => format!("Kitten {kitten} conflicts with this thread in {}", crate::words::plural(files.len(), "file", "files")),
         Need::Account { failure, .. } => account_leader(*failure).to_owned(),
         Need::CatSuggestion { name, .. } => format!("Claude suggests a cat: {name}"),
+        Need::Limit { account_name, .. } => format!("{account_name} is out of its usage limit"),
     }
 }
 

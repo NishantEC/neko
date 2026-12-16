@@ -65,7 +65,7 @@ pub fn chips_widest_pane(s: &mut App) {
     super::task_done(s);
     s.runtimes = Some(super::agents(true, PermissionMode::Follow));
     if let Some(t) = s.open.clone().and_then(|id| s.tasks.iter_mut().find(|t| t.id == id)) {
-        t.choices = neko_protocol::Choices { model: Some("sonnet".into()), effort: Some(neko_protocol::Effort::Medium), access: Some(PermissionMode::Ask), recipe: Some(Recipe::PlanBuildReview) };
+        t.choices = neko_protocol::Choices { model: Some("sonnet".into()), effort: Some(neko_protocol::Effort::Medium), access: Some(PermissionMode::Ask), recipe: Some(Recipe::PlanBuildReview), account: None };
     }
     if let Some(root) = s.pane_root() {
         s.pane.choice = Some(true);

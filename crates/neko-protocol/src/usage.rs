@@ -19,6 +19,9 @@ pub const SEVEN_DAY_SECS: i64 = 7 * 86_400;
 /// A limit window as Claude Code last reported it, kept so a window outlives the run that reported it.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct LimitWindow {
+    /// The account whose limit it is (version 57): an id from `list_accounts`; `default` for what was kept before there were accounts.
+    #[serde(default = "default_account", skip_serializing_if = "is_default_account")]
+    pub account: String,
     /// `five_hour`, `seven_day`, `seven_day_opus`, `seven_day_sonnet`, `seven_day_overage_included` or `overage`.
     pub kind: String,
     /// The share used, 0 to 1 (above 1 when use ran past the window's cap). None when only a status was reported.
@@ -31,6 +34,14 @@ pub struct LimitWindow {
     pub resets_at_ms: Option<i64>,
     /// When Claude Code last said this, epoch milliseconds.
     pub seen_ms: i64,
+}
+
+fn default_account() -> String {
+    crate::accounts::DEFAULT.to_owned()
+}
+
+fn is_default_account(a: &String) -> bool {
+    a == crate::accounts::DEFAULT
 }
 
 impl LimitWindow {
@@ -330,7 +341,7 @@ mod tests {
     const NOW: i64 = 1_800_000_000_000;
 
     fn five_hour(used: Option<f64>, left_s: i64, status: &str) -> LimitWindow {
-        LimitWindow { kind: "five_hour".into(), utilization: used, status: status.into(), resets_at_ms: Some(NOW + left_s * 1000), seen_ms: NOW }
+        LimitWindow { account: "default".into(), kind: "five_hour".into(), utilization: used, status: status.into(), resets_at_ms: Some(NOW + left_s * 1000), seen_ms: NOW }
     }
 
     #[test]
@@ -385,7 +396,7 @@ mod tests {
         // A moment after the window opened a rate means nothing.
         assert_eq!(pace(&five_hour(Some(0.3), 5 * 3600 - 60, "allowed"), NOW).forecast, Forecast::Unknown);
         // A window of unknown length has no tick.
-        let w = LimitWindow { kind: "overage".into(), ..five_hour(Some(0.3), 3600, "allowed") };
+        let w = LimitWindow { account: "default".into(), kind: "overage".into(), ..five_hour(Some(0.3), 3600, "allowed") };
         let p = pace(&w, NOW);
         assert_eq!((p.tick, p.forecast), (None, Forecast::Unknown));
     }
@@ -410,7 +421,7 @@ mod tests {
         assert!(!meter_worthy(&five_hour(None, 3600, "allowed"), NOW), "allowed and nothing more says nothing");
         assert_eq!(meter_window(&[], NOW), None);
         // The reached limit beats a fuller bar; else the fuller bar wins.
-        let weekly = LimitWindow { kind: "seven_day".into(), ..five_hour(Some(0.8), 86_400, "allowed_warning") };
+        let weekly = LimitWindow { account: "default".into(), kind: "seven_day".into(), ..five_hour(Some(0.8), 86_400, "allowed_warning") };
         let five = five_hour(Some(0.6), 3600, "allowed");
         assert_eq!(meter_window(&[five.clone(), weekly.clone()], NOW).unwrap().kind, "seven_day");
         let reached = five_hour(None, 3600, "rejected");
