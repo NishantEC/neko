@@ -354,9 +354,15 @@ pub fn key_preview(s: &mut App, k: &KeyEvent, tx: &mut Tx) -> bool {
     }
 }
 
-/// Who the person is talking to in this thread, for its words: the cat's name in a cat's own thread, Claude in any other.
+/// Who the person is talking to in this thread, for its words: the cat's name in a cat's own thread, else the runtime the next
+/// message goes to (Claude or Codex).
 fn talking_to(s: &App, task: &Task) -> String {
-    s.cattain_of(&task.id).map_or_else(|| "Claude".to_owned(), |c| c.name.clone())
+    s.cattain_of(&task.id).map_or_else(|| agent_name(s), |c| c.name.clone())
+}
+
+/// The name of the agent the open thread's next message goes to: "Codex" on a Codex account, "Claude" otherwise.
+pub fn agent_name(s: &App) -> String {
+    if s.chip_runtime() == neko_protocol::accounts::CODEX { "Codex".to_owned() } else { "Claude".to_owned() }
 }
 
 /// The longest placeholder: a few words, never a sentence. What the keys do is in [`help`], the box's tooltip.
@@ -382,17 +388,17 @@ pub fn placeholder(s: &App, task: &Task, asking: bool) -> String {
     } else if s.rests_on_crew(task) {
         s.cattain_of(&task.id).map_or_else(|| "Message the cat".to_owned(), |c| named(&c.name))
     } else if task.status == TaskStatus::Waiting {
-        "Message Claude".to_owned()
+        named(&agent_name(s))
     } else if s.open_is_running() {
         match s.return_mode() {
-            SendMode::Queue => "Queue for Claude".to_owned(),
-            SendMode::Interrupt => "Interrupt Claude".to_owned(),
-            SendMode::Steer => "Steer Claude".to_owned(),
+            SendMode::Queue => format!("Queue for {}", agent_name(s)),
+            SendMode::Interrupt => format!("Interrupt {}", agent_name(s)),
+            SendMode::Steer => format!("Steer {}", agent_name(s)),
         }
     } else if let Some(c) = s.cattain_of(&task.id) {
         named(&c.name)
     } else {
-        "Message Claude".to_owned()
+        named(&agent_name(s))
     }
 }
 

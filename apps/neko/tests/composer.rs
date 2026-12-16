@@ -33,6 +33,12 @@ fn the_placeholder_says_what_return_does_and_nothing_extra_shows_at_rest() {
 }
 
 #[test]
+fn a_thread_on_codex_says_codex_not_claude() {
+    let rt = runtime((1200.0, 800.0), false, scene("codex-continued"));
+    assert_eq!(str_of(&node(&rt, "reply-input"), "placeholder"), "Message Codex");
+}
+
+#[test]
 fn typed_words_turn_stop_into_send_and_show_the_mode_and_the_hints() {
     let rt = runtime((1200.0, 800.0), false, scene("composer-typing"));
     assert_eq!(str_of(&node(&rt, "reply-submit"), "name"), "Send", "words to send, so the button sends");
