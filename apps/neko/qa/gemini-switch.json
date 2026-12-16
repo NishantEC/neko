@@ -1,0 +1,182 @@
+{
+  "name": "gemini-switch",
+  "title": "One thread on Gemini, then on Claude: a summary, one quiet line, no new thread",
+  "about": "Gemini is found (the fake CLI through NEKO_GEMINI_BIN, signed in by a login file in the scenario's own home). A new thread picks Gemini on the Provider chip and runs through ACP (one session/new); the same thread then moves to Claude from the same chip, and its next message starts a Claude session of its own from the no-model summary, with one quiet line \"Continued on Claude\" and no --resume (asserted in NEKO_FAKE_RECORD).",
+  "cli": [
+    "fake"
+  ],
+  "window": false,
+  "setup": {
+    "daemon_env": {
+      "NEKO_FAKE_RECORD": "$work/fake-record.jsonl",
+      "NEKO_GEMINI_BIN": "$fake_gemini"
+    }
+  },
+  "steps": [
+    {
+      "do": "key",
+      "key": "cmd+n"
+    },
+    {
+      "do": "click",
+      "on": {
+        "key": "composer-input"
+      }
+    },
+    {
+      "do": "wait",
+      "until": {
+        "see": {
+          "key": "chip-account"
+        }
+      },
+      "within": 30,
+      "expect": "Gemini is found and has its account, so the Provider chip shows"
+    },
+    {
+      "do": "click",
+      "on": {
+        "key": "chip-account"
+      }
+    },
+    {
+      "do": "wait",
+      "until": {
+        "see": {
+          "key": "chip-account-gemini-default"
+        }
+      },
+      "within": 30,
+      "expect": "The Provider menu lists all three"
+    },
+    {
+      "do": "snap",
+      "name": "provider-menu",
+      "expect": "Claude, Codex and Gemini, each with its own words, Gemini found and signed in"
+    },
+    {
+      "do": "click",
+      "on": {
+        "key": "chip-account-gemini-default"
+      }
+    },
+    {
+      "do": "wait",
+      "until": {
+        "see": {
+          "key": "chip-account",
+          "label": "Account: Gemini"
+        }
+      },
+      "within": 30,
+      "expect": "The chip says Gemini"
+    },
+    {
+      "do": "click",
+      "on": {
+        "key": "composer-input"
+      }
+    },
+    {
+      "do": "type",
+      "text": "Say hello [fake:plain]"
+    },
+    {
+      "do": "key",
+      "key": "return"
+    },
+    {
+      "do": "wait",
+      "until": {
+        "see": {
+          "text": "Nothing was changed"
+        }
+      },
+      "within": 30,
+      "expect": "The fake Gemini answered in the thread"
+    },
+    {
+      "do": "assert",
+      "that": {
+        "sh": {
+          "run": "grep -c 'session/new' fake-record.jsonl || true",
+          "is": "1"
+        }
+      },
+      "expect": "The run went through Gemini's ACP: one session/new"
+    },
+    {
+      "do": "click",
+      "on": {
+        "key": "chip-account"
+      }
+    },
+    {
+      "do": "wait",
+      "until": {
+        "see": {
+          "key": "chip-account-default"
+        }
+      },
+      "within": 30,
+      "expect": "The menu is open on the started thread"
+    },
+    {
+      "do": "click",
+      "on": {
+        "key": "chip-account-default"
+      }
+    },
+    {
+      "do": "wait",
+      "until": {
+        "see": {
+          "key": "chip-account",
+          "label": "Account: Claude"
+        }
+      },
+      "within": 30,
+      "expect": "The chip says Claude: nothing has started yet"
+    },
+    {
+      "do": "click",
+      "on": {
+        "key": "reply-input"
+      }
+    },
+    {
+      "do": "type",
+      "text": "Now on Claude [fake:plain]"
+    },
+    {
+      "do": "key",
+      "key": "return"
+    },
+    {
+      "do": "wait",
+      "until": {
+        "see": {
+          "role": "status",
+          "label_is": "Continued on Claude"
+        }
+      },
+      "within": 30,
+      "expect": "One quiet line where the thread moved"
+    },
+    {
+      "do": "snap",
+      "name": "continued",
+      "expect": "The same thread, with its one line \"Continued on Claude\" and the run that followed"
+    },
+    {
+      "do": "assert",
+      "that": {
+        "sh": {
+          "run": "grep '\"argv\"' fake-record.jsonl | grep '\"-p\"' | grep -c -e '--resume' || true",
+          "is": "0"
+        }
+      },
+      "expect": "The Claude run started a session of its own, from a summary: no --resume (Gemini's session id means nothing to it)"
+    }
+  ]
+}

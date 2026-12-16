@@ -9,11 +9,11 @@ use super::{Script, agents_with, new_thread_folder, run, start, task_done};
 use crate::settings_view::Page;
 use crate::state::App;
 
-fn claude_default(threads: u32) -> Account {
+pub(super) fn claude_default(threads: u32) -> Account {
     Account { id: "default".into(), name: "Default".into(), runtime: "claude".into(), folder: None, signed_in: Some(true), login: Some("asha@example.com".into()), threads, out_until_ms: None, created_ms: 0, projects: vec![], cats: vec![] }
 }
 
-fn codex_default(threads: u32) -> Account {
+pub(super) fn codex_default(threads: u32) -> Account {
     Account { id: "codex-default".into(), name: "Codex".into(), runtime: "codex".into(), folder: None, signed_in: Some(true), login: Some("ChatGPT".into()), threads, out_until_ms: None, created_ms: 0, projects: vec![], cats: vec![] }
 }
 
@@ -21,7 +21,7 @@ fn codex_work() -> Account {
     Account { id: "acct_codex_work".into(), name: "Work".into(), runtime: "codex".into(), folder: Some("/Users/example/.codex-work".into()), signed_in: Some(false), login: None, threads: 0, out_until_ms: None, created_ms: 0, projects: vec![], cats: vec![] }
 }
 
-fn both(s: &mut App) {
+pub(super) fn both(s: &mut App) {
     s.runtimes = Some(agents_with(true, PermissionMode::Follow, true));
     s.accounts.list = vec![claude_default(6), codex_default(2)];
     s.accounts.loaded = true;
@@ -29,25 +29,48 @@ fn both(s: &mut App) {
 
 /// A thread that moved from Claude to Codex: the quiet line where it switched, then a run on Codex.
 fn moved(s: &mut App) {
+    moved_to(s, both, &Moved { account: "codex-default", runtime: "codex", reported_by: "Codex", model: "gpt-5-codex", window: 272_000 });
+}
+
+/// What a thread that moved to another provider is moved to (placeholder data).
+pub(super) struct Moved {
+    pub account: &'static str,
+    pub runtime: &'static str,
+    pub reported_by: &'static str,
+    pub model: &'static str,
+    pub window: u64,
+}
+
+/// A started thread that moved to another provider: the quiet line where it switched, then a run on the new runtime, with the usage that run
+/// itself reported (its own model and context window, never the first run's: the Usage line reads the newest).
+pub(super) fn moved_to(s: &mut App, setup: fn(&mut App), to: &Moved) {
     task_done(s);
-    both(s);
+    setup(s);
     let id = s.open.clone().expect("a thread is open");
     let task = {
         let t = s.tasks.iter_mut().find(|t| t.id == id).expect("its row");
-        t.choices.account = Some("codex-default".into());
+        t.choices.account = Some(to.account.into());
         t.clone()
     };
     let at = start(s) + 20 * 60_000;
     let book = s.books.get_mut(&id).expect("its book");
     let mut sc = Script::new(&task, "run_2", at);
     sc.seq = book.parts.iter().map(|p| p.seq).max().unwrap_or(0);
-    sc.part(PartBody::Notice { tone: Tone::Info, text: "Continued on Codex".into(), next: None, failure: None, busy: None }, 0, true);
+    sc.part(PartBody::Notice { tone: Tone::Info, text: format!("Continued on {}", neko_protocol::accounts::runtime_words(to.runtime)), next: None, failure: None, busy: None }, 0, true);
     sc.person("Also rename it in the help pages.");
     sc.say("The help page now says **Preferences** too. That was the last place.", true);
     let mut second = run("run_2", &task, RunStatus::Done, at, 31);
-    second.runtime = "codex".into();
-    second.model = Some("gpt-5-codex".into());
+    second.runtime = to.runtime.into();
+    second.model = Some(to.model.into());
     second.changes = None;
+    if let Some(u) = second.usage.as_mut() {
+        u.model = Some(to.model.into());
+        u.reported_by = to.reported_by.into();
+        u.pricing = neko_protocol::Pricing::Unknown;
+        u.cost_usd = None;
+        u.context_tokens = Some(31_000);
+        u.context_window = Some(to.window);
+    }
     book.runs.push(second);
     book.parts.extend(sc.parts);
 }

@@ -304,6 +304,14 @@ pub const SCENES: &[Scene] = &[
     ("codex-providers", |s| { codex::providers(s); finish(s) }),
     ("codex-accounts", |s| { codex::accounts(s); finish(s) }),
     ("codex-accounts-add", |s| { codex::accounts_add(s); finish(s) }),
+    ("gemini-model-chip", |s| { gemini::model_chip(s); finish(s) }),
+    ("gemini-provider-chip", |s| { gemini::provider_chip(s); finish(s) }),
+    ("gemini-provider-chip-new", |s| { gemini::provider_chip_new(s); finish(s) }),
+    ("gemini-continued", |s| { gemini::continued(s); finish(s) }),
+    ("gemini-working", |s| { gemini::working(s); finish(s) }),
+    ("gemini-providers", |s| { gemini::providers(s); finish(s) }),
+    ("gemini-accounts", |s| { gemini::accounts(s); finish(s) }),
+    ("gemini-accounts-add", |s| { gemini::accounts_add(s); finish(s) }),
     ("pane-overview-usage", |s| { usage::overview(s); finish(s) }),
     ("briefing-sparse", |s| { briefing::sparse_briefing(s); finish(s) }),
     ("briefing", |s| { briefing::briefing(s); finish(s) }),
@@ -488,6 +496,7 @@ pub const SCENES: &[Scene] = &[
 pub mod attach;
 mod accounts;
 mod codex;
+mod gemini;
 mod asks;
 mod briefing;
 mod browser;
@@ -1682,8 +1691,19 @@ pub fn agents(signed_in: bool, mode: PermissionMode) -> (Vec<RuntimeInfo>, Setti
     agents_with(signed_in, mode, false)
 }
 
+/// The models Gemini lists (the CLI's own aliases).
+pub fn gemini_models() -> Vec<neko_protocol::ModelChoice> {
+    let m = |id: &str, name: &str, line: &str| neko_protocol::ModelChoice { id: id.into(), name: name.into(), line: line.into() };
+    vec![m("pro", "Gemini Pro", "The most capable, for hard problems."), m("flash", "Gemini Flash", "Fast and balanced."), m("flash-lite", "Gemini Flash-Lite", "The quickest and cheapest.")]
+}
+
 /// The agent list with Codex installed (`codex`) or not.
 pub fn agents_with(signed_in: bool, mode: PermissionMode, codex: bool) -> (Vec<RuntimeInfo>, Settings) {
+    agents_with_providers(signed_in, mode, codex, false)
+}
+
+/// The agent list with Codex and Gemini installed or not.
+pub fn agents_with_providers(signed_in: bool, mode: PermissionMode, codex: bool, gemini: bool) -> (Vec<RuntimeInfo>, Settings) {
     (
         vec![
             RuntimeInfo {
@@ -1713,6 +1733,20 @@ pub fn agents_with(signed_in: bool, mode: PermissionMode, codex: bool) -> (Vec<R
                 rules: None,
                 effort: codex,
                 models: if codex { codex_models() } else { Vec::new() },
+            },
+            RuntimeInfo {
+                id: "gemini".into(),
+                name: "Gemini".into(),
+                found: gemini,
+                version: gemini.then(|| "0.67.0".into()),
+                signed_in: gemini.then_some(true),
+                login: gemini.then(|| "Google subscription".into()),
+                sign_in: "gemini".into(),
+                install: "npm install -g @google/gemini-cli".into(),
+                supported: true,
+                rules: None,
+                effort: false,
+                models: if gemini { gemini_models() } else { Vec::new() },
             },
         ],
         Settings { runtime: "claude".into(), permission_mode: mode, own_mcp: false, queue_first: false, ask_first_subagent: false, mac_may_sleep: false, resume_after_restart: false, settle_after_done: false },

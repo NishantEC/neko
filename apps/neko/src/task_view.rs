@@ -770,7 +770,10 @@ pub struct TaskUsage {
 pub fn task_usage(book: &Book) -> Option<TaskUsage> {
     let with: Vec<&neko_protocol::Usage> = book.runs.iter().filter_map(|r| r.usage.as_ref()).collect();
     let newest = with.last()?;
-    let held = with.iter().rev().find(|u| u.context_tokens.is_some()).copied();
+    // The context the thread holds is the newest provider's own: a run on another runtime (before a switch) measured another window, so
+    // its numbers never stand in for a newer run that reported none.
+    let runtime = book.runs.iter().rev().find(|r| r.usage.is_some()).map(|r| r.runtime.as_str());
+    let held = book.runs.iter().rev().filter(|r| Some(r.runtime.as_str()) == runtime).filter_map(|r| r.usage.as_ref()).find(|u| u.context_tokens.is_some());
     let window = held.and_then(|u| u.context_window).or(newest.context_window);
     Some(TaskUsage {
         context: held.and_then(|u| u.context_tokens).unwrap_or(0),
@@ -1239,6 +1242,36 @@ pub fn command_line(t: &Theme, key: &str, words: &str) -> El {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_usage_line_never_takes_context_from_another_runtime() {
+        let usage = |model: &str, ctx: Option<u64>, window: u64| neko_protocol::Usage { model: Some(model.into()), context_tokens: ctx, context_window: Some(window), ..Default::default() };
+        let run = |id: &str, runtime: &str, usage: neko_protocol::Usage| Run {
+            id: RunId(id.into()),
+            task: neko_protocol::TaskId("t".into()),
+            runtime: runtime.into(),
+            model: None,
+            status: RunStatus::Done,
+            started_ms: 0,
+            ended_ms: Some(10),
+            session: None,
+            workdir: "/w".into(),
+            branch: None,
+            reason: None,
+            usage: Some(usage),
+            changes: None,
+            undo: None,
+            cat: None,
+            rules_hash: None,
+            ask: None,
+        };
+        let mut book = Book::default();
+        book.runs.push(run("r1", "claude", usage("claude-sonnet-4-5", Some(90_000), 200_000)));
+        book.runs.push(run("r2", "gemini", usage("gemini-2.5-pro", None, 1_000_000)));
+        let u = task_usage(&book).expect("usage");
+        assert_eq!(u.context, 0, "Gemini reported none: Claude's 90k is not shown as Gemini's");
+        assert_eq!(u.window, 1_000_000);
+    }
 
     #[test]
     fn a_wake_note_stored_inside_its_run_stands_before_it_and_the_run_is_one_block() {

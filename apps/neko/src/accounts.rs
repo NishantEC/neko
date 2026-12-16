@@ -30,7 +30,7 @@ enum Pending {
 pub struct Form {
     pub name: TextEdit,
     pub folder: TextEdit,
-    /// The runtime the account signs in to: `claude` (also when empty) or `codex`.
+    /// The runtime the account signs in to: `claude` (also when empty), `codex` or `gemini`.
     pub runtime: String,
 }
 
@@ -81,14 +81,25 @@ impl App {
         self.accounts.list.iter().filter(|a| self.account_offered(a)).count() > 1
     }
 
-    /// Whether Codex is installed and supported, so its accounts are worth showing: with no Codex, Neko looks as it always did.
-    pub fn codex_offered(&self) -> bool {
-        self.runtimes.as_ref().is_some_and(|(list, _)| list.iter().any(|r| r.id == neko_protocol::accounts::CODEX && r.found && r.supported))
+    /// Whether a runtime other than Claude Code (Codex, Gemini) is installed and supported, so providers are worth showing: with none, Neko
+    /// looks as it always did.
+    pub fn providers_offered(&self) -> bool {
+        self.runtimes.as_ref().is_some_and(|(list, _)| list.iter().any(|r| r.id != neko_protocol::accounts::CLAUDE && r.found && r.supported))
     }
 
-    /// An account is listed in the chip unless it is Codex's and Codex is not here; one the person added themselves always is.
+    /// Whether this runtime is installed and supported (Claude Code always counts: it is the one Neko is made for).
+    pub fn runtime_offered(&self, runtime: &str) -> bool {
+        runtime == neko_protocol::accounts::CLAUDE || self.runtimes.as_ref().is_some_and(|(list, _)| list.iter().any(|r| r.id == runtime && r.found && r.supported))
+    }
+
+    /// The runtimes a new account may be for, in the order of the Provider menu: Claude Code, then each other one that is here.
+    pub fn providers(&self) -> Vec<&'static str> {
+        [neko_protocol::accounts::CLAUDE, neko_protocol::accounts::CODEX, neko_protocol::accounts::GEMINI].into_iter().filter(|r| self.runtime_offered(r)).collect()
+    }
+
+    /// An account is listed in the chip unless it is a runtime's own and that runtime is not here; one the person added themselves always is.
     pub fn account_offered(&self, a: &Account) -> bool {
-        a.runtime != neko_protocol::accounts::CODEX || self.codex_offered() || !a.is_default()
+        self.runtime_offered(&a.runtime) || !a.is_default()
     }
 
     /// The runtime an account belongs to (`claude` for one the window does not know).
@@ -102,8 +113,8 @@ impl App {
 
     /// An account's name for a card or a bar; an id the window does not know (yet) is shown as it is.
     pub fn account_name(&self, id: &str) -> String {
-        if id == neko_protocol::accounts::DEFAULT && self.codex_offered() {
-            // Beside Codex the default account is Claude's, and says so.
+        if id == neko_protocol::accounts::DEFAULT && self.providers_offered() {
+            // Beside another provider the default account is Claude's, and says so.
             return "Claude".to_owned();
         }
         self.account_named(id).map_or_else(|| if id == neko_protocol::accounts::DEFAULT { neko_protocol::accounts::DEFAULT_NAME.to_owned() } else { id.to_owned() }, |a| a.name.clone())

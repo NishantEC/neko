@@ -41,9 +41,10 @@ fn card(s: &App, t: &Theme, a: &Account) -> El {
     facts.push(match &a.folder {
         Some(f) => f.replace(&std::env::var("HOME").unwrap_or_default(), "~"),
         None if a.runtime == neko_protocol::accounts::CODEX => "~/.codex".to_owned(),
+        None if a.runtime == neko_protocol::accounts::GEMINI => "~/.gemini".to_owned(),
         None => "~/.claude".to_owned(),
     });
-    if s.codex_offered() {
+    if s.providers_offered() {
         facts.insert(0, neko_protocol::accounts::runtime_words(&a.runtime).to_owned());
     }
     if let Some(l) = &a.login {
@@ -58,7 +59,7 @@ fn card(s: &App, t: &Theme, a: &Account) -> El {
         c = c.child(text(format!("Out of its usage limit until {}.", until_words(ms, s.now_ms, s.utc_offset_s))).key(format!("{key}-out")).font(t.ty.sm).color(t.c.warning.fg).wrap().min_w(0.0));
     }
     if a.signed_in.is_none() {
-        c = c.child(note(t, &format!("{key}-unknown"), "The installed Claude Code could not say, and a run will tell. Nothing is spent to find out."));
+        c = c.child(note(t, &format!("{key}-unknown"), &format!("The installed {} could not say, and a run will tell. Nothing is spent to find out.", provider_name(&a.runtime))));
     }
     let mut buttons = row().key(format!("{key}-buttons")).w_full().gap(t.space.at(2.0)).center_y();
     let id = a.id.clone();
@@ -68,7 +69,7 @@ fn card(s: &App, t: &Theme, a: &Account) -> El {
     }
     if a.is_default() {
         if a.signed_in == Some(false) {
-            c = c.child(text("Sign in in Terminal:").font(t.ty.sm).color(t.ink_faint())).child(crate::task_view::command_line(t, &format!("{key}-sign-in-line"), if a.runtime == neko_protocol::accounts::CODEX { "codex login" } else { "claude auth login" }));
+            c = c.child(text("Sign in in Terminal:").font(t.ty.sm).color(t.ink_faint())).child(crate::task_view::command_line(t, &format!("{key}-sign-in-line"), sign_in_line(&a.runtime)));
         }
     } else {
         let i = id.clone();
@@ -87,6 +88,40 @@ fn card(s: &App, t: &Theme, a: &Account) -> El {
     c.child(buttons)
 }
 
+/// A provider's name, as the Provider choice words it.
+fn provider_name(runtime: &str) -> &'static str {
+    match runtime {
+        neko_protocol::accounts::CODEX => "Codex",
+        neko_protocol::accounts::GEMINI => "Gemini",
+        _ => "Claude Code",
+    }
+}
+
+/// The command that signs a provider's own account in, in Terminal.
+fn sign_in_line(runtime: &str) -> &'static str {
+    match runtime {
+        neko_protocol::accounts::CODEX => "codex login",
+        neko_protocol::accounts::GEMINI => "gemini",
+        _ => "claude auth login",
+    }
+}
+
+/// What the folder is, for the form.
+fn folder_words(runtime: &str) -> String {
+    match runtime {
+        neko_protocol::accounts::GEMINI => "Folder (Gemini keeps this account's login and conversations in a .gemini folder inside it)".to_owned(),
+        r => format!("Folder ({} keeps this account's login and conversations in it)", provider_name(r)),
+    }
+}
+
+/// What Add and sign in does, for the form.
+fn add_words(runtime: &str) -> String {
+    match runtime {
+        neko_protocol::accounts::GEMINI => "The folder is made empty. Then a terminal runs `gemini` for it: choose how to sign in there, finish in the browser, then press Ctrl+C twice to leave it. Neko never sees the login.".to_owned(),
+        r => format!("The folder is made empty. Then a terminal runs `{}` for it, and you finish signing in in the browser. Neko never sees the login.", sign_in_line(r)),
+    }
+}
+
 fn el_grow() -> El {
     rune::el().grow(1.0)
 }
@@ -97,10 +132,15 @@ fn add_form(s: &App, t: &Theme) -> El {
     };
     let name = Input::new("accounts-add-name", &f.name, |s: &mut App| &mut s.accounts.form.as_mut().expect("the form is open").name).name("Account name").placeholder("Work").on_submit(|s: &mut App| s.submit_add_account()).build(t);
     let folder = Input::new("accounts-add-folder", &f.folder, |s: &mut App| &mut s.accounts.form.as_mut().expect("the form is open").folder).name("Configuration folder").placeholder(s.proposed_folder()).on_submit(|s: &mut App| s.submit_add_account()).build(t);
-    let codex = f.runtime == neko_protocol::accounts::CODEX;
-    let provider = if s.codex_offered() {
-        let chosen = Some(usize::from(codex));
-        crate::ui::radio_group::RadioGroup::<App>::new("accounts-add-provider", "Provider", &[("Claude Code", None), ("Codex", None)], chosen).on_change(|s: &mut App, i| s.set_form_runtime(if i == 1 { neko_protocol::accounts::CODEX } else { neko_protocol::accounts::CLAUDE })).build(t)
+    let runtime = if f.runtime.is_empty() { neko_protocol::accounts::CLAUDE } else { f.runtime.as_str() };
+    let provider = if s.providers_offered() {
+        let all = s.providers();
+        let chosen = all.iter().position(|r| *r == runtime);
+        let labels: Vec<(&str, Option<&str>)> = all.iter().map(|r| (provider_name(r), None)).collect();
+        crate::ui::radio_group::RadioGroup::<App>::new("accounts-add-provider", "Provider", &labels, chosen).on_change(move |s: &mut App, i| {
+            let rt = s.providers().get(i).copied().unwrap_or(neko_protocol::accounts::CLAUDE);
+            s.set_form_runtime(rt);
+        }).build(t)
     } else {
         rune::el()
     };
@@ -112,9 +152,9 @@ fn add_form(s: &App, t: &Theme) -> El {
         .child(provider)
         .child(text("Name").font(t.ty.sm).color(t.ink_faint()))
         .child(name)
-        .child(text(format!("Folder ({} keeps this account's login and conversations in it)", if codex { "Codex" } else { "Claude Code" })).font(t.ty.sm).color(t.ink_faint()))
+        .child(text(folder_words(runtime)).font(t.ty.sm).color(t.ink_faint()))
         .child(folder)
-        .child(note(t, "accounts-add-words", format!("The folder is made empty. Then a terminal runs `{}` for it, and you finish signing in in the browser. Neko never sees the login.", if codex { "codex login" } else { "claude auth login" })))
+        .child(note(t, "accounts-add-words", add_words(runtime)))
         .child(row().gap(t.space.at(2.0)).child(go).child(cancel))
 }
 
@@ -169,7 +209,7 @@ fn defaults(s: &App, t: &Theme) -> Option<El> {
 
 pub fn page(s: &App, t: &Theme, f: &Found) -> El {
     let mut p = col().w_full().gap(t.space.at(8.0));
-    let mut list = section(t, "settings-accounts", if s.codex_offered() { "Accounts" } else { "Claude accounts" }, Some(if s.codex_offered() { "Each account is a Claude Code or Codex login in a folder of its own. Claude's Default account is Claude Code's own (~/.claude), Codex's is Codex's own (~/.codex). A thread stays on the account it started on, unless you move it: it then goes on from a summary." } else { "Each account is a Claude Code login in a folder of its own. The Default account is Claude Code's own (~/.claude). A thread stays on the account it started on." }));
+    let mut list = section(t, "settings-accounts", if s.providers_offered() { "Accounts" } else { "Claude accounts" }, Some(if s.providers_offered() { "Each account is a login of one provider (Claude Code, Codex or Gemini) in a folder of its own. Each provider's first account is its own (~/.claude, ~/.codex, ~/.gemini). A thread stays on the account it started on, unless you move it: it then goes on from a summary." } else { "Each account is a Claude Code login in a folder of its own. The Default account is Claude Code's own (~/.claude). A thread stays on the account it started on." }));
     if !s.accounts.loaded {
         list = list.child(text("Reading the accounts\u{2026}").key("accounts-loading").role("status").font(t.ty.base).color(t.ink_faint()));
     }

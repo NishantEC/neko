@@ -347,6 +347,15 @@ pub fn model_cost_line(m: Option<&neko_protocol::ModelUsage>) -> String {
     format!("{each} a run \u{b7} {}, last {COST_DAYS} days", neko_protocol::words::plural(m.sum.runs as usize, "run", "runs"))
 }
 
+/// A provider in a few words, for the Provider menu and Settings: its name and who makes it.
+pub fn provider_line(runtime: &str) -> &'static str {
+    match runtime {
+        neko_protocol::accounts::CODEX => "Codex, from OpenAI",
+        neko_protocol::accounts::GEMINI => "Gemini, from Google",
+        _ => "Claude Code, from Anthropic",
+    }
+}
+
 /// The family's runs in the costs the daemon sent, by the model's alias (`opus`).
 fn costs_of<'a>(costs: &'a [neko_protocol::ModelUsage], id: &str) -> Option<&'a neko_protocol::ModelUsage> {
     costs.iter().find(|m| m.model == id)
@@ -506,7 +515,7 @@ pub fn chips(s: &App, t: &Theme, layer: &mut Vec<El>) -> Option<El> {
         let (id, chosen) = s.chip_account(&subject);
         let name = s.account_name(&id);
         let started = s.account_started();
-        let help = if s.codex_offered() { "The provider and account this thread's next message runs on" } else { "The Claude account this thread's next message runs on" }.to_owned();
+        let help = if s.providers_offered() { "The provider and account this thread's next message runs on" } else { "The Claude account this thread's next message runs on" }.to_owned();
         let face_a = face(t, "chip-account", "Account", &name, &name, chosen, help, open == Some(Chip::Account));
         let mut rows = Vec::new();
         for a in s.accounts.list.iter().filter(|a| s.account_offered(a)) {
@@ -514,8 +523,8 @@ pub fn chips(s: &App, t: &Theme, layer: &mut Vec<El>) -> Option<El> {
             let mut r = row_of(&format!("chip-account-{}", a.id), &s.account_name(&a.id), a.id == id, std::rc::Rc::new(move |s: &mut App| s.choose_account(&pick)));
             if a.signed_in == Some(false) {
                 r = r.description("Not signed in");
-            } else if s.codex_offered() {
-                r = r.description(if a.runtime == neko_protocol::accounts::CODEX { "Codex, from OpenAI" } else { "Claude Code, from Anthropic" });
+            } else if s.providers_offered() {
+                r = r.description(provider_line(&a.runtime));
             }
             rows.push(r);
         }
@@ -524,7 +533,7 @@ pub fn chips(s: &App, t: &Theme, layer: &mut Vec<El>) -> Option<El> {
             parts.push(Part::Rule);
             parts.push(Part::Note("The next message goes on in this thread on that\naccount, from a summary of what was done so far.".to_owned()));
         }
-        group = group.child(menu_parts(t, layer, "chip-account-menu", if s.codex_offered() { "Provider" } else { "Account" }, face_a, open == Some(Chip::Account), 300.0, parts));
+        group = group.child(menu_parts(t, layer, "chip-account-menu", if s.providers_offered() { "Provider" } else { "Account" }, face_a, open == Some(Chip::Account), 300.0, parts));
     }
 
     // Effort, only where Claude Code has the flag.

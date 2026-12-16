@@ -360,9 +360,15 @@ fn talking_to(s: &App, task: &Task) -> String {
     s.cattain_of(&task.id).map_or_else(|| agent_name(s), |c| c.name.clone())
 }
 
-/// The name of the agent the open thread's next message goes to: "Codex" on a Codex account, "Claude" otherwise.
+/// The name of the agent the open thread's next message goes to: "Codex" on a Codex account, "Gemini" on a Gemini one, "Claude" otherwise.
 pub fn agent_name(s: &App) -> String {
-    if s.chip_runtime() == neko_protocol::accounts::CODEX { "Codex".to_owned() } else { "Claude".to_owned() }
+    neko_protocol::accounts::runtime_words(&s.chip_runtime()).to_owned()
+}
+
+/// Whether the agent the next message goes to takes words while it works. Gemini does not (its protocol has no steer): the daemon holds such
+/// words as a queued message, and the composer says so instead of promising a steer (docs/knowledge/gemini.md).
+pub fn steers(s: &App) -> bool {
+    s.chip_runtime() != neko_protocol::accounts::GEMINI
 }
 
 /// The longest placeholder: a few words, never a sentence. What the keys do is in [`help`], the box's tooltip.
@@ -393,6 +399,7 @@ pub fn placeholder(s: &App, task: &Task, asking: bool) -> String {
         match s.return_mode() {
             SendMode::Queue => format!("Queue for {}", agent_name(s)),
             SendMode::Interrupt => format!("Interrupt {}", agent_name(s)),
+            SendMode::Steer if !steers(s) => format!("Queue for {}", agent_name(s)),
             SendMode::Steer => format!("Steer {}", agent_name(s)),
         }
     } else if let Some(c) = s.cattain_of(&task.id) {
@@ -431,7 +438,8 @@ pub fn help(s: &App, task: &Task, asking: bool) -> String {
 /// What each Return does while the agent works. It is the send mode's tooltip and its accessible description: nothing is drawn for it
 /// under or inside the box, so nothing can overlap the chips (docs/knowledge/composer.md, "Layout").
 pub fn keys_line(s: &App) -> String {
-    keys_line_of(s.send_keys())
+    let line = keys_line_of(s.send_keys());
+    if steers(s) { line } else { format!("{line}. {} cannot take words while it works: they wait for its turn to end.", agent_name(s)) }
 }
 
 /// "Return steers · ⌥Return queues · ⌘Return steers · ⇧⌘Return interrupts", for these roles: the words come from `keymap::role_verb`.

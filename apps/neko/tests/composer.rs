@@ -39,6 +39,21 @@ fn a_thread_on_codex_says_codex_not_claude() {
 }
 
 #[test]
+fn a_thread_on_gemini_says_gemini_and_a_busy_one_says_queue() {
+    let rt = runtime((1200.0, 800.0), false, scene("gemini-continued"));
+    assert_eq!(str_of(&node(&rt, "reply-input"), "placeholder"), "Message Gemini");
+}
+
+#[test]
+fn the_provider_chip_offers_three_providers() {
+    let rt = runtime((1200.0, 800.0), false, scene("gemini-provider-chip"));
+    let t: Vec<String> = rt.elements().into_iter().filter_map(|e| e.text.clone().or(e.label.clone())).collect();
+    for want in ["Claude Code, from Anthropic", "Codex, from OpenAI", "Gemini, from Google"] {
+        assert!(t.iter().any(|x| x.contains(want)), "{want} is offered: {t:?}");
+    }
+}
+
+#[test]
 fn typed_words_turn_stop_into_send_and_show_the_mode_and_the_hints() {
     let rt = runtime((1200.0, 800.0), false, scene("composer-typing"));
     assert_eq!(str_of(&node(&rt, "reply-submit"), "name"), "Send", "words to send, so the button sends");

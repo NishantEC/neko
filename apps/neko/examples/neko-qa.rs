@@ -187,6 +187,7 @@ impl Run {
             // `$fake_codex` is the fake Codex CLI beside the fake Claude one: only a scenario that asks for Codex has it.
             match (v.as_str(), &self.o.fake) {
                 ("$fake_codex", Some(f)) => c.env(k, f.with_file_name("neko-fake-codex")),
+                ("$fake_gemini", Some(f)) => c.env(k, f.with_file_name("neko-fake-gemini")),
                 _ => c.env(k, v),
             };
         }
@@ -320,6 +321,12 @@ fn run(o: &Opts) -> Result<bool, String> {
         std::fs::create_dir_all(d).map_err(|e| format!("{}: {e}", d.display()))?;
     }
     let s = scenario::load(&o.scenario, &places)?;
+    // Gemini has no status command: it is signed in when its login file exists, so a scenario that runs the fake Gemini gets one in its own home.
+    if s.daemon_env.values().any(|v| v == "$fake_gemini") {
+        let dir = places.home.join(".gemini");
+        std::fs::create_dir_all(&dir).map_err(|e| format!("{}: {e}", dir.display()))?;
+        std::fs::write(dir.join("oauth_creds.json"), b"{}").map_err(|e| e.to_string())?;
+    }
     let cli = if o.real { "real" } else { "fake" };
     if !s.cli.iter().any(|c| c == cli) {
         return Err(format!("{} does not run with --cli {cli} (it runs with {})", s.name, s.cli.join(", ")));
