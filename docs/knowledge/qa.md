@@ -649,6 +649,7 @@ Generated from `apps/neko/qa/*.json` (the docs lint, `crates/neko-core/tests/doc
 | `crew-three` | A Cattain starts three crew threads, rests on them, and keeps its digest | fake CLI |
 | `destructive` | A destructive command asks with no default | fake CLI |
 | `errors` | Calm notices when the CLI cannot run | fake CLI |
+| `codex-switch` | Codex found through the fake CLI (`$fake_codex` in `daemon_env`); a new thread picks Codex on the Provider chip and runs through the app-server (one `thread/start`), then moves to Claude from the same chip: one quiet line "Continued on Claude", a session of its own with no `--resume` | fake CLI, headless |
 | `accounts-limit` | Add an account and sign it in through the fake `auth login`; a run hits `[fake:limit]`, the card offers Continue on Personal and Wait, Continue goes on in the same thread: a transcript line "Continued on Personal", and a run with `CLAUDE_CONFIG_DIR` set and no `--resume` (asserted in `NEKO_FAKE_RECORD`) | fake CLI, headless |
 | `composer-chips` | A model (pointer) and an access (⌘⇧A) chosen on the chips reach the next run's arguments; a new thread starts from the defaults and passes neither | fake CLI |
 | `plan-mode-once` | `/plan` passes `--permission-mode plan` once, the CLI never sees `/plan`, the next message does not; `/compact` goes through as typed | fake CLI |

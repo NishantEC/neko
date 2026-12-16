@@ -297,6 +297,11 @@ is told to start it again, not to fix anything.
 
 ## `read_thread` (protocol 49)
 
+`start_subagent` also takes an optional `runtime` (`claude` or `codex`) and `model`: a kitten may run on the other runtime, with that
+runtime's default account as its own (`choices.account`), so its session and limits are its own while the thread stays where it is; one
+that is not installed or not signed in is refused in plain words. Neko's own MCP server is also handed to a Codex run, so a Codex thread
+can make kittens ([codex](codex.md), "Kittens").
+
 Every run (a thread's and a kitten's) is offered `read_thread {id, messages?}` beside the other tools: another thread's title, state,
 last messages and changed files, for a thread the person mentioned with `@` (the message names it as `@Title (thread task_x: read it
 with the read_thread tool)`). It is read-only and instant, takes the id or an exact unique title, and **never wakes the thread**: no run,

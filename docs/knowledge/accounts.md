@@ -13,8 +13,8 @@ an older message without it reads as `claude`) and the runtime's own configurati
 the folder is "where that runtime keeps its login", the status and the sign-in command come from the runtime (`Runtime::account_status`,
 `Runtime::sign_in_command`), and the out-of-limit card offers only accounts of the same runtime as the thread's, because a login and a
 conversation do not cross runtimes (`continue_on` refuses a target of another runtime too, and the run start below tests the runtime the
-same way it tests the account). Another runtime (Codex, Gemini CLI) would
-add its own runtime id and its own two methods, with no new migration. Nothing of that is built; the screens stay Claude-only. For
+same way it tests the account). Codex is the second runtime ([codex](codex.md)): its own runtime id and its two methods, the built-in
+`codex-default` account (store 40) and accounts of its own, whose folder is a `CODEX_HOME`. Another runtime would add the same. For
 Claude the location is the folder `CLAUDE_CONFIG_DIR` names.
 
 For Claude: a configuration folder. Claude Code keeps a login and its conversations in one folder (`~/.claude`) and honours
@@ -71,9 +71,10 @@ which account the run that made that session used (`Store::account_of_session`).
 4. the new run records its account and its own session, and later runs on that account resume it as always.
 
 A run on the same account resumes as before. Because the test compares the account of the conversation with the account of the run, the
-same path is the place a later switch of **runtime** (Claude to Codex to Gemini) goes: a run would record its runtime too, and a
-different runtime starts a session of its own the same way. Kittens could have their own account or runtime through the same field (a
-kitten's runs are already tested against its own sessions). None of that is built.
+same path is the switch of **runtime** (Claude to Codex and back): an account implies its runtime, the check compares runtime and
+account together (`accounts::handoff`), and a different runtime starts a session of its own the same way, with the quiet line "Continued
+on Codex" and the model cleared. A kitten has its own account (and so its own runtime) through the same field: `start_subagent` takes
+`runtime`. See [codex](codex.md).
 
 The person's press is the only thing that changes an account. Nothing here is ever started or switched by Neko itself.
 

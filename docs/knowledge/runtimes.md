@@ -1,7 +1,8 @@
 # Runtimes: the agent CLIs Neko runs (S1, 2026-11-26)
 
 Neko asks for no API key. It runs the agent CLIs already installed and signed in on the Mac, as child processes. Today that is
-Claude Code. Codex is listed in Settings but not run yet.
+Claude Code, and Codex (since 2026-12-17: [codex](codex.md), through `codex app-server`, which has a stream and interactive approvals).
+A thread's runtime is its account's runtime.
 
 ## The contract
 
