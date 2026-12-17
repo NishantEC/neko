@@ -20,7 +20,7 @@ fn has_key(rt: &rune::Runtime<App>, key: &str) -> bool {
 
 #[test]
 fn each_direction_draws_the_three_states_and_its_chip_says_values() {
-    for look in [Look::Pill, Look::Tab, Look::Drawer, Look::Glass] {
+    for look in [Look::Pill, Look::Tab, Look::Drawer, Look::Glass, Look::PillDrawer] {
         set_look(Some(look));
         // Empty new thread, idle in a thread, the agent working.
         for (name, value) in [("new-thread-chips", "Sonnet"), ("task-done-open", "Opus"), ("task-working-live", "Opus")] {
@@ -28,7 +28,7 @@ fn each_direction_draws_the_three_states_and_its_chip_says_values() {
             let chip = label_of(&rt, "chip-model").unwrap_or_else(|| panic!("{look:?} {name}: no model chip"));
             assert!(chip.contains(value), "{look:?} {name}: {chip}");
             assert!(!chip.contains("Default model"), "{look:?} {name}: {chip}");
-            assert!(look == Look::Pill || has_key(&rt, "composer-strip"), "{look:?} {name}: the line under the box");
+            assert!(look == Look::Pill || (look == Look::PillDrawer && name != "new-thread-chips") || has_key(&rt, "composer-strip"), "{look:?} {name}: the line under the box");
         }
     }
     set_look(None);
@@ -40,4 +40,23 @@ fn unset_the_composer_is_todays() {
     let rt = runtime((1200.0, 800.0), false, scene("task-done-open"));
     assert!(label_of(&rt, "chip-access").is_some_and(|l| l.starts_with("Access:")), "today's Access chip");
     assert!(!has_key(&rt, "composer-strip"));
+}
+
+#[test]
+fn the_pill_and_drawer_grows_with_a_long_prompt_and_keeps_its_controls() {
+    set_look(Some(Look::PillDrawer));
+    for (name, input) in [("long-prompt-3-new", "composer-input"), ("long-prompt-20-new", "composer-input"), ("long-prompt-20-working", "reply-input"), ("long-prompt-3-working", "reply-input")] {
+        let rt = runtime((1200.0, 800.0), false, scene(name));
+        let found = rt.elements();
+        let rect = |key: &str| found.iter().find(|e| e.key.as_deref() == Some(key)).map(|e| e.rect).unwrap_or_else(|| panic!("{name}: no {key}"));
+        let boxed = rect(input.trim_end_matches("-input"));
+        let send = rect(if input == "composer-input" { "composer-submit" } else { "reply-submit" });
+        assert!(send[1] + send[3] <= boxed[1] + boxed[3] + 1.0 && send[1] >= boxed[1] + boxed[3] - 70.0, "{name}: the send sits in a footer row at the bottom of the box: {boxed:?} {send:?}");
+        assert!(boxed[3] <= 800.0 * 0.45, "{name}: the box stops growing at about 40% of the window: {boxed:?}");
+        assert!(label_of(&rt, "chip-model").is_some_and(|l| l.contains("Opus") || l.contains("Sonnet")), "{name}: the model chip");
+    }
+    // The drawer stays on top of the box while it grows.
+    let rt = runtime((1200.0, 800.0), false, scene("long-prompt-20-working"));
+    assert!(has_key(&rt, "composer-drawer"));
+    set_look(None);
 }

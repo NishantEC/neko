@@ -26,6 +26,8 @@ pub enum Look {
     Tab,
     /// A band attached above the box that is the agent's live state: working, waiting, what is queued.
     Drawer,
+    /// The pill's look, with the drawer's behaviour attached on top of it in a thread.
+    PillDrawer,
     /// A hairline box on a lifted fill, with a strip under it (T3's anatomy in House).
     Glass,
 }
@@ -44,6 +46,7 @@ pub fn look() -> Look {
                 "pill" => Look::Pill,
                 "tab" => Look::Tab,
                 "drawer" => Look::Drawer,
+                "pilldrawer" => Look::PillDrawer,
                 "glass" => Look::Glass,
                 _ => Look::Today,
             }
@@ -63,7 +66,23 @@ pub fn on() -> bool {
 
 /// Whether the place pickers of New thread are quiet words (not chips).
 pub fn quiet_pickers() -> bool {
-    matches!(look(), Look::Drawer | Look::Glass)
+    matches!(look(), Look::Drawer | Look::Glass | Look::PillDrawer)
+}
+
+/// Whether the box is the pill (alone, or with the drawer on it).
+pub fn is_pill() -> bool {
+    matches!(look(), Look::Pill | Look::PillDrawer)
+}
+
+/// Whether the live drawer is part of the look.
+fn has_drawer() -> bool {
+    matches!(look(), Look::Drawer | Look::PillDrawer)
+}
+
+/// The most lines the pill grows to before it scrolls: 40% of the window's height (22 pt a line, the box's own padding taken off).
+pub fn max_rows() -> usize {
+    let h = crate::sidebar_lab::HEIGHT.with(Cell::get);
+    (((h * 0.4) - 90.0) / 22.0).floor().clamp(3.0, 12.0) as usize
 }
 
 /// The words the chips show: values, never field names.
@@ -283,7 +302,7 @@ pub fn plus_menu(s: &App, t: &Theme, layer: &mut Vec<El>) -> El {
 pub fn tools(s: &App, t: &Theme, layer: &mut Vec<El>) -> Vec<El> {
     let Some(v) = values(s) else { return Vec::new() };
     match look() {
-        Look::Pill | Look::Tab => vec![summary_chip(s, t, layer, &v, false, t.control.sm, true)],
+        Look::Pill | Look::PillDrawer | Look::Tab => vec![summary_chip(s, t, layer, &v, false, t.control.sm, true)],
         Look::Drawer => {
             // One element that takes the room: the mode at the left, the model at the right of it.
             let mut line = row().key("drawer-footer").grow(1000.0).shrink().min_w(0.0).center_y().children(mode_chip_words(s, t, layer));
@@ -308,6 +327,7 @@ pub fn attach_button(t: &Theme) -> El {
 pub fn rows() -> (usize, usize) {
     match look() {
         Look::Pill => (1, 8),
+        Look::PillDrawer => (1, max_rows()),
         Look::Glass => (2, 10),
         Look::Tab | Look::Drawer => (3, 12),
         Look::Today => (4, 12),
@@ -328,7 +348,7 @@ pub fn style_well(well: El, t: &Theme, attached: bool) -> El {
             let w = paint(well, &t.mat.floating.base).radius(t.radius.lg).round_as(t).pt(14.0).pb(8.0).px(16.0).gap(4.0).border(1.0, ink.alpha(0.10));
             w.box_shadow(Shadow { y: 1.0, blur: 2.0, color: ink.alpha(0.05), ..Shadow::default() })
         }
-        Look::Pill | Look::Today => well,
+        Look::Pill | Look::PillDrawer | Look::Today => well,
     }
 }
 
@@ -348,6 +368,10 @@ pub struct PillArgs<'a> {
     pub attachments: Vec<El>,
     pub lead: El,
     pub tools: Vec<El>,
+    /// Something is joined to the top edge (the drawer): the top corners are square.
+    pub attached: bool,
+    /// About how many characters fit on a line, to know when the words wrap.
+    pub per_line: usize,
 }
 
 /// The pill: one row, at least 48 high, half-round; the text grows it into a rounded box when it wraps. `+`, the words, the model chip
@@ -405,8 +429,17 @@ pub fn pill_box(t: &Theme, a: PillArgs<'_>) -> El {
     }
     let slop = t.control.slop(h);
     let send_button = hit_area(&key, face, slop, slop, press);
-    let bar = row().key(format!("{}-bar", a.key)).w_full().min_h(48.0).pl(t.space.at(1.5)).pr(t.space.at(2.0)).gap(t.space.at(2.0)).items_end().pb(6.0).pt(6.0).child(a.lead).child(col().grow(1.0).shrink().min_w(0.0).justify_center().min_h(36.0).child(field)).children(a.tools).child(send_button);
-    let mut well = col().key(a.key.to_owned()).role("group").label("Message composer").w_full().radius(24.0).round_as(t);
+    // One line: a round bar with everything in it. Wrapped or several lines: the box keeps its radius and the controls drop to a footer
+    // row under the text (the text then has the whole width, and the controls stay where the eye knows them).
+    let text = &a.edit.text;
+    let per_line = a.per_line.max(10);
+    let multi = text.contains('\n') || text.chars().count() > per_line;
+    let est: usize = text.split('\n').map(|l| l.chars().count().max(1).div_ceil(per_line)).sum();
+    // Past its most the text scrolls inside, fading under the top edge.
+    let overflow = est > a.rows.1;
+    let r = 24.0;
+    let corners = if a.attached { [0.0, 0.0, r, r] } else { [r; 4] };
+    let mut well = col().key(a.key.to_owned()).role("group").label("Message composer").w_full().corners(corners).round_as(t);
     well = field_paint(t, well);
     if !disabled && let Some((w, o, c)) = recipes::field(t).root.live().focus_ring {
         well = well.focus_within_ring(w, o, c);
@@ -414,7 +447,17 @@ pub fn pill_box(t: &Theme, a: PillArgs<'_>) -> El {
     if !a.attachments.is_empty() {
         well = well.child(row().key(format!("{}-attachments", a.key)).w_full().gap(t.space.at(2.0)).flex_wrap().px(t.space.at(3.0)).pt(t.space.at(2.5)).children(a.attachments));
     }
-    well.child(bar)
+    if multi {
+        let mut text_box = col().key(format!("{}-text", a.key)).w_full().px(t.space.at(4.5)).pt(t.space.at(3.5)).pb(t.space.at(1.0)).child(field);
+        if overflow {
+            text_box = text_box.clip_fade(0.0, 20.0, 0.0, 0.0);
+        }
+        let footer = row().key(format!("{}-bar", a.key)).w_full().pl(t.space.at(1.5)).pr(t.space.at(2.0)).pb(6.0).pt(2.0).gap(t.space.at(2.0)).center_y().child(a.lead).child(row().grow(1.0)).children(a.tools).child(send_button);
+        well.child(text_box).child(footer)
+    } else {
+        let bar = row().key(format!("{}-bar", a.key)).w_full().min_h(48.0).pl(t.space.at(1.5)).pr(t.space.at(2.0)).gap(t.space.at(2.0)).items_end().pb(6.0).pt(6.0).child(a.lead).child(col().grow(1.0).shrink().min_w(0.0).justify_center().min_h(36.0).child(field)).children(a.tools).child(send_button);
+        well.child(bar)
+    }
 }
 
 // ---- what is joined to the box ------------------------------------------------------------------------------------------------
@@ -435,7 +478,7 @@ fn drawer_request(s: &App) -> Option<neko_protocol::Permission> {
 
 /// Whether the drawer answers the open thread's request (so the card above the composer is not drawn).
 pub fn drawer_has_request(s: &App) -> bool {
-    look() == Look::Drawer && drawer_request(s).is_some()
+    has_drawer() && drawer_request(s).is_some()
 }
 
 fn text_action(t: &Theme, key: &str, words: &str, ink: rune::Color, press: impl Fn(&mut App) + 'static) -> El {
@@ -467,6 +510,10 @@ fn drawer_band(s: &App, t: &Theme) -> Option<El> {
                 .child(text_action(t, "drawer-allow", "Allow", t.ink(), move |s: &mut App| s.decide(&id, neko_protocol::Decision::AllowOnce)))
                 .child(text_action(t, "drawer-deny", "Deny", t.c.danger.fg, move |s: &mut App| s.decide(&id2, neko_protocol::Decision::Deny))),
         );
+        // The reason, under it in the second ink: the full explanation without a click (the card above the box stays for plans and questions).
+        if look() == Look::PillDrawer && !p.why.is_empty() {
+            band = band.child(text(p.why.clone()).key("drawer-why").font(t.ty.xs).color(t.ink_muted()).wrap().min_w(0.0).pl(t.space.at(9.5)).pr(t.space.at(4.0)).pb(t.space.at(2.0)));
+        }
     } else if running {
         let (step, n) = s
             .book()
@@ -510,7 +557,7 @@ pub fn compose(s: &App, t: &Theme, well: El, ring: Option<El>) -> (El, Option<El
             }
             (col().key("composer-stack").w_full().child(tab(t, left, ring.into_iter().collect(), 34.0)).child(divider(t)).child(well), None)
         }
-        Look::Drawer => match drawer_band(s, t) {
+        Look::Drawer | Look::PillDrawer => match drawer_band(s, t) {
             Some(band) => (col().key("composer-stack").w_full().child(band).child(divider(t)).child(well), ring),
             None => (well, ring),
         },
@@ -522,7 +569,7 @@ pub fn compose(s: &App, t: &Theme, well: El, ring: Option<El>) -> (El, Option<El
 pub fn attached(s: &App) -> bool {
     match look() {
         Look::Tab => s.open_task().is_some(),
-        Look::Drawer => {
+        Look::Drawer | Look::PillDrawer => {
             let running = s.open_is_running();
             running || drawer_request(s).is_some() || s.book().is_some_and(|b| !b.queued.is_empty())
         }
@@ -532,7 +579,7 @@ pub fn attached(s: &App) -> bool {
 
 /// Whether the old cards above the composer (queued messages, the activity bar) give way to the drawer.
 pub fn drawer_replaces_cards() -> bool {
-    look() == Look::Drawer
+    has_drawer()
 }
 
 /// Under the box of an open thread.
@@ -549,7 +596,7 @@ pub fn thread_strip(s: &App, t: &Theme, layer: &mut Vec<El>, ring: Option<El>) -
             }
             Some(r.child(access_words_button(s, t, layer, &v, 24.0)).children(ring))
         }
-        Look::Pill | Look::Today => None,
+        Look::Pill | Look::PillDrawer | Look::Today => None,
     }
 }
 
@@ -606,9 +653,22 @@ pub fn new_page(s: &App, t: &Theme, layer: &mut Vec<El>, band: Option<El>, boxed
     let v = values(s);
     let stack = |kids: Vec<El>| col().w_full().gap(t.space.at(1.5)).children(band).children(kids);
     match look() {
-        Look::Pill => {
+        Look::Pill | Look::PillDrawer => {
             let centre = col().key("new-thread-pill").w_full().child(glow(t)).child(boxed);
-            let mut out = vec![headline(s, t, true), stack(vec![centre])];
+            let mut kids = vec![centre];
+            // Pill and drawer: the context line under the pill, on a new thread only (in a thread it is in the `+` menu).
+            if look() == Look::PillDrawer {
+                let mut context = row().key("composer-strip").w_full().px(t.space.at(3.0)).gap(t.space.at(0.5)).center_y().min_h(28.0).justify_center();
+                let n = pieces.len();
+                for (i, p) in pieces.into_iter().enumerate() {
+                    context = context.child(p);
+                    if i + 1 < n {
+                        context = context.child(text("\u{b7}").font(t.ty.xs).color(t.ink_faint()).a11y_hidden());
+                    }
+                }
+                kids.push(context.children(line));
+            }
+            let mut out = vec![headline(s, t, true), stack(kids)];
             out.extend(cat_chips(s, t));
             out
         }

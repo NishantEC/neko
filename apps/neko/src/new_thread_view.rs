@@ -137,10 +137,10 @@ fn composer(s: &App, t: &Theme, layer: &mut Vec<El>) -> El {
     let phase = if busy { Phase::Disabled } else { Phase::Ready };
     let attachments = crate::attach_view::chips(s, t, layer);
     crate::attach_view::menu(s, t, layer);
-    let field = if crate::chips::options::look() == crate::chips::options::Look::Pill {
+    let field = if crate::chips::options::is_pill() {
         let lead = crate::chips::options::plus_menu(s, t, layer);
         let tools = crate::chips::options::tools(s, t, layer);
-        crate::chips::options::pill_box(t, crate::chips::options::PillArgs { key: "composer", edit: &s.draft, access: std::rc::Rc::new(|s: &mut App| &mut s.draft), placeholder: "Describe the work".to_owned(), phase, rows: (1, 8), on_submit: std::rc::Rc::new(|s: &mut App| s.submit()), on_stop: None, spellcheck: true, attachments, lead, tools })
+        crate::chips::options::pill_box(t, crate::chips::options::PillArgs { key: "composer", edit: &s.draft, access: std::rc::Rc::new(|s: &mut App| &mut s.draft), placeholder: "Describe the work".to_owned(), phase, rows: crate::chips::options::rows(), on_submit: std::rc::Rc::new(|s: &mut App| s.submit()), on_stop: None, spellcheck: true, attachments, lead, tools, attached: false, per_line: 72 })
     } else {
         let mut field = PromptInput::new("composer", &s.draft, |s: &mut App| &mut s.draft).placeholder(if crate::chips::options::look() == crate::chips::options::Look::Glass { "Ask anything. @ files, / commands" } else { "Describe the work" }).spellcheck(true).rows(crate::chips::options::rows().0, crate::chips::options::rows().1).phase(phase).on_submit(|s: &mut App| s.submit());
         // The `+`, the attachments and the `@` and `/` menus, as in a thread's composer (`attach_view.rs`).

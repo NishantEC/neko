@@ -382,7 +382,7 @@ message may carry. In a narrow window the pane is a sheet; it closes when the el
 
 ## Composer options (a design probe, development builds only)
 
-`NEKO_COMPOSER=pill|tab|drawer|glass` in a debug build draws the composer, and New thread's page around it, in one of four directions,
+`NEKO_COMPOSER=pill|tab|drawer|glass|pilldrawer` in a debug build draws the composer, and New thread's page around it, in one of five directions,
 so one can be chosen from real renders; unset, and always in a release build, the composer is today's. House's colours, texture, words
 and cat faces stay; the box, its places and the page change. Controls open today's menus or a plain stand-in popover; the behaviour
 behind them is not rebuilt. The code is `apps/neko/src/composer_options.rs` (a child of `chips`); `tests/composer_options.rs` draws each
@@ -402,3 +402,12 @@ direction in three states.
 The chip shows what is chosen, "Auto" when nothing is. Not in the probe: a red stop in glass and the send icon showing steer or
 queue (rune-ui's `PromptInput` has one ink arrow and one ink stop; the pill has its own send), mentions in the pill, the Account section
 of the popover, and the kitten and clowder cards inside the drawer.
+- **pilldrawer (the owner's pick).** The pill's look with the drawer's behaviour on top of it. New thread: a centred headline, the glow, the
+  round bar, the context line (project, place, branch) under it, then "Ask miso" chips. In a thread: the slim round bar only; the place,
+  the branch and the access are in its `+` menu. The drawer joins the pill (the pill's top corners square off under it): working
+  ("Working · what it does · step N" with Stop), waiting for a plain permission ("Waiting for you · Run a command: ..." with Allow and
+  Deny, and the reason under it on a second line, so the explanation needs no click), and the queued messages as rows in it.
+  **Growth:** one line is a round bar with everything on that line; when the words wrap or a second line starts it becomes a rounded box
+  (radius stays 24) and the `+`, the model chip and the send drop to a footer row under the text, so the text has the whole width and
+  the controls stay where the eye knows them. It grows to about 40% of the window's height (10 lines at 800 high) and then scrolls inside,
+  fading under its top edge; the drawer stays attached. Dev scenes: `long-prompt-{1,3,20}-{new,working}`.

@@ -1138,11 +1138,14 @@ pub fn task_view(s: &App, t: &Theme, layer: &mut Vec<El>) -> El {
     let option = crate::chips::options::on();
     let ring = context_ring(s, t, book, layer);
     let mut strip_ring = None;
-    let boxed = if crate::chips::options::look() == crate::chips::options::Look::Pill {
+    let boxed = if crate::chips::options::is_pill() {
         let lead = crate::chips::options::plus_menu(s, t, layer);
         let tools = crate::chips::options::tools(s, t, layer);
         strip_ring = ring;
-        crate::chips::options::pill_box(t, crate::chips::options::PillArgs { key: "reply", edit: &reply, access: Rc::new(|s: &mut App| s.reply_mut()), placeholder, phase, rows: (1, 8), on_submit: Rc::new(|s: &mut App| s.follow_up()), on_stop: Some(Rc::new(|s: &mut App| s.ask_stop())), spellcheck: true, attachments, lead, tools })
+        let attached = crate::chips::options::attached(s);
+        let rows = (1, if crate::chips::options::look() == crate::chips::options::Look::PillDrawer { crate::chips::options::max_rows() } else { 8 });
+        let pill = crate::chips::options::pill_box(t, crate::chips::options::PillArgs { key: "reply", edit: &reply, access: Rc::new(|s: &mut App| s.reply_mut()), placeholder, phase, rows, on_submit: Rc::new(|s: &mut App| s.follow_up()), on_stop: Some(Rc::new(|s: &mut App| s.ask_stop())), spellcheck: true, attachments, lead, tools, attached, per_line: 48 });
+        crate::chips::options::compose(s, t, pill, None).0
     } else {
         let mut composer = PromptInput::new("reply", &reply, |s: &mut App| s.reply_mut()).placeholder(placeholder).spellcheck(true).phase(phase).on_submit(|s: &mut App| s.follow_up()).on_stop(|s: &mut App| s.ask_stop());
         if option {

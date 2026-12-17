@@ -48,6 +48,11 @@ pub const SCENES: &[Scene] = &[
     ("tasks-home", |s| { tasks_home(s); finish(s) }),
     ("task-working", |s| { task_working(s); finish(s) }),
     ("task-working-live", |s| { task_working_live(s); finish(s) }),
+    ("long-prompt-1-working", |s| { long_working(s, 1); finish(s) }),
+    ("long-prompt-3-new", |s| { long_new(s, 3); finish(s) }),
+    ("long-prompt-3-working", |s| { long_working(s, 3); finish(s) }),
+    ("long-prompt-20-new", |s| { long_new(s, 20); finish(s) }),
+    ("long-prompt-20-working", |s| { long_working(s, 20); finish(s) }),
     ("task-stopping", |s| { task_stopping(s); finish(s) }),
     ("task-stopping-asking", |s| { task_stopping_asking(s); finish(s) }),
     ("task-needs-you", |s| { task_needs_you(s); finish(s) }),
@@ -2515,3 +2520,30 @@ fn task_from_round(s: &mut App) {
 }
 
 
+
+/// A prompt of `n` lines: a sentence, three lines of asking, or a pasted list (the composer's growth is looked at with these).
+fn long_prompt(n: usize) -> String {
+    match n {
+        1 => "Also check the help pages".to_owned(),
+        3 => "Find out why the nightly build is slow.\nStart with the cache settings and the test job.\nReport what you find before changing anything.".to_owned(),
+        _ => {
+            let mut lines = vec!["Here is the list from the review. Work through it in order and say what you changed:".to_owned()];
+            for i in 1..n {
+                lines.push(format!("{i}. Rename the Settings label in the {} screen and check its shortcut still works", ["toolbar", "menu", "help", "sidebar", "palette"][i % 5]));
+            }
+            lines.join("\n")
+        }
+    }
+}
+
+/// New thread with a long prompt in the box.
+fn long_new(s: &mut App, lines: usize) {
+    new_thread_chips(s);
+    s.draft = TextEdit::new(&long_prompt(lines));
+}
+
+/// A working thread with a long prompt typed in the reply box.
+fn long_working(s: &mut App, lines: usize) {
+    task_working_live(s);
+    *s.reply_mut() = TextEdit::new(&long_prompt(lines));
+}
