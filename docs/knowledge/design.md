@@ -106,9 +106,10 @@ Its header is 44 high: the place's name in the base step, semibold, then its gho
 page) and Cats (`Place::has_panel`); Inbox, Schedules, Catch up, Usage, Help and Settings hide it and the main area takes its width.
 
 **Filipiuk's rule.** "Home", every section's header, each row's lead (a face, a mark, a folder) and the quiet line's icon start at
-one x, 16 points from the panel's left edge (`ICON_X`), and so does the first face of Home's cats; every title, name and line starts at
-another, 44 (`TEXT_X`). The hover and selected pills reach 8 points left of the first. Ages end 16 points from the panel's right,
-mirrored (tested).
+one x, 18 points from the panel's left edge (`ICON_X`; T3 Code's 18, since 2026-12-17: a row's padding `ROW_PX` is 10), and so does
+the first face of Home's cats; every title, name and line starts at another, 46 (`TEXT_X`). A thread's row is the exception, as in
+T3: its badge, title and branch all start at `ICON_X`. The hover and selected pills reach 10 points left of the first. Ages end 18
+points from the panel's right, mirrored (tested).
 
 **Rhythm** (`draw.rs`; measured from the laid-out tree by `tests/sidebar_rhythm.rs`):
 
@@ -117,9 +118,12 @@ mirrored (tested).
 | A section's header (Cats, Threads, Projects) | 28 |
 | A cat on Home (a cell: the face over the name), 48 wide | 56 |
 | "+ New cat" alone on an empty Neko (one compact line) | 32 |
-| A two-line row (a thread; a cat in the Cats place) | 44 |
+| A thread's row where the list crosses projects (Home's Threads, All, the quiet line's list): 4 + 24 + 24 + 18 + 7 | 77 |
+| A thread's row in its project's card (no project line): 4 + 24 + 18 + 7 | 53 |
+| A two-line row (a cat in the Cats place) | 44 |
 | A one-line row (a project card's header, a clowder thread, a quiet row) | 30 |
-| Between stacked rows, and a header and its first row | 2 |
+| Between thread rows (`THREAD_GAP`; T3's 83 point pitch) | 6 |
+| Between other stacked rows, and a header and its first row | 2 |
 | Between project cards | 8 |
 | Between Home's sections | 20 |
 
@@ -127,12 +131,39 @@ A header sits 2 points over its rows and 20 under the section above: it belongs 
 wash. A project card's header is a label holding two buttons (the name, the chevron): a faint wash under the pointer, none pressed,
 the focus ring for the keys.
 
-**A thread's row** is 44 points, two lines. It leads with one mark (`status_mark.rs`): the turning ring, the amber or red dot, or at
-rest the blue unread dot; an unread title is semibold either way. Line 1: the title in the sm step, cut with an ellipsis (its whole
-title is its name and its tooltip), its age in tabular xs at the right. Line 2 in xs: the project (where the list crosses projects) ·
-the state word (Inbox amber, Failed red, Working, Done, else its last line) · the pull request (its number, green while open) ·
-its kittens (a paw and the count), apart by faint middle dots. The open row is House's raised pebble (the selected wash where
-everything is flat).
+**A thread's row** has T3 Code's anatomy (2026-12-17; measured from T3's own screenshot at 1440 x 900, and its
+`SidebarThreadRow.tsx`), in House's colours and type. Three lines, 77 points with 6 between rows; no lead column:
+
+1. **The top line** (24), where the list crosses projects: the project's badge (`draw::badge`, 16 points, a quarter-round corner,
+   its monogram in the project's hue, bold, on a 14% wash of the hue; `draw::monogram` is T3's rule: "acme-api" is AA, "t3code" T3,
+   "postplan" PN), 8 points, the project's name in xs and the second ink; at the right the status (`top_right`): Neko's status mark
+   and its word while it works ("Working"), needs the person ("Waiting for you", amber) or failed ("Failed", red), "Done" once it
+   finished, else its age in tabular xs and the third ink. The blue unread dot stands before an age.
+2. **The title** (24), the sm step, semibold while unread, cut with an ellipsis (its whole title is its name and its tooltip).
+3. **The third line** (18), xs: "Snoozed until…", "Put away" or "Archived"; else the branch (cut in the middle); else, needing the
+   person or failed, its word in amber or red (the top line then shows the mark and the age, so the word is said once); else the
+   agent's last line; then the pull request (its number, green while open)
+   and the kittens (a paw and the count), apart by faint middle dots; at the right edge the provider's mark (below), 14 points.
+
+Badge, title and branch share one left edge, `ICON_X`. In a project's card the top line goes (the card names the project) and the
+status stands at the title's right: 53 points. The open row is House's raised pebble (the selected wash where everything is flat).
+
+## Provider marks
+
+Claude's mark (Claude's orange), OpenAI's for Codex (the ink: black in light, white in dark) and Gemini's spark (its own colours),
+`.svg` files in `apps/neko/assets/providers/` (their source and licences: the README there, `NOTICE`), drawn by
+`provider_mark.rs` wherever Neko names the agent that does the work, as T3 Code does:
+
+- the composer's Model chip ("✳ Sonnet") and, with more than one provider, the Provider chip: 14 points before the words;
+- each thread row's right edge, the provider of its newest run (`App::provider_of`: the newest run's runtime the window has, else
+  its account's, else Settings' choice for new threads);
+- each kitten's row in the transcript's card (before "Kitten 1"), and its line in the pane's Kittens (Neko's lineage): the mark in
+  place of the status glyph, with a small dot at its lower right while it is live (the accent while it works, amber when it needs
+  the person, red when it failed), ringed in the pane's ground, as T3's lineage;
+- Settings ▸ Agent CLIs (before each CLI's name) and ▸ Accounts (before each account's name);
+- the "Continued on Codex" line, in place of the info sign.
+
+The marks are their owners' trademarks, used only to name the provider.
 
 **A project's card** is a step lifted from the panel (`draw::tile_bg`), a hairline, radius 14 + 4: the folder in the project's tint
 (eight hues, taken toward the ink until they read), the name in sm semibold with its chevron, the amber count when something waits;
@@ -283,6 +314,17 @@ up and in); a tile's colours spring as its cat's state changes. Under Reduce Mot
 rune-ui 0.10.0 gave Neko the portrait, the turn header and well bubble, neutral marks, the diff's figures and foot, the theme's
 identity ramp, type steps and scrim. What Neko still builds itself, and what would let it stop, is in
 `docs/knowledge/rune-ui-in-neko.md`, "What rune-ui cannot do here".
+
+**One left edge in the thread (waiting on rune-ui 0.13.1).** T3 Code starts "Worked for 20s ›", the answer under it and the
+"Waiting on 4 subagents" line's mark at one x. Neko's "Worked for" fold is rune-ui's `FoldLine`, which always puts a 16 point lead
+slot and 6 points of padding before its words, so they start about 30 points right of the answer. The fix is upstream:
+`FoldLine::flush(true)` (agent 0.10.1; the face's padding pulled out past the edge, no wrench standing in for a missing lead).
+Once it is released Neko takes it with `rune-ui update` and then, in its own code: `.flush(true)` on the "Worked for" fold
+(`task_view::run_block`) and on each step's line (`turn::step`, its mark then on the edge); the `pl(t.space.at(1.5))` removed from
+the quiet "Worked for" line with no steps (and its blank lead), the live line (`turn::live_line`) and the waiting line
+(`subagents_view::waiting_line`), so their marks stand on the edge too. Notices, the kitten card, the answer and the change line
+already start on the column's edge. Until then the fold and those lines keep the step inset they share today, so nothing is half
+moved.
 
 ## The right pane
 

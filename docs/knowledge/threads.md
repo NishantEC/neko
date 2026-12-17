@@ -65,18 +65,28 @@ Migration 9 reads every existing task as read as of its last activity and fills 
 
 ## What a row shows
 
-- **The status mark** (`status_mark.rs`), 12 points in a 16 point slot, in place of the cat's portrait: an amber dot for Waiting for you,
-  a red dot for Failed, a small turning ring in the identity teal for Working (still under Reduce Motion), the same ring held still in the second ink for
-  Waiting (the thread is not busy), nothing for Idle. A face
-  now means a cat. Colours are taken toward their strong ink until they reach 3:1 (dots) and 4.5:1 (ring) against the panel.
-- **Line 1:** the title (semibold while unread), and at the right the age (`now`, `2m`, `3h`, `Mon`, `Oct 3`) or **Working** in
-  teal, only while the mark is the working ring: a thread that needs the person shows its age beside the amber dot, never "Working". Under the pointer the age gives way to a menu: Mark as unread (or read), Remove thread….
-- **Line 2**, the first that applies: the thread's state as `describe` says it ("The status", below): `Waiting for you · Run cargo test` in
-  amber (a kitten's request reads `Needs you · Run a command · Kitten 1`), `Failed · Claude Code is not signed in.` in red,
-  `Stopped · You stopped it.`, `Interrupted · Neko closed while this was running. Its work so far is kept.`, `Waiting · Napping until
-  18:00` or `Waiting · On Kitten 1`; else what its kittens do ("2 kittens working", "1 kitten working, 1 waiting its turn", "2 draft
-  kittens"; `App::thread_line`); else the agent's latest line. A thread that has said nothing yet says what it is ("Not started",
-  "Working…").
+T3 Code's thread row (2026-12-17; the measurements and the drawing are in `design.md`, "Sidebar" and "Provider marks"): three
+lines, and where the list crosses projects the first names the project.
+
+- **The top line:** the project's badge (its monogram in its hue) and its name; at the right the status, where T3 puts "Done" or
+  "Waiting 18s". **The status mark** (`status_mark.rs`), 12 points, and its word: a small turning ring in the identity teal and
+  "Working" (still under Reduce Motion), an amber dot and "Waiting for you", a red dot and "Failed"; "Done" when the last run finished;
+  else the age (`now`, `2m`, `3h`, `Mon`, `Oct 3`), with the blue unread dot before it while unread. Colours are taken toward their
+  strong ink until they reach 3:1 (dots) and 4.5:1 (ring) against the panel. A face means a cat. In a project's card the top line
+  goes (the card names the project) and the status stands at the title's right.
+- **The title** (semibold while unread).
+- **The third line**, the first that applies: "Snoozed until tomorrow 9:00", "Put away" or "Archived"; else **the branch** it works on (`App::branch_of`: the Overview's
+  branch once read; else its own copy's `neko/<last eight of its id>` when a run of it worked there, or when its project is a
+  repository and it did not choose the folder itself; else, in the folder itself, the branch that checkout is on); else, for a
+  thread that needs the person or failed, its word ("Waiting for you" in amber, "Failed" in red), and the top line keeps only the mark
+  and the age, so the word is said once (`draw::word_below`). Never the question itself: the thread's card says it, once on screen
+  (`tests/pager.rs`, "the question is on screen once"). Else its state
+  as `describe` says it (`Stopped · You stopped it.`, `Waiting · On Kitten 1`), what its kittens do ("2 kittens working";
+  `App::thread_line`) or the agent's latest line ("Not started" for one that has said nothing). Then the PR and the kittens' paw.
+  At the right edge **the provider's mark**: Claude, Codex or Gemini, the runtime of its newest run (`App::provider_of`).
+- **Whether a project is a repository** comes from `list_branches`, asked once for every project when the projects arrive
+  (`App::ask_every_branch`; no model, nothing written). A thread's own branch is not on the wire yet: a `branch` on `Task` from
+  the daemon would let every row say it at once (a next slice).
 
 ## The status
 
