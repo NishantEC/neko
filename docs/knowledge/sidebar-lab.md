@@ -13,8 +13,8 @@ again.
 ## The mock data is for more than the sidebar
 
 `sidebar_lab::generate`, the presets (Empty, New user, Power user, Extreme), `Counts` and the types (`Data`, `LabProject`,
-`LabThread`, `LabCat`) are a seeded, placeholder-only model of a person's Neko: projects, threads in every state (needs you,
-working, failed, done, idle; unread, snoozed, settled; pull requests, kittens; where each works) and cats with their clowders. None
+`LabThread`, `LabCat`) are a seeded, placeholder-only model of a person's Neko: projects, threads in every state (waiting for you,
+working, failed, done, idle; unread, snoozed, put away; pull requests, kittens; where each works) and cats with their clowders. None
 of it is the sidebar's: another screen's lab or scene can take the same data and map it onto its own view model, as
 `Lab::view_data` maps it onto the sidebar's.
 
@@ -34,7 +34,7 @@ press names an `Act` (open a thread, a cat, a project, a place; fold; New thread
 `sidebar::real::act` in the app, `sidebar_lab::act` in the lab. So the lab can never drift from what the app shows.
 
 In the lab a press changes only the lab: a place with a panel (Home, Threads, Cats: `Place::has_panel`) shows in the panel
-(`Lab::rail`); Needs you, Rounds, Briefing, Usage, Help and Settings light their tile and hide the panel, as their pages do in the app
+(`Lab::rail`); Inbox, Schedules, Catch up, Usage, Help and Settings light their tile and hide the panel, as their pages do in the app
 (`Lab::page`; `Lab::rail` is kept for when a place with a panel comes back, and `sidebar-lab-needs` shows the rail and the card
 holding only the main area); a row or a button is
 selected (`Lab::selected`); a fold flips. There are no menus in the lab.
@@ -52,7 +52,7 @@ the lab's source and the shared drawing (`sidebar/draw.rs`, `sidebar/model.rs`) 
 A floating card pinned bottom-right (House's floating surface, a hairline, an overlay's shadow), draggable by its header, folding to
 a pill (`Lab · fake data`). Controls: the data preset (Empty; New: 1 project, 2 threads; Power: 8 projects, 120 threads, 6 cats;
 Extreme: 20 projects, 500 threads, 8 cats, long titles), steppers for projects, threads per project and cats, a stepper for each
-state's count (needs you, working, failed, unread, PRs, kittens, snoozed, settled; the data holds exactly these), long titles, light /
+state's count (waiting for you, working, failed, unread, PRs, kittens, snoozed, put away; the data holds exactly these), long titles, light /
 dark / system, the window's width (760, 1024, 1280), Fold all, Open all and Shuffle (new data, same preset). Every change applies at
 once. The panel scrolls inside when the window is short. There is no option switch: there is one design.
 
@@ -60,5 +60,5 @@ once. The panel scrolls inside when the window is short. There is no option swit
 
 `apps/neko/src/sidebar_lab/`: `mod.rs` (the state, the presets, the mock data and its generator, `Lab::view_data` and `Lab::side`,
 `act`, the scenes) and `overlay.rs`. Scenes: `sidebar-lab-home`, `-cats`, `-threads`, `-needs`, `-states` (a selected row, a folded card, a
-card's "and N more" and the snoozed and settled list open), `-empty`, `-empty-cats`, `-new`, `-extreme`, `-extreme-cats`, `-pill`.
+card's "and N more" and the snoozed and put away list open), `-empty`, `-empty-cats`, `-new`, `-extreme`, `-extreme-cats`, `-pill`.
 Tests: `tests/sidebar.rs` (the drawing on the lab's data, and the real app's sidebar) and `tests/sidebar_lab.rs` (the lab itself).

@@ -23,10 +23,10 @@ Own copy scenario: `copy-ready-to-run` (a placeholder JS project, acme-web, with
 
 `usage` plays the fake CLI's `usage:` script (limit windows and cache figures as Claude Code reports them, and a kitten): the rail's Usage tile (the page, its tile lit; the sidebar's foot meter is gone), the Usage page's bars, tokens, cache-hit rate, cost and the kitten under its thread (`usage.md`).
 
-`recipes` (the Recipe chip, its menu with the three recipes, Build, then review chosen, a task that edits files, then the review run: the Review pass note and "Reviewed: nothing to fix"; `recipes.md`).
+`recipes` (the Workflow chip, its menu with the three workflows, Build, then review chosen, a task that edits files, then the review run: the Review pass note and "Reviewed: nothing to fix"; `recipes.md`).
 `model-costs` runs a thread seven times (default, three on Sonnet, three on Opus), opens the Model menu to read each model's own average and the footnote, and follows Compare to Usage's By model split (`composer.md`).
 
-`busy-provider` plays the fake CLI's `busy` script: the retrying line, the card, Needs you, and Try again ending in a finished run.
+`busy-provider` plays the fake CLI's `busy` script: the retrying line, the card, Inbox, and Try again ending in a finished run.
 
 Card scenarios (`needs-you.md`, "The card above the composer"): `pager-keys` (the fake CLI's `askmany` asks three things at once, two questions of Claude Code's own and a request; they are one card, "1 of 3", answered with keys only: digits, ⇧⌘., ⌘↩ twice; the agent's last words say what each answer was) and `pager-next-thread` (⇧⌘. from one thread to the next that needs the person, a plan approved with ⌘↩, a question answered with a digit).
 
@@ -114,7 +114,7 @@ Claude Code (2026-11-28: `real-crew`, `real-make-cattain` twice, `real-kittens-o
 | `real-long-bash` | `sleep 400` with timeout 600000: done, not stalled; then Stop ends a run quickly and a follow-up resumes | roast batch 1: an open tool is never stalled |
 | `real-permissions` | in Ask, a hook script in `.claude/hooks/` asks in the destructive form with no Always and is denied; a kitten's `env` holds no `NEKO_MCP_SECRET` | roast batch 2: protected paths, the MCP secret |
 | `real-model-chip` | Haiku chosen on the Model chip; the second run reports haiku. Written, not yet run (the spend needs the owner's OK) | S15a: the chip reaches the real CLI |
-| `real-plan-mode` | ExitPlanMode reaches the person as a request, counted in Needs you, nothing written before it is allowed | roast batch 2: ExitPlanMode is not internal |
+| `real-plan-mode` | ExitPlanMode reaches the person as a request, counted in Inbox, nothing written before it is allowed | roast batch 2: ExitPlanMode is not internal |
 | `real-project-mcp` | a temp project with a `.mcp.json` (the fake MCP server); its card allowed; a real thread in the project names the MCP servers it was given and the reply has the project's server, so the real CLI's init listed it with `--strict-mcp-config` on. Written, not yet run (real model calls) | project MCP servers |
 | `real-email` | a real Gmail account with an app password: Check, a read, a send that waits for Send, Remove. Written for the owner (`cli: manual`), not run | Lane B2: Email |
 | `real-browser` | the installed Chrome started on a profile of its own and driven over CDP by a real agent; the tab shows the real page. Written, not yet run (real Chrome, real model calls) | Lane D: the browser plugin |
@@ -154,23 +154,23 @@ rig killed by SIGKILL leaves none, and a window run's app passes its own PID to 
 
 `checks-fix` (checks, `checks.md`): acme-api's page lists `make test` read from its Makefile with checks off and why; the person turns them on; a thread's check fails (card "1 of 1 failed"), Neko sends the failure back (a note, never as the person's words), the agent fixes it and the second card says "Check passed · Try 2 of 3".
 
-## The rounds scenarios
+## The schedules scenarios
 
-`rounds` makes a round from the Rounds page (mochi, acme-api, Run now only), runs it now, checks the task is mochi's in acme-api and
-says where it came from, opens the history, switches the round off and removes it (the task stays). `rounds-due` starts the daemon
+`rounds` makes a schedule from the Schedules page (mochi, acme-api, Run now only), runs it now, checks the task is mochi's in acme-api and
+says where it came from, opens the history, switches the schedule off and removes it (the task stays). `rounds-due` starts the daemon
 with `NEKO_DEBUG_CLOCK=1` and moves the scheduler's clock with the `clock` step (`{"do": "clock", "minutes": 361}`, which sends
-`debug_clock`): the round starts by itself and its step waits in Needs you (ask mode); the next time is skipped with its reason;
+`debug_clock`): the schedule starts by itself and its step waits in Inbox (ask mode); the next time is skipped with its reason;
 pause all holds the third; after the request is denied a later time makes a second task. The step works only against a debug
 daemon started with that variable; a release daemon refuses it (`rounds.md`).
 
-## The briefing scenarios
+## The catch up scenarios
 
-`briefing` makes a round (every day, a minute from now, so the daemon is started with `TZ=UTC` and the step's words say `{{utc+1}}`, the UTC time N minutes from now), a task that finishes and one that waits on a request (ask mode), waits for the round to start by itself, opens the Briefing (⌘4) and checks its sections and the first sentence of each answer, answers the request from the page, marks it read with ⌘↩, checks "You're caught up" and that New thread's Briefing line is gone, then finishes a new task and checks the line comes back. `briefing-morning` sets the morning time three hours ahead in Settings ▸ Briefing, moves the scheduler's clock past it (`clock`) and checks one notification, "Your briefing: 1 finished, 1 needs you", in the notification log, none more when the clock moves on the same day, and the same counts on the page. Headless runs have no system to post to: the driver gives the app a poster that writes to the run's `notify.jsonl` in the form the window runs' log has, so `notified`, `withdrawn` and `posts` (`{max, titled}`: only the posts whose title starts so) are checked the same way in both.
+`briefing` makes a schedule (every day, a minute from now, so the daemon is started with `TZ=UTC` and the step's words say `{{utc+1}}`, the UTC time N minutes from now), a task that finishes and one that waits on a request (ask mode), waits for the schedule to start by itself, opens the Catch up (⌘4) and checks its sections and the first sentence of each answer, answers the request from the page, marks it read with ⌘↩, checks "You're caught up" and that New thread's Catch up line is gone, then finishes a new task and checks the line comes back. `briefing-morning` sets the morning time three hours ahead in Settings ▸ Catch up, moves the scheduler's clock past it (`clock`) and checks one notification, "Your catch up: 1 finished, 1 waiting for you", in the notification log, none more when the clock moves on the same day, and the same counts on the page. Headless runs have no system to post to: the driver gives the app a poster that writes to the run's `notify.jsonl` in the form the window runs' log has, so `notified`, `withdrawn` and `posts` (`{max, titled}`: only the posts whose title starts so) are checked the same way in both.
 
 `briefing-digest` (S14, headless, 1300 × 860): miso and mochi each write their DIGEST.md in their own threads (the fake CLI's `write`
-step; `\n` in its text is a new line); the Briefing's cats section has both blocks, each led by its face, quotes miso's Needs you
+step; `\n` in its text is a new line); the Catch up's cats section has both blocks, each led by its face, quotes miso's Inbox
 and New lines, leaves mochi's "Nothing." out, and has no finished row for either cat's turn. After Mark as read only miso writes
-again: the Briefing shows miso's block alone, with its new lines, and nothing of mochi's.
+again: the Catch up shows miso's block alone, with its new lines, and nothing of mochi's.
 
 `notify-words` (S14, headless, with `NEKO_FAKE_ON_CREW` set to an `ask_person` step): miso starts one clowder thread, which finishes; miso
 hears it, rewrites its digest and tags the person. The notification log has exactly one post, "miso asks" with "Merge acme#12?" and a
@@ -184,10 +184,10 @@ Headless only (they use the driver's `order` check: the named elements are on sc
 
 The sidebar is option E (`app-shell.md`, "The sidebar"): a thread is a row in Home's Threads (`top-<id>`, in `side-threads-list`) and
 in its project's card (`thread-<id>`, in `ws-<id>-list`, the card a `group` named for the project), so a selector that means one list
-says `in`. A row's description says its state with a capital ("Unread", "Needs you: …", "Working", "Waiting · …", "Pinned"). A thread
+says `in`. A row's description says its state with a capital ("Unread", "Inbox: …", "Working", "Waiting · …", "Pinned"). A thread
 in a project is started from the card's name (`Open <project>`, the Project page) and its New thread in this project; a thread's menu
-and a project's menu open with the driver's `right-click` step. Snoozed, settled and archived threads are counted in Home's quiet line
-under the cards (`side-rest`, "1 snoozed · 1 settled"), which a press opens (`rest-<id>` rows); Search's "Show archived threads" opens
+and a project's menu open with the driver's `right-click` step. Snoozed, put away and archived threads are counted in Home's quiet line
+under the cards (`side-rest`, "1 snoozed · 1 put away"), which a press opens (`rest-<id>` rows); Search's "Show archived threads" opens
 it too. The driver's `add-workspace` presses the sidebar's Add project… while Home shows it (no project yet), else asks for the folder
 panel as Settings ▸ Projects' Add project… does, without opening Settings; `right-click` is a secondary press at the element's centre.
 
@@ -211,16 +211,16 @@ the login keychain; a release daemon ignores it). A scenario names the fake MCP 
 `add_plugin_folder` to the daemon (the app's folder panel is covered by the app's own tests).
 
 `plugins` pastes an `mcpServers` block with the fake server and a secret into Settings ▸ Plugins (⌘, then the Plugins page), checks the
-plugin waits and shows in Needs you (⌘2) as a plug with exactly what will run and the names it is handed, no value on screen, approves it,
+plugin waits and shows in Inbox (⌘2) as a plug with exactly what will run and the names it is handed, no value on screen, approves it,
 Tests it (Connected: 3 tools), changes the secret (the new value reaches the test store and is never shown), runs a task whose fake CLI
-calls `mcp__acme-docs__search` (the request in Needs you names the plugin; Allow; the step reads "acme-docs · search"), and checks the
+calls `mcp__acme-docs__search` (the request in Inbox names the plugin; Allow; the step reads "acme-docs · search"), and checks the
 recorded config had the server with the secret in `env`, that Claude Code was given `--mcp-config`, that no file is left in
 `plugins-run/` after the run, and that no secret is anywhere in the data folder.
 
-`project-page` makes a round of mochi's in acme-api and a thread that works there; the project's name in the sidebar opens its page, and the working thread and the napping cat (until the round's next time) are under Running now; when the run finishes the thread leaves Running now and stays under Threads. `project-brings` opens the page from ⌘K and reads Skills: 2 (from .claude/skills), CLAUDE.md: yes, MCP servers: 1 (0 approved, 1 waiting), then approves the server in Settings and the page says 1 (1 approved). `project-mcp-approve` adds two folders as projects, one with a `.mcp.json` (the fake MCP server, handed `GH_TOKEN` and `REGION`): one card for the project shows the exact command and the variable names and not the value, Allow all approves, a thread in that project gets the server and a thread in the other project does not. `project-mcp-changed` edits the entry by hand: the next thread does not get the server, Needs you asks again with what changed, Allow all brings it back. `plugins-card` adds a format 2 plugin folder and reads its card in Needs you (what it can touch, do, spend and send, its files, what Neko cannot promise). `plugins-file-changed` edits only a listed file of an approved format 2 plugin: Needs you asks again naming the file, the next thread does not get the server, approving brings it back.
+`project-page` makes a schedule of mochi's in acme-api and a thread that works there; the project's name in the sidebar opens its page, and the working thread and the napping cat (until the schedule's next time) are under Working; when the run finishes the thread leaves Working and stays under Threads. `project-brings` opens the page from ⌘K and reads Skills: 2 (from .claude/skills), CLAUDE.md: yes, MCP servers: 1 (0 approved, 1 waiting), then approves the server in Settings and the page says 1 (1 approved). `project-mcp-approve` adds two folders as projects, one with a `.mcp.json` (the fake MCP server, handed `GH_TOKEN` and `REGION`): one card for the project shows the exact command and the variable names and not the value, Allow all approves, a thread in that project gets the server and a thread in the other project does not. `project-mcp-changed` edits the entry by hand: the next thread does not get the server, Inbox asks again with what changed, Allow all brings it back. `plugins-card` adds a format 2 plugin folder and reads its card in Inbox (what it can touch, do, spend and send, its files, what Neko cannot promise). `plugins-file-changed` edits only a listed file of an approved format 2 plugin: Inbox asks again naming the file, the next thread does not get the server, approving brings it back.
 
 `plugins-changed` adds a plugin folder and approves it, runs a task that gets the server, then edits the folder's `neko-plugin.json` by hand
-(`run` step): Needs you asks again showing the change, the next task does not get the server (its tool fails at once and nothing asks),
+(`run` step): Inbox asks again showing the change, the next task does not get the server (its tool fails at once and nothing asks),
 approving the new manifest brings it back and the third task's server has the changed argument.
 
 ## The Email scenarios
@@ -251,7 +251,7 @@ API in the daemon stands in for Telegram (`channels.md`); a `run` step reaches i
 the bot made is in `data/telegram-fake.log`. `telegram-off-by-default`: the card is Off, nothing started and no token kept; the switch asks
 for a token. `telegram-pair`: a typed token, the code, the token in the secrets file and in no file of the data folder, the code from a
 chat pairs it. `telegram-allow-from-chat`: a request reaches the chat with Allow once and Deny, and the press there clears it in the app's
-Needs you and edits the chat's message. `telegram-stranger-dropped`: another chat is counted and never answered. `telegram-outbox-draft`: with a sending plugin approved, a draft card reaches the chat only as "Open Neko to answer this", with no button and none of its words or address; a press and a reply do nothing, nothing is sent and the draft still waits in the app. `real-telegram` (cli
+Inbox and edits the chat's message. `telegram-stranger-dropped`: another chat is counted and never answered. `telegram-outbox-draft`: with a sending plugin approved, a draft card reaches the chat only as "Open Neko to answer this", with no button and none of its words or address; a press and a reply do nothing, nothing is sent and the draft still waits in the app. `real-telegram` (cli
 `manual`) is the owner's written check with a phone and a real bot; no script runs it.
 
 ## The kitten scenarios
@@ -266,7 +266,7 @@ All four start the daemon with `NEKO_FAKE_RECORD` and use the fake CLI's `[fake:
 
 `subagents-own-copy`: in a git project the thread starts two kittens with `placement: own_copy`; each card reads "Own copy · branch neko/…"; both write a file and commit, the thread is woken, merges both branches (the fake runs `NEKO_FAKE_WAKE_SH`, a squash merge for each branch a report names) and ends. Both branches and both copies exist, each branch has its own file, the merge is the thread's own run's change ("Changed 2 files"), the person's checkout is untouched (`git_same`), and Undo on the thread's run leaves every kitten branch's commit and both copies alone. `subagents-stacked`: Kitten 2 `after` 1, both in a copy of their own, Kitten 1 busy a few seconds; Kitten 2's card says Queued and "After Kitten 1" while Kitten 1 works, then it runs from Kitten 1's branch (it is a descendant, it holds `a.txt`). `subagents-drafts`: a draft's card has its prompt, Start and Discard and the thread does not wait; the prompt is replaced (click in the box, ⌘A, type), Start runs it, and the record shows the kitten read the edited words and never the original. `subagents-limits`: five kittens; three Working and two Queued, the row and the activity bar say "3 kittens working, 2 waiting their turn", then all five run and report. `subagents-depth`: three levels (1, 1.1, 1.1.1) nest in Overview; the record of what each run was offered (`tools LABEL` steps) shows `start_subagent` at depths 0 to 2 and not at 3, where the attempt fails with "No such tool available". The fake CLI's new steps (`write`, `sh`, `tools LABEL`, the `steps` tag, `NEKO_FAKE_WAKE_SH`) are in its header. Fake daemons in the rig start with `NEKO_HEAT=ok`.
 
-`question-answered-by-parent`: Kitten 1 asks its parent with `ask_parent`; the thread is woken ("Kitten 1 has a question"), the fake parent answers with `message_subagent` (`NEKO_FAKE_ON_QUESTION=1=answer:…`), "Claude answered Kitten 1" shows, the kitten resumes and reports, the thread never needs the person; the record has one `kind="question"` wake and the kitten read the answer once. `question-to-person`: the fake parent passes the question up (`1=up`, `ask_person` naming the kitten); the thread needs the person and ends on "Kitten 1 asks (via Claude)", the card says "Asks you (via Claude): …", Needs you leads with the same words; the answer typed in Needs you resumes the thread, which passes it down, and the kitten reads it. `subagent-request`: asking before risky steps, Kitten 1's command goes straight to Needs you as "Kitten 1 asks" in the thread's title; the thread's tools (`tools d0`) hold nothing that answers a request; Allow once there lets the kitten go on and its report wakes the thread. The fake's `NEKO_FAKE_ON_QUESTION` is in its header.
+`question-answered-by-parent`: Kitten 1 asks its parent with `ask_parent`; the thread is woken ("Kitten 1 has a question"), the fake parent answers with `message_subagent` (`NEKO_FAKE_ON_QUESTION=1=answer:…`), "Claude answered Kitten 1" shows, the kitten resumes and reports, the thread never needs the person; the record has one `kind="question"` wake and the kitten read the answer once. `question-to-person`: the fake parent passes the question up (`1=up`, `ask_person` naming the kitten); the thread needs the person and ends on "Kitten 1 asks (via Claude)", the card says "Asks you (via Claude): …", Inbox leads with the same words; the answer typed in Inbox resumes the thread, which passes it down, and the kitten reads it. `subagent-request`: asking before risky steps, Kitten 1's command goes straight to Inbox as "Kitten 1 asks" in the thread's title; the thread's tools (`tools d0`) hold nothing that answers a request; Allow once there lets the kitten go on and its report wakes the thread. The fake's `NEKO_FAKE_ON_QUESTION` is in its header.
 
 `subagents-poll`: one kitten that runs until stopped, then twenty calls of the `subagents` tool. The record has twenty MCP calls, each under a second, so the tool never blocks; the thread ends its turn at once and waits; Stop ends it.
 
@@ -294,7 +294,7 @@ at rest).
 
 ## The New thread scenarios
 
-Headless. Two driver steps serve them. `daemon` sends a request (JSON) straight to the daemon; `save_as` keeps a round or task id
+Headless. Two driver steps serve them. `daemon` sends a request (JSON) straight to the daemon; `save_as` keeps a schedule or task id
 usable later as `$name`, and `expect_error` expects the refusal. `choose-folder` with `"send": true` presses Return at once, before a
 frame has heard the daemon, which is the folder race (`threads.md`).
 
@@ -306,21 +306,21 @@ unchanged. `no-cat`: a thread's recorded arguments have no `<neko-cat>` block (t
 check is "no neko-cat", not "no `--append-system-prompt`").
 
 Changed to the new truth: `cats.json` is cut to the cats' own lifecycle (rules saved, New cat…, Retire asks, Bring back);
-`cat-rules-cannot-skip-checks` gets its miso task from a round run now, since nothing assigns a cat; `real-smoke` lost its cat steps
+`cat-rules-cannot-skip-checks` gets its miso task from a schedule run now, since nothing assigns a cat; `real-smoke` lost its cat steps
 (never run it unasked: it spends money).
 
-## The settle scenarios (S8)
+## The put away scenarios (S8)
 
 Headless, in No project, threads made with the `daemon` step (`create_task`, kept with `save_as`). A thread that has said its words is not
 yet a thread at rest (its run is still ending), so each scenario waits for "Worked for" or for the row to stop saying "working" before it
-settles or archives: a thread that works is refused, correctly.
+puts away or archives: a thread that works is refused, correctly.
 
-`settle-undo`: two finished threads; ⌘⇧S settles the open one: a toast (a polite `status` named Settled) with Undo, the thread out of the
-lists and still open, Home's quiet line saying 1 settled; ⌘Z takes it back (no quiet line, no toast, newest above the older);
-settled again the toast goes by itself after the kit's 8 seconds and the quiet line stays; pressing it lists the thread as a row; ⌘⇧S brings
+`settle-undo`: two finished threads; ⌘⇧S puts away the open one: a toast (a polite `status` named Put away) with Undo, the thread out of the
+lists and still open, Home's quiet line saying 1 put away; ⌘Z takes it back (no quiet line, no toast, newest above the older);
+put away again the toast goes by itself after the kit's 8 seconds and the quiet line stays; pressing it lists the thread as a row; ⌘⇧S brings
 the thread back with no toast. `auto-settle` starts the daemon with `NEKO_DEBUG_CLOCK=1`: an idle thread, a pinned one and one that ends with a
-question; the clock moves on eight days (`clock`, 11520 minutes): the idle one is settled (1 settled), the pinned one stays pinned and leads
-its card, the asking one stays listed and still needs you. `snooze-settle-unread` (debug clock): Alpha is snoozed until later today (a `snooze_task` request), leaves the lists and the quiet line says 1 snoozed; 200 minutes on it is back, first, "Back from snooze", no quiet line; Beta is opened and settled with ⇧⌘S (1 settled); ⌥⇧⌘↓ opens Alpha, then Gamma, then says Nothing unread. `shortcuts-change`: Settings ▸ Shortcuts is narrowed to "next unread", Edit on Next unread waits ("Press the new key"), ⌃⌘J becomes its key (the row is marked changed, with Reset); ⌥⇧⌘↓ then opens nothing and ⌃⌘J opens an unread thread; back in Settings, Reset clears the mark, ⌃⌘J does nothing and ⌥⇧⌘↓ opens an unread thread again. `archive-wake`: Archive from a row's menu (a right-click; toast, the row leaves, nothing counts it);
+question; the clock moves on eight days (`clock`, 11520 minutes): the idle one is put away (1 put away), the pinned one stays pinned and leads
+its card, the asking one stays listed and is still waiting for you. `snooze-settle-unread` (debug clock): Alpha is snoozed until later today (a `snooze_task` request), leaves the lists and the quiet line says 1 snoozed; 200 minutes on it is back, first, "Back from snooze", no quiet line; Beta is opened and put away with ⇧⌘S (1 put away); ⌥⇧⌘↓ opens Alpha, then Gamma, then says Nothing unread. `shortcuts-change`: Settings ▸ Shortcuts is narrowed to "next unread", Edit on Next unread waits ("Press the new key"), ⌃⌘J becomes its key (the row is marked changed, with Reset); ⌥⇧⌘↓ then opens nothing and ⌃⌘J opens an unread thread; back in Settings, Reset clears the mark, ⌃⌘J does nothing and ⌥⇧⌘↓ opens an unread thread again. `archive-wake`: Archive from a row's menu (a right-click; toast, the row leaves, nothing counts it);
 Search's "Show archived threads" opens Home's quiet line with "1 archived" and the thread as a row; opening it and sending a message runs it
 again (a second "Worked for"), the quiet line goes and the thread is a row of its card. Two driver facts: a checked menu item has the role `menuitemcheckbox`, and a
 `create_task` thread's title includes its `[fake:…]` tag.
@@ -344,13 +344,13 @@ the composer; an hour on nothing runs; 121 minutes on the thread is woken once (
 note) and "Woken by its timer" stands before the run. `watch-file`: `watch_files` on `build.log`; a `run` step touches the file in the
 thread's folder (read from the store) after the agent's own run; one wake (`kind="watch"`), "Woken by a change to build.log", and the
 thread rests on the watch again; Stop watching ends it, a second change wakes nothing and the store says `stopped`. `pause-automatic`:
-a timer for 30 minutes on, Pause automatic work on the Rounds page (the band names rounds, timers and watches), the clock past it: no run,
+a timer for 30 minutes on, Pause automatic work on the Schedules page (the band names schedules, timers and watches), the clock past it: no run,
 the store has it `skipped` with `wait_skipped`, the thread says "Not woken at …: automatic work was paused.", and resuming starts nothing.
-`round-standing`: the New round panel starts with No cat; choosing miso offers Post in miso's own thread, which hides the project; the
-card says "miso · in its own thread"; Run now and Open miso's thread show the words "From the round Morning check" and miso's run reading
-them in a `<neko-wake kind="round">`; no thread of the round's own is made.
+`round-standing`: the New schedule panel starts with No cat; choosing miso offers Post in miso's own thread, which hides the project; the
+card says "miso · in its own thread"; Run now and Open miso's thread show the words "From the schedule Morning check" and miso's run reading
+them in a `<neko-wake kind="round">`; no thread of the schedule's own is made.
 
-Changed to the new truth: `rounds-due` and the other round scenarios choose mochi in the cat picker as before (the panel now starts on No
+Changed to the new truth: `rounds-due` and the other schedule scenarios choose mochi in the cat picker as before (the panel now starts on No
 cat, which they never relied on).
 
 ## How it drives and records
@@ -397,10 +397,10 @@ cat, which they never relied on).
   asks the person for permission is marked "needs the person once", not a failure. `open-link` opens `neko://task/<id>` with
   `open -a <the QA bundle>`, so no other Neko on the Mac takes it (this brings Neko QA to the front); `cold-link` quits the app and
   starts it from the link. The `notifications` scenario is window-only (`"headless": false`) and posts at most four.
-- **Needs you.** `stale-answer` sends a second answer to an answered question straight to the daemon (`follow_up` naming the run)
+- **Inbox.** `stale-answer` sends a second answer to an answered question straight to the daemon (`follow_up` naming the run)
   and expects it refused.
 
-## Pictures wait until the app has settled
+## Pictures wait until the app has put away
 
 A picture is never taken while something moves. Every `snap` step, the picture a `wait` or `assert` with `"snap": true` takes, the
 `-FAILED` picture and the closing `-end` picture all wait first (`Headless::settle` in `neko-qa.rs`): the rig pumps frames until
@@ -411,7 +411,7 @@ and is never hidden. Read those lines: a blinking caret or a looping spinner on 
 animation that never ends.
 
 A `click` also acts as a person would (`Headless::reveal`): an element clipped away by a scroll area is scrolled into view
-(Rune's `scroll_into_view`, by key), the area settles, and then it is pressed. If it is still not visible the step fails with "not
+(Rune's `scroll_into_view`, by key), the area puts away, and then it is pressed. If it is still not visible the step fails with "not
 visible on screen" instead of clicking nothing (the Project page's Checks switch sat below the fold once the import offer was added).
 
 So a scenario does not `sleep` to let a transition finish. A `sleep` stays only where it waits for something else (a run's
@@ -419,7 +419,7 @@ events from the daemon, a timer, a negative check that nothing happens); give it
 
 In a window (`--window`) the same rule uses screen captures (`capture_settled` in `qa/window.rs`): after the first capture it
 captures again every 150 ms until two in a row are the same bytes, at most five more times, inside the 2 s the window script gives a
-snap (the script's own clock runs on, so it cannot wait longer). A window that never settles is reported the same way.
+snap (the script's own clock runs on, so it cannot wait longer). A window that never puts away is reported the same way.
 
 A window that is not frontmost stops presenting frames (grey traffic lights): `screencapture -l` returns the last composited image, so pictures freeze while the window's words (and the tree) move on (git-worktree steps 03, 07, 11 were byte-identical, 2026-12-06). Other apps take focus during a long run. Before each snap and each check, a window run that is not `inactive` asks System Events whether Neko is frontmost, activates it if not (the log says so) and waits 0.6 s; the log also names the window id, title, bounds and frontmost state at each snap.
 
@@ -428,7 +428,7 @@ A window that is not frontmost stops presenting frames (grey traffic lights): `s
 `apps/neko/qa/*.json`, one per journey: `name`, `title`, `about`, `cli`, `window`, `size`, `setup` (folders, optionally git; the
 fake's Claude Code settings; daemon environment) and `steps`. A step is an action (`click` on a selector, `type`, `key`
 (`cmd+n`, `shift+tab`), `sleep`, `snap`, `choose-folder`, `add-workspace`, `tab-to` (Tab until a control has focus, checking a
-focus ring at every stop), `allow-until` (presses Allow once on each request, in a thread or in Needs you, until its condition holds), `quit-app`, `start-app`, `stop-daemon`, `start-daemon`, `remove`, `git-record`, `run` (a command in the run's folder: an edit by hand), `stale-answer`, `clock`, `daemon`) or a
+focus ring at every stop), `allow-until` (presses Allow once on each request, in a thread or in Inbox, until its condition holds), `quit-app`, `start-app`, `stop-daemon`, `start-daemon`, `remove`, `git-record`, `run` (a command in the run's folder: an edit by hand), `stale-answer`, `clock`, `daemon`) or a
 check (`wait` with a deadline, `assert`). A step with `expect` is an expectation in the report; `soft` records a failure and goes
 on; `window: false` leaves a step to headless; `fate` and `fate_within` are about a send (above); `gap` is the pause after each
 of a key's `times` in a window. A real scenario may give its `spend`. Selectors match an element's `key` (with `*`), `text`, `label`, `label_is`, `name`
@@ -443,7 +443,7 @@ folder line, which is quieter and drops its branch under 900 points. The rig fou
 picker's stack underflowed with no cats yet); the picker is gone now.
 
 Defect 10 (opening Review cross-faded the conversation and Review, both drawn at once) is checked by `apps/neko/tests/page_swap.rs`,
-which takes frames while the swap moves, not by a rig step: the rig's pictures are taken after things settle (above), so they cannot see it.
+which takes frames while the swap moves, not by a rig step: the rig's pictures are taken after things put away (above), so they cannot see it.
 
 ## What it cannot do (and why)
 
@@ -548,7 +548,7 @@ opened; mochi's RULES.md and CLOWDER.md hold its old rules, miso's RULES.md is o
 cats lists all three; the old thread that had mochi is in mochi's clowder. A scenario names the daemon as `$daemon`.
 
 Changed to the new truth: `cats` makes and retires cats in Settings ▸ Cats and the Profile, and writes RULES.md in the Files tab;
-`cat-rules-cannot-skip-checks` writes miso's CLOWDER.md (a round's thread is in miso's clowder); `no-cat` saves miso's files with
+`cat-rules-cannot-skip-checks` writes miso's CLOWDER.md (a schedule's thread is in miso's clowder); `no-cat` saves miso's files with
 `save_cattain_file` and checks no cat's block reaches a thread with no cat.
 
 ## A cat runs its clowder (S12)
@@ -564,9 +564,9 @@ appear, DIGEST.md says "Fix test three: done", the record has at most two clowde
 age.
 
 `crew-needs-you`: in "Ask before risky steps" miso starts two clowder threads, the second `[fake:hook-shell]`; miso's script stays in its turn
-(`stay 8`) so the request's news is steered into it. miso's row on Home says Needs you with its amber dot (`cat-cat_miso-dot`), its Overview has
-Needs you above Clowder, the note "Run the tests needs you" appears, the record has exactly one `needs_you` clowder wake and the permission is
-still pending; the person's Allow once in Needs you (⌘2) lets the clowder thread finish, the dot goes, and miso hears that turn end too.
+(`stay 8`) so the request's news is steered into it. miso's row on Home says Inbox with its amber dot (`cat-cat_miso-dot`), its Overview has
+Inbox above Clowder, the note "Run the tests is waiting for you" appears, the record has exactly one `needs_you` clowder wake and the permission is
+still pending; the person's Allow once in Inbox (⌘2) lets the clowder thread finish, the dot goes, and miso hears that turn end too.
 
 `crew-merge-only-when-asked`: miso starts one clowder thread, which ends; miso is woken and rewrites its digest, and the record has no
 `<neko-from>` message yet. The person writes "Merge it" in miso's thread and the fake passes it on with `message_crew` (by the thread's
@@ -612,13 +612,13 @@ cat scenarios already used and still do). The chosen row is `"selected": true`.
 `settings-search`: ⌘, opens Settings on General with eleven pages. Typing "undo" in the search field leaves two pages (Storage, and
 Shortcuts for ⌘Z), shows Storage with its row selected, says "Undo history" on its row and marks it on the page (`settings-undo-found`).
 Two more letters say `No results for “undozz”` and keep Storage; Escape empties the field and the eleven come back; "miso" shows the
-cats page with miso's card marked. `settings-deeplink`: Settings is left on General, a plugin folder is added and waits in Needs you;
+cats page with miso's card marked. `settings-deeplink`: Settings is left on General, a plugin folder is added and waits in Inbox;
 Open in Settings on its card opens Settings on Plugins (its row selected) with the plugin's card and the keyboard on its Approve.
 
 Changed to the new truth (Settings now opens on General, not on the page that had the permission modes): `ask-mode`, `briefing`,
 `cat-rules-cannot-skip-checks`, `crew-needs-you`, `destructive`, `needs-you`, `needs-you-restart`, `notifications`, `pane-subagent-tab`,
 `rounds-due`, `sidebar-status`, `subagent-request`, `follow-rules` and the real-CLI `real-smoke` and `real-kittens-own-copy` choose
-Permissions before a mode (or before the rules line); `briefing-morning` sets the morning time on Rounds & wakes (`settings-page-rounds`,
+Permissions before a mode (or before the rules line); `briefing-morning` sets the morning time on Schedules & wakes (`settings-page-rounds`,
 was `settings-page-4`); `plugins` and `plugins-changed` choose Plugins by its name (`settings-page-plugins`, was `settings-page-5`).
 Nothing they check was loosened.
 
@@ -629,13 +629,13 @@ Generated from `apps/neko/qa/*.json` (the docs lint, `crates/neko-core/tests/doc
 | Scenario | Title | Runs with |
 | --- | --- | --- |
 | `archive-wake` | Archive takes a thread out of the lists; a message wakes it and it runs and is back in its group | fake CLI |
-| `snooze-settle-unread` | A snoozed thread leaves the list and comes back unread; a done thread is settled; one key walks the unread threads | fake CLI |
+| `snooze-settle-unread` | A snoozed thread leaves the list and comes back unread; a done thread is put away; one key walks the unread threads | fake CLI |
 | `shortcuts-change` | Settings ▸ Shortcuts: Next unread is given another key, the new key works and the old one does not, Reset brings it back | fake CLI, headless and window |
 | `ask-mode` | Ask before risky steps | fake CLI, headless and window |
-| `auto-settle` | A week idle settles a thread by itself, never a pinned one or one that needs the person | fake CLI |
-| `briefing-digest` | The Briefing reads the digests: only the one that changed since it was read | fake CLI |
-| `briefing-morning` | Briefing: the morning notification comes once, with the right counts | fake CLI |
-| `briefing` | Briefing: what happened while the person was away, answered in place, marked read | fake CLI |
+| `auto-settle` | A week idle puts away a thread by itself, never a pinned one or one that needs the person | fake CLI |
+| `briefing-digest` | The Catch up reads the digests: only the one that changed since it was read | fake CLI |
+| `briefing-morning` | Catch up: the morning notification comes once, with the right counts | fake CLI |
+| `briefing` | Catch up: what happened while the person was away, answered in place, marked read | fake CLI |
 | `cat-rules-cannot-skip-checks` | A Cattain's CREW.md cannot skip a permission check | fake CLI |
 | `cats` | Cattains: made, changed and retired in Settings and their Profile | fake CLI |
 | `cattain-files` | A thread in a Cattain's crew reads CREW.md | fake CLI |
@@ -661,13 +661,13 @@ Generated from `apps/neko/qa/*.json` (the docs lint, `crates/neko-core/tests/doc
 | `git-worktree` | A thread in a git repository works in its own worktree | fake CLI, headless and window |
 | `interrupt` | Command-Return interrupts: the new words run at once, resumable | fake CLI |
 | `keyboard` | The first-thread journey by keyboard only | fake CLI |
-| `keys-real` | The keyboard in the launched app: Escape while typing, a request mid-typing, ⌃2 from the composer, a doubled Return in Needs you | fake CLI, window only |
+| `keys-real` | The keyboard in the launched app: Escape while typing, a request mid-typing, ⌃2 from the composer, a doubled Return in Inbox | fake CLI, window only |
 | `make-cattain-limit` | At sixteen Cattains the agent is refused with the house listed | fake CLI |
 | `make-cattain-undo` | Undo on the toast retires a Cattain an agent just made | fake CLI |
 | `make-cattain` | A thread's agent makes a Cattain by asking | fake CLI |
 | `narrow` | The first thread in the smallest window | fake CLI |
-| `needs-you-restart` | Needs you survives a restart | fake CLI |
-| `needs-you` | Needs you: one list of what waits for the person | fake CLI |
+| `needs-you-restart` | Inbox survives a restart | fake CLI |
+| `needs-you` | Inbox: one list of what waits for the person | fake CLI |
 | `new-thread-background` | New thread: ⌘Return starts a thread and keeps the screen open | fake CLI |
 | `new-thread-in-folder` | New thread in a repository: In the folder makes no worktree | fake CLI |
 | `new-thread` | New thread: one question, the composer, and a thread in the project chosen | fake CLI |
@@ -682,7 +682,7 @@ Generated from `apps/neko/qa/*.json` (the docs lint, `crates/neko-core/tests/doc
 | `pause-automatic` | Pause automatic work holds a timer: no run, the skip recorded, and the thread says so | fake CLI |
 | `plugins-changed` | Plugins: a changed manifest is left out of runs and asks again | fake CLI |
 | `plugins` | Plugins: paste a server, approve it, test it, set a secret, let a cat use it | fake CLI |
-| `question-answered-by-parent` | A kitten asks the agent, the agent answers, and the kitten goes on; nothing reaches Needs you | fake CLI |
+| `question-answered-by-parent` | A kitten asks the agent, the agent answers, and the kitten goes on; nothing reaches Inbox | fake CLI |
 | `question-to-person` | The agent passes a kitten's question to the person; their answer goes back down | fake CLI |
 | `edit-message` | the first message's run edits files; Edit, then Save puts them back (OLD.md and the guide return, the retry module goes) and a new run in a fresh session makes its own; "‹ 2 of 2 ›", version 1 read-only, and back; the person's checkout never changes | fake CLI, headless and window |
 | `side-and-fork` | a side question answered in a read-only fork of the thread's session (the thread unchanged, closing asks once), Fork into a new thread whose own copy has the run's files and that continues a fork of the conversation; the overlays' checks are headless only | fake CLI, headless and window |
@@ -699,7 +699,7 @@ Generated from `apps/neko/qa/*.json` (the docs lint, `crates/neko-core/tests/doc
 | `real-make-cattain` | A real thread makes a Cattain when asked, and not when it is not asked | real CLI |
 | `real-nested-task` | A real run whose Task subagent works for more than 5 minutes ends Done, not stalled | real CLI |
 | `real-permissions` | Real runs under Ask: a protected path asks with no Always, and a kitten cannot read Neko's MCP secret | real CLI |
-| `real-plan-mode` | A real run's ExitPlanMode waits for the person in Needs you, and nothing is written before | real CLI |
+| `real-plan-mode` | A real run's ExitPlanMode waits for the person in Inbox, and nothing is written before | real CLI |
 | `real-questions` | A real kitten asks its parent something only the person knows; the question reaches the person and the answer comes back down | real CLI |
 | `real-resume-missing` | A real follow-up whose Claude Code conversation is gone starts afresh and is answered | real CLI |
 | `real-smoke` | One tiny real thread through the installed Claude Code | real CLI |
@@ -708,18 +708,18 @@ Generated from `apps/neko/qa/*.json` (the docs lint, `crates/neko-core/tests/doc
 | `restart` | Quit mid-conversation and start again | fake CLI |
 | `review-small-diffs-open` | A small review opens with its lines showing; a big one stays folded | fake CLI |
 | `review-undo` | Review, Undo and Redo of a run in a git project | fake CLI |
-| `round-standing` | A standing round posts its words into its Cattain's own thread | fake CLI |
-| `rounds-due` | Rounds: a time comes while the app is open, the next is skipped while a request waits, pause all holds it | fake CLI |
-| `rounds` | Rounds: make one, run it now, see where its thread came from, switch it off, remove it | fake CLI |
+| `round-standing` | A standing schedule posts its words into its Cattain's own thread | fake CLI |
+| `rounds-due` | Schedules: a time comes while the app is open, the next is skipped while a request waits, pause all holds it | fake CLI |
+| `rounds` | Schedules: make one, run it now, see where its thread came from, switch it off, remove it | fake CLI |
 | `search-filters` | Search (⌘K) filters: status:needs, project: and a filter that cannot be read | fake CLI |
 | `search-new-thread` | Search (⌘K): Tab turns the typed text into a new thread, in the project a filter names | fake CLI |
 | `search-settings` | Search (⌘K): a setting found by name, → switches category (Threads, then on to Settings), Return opens its page with the row marked | fake CLI |
 | `search-words` | Search (⌘K) finds a thread by a word only the agent said, shows the words around it, and opens it | fake CLI |
 | `settings-deeplink` | Settings: a plugin's Open in Settings lands on it | fake CLI |
 | `settings-search` | Settings: the search narrows the page list and marks what it found | fake CLI |
-| `settle-undo` | Settle takes a thread out of the lists into Home's quiet line (1 settled) with an Undo toast; Undo and the toast's timing; settling again by key | fake CLI |
+| `settle-undo` | Put away takes a thread out of the lists into Home's quiet line (1 put away) with an Undo toast; Undo and the toast's timing; putting away again by key | fake CLI |
 | `sidebar-home-threads` | Home's Threads: one list across projects by last activity, each row naming its project, each thread also in its card (was `sidebar-group-none`) | fake CLI |
-| `sidebar-status` | Thread status in the sidebar: working, failed, needs you | fake CLI |
+| `sidebar-status` | Thread status in the sidebar: working, failed, waiting for you | fake CLI |
 | `sidebar-threads` | Threads in the sidebar: groups, order, unread | fake CLI |
 | `steer` | Return while the agent works steers it | fake CLI |
 | `stop` | Stop ends a run at once, by the button and by Escape | fake CLI |
@@ -735,7 +735,7 @@ Generated from `apps/neko/qa/*.json` (the docs lint, `crates/neko-core/tests/doc
 | `commit-sheet` | Neko commits itself: Commit…, a suggested message, exactly the files listed, Undo | fake CLI |
 | `land-shown` | Landing is visible: a line in the thread and "Landed in main" in the Overview | fake CLI |
 | `land-real-clone` | Landing on a clone of a bare origin with history: a stopped run, Commit (a message written from the files, never a capitalised path), Squash; the line has Undo, the Overview says "Landed in main", the sidebar row says it and not "Stopped" | fake CLI |
-| `stop-while-asking` | Stop while a request waits: its card reads "Expired · you stopped the run" at once, no buttons, no Needs you in the band | fake CLI |
+| `stop-while-asking` | Stop while a request waits: its card reads "Expired · you stopped the run" at once, no buttons, no Inbox in the band | fake CLI |
 | `review-long-lines` | Review wraps a line of over two hundred characters in rows of its own, each continuation led by a mark in the gutter | fake CLI |
 | `land-undo` | Undo a landing: main goes back after a question naming main | fake CLI |
 | `undo-committed` | Undo a run that committed twice on the thread's own branch, then Redo | fake CLI |
@@ -775,7 +775,7 @@ again alone: …)` and the names are added to `~/Library/Application Support/nek
 fails twice, or a failure that names no test (a build error), fails the gate. No test, limit or budget is loosened: a test that is
 slow every time still fails. Most flakes are time limits missed while other builds load the machine (Stop within 1 s, the first
 frame within 1 s, search within 50 ms); a flake whose assertion is about behaviour, not time, is a race to fix, never to accept.
-Read the flake log before each round of fixes.
+Read the flake log before each schedule of fixes.
 
 ## The changes scenarios (core loop, deep slice 2)
 
@@ -814,5 +814,5 @@ gate: `apps/neko/tests/sidebar_load.rs` (a whole build with 2,000 threads stays 
 lab flipped as fast as frames go and closed mid-press; resizing 760 to 1600 and dark toggling every frame) and
 `crates/neko-daemon/tests/abuse.rs` (the CLI killed mid-stream, the daemon killed mid-run then Undo and Redo, words sent while a
 request waits, a tidied worktree never made again by looking). Measured 2026-12-13, release app: a whole rebuild 11 ms, ⌘K 36 ms a
-key, the long thread opened in 370 ms; debug daemon: the Briefing 0.2 s (4.9 s before store 38), search under 20 ms, memory flat over
+key, the long thread opened in 370 ms; debug daemon: the Catch up 0.2 s (4.9 s before store 38), search under 20 ms, memory flat over
 ten minutes (app 209 MB debug, daemon 41 MB).

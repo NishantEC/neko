@@ -50,7 +50,7 @@ shaped again.
   the tab; Stop keeps the output, and Start runs it again. Closing the tab ends it.
 - **Heat and sleep.** These are the person's own, so heat never holds them back (`subagents.md`, "Limits and heat" holds only what Neko starts by
   itself); they are counted instead: at most 6 per thread and 24 in all, and a full Neko says so. They do not keep the Mac awake: the
-  run guard's sleep rule is for runs and rounds (`run-guard.md`), and a dev server is not one.
+  run guard's sleep rule is for runs and schedules (`run-guard.md`), and a dev server is not one.
 
 ## Processes, by pid
 

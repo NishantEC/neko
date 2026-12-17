@@ -89,16 +89,16 @@ watching the thread (never stored; `None` when the retries end) and measures `se
 **The words.** While it retries the live line reads "Anthropic is busy · trying again (3rd try)". At the end the notice carries
 `failure: busy` and `busy: {tries, secs?, model?}` and the thread draws a quiet card (`apps/neko/src/busy_card.rs`): "Anthropic is busy
 right now", "Tried 6 times over 41 s.", and two buttons, **Try again** and **Try again with Sonnet** (Opus when the run was not Opus).
-Nothing else is offered. Both send the same words the Retry in Needs you sends ("Try again.", a follow-up, so Claude Code resumes the
+Nothing else is offered. Both send the same words the Retry in Inbox sends ("Try again.", a follow-up, so Claude Code resumes the
 thread's own session); the second first sets the thread's model chip, as the chip's menu does (`set_choices`, so access and effort stay
 as they were and a model name is checked like any other). Only the newest run's card has buttons; an older one says "Anthropic was busy".
 
-**Elsewhere.** Needs you lists it as a failure ("Anthropic was busy", Try again; `needs-you.md`). A kitten that ends this way reports
-`status="busy"` to its thread, with the words "start it again", not "failed" (`subagents.md`). A round's run that ends this way
+**Elsewhere.** Inbox lists it as a failure ("Anthropic was busy", Try again; `needs-you.md`). A kitten that ends this way reports
+`status="busy"` to its thread, with the words "start it again", not "failed" (`subagents.md`). A schedule's run that ends this way
 neither adds to nor clears the three-failures count (`rounds.md`). The thread's status is still Failed, like any run that ended with a
 problem; what is different is that the person is shown why, and given one press to go on.
 
-Tests: `crates/neko-daemon/tests/busy.rs`, `apps/neko/tests/busy.rs`, `stream.rs`'s own, the kitten and round tests; QA scenario
+Tests: `crates/neko-daemon/tests/busy.rs`, `apps/neko/tests/busy.rs`, `stream.rs`'s own, the kitten and schedule tests; QA scenario
 `busy-provider`; scenes `task-busy` and `task-busy-retrying`.
 
 ## Long threads

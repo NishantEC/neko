@@ -84,7 +84,7 @@ Claude Code reports a usage limit as a `rate_limit_event` with `status: rejected
 final result whose text says "usage limit reached" with an epoch (`usage.md`, `runtimes.md`). The run ends as a failure of kind
 `usage_limit`, and the limit window is stored for the account the run used (`limits` is kept by `(account, kind)`).
 
-That failed thread is on Needs you as a card (`Need::Limit`, item `limit:<part id>`): "Work is out until 17:05. Continue on Personal?".
+That failed thread is on Inbox as a card (`Need::Limit`, item `limit:<part id>`): "Work is out until 17:05. Continue on Personal?".
 
 - One button for each **other** account of the same runtime that is signed in and not itself known to be out (`Account::can_take_over`),
   and **Wait**, which changes nothing (the card is only hidden here until something changes). The card also stands above the thread's
@@ -101,7 +101,7 @@ That failed thread is on Needs you as a card (`Need::Limit`, item `limit:<part i
 The fake CLI never replays a `[fake:...]` tag inside a summary.
 
 Nothing is automatic. The existing hold on Neko's own automatic starts while any account reports a reached limit (`run-guard.md`,
-rounds) is still global, not per account: it holds back only work Neko starts by itself. Not here yet: a per-account hold.
+schedules) is still global, not per account: it holds back only work Neko starts by itself. Not here yet: a per-account hold.
 
 ## Usage
 

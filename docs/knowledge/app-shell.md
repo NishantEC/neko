@@ -22,11 +22,11 @@
 | `terminal.rs`, `terminal_view.rs` | A thread's terminals and dev server: what the daemon last said, keys as a terminal's bytes, scrolling, Send to Claude, the polling; the grid of mono rows with colour spans, the bar, Overview's Terminal section and the Project page's Dev server (`terminal.md`). |
 | `pane.rs`, `pane_view.rs`, `review_view.rs` | The right pane: its state and words (open or shut, width, the tabs, each thread's overview), its drawing (header with tabs, Overview, a kitten's tab, the sheet), and the Changes tab (the files as rune-ui's Diff, the source switch, Undo, Redo, Copy diff). |
 | `settings_view/` | Settings (⌘,): the page list and its search (`mod.rs`: `Page`, the search's entries, `Found`, the marks) and one file per page (`general.rs` … `storage.rs`; Plugins' page is `plugins_view::page`). |
-| `rounds.rs`, `rounds_view.rs` | Rounds (⌘3): the words for schedules and times, the New round / Edit panel's form; the page of cards and the panel (`rounds.md`). |
-| `briefing.rs`, `briefing_view.rs` | The Briefing (⌘4): the words for a window, a round line and the totals, the state it keeps; the page (`briefing.md`). |
-| `plugins.rs`, `plugins_view.rs` | Plugins: the words for a state, a check and an ask; the Add sheet's state, read live with the daemon's own `parse_mcp_json`; Settings ▸ Plugins, the Add sheet, the approval block Needs you shares, a cat's plugins (`plugins.md`). |
+| `rounds.rs`, `rounds_view.rs` | Schedules (⌘3): the words for schedules and times, the New schedule / Edit panel's form; the page of cards and the panel (`rounds.md`). |
+| `briefing.rs`, `briefing_view.rs` | The Catch up (⌘4): the words for a window, a schedule line and the totals, the state it keeps; the page (`briefing.md`). |
+| `plugins.rs`, `plugins_view.rs` | Plugins: the words for a state, a check and an ask; the Add sheet's state, read live with the daemon's own `parse_mcp_json`; Settings ▸ Plugins, the Add sheet, the approval block Inbox shares, a cat's plugins (`plugins.md`). |
 | `subagents.rs`, `subagents_view.rs` | Kittens: which tasks are one, what a thread's row says, the card, the wake note, the waiting line, the read-only foot, the breadcrumb ("Kittens in the app"). |
-| `needs_view.rs` | Needs you (⌘2): one list of what waits for the person, answered in place (`needs-you.md`). |
+| `needs_view.rs` | Inbox (⌘2): one list of what waits for the person, answered in place (`needs-you.md`). |
 | `notify.rs`, `deeplink.rs` | The notification model and its poster (a recorder outside the real window); `neko://task/<id>`. |
 | `link.rs` | The supervisor thread: find or start the daemon, connect, reconnect, an inbox the window drains. |
 | `window_place.rs` | Where the window was: frame from placement, restore onto the displays there are now, write once still. |
@@ -65,14 +65,14 @@ by the card's top, so the pane's hairline, too, runs only inside the card). The 
 is `sidebar/draw.rs`; the real app maps its records onto `sidebar::model::Side` in `sidebar/real.rs`, and the lab maps its fake data
 onto the same model, so the two never differ. Design: `design.md`, "Sidebar".
 
-**The rail.** Home ⌘1, Needs you ⌘2 (the amber count: what waits, as on the Dock), Cats, Rounds ⌘3, Briefing ⌘4, Usage ⌘5; Help
+**The rail.** Home ⌘1, Inbox ⌘2 (the amber count: what waits, as on the Dock), Cats, Schedules ⌘3, Catch up ⌘4, Usage ⌘5; Help
 and Settings ⌘, at the foot. Every tile says its name and key in a tooltip. The lit tile is the page open in the main area, else
 the panel's place (`real::lit`).
 
 - **A panel only where a place needs one.** One rule decides it, `Place::has_panel()` (tested): Home (and its Threads page) and Cats
-  show the panel (`App::side_place`, not remembered). Pressing one while a page of the rail (Needs you, Rounds, Briefing, Usage,
+  show the panel (`App::side_place`, not remembered). Pressing one while a page of the rail (Inbox, Schedules, Catch up, Usage,
   Settings) is open gives the main area back to New thread; otherwise the open thread stays.
-- **Needs you, Rounds, Briefing, Usage, Settings** open their page in the main area (the menu's own actions, so the rail's Needs you is
+- **Inbox, Schedules, Catch up, Usage, Settings** open their page in the main area (the menu's own actions, so the rail's Inbox is
   ⌘2's page) and hide the panel: the card holds only the main area, with no hairline, and the main area takes the panel's width. The rail lights the page;
   the panel's place is kept for when Home or Cats is chosen again. A hidden panel is not drawn, so neither Tab nor VoiceOver reaches
   anything of it. **Help** opens Neko Help, as Help ▸ Neko Help does (no page, so nothing in the window changes).
@@ -86,14 +86,14 @@ the panel's place (`real::lit`).
 
 **Home** (the default): "Home" with Search (⌘K) and New thread (⌘N) at the right, then:
 
-- **Cats:** one horizontal row of the active cats, the busy ones first (needs you, then could not go on, then working), then the most
-  recent: each its illustrated face (28 points, its ring turning while it works, a small amber or red status dot when it needs you or
+- **Cats:** one horizontal row of the active cats, the busy ones first (waiting for you, then could not go on, then working), then the most
+  recent: each its illustrated face (28 points, its ring turning while it works, a small amber or red status dot when it is waiting for you or
   its thread failed) with its name under it. A face is an option that opens the cat's page (`App::open_cattain`); it says the cat's
   name, and its state and what it is doing as its description; Left and Right move along the row as Up and Down do. "+ New cat" sits
   at the end of the row and opens the naming panel (only the person makes cats). The row has five cells (`draw::CELLS`): up to four
   cats and "+ New cat"; with more cats than that it shows the first three of the top six, "+ New cat", and ends in "All ›", which
   opens the Cats place (`draw::row_cats`). On an empty Neko the row is just "+ New cat", one compact line.
-- **Threads:** the top six threads across projects: what needs you, then what works, pinned first in each, then the newest
+- **Threads:** the top six threads across projects: what is waiting for you, then what works, pinned first in each, then the newest
   (`App::sort_ms`, so a working row does not move). A press opens the thread. "All ›" opens every thread (a page of Home, with a back
   chevron), thirty at first.
 - **Projects:** a card each (the person's projects in their order, a removed one that still has threads, No project while it has
@@ -101,7 +101,7 @@ the panel's place (`real::lit`).
   `App::folded`), an amber count when something waits; its three latest threads, then "and N more" that opens the card in place.
   With no project of the person's, "Add project…". A project whose folder is not found says so on its card, in amber, with Locate…
   and Remove; a removed project that still has threads says "Earlier, removed project". Under the cards one quiet line counts what is
-  snoozed and settled; a press lists them. Archived threads are out (Search finds them). A finished thread says "Done", unless Neko
+  snoozed and put away; a press lists them. Archived threads are out (Search finds them). A finished thread says "Done", unless Neko
   acted on it since ("Landed in main"): then its line says what Neko did.
 - A thread is drawn at most twice on Home (in Threads and in its card). A kitten never has a row; a cat's own thread is the cat's row.
 
@@ -114,17 +114,17 @@ for them at rest.
 
 **What else is drawn:** a quiet line at the panel's foot while the daemon is not there ("Starting Neko…", "Reconnecting to Neko…",
 "Neko has not started"), and "Loading…" under Threads until the daemon's list arrives. The old sidebar's View menu (Group by, Show
-settled, Show archived), its Pinned, Snoozed and Archived folds and its usage meter are gone with it; the settled and snoozed are in
+put away, Show archived), its Pinned, Snoozed and Archived folds and its usage meter are gone with it; the put away and snoozed are in
 Home's quiet line, the rest is in Search, the Thread menu and the Usage page.
 
-Tests: `tests/sidebar.rs` (the real app's Home, Cats, Needs you, the empty state, every press, the pages and the keys, the narrow
+Tests: `tests/sidebar.rs` (the real app's Home, Cats, Inbox, the empty state, every press, the pages and the keys, the narrow
 window, the right-click menu, no button inside an option; and the drawing on the lab's data), `tests/sidebar_rhythm.rs` (the rhythm).
 
 ## Menus
 
 Neko (About Neko with version and commit, Services, Hide, Hide Others, Show All, Quit), File (New Thread ⌘N, Search… ⌘K, Close Window ⌘W),
-Edit (Rune's standard items; AppKit adds Start Dictation and Emoji & Symbols), View (New Thread ⌘1, Needs You ⌘2, Rounds ⌘3, Briefing ⌘4, Usage ⌘5, Hide/Show Sidebar ⌃⌘S, Enter/Exit Full
-Screen ⌃⌘F), Thread (Stop ⌘., Pin ⇧⌘P, Settle ⇧⌘S, Archive ⌃⌘A, Mark as Unread ⇧⌘U, Snooze… ⌥⌘Z, Previous Thread ⌘[, Next Thread ⌘], Next Unread Thread ⌥⇧⌘↓, Previous Unread Thread ⌥⇧⌘↑; the
+Edit (Rune's standard items; AppKit adds Start Dictation and Emoji & Symbols), View (New Thread ⌘1, Needs You ⌘2, Schedules ⌘3, Catch up ⌘4, Usage ⌘5, Hide/Show Sidebar ⌃⌘S, Enter/Exit Full
+Screen ⌃⌘F), Thread (Stop ⌘., Pin ⇧⌘P, Put away ⇧⌘S, Archive ⌃⌘A, Mark as Unread ⇧⌘U, Snooze… ⌥⌘Z, Previous Thread ⌘[, Next Thread ⌘], Next Unread Thread ⌥⇧⌘↓, Previous Unread Thread ⌥⇧⌘↑; the
 thread in view), Window (Minimize, Zoom, Bring All to Front), Help (Neko Help, registered as the help menu). Where Rune places
 Thread among the top-level menus is seen only in a launched app (`menu.rs` gives it after View). Raw AppKit does three
 things Rune does not: register the Help menu, remove Rune's Window ▸ Close (File has it), keep AppKit's own Enter Full Screen out.
@@ -132,9 +132,9 @@ The model is pure and tested (`menu.rs`): every key in it is the key table's (`k
 
 ## Keyboard
 
-- Tab goes once round every control in reading order: the rail's places (one stop; the arrows move between them), Help and Settings
+- Tab goes once schedule every control in reading order: the rail's places (one stop; the arrows move between them), Help and Settings
   (one stop), the panel's Search and New thread, then the panel's lists (Home: the cats' faces (one stop), + New cat, All › when
-  shown, the threads, All ›, the project cards' names and chevrons and their threads, "and N more", the snoozed and settled line;
+  shown, the threads, All ›, the project cards' names and chevrons and their threads, "and N more", the snoozed and put away line;
   nothing of the panel where it is hidden), the composer on New thread, then its chips in
   order (Project, Its own copy / Your folder, the branch). In a task: copy buttons, fold lines, request answers, then the composer and
   its context ring.
@@ -144,15 +144,15 @@ The model is pure and tested (`menu.rs`): every key in it is the key table's (`k
   a cat in the Cats place Left and Right fold and open its clowder; on Home's row of cats Left and Right move between the faces.
 - In the composer Return sends, Shift+Return makes a new line. ⌘Return sends everywhere: in a thread it does its Settings job while the agent works (Steer by default), on New thread it starts the thread and opens it as Return does. ⇧⌘Return interrupts a working agent;
   ⌥⌘Return on New thread starts the thread without opening it (`threads.md`). Escape gives focus back.
-- ⌘1 is Home (New thread in the main area, Home in the sidebar's panel), ⌘2 the Needs you page (`needs-you.md`), ⌘3 Rounds
-  (`rounds.md`), ⌘4 the Briefing (`briefing.md`; ⌘↩ marks it read), ⌘5 Usage. The rail lights the page that is open.
+- ⌘1 is Home (New thread in the main area, Home in the sidebar's panel), ⌘2 the Inbox page (`needs-you.md`), ⌘3 Schedules
+  (`rounds.md`), ⌘4 the Catch up (`briefing.md`; ⌘↩ marks it read), ⌘5 Usage. The rail lights the page that is open.
 - ⌘⇧M, ⌘⇧E and ⌘⇧A open the open thread's Model, Effort and Access chips (`composer.md`, "The chips"); they are window keys, not menu items.
 - ⌘U opens the file panel to attach to the message in the thread in view (`composer.md`, "Attachments, @ and /"). 
-- ⌘⇧P pins and ⌘⇧S settles the thread in view, ⌃⌘A archives it, ⇧⌘U marks it unread, ⌘Z takes back what the newest toast offers
+- ⌘⇧P pins and ⌘⇧S puts away the thread in view, ⌃⌘A archives it, ⇧⌘U marks it unread, ⌘Z takes back what the newest toast offers
   to undo, ⌃1 to ⌃9 open the nth thread of the sidebar and ⌘[ and ⌘] (or ⌘⌥↑ and ⌘⌥↓) the one before and after (`threads.md`,
-  "Pin, settle, archive"). ⌃digit is read by the window's preview before a focused field could type anything (⌥digit types a
+  "Pin, put away, archive"). ⌃digit is read by the window's preview before a focused field could type anything (⌥digit types a
   character on a Mac, so it opens nothing now). On a group's header ⌥⌘↑ and ⌥⌘↓ still move the group.
-- Right-clicking a thread's row opens its menu (Pin, Settle, Mark as unread, Archive, Snooze…, Remove thread…), anchored once at
+- Right-clicking a thread's row opens its menu (Pin, Put away, Mark as unread, Archive, Snooze…, Remove thread…), anchored once at
   the row's right; it does not open the thread. Right-clicking a project's card opens the project's menu (Open project, Rename…,
   Reveal in Finder, Locate…, Move up and down, Remove project…).
 - ⌘K opens Search, the palette (`search.md`); with it open ← → switch category (only where they would do nothing in the field), ↑ ↓ move, ↩ opens, ⌘↩ opens beside, Tab makes a new thread of the text, Esc closes. The panel's header on Home has Search (⌘K) and New thread (⌘N).
@@ -177,7 +177,7 @@ No key that comes by reflex loses work or answers for the person (`keyboard.rs`,
   and Deny say so. A destructive request has no key that allows it (⌘↩ says so aloud); ⌘⌫ still denies it.
 - **The answers are named by what they act on**: "Allow cargo test once", "Always allow cargo test", "Deny cargo test"; the card is
   "The agent asks to run cargo test".
-- **Thread menu** (`menu.rs`): Stop ⌘., Pin ⇧⌘P, Settle ⇧⌘S, Archive ⌃⌘A, Mark as Unread ⇧⌘U, Snooze… ⌥⌘Z, Previous Thread ⌘[, Next Thread ⌘], Next Unread Thread ⌥⇧⌘↓, Previous Unread Thread ⌥⇧⌘↑ (`threads.md`, "Snooze"). With a row's menu open its letters act: P S U A Z.
+- **Thread menu** (`menu.rs`): Stop ⌘., Pin ⇧⌘P, Put away ⇧⌘S, Archive ⌃⌘A, Mark as Unread ⇧⌘U, Snooze… ⌥⌘Z, Previous Thread ⌘[, Next Thread ⌘], Next Unread Thread ⌥⇧⌘↓, Previous Unread Thread ⌥⇧⌘↑ (`threads.md`, "Snooze"). With a row's menu open its letters act: P S U A Z.
   `menu.rs`'s test fails on any chord taken twice among the menu bar and the system's items, and proves it does by binding ⇧⌘G a
   second time; `keymap.rs`'s fails on two commands that share a default where both can apply.
 - Settings ▸ Shortcuts (`settings_view/shortcuts.rs`) lists all of these and changes them: see "Shortcuts" below.
@@ -281,7 +281,7 @@ different bundle ids, so each is asked once. With no identity, or one missing fr
   words (a turn has no head: no portrait, name or "done" row) are Markdown on the page, no bubble, selectable; only a run's final answer has a copy button.
 - **Steps** are quiet single lines that fold, built on rune-ui's FoldLine, hung on a hairline rail in the margin with neutral marks (a tick in the third ink, a dash for denied). A shell step is its command, on one line, cut in its
   middle past 72 characters (the whole command is in the fold); other tools read as phrases ("Read src/app.rs", "Edited
-  ~/notes.md", "Searched for “Settings”"). Paths inside the task's folder are relative (also when the CLI names it through `/private`: `/tmp` and `/private/tmp` are one folder); under home they start `~/`. The same rule words the step's expanded input, the request card, Needs you and notifications (`neko_protocol::paths`). A duration
+  ~/notes.md", "Searched for “Settings”"). Paths inside the task's folder are relative (also when the CLI names it through `/private`: `/tmp` and `/private/tmp` are one folder); under home they start `~/`. The same rule words the step's expanded input, the request card, Inbox and notifications (`neko_protocol::paths`). A duration
   under a second is not shown. A command that exited non-zero keeps the finished mark with "exit 1" beside it; the red mark is
   only for a tool that could not run; a denied step says "Denied".
 - **Thinking**: a thought with no words shows nothing. While the agent thinks and nothing else arrives, one live line says
@@ -306,10 +306,10 @@ different bundle ids, so each is asked once. With no identity, or one missing fr
 - **The composer** (`reply`): Return sends a follow-up; while it works Send is Stop, ⌘. stops from anywhere and Escape stops only
   from the empty composer ("Keyboard safety" above; with the context panel open, Escape closes it first). While a request waits in
   the task the composer shows Send (not Stop) and says "Answer the request above"; its tooltip says "⌘↩ allows it once, ⌘⌫ denies it"
-  (only ⌘⌫ for a destructive one) until the request is answered; a request that appears while words are typed leaves them the keyboard. In the Needs you list Escape goes back,
+  (only ⌘⌫ for a destructive one) until the request is answered; a request that appears while words are typed leaves them the keyboard. In the Inbox list Escape goes back,
   whatever the task behind it is doing.
-- After a thread is started from New thread with Return the keyboard is in its composer. After the last Needs you item is answered it is on the
-  sidebar's Needs you row.
+- After a thread is started from New thread with Return the keyboard is in its composer. After the last Inbox item is answered it is on the
+  sidebar's Inbox row.
 - **The band** keeps the task's title: in a content area under 700 points (the smallest window with the sidebar shown) the folder
   line is left out and the workspace's name shortens first; the title keeps at least 140 points.
 - A sidebar row leads with a status mark, not a cat's face (`threads.md`): a turning ring while it works, an amber dot when it needs
@@ -339,15 +339,15 @@ different bundle ids, so each is asked once. With no identity, or one missing fr
   same way (`page_swap` on the body that is replaced, not on a container that stays), and the same test holds them.
 - **The Changes tab's files** are rune-ui's Diff (0.10): `.stats` for a folded file's counts, `.hide_zero(true)` (a file that only gained
   lines shows no "−0"), `.selectable(true)` and `.foot(..)` for the note, Show all, Copy diff, Copy path and Reveal.
-- **Settings** is a page list, as the Mac's System Settings has it (S16, below). "Open in Settings" on a plugin's Needs you card and a plugin's name on a cat's page open it on Plugins at that plugin, with the keyboard on its first control, whatever page Settings was last on.
+- **Settings** is a page list, as the Mac's System Settings has it (S16, below). "Open in Settings" on a plugin's Inbox card and a plugin's name on a cat's page open it on Plugins at that plugin, with the keyboard on its first control, whatever page Settings was last on.
 
 ## Plugins (app side)
 
 - **Settings ▸ Plugins** is a compact list (one row per plugin, the Add… menu in the heading, a Catalog; `plugins.md`, "In the app") and a row opens the plugin's detail, which is a card: a plug tile, the name (and its version when it has one), where it came from, its state in words (a badge: amber where the person is needed, red for "Can't be read", green only for On), the switch once approved. While a plugin is not approved the card holds the approval block (exactly what will run, then Approve and Decline). Then its declared settings as fields (text: input and Save; secret: masked field and Set, then "Set" with Change and Remove; yes/no: a switch; choice: segmented up to three, else a select; folder: a path with Choose…), who may use it ("Every cat" or "Only some cats" with a switch per cat; none chosen sends nothing, the last cat cannot be turned off), and Test with its result and Remove… (asks first).
 - **The Add sheet** (`Add MCP server…`) reads the paste while it is typed with the daemon's own code. Add stays off until it reads. A single server without a name offers a Name field. Values in `env` and `headers` are never drawn, only names; the paste lives only in the sheet's text area and is dropped when the sheet closes. `Add plugin folder…` uses the Mac's folder panel exactly as Add workspace… does (`tx.open_folder`, so the QA driver answers it with `resolve_file_dialog`).
-- **Pending** is per plugin: `Ui.testing` ("Testing…", up to ten seconds, cleared if the link is lost) and `Ui.busy` (a change out). A refusal is a line on the card; one from the Needs you list brings the card back with the words.
+- **Pending** is per plugin: `Ui.testing` ("Testing…", up to ten seconds, cleared if the link is lost) and `Ui.busy` (a change out). A refusal is a line on the card; one from the Inbox list brings the card back with the words.
 - **A secret** is held only while it is typed, sent once and dropped; Change is its own state (`Ui.changing`), so a stray edit event never turns a set secret back into a field. Tested: the value is in no accessibility name, text or description.
-- **Needs you** gives a plugin the plug tile (with the amber dot) in place of a cat's portrait, groups it under "Plugins", has no Open task (it has Open in Settings), and Approve and Decline answer nothing on Return (Space presses), as on a destructive request. Its notification has no buttons, is made only while Neko is not in front, and a click opens the list at the card.
+- **Inbox** gives a plugin the plug tile (with the amber dot) in place of a cat's portrait, groups it under "Plugins", has no Open task (it has Open in Settings), and Approve and Decline answer nothing on Return (Space presses), as on a destructive request. Its notification has no buttons, is made only while Neko is not in front, and a click opens the list at the card.
 - **A tool step** of a plugin reads "acme-docs · search", never `mcp__acme-docs__search`.
 
 ## Kittens in the app
@@ -356,9 +356,9 @@ different bundle ids, so each is asked once. With no identity, or one missing fr
 
 A kitten (the app's word for a kitten: a helper a thread starts, numbered, with no name and no face) is a task (`Task.subagent`: its parent, its number, the thread at the top) and never a thread. `subagents.rs` holds the words and the state, `subagents_view.rs` the drawing.
 
-- **Not listed.** The sidebar (`tasks_in`, the cats), a cat's clowder and counts, and every notification skip tasks with `subagent`; a kitten finishing says nothing (its thread's end does), but its permission request reaches Needs you like any other. When a kitten is open its thread's row is the chosen one.
-- **The thread's row** (`threads::second_line`, `status_mark.rs`) says what it waits on as its second line, after Needs you and Failed and before the agent's last words: "Waiting on Kitten 1" (one live kitten and the thread waiting), "Kitten 1 working", "N kittens working", "1 kitten working, 1 waiting its turn" (a queued kitten is never counted as working: `subagents::crowd_words`), "2 draft kittens" (nothing else live), or "Reading the reports" (waiting, none live). Its mark is the working ring held still in the second ink (`Mark::Waiting`), the right side its age, and its description says "waiting". A kitten's request turns the thread's mark amber and the line reads "Needs you: Run a command · Kitten 1". Waiting is not active, so the thread is not in the cats.
-- **The card** stands where `PartBody::Subagent` is: one raised card, a row (`subagent-card-<number>`) per kitten, `Kitten 1`, its title, its state at the right (Queued, Working, Needs you, Waiting, Done, Failed, Stopped, Interrupted, Has a question), where it works ("Shared folder", or "Own copy · branch neko/4f2a-1") then "· After Kitten 1" while a stacked kitten has not started, and its last line (the newest agent words' first line, else the newest step, from the transcript parts this window has of it; a thread's transcript asks once for the transcripts of its kittens it has not read, `ask_subagent_lines`), and Open (`subagent-open-<number>`, name "Open Kitten 1"). Kitten parts with only Neko's own tool steps between them are one card. In a finished run the cards are outside the "Worked for" fold, after it.
+- **Not listed.** The sidebar (`tasks_in`, the cats), a cat's clowder and counts, and every notification skip tasks with `subagent`; a kitten finishing says nothing (its thread's end does), but its permission request reaches Inbox like any other. When a kitten is open its thread's row is the chosen one.
+- **The thread's row** (`threads::second_line`, `status_mark.rs`) says what it waits on as its second line, after Inbox and Failed and before the agent's last words: "Waiting on Kitten 1" (one live kitten and the thread waiting), "Kitten 1 working", "N kittens working", "1 kitten working, 1 waiting its turn" (a queued kitten is never counted as working: `subagents::crowd_words`), "2 draft kittens" (nothing else live), or "Reading the reports" (waiting, none live). Its mark is the working ring held still in the second ink (`Mark::Waiting`), the right side its age, and its description says "waiting". A kitten's request turns the thread's mark amber and the line reads "Inbox: Run a command · Kitten 1". Waiting is not active, so the thread is not in the cats.
+- **The card** stands where `PartBody::Subagent` is: one raised card, a row (`subagent-card-<number>`) per kitten, `Kitten 1`, its title, its state at the right (Queued, Working, Inbox, Waiting, Done, Failed, Stopped, Interrupted, Has a question), where it works ("Shared folder", or "Own copy · branch neko/4f2a-1") then "· After Kitten 1" while a stacked kitten has not started, and its last line (the newest agent words' first line, else the newest step, from the transcript parts this window has of it; a thread's transcript asks once for the transcripts of its kittens it has not read, `ask_subagent_lines`), and Open (`subagent-open-<number>`, name "Open Kitten 1"). Kitten parts with only Neko's own tool steps between them are one card. In a finished run the cards are outside the "Worked for" fold, after it.
 - **A draft card** (`subagent-card-<number>`, no Open): `Kitten 3`, its title, "Draft" at the right, where it works, then the prompt in a text box (`draft-prompt-<number>`, an editable Textarea; its field is `…-input`) and Discard (`draft-discard-<number>`) and Start (`draft-start-<number>`, names "Discard Kitten 3", "Start Kitten 3"). A draft is not a live kitten: it is not on the waiting line, the activity bar or the counts. A discarded draft reads "Discarded" with nothing to open. The text is kept in `App.draft_edits` and saved with `edit_draft` about 0.8 s after a change (`save_drafts`, from `poll`) and with Start.
 - **Neko's own tool steps** read as words ("Started Kitten 1 · Check links"; `subagents.md`).
 - **Overview** lists the kittens as a tree (12 points a level) with the place and the order before the model ("Own copy · neko/4f2a-1-2 · After Kitten 1.1"); a draft reads Draft. **Settings ▸ Kittens** has the switch `settings-ask-first-kitten` ("Ask before a thread's first kitten", off) and one line of the limits (3 at once in a thread, 8 across Neko, 3 deep, a warm Mac waits).
@@ -366,7 +366,7 @@ A kitten (the app's word for a kitten: a helper a thread starts, numbered, with 
 - **The waiting line** (`waiting-line`) is the last line of a waiting thread: "Waiting on Kitten 1 and Kitten 2" with each name a link (`waiting-link-<number>`) to that kitten; "Reading the reports" when none is live. The composer of a waiting thread offers Stop, and Stop (or Escape) stops the thread and its kittens.
 - **A kitten opened** has no composer: a quiet line (`subagent-readonly`) "This is Kitten 1's own conversation, to read. Say what you want changed in Fix login.", Back (`subagent-back`, to its thread; to its parent for a deeper one) and, while it works, Stop (`subagent-stop`, "Stop Kitten 1"). Its turns have no head and its requests read "Kitten 1 asks" with no portrait, answered in place. Escape goes back to the thread (it denies a waiting request first) and never stops the kitten.
 - **The band** reads `Fix login / Kitten 1` (deeper, `Fix login / Kitten 1 / Kitten 1.2`): `band-title` is the heading (its name the whole breadcrumb), `crumb-thread` a button to the thread, `crumb-subagent` plain words; there is no cat and no task menu (a kitten leaves with its thread). The window's title is the same breadcrumb.
-- **Needs you** reads "Kitten 1 asks" led by the number on a quiet tile, "in Fix login" as its second line and "Open Kitten 1"; the notification's body starts "Kitten 1 asks:".
+- **Inbox** reads "Kitten 1 asks" led by the number on a quiet tile, "in Fix login" as its second line and "Open Kitten 1"; the notification's body starts "Kitten 1 asks:".
 - **Settings ▸ Plugins** ends its list with the switch `own-mcp`, "Also give runs my own Claude Code MCP servers", off by default, which sends `SetSettings` with `own_mcp` toggled and the other fields kept, and one line saying what on and off mean.
 
 Scenes: `kittens-placement`, `kittens-drafts`, `kittens-limits`, `pane-kittens-deep`, `subagents-cards`, `subagents-wake`, `subagents-wake-open`, `subagents-waiting`, `subagent-view`, `subagent-asks`, `needs-subagent` (`tests/subagents.rs` holds them).
@@ -386,7 +386,7 @@ one display and after unplugging a second, the Dock menu, Help's search field, o
   typing stops.
 - **Send with nothing to send** is a raised button at rest with a faint arrow: off, but still a button. With words it is ink.
 - **While the agent works** (S5, `composer.md`, `composer.rs`): the PromptInput knows one way to send, so the keys that choose a mode
-  are read by `reply-block`, the column round it, with `on_key_preview` (before the text field sees them): Return and ⌥Return send
+  are read by `reply-block`, the column schedule it, with `on_key_preview` (before the text field sees them): Return and ⌥Return send
   as steer and queue (Settings can swap them), ⌘Return steers, ⇧⌘Return interrupts, ↑ and ↓ recall, Escape in an empty
   box stops. The button is Stop for an empty box and Send for words (the
   composer's phase follows the words). Above the box, in this order: `waiting` (the messages waiting, keys `waiting-N`, `waiting-N-send`,
@@ -399,7 +399,7 @@ one display and after unplugging a second, the Dock menu, Help's search field, o
 ## The right pane (S3, 2026-11-27)
 
 A thread's own pane, `pane.rs` (state, words) and `pane_view.rs` (drawing). It belongs to the thread in view (a kitten opened in the main
-view shows its thread's pane) and to no other page: New thread, Settings, Needs you, Rounds and the Briefing have none (a cat's own thread has its own tabs: `cats.md`).
+view shows its thread's pane) and to no other page: New thread, Settings, Inbox, Schedules and the Catch up have none (a cat's own thread has its own tabs: `cats.md`).
 
 - **Where it sits.** Docked, it is the right region of rune-ui's Split (`window-right`): 380 points at first, 320 to 560 and at most half
   the window, dragged by its edge (a hairline; double-click goes back to 380, the arrow keys move it), collapsing when dragged past the
@@ -418,7 +418,7 @@ view shows its thread's pane) and to no other page: New thread, Settings, Needs 
   (View ▸ Show/Hide Pane, View ▸ Changes carry the first and the third).
 - **It opens by itself** once per thread (this session) when the first kitten starts or the first changes land in the thread being
   looked at, unless the person shut it (`App::pane_proactive`); not as a sheet.
-- **Overview** (`pane-overview`) reads top to bottom in five seconds, a section only when it has something: **Needs you** (an amber dot,
+- **Overview** (`pane-overview`) reads top to bottom in five seconds, a section only when it has something: **Inbox** (an amber dot,
   what is asked, how long ago; under the pointer or focus the age gives way to Allow once and Deny for a permission, the
   kitten's asks included; a press goes to the kitten's tab), **Kittens** (the tree, 12 points a step: the status mark, "Kitten 1.1", its title, the model and "Shared folder",
   the state word and its age at the right; under the pointer a live one offers Stop; a press opens its tab), **Changes** (`+19 −7 · 3 files`, the first five files each
@@ -426,7 +426,7 @@ view shows its thread's pane) and to no other page: New thread, Settings, Needs 
   (`~/…` cut in the middle, Reveal in Finder, Copy branch), **Waiting on** (the kittens the thread rests on), **Usage** (the context
   ring's numbers in a line; the cost stays in the ring's popover, the only place that shows money). Nothing to show: one quiet line.
   The data is the daemon's `get_overview` (the folder, the branch, the files all runs changed), asked when Overview shows and again
-  when a run of the thread or of one of its kittens ends (`RunChanged`); Needs you, the tree and Usage come from what the window has.
+  when a run of the thread or of one of its kittens ends (`RunChanged`); Inbox, the tree and Usage come from what the window has.
 - **Changes** (`changes-tab`): a segmented switch **This run**, **All runs**, **Uncommitted** (`changes-source-0..2`), the summary, the
   files as Diff, and under them Undo, Redo and Copy diff (`changes-foot`). Review on a run's change line opens it on that run; ⌘⇧G
   opens it on the newest run that changed something, else on all runs. Uncommitted for a folder that is not a repository says what the
@@ -492,13 +492,13 @@ and well-made Mac apps do. The segmented control is gone.
 
   | Page (`slug`) | On it |
   | --- | --- |
-  | General (`general`) | While Claude works (a link to Shortcuts); Threads in the sidebar: Group threads (By project, One list), Show settled threads, Show archived threads (the View menu's choices, kept in step); the auto-settle week said as a fact |
+  | General (`general`) | While Claude works (a link to Shortcuts); Threads in the sidebar: Group threads (By project, One list), Show put away threads, Show archived threads (the View menu's choices, kept in step); the auto-settle week said as a fact |
   | Agents & models (`agents`) | The agent CLIs found, with install and sign-in lines; New threads use; Model (Neko chooses none: the CLI's own applies) |
   | Permissions (`permissions`) | The three modes, the line on what the person's Claude Code rules allow (in Follow), the full-access warning; Kittens: never more access than their thread (said, not a switch) |
   | Projects (`projects`) | Each project with its folder and thread count, Rename…, Reveal in Finder or Locate…, Remove…; Add project…; Worktree branches (`neko/…`) |
   | Cats (`cattains`) | What a cat is and how many of 16 are active; New cat…; each cat with Open or Bring back (agents only suggest cats; no switch) |
   | Kittens (`kittens`) | What a kitten is; Ask before a thread's first kitten; how many work at once |
-  | Rounds & wakes (`rounds`) | Automatic work: Pause automatic work (the Rounds page's brake: rounds, timers and watches); Morning Briefing: what it shows, its switch and time (moved from the old Briefing page); Timers and watches: their limits, said (`waits.md`) |
+  | Schedules & wakes (`rounds`) | Automatic work: Pause automatic work (the Schedules page's brake: schedules, timers and watches); Morning Catch up: what it shows, its switch and time (moved from the old Catch up page); Timers and watches: their limits, said (`waits.md`) |
   | Notifications (`notifications`) | As before: the system's permission in words, three switches, Send a test notification |
   | Plugins (`plugins`) | As before (below) |
   | Shortcuts (`shortcuts`) | Every command with its key and when it works, a filter, Edit and Reset on each row, Reset all, and the send keys' jobs (see "Shortcuts") |
@@ -545,7 +545,7 @@ id (`neko-pin`); the window-only ones have words of their own (`step-up`, `threa
   left with no key) or Cancel.
 * **Fixed keys** are listed in their own group, with a "Fixed" in place of Edit, so the page tells the whole truth and conflicts see
   them: Escape's jobs, ⌘↩ and ⌘⌫ on a waiting request, ⌘Z after a toast, Send, New line, ↑ in an empty composer, ⌥⌘↩ on New thread,
-  Needs you's and the Briefing's ⌘↩, the digits that pick an answer on the card above the composer, a thread menu's letters. ⇧⌘. (Next that needs you) is an ordinary command of the table.
+  Inbox's and the Catch up's ⌘↩, the digits that pick an answer on the card above the composer, a thread menu's letters. ⇧⌘. (Next that is waiting for you) is an ordinary command of the table.
 * **Send keys.** Return, ⌥Return and ⌘Return each have a job while Claude works: steer, queue or interrupt (a segmented control each,
   with a preview line). Today's order is the default (Return steers, ⌥Return queues, ⌘Return steers); ⇧⌘Return always
   interrupts, and ⇧Return is always a new line. At rest ⌘Return sends and nothing else changes. They replace Settings' old "Return
@@ -572,6 +572,6 @@ and the fake CLI streaming (`[fake:long:40]`), capturing only Neko's own window 
 
 Where Rune decides: only occlusion. `window_occluded` / `surface_occluded` (`crates/rune/src/platform/macos/surface.rs`) read
 `NSWindow.occlusionState` and wgpu declines a drawable for an occluded window; `covered_step` (`window.rs`) runs updates and timers
-without painting and settles on uncovering. Focus and `isActive` are not consulted, so there is no setting to change and Neko needs no
+without painting and puts away on uncovering. Focus and `isActive` are not consulted, so there is no setting to change and Neko needs no
 workaround. The earlier stale pictures of an "inactive" window most likely came from a window that was covered or from the
 accessibility tree (the finding in `qa.md`), not from the picture. Re-check after a Rune bump with the same steps.

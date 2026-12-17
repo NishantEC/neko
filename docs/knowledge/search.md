@@ -65,11 +65,11 @@ only things with words in the store); the app's own lists answer for the rest.
 
 Typed into the same field: `project:acme` (part of a project's name; `none` or `general` is No project), `status:working|needs`
 (`working`, `waiting`, `failed`, `needs`, `idle`, `settled`, `archived`, `pinned`; `|` or `,` means any of them), `cat:miso` (part of a
-cat's name: reaches threads made before cats went away and by rounds) and `since:2d` (activity within `30m`, `36h`, `2d`, `1w`).
+cat's name: reaches threads made before cats went away and by schedules) and `since:2d` (activity within `30m`, `36h`, `2d`, `1w`).
 Quotes make a phrase (`"redirect alone"`, in order), `project:"my app"` takes a name with a space. A filter with no value yet is
 dropped, never searched for as a word. Each bare word is a **prefix** ("log" finds "login") and **every word must be in the same
 title or the same message**. Case and accents do not matter. A filter alone lists the threads it keeps, newest activity first.
-Settled and archived threads are found (and say so), and a kitten is found only by words, never by a filter alone.
+Put away and archived threads are found (and say so), and a kitten is found only by words, never by a filter alone.
 `working` includes a thread that waits on a request (its row shows the working ring); `needs` is the flag beside it.
 
 ## How the daemon finds (`crates/neko-core/src/search.rs`, `crates/neko-daemon/src/search.rs`)
@@ -111,8 +111,8 @@ query to the spec's 50 ms, best of three (a development build's SQLite is built 
   Command could not match them itself (an accent, a filter); otherwise Command marks the letters in the title or the snippet. cats,
   projects and actions are filtered by Command as the text is typed. Row keys are `thread:<id>`, `kitten:<id>`, `cattain:<id>`,
   `project:<id>`, `action:<name>` (`search::Row`).
-- **Actions:** New thread, Needs you, Briefing, Rounds, Toggle right pane (when a thread is open), Toggle sidebar, Pause or Resume all
-  rounds, Show or Hide archived threads, Show or Fold settled threads, Settings. Pause and Resume, Show and Hide are
+- **Actions:** New thread, Inbox, Catch up, Schedules, Toggle right pane (when a thread is open), Toggle sidebar, Pause or Resume all
+  schedules, Show or Hide archived threads, Show or Fold put away threads, Settings. Pause and Resume, Show and Hide are
   offered as the one that would change something (`App::action_offered`). View ▸ Show archived stays (S8's stopgap): Search finds
   archived threads too, and nothing was removed.
 - Tab is taken in the palette's own `on_key_preview`, before the field would pass it on as a move of focus. ⌘K is taken in `on_key`.

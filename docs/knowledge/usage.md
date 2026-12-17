@@ -49,7 +49,7 @@ still shows the most used window across accounts.
 
 ## The page (⌘5, View ▸ Usage, ⌘K "Usage")
 
-⌘⇧U is Mark as Unread, so Usage is ⌘5, after Home, Needs you, Rounds and Briefing. Today, 7 days and 30 days (the last 7 or 30 days from
+⌘⇧U is Mark as Unread, so Usage is ⌘5, after Home, Inbox, Schedules and Catch up. Today, 7 days and 30 days (the last 7 or 30 days from
 now; Today from local midnight).
 
 1. **Limits**: a bar for each window Claude Code reported that has not reset since, short window first. The bar fills to the share, a

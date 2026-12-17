@@ -30,7 +30,7 @@ watch, end the turn, tell the person in a line what you wait for), the tools' de
 wakes you at 18:00 … end your turn now").
 
 **Asking first:** `watch_command` runs a command, unattended, again and again. Under "Ask before risky steps" Neko's policy reads it as a
-command (`Action::Watch`): the person sees "Run a check again and again" with the exact command in Needs you, and "Always" is scoped to
+command (`Action::Watch`): the person sees "Run a check again and again" with the exact command in Inbox, and "Always" is scoped to
 the program (`watch:gh`), apart from Bash's. Under "Follow Claude Code's own rules" Neko's own tools are allowed up front
 (`--allowedTools mcp__neko__*`), so a real run sets it without asking, as it would run the same command with Bash under the person's
 rules. The fake CLI asks for every MCP tool, so in tests Follow asks too. Full access goes ahead.
@@ -42,8 +42,8 @@ rules. The fake CLI asks for every MCP tool, so in tests Follow asks too. Full a
   file change"; the run's line and the conversation's last line say the same.
 - **On the scheduler's thread** (`neko-rounds`, `rounds.md`): each pass looks at what is due on the scheduler's clock (the debug clock
   moves it in tests): a timer whose time came, a watch whose `until` passed, a command watch whose next check is due. It sleeps until the
-  soonest, never more than 5 minutes at a stretch, as for rounds; with no timer or watch it asks for no timer.
-- **A wake is a row in `wakes`** (`kind` `timer` or `watch`), written in the same transaction that settles a timer. The kitten hub
+  soonest, never more than 5 minutes at a stretch, as for schedules; with no timer or watch it asks for no timer.
+- **A wake is a row in `wakes`** (`kind` `timer` or `watch`), written in the same transaction that puts away a timer. The kitten hub
   delivers it as it delivers a kitten's report: at rest, a resumed run after the 2-second batch, with one `<neko-wake kind="timer"
   id="wait_…" at="18:00">` (its `<note>`); while the thread works, steered in. One wake run at a time per thread; at most 8 runs across
   Neko; held while the account's limit is reached or the Mac is too warm.
@@ -77,7 +77,7 @@ group is ended (`run-guard.md`).
 - **Stop** on the thread ends every timer and watch with its run and kittens.
 - **Archive** a thread that rests only on its timers and watches: they stop and it is archived. (One still waiting on kittens or clowder is
   refused, as before.) Removing a thread removes them.
-- **Pause automatic work** (Rounds, and the same switch in Settings ▸ Rounds & wakes, which also says the limits above; the setting that was "Pause all rounds", `settings.rounds_paused`) holds rounds, timers and
+- **Pause automatic work** (Schedules, and the same switch in Settings ▸ Schedules & wakes, which also says the limits above; the setting that was "Pause all schedules", `settings.rounds_paused`) holds schedules, timers and
   watches: a timer that comes due is **skipped** (`state = skipped`, `end_reason`, the event `wait_skipped`) and the thread says so, in
   a quiet notice: "Not woken at 18:00: automatic work was paused." with what the timer was for; a watch that ends meanwhile ends without
   a wake; files changes wake nothing and checks do not run. Nothing is caught up after a resume.
@@ -91,7 +91,7 @@ group is ended (`run-guard.md`).
   and its open list.
 - **Overview ▸ Waiting on:** the same lines, each with its ×.
 - The composer says "Claude is napping until 18:00. Say something to wake it now" (the cat's name in a cat's thread).
-- A standing round's message: see `rounds.md`.
+- A standing schedule's message: see `rounds.md`.
 
 ## Tests
 
@@ -100,7 +100,7 @@ group is ended (`run-guard.md`).
 - `crates/neko-daemon/tests/waits.rs`, the real daemon and the fake CLI through Neko's real MCP hop: a timer rests the thread and wakes it
   once with `--resume` when the test clock moves (and not an hour early); a watched file wakes it and Stop watching ends the watch; a
   command watch wakes it when its check exits 0; it asks first under Ask; a timer due while paused starts nothing, is stored skipped and
-  the thread says so; a standing round posts into its cat's own thread and a round of nobody's starts a thread with no cat; the
+  the thread says so; a standing schedule posts into its cat's own thread and a schedule of nobody's starts a thread with no cat; the
   limits, and Stop ending them.
 - The app: `apps/neko/tests/waits.rs` and the scenes `waits-timer`, `waits-timer-overview`, `waits-watch`, `waits-woken`, `waits-paused`,
   `round-standing`, `round-new-standing`.

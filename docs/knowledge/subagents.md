@@ -13,7 +13,7 @@ an id, a tool name or a file name. This page says kitten for the helper and `sub
 
 - **A kitten is a task** with a parent, a number and a root (`Task.subagent`: `{parent, number, root}`). The number is `1`, `2`, and for
   Kitten 1's own kittens `1.1`, `1.2` (the person reads "Kitten 1", "Kitten 1.2"): a dot for each level down. It has no name and no face. It belongs to the thread that
-  started it and is **not a thread**: the sidebar, New thread, the Briefing and the notifications never list it. Where it works is
+  started it and is **not a thread**: the sidebar, New thread, the Catch up and the notifications never list it. Where it works is
   `placement`: its parent's folder (`shared`) or a copy of its own (`own_copy`), see "Where a kitten works".
 - **Depth** is at most 3 levels (Kitten 1.1.1 is the last); at the last level the agent is not offered `start_subagent` or `start_drafts`
   (`tools(depth)`). At most 24 kittens of one thread may be unfinished at once, drafts included, as a guard against a loop.
@@ -26,7 +26,7 @@ an id, a tool name or a file name. This page says kitten for the helper and `sub
 - **Safety is unchanged.** A kitten's run is one Neko starts by itself, so it runs in the "Runs while you are away" mode
   (`permissions.md`: Ask before risky steps unless Settings say Full access or the thread's cat's Profile says otherwise), never
   wider than its thread's. Its "Always allow" answers are its thread's: the thread and every kitten of it read the same ones, and an
-  answer given on a kitten holds for all of them (except that a kitten in the thread's own folder asks before every shell command: "Where a kitten works"). Its requests go to Needs you, labelled "Kitten 1 asks" under its thread's title (the thread's row turns amber too: its `needs_you` flag is on while one of its
+  answer given on a kitten holds for all of them (except that a kitten in the thread's own folder asks before every shell command: "Where a kitten works"). Its requests go to Inbox, labelled "Kitten 1 asks" under its thread's title (the thread's row turns amber too: its `needs_you` flag is on while one of its
   kittens has a request waiting, and screens are told when that changes).
   Its run is guarded like any (`run-guard.md`). Stop on a thread stops everything under it.
 - **A draft** (`SubagentOf.draft`) is status `new` that nothing starts and nothing waits on: a thread with only drafts is not Waiting.
@@ -63,8 +63,8 @@ hook helper (`permissions.md`): a thin process that keeps nothing.
    | `stop_subagent {id}` | stops that kitten and any it started (one waiting on an answer is stopped and its question taken back) | "Kitten 1 is stopped. You are woken with its report." |
    | `message_subagent {id, text, mode?}` | writes to a kitten it started: at rest it starts again with the words, working it reads them as a steer, a queued message or an interrupt; a note in the agent's conversation | "Kitten 1 has your answer and is working again. …" (or "…reads your message at its next step."). Refused in words for a number it does not have, a draft, a discarded one, one not started yet |
    | `ask_parent {question, subagent?}` (kittens only) | the run carries the question and ends `asked`; with `subagent`, passes that one's question up | "Your question is with the agent that started you. End your turn now: Neko resumes you with the answer as your next message." |
-   | `ask_person {question, subagent?}` (threads only) | the run carries the question for the person and ends `asked`: it is in Needs you | "The person has Kitten 1's question in Needs you. End your turn now: their answer is your next message. Then pass it on…" |
-   | `make_cattain {purpose, name?, project?, rules?, brief?}` (threads only; protocol 22, a suggestion since 56) | **suggests** a cat and makes none, or names the active one with that purpose; the thread gets the card "Claude suggests a cat: yuzu · iOS work" with Make cat and Not now, and Needs you lists it (`cats.md`, "Suggested by an agent") | "Suggested a cat: yuzu (iOS work) in the project acme-ios. Neko made nothing: the person was asked … Do not wait for the answer" (or "yuzu already looks after this…"); refused in words at 16 (the house listed), for a taken name, an unknown project, no purpose, or a kitten |
+   | `ask_person {question, subagent?}` (threads only) | the run carries the question for the person and ends `asked`: it is in Inbox | "The person has Kitten 1's question in Inbox. End your turn now: their answer is your next message. Then pass it on…" |
+   | `make_cattain {purpose, name?, project?, rules?, brief?}` (threads only; protocol 22, a suggestion since 56) | **suggests** a cat and makes none, or names the active one with that purpose; the thread gets the card "Claude suggests a cat: yuzu · iOS work" with Make cat and Not now, and Inbox lists it (`cats.md`, "Suggested by an agent") | "Suggested a cat: yuzu (iOS work) in the project acme-ios. Neko made nothing: the person was asked … Do not wait for the answer" (or "yuzu already looks after this…"); refused in words at 16 (the house listed), for a taken name, an unknown project, no purpose, or a kitten |
    | `list_cattains {}` (the same) | lists the cats at work: name, purpose, project, working or at rest, clowder count | "3 of at most 16 cats are at work: …" |
    | `start_crew_thread {title, brief, project?, placement?}`, `crew {id?}`, `message_crew {id, text, mode?}` (a cat's own thread only; protocol 23) | a thread in its clowder, its clowder listed, a message to one; a clowder thread's turn end or request then wakes the cat with `<neko-wake kind="crew">` (`cats.md`, "The clowder") | "\"Fix login\" is started in your clowder… Do not poll or wait…"; refused in words for any other run |
 
@@ -102,7 +102,7 @@ A kitten **shares** its parent's folder (`placement: shared`: to look) or has **
   parent's folder **as it is now, uncommitted and new files included** (`workplace::copy_base`): when nothing there is uncommitted the base is the folder's HEAD, otherwise a snapshot commit made the way a checkpoint is (a temporary index; `undo.md`), so the person's repository, index and
   branches are not touched. Then `git worktree add -b <branch> <folder> <base>`. A project that is not a git repository with a commit refuses `own_copy` in words, and the agent uses `shared`. A repository mid-merge or too big for a checkpoint refuses it too, as a failed start.
 - **`after`** stacks: the kitten stays queued ("After Kitten 1") until the sibling it names ends `done`, then its copy is made from **that kitten's copy** (uncommitted work included; if that copy was tidied away because it changed nothing, from the parent's folder). Its branch then holds the earlier branch's commits, so merging the last of a stack merges the stack. A predecessor that failed, was stopped, discarded, interrupted or ended with a question would leave the stacked kitten queued for ever, so it is **stopped without ever running** and its report says why ("Kitten 1, which it follows, failed, so Kitten 2 was not started…"), which wakes the thread.
-- **Merging is Neko's** (protocol 29; before, the agent was told to merge, and the real CLI failed that twice). `PARAGRAPH` now says Neko offers the person one Merge button and runs the merge, so the model never merges a kitten's branch and never offers to (only a kitten that started kittens of its own merges theirs into its own branch). When an own-copy kitten of a thread ends `done` with commits the thread's branch lacks, `land::kitten_ended` puts it on the thread's **merge card**, a part `kitten_merge {kittens: [{number, branch, commits}], state}` that stands in the conversation without a run: "Kitten 1 and 2 committed on 2 branches · Merge into this thread · Review" (Leave closes it). Kittens that end later join the open card; a card that merged or was left is closed, and the next kitten gets a new one. Merge asks first ("Merge neko/4f2a-1 and neko/4f2a-2 into neko/4f2a?") and sends `merge_kittens {task, part, action: merge}`. In the daemon (`land.rs`), with the thread idle, no kitten sharing its folder and its worktree (made again if tidied away) on its own branch with nothing uncommitted and no merge, rebase or revert under way, Neko runs `git merge --no-ff --no-edit -m "Merge Kitten 1 (neko/4f2a-1) into neko/4f2a" <branch>` for each branch in number order, never forced, skipping a branch already in. All or nothing: a conflict reads the files (`git diff --name-only --diff-filter=U`), runs `git merge --abort` and, when an earlier branch of the same press went in, `git reset --keep <tip before>` (own `neko/*` branch, own worktree, clean, so nothing can be lost), then stores `state: conflict {number, files}` and answers with words ("Kitten 2's branch conflicts with this thread in 1 file: same.txt. Nothing was merged."). A conflict is one Needs you item `merge:<part id>` (`Need::MergeConflict`: the kitten, its branch, the files; Leave unmerged, Open thread, "Try again" on the card); it goes when the card merges or is left. On success the card reads "Merged into this thread." with **Undo merge** (`action: undo`): while the branch is still at the merge's head and the folder is clean, `git reset --keep <tip before>`. A thread that works in the person's own folder has no branch of its own: its card is shown but Merge says so in words and Neko does not merge into the person's checkout. The card stands in the thread while the run the reports woke is still writing its answer; the daemon refuses Merge, Undo merge and Undo until that run ends, so the app turns those buttons off while the thread works (`App::busy_words`) and the card says "Neko is working on this thread. Merge waits until the run ends." instead of a dialog after the press (the real-CLI scenario waits for the composer to be at rest before it presses). A merge made by hand or by the agent anyway is noticed (a branch that is an ancestor is skipped). The merge is a commit between runs, so it is no run's change; Undo of an earlier run is refused afterwards (new commits).
+- **Merging is Neko's** (protocol 29; before, the agent was told to merge, and the real CLI failed that twice). `PARAGRAPH` now says Neko offers the person one Merge button and runs the merge, so the model never merges a kitten's branch and never offers to (only a kitten that started kittens of its own merges theirs into its own branch). When an own-copy kitten of a thread ends `done` with commits the thread's branch lacks, `land::kitten_ended` puts it on the thread's **merge card**, a part `kitten_merge {kittens: [{number, branch, commits}], state}` that stands in the conversation without a run: "Kitten 1 and 2 committed on 2 branches · Merge into this thread · Review" (Leave closes it). Kittens that end later join the open card; a card that merged or was left is closed, and the next kitten gets a new one. Merge asks first ("Merge neko/4f2a-1 and neko/4f2a-2 into neko/4f2a?") and sends `merge_kittens {task, part, action: merge}`. In the daemon (`land.rs`), with the thread idle, no kitten sharing its folder and its worktree (made again if tidied away) on its own branch with nothing uncommitted and no merge, rebase or revert under way, Neko runs `git merge --no-ff --no-edit -m "Merge Kitten 1 (neko/4f2a-1) into neko/4f2a" <branch>` for each branch in number order, never forced, skipping a branch already in. All or nothing: a conflict reads the files (`git diff --name-only --diff-filter=U`), runs `git merge --abort` and, when an earlier branch of the same press went in, `git reset --keep <tip before>` (own `neko/*` branch, own worktree, clean, so nothing can be lost), then stores `state: conflict {number, files}` and answers with words ("Kitten 2's branch conflicts with this thread in 1 file: same.txt. Nothing was merged."). A conflict is one Inbox item `merge:<part id>` (`Need::MergeConflict`: the kitten, its branch, the files; Leave unmerged, Open thread, "Try again" on the card); it goes when the card merges or is left. On success the card reads "Merged into this thread." with **Undo merge** (`action: undo`): while the branch is still at the merge's head and the folder is clean, `git reset --keep <tip before>`. A thread that works in the person's own folder has no branch of its own: its card is shown but Merge says so in words and Neko does not merge into the person's checkout. The card stands in the thread while the run the reports woke is still writing its answer; the daemon refuses Merge, Undo merge and Undo until that run ends, so the app turns those buttons off while the thread works (`App::busy_words`) and the card says "Neko is working on this thread. Merge waits until the run ends." instead of a dialog after the press (the real-CLI scenario waits for the composer to be at rest before it presses). A merge made by hand or by the agent anyway is noticed (a branch that is an ancestor is skipped). The merge is a commit between runs, so it is no run's change; Undo of an earlier run is refused afterwards (new commits).
 - **Each kitten's run has its own checkpoints** (`undo.md`): a copy's are of its own worktree; a shared kitten's are of its parent's folder, found through `subagents::folder_task` (before this, a shared kitten in a repository could not be checkpointed). A kitten's changes are not offered Undo of their own.
 - **Keeping and tidying.** A copy that changed nothing is tidied after the kitten's run like a thread's own worktree (`workspaces.md`); one with commits or uncommitted work is kept. Removing the thread removes each copy that holds no unsaved work (its branch keeps its commits); a copy with uncommitted work stops the removal in words, and nothing is deleted.
 
@@ -126,7 +126,7 @@ A kitten **shares** its parent's folder (`placement: shared`: to look) or has **
    words of its newest run; or the run's reason, or "It ended without saying anything."), the files its run changed (from its
    checkpoints, at most 30, with counts), and its branch. A report for a thread that was stopped is stored `discarded`.
 4. The `neko-subagents` thread (asleep on a condition variable; it sets no timer while idle) then delivers pending reports by thread:
-   - **The thread's run is going:** the reports are **steered in** as one more message to it (`Control::steer`), and settled when the
+   - **The thread's run is going:** the reports are **steered in** as one more message to it (`Control::steer`), and put away when the
      CLI's echo says it consumed them (`queue::consumed`); the note lands in that run then. A run that ends before leaves them waiting,
      so the thread is woken with them.
    - **The thread rests:** after a **2 second batch** (from the first report seen for it; `NEKO_WAKE_BATCH_MS` shortens it in tests) the
@@ -138,10 +138,10 @@ A kitten **shares** its parent's folder (`placement: shared`: to look) or has **
      with the same sentence (`subagents::report_framing`): a kitten that read a hostile file cannot speak as the person. The run's transcript has no person part
      for it: it has a **Wake** part per report (the note), written when its model first reads (below).
    - **The person writes first:** reports waiting when a run starts with the person's words (or an answer) go in that run's first
-     message, after the words, and are settled the same way. So a follow-up is never answered without the reports in front of it.
+     message, after the words, and are put away the same way. So a follow-up is never answered without the reports in front of it.
    - Held back while the limit news says reached, or while 8 runs are going. A report a run carries (in its first message or steered
      in) is never delivered again while that run goes.
-5. Each report is settled `delivered` when the model reads it: for a wake (or a follow-up that carries reports), when the run's first
+5. Each report is put away `delivered` when the model reads it: for a wake (or a follow-up that carries reports), when the run's first
    model call begins (`StepBegan`); for a steered report, at its echo. A run that ends before that (a usage limit, a CLI that could not
    start) leaves them `pending`, with no note; after such a failure the hub does not wake the thread into it again, and the person's
    next follow-up carries them (`sends.rs`). A thread that is woken, reads the reports and ends its turn
@@ -180,14 +180,14 @@ copies do. It also keeps every run quick, which matters when one thread starts s
 
 ## Tests
 
-- `crates/neko-core/tests/subagents.rs`: numbering, depth and the ceiling, reports (stored, pending, settled, discarded, found when
-  missing), a report's words, Needs you for a kitten's request, a plugin's name, the migration from store 8.
+- `crates/neko-core/tests/subagents.rs`: numbering, depth and the ceiling, reports (stored, pending, put away, discarded, found when
+  missing), a report's words, Inbox for a kitten's request, a plugin's name, the migration from store 8.
 - `crates/neko-core/src/subagents.rs`, `crates/neko-daemon/src/mcp_server.rs`, `http.rs`: the wake message, the tools by depth, the
   server's JSON-RPC, the `/v1/mcp` head.
 - `crates/neko-daemon/tests/kittens.rs` (real temporary repositories): a copy's branch and files, the thread's uncommitted file in the copy, the person's checkout untouched, the copy's own checkpoints, a shared kitten's checkpoints of its parent's folder, `own_copy` refused outside git and a bad placement refused, removal of a clean copy and refusal for one with unsaved work, a squash merge as the thread's change and an undo that leaves the branch, a stack that starts after and from the first's branch, a stack whose predecessor failed, a missing predecessor, drafts (edit, discard, start, the edited text reaching the fake), `start_drafts`, ask-first, Stop discarding drafts, three levels with the tool missing at the last, a warm Mac queueing and starting when it cools (the person's own run never held), five asked and three working.
 - `crates/neko-daemon/tests/subagents.rs`, with the real daemon, the fake CLI and the real MCP hop: two kittens, rest with no process,
   one wake for both with the right `--resume`; a report steered into a running thread; Stop leaves no process; a restart interrupts
-  and still wakes; 30 calls of `subagents` each under a second; 3 per thread; 8 across the daemon (three threads of three: the ninth waits); a kitten's request in Needs you and
+  and still wakes; 30 calls of `subagents` each under a second; 3 per thread; 8 across the daemon (three threads of three: the ninth waits); a kitten's request in Inbox and
   denied; a kitten is read-only and goes with its thread; a reached limit holds the wake; the person's own MCP servers; a wrong secret.
 - The rig: `subagents-wake`, `subagents-stop`, `subagents-restart`, `subagents-poll`, `subagents-own-copy`, `subagents-stacked`, `subagents-drafts`, `subagents-limits`, `subagents-depth` (`qa.md`).
 
@@ -197,7 +197,7 @@ copies do. It also keeps every run quick, which matters when one thread starts s
 - The person answering a kitten directly in its tab (the answer goes through the thread, on purpose: the thread keeps the context).
 - The app does not say that a kitten waits for a cool Mac; a stack whose copy cannot be made says so only as a failed kitten.
 - Keep-alive wakes.
-- The Waiting thread's status in the Briefing's wording and a kitten in Review: a thread's change line covers its own run only.
+- The Waiting thread's status in the Catch up's wording and a kitten in Review: a thread's change line covers its own run only.
 
 ## Still not sure: check with the real CLI (one manual run, by the person, with the cheapest model)
 
@@ -245,8 +245,8 @@ well, "From Claude". The kitten works on and reports again when it ends: a repor
 
 **Passing up.** A thread calls `ask_person {question, subagent: "1"}`; a kitten calls `ask_parent {question, subagent: "1.2"}`. The run
 carries the question with its chain (`["1.2", "1"]`: who first asked, then whom it came through). A thread's question to the person
-is a Needs you item led by "Kitten 1 asks (via Claude)" (or "Kitten 1.2 asks (via Kitten 1 and Claude)"); the person answers in
-Needs you or in the thread's composer, which resumes the thread with their words; the thread then passes them down with
+is a Inbox item led by "Kitten 1 asks (via Claude)" (or "Kitten 1.2 asks (via Kitten 1 and Claude)"); the person answers in
+Inbox or in the thread's composer, which resumes the thread with their words; the thread then passes them down with
 `message_subagent`. While a task waits for the answer to a question it put with a tool, it is not made Waiting and the reports of its
 other kittens wait (kept, nothing lost) until it runs again: the question stays the one thing in front of whoever answers.
 
@@ -263,10 +263,10 @@ check:
   that agent's question, marked `unanswered`; at the top it reaches the person ("Claude did not answer it, so Neko passed it to
   you."). One at a time. A kitten that only ended its words with a question mark is not passed up by itself (a closing "Anything
   else?" would otherwise reach the person).
-- **Safety stays on actions.** An answer approves nothing: a kitten's risky steps still ask the person exactly as before (Needs you,
+- **Safety stays on actions.** An answer approves nothing: a kitten's risky steps still ask the person exactly as before (Inbox,
   "Kitten 1 asks", in its thread's title), and no tool of the parent's answers a request.
 - **Stop takes questions back.** Stop on a thread stops every kitten under it, those waiting on an answer included, and a thread
-  waiting on the person's answer to a question it put with a tool is stopped too: its item leaves Needs you. `stop_subagent` on a kitten
+  waiting on the person's answer to a question it put with a tool is stopped too: its item leaves Inbox. `stop_subagent` on a kitten
   that asked stops it and its question.
 
 A stacked kitten whose predecessor asked waits (the predecessor may still finish) instead of being cancelled.
@@ -285,7 +285,7 @@ The conversation reads Neko's own tools as a person would: "Started Kitten 1 · 
 
 A kitten's card now has Open put its conversation in the pane as a tab (Command-click, or "Open in main view" in the tab, takes it into the
 main view as before); the waiting line's names open tabs too. Overview lists the kittens as a tree with Stop under the pointer and their
-requests under Needs you. A tab is read-only and answerable; a finished kitten's tab shows its report first. See app-shell.md,
+requests under Inbox. A tab is read-only and answerable; a finished kitten's tab shows its report first. See app-shell.md,
 "The right pane". A kitten's own change line has no Review or Undo (its changes are the thread's to undo).
 
 ## A busy provider

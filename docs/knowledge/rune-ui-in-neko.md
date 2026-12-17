@@ -17,7 +17,7 @@ cd apps/neko && <cli> init --git https://github.com/NishantEC/rune-ui --tag v0.8
 `init` wrote the `rune`, `rune-kit`, `rune-ui-style`, `rune-ui-themes` dependencies and Rune's `[patch.crates-io]` table (eight
 crates, all at the same rev). `add` brought `base`, `icons`, `agent` and `font_inter` along.
 
-The polish round moved to v0.9.0: both git dependencies on `tag = "v0.9.0"`, `rune-ui update`, then `rune-ui add task`. The CLI is
+The polish schedule moved to v0.9.0: both git dependencies on `tag = "v0.9.0"`, `rune-ui update`, then `rune-ui add task`. The CLI is
 built from the tag in `$NEKO_TARGET/rune-ui-src` into `$NEKO_TARGET/cli`.
 
 0.10.0 (2026-11-27): both git dependencies on `tag = "v0.10.0"`, `rune-ui update` (a three-way merge into the copies; `.rune-ui/base`
@@ -85,7 +85,7 @@ only (tested by reading `lib.rs`).
   development art), `.ringed(true)`, `.state(Activity::..)`, `.under(surface)`, `.decorative(true)`. Neko keeps the drawn faces, their
   grounds, `wash` and the art override. Every portrait takes a key.
 - **Message**: the person's words are `Message::user(..).bubble(Bubble::Well)` with `reveal_actions`; a turn's head is `Message::header`.
-- **SidebarItem**: `.button(true)` (New task, Add workspace, Show more) and `.trail(pill)` (Needs you).
+- **SidebarItem**: `.button(true)` (New task, Add workspace, Show more) and `.trail(pill)` (Inbox).
 - **Marks**: `agent::mark_with(.., Marks::Neutral)` for a step's and an answered request's mark, `Reasoning` with `.icon(None)` for a
   thought, `agent::hollow_dot` for the run line. A denied answer is the dash, as a denied step is (it was a cross).
 - **Diff** in Review: `.stats`, `.hide_zero(true)`, `.selectable(true)`, `.foot(..)`; no copy of its header or lines.
@@ -114,7 +114,7 @@ only (tested by reading `lib.rs`).
 ## Upstream asks from S8
 
 - A menu row's `shortcut` should be drawn with `Kbd` (icons for ⌘ ⌥ ⇧, the theme's face): today it is text in Inter, so Neko's font rule
-  refuses it and the Pin and Settle rows show no key hint. Until then the keys are in `threads.md`.
+  refuses it and the Pin and Put away rows show no key hint. Until then the keys are in `threads.md`.
 
 ## Upstream asks from roast batch 5 (keyboard and screen reader)
 
@@ -124,7 +124,7 @@ a working copy).
 
 - **Button 0.9.0** (`registry/button`): `.name(words)` sets the accessible name on the face when it should say more than the words
   ("Stop Kitten 1" on "Stop"), and `.toggle(on)` makes a toggle button (`checked`) without the selected look; both on the face.
-  `build` returns the 40 point hit area round the face (role `none`), so a `.label(..)` or `.checked(..)` added after `build` landed
+  `build` returns the 40 point hit area schedule the face (role `none`), so a `.label(..)` or `.checked(..)` added after `build` landed
   on that wrapper. Two stories (Named, Toggle) and their a11y checks; `snapshot.txt` needs regenerating. Until it ships, Neko's
   `controls.rs` draws the same face with the copy's own parts (`ui::base`), as `subagents_view.rs`'s `named_button` already did;
   each use then becomes `Button::name` / `Button::toggle`.
@@ -143,7 +143,7 @@ slice was changing in the same days, and the rows are pinned by `tests/sidebar_r
 side, not inside the pane's slice.
 
 - **The cats' and threads' two-line rows** (`sidebar::face_row`, `thread_row`): `SidebarItem::subtitle` is plain words in one ink. Neko's second line is
-  parts in their own inks (the state word in its colour, the round's mark before it). Ask: `SidebarItem::subtitle_el(El)`.
+  parts in their own inks (the state word in its colour, the schedule's mark before it). Ask: `SidebarItem::subtitle_el(El)`.
 - **A resizable split** (the sidebar's edge): the sidebar is fixed at 256 points because rune-ui has no component that drags an edge
   between two regions with a minimum and a maximum (208 and 360 for the sidebar). Ask: `Split` with `min`, `max`, a saved width and a
   keyboard way to move it. Neko will take it the day it lands.
@@ -203,13 +203,13 @@ matches would also win the highlight over the snippet's letters).
 
 Upstream asks (rune-ui Command): speak a row's `hint` (it is `a11y_hidden`, so VoiceOver does not hear a thread's project and age); let the
 caller give the text rows are matched against (Command matches the whole field, so `status:needs` is a word to fuzzy-match and the app works
-round it with keywords); its rows are not focusable, so only the highlighted one says it is selected (`tests/a11y.rs` holds the palette to exactly one selected row instead of the "selected or unselected" every other list row has); a subtitle match is only medium weight in the faint ink, quiet beside the title's semibold.
+schedule it with keywords); its rows are not focusable, so only the highlighted one says it is selected (`tests/a11y.rs` holds the palette to exactly one selected row instead of the "selected or unselected" every other list row has); a subtitle match is only medium weight in the faint ink, quiet beside the title's semibold.
 
 ## Settings (S16)
 
 Nothing new installed. The page list is `SidebarItem`s with `.list_row(..)` in Neko's own listbox (`Sidebar::list` would bring the
 whole sidebar column and its slab), the field is `Input::search` with an `on_key_preview` for Escape added on the built element, and the
-Kbd caps on Shortcuts are `kbd`. `segmented_control` stays: a plugin's choices, the Changes tab's source switch and the round panel use it.
+Kbd caps on Shortcuts are `kbd`. `segmented_control` stays: a plugin's choices, the Changes tab's source switch and the schedule panel use it.
 
 ## Roast batch 7 (rune-ui branch `roast-r1-b7`, not yet tagged)
 

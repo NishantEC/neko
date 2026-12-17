@@ -1,7 +1,7 @@
 # Neko's design: House (2026-11-26)
 
 Neko's agents do the person's work; a cat is a named agent with standing rules, and a face means a cat (later a cat), so an
-ordinary thread has no face: its turns have no head, and its requests and Needs you cards are led by a small dot. Warm paper on a warm window ground, large confident type, one identity colour.
+ordinary thread has no face: its turns have no head, and its requests and Inbox cards are led by a small dot. Warm paper on a warm window ground, large confident type, one identity colour.
 This is the app's one design: there is no look switch.
 
 ## Where it lives
@@ -19,7 +19,7 @@ This is the app's one design: there is no look switch.
 | --- | --- | --- | --- | --- |
 | xxl | 40 / 46 | 700 | −1.2 | (unused since the cat page went) |
 | xl | 24 / 30 | 600 | −0.4 | Page titles, New thread's headline |
-| lg | 17 / 22 | 600 | −0.2 | The section heading step: the task's title in the band, a cat's name on its tile, the Briefing's headline (400) |
+| lg | 17 / 22 | 600 | −0.2 | The section heading step: the task's title in the band, a cat's name on its tile, the Catch up's headline (400) |
 | base (= md) | 15 / 22 | 400 | 0 | The agent's answers, the person's words, chrome. `md` is merged into `base` (same values): one 15 point step |
 | sm | 13 / 18 | 400 | 0 | Sidebar row titles (semibold while unread), states, receipts |
 | xs | 12 / 16 | 400 | 0 | A row's second line and its age (tabular) |
@@ -34,7 +34,7 @@ Contrast is measured from the theme by `tests/contrast.rs`: every ink on every s
 
 A run earns a change line only when it changed files or failed: `Changed 3 files · +19 −7 · Review · Undo`, one quiet line (the small step, the second ink, the figures green and red, Review and Undo ghost buttons; the dots between are the faint ink). A run that changed nothing gets no line (no "worked on a
 branch", no branch name); what undo has to say about it is one quiet line under the answer. The files, the folder and the branch are in the right pane. The reply composer stands alone:
-who answers is in the band and in its placeholder. Opening a page (Briefing, Needs you) puts the keyboard on its first item
+who answers is in the band and in its placeholder. Opening a page (Catch up, Inbox) puts the keyboard on its first item
 without drawing the focus ring; the ring shows once a key moves focus, as in Mac apps.
 
 **Surfaces: the owner's hybrid (roast batch 7, decided 2026-11-29).** The owner compared A (everything flush and flat) and B (the
@@ -50,7 +50,7 @@ not to have a floating and texture; can be just plainer." The rule (`view::Surfa
   `tests/sidebar_rhythm.rs`: the card is `panel_bg`, off the ground, and nothing inside it has a fill of its own); a mark, dot or ring
   in it is measured against `panel_bg`. No grain, no gradient fills (the theme's `raised-top`
   equals `raised-bottom`, `ink-top` equals `ink-bottom`, grain 0). Cards in the conversation and on pages (kitten cards, receipts and
-  change lines, requests and questions, Needs you and Briefing cards, Settings sections) are their fill and one hairline, no shadow
+  change lines, requests and questions, Inbox and Catch up cards, Settings sections) are their fill and one hairline, no shadow
   and no gradient (`view::raised`). On the card a raised surface is the floating white in light and, in dark, a small step above the
   card (`view::raised_fill`, B's old step above its panel; the page colour they had on the page would read as holes in the grey).
   Code blocks keep `surface.bg`, darker than the card in both modes. Text on the card keeps 4.5:1 (`tests/contrast.rs`).
@@ -69,15 +69,15 @@ the middle of the content area: "What should we work on?" ("... in <project>?"),
 composer, 640 points wide, four lines at rest and up to twelve as it grows, placeholder "Describe the work", and under it one row of
 chips (Project; for a repository, Its own copy / Your folder and the branch a worktree starts from), each a quiet pop-up in the
 chip step the composer's footer used. Under the chips, only when they apply, the notice line, the daemon-slow line and the
-Briefing's line. Nothing else: no greeting, no date, no house of cats, no lists of threads (the sidebar has them). Keyboard
-focus is in the composer but no focus ring is drawn until a key moves focus, as on the Briefing and Needs you. The scenes
+Catch up's line. Nothing else: no greeting, no date, no house of cats, no lists of threads (the sidebar has them). Keyboard
+focus is in the composer but no focus ring is drawn until a key moves focus, as on the Catch up and Inbox. The scenes
 are `new-thread`, `-typed`, `-folder`, `-in-folder`, `-place-menu`, `-branch-menu`, `-adding`, `-started`, `-busy` and `sparse-new-thread`.
 
 ## Turns, requests and cards
 
 A turn has no head: the words are the agent's, with no portrait, name or "done" row. A request is led by a small amber dot (red if
-destructive) and says "Claude asks" ("Kitten 1 asks" for a kitten); a Needs you card is led by the same dot (a plug for a
-plugin). A cat's portrait appears only where a cat is the subject: its own thread (band, turns, intro, Profile), a round's card, the cats, Settings ▸ Cats and a clowder chip. A task a cat was given shows
+destructive) and says "Claude asks" ("Kitten 1 asks" for a kitten); a Inbox card is led by the same dot (a plug for a
+plugin). A cat's portrait appears only where a cat is the subject: its own thread (band, turns, intro, Profile), a schedule's card, the cats, Settings ▸ Cats and a clowder chip. A task a cat was given shows
 the cat's name as quiet text in the band.
 
 ## Sidebar
@@ -95,15 +95,15 @@ its own. One 1 point hairline in the theme's `line` colour divides them, from th
 no hairline. The right pane is in the card too, behind the split's hairline.
 
 **The rail.** 56 points of the window's ground, under the traffic lights. Places only, as 16 point icons on one stroke in 36 point
-tiles 4 apart: Home, Needs you (inbox), Cats (a paw: the earlier cat's head read as a box at 16 points; there is no Lucide set in
-rune-ui and new art was not wanted, so the clearest glyph Neko already had), Rounds, Briefing (a sun rising), Usage (a dial); Help
+tiles 4 apart: Home, Inbox (inbox), Cats (a paw: the earlier cat's head read as a box at 16 points; there is no Lucide set in
+rune-ui and new art was not wanted, so the clearest glyph Neko already had), Schedules, Catch up (a sun rising), Usage (a dial); Help
 and Settings at the foot. The lit tile is House's raised pebble (`view::raised`, as the open row is); the others take the row
-material's wash under the pointer. Needs you's count is the amber solid, 16 high, over the tile's top right corner, ringed in what it
+material's wash under the pointer. Inbox's count is the amber solid, 16 high, over the tile's top right corner, ringed in what it
 sits on. The rail's first tile sits on the panel header's centre line.
 
 **The panel.** 256 points wide, at the card's left, 8 from the rail, starting at the card's top (`draw::card_top`, 44; keyed `sidebar-card`).
 Its header is 44 high: the place's name in the base step, semibold, then its ghost buttons. It shows only on Home (and its Threads
-page) and Cats (`Place::has_panel`); Needs you, Rounds, Briefing, Usage, Help and Settings hide it and the main area takes its width.
+page) and Cats (`Place::has_panel`); Inbox, Schedules, Catch up, Usage, Help and Settings hide it and the main area takes its width.
 
 **Filipiuk's rule.** "Home", every section's header, each row's lead (a face, a mark, a folder) and the quiet line's icon start at
 one x, 16 points from the panel's left edge (`ICON_X`), and so does the first face of Home's cats; every title, name and line starts at
@@ -130,7 +130,7 @@ the focus ring for the keys.
 **A thread's row** is 44 points, two lines. It leads with one mark (`status_mark.rs`): the turning ring, the amber or red dot, or at
 rest the blue unread dot; an unread title is semibold either way. Line 1: the title in the sm step, cut with an ellipsis (its whole
 title is its name and its tooltip), its age in tabular xs at the right. Line 2 in xs: the project (where the list crosses projects) ·
-the state word (Needs you amber, Failed red, Working, Done, else its last line) · the pull request (its number, green while open) ·
+the state word (Inbox amber, Failed red, Working, Done, else its last line) · the pull request (its number, green while open) ·
 its kittens (a paw and the count), apart by faint middle dots. The open row is House's raised pebble (the selected wash where
 everything is flat).
 
@@ -142,15 +142,15 @@ its three latest threads; "and N more" in the second ink.
 point illustrated face (its ring turning while it works; a small 8 point status dot at its lower right, ringed in what it sits on,
 amber when it needs the person, red when it could not go on, none at rest), the name under it in xs, centred, cut where longer than
 the cell. "+ New cat" ends the row as a cell of its own: a dashed ring with a plus, "New cat" under it in the second ink. With more
-cats than fit (five cells: `draw::CELLS`), the first three of the top six are shown and "All ›" ends the row: a round mark in the
+cats than fit (five cells: `draw::CELLS`), the first three of the top six are shown and "All ›" ends the row: a schedule mark in the
 `line` colour with a chevron, "All" under it. With no cat the row is the compact "+ New cat…" line. The open cat's cell is the raised
 pebble.
 
-### Pinned, Settled and toasts (S8)
+### Pinned, Put away and toasts (S8)
 
-A pinned thread leads its project's card and its rank on Home, and says "Pinned" to VoiceOver; there is no Pinned group. Settled and
-snoozed threads are out of the lists; one quiet line under the cards counts them ("3 snoozed · 12 settled", an archive box) and a
-press lists them as ordinary rows. The **toast** is rune-ui's floating card at the bottom centre: a title ("Settled"), the thread's
+A pinned thread leads its project's card and its rank on Home, and says "Pinned" to VoiceOver; there is no Pinned group. Put away and
+snoozed threads are out of the lists; one quiet line under the cards counts them ("3 snoozed · 12 put away", an archive box) and a
+press lists them as ordinary rows. The **toast** is rune-ui's floating card at the bottom centre: a title ("Put away"), the thread's
 title under it in the second ink, Undo as a secondary small button and a dismiss cross; it comes in from the bottom edge (not under
 Reduce Motion) and goes after the kit's 8 seconds. A refusal is the same card with a warning icon and one line. Pictures: the scenes
 `threads-pinned`, `threads-settled`, `threads-settled-open`, `threads-archived`, `threads-pinned-menu`, `threads-toast-settled` and
@@ -164,29 +164,29 @@ cat, a chevron for the pointer that stays out of the accessibility tree, Left an
 napping ones under "Napping". The word is the owner's: cats. With no cat, one quiet row: a dashed ring with a plus, "New cat…", and
 what a cat is.
 
-## Rounds
+## Schedules
 
-A round is a raised card (the same material and corner as a Needs you card) led by its cat's 44 point portrait; the switch, Run now and
-the menu sit at the card's top right. "Next:" is the identity teal while the round will run, amber when something stops it ("Turned
-itself off", "mochi is retired", "Folder missing"), the ink while it is only paused or off. One primary button at a time: New round…
-is the page's, and while every round is paused Resume rounds is, with New round… stepping back to secondary. The icon is Neko's own
-(`icons::ROUNDS`, two arrows chasing round); a thread a round made starts unread (its title is bold until it is opened).
+A schedule is a raised card (the same material and corner as a Inbox card) led by its cat's 44 point portrait; the switch, Run now and
+the menu sit at the card's top right. "Next:" is the identity teal while the schedule will run, amber when something stops it ("Turned
+itself off", "mochi is retired", "Folder missing"), the ink while it is only paused or off. One primary button at a time: New schedule…
+is the page's, and while every schedule is paused Resume schedules is, with New schedule… stepping back to secondary. The icon is Neko's own
+(`icons::ROUNDS`, two arrows chasing schedule); a thread a schedule made starts unread (its title is bold until it is opened).
 
-## The Briefing
+## The Catch up
 
 The page a person reads over coffee (`briefing.md`): the date in the small faint step, the window as the page title (xl, "Since
 yesterday 18:00") and the headline under it at the lg step in the second ink. Then sections, each
-headed at the base step with its count (amber for Needs you, the identity teal for Still working, faint otherwise):
+headed at the base step with its count (amber for Inbox, the identity teal for Still working, faint otherwise):
 
-- **Needs you** is the Needs you card itself: raised, led by a small amber or red dot.
-- **Cats** (after Needs you) is a well like the lists below it: a block per cat whose digest changed, led by its 24 point
+- **Inbox** is the Inbox card itself: raised, led by a small amber or red dot.
+- **Cats** (after Inbox) is a well like the lists below it: a block per cat whose digest changed, led by its 24 point
   face (the only faces on the page: a face means a cat), its name md semibold, "· wrote today 07:42" sm faint, and Open digest
-  as a ghost button at the right. Under it, a small label at the xs step ("Needs you" in the warning ink, "New" in the second ink)
-  over the digest's own lines at the base step, one per line and wrapped, never cut: the Needs you lines in the first ink, the New
+  as a ghost button at the right. Under it, a small label at the xs step ("Inbox" in the warning ink, "New" in the second ink)
+  over the digest's own lines at the base step, one per line and wrapped, never cut: the Inbox lines in the first ink, the New
   lines in the second, so what waits on the person reads first. "and 1 more in its digest" in sm faint. A cat made by asking is
   one row: its face, "New cat: yuzu (iOS work)" base medium, the time, Open thread; one that also wrote has "· New cat" in its
   block's head instead.
-- **Finished** and **Rounds** and **Still working** are *wells* (the pressed-in surface), one per section, rows
+- **Finished** and **Schedules** and **Still working** are *wells* (the pressed-in surface), one per section, rows
   separated by a hairline: calmer than the cards, because nothing in them must be done. Every row is led by its thread's **status
   mark** (`status_mark.rs`: the red dot for a thread that could not finish and was not opened since, the working ring, nothing for
   one at rest), centred in a 24 point lead, the width of a cat's face, so the words of every list on the page start at one edge;
@@ -194,22 +194,22 @@ headed at the base step with its count (amber for Needs you, the identity teal f
   "· miso's clowder" in the faint ink. How it ended ("Finished", "Could not finish", "Stopped", "Interrupted") is the sm step in the second ink with the time in tabular
   figures; the title is md semibold; the sentence base in the second ink; the files, branch and "Undone" in sm. "Open thread" is a ghost
   button at the right of the who line on every row, so every row has the same way in; Review and Undo are secondary buttons on the
-  row's last line, only when the run offers them. Red is only for "could not finish" and a round that turned itself off.
+  row's last line, only when the run offers them. Red is only for "could not finish" and a schedule that turned itself off.
 - The totals are one quiet sm line, the cost note under it in xs; **Mark as read** is the one primary button, with its key in a
   keycap beside it (words, not symbols: the keycap's face has no ⌘ glyph and falls back to another font).
 - Caught up is rune-ui's Empty (a check in a small well, "You're caught up"); with a request still waiting, its card follows under
   "Still waiting for you".
 
-The Briefing's line on New thread is a well too, one row high, with the Briefing's own glyph (a sun rising over a line, `icons::BRIEFING`) and Open
-briefing as a secondary button.
+The Catch up's line on New thread is a well too, one row high, with the Catch up's own glyph (a sun rising over a line, `icons::BRIEFING`) and Open
+catch up as a secondary button.
 
 ## Plugins
 
-A plugin has no face: it is led by a plug (`icons::PLUGIN`, Neko's own, because rune-ui's set has none) on a quiet ground, the page's paper taken a small step toward the ink (`plugins_view::tile_ground`), so no cat's colour is borrowed and the glyph reads at 4.5:1 (tested). In a Needs you card the tile takes the room of a cat's 44 point portrait and carries its amber dot; in Settings it is 40 points. A card in Settings is the slab the agents' cards are; the approval block inside it is a well. The command line is mono, whole and wrapped (never cut), in its own well; names of what a plugin is handed are the sm step in the second ink. Check results are quiet: a check mark in the second ink for "Connected: 6 tools", red only for a failed test, the tool names in mono sm. The Add sheet is rune-ui's Dialog at 560 points: a text area, then what the paste will add (one well per server), notes, one quiet line; many servers scroll inside the sheet so Add stays on screen at 760 × 560.
+A plugin has no face: it is led by a plug (`icons::PLUGIN`, Neko's own, because rune-ui's set has none) on a quiet ground, the page's paper taken a small step toward the ink (`plugins_view::tile_ground`), so no cat's colour is borrowed and the glyph reads at 4.5:1 (tested). In a Inbox card the tile takes the room of a cat's 44 point portrait and carries its amber dot; in Settings it is 40 points. A card in Settings is the slab the agents' cards are; the approval block inside it is a well. The command line is mono, whole and wrapped (never cut), in its own well; names of what a plugin is handed are the sm step in the second ink. Check results are quiet: a check mark in the second ink for "Connected: 6 tools", red only for a failed test, the tool names in mono sm. The Add sheet is rune-ui's Dialog at 560 points: a text area, then what the paste will add (one well per server), notes, one quiet line; many servers scroll inside the sheet so Add stays on screen at 760 × 560.
 
 ## Kittens
 
-A kitten has a number and no face, so nothing in its look borrows a cat's colour. **The card** is the receipt's material (raised, lit from above in dark) with one row of 56 points per kitten and a hairline between rows, so three kittens are one card, not three. Line 1 is `Kitten 1` (semibold, first ink), its title (second ink, cut at the end), and at the right its mark and word; line 2 is "Shared folder" in the second ink and, quieter, the live last line in the third; Open is a small secondary button. Marks are the kit's neutral ones: the turning ring (second ink) for Working, a hollow ring for Queued, a tick for Done, red only for Failed, amber for a request or a question. The word is the state's only colour: the identity colour for Working, amber, red, else the second ink. **The still ring** is the working ring held still in the second ink: it is what Waiting looks like (the thread's portrait in the sidebar and the cats, the waiting line, a cat's list), because a thread that rests is not busy and must not turn. **The wake note** is a centred line in the xs step, second ink, with a hairline each side, the quietest thing in the conversation: it says why the thread is running again, and the report under it is one fold like a step's (closed, a hollow dot, "Report from Kitten 1"), opening to the summary as Markdown in the second ink, the files in mono, one a line, and the branch. **The waiting line** is the conversation's last line: the still ring, "Waiting on", and each name in the identity ink as a link (no button padding, so the sentence reads as one). **The kitten's own view** is the ordinary conversation with its head left out (no portrait, no cat name), a quiet line where the composer was, and Back and Stop as small buttons; its band is `Fix login / Kitten 1`, the thread's title a ghost button and the kitten in the heading's own weight. A request there and in Needs you is led by the number on the plugin tile's quiet ground (4.5:1), never a cat.
+A kitten has a number and no face, so nothing in its look borrows a cat's colour. **The card** is the receipt's material (raised, lit from above in dark) with one row of 56 points per kitten and a hairline between rows, so three kittens are one card, not three. Line 1 is `Kitten 1` (semibold, first ink), its title (second ink, cut at the end), and at the right its mark and word; line 2 is "Shared folder" in the second ink and, quieter, the live last line in the third; Open is a small secondary button. Marks are the kit's neutral ones: the turning ring (second ink) for Working, a hollow ring for Queued, a tick for Done, red only for Failed, amber for a request or a question. The word is the state's only colour: the identity colour for Working, amber, red, else the second ink. **The still ring** is the working ring held still in the second ink: it is what Waiting looks like (the thread's portrait in the sidebar and the cats, the waiting line, a cat's list), because a thread that rests is not busy and must not turn. **The wake note** is a centred line in the xs step, second ink, with a hairline each side, the quietest thing in the conversation: it says why the thread is running again, and the report under it is one fold like a step's (closed, a hollow dot, "Report from Kitten 1"), opening to the summary as Markdown in the second ink, the files in mono, one a line, and the branch. **The waiting line** is the conversation's last line: the still ring, "Waiting on", and each name in the identity ink as a link (no button padding, so the sentence reads as one). **The kitten's own view** is the ordinary conversation with its head left out (no portrait, no cat name), a quiet line where the composer was, and Back and Stop as small buttons; its band is `Fix login / Kitten 1`, the thread's title a ghost button and the kitten in the heading's own weight. A request there and in Inbox is led by the number on the plugin tile's quiet ground (4.5:1), never a cat.
 
 ## The composer while it works
 
@@ -221,7 +221,7 @@ and a chevron. The **activity bar** is one line of the same height with no fill:
 running" in `sm` ink muted, a chevron; open, a line each (name in ink, the title faint, how long at the right, a × that stops it), under
 the bar and above the box. The **send mode** is a chip in the toolbar ("Steer" and the up-down mark), and a faint hint line under the
 box ("Return steers · ⌥Return queues · ⌘Return steers · ⇧⌘Return interrupts") shows only while words are typed and the agent works. Nothing else changes: at
-rest the composer is what it was. Rendered round three of three (`composer-*` and `activity-*` scenes); the first round had a stripe per
+rest the composer is what it was. Rendered schedule three of three (`composer-*` and `activity-*` scenes); the first schedule had a stripe per
 message and a fill per row, which read as three small cards, so they became one block.
 
 ## Faces
@@ -246,7 +246,7 @@ missing or unreadable, that face is drawn in vector as before (`faces::drawing`)
 | tuxedo | Tuxedo | monocle | #8ddda1 |
 | calico | Calico | crown | #fdb0c0 |
 | siamese | Siamese | bow tie | #c2aeed |
-| void | Black | round glasses | #8caa7c |
+| void | Black | schedule glasses | #8caa7c |
 | snow | White | chef hat | #fd6451 |
 | smoke | Grey | deerstalker | #e6b41e |
 
@@ -268,14 +268,14 @@ a release build never reads it.
 
 ## The harness's cyan rectangle
 
-The thin cyan rectangle round the traffic lights in the renders is not in the app: `--chrome` (`scripts/snap.sh` passes it) tells
+The thin cyan rectangle schedule the traffic lights in the renders is not in the app: `--chrome` (`scripts/snap.sh` passes it) tells
 Rune to draw the macOS traffic-light positions and report overlapping elements, and the rectangle is that overlay. Renders
 without `--chrome` have neither the lights nor the rectangle, and the delivery renders are taken without it. No element in the
 band is focused at rest; the app lets Tab visit the window's own controls (`tab_visits_controls`), and a ring there is then the system's. It could not be checked in a real window here (no windows in this run).
 
 ## Motion
 
-The working ring turns (2.4 s a turn); nothing else loops (the band's step pill and its breathing dot are gone); a receipt, a request and a Needs you card settle in (8 points
+The working ring turns (2.4 s a turn); nothing else loops (the band's step pill and its breathing dot are gone); a receipt, a request and a Inbox card put away in (8 points
 up and in); a tile's colours spring as its cat's state changes. Under Reduce Motion the ring and dot stand still and entrances fade.
 
 ## Upstream asks (rune-ui)
@@ -290,7 +290,7 @@ Native and calm: a hairline at its edge (rune-ui's Split handle), in the window'
 of the window's frame), its tab band above the card on the band's line, no heavy cards inside it. Its header is the band's line: rune-ui's Tabs in the Pane variant (the words in
 the second ink, the chosen one semibold with a 2 point underline), the pane button at the right. Sections are a small heading (sm,
 semibold, the second ink) with a faint count, 24 points apart; rows are 32 to 44 points, hover on the row material, with the right slot swapping its quiet state word or age for
-the row's actions under the pointer (as a thread's row does). Needs you leads with an amber dot, a kitten with its status mark and its number in semibold, the files in mono with
+the row's actions under the pointer (as a thread's row does). Inbox leads with an amber dot, a kitten with its status mark and its number in semibold, the files in mono with
 only the figures that say something. Overview has no card around anything. Tabs share one body that fades in when it replaces
 another. The sheet under 1150 points is rune-ui's Sheet (the floating material, rounded on its free edges, a scrim) holding the same
 tabs. Renders: `scripts/snap.sh` pictures `pane-overview*`, `review*`, `pane-changes-*` and `pane-kitten-*`.
@@ -316,9 +316,9 @@ Where a cat's character lives: its own thread. Everywhere else it is a small fac
 - **Its turns** are led by a 20 point portrait and its name (sm, semibold), on the reading edge, a block gap above the first block:
   the one place a face leads turns. An ordinary thread's turns have no head.
 - **The pane's Overview:** sections a 24 point gap apart, each with the small semibold heading in the second ink and its count; rows of
-  a control and a bit high with the status mark in a 16 point slot (clowder) or an amber dot (needs you), a title in the sm step and a
+  a control and a bit high with the status mark in a 16 point slot (clowder) or an amber dot (waiting for you), a title in the sm step and a
   quiet xs line, the age at the right. "Done (n)" folds finished clowder. The files are chips in mono with their ages. New thread in its
-  clowder is a secondary button; New round… is a ghost button.
+  clowder is a secondary button; New schedule… is a ghost button.
 - **Digest** is Markdown in the reading style, headings one step down, under a quiet "Updated 12 min ago".
 - **Files:** the four files as one list (the file glyph, its name, what it is for in the second line, its age at the right); the chosen
   one below with its name in mono semibold and Reveal; RULES.md and CLOWDER.md in rune-ui's Textarea; NOTES.md and DIGEST.md in a well.
@@ -340,14 +340,14 @@ Where a cat's character lives: its own thread. Everywhere else it is a small fac
 Calm on purpose: a clowder thread is the cat's news first, so the person sees only what is theirs and the digest.
 
 - **The sidebar:** the cat's row is as before (portrait in its state, its line), its clowder threads at work nested under it stepped in
-  12 points when two or more work, and at the right the house's amber count pill (as on Needs you and a group) when anything of its clowder
+  12 points when two or more work, and at the right the house's amber count pill (as on Inbox and a group) when anything of its clowder
   or itself waits on the person; the row's spoken description adds "1 waiting".
-- **A clowder thread its cat started:** above the conversation, where a round's thread says its round, one quiet line: the cat's 14
+- **A clowder thread its cat started:** above the conversation, where a schedule's thread says its schedule, one quiet line: the cat's 14
   point face, "Started by miso" (sm, second ink) and Open miso as a small link, on the page's ground with a hairline under it. Its brief
   and every later message of the cat's stand in the person's well at the right, so they read as messages, but each is led by the 14
   point face and "From miso" (xs, second ink) above the well: never read as the person's own words.
 - **In the cat's thread:** each clowder wake is the conversation's between-turns line (xs, a hairline each side, as a kitten's wake),
-  "Woken by Fix login · done" in the second ink, or "Fix login asks you" / "Fix login needs you" in amber, with Open as a small link;
+  "Woken by Fix login · done" in the second ink, or "Fix login asks you" / "Fix login is waiting for you" in amber, with Open as a small link;
   under it a fold (the hollow dot) with what it said, its question or what it waits for, and the files. The run that ended before the
   cat rested says "Waiting on its clowder (3)" on its line; the conversation ends on the still ring and "Waiting on its clowder:" with each
   title as a link (three named, then "and 2 more"). The composer says the cat waits on its clowder and that a message wakes it; it has
@@ -364,11 +364,11 @@ Renders: `cattain-thread`, `cattain-thread-new`, `cattain-digest`, `cattain-file
 
 Calm and native, as System Settings: the page list in the content area on the page's paper (no second panel beside the sidebar's), its
 rows rune-ui's `SidebarItem` in the sidebar's own rhythm (36 point rows two points apart, the selected wash and first ink, the 16 point
-glyph in the second ink) with a group's gap (12) after Permissions and after Rounds & wakes. The search field (the small control, a
+glyph in the second ink) with a group's gap (12) after Permissions and after Schedules & wakes. The search field (the small control, a
 magnifier, a clear button once there is text) sits at the top of the list, its left edge on the band's title. While searching, a row
 gains a second line in the faint ink naming what matched (52 points, a two-line row). Neko draws three glyphs of its own for the list:
 a cat's head (cats), a paw (Kittens) and a drive (Storage); the rest are rune-ui's (gear, sparkle, shield, folder, bell, plug, ⌘)
-and Neko's Rounds arrows.
+and Neko's Schedules arrows.
 
 The page: its name in the xl step, then sections a 32 point gap apart, each a md semibold heading, an optional line on what it is for
 in the second ink, and its controls; facts under them in the small step and the faint ink. Cards (an agent CLI, a project, a cat)
@@ -380,14 +380,14 @@ does not move when the search changes. Renders: the `settings-*` scenes (`settin
 ## One mark per state (roast batch 7)
 
 Every thread's and kitten's state is drawn by `status_mark::glyph`, the same everywhere (the sidebar, the pane, a kitten's card, the
-Briefing, Search, a cat's clowder, a step):
+Catch up, Search, a cat's clowder, a step):
 
 | State | Mark |
 | --- | --- |
 | Working | a small turning ring in the identity teal (still under Reduce Motion) |
 | Waiting (on kittens, its clowder, the agents above it) | a pause glyph in the second ink (`icons::PAUSE`) |
 | Queued (not started) | a dashed ring in the second ink (`icons::QUEUED`) |
-| Needs you, a request, a question for the person | an amber filled dot |
+| Inbox, a request, a question for the person | an amber filled dot |
 | Failed | a red dot |
 | Done | a tick in the second ink |
 | Idle, stopped, interrupted | nothing (the words say it) |

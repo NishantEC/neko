@@ -63,10 +63,10 @@ run at a time per task; tasks run side by side. See `docs/knowledge/runtimes.md`
 `transcript.md`. After each run an empty worktree or scratch folder is tidied away; one with work in it is kept. A checkpoint at each run's start and
 end lets the person review, undo and redo it (`docs/knowledge/undo.md`).
 
-## Rounds
+## Schedules
 
-A round is a cat's standing work that starts by itself. One daemon thread (`neko-rounds`) sleeps until the next due time (no timer
-when no round is on), makes each due time an ordinary task and starts it through the same path as a task the person makes, so the
+A schedule is a cat's standing work that starts by itself. One daemon thread (`neko-rounds`) sleeps until the next due time (no timer
+when no schedule is on), makes each due time an ordinary task and starts it through the same path as a task the person makes, so the
 permission mode, the cat's rules, the run guard and Undo apply unchanged. See `docs/knowledge/rounds.md`.
 
 ## Kittens
@@ -76,10 +76,10 @@ wakes it with `--resume`. Every run is handed `neko-daemon --mcp`, a stdio MCP s
 loopback with a secret made for that run, and `--strict-mcp-config`. One daemon thread (`neko-subagents`) queues (3 per thread, 8
 runs across the daemon), batches wakes over 2 seconds and holds back while the account's limit is reached. See `docs/knowledge/subagents.md`.
 
-## The Briefing
+## The Catch up
 
 What happened while the person was away is derived by the daemon from the records above, never written by a model and never stored apart from where the
-person last read it; it reads the digests the cats wrote (their DIGEST.md as the store last saw it). It is pushed like Needs you, and the rounds scheduler's thread also decides the morning notification, which
+person last read it; it reads the digests the cats wrote (their DIGEST.md as the store last saw it). It is pushed like Inbox, and the schedules scheduler's thread also decides the morning notification, which
 the app posts. See `docs/knowledge/briefing.md`.
 
 ## Plugins
@@ -95,6 +95,6 @@ server, a folder or the Keychain runs off the connection's thread, so a stop nev
 A sidebar of workspace sections and the content beside it, under one 52 point header band on the traffic lights' line. The app opens on New thread: a headline, a composer and a row of chips (project, and for a repository the place and branch).
 Return sends the words to the daemon; the new task opens in the task view. Components come from rune-ui, copied in
 by its CLI. The task view shows the conversation with the agent, permission requests, a run card, and a composer that sends
-follow-ups and stops the run. Settings (⌘,) lists the agent CLIs. Needs you (⌘2) lists what waits for the person, derived by the daemon, with Mac
-notifications and the Dock badge; `neko://task/<id>` opens a task. The Briefing (⌘4) says what happened while the person was away; `neko://briefing` opens it. See `docs/knowledge/needs-you.md`. See `docs/knowledge/app-shell.md` and
+follow-ups and stops the run. Settings (⌘,) lists the agent CLIs. Inbox (⌘2) lists what waits for the person, derived by the daemon, with Mac
+notifications and the Dock badge; `neko://task/<id>` opens a task. The Catch up (⌘4) says what happened while the person was away; `neko://briefing` opens it. See `docs/knowledge/needs-you.md`. See `docs/knowledge/app-shell.md` and
 `docs/knowledge/rune-ui-in-neko.md`.

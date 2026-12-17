@@ -45,14 +45,14 @@ plan mode for one message.
 
 ## Runs Neko starts by itself
 
-A run no person started just now (a round's thread, including Run now; a clowder thread its cat started, and the cat's words to
-it; a wake of any thread, by its kittens, its clowder, a timer, a watch or a standing round; every kitten's run) runs in the cat's
+A run no person started just now (a schedule's thread, including Run now; a clowder thread its cat started, and the cat's words to
+it; a wake of any thread, by its kittens, its clowder, a timer, a watch or a standing schedule; every kitten's run) runs in the cat's
 **"Runs while you are away"** mode (`Cat.away`, the Profile's Away row; `runs::started_by_neko`, `cats::away_mode`):
 
 - None (the default): **Ask before risky steps**, whatever Settings say, except that Settings' **Full access** covers these runs too.
-  Why: under "Follow Claude Code's own rules" a person whose own settings allow Bash, Edit and Write would have rounds, clowders and
+  Why: under "Follow Claude Code's own rules" a person whose own settings allow Bash, Edit and Write would have schedules, clowders and
   kittens run commands at 7am with nobody asked.
-- The person may set it to Ask, Follow or Full on the cat's Profile, which shows the mode that results ("Rounds, clowder threads,
+- The person may set it to Ask, Follow or Full on the cat's Profile, which shows the mode that results ("Schedules, clowder threads,
   wakes and kittens of miso's run as Ask before risky steps while you are away.").
 - It is never wider than the mode the same thread runs in when the person writes to it (a clowder thread never has more than its
   cat). A thread with no cat, and its kittens and wakes, use the default.
@@ -106,7 +106,7 @@ A plugin (`plugins.md`) is an MCP server Claude Code starts for the run. Its too
 every other tool; nothing about a plugin lets a step through that another tool would ask about.
 
 - Following Claude Code's own rules: Claude Code asks (unless the person's own rules allow the tool), and Neko asks in the task and in
-  "Needs you". Ask before risky steps: the hook sees the call and the policy asks. Full access: it goes ahead.
+  "Inbox". Ask before risky steps: the hook sees the call and the policy asks. Full access: it goes ahead.
 - The request names the plugin: "Use search from acme-docs", why: "acme-docs is a plugin you approved in Neko. Its tools can reach
   whatever the plugin can."; a server that is not one of the run's plugins (from the person's own Claude Code settings) says so instead.
   The detail is the call's input, compact JSON, shortened. It is never destructive: Neko cannot tell what a plugin's tool does.
@@ -133,7 +133,7 @@ tools up front (`--allowedTools mcp__neko__*`), so it is not asked there.
 A **kitten never has more permission than its thread**: the mode is the one setting every run reads (as a run Neko starts by
 itself, above). Its "Always allow" answers are its thread's: the thread and all its kittens read the same answers, and an answer given
 on a kitten holds for the thread and every other kitten of it, never wider (another thread still asks). A kitten that works in its thread's own folder (placement shared) is read-only and asks before every shell command whatever was answered (`subagents.md`). Its requests are stored under
-its own task, answered in its view or in Needs you ("Kitten 1 asks", under its thread's title), and a stop of the thread expires
+its own task, answered in its view or in Inbox ("Kitten 1 asks", under its thread's title), and a stop of the thread expires
 them.
 
 ## A request
@@ -150,7 +150,7 @@ expires.
 Scoped to the thread (its kittens share it), never wider: the same programs for a command line, the same folder outside the task's,
 the same host on the network, the same unknown tool, the same skill, edits in the same plain folder. The card says what it covers
 ("Always allow covers cargo and git commands in Fix login, nothing wider."), from `Permission.always` (`policy::rule_words`); a
-request with no such words has no "Always" button, in the task, in Needs you and on the notification.
+request with no such words has no "Always" button, in the task, in Inbox and on the notification.
 
 A command line is read the way a shell reads it (`crates/neko-core/src/shell.rs`, hand-written, no dependency): quotes, backslashes,
 `;` `&&` `||` `|` `|&` `&` and new lines, `$( )`, backticks, `<( )`, redirects, subshells and groups, comments, `NAME=value` before a
@@ -215,7 +215,7 @@ answered it becomes one quiet line. The task's sidebar row shows a warning mark 
   (`always_words`, `never`), so an old row still reads from its rule.
 - **The ledger is the thread's own quiet line** where the card was: "Allowed cargo test once", "Always allowing cargo test in
   this thread", "Denied rm -rf x", "Expired cargo build you stopped the run" (Stop expires what waits), and "Rule removed cargo
-  test in this thread" after a removal. Kittens' cards, in Needs you and in a kitten's tab, use the same words.
+  test in this thread" after a removal. Kittens' cards, in Inbox and in a kitten's tab, use the same words.
 - **Rules in this thread** (Overview, right pane; `get_rules` replies `rules`): each standing rule of the thread and its kittens, with
   when it was answered and **Remove** (`remove_rule`). Removing sets `rule_removed_ms` on the answer's row; `Store::always_rules`
   skips it, so the very next request asks again (daemon test `always_says_what_it_covers_lists_as_a_rule_and_a_removed_rule_asks_again`,
@@ -266,7 +266,7 @@ every time (`policy::is_legacy_rule`, core test `rules.rs`). A rule for a plain 
 
 A notification's buttons (Allow once, Always allow, Deny) have fixed titles: rune-notify registers a category's actions once with
 `&'static str` titles, and macOS reads an action's title from its category, so the rule's words cannot ride on the button. The banner's
-body says it instead: "Needs you: ... · Always allow means git status".
+body says it instead: "Inbox: ... · Always allow means git status".
 
 ## Test overrides
 
@@ -305,5 +305,5 @@ The gate: `crates/neko-core/src/shell.rs` (the reader), `crates/neko-core/src/po
 `~/.zshrc`, `env`, `xargs`, `python -c`, `NAME=value`, a subshell, a program named with a folder; destructive fails closed; protected
 paths; a Glob outside; a skill each its own rule), `crates/neko-core/src/claude/stream.rs` (the exact internal list, Neko's names, a
 Glob's pattern) and `crates/neko-daemon/tests/gate.rs` (a clowder thread outside its cat's projects refused and then allowed, a
-kitten's "Always" holding for its thread and the next kitten but not another thread, a round asking under Follow until the Profile
+kitten's "Always" holding for its thread and the next kitten but not another thread, a schedule asking under Follow until the Profile
 says Follow, a Bash child with no `NEKO_MCP_SECRET`).

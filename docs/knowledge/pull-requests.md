@@ -38,7 +38,7 @@ anything leaves the Mac.
   acme/web#12" replace it when it is over.
 - **The Overview row** ("Pull request"): the state (open, draft, merged, closed), the checks (passing, failing, pending), the review
   (approved, changes requested, review required), conflicts, the failing check names, Open on GitHub, Push and Stop watching.
-- **Watching** is on the rounds scheduler's clock (the same pass as timers and watches, so `NEKO_DEBUG_CLOCK` moves it in tests): each pass
+- **Watching** is on the schedules scheduler's clock (the same pass as timers and watches, so `NEKO_DEBUG_CLOCK` moves it in tests): each pass
   starts a look at every pull request that is due, on a thread of its own, one at a time per pull request, each `gh` call in a process
   group ended after a minute. A look is `gh pr view --json …`, `gh pr checks --json …`, `gh api repos/…/pulls/N/comments` and, once,
   `gh api user`. **Every 60 seconds** by default while the daemon runs (Project page, 30 s to 1 h), **stretched while nothing changes**
@@ -89,10 +89,10 @@ The only verbs Neko runs are in `pr::GH_VERBS` (`auth token`, `pr create`, `pr v
 checks the list has no merge, close or edit, and the daemon test and the rig scenario read the fake `gh`'s call log for a merge. Merging
 is the person's, on GitHub ("Open on GitHub"). The thread notices when it was merged and says "Merged acme/web#12".
 
-## Agents and rounds
+## Agents and schedules
 
 An agent has no tool that opens, pushes or merges. If it runs `gh pr create` itself, permissions.md already makes it ask every time
-(it goes out). A round, a wake or a kitten **never opens a pull request**: only the person's press does; a round's thread can only be
+(it goes out). A schedule, a wake or a kitten **never opens a pull request**: only the person's press does; a schedule's thread can only be
 woken by a pull request that already exists (tested).
 
 ## Tests
@@ -102,7 +102,7 @@ woken by a pull request that already exists (tested).
 - `crates/neko-daemon/tests/pr.rs`: the real daemon, the fake CLI and the **fake `gh`** (`NEKO_GH_BIN`, a state file the test edits, every
   call logged; the "GitHub" remote is a local bare folder behind `url.….insteadOf`): no gh, not signed in, no GitHub remote, the sheet's
   title and body and the remembered draft choice, Open's exact push and `gh pr create` arguments, refusals before anything is pushed,
-  polling and backoff, stopping when merged, Stop watching, each class React and Ignore, Push as a press and automatic, a round never
+  polling and backoff, stopping when merged, Stop watching, each class React and Ignore, Push as a press and automatic, a schedule never
   opening one, never a merge. **Never the real `gh` or GitHub.**
 - The app scenes (`pr-offer`, `pr-offer-blocked`, `pr-sheet`, `pr-sheet-error`, `pr-open`, `pr-failing`, `pr-push`, `pr-conflicts`,
   `pr-merged`, `project-pr`); the rig scenario `pr-ci-fix` (`qa.md`): open, CI fails, the thread wakes and fixes it, Push, CI passes, merged.

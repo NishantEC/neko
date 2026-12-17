@@ -60,9 +60,9 @@ person had queued (those end the chain). A quiet note says "Checks failed. Sendi
 
 **At most 3 tries in a row**: try 1 is the checks after the person's run, try 2 after the agent's first fix, try 3 after its
 second. A queued message that starts a run, a Stop, a pass or the third failure ends the chain. The count is kept in the store (a settings row `checks_chain:<thread>`), so a restart does not begin it again: a thread owed its follow-up when the daemon stopped gets it at the next start, and a run cut off by a restart stays in its chain, so the next message counts toward the same three. While the
-follow-up is owed the thread rests as Waiting (so it never says Done, no "done" notification, and a round is not settled).
+follow-up is owed the thread rests as Waiting (so it never says Done, no "done" notification, and a round is not put away).
 
-After the **third failure** the thread ends **Failed** and Needs you shows "Checks still failing after 3 tries" with the failing names and
+After the **third failure** the thread ends **Failed** and Inbox shows "Checks still failing after 3 tries" with the failing names and
 the end of the output (`FailureKind::ChecksFailing`), and two buttons:
 
 - **Try again** (`answer_checks` `try_again`): the same failures go back to the agent, with a fresh count of three.
@@ -109,6 +109,6 @@ a removed project's settings row, and any check beyond the shell.
 
 `crates/neko-core/src/checks.rs` (detection in every ecosystem, the person's list winning), `crates/neko-protocol/src/checks.rs` (the
 card's words, the output cut, the follow-up), `crates/neko-daemon/tests/checks.rs` (the real daemon, the fake CLI and real commands: off
-and the one offer, fail then fix then pass, three tries then Needs you and Try again and Leave it, the time limit, Stop killing the
+and the one offer, fail then fix then pass, three tries then Inbox and Try again and Leave it, the time limit, Stop killing the
 check, no card, a formatter's files in the run's checkpoint, editing the list), `apps/neko/tests/checks.rs` (the card, the Project
-page's section, Needs you), and the QA scenario `checks-fix` (`scripts/qa/run.sh checks-fix`).
+page's section, Inbox), and the QA scenario `checks-fix` (`scripts/qa/run.sh checks-fix`).

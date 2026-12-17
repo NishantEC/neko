@@ -137,7 +137,7 @@ process has exited and its stdout has ended. Two rules keep that moment harmless
 **The run's end, in order** (`runs::run`'s `finish`, protocol 28). Everything the run decides is written before it lets go of its slot:
 
 1. the end checkpoint, the tidy (`undo.md`);
-2. what it did not read: steers whose echo never came (each echo settles one, `composer.md`) and reports its model never began on;
+2. what it did not read: steers whose echo never came (each echo puts away one, `composer.md`) and reports its model never began on;
 3. **one final status**, in one place (`RunBook::finish`, given whether the thread still waits on anything): Done, or **Waiting** when
    kittens, an unread report, its crew, a timer or a watch remain, or Asked (a question put with Neko's tools, or a kitten's question
    it left unanswered, which goes up as its own). Never Done and then Waiting: before, `subagents::ended` wrote Waiting after Done, and

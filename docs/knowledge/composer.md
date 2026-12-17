@@ -27,7 +27,7 @@ With no mode named, `follow_up` steers, as it always did.
 The Send button is Stop while the box is empty and Send once there are words. A chip beside it (`send-mode`) names what Return does
 and opens a menu with the three ways and their keys; choosing one sends in that mode. What each key does ("Return steers · ⌥Return
 queues · ⌘Return steers · ⇧⌘Return interrupts") is that chip's tooltip: nothing is drawn under or inside the box for it (a line
-there was drawn over the chips, 2026-11-30). **Layout:** the box is the text, then one toolbar row: Recipe (before a thread's first run), Model, Effort, Access (and the
+there was drawn over the chips, 2026-11-30). **Layout:** the box is the text, then one toolbar row: Workflow (before a thread's first run), Model, Effort, Access (and the
 context ring and the send mode once there is something to say), then Send or Stop at the right. No two of these may overlap, in
 idle, typing, working and waiting, at 1280, 1100 and the 760 minimum (`tests/composer_layout.rs`). The placeholder says
 "Steer the agent (⌥↩ to queue)". Escape stops the agent only from an empty box; with words typed it stops nothing (⌘. stops from
@@ -204,7 +204,7 @@ from every menu's and the system's; the person can change them in Settings ▸ S
   "acme-calc · in your folder" (a plain folder) or "No project · a scratch folder of its own".
   Tests: `tests/new_thread_chips.rs`, `tests/new_thread.rs` (the first run's argv), `crates/neko-daemon/tests/choices.rs`; scenes
   `new-thread-chips`, `new-thread-chips-access-open`, `new-thread-crew-capped`; rig scenario `new-thread-chips`.
-- **The Recipe chip (protocol 52, store 36):** a fourth chip, first in the row (⌘⇧R), on New thread and in a thread before its first run: Just build, Build, then review, Plan, build, review, each with a sentence. It is `Choices.recipe`, sent like the others. `recipes.md`.
+- **The Workflow chip (protocol 52, store 36):** a fourth chip, first in the row (⌘⇧R), on New thread and in a thread before its first run: Just build, Build, then review, Plan, build, review, each with a sentence. It is `Choices.recipe`, sent like the others. `recipes.md`.
 - **What each model has cost (protocol 53, no store change).** Under each model's sentence the Model menu says, quietly, your own
   average cost per run with that model over the last 30 days and the run count: "About $0.04 a run · 23 runs, last 30 days". Fewer
   than three runs (or fewer than three that reported a cost) say "Not enough runs to say yet", for a model with none too. The figure
@@ -311,7 +311,7 @@ Edit the person's **last** message; the thread goes on from the edit and the old
 
 - **Which message.** Only the person's most recent message, and only once the run it started has ended (done, failed, stopped or interrupted) and
   nothing ran after it. Every other message has the pencil dimmed, its tooltip "Only your last message can be edited"; while the run works it says
-  "Wait for this run to end, or stop it, to edit this message". A kitten's messages are its parent's: no Edit. A thread a round or a cat started has no
+  "Wait for this run to end, or stop it, to edit this message". A kitten's messages are its parent's: no Edit. A thread a schedule or a cat started has no
   words of the person's to edit. In a cat's own thread the same rules hold. A message steered into a run started no run: it is never the one.
 - **The editor.** The pencil (shown with Copy while the pointer is on the message, in the Tab order always) turns the bubble into an editor holding the
   words, one chip with a ✕ for each attachment it has, Save (⌘Return) and Cancel (Escape). Taking an attachment off removes it from this message
@@ -352,7 +352,7 @@ Edit the person's **last** message; the thread goes on from the edit and the old
 1. That the `interrupt` control request ends the turn and the process stays resumable (the fake models it: an error result, the
    process then ends when stdin closes). If the real CLI answers differently the watcher stops it after five seconds and the words
    still run, so the worst case is a five second wait.
-2. ~~Whether a steered `user` line gets a `result` of its own.~~ **Settled on Claude Code 2.1.331: often it does not.** The CLI folds
+2. ~~Whether a steered `user` line gets a `result` of its own.~~ **Put away on Claude Code 2.1.331: often it does not.** The CLI folds
    a steer into the turn already running, reads it at its next step and ends with ONE `result` for both. Counting results (the
    first S5 build closed stdin after one `result` per message) left such a run at "Working" until the five-minute silence limit
    failed it, although the steer had been obeyed. Neko now passes `--replay-user-messages` and counts the messages the CLI

@@ -82,7 +82,7 @@ transcript).
 
 Does not work yet, and says so in the thread (a Warning notice, never silent): **plugins** (their MCP servers, the browser, email and
 the Outbox are left out of a Codex run, so nothing can send, post or pay from Codex); Claude's hook-based checks; extra folders
-(`add_dirs`); `/plan` as a card (a read-only sandbox and an instruction instead); the Plan recipe's plan approval; a cat's Claude
+(`add_dirs`); `/plan` as a card (a read-only sandbox and an instruction instead); the Plan workflow's plan approval; a cat's Claude
 model alias; **cost** (Codex reports tokens, never dollars, so cost shows as unknown).
 
 ## Unsure, because only the real CLI could prove it

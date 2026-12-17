@@ -15,7 +15,7 @@ approves", "⌃2 switches threads") and passes only once that lands: run it afte
 | 1 | Type `abc` in a thread's reply box while a request waits; press Escape | The request still waits; `abc` is still in the box; the run was not stopped | steps 12 to 17 |
 | 2 | Start a thread with ⌘Return and keep typing while its request arrives | Every keystroke is in the box; no request was answered; both requests wait | steps 18 to 25 |
 | 3 | With the composer focused, press ⌃2 | The second thread opens; the draft is as it was when you come back (⌘N) | steps 26 to 31 |
-| 4 | In Needs you (⌘2), press Return twice quickly | The item opens; nothing is approved; both still wait | steps 32 to 37 |
+| 4 | In Inbox (⌘2), press Return twice quickly | The item opens; nothing is approved; both still wait | steps 32 to 37 |
 | 5 | ⌘. with focus anywhere while a run works | The run stops | not yet |
 | 6 | Tab through the window | A focus ring at every stop, in reading order, and no stop on something hidden | `keyboard` (headless) |
 | 7 | VoiceOver on (⌘F5): move to a request card | Its buttons read "Allow `<command>` once" and "Deny `<command>`" | `ax-request` (batch 5) |

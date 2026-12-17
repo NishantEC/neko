@@ -17,7 +17,7 @@ Turning the switch off stops everything but keeps the token and the pairing.
 
 ## What reaches the chat
 
-- A card for each **Needs you** item, once (`channel_messages` remembers which; a restart sends nothing twice). At most five a pass;
+- A card for each **Inbox** item, once (`channel_messages` remembers which; a restart sends nothing twice). At most five a pass;
   the rest are one line, "N more things need you. Open Neko to see them."
 - A permission request that is not destructive: Allow once and Deny. A plan: Approve and Keep planning (a reply is the note). One
   question with up to eight options: a button each (a reply is the answer). A run's question: its options as buttons, or a reply.
@@ -25,8 +25,8 @@ Turning the switch off stops everything but keeps the token and the pairing.
   cat's proposal, a failure, the account, kittens to start, several questions or a multi-select, and anything new
   falls here by default. Such a message says "Open Neko to answer this." and has no button. A press that means nothing for its item,
   even a made-up one, is refused. "Always allow" is never offered.
-- The morning **Briefing** as one message ("Good morning. 2 finished, 1 needs you." with up to five lines of each), once a day at the
-  Briefing's morning time and only when there is news. It has its own cursor: the app's notification waits for a screen, this one is
+- The morning **Catch up** as one message ("Good morning. 2 finished, 1 waiting for you." with up to five lines of each), once a day at the
+  Catch up's morning time and only when there is news. It has its own cursor: the app's notification waits for a screen, this one is
   for when the person is away. A morning the Mac slept through is passed over.
 - **Reply** to any message about a thread and the words go into that thread: a plain follow-up, or the answer to its question. Words
   that are not a reply get a short help line. A card answered in the app is edited in the chat ("No longer waiting.", buttons gone);
@@ -63,7 +63,7 @@ and nothing is read** (the card says so); what waits goes when it wakes, and a s
 `neko-core/src/channel.rs` (the store rows, the message and button words, the pairing code), `neko-daemon/src/channels/` (`mod.rs`
 the switch, token, pairing and requests; `telegram.rs` the poller and the sender), `neko-plugin-telegram` (the client and the fake),
 `apps/neko/src/telegram.rs` and `telegram_view.rs` (the card). Hooks in other lanes' files, each a line or two: `server.rs` (the
-`channels` hub, `needs_snapshot`, `call`, a poke after a Needs you push, the request arms), `plugins.rs` (`keychain_*` made
+`channels` hub, `needs_snapshot`, `call`, a poke after a Inbox push, the request arms), `plugins.rs` (`keychain_*` made
 `pub(crate)`), `plugins_view.rs` (the card under the Browser's), `settings_view/mod.rs` (a search entry), `icons.rs` (a paper plane).
 
 ## Tests and the rig

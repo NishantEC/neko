@@ -15,13 +15,13 @@ manifest format 2, grants, spend, files and the plain-words card are protocol 32
   Settings ▸ Plugins with its own switch and Remove, tools offered through Neko's own MCP server while it is on, and a switch kept in
   `bundled_plugins` (store 25) because this host has no record of a plugin that has no manifest. When the host grows one, that table and
   the card move into it. Provenance (`bundled`, `local`, `cat-made`, `catalog`) is stamped by Neko, never written in a manifest, and caps the tier.
-- **Contribution points** (closed list): tools, settings, views, channels, triggers, rounds (templates), runtimes, commands. Only the
+- **Contribution points** (closed list): tools, settings, views, channels, triggers, schedules (templates), runtimes, commands. Only the
   MCP server (tools) and settings are built; a manifest that uses another is refused in words, never half loaded.
 - **Four locks**, kernel-owned: grant, scope, lease, budget. Not built yet; see "Grants" below for what is declared now.
 - **The Outbox rule.** Anything that sends, posts, pays or deletes for the person is a draft card answered only by the person's own
   tap. A manifest's `effects.send` is `outbox` or `off`, never `on`.
 - **Three ways in**, one approval card: Catalog, Ask Neko, From a folder. Only the folder (and pasting an MCP server) exist.
-- **The kernel stays**: store, protocol, runner and run guard, permissions and the hook, the Outbox, checkpoints and Undo, Needs you,
+- **The kernel stays**: store, protocol, runner and run guard, permissions and the hook, the Outbox, checkpoints and Undo, Inbox,
   secrets, the data model, the scheduler, the spend and heat gate, and this host.
 
 ## The model
@@ -130,17 +130,17 @@ has one shape; only the file form differs.
   SHA-256 in path order (then the folder, as before). The files are hashed whenever the folder is read (`read_manifest`): when added,
   every few seconds while a screen watches, when a run starts and when a check starts. A file that changes makes the plugin `changed`,
   left out of runs and asked about again with "File changed: server.js", "New file: …" or "File removed: …"; grants and budget changes
-  read as "Internet: a to a, b", "Reading: allowed to asks you each time", "No longer: Needs you: may add items". Putting the file back
+  read as "Internet: a to a, b", "Reading: allowed to asks you each time", "No longer: Inbox: may add items". Putting the file back
   makes it approved again.
 - A run reads the file after the hash was made, so a file swapped in that gap is not seen until the next look: the same window every
   tool that checks then runs has. Neko looks again when the run starts, which keeps it to milliseconds.
 
 ## The approval card, in plain words
 
-`Manifest::card()` (`crates/neko-protocol/src/plugins/card.rs`) is the one place the words are made, so the Needs you card, Settings,
+`Manifest::card()` (`crates/neko-protocol/src/plugins/card.rs`) is the one place the words are made, so the Inbox card, Settings,
 the tests and a later `neko plugin check` read the same. `PluginAsk.card` carries it as sections of lines:
 
-1. What it can touch: Internet, Folders, Programs, Secrets (by label, "kept in the Keychain"), Mac notifications, Needs you, Threads, Runs.
+1. What it can touch: Internet, Folders, Programs, Secrets (by label, "kept in the Keychain"), Mac notifications, Inbox, Threads, Runs.
 2. What it can do: Reading, Changing things, Drafting, Deleting: "allowed", "asks you each time" or "not allowed".
 3. What it can spend: Spending money, and what it asks for ("up to $30 a month, 200 calls a day"), with "You set the real limit when you
    approve; Neko holds the lower one."
@@ -154,7 +154,7 @@ Golden text for three manifests is in `crates/neko-protocol/tests/golden/` (`NEK
 
 ## Adding a plugin
 
-Adding never runs anything. The plugin waits for approval (`waiting`), and a "Needs you" item asks for it.
+Adding never runs anything. The plugin waits for approval (`waiting`), and a "Inbox" item asks for it.
 
 1. **Add MCP server… (`add_mcp_json`)** takes what people already have for Claude Desktop, Claude Code, Cursor and the like: one server's
    JSON (`{"command": …}` or `{"url": …}`), a `{"mcpServers": {…}}` block (or VS Code's `servers`), or just the map of servers. Each
@@ -189,7 +189,7 @@ runs by itself: a plugin's server runs only when Claude Code starts it for a run
   by mistake. Approval records the digest, the manifest and the time. **Decline** records the digest declined: no more asking until the
   manifest changes (an approved plugin is turned off or removed, not declined).
 - **A changed manifest** (`update_plugin_manifest` for a pasted plugin; the file for a folder's) is `changed`: it is left out of
-  runs and checks until approved again, and "Needs you" asks again showing what differs from what was approved ("Runs: node server.js
+  runs and checks until approved again, and "Inbox" asks again showing what differs from what was approved ("Runs: node server.js
   to bun server.js", "Now also passes ACME_REGION", "New setting: …"). Only the newest approval counts: putting back an older
   manifest is `changed` too, unless it is the one approved last. Putting a folder's file back as it was approved makes it approved
   again (the digest is the same).
@@ -268,7 +268,7 @@ A plugin's tool is `mcp__<plugin>__<tool>`. It goes through the same route as ev
 `Action::Mcp {server, tool, input}` and the policy decides.
 
 - **Following Claude Code's own rules**: Claude Code asks (its default for an MCP tool, unless the person's own rules allow it), the
-  request arrives as `can_use_tool` and Neko asks in "Needs you".
+  request arrives as `can_use_tool` and Neko asks in "Inbox".
 - **Ask before risky steps**: the hook sees every tool call; an MCP tool asks.
 - **Full access**: it goes ahead, as everything does.
 
@@ -303,9 +303,9 @@ in a manifest, a setting or a plugin's own answer changes a permission, a flag o
 - **Web servers are not checked.** A plugin with a `url` is handed to Claude Code as it is and `test_plugin` says so: a check would
   need a TLS client, and Neko takes no such dependency for this. Streamable HTTP can be added when that is worth it.
 
-## In "Needs you"
+## In "Inbox"
 
-A plugin `waiting` or `changed` is a "Needs you" item (`needs-you.md`): `Need::Plugin {ask}` with the plugin's name, version, the exact
+A plugin `waiting` or `changed` is a "Inbox" item (`needs-you.md`): `Need::Plugin {ask}` with the plugin's name, version, the exact
 command line (or address), the names of what it is handed, where it came from, and for a change the lines that differ. It belongs to no
 task or workspace or cat: its `task`, `workspace`, `cat` and `cat_name` are empty and its id is `plugin:<id>`. How long it has waited
 is since the manifest became what it is now. Approve and Decline are `approve_plugin` (naming the digest on the card) and
@@ -327,7 +327,7 @@ Settings ▸ Plugins (⌘, then Plugins in the page list) is one compact page (`
   words that name exactly what goes), Go back when an earlier version is kept; the Browser's and Telegram's own cards with their own
   Remove. Adding one opens its card with Approve under the keyboard.
 - **Add…** in the page heading is a menu: From the catalog, From a folder… (the Mac's folder panel), MCP server… (the sheet that reads
-  the paste live with `parse_mcp_json`, names only, never a value). "Needs you" shows a plugin as a plug (no cat) in a group of its
+  the paste live with `parse_mcp_json`, names only, never a value). "Inbox" shows a plugin as a plug (no cat) in a group of its
   own, with the exact command, what it is handed and Approve and Decline, no default key and no button on its notification.
 - **The Catalog** (`plugins::CATALOG`) lists what ships inside Neko with a line each and its state, and a row opens the detail. It is
   a constant in the app: nothing is fetched, there is no network client in the app to ask, and the scenario `plugins-list` runs it with
@@ -375,7 +375,7 @@ Settings ▸ Plugins (⌘, then Plugins in the page list) is one compact page (`
 
 See `protocol.md`. Requests that may wait on something outside the daemon (`add_mcp_json`, `add_plugin_folder`, `set_plugin_setting`,
 `test_plugin`, `remove_plugin`) are answered on a thread of their own and their reply is sent when ready, possibly after the reply to a
-request sent later. Events: `plugin_added`, `plugin_updated` (whole), `plugin_removed`; each also marks "Needs you" for a new look.
+request sent later. Events: `plugin_added`, `plugin_updated` (whole), `plugin_removed`; each also marks "Inbox" for a new look.
 Store events (`plugin_added`, `plugin_approved`, `plugin_declined`, `plugin_changed`, `plugin_enabled`, `plugin_disabled`,
 `plugin_access`, `plugin_setting` (the key and whether it is set, never a value), `plugin_checked`, `plugin_problem`,
 `plugin_removed`) carry names and digests only.
@@ -405,7 +405,7 @@ config did not give a server called SERVER there is no such tool and the call fa
 - `crates/neko-protocol/tests/plugins.rs`: the manifest file and every way it can be wrong, the digest (stable, changing, pinned), the
   lines of what changed, a pasted block (several servers, secrets set apart, notes), one server alone, the bare map, every bad paste,
   what a screen shows follows from the plugin, the pinned JSON.
-- `crates/neko-core/tests/plugins.rs`: a new plugin waits and never reaches a run; the digest that gates a run; decline; Needs you shows
+- `crates/neko-core/tests/plugins.rs`: a new plugin waits and never reaches a run; the digest that gates a run; decline; Inbox shows
   exactly what will run and what changed; which cats; names and an all-or-nothing paste; settings checked against what was declared; the
   per-run config; a folder's file changing, going, not parsing; the migration from store 7; the check against the fake server (healthy,
   paged, no list, environment, hangs and what it started is gone, crash, garbage, refusal, a slow list, a program that is not there).
@@ -445,7 +445,7 @@ Claude Code's own and load without Neko: `workspaces.md`, `projects.md` (the Pro
   ends), as Claude Code would have. So a changed *value* alone does not ask again; a changed name, command, argument or address does.
   Arguments are shown and kept as written (a secret in an argument is in the digest, the store and the card: put it in `env`). Tests look
   for the value in every file of the data folder and in the daemon's log.
-- **One card per project** in Needs you: `Need::Plugin` with `PluginAsk.project` (`ProjectAsk`), id `project-mcp:<workspace>`, titled "acme-api
+- **One card per project** in Inbox: `Need::Plugin` with `PluginAsk.project` (`ProjectAsk`), id `project-mcp:<workspace>`, titled "acme-api
   brings 7 MCP servers" (or what changed), listing each server's exact command and the **names** it is handed, with **Allow all** (names each
   digest shown, `approve_project_plugins`), **Review each** (Settings ▸ Plugins, "From your projects") and **Deny** (`decline_project_plugins`:
   no more asking until the entry changes). Individual servers never appear as their own cards.
@@ -463,7 +463,7 @@ Next in the foundation (ADR 0003; the private plan orders them): the public cont
 `neko plugin check`; holding grants and spend at the hook; settings, ⌘K and views;
 scripts, observe mode and probation; triggers, channels, Ask Neko, engines.
 
-- **Other tiers and points:** scripts, views, channels, triggers, round templates, engines, plugins written by cats, bundled plugins other than the Browser and Telegram (`channels.md`, the first channel, under the Browser's card, switch kept in `bundled_plugins` under the name `telegram`) and
+- **Other tiers and points:** scripts, views, channels, triggers, schedule templates, engines, plugins written by cats, bundled plugins other than the Browser and Telegram (`channels.md`, the first channel, under the Browser's card, switch kept in `bundled_plugins` under the name `telegram`) and
   a catalog. The manifest names them and refuses them with words.
 - **Grants are declared, not held.** Nothing stops an MCP server reaching a host or a folder it did not list, spending, or sending.
   The card says so. The hook holding `effects` and the budget is the grants slice; the Outbox is its own.
@@ -486,6 +486,6 @@ None of this ran against the real thing: no test or scene starts the real `claud
 5. The real servers a person will add (`npx`, `uvx`, Docker): that the PATH the check gives them finds their runtime, and that the
    handshake and `tools/list` pages work with them.
 
-The project's Needs you card puts Allow all, Review each and Deny right under its title, so they are on screen at any window size; the servers
+The project's Inbox card puts Allow all, Review each and Deny right under its title, so they are on screen at any window size; the servers
 follow, three of them, then "and N more" (and "Show fewer"). Arriving on that card shows no focus ring (only a press answers it, never
 ⌘Return); a keyboard move onto it shows the ring as on any card.

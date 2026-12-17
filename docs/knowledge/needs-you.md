@@ -1,4 +1,4 @@
-# Needs you (2026-11-28)
+# Inbox (2026-11-28)
 
 One place that lists what waits for the person, and a Mac notification when something starts waiting. Protocol 6.
 
@@ -25,7 +25,7 @@ until the person answers; it is the card in the thread too (`cats.md`, "Suggeste
 badge, never a message in a chat channel, and it does not make a cat "need you" in the sidebar. It is not a request: nothing is blocked
 on it.
 
-A finished task that needs nothing is done, not "needs you". An interrupted task is not either: a follow-up carries on.
+A finished task that needs nothing is done, not "Waiting for you". An interrupted task is not either: a follow-up carries on.
 
 ## Where it comes from
 
@@ -37,10 +37,10 @@ same after a restart (tested). A notice written before version 6 has no kind; it
   task's state changes, a request changes or a task is removed (a few at once are taken together), and pushes only a list that
   differs.
 - It is derived on a connection of its own that only reads (`Store::open_reader`), off the core's lock, at most once a second (a change
-  after a quiet second is looked at at once; changes within a second of a look are taken together). The Briefing is checked in the same
+  after a quiet second is looked at at once; changes within a second of a look are taken together). The Catch up is checked in the same
   pass. With thousands of threads that work takes long, and a run writing its words never waits for it (`tests/lock_hold.rs` holds the
   core's lock under 20 ms with ten thousand threads and four runs streaming). A working thread's newest line is a light change
-  (`task_line`, protocol 31) that does not mark Needs you at all. Debug builds: `NEKO_NEEDS_DEBOUNCE_MS` shortens the second (the test
+  (`task_line`, protocol 31) that does not mark Inbox at all. Debug builds: `NEKO_NEEDS_DEBOUNCE_MS` shortens the second (the test
   harness sets 20) and `NEKO_LOCK_PROBE=<file>` writes the longest hold of the core's lock there.
 - Order: oldest first, grouped by workspace. The workspace whose item waited longest comes first.
 - Each item carries its task's cat and the cat's name (`cats.md`), empty strings for a thread with no cat (nearly every thread). The
@@ -75,8 +75,8 @@ The app holds no list of its own. It hides an item it answered at once, until th
 
 A plugin's card (`plugins.md`, `app-shell.md`) is led by a plug, in a group headed "Plugins", shows the exact command and what the plugin is handed, and has Allow, Deny and Open in Settings (the requests are still `approve_plugin` and `decline_plugin`); its notification has no buttons.
 
-The rail's Needs you, with the amber count, shows the same items in the sidebar's panel (a press on one opens its thread on its
-card); ⌘2 opens this page, and the rail lights Needs you while it is open. ⌘1 is New thread. View has both, with their keys.
+The rail's Inbox, with the amber count, shows the same items in the sidebar's panel (a press on one opens its thread on its
+card); ⌘2 opens this page, and the rail lights Inbox while it is open. ⌘1 is New thread. View has both, with their keys.
 
 - One column. A group per workspace, its name as a small heading. Each item: a mark, the task's title, how long it has waited,
   what is asked in a line or two, and its answers. The row's description says the workspace and the wait.
@@ -108,7 +108,7 @@ card); ⌘2 opens this page, and the rail lights Needs you while it is open. ⌘
 - A request's row is named by who asks to do what, and where: "The agent asks to run cargo test in Fix login" (or "Kitten 1 asks
   to …"); its answers by their target: "Allow cargo test once", "Always allow cargo test", "Deny cargo test"; a plugin's "Approve
   acme-docs" and "Decline acme-docs".
-- Empty: "Nothing needs you right now."
+- Empty: "Nothing in your inbox."
 - The rows are `listitem`s with their place in a named `list`. When an item leaves the list, the live region says how many are
   left; a task that starts needing the person is announced as before.
 
@@ -118,7 +118,7 @@ Everything in a thread that waits for the person is **one card above the compose
 arrived: permission requests, Claude Code's own `AskUserQuestion` and `ExitPlanMode`, a question the agent asked with `ask_person`
 (a kitten's, passed up, included, with whose it is in its second line), and the Outbox's drafts. Nothing waiting is drawn in the
 transcript any more; once answered, the thread keeps its quiet line for the answer (`permissions.md`), as it always did. The card is
-built from the pieces Needs you's rows use (`turn::request_card`, `ask_card.rs`, `draft_card.rs`), so what is picked or typed in one
+built from the pieces Inbox's rows use (`turn::request_card`, `ask_card.rs`, `draft_card.rs`), so what is picked or typed in one
 is there in the other, and the list (⌘2) goes on listing every item: **Open thread** on an item opens the thread on that item's page.
 
 - **The pager.** With more than one ask the card begins with "2 of 4", ‹ and › (off at the ends) and "⇧⌘. next". One ask has no
@@ -126,7 +126,7 @@ is there in the other, and the list (⌘2) goes on listing every item: **Open th
   asks to run cargo test."). The page is kept for each thread by item, so a new ask arriving does not move the person; when the ask on
   show is answered, the card stays on the same place (the next one slides into it). `App::waits` collects the items from the thread's
   own transcript (pending permissions, and the last run's question while the thread is `asked`), sorted by when each arrived.
-- **⇧⌘. (Thread ▸ Next That Needs You)** goes to the next ask; at the last one of the thread, to the next thread in Needs you's order
+- **⇧⌘. (Thread ▸ Next That Needs You)** goes to the next ask; at the last one of the thread, to the next thread in Inbox's order
   (oldest group first, wrapping), on its first page. From Home, Settings or the list it opens the first thread that needs the
   person. With nothing waiting anywhere it says so.
 - **Numbered answers.** A question's answers are rows with a digit, the answer, and what it means in a line. "Other…" is the row
@@ -136,7 +136,7 @@ is there in the other, and the list (⌘2) goes on listing every item: **Open th
   without it and a "Recommended" tag, and sends the label as it was asked. Neko's `ask_person` has no such field either, and the same
   ending is read there. Nothing else is invented.
 - **Several questions are answered together.** One question that takes one answer (a lone single-choice) answers at once, as a click
-  always did. Otherwise a pick is kept (in `ask_ui`, by item, so it is there in Needs you and when the person pages away and
+  always did. Otherwise a pick is kept (in `ask_ui`, by item, so it is there in Inbox and when the person pages away and
   back), a pick that completes a question moves the card to the next question with no answer, and **one Submit** ("Submit 2
   answers", ⌘↩) sends every question's answers: Claude Code's questions through `answer_permission`, the agent's through
   `follow_up` with `answering`, one request each and none before all have their answer. ⌘↩ with a question still open does not
@@ -150,7 +150,7 @@ is there in the other, and the list (⌘2) goes on listing every item: **Open th
   key that allows it. A draft has no key at all (⌘↩, ⌘⌫, Escape and digits say so or do nothing): it is answered only by the
   person's own press on Send or Skip, in every mode (`outbox.md`), and it is in the card for that reason alone.
 - **Checks.** Checks that still failed after three tries (`FailureKind::ChecksFailing`, `checks.md`) are a page of the card: what still
-  fails, **Try again** (the primary, ⌘↩) and **Leave it** (a press of its own; ⌘⌫ is not its "no"). Same requests as Needs you's row.
+  fails, **Try again** (the primary, ⌘↩) and **Leave it** (a press of its own; ⌘⌫ is not its "no"). Same requests as Inbox's row.
 - **Drafts are in the card, with no key.** A draft page shows its fields and its own Send, Edit and Skip buttons; ⌘↩, ⌘⌫, digits and
   Escape say so or do nothing there, and answering other pages or paging past a draft never sends it (`outbox.md`: a send is only the
   person's own press on that draft's Send). Tested.
@@ -159,11 +159,11 @@ is there in the other, and the list (⌘2) goes on listing every item: **Open th
   A command still waiting for the person's yes is not counted in the activity row ("1 command running"): it has not started.
 - **Not in the card (yet).** The busy-provider card (`transcript.md`), a kitten's merge conflict (`land_view`), Proposals and a
   plugin's approval keep their own places: the first two are cards in the transcript with their own buttons, the others are
-  Settings pages. They are in Needs you's list as before.
+  Settings pages. They are in Inbox's list as before.
 
 ## The account band
 
-While Claude Code is not installed or not signed in, Needs you has its one account item and the app shows one band above the composer on
+While Claude Code is not installed or not signed in, Inbox has its one account item and the app shows one band above the composer on
 every thread and on New thread (`account_band.rs`): what is wrong, what to do, the line to copy (`claude auth login`) and **Open
 Terminal** (`open -a Terminal`; the real window only). Sends stay possible. A send is refused before any run (`ErrorCode::Account`): no
 failed run, the words stay in the box (the thread's composer, or New thread's), and the daemon's message stands under it. The usage limit
@@ -171,12 +171,12 @@ has no band: since store 39 it is its thread's own item (`limit:<part id>`, "Wor
 button for each other signed-in account and Wait; with one account it says when the limit resets and offers Add account…), see
 `accounts.md`. A crash, a stall or a time limit is an item
 too ("Stopped unexpectedly", with Retry); kittens waiting for Start are one item per thread ("2 kittens ready to start"). The
-Briefing says "You're caught up" only when none of these waits (`briefing.md`).
+Catch up says "You're caught up" only when none of these waits (`briefing.md`).
 
 ## The sidebar and the Dock
 
 - Each thread row keeps its one mark. A project card's amber count is how many of its threads need the person (not what is working).
-  The rail's count on Needs you is everything waiting, as the Dock's.
+  The rail's count on Inbox is everything waiting, as the Dock's.
 - The Dock badge is the number of items (`WindowHandle::set_taskbar`), cleared at zero, off with its switch. A suggestion is not counted.
 
 ## Notifications
@@ -187,18 +187,18 @@ the system.
 
 When each is posted:
 
-- An item the app has not seen before, while "When a task needs you" is on, unless Neko is in front and the person is in that task
+- An item the app has not seen before, while "When a task is waiting for you" is on, unless Neko is in front and the person is in that task
   or in the list. Title: the thread's title ("Fix login"; for a thread in a cat's clowder "Fix login (miso's clowder)"). Body: "Needs
   you: " and what is asked, at most 140 characters. **No cat is named**, with one exception: a cat asking in its own thread (its
   `ask_person`, a turn that ended asking, or its own request) is titled "miso asks", and what it asks is the whole body ("Merge
   acme#12?", "Run a command: cargo test"), with the same reply field or answers. A kitten's request in a cat's thread stays the
-  thread's ("miso", "Needs you: Kitten 1 wants to …"). Why: a face and a name now mean a cat, and a cat tags the person only
+  thread's ("miso", "Inbox: Kitten 1 wants to …"). Why: a face and a name now mean a cat, and a cat tags the person only
   for what is theirs (`cats.md`), so its name on a banner says who wants the person.
-  - A request: "Needs you: Wants to run cargo test" (a kitten's: "Needs you: Kitten 1 wants to …"; a long command follows after a colon), with Allow once (first), Always allow and Deny as actions. A destructive request has no
+  - A request: "Inbox: Wants to run cargo test" (a kitten's: "Inbox: Kitten 1 wants to …"; a long command follows after a colon), with Allow once (first), Always allow and Deny as actions. A destructive request has no
     actions: its notification only opens the task.
-  - A question: "Needs you: " and the question, with a reply field ("Your answer", Send). A kitten's passed-up question: "Needs you:
-    Kitten 1 asks (via Claude): …". The row's second line says "Needs you · " and the question's first words, "· Kitten 1".
-  - A run that stopped unexpectedly, the account, kittens waiting for Start: "Needs you: " and the leader ("Stopped unexpectedly", "Claude
+  - A question: "Inbox: " and the question, with a reply field ("Your answer", Send). A kitten's passed-up question: "Inbox:
+    Kitten 1 asks (via Claude): …". The row's second line says "Waiting for you · " and the question's first words, "· Kitten 1".
+  - A run that stopped unexpectedly, the account, kittens waiting for Start: "Inbox: " and the leader ("Stopped unexpectedly", "Claude
     Code is not signed in"). No actions. The words are `neko_protocol::status::need_leader` (`threads.md`, "The status").
 - A run that finished done (status from working to done), while "When a task finishes" is on, unless Neko is in front on that task:
   title the thread's title, body "Done" or "Done: " and the first line of the answer. Not for a clowder thread whose cat hears it:
@@ -220,7 +220,7 @@ Rules:
   `getNotificationSettingsWithCompletionHandler:`, which shows the person nothing: at the first frame, when Settings ▸
   Notifications opens, after a test, and when Neko comes back to the front.
 
-Settings ▸ Notifications: three switches (when a task needs you, when a task finishes, the Dock count), all on by default, kept in
+Settings ▸ Notifications: three switches (when a task is waiting for you, when a task finishes, the Dock count), all on by default, kept in
 the app's prefs (`notifications`). The system's permission in words, with the one step when it is off (and a button that opens
 System Settings at Notifications). Send a test notification.
 
@@ -231,7 +231,7 @@ System Settings at Notifications). Send a test notification.
 `task/` path, an id of the daemon's shape. A link that comes before the task list waits for it; one for a task that is gone goes
 to New thread with a quiet line.
 
-`neko://briefing` opens the Briefing (`briefing.md`): that exact link, a trailing slash allowed. The Briefing's Needs you section is the very list and the same cards, answered the same way (and Escape goes back from it); the morning notification (`neko.briefing`, "Your briefing: 3 finished, 1 needs you") follows these rules: silent, the system's permission and Focus apply, nothing when Neko is in front on the Briefing, a click opens the link, taken back when the page opens.
+`neko://briefing` opens the Catch up (`briefing.md`): that exact link, a trailing slash allowed. The Catch up's Inbox section is the very list and the same cards, answered the same way (and Escape goes back from it); the morning notification (`neko.briefing`, "Your catch up: 3 finished, 1 waiting for you") follows these rules: silent, the system's permission and Focus apply, nothing when Neko is in front on the Catch up, a click opens the link, taken back when the page opens.
 
 ## What `rune-notify` cannot do at this rev
 
@@ -274,4 +274,4 @@ Phone push, quiet hours, dismissing an item without answering it, per-workspace 
 
 ## Snoozed threads
 
-A snoozed thread (`threads.md`, "Snooze") is out of Needs you like an archived one: its flag, its request and question items and its kittens' requests go while it is snoozed, and come back when the snooze ends (its time, early news, or Unsnooze). The badge and Telegram follow the list.
+A snoozed thread (`threads.md`, "Snooze") is out of Inbox like an archived one: its flag, its request and question items and its kittens' requests go while it is snoozed, and come back when the snooze ends (its time, early news, or Unsnooze). The badge and Telegram follow the list.

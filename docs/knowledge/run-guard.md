@@ -35,7 +35,7 @@ Stop is polite first, as other agent tools are (`Control::stop`):
 A run already interrupted (⌘Return with new words, `composer.md`) skips step 1. SIGKILL comes at once (`Control::kill`) only when the
 daemon is stopping, and when a step ran that Neko's hook could not check. The band says "Stopping…" from the press until the run ends.
 
-**A request waiting when Stop is pressed expires at once** (`RunBook::expire_waiting`, called by `stop_tree` before the polite stop): its card reads "Expired · you stopped the run" with no buttons, Needs you drops it, a hook still waiting hears no, and the band shows only "Stopping…" until the run ends. The app does the same at the press (`App::stop_task`) so nothing can be answered in the gap. Tests: `crates/neko-daemon/tests/runs.rs` (`stop_expires_a_waiting_request_at_once_before_the_run_ends`), `apps/neko/tests/needs_you.rs`, scenario `stop-while-asking`.
+**A request waiting when Stop is pressed expires at once** (`RunBook::expire_waiting`, called by `stop_tree` before the polite stop): its card reads "Expired · you stopped the run" with no buttons, Inbox drops it, a hook still waiting hears no, and the band shows only "Stopping…" until the run ends. The app does the same at the press (`App::stop_task`) so nothing can be answered in the gap. Tests: `crates/neko-daemon/tests/runs.rs` (`stop_expires_a_waiting_request_at_once_before_the_run_ends`), `apps/neko/tests/needs_you.rs`, scenario `stop-while-asking`.
 
 **A stale git lock.** A `git commit` ended mid-way leaves the folder's `index.lock` behind, and git, the end checkpoint and Undo then
 refuse to work there. When a run ends stopped (by the person or a limit), the daemon looks for the folder's lock
@@ -45,7 +45,7 @@ folder again." (`crates/neko-daemon/src/gitlock.rs`). A lock someone else's git 
 
 ## Limits
 
-A run may **work** four hours. Working time grows only while the run is not waiting for the person (a request in Needs you): an
+A run may **work** four hours. Working time grows only while the run is not waiting for the person (a request in Inbox): an
 answer given the next morning does not count against it. The Mac's sleep does not count either (the monotonic clock stands still).
 
 A run that says nothing for five minutes is ended, except while it waits for the person. **Anything** on the CLI's stdout counts as
@@ -63,15 +63,15 @@ result said (`runtimes.md`, "When a run ends"; `NEKO_RUN_END_GRACE_MS`).
 
 ## Sleep
 
-macOS puts an idle Mac to sleep, and a sleeping Mac runs nothing. While any run works, or a round is due within five minutes, the
+macOS puts an idle Mac to sleep, and a sleeping Mac runs nothing. While any run works, or a schedule is due within five minutes, the
 daemon holds one power assertion, `PreventUserIdleSystemSleep` named "Neko is working" (what `caffeinate -i` holds: the display may
 still sleep, closing the lid still sleeps the Mac), and releases it when nothing works: within two seconds of the last run ending, and
 at once when the person turns "Keep the Mac awake while Neko works" off (Settings ▸ General, "While Neko works";
 `Settings.mac_may_sleep`, on by default). `pmset -g assertions` lists it under the daemon's pid. A small binding of IOKit's two calls,
-no new dependency (`crates/neko-daemon/src/power.rs`). With no run and no round soon, the thread that holds it sets no timer at all.
+no new dependency (`crates/neko-daemon/src/power.rs`). With no run and no schedule soon, the thread that holds it sets no timer at all.
 
 The account's usage-limit pause (`subagents.md`) ends at a wall-clock time (the CLI's `resetsAt` in ms, compared with the system
-clock, as the rounds do), so a Mac that sleeps past the reset finds the pause over when it wakes. The hub that starts held-back work
+clock, as the schedules do), so a Mac that sleeps past the reset finds the pause over when it wakes. The hub that starts held-back work
 sets its timer no further than five minutes ahead and sets it again on each pass, because a timer on the monotonic clock fires late by
 the length of a sleep.
 
@@ -80,7 +80,7 @@ the length of a sleep.
 The person's own shells and the thread's dev server follow the same rule (`terminal.md`): the daemon owns each by pid, records what it starts,
 and ends it, and everything in its session, when the tab is closed, the thread removed, the window gone or the daemon stopped. They are not
 runs: no limit of hours or silence, no stall, and no power assertion (a dev server does not keep the Mac awake; "Sleep" above is for runs and
-rounds only).
+schedules only).
 
 ## A restart
 
@@ -139,7 +139,7 @@ test ends (a `Drop` guard, so a panic too), and a daemon whose owner died withou
 `neko-daemon` take `--exit-with-parent PID` and, every two seconds, check that process; once it is gone the daemon stops as on
 SIGTERM (and exits after 15 s if that hangs). The daemon tests' `spawn_with`, the QA rig (`neko-qa`) and the app's link pass it, the
 link only in a debug build with `NEKO_DAEMON_BIN` set (a test or the rig; the dev copy made by `show.sh` is left alone). A release
-build refuses the flag: the installed daemon outlives the app on purpose, for rounds and waits. What leaked before (2026-12-07): a
+build refuses the flag: the installed daemon outlives the app on purpose, for schedules and waits. What leaked before (2026-12-07): a
 daemon the app starts is detached on purpose (its own process group), so a test process that ended before its folder guard knew the
 PID (a panic or timeout before connecting) or was killed left it running, for hours.
 `crates/neko-daemon/tests/leaks.rs`: a test that panics leaves no daemon; a daemon stops when its owner is gone.

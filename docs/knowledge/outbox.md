@@ -25,7 +25,7 @@ does inside its own process (`mcp` tier): the Outbox holds the steps Claude Code
   was answered before. In `RunBook::asked`, a held tool that arrives through Claude Code's own `can_use_tool` without having been sent
   is answered **no** in every mode: the second door is shut too.
 - **The hook's answer.** A held call becomes `AgentEvent::DraftAsked`: a stored request (`permissions.draft`, JSON) with the exact
-  input, shown in the thread (a part, as every request is) and in Needs you. Send replies `allow` with `updatedInput`, the draft as the
+  input, shown in the thread (a part, as every request is) and in Inbox. Send replies `allow` with `updatedInput`, the draft as the
   person left it, so the tool receives exactly that; Skip replies `deny` and says nothing was sent and not to send it another way.
 
 ## The card
@@ -38,13 +38,13 @@ scroll away at 1200 by 800 or 760 wide), then every field as it will go, and thr
   pressed again, the edits are dropped. Send sends what the boxes hold: `rebuild` puts each changed field back into the drafted input.
   An edit changes what is there and cannot add a field the cat did not draft; a string stays a string, another kind is read as JSON
   when it parses.
-- **No key sends it.** Not ⌘↩, not Return on the card, not Escape; ⌘↩ and ⌘⌫ say so in the thread. Needs you's ⌘↩ skips drafts. The
+- **No key sends it.** Not ⌘↩, not Return on the card, not Escape; ⌘↩ and ⌘⌫ say so in the thread. Inbox's ⌘↩ skips drafts. The
   Overview's quick buttons leave drafts out. A notification for a draft has no buttons and its click only opens the thread
   (`read_click` refuses an answer to anything marked `draft`).
 - **One at a time per cat.** Drafts are queued per cat (a thread with no cat is its own queue; a kitten stands in its thread's). Needs
   you shows only the oldest, with "2 more drafts from miso wait behind this one", and `answer_draft` on any other is `refused`.
 - **Expiry.** A draft from a run the person started waits for them until the run ends. A draft from a run Neko started by itself (a
-  round, a wake, a kitten) expires after **12 hours** (`NEKO_OUTBOX_EXPIRE_MS` in tests) and is skipped; the card says the time:
+  schedule, a wake, a kitten) expires after **12 hours** (`NEKO_OUTBOX_EXPIRE_MS` in tests) and is skipped; the card says the time:
   "Neko started this one by itself, so it expires at 21:05 if you do not answer. Nothing is sent then." An expired card cannot be sent late.
 - **One notification per batch.** The banner for the first draft of a cat is the only one while that cat has drafts waiting ("miso has 3
   drafts to send" when more wait). It is taken back when that item is answered, and the batch ends when the cat has none left.
@@ -57,7 +57,7 @@ the install token, which no run holds. What a run does hold, and what each can d
 
 | Holder | What it has | What it can do with drafts |
 | --- | --- | --- |
-| A cat, a kitten, a round's thread | Neko's own tools (`neko-daemon --mcp`) | None of them answers a draft; a try (`answer_draft`, `send_draft`, …) is "No such tool available". `message_subagent` is words, not a decision. |
+| A cat, a kitten, a schedule's thread | Neko's own tools (`neko-daemon --mcp`) | None of them answers a draft; a try (`answer_draft`, `send_draft`, …) is "No such tool available". `message_subagent` is words, not a decision. |
 | Neko's MCP server | the run's `/v1/mcp` secret | Only `{tool, arguments}` calls to the closed list; any other name is "Neko has no tool called …". The secret is refused on the WebSocket. |
 | A command or plugin of the run | the run's hook secret (in the environment) | Can put a step to the person; never answer one. Refused on the WebSocket and on `/v1/mcp`. |
 | A webhook, any other program | nothing | No door: unknown paths are 404, a wrong token 401. |
@@ -72,14 +72,14 @@ Later, a paired chat (Telegram) may answer too; it will be the owner's own chat 
 
 On Send, **Neko** writes a row in `sent` (store 26) before the tool is let go; the model never does: when, the thread and its cat, the
 plugin and tool, a line saying what, the input exactly as sent, whether the person edited it and, if so, what the cat drafted.
-Triggers refuse any change or delete. It is viewable at **Needs you ▸ Sent from Neko** (⌘2, at the end of the page; the heading is there only once something was sent: the page asks for the ledger when it opens): newest first,
+Triggers refuse any change or delete. It is viewable at **Inbox ▸ Sent from Neko** (⌘2, at the end of the page; the heading is there only once something was sent: the page asks for the ledger when it opens): newest first,
 "Edited by you" or "As drafted" on each row. `list_ledger` replies `ledger`. It is the record a cat can later read to avoid double
 replies (that reading is not built).
 
 ## Tests
 
 - `crates/neko-daemon/tests/outbox.rs` (real daemon, fake CLI, fake MCP server `neko-fake-mcp --record`): a draft in Ask, Follow and Full
-  with the exact edited input reaching the tool; Skip; held tools only; a plugin naming none held for all; one at a time and Needs you's
+  with the exact edited input reaching the tool; Skip; held tools only; a plugin naming none held for all; one at a time and Inbox's
   `behind`; expiry; the refusals above; no hook in a run without a sending plugin; the settings a sending plugin's run is given.
 - `neko-fake-claude` runs `updatedInput` from a hook and reads a trailing `.*` in a matcher; `neko-fake-mcp` answers `tools/call` and refuses
   methods it does not know, as a real server does.

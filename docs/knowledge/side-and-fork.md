@@ -60,7 +60,7 @@ key is `part-N-…`, N names its part). The bar is a toolbar; its three actions 
 
 ## Keys
 
-Capy's ⇧⌘S and ⇧⌘M are Neko's Settle and Choose the model, so these are ⌥⌘S (Side question…), ⌥⌘F (Fork from Here…) and ⌥⌘C (Comment on
+Capy's ⇧⌘S and ⇧⌘M are Neko's Put away and Choose the model, so these are ⌥⌘S (Side question…), ⌥⌘F (Fork from Here…) and ⌥⌘C (Comment on
 Selection); all in the Thread menu and in Settings ▸ Shortcuts. Escape closes the fork menu, then the panel (a Keep/Discard line first).
 
 ## Editing a message uses the same fork (protocol 55)
