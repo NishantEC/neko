@@ -1,4 +1,4 @@
-//! The three composer options (`NEKO_COMPOSER`, docs/knowledge/composer.md, "Composer options"): each draws the three states without
+//! The four composer directions (`NEKO_COMPOSER`, docs/knowledge/composer.md, "Composer options"): each draws the three states without
 //! panicking, and its model chip shows values ("Opus", "High"), never a field name or "Default model".
 
 mod support;
@@ -19,8 +19,8 @@ fn has_key(rt: &rune::Runtime<App>, key: &str) -> bool {
 }
 
 #[test]
-fn each_option_draws_the_three_states_and_its_chip_says_values() {
-    for look in [Look::A, Look::B, Look::C] {
+fn each_direction_draws_the_three_states_and_its_chip_says_values() {
+    for look in [Look::Pill, Look::Tab, Look::Drawer, Look::Glass] {
         set_look(Some(look));
         // Empty new thread, idle in a thread, the agent working.
         for (name, value) in [("new-thread-chips", "Sonnet"), ("task-done-open", "Opus"), ("task-working-live", "Opus")] {
@@ -28,7 +28,7 @@ fn each_option_draws_the_three_states_and_its_chip_says_values() {
             let chip = label_of(&rt, "chip-model").unwrap_or_else(|| panic!("{look:?} {name}: no model chip"));
             assert!(chip.contains(value), "{look:?} {name}: {chip}");
             assert!(!chip.contains("Default model"), "{look:?} {name}: {chip}");
-            assert!(has_key(&rt, "composer-strip"), "{look:?} {name}: the strip under the box");
+            assert!(look == Look::Pill || has_key(&rt, "composer-strip"), "{look:?} {name}: the line under the box");
         }
     }
     set_look(None);

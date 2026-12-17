@@ -540,6 +540,13 @@ pub fn finish(s: &mut App) {
             t.choices.model = Some("opus".into());
             t.choices.effort = Some(neko_protocol::Effort::High);
         }
+        // And a copy of its own on a branch, so the place reads as it does once a run has started.
+        if let Some(id) = s.open.clone()
+            && !s.pane.overview.contains_key(&id)
+            && s.open_task().is_some_and(|t| t.folder.is_some())
+        {
+            s.pane.overview.insert(id.clone(), neko_protocol::Overview { task: id, folder: Some("/Users/example/Library/Application Support/neko/worktrees/x7k2m9qa".into()), branch: Some("neko/x7k2m9qa".into()), changes: None, uncommitted: None, uncommitted_files: vec![], committed: None, land: None, landed: None, ready: None });
+        }
     }
     let failing: Vec<TaskId> = s.needs.iter().filter(|i| matches!(i.need, Need::Failure { .. })).map(|i| i.task.clone()).collect();
     // A subagent's request makes its thread need the person, as the daemon works it out.

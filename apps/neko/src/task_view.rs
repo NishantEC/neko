@@ -1128,42 +1128,55 @@ pub fn task_view(s: &App, t: &Theme, layer: &mut Vec<El>) -> El {
     let reply = s.reply_box().cloned().unwrap_or_default();
     // While the agent works the button is Stop for an empty box and Send, in the mode Return uses, for words (`composer.rs`).
     let has_words = !reply.text.trim().is_empty() || s.has_drafts();
-    let mut composer = PromptInput::new("reply", &reply, |s: &mut App| s.reply_mut())
-        .placeholder(crate::composer::placeholder(s, task, asking))
-        .spellcheck(true)
-        .phase(if working && !asking && !has_words { Phase::Streaming } else { Phase::Ready })
-        .on_submit(|s: &mut App| s.follow_up())
-        .on_stop(|s: &mut App| s.ask_stop());
+    let phase = if working && !asking && !has_words { Phase::Streaming } else { Phase::Ready };
+    let placeholder = crate::composer::placeholder(s, task, asking);
     // The `+` (the Mac's file panel), the attachments above the text and the `@` and `/` menus (`attach_view.rs`).
-    composer = composer.tool(crate::attach_view::plus(t));
-    for chip in crate::attach_view::chips(s, t, layer) {
-        composer = composer.attachment(chip);
-    }
+    let attachments = crate::attach_view::chips(s, t, layer);
     crate::attach_view::menu(s, t, layer);
-    // Model, Effort and Access for this thread (`chips.rs`), then the context ring and the send mode. A development-only option
-    // (`NEKO_COMPOSER`, `chips/options`) draws its own footer and moves the ring under the box.
+    // Model, Effort and Access for this thread (`chips.rs`), then the context ring and the send mode. A development-only direction
+    // (`NEKO_COMPOSER`, `chips/options`) draws its own box and footer and moves the ring.
     let option = crate::chips::options::on();
     let ring = context_ring(s, t, book, layer);
     let mut strip_ring = None;
-    if option {
-        for tool in crate::chips::options::tools(s, t, layer) {
-            composer = composer.tool(tool);
-        }
+    let boxed = if crate::chips::options::look() == crate::chips::options::Look::Pill {
+        let lead = crate::chips::options::plus_menu(s, t, layer);
+        let tools = crate::chips::options::tools(s, t, layer);
         strip_ring = ring;
+        crate::chips::options::pill_box(t, crate::chips::options::PillArgs { key: "reply", edit: &reply, access: Rc::new(|s: &mut App| s.reply_mut()), placeholder, phase, rows: (1, 8), on_submit: Rc::new(|s: &mut App| s.follow_up()), on_stop: Some(Rc::new(|s: &mut App| s.ask_stop())), spellcheck: true, attachments, lead, tools })
     } else {
-        if let Some(chips) = crate::chips::chips(s, t, layer) {
-            composer = composer.tool(chips);
+        let mut composer = PromptInput::new("reply", &reply, |s: &mut App| s.reply_mut()).placeholder(placeholder).spellcheck(true).phase(phase).on_submit(|s: &mut App| s.follow_up()).on_stop(|s: &mut App| s.ask_stop());
+        if option {
+            composer = composer.rows(1, 8);
         }
-        if let Some(ring) = ring {
-            composer = composer.tool(ring);
+        composer = composer.tool(crate::chips::options::attach_button(t));
+        for chip in attachments {
+            composer = composer.attachment(chip);
         }
-        if let Some(chip) = crate::composer::mode_chip(s, t, layer) {
-            composer = composer.tool(chip);
+        if option {
+            for tool in crate::chips::options::tools(s, t, layer) {
+                composer = composer.tool(tool);
+            }
+            let attached = crate::chips::options::attached(s);
+            let well = crate::chips::options::style_well(composer.build(t), t, attached);
+            let (stack, left) = crate::chips::options::compose(s, t, well, ring);
+            strip_ring = left;
+            stack
+        } else {
+            if let Some(chips) = crate::chips::chips(s, t, layer) {
+                composer = composer.tool(chips);
+            }
+            if let Some(ring) = ring {
+                composer = composer.tool(ring);
+            }
+            if let Some(chip) = crate::composer::mode_chip(s, t, layer) {
+                composer = composer.tool(chip);
+            }
+            composer.build(t)
         }
-    }
+    };
     // The composer stands alone: who will answer is already in the band and in its placeholder ("Reply to miso"). The keys that choose
     // how words reach a working agent are read by the wrapper, before the text field sees them.
-    let composer = col().key("reply-block").w_full().help(crate::composer::help(s, task, asking)).on_key_preview(crate::composer::key_preview).child(crate::chips::options::style_well(composer.build(t), t));
+    let composer = col().key("reply-block").w_full().help(crate::composer::help(s, task, asking)).on_key_preview(crate::composer::key_preview).child(boxed);
     let mut foot = col().key("reply-area").w_full().max_w(COLUMN).gap(t.space.at(2.0));
     // A subagent is read, not talked to: no composer, a quiet line and the way back (and Stop while it works).
     if task.subagent.is_some() {
@@ -1177,7 +1190,7 @@ pub fn task_view(s: &App, t: &Theme, layer: &mut Vec<El>) -> El {
             foot = foot.child(b);
         }
         // Everything that waits for the person, in one card, above everything else the box carries (`pager.rs`).
-        if let Some(w) = crate::pager::card(s, t, task) {
+        if !crate::chips::options::drawer_has_request(s) && let Some(w) = crate::pager::card(s, t, task) {
             foot = foot.child(w);
         }
         // The thread's account is out of its usage limit: Continue on another account, or Wait (`accounts_view.rs`).
@@ -1189,11 +1202,13 @@ pub fn task_view(s: &App, t: &Theme, layer: &mut Vec<El>) -> El {
             foot = foot.child(crate::view::well(t, crate::ui::base::Shape::round_as(col().key("thread-land-card").w_full().px(t.space.at(4.0)).py(t.space.at(3.0)).radius(t.radius.lg), t)).child(w));
         }
         // Above the box: what waits to be read or sent, then the one thin line of what still runs.
-        if let Some(w) = crate::composer::waiting(s, t) {
-            foot = foot.child(crate::chips::options::drawer(w, t));
-        }
-        if let Some(bar) = crate::composer::activity_bar(s, t) {
-            foot = foot.child(bar);
+        if !crate::chips::options::drawer_replaces_cards() {
+            if let Some(w) = crate::composer::waiting(s, t) {
+                foot = foot.child(w);
+            }
+            if let Some(bar) = crate::composer::activity_bar(s, t) {
+                foot = foot.child(bar);
+            }
         }
         foot = foot.child(composer);
         if option && let Some(strip) = crate::chips::options::thread_strip(s, t, layer, strip_ring) {

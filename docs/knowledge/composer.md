@@ -382,20 +382,23 @@ message may carry. In a narrow window the pane is a sheet; it closes when the el
 
 ## Composer options (a design probe, development builds only)
 
-`NEKO_COMPOSER=a|b|c` in a debug build draws the composer in one of three looks, so one can be chosen from real renders; unset, and
-always in a release build, the composer is today's. Only layout, sizes and materials change (House's colours, words and cat faces stay).
-The controls open today's menus or a plain stand-in popover; the behaviour behind them is not rebuilt. The code is
-`apps/neko/src/composer_options.rs` (a child of `chips`); `tests/composer_options.rs` draws each option in the three states.
+`NEKO_COMPOSER=pill|tab|drawer|glass` in a debug build draws the composer, and New thread's page around it, in one of four directions,
+so one can be chosen from real renders; unset, and always in a release build, the composer is today's. House's colours, texture, words
+and cat faces stay; the box, its places and the page change. Controls open today's menus or a plain stand-in popover; the behaviour
+behind them is not rebuilt. The code is `apps/neko/src/composer_options.rs` (a child of `chips`); `tests/composer_options.rs` draws each
+direction in three states.
 
-- **A, "T3 anatomy".** A box with a hairline edge and a smaller radius. One model chip in the footer ("✳ Opus · High", one popover with
-  Model and Effort). A strip under the box, in threads too: where the thread works at the left, Access at the right (only when it is
-  not Settings' default), the context in words; the keys while the agent works. The card of what waits is drawn as a drawer tucked
-  behind the box.
-- **B, "soft material".** The box is a pressed-in well: no outline, an inner top shadow. Ghost pills that name their field ("✳ Opus",
-  "Effort: High"); an Access pill ("Access: Ask before risky steps") always shown in the strip.
-- **C, "one summary chip, one quiet line".** Today's box. One chip says the values in one line ("✳ Opus · High", and the access when it
-  is not Settings' default), opening one popover with Model, Effort and Access. Under the box one quiet line: project, place and branch
-  as words that still open their menus (New thread), the place in a thread, and the keys while the agent works.
+- **pill.** A round one-line bar (48 high) that grows into a rounded box when the words wrap: `+`, the words, one model chip, a round
+  send. Place, branch and access are in the `+` menu. New thread: a larger centred headline, a soft glow behind, the cats as "Ask miso"
+  suggestions under the bar.
+- **tab.** A tab docked on the box's top edge (same material, joined corners) with where the thread works and the context; a quiet line
+  under the box with access and the keys. New thread: a left-aligned headline, and the project, place and branch pickers in the tab.
+- **drawer.** A band attached above the box that is the agent's live state: working (with Stop), waiting for you (Allow, Deny) and the
+  queued messages as rows; it replaces the queued card and the activity bar. A mode chip (Workflow) at the box's left, the model chip
+  at its right. Under the box one context line. New thread: a centred box, the context line, then "Start with" suggestions.
+- **glass.** A hairline box on a lifted fill, a paperclip and the model chip in the footer, a strip under it with where the thread works,
+  the branch and the access. New thread: a centred headline, "or start without a project", the box and its strip.
 
-In all three the chip shows what is chosen, "Auto" when nothing is. Not in the probe: the send button's icon showing steer or queue
-(rune-ui's `PromptInput` has one arrow), the Account and Workflow sections of the popover, a footer padding different from the text's.
+The chip shows what is chosen, "Auto" when nothing is. Not in the probe: a red stop in glass and the send icon showing steer or
+queue (rune-ui's `PromptInput` has one ink arrow and one ink stop; the pill has its own send), mentions in the pill, the Account section
+of the popover, and the kitten and clowder cards inside the drawer.

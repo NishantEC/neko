@@ -485,7 +485,7 @@ fn ghost(t: &Theme, key: String, words: &str, press: impl Fn(&mut App) + 'static
 }
 
 /// One message waiting, one line: what it is, its words, and what can be done with it.
-fn waiting_row(t: &Theme, q: &Queued, n: usize, rule: bool) -> El {
+pub(crate) fn waiting_row(t: &Theme, q: &Queued, n: usize, rule: bool) -> El {
     let (kind, tail) = match q.kind {
         QueuedKind::Queued => ("Queued", ""),
         QueuedKind::Steered => ("Steered", "waiting to be read"),

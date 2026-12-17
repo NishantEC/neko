@@ -44,7 +44,7 @@ fn face_base(t: &Theme, key: &str, quiet: bool) -> El {
 /// Where a new thread goes: a pop-up menu (the current choice checked) with No project, the projects and "Add folder…". The chip
 /// names a folder that is still being added at once.
 fn project_chip(s: &App, t: &Theme, layer: &mut Vec<El>) -> El {
-    let quiet = crate::chips::options::look() == crate::chips::options::Look::C;
+    let quiet = crate::chips::options::quiet_pickers();
     let options = s.picker_options();
     let current = options.iter().find(|o| o.1.as_deref() == Some(s.workspace.as_str())).map_or_else(|| "No project".to_owned(), |o| o.0.clone());
     let name = s.chip_project_name();
@@ -83,7 +83,7 @@ fn project_chip(s: &App, t: &Theme, layer: &mut Vec<El>) -> El {
 
 /// A repository only: "Its own copy" (the default: the thread works in a copy of its own, on its own branch) or "Your folder".
 fn place_chip(s: &App, t: &Theme, layer: &mut Vec<El>) -> El {
-    let quiet = crate::chips::options::look() == crate::chips::options::Look::C;
+    let quiet = crate::chips::options::quiet_pickers();
     let in_folder = s.new_thread.in_folder;
     let name = if in_folder { "Your folder" } else { "Its own copy" };
     let help = if in_folder { "The thread works in your own checkout. Its first change asks." } else { "The thread works in a copy of its own on its own branch. Your checkout is not touched." };
@@ -109,7 +109,7 @@ fn place_chip(s: &App, t: &Theme, layer: &mut Vec<El>) -> El {
 
 /// The branch a worktree starts from, named as git names it; the checkout's own is the default.
 fn branch_chip(s: &App, t: &Theme, layer: &mut Vec<El>) -> Option<El> {
-    let quiet = crate::chips::options::look() == crate::chips::options::Look::C;
+    let quiet = crate::chips::options::quiet_pickers();
     let list = s.branch_list()?;
     let shown = s.start_branch().unwrap_or_else(|| "HEAD".to_owned());
     let face = face_base(t, "branch-picker", quiet)
@@ -134,27 +134,33 @@ fn branch_chip(s: &App, t: &Theme, layer: &mut Vec<El>) -> Option<El> {
 /// everywhere); ⌥⌘Return starts it without opening it, caught before the field sees it.
 fn composer(s: &App, t: &Theme, layer: &mut Vec<El>) -> El {
     let busy = s.creating.is_some() || s.new_thread.held.is_some();
-    let mut field = PromptInput::new("composer", &s.draft, |s: &mut App| &mut s.draft)
-        .placeholder("Describe the work")
-        .spellcheck(true)
-        .rows(4, 12)
-        .phase(if busy { Phase::Disabled } else { Phase::Ready })
-        .on_submit(|s: &mut App| s.submit());
-    // The `+`, the attachments and the `@` and `/` menus, as in a thread's composer (`attach_view.rs`).
-    field = field.tool(crate::attach_view::plus(t));
-    for chip in crate::attach_view::chips(s, t, layer) {
-        field = field.attachment(chip);
-    }
+    let phase = if busy { Phase::Disabled } else { Phase::Ready };
+    let attachments = crate::attach_view::chips(s, t, layer);
     crate::attach_view::menu(s, t, layer);
-    // Model, Effort and Access, the same three as a thread's composer (`chips.rs`); what is chosen goes with the first message.
-    if crate::chips::options::on() {
-        for tool in crate::chips::options::tools(s, t, layer) {
-            field = field.tool(tool);
+    let field = if crate::chips::options::look() == crate::chips::options::Look::Pill {
+        let lead = crate::chips::options::plus_menu(s, t, layer);
+        let tools = crate::chips::options::tools(s, t, layer);
+        crate::chips::options::pill_box(t, crate::chips::options::PillArgs { key: "composer", edit: &s.draft, access: std::rc::Rc::new(|s: &mut App| &mut s.draft), placeholder: "Describe the work".to_owned(), phase, rows: (1, 8), on_submit: std::rc::Rc::new(|s: &mut App| s.submit()), on_stop: None, spellcheck: true, attachments, lead, tools })
+    } else {
+        let mut field = PromptInput::new("composer", &s.draft, |s: &mut App| &mut s.draft).placeholder(if crate::chips::options::look() == crate::chips::options::Look::Glass { "Ask anything. @ files, / commands" } else { "Describe the work" }).spellcheck(true).rows(crate::chips::options::rows().0, crate::chips::options::rows().1).phase(phase).on_submit(|s: &mut App| s.submit());
+        // The `+`, the attachments and the `@` and `/` menus, as in a thread's composer (`attach_view.rs`).
+        field = field.tool(crate::chips::options::attach_button(t));
+        for chip in attachments {
+            field = field.attachment(chip);
         }
-    } else if let Some(chips) = crate::chips::chips(s, t, layer) {
-        field = field.tool(chips);
-    }
-    let field = crate::chips::options::style_well(field.build(t), t);
+        // Model, Effort and Access, the same three as a thread's composer (`chips.rs`); what is chosen goes with the first message.
+        if crate::chips::options::on() {
+            for tool in crate::chips::options::tools(s, t, layer) {
+                field = field.tool(tool);
+            }
+            crate::chips::options::style_well(field.build(t), t, crate::chips::options::look() == crate::chips::options::Look::Tab)
+        } else {
+            if let Some(chips) = crate::chips::chips(s, t, layer) {
+                field = field.tool(chips);
+            }
+            field.build(t)
+        }
+    };
     col().key("composer-block").w_full().on_key_preview(|s: &mut App, k: &KeyEvent, tx: &mut Tx| {
         if crate::attach::preview(s, k, tx) {
             return true;
@@ -215,18 +221,15 @@ pub fn new_thread(s: &App, t: &Theme, layer: &mut Vec<El>) -> El {
     } else {
         (row().key("new-thread-chips").w_full().gap(t.space.at(2.0)).center_y().flex_wrap().pl(t.space.at(1.0)).children(pieces), Vec::new())
     };
-    let mut page = col()
-        .key("new-thread")
-        .w_full()
-        .max_w(WIDTH)
-        .gap(t.space.at(6.0))
-        .child(text(headline(s)).key("new-thread-headline").role("heading").level(1).font(weight(t.ty.xl, t.ty.semibold)).color(t.ink()).wrap().min_w(0.0).align(rune::Align::Center))
-        .child(if crate::chips::options::on() {
-            let strip = crate::chips::options::new_strip(s, t, layer, pieces, where_line(s, t));
-            col().w_full().gap(t.space.at(1.5)).children(crate::account_band::band(s, t)).child(composer(s, t, layer)).child(strip)
-        } else {
-            col().w_full().gap(t.space.at(3.0)).children(crate::account_band::band(s, t)).child(composer(s, t, layer)).child(chips).children(where_line(s, t))
-        });
+    let mut page = col().key("new-thread").w_full().max_w(WIDTH).gap(t.space.at(6.0));
+    if crate::chips::options::on() {
+        let boxed = composer(s, t, layer);
+        page = page.children(crate::chips::options::new_page(s, t, layer, crate::account_band::band(s, t), boxed, pieces, where_line(s, t)));
+    } else {
+        page = page
+            .child(text(headline(s)).key("new-thread-headline").role("heading").level(1).font(weight(t.ty.xl, t.ty.semibold)).color(t.ink()).wrap().min_w(0.0).align(rune::Align::Center))
+            .child(col().w_full().gap(t.space.at(3.0)).children(crate::account_band::band(s, t)).child(composer(s, t, layer)).child(chips).children(where_line(s, t)));
+    }
     if let Some(line) = crate::view::slow_line(s, t) {
         page = page.child(line);
     }
