@@ -77,7 +77,7 @@ are `new-thread`, `-typed`, `-folder`, `-in-folder`, `-place-menu`, `-branch-men
 
 A turn has no head: the words are the agent's, with no portrait, name or "done" row. A request is led by a small amber dot (red if
 destructive) and says "Claude asks" ("Kitten 1 asks" for a kitten); a Inbox card is led by the same dot (a plug for a
-plugin). A cat's portrait appears only where a cat is the subject: its own thread (band, turns, intro, Profile), a schedule's card, the cats, Settings ▸ Cats and a clowder chip. A task a cat was given shows
+plugin). A cat's portrait appears only where a cat is the subject: its own thread's intro and Profile, a schedule's card, the cats, and Settings ▸ Cats; never in the band or above a turn. A task a cat was given shows
 the cat's name as quiet text in the band.
 
 ## Sidebar
@@ -350,12 +350,14 @@ sheet's top never moves; rows come and go beneath it; while an answer is awaited
 
 Where a cat's character lives: its own thread. Everywhere else it is a small face or none.
 
-- **The band:** its 28 point portrait in its state (the working ring, the amber dot), its name in the band title's step, then its
-  purpose in the sm step, second ink, on the same line; the purpose gives way first when the room is short. No project name, no menu.
+- **The band:** words only, as T3 Code's header (owner, 2026-12-17): its name in the band title's step, as any thread's title, then
+  its purpose in the sm step, second ink, on the same line; the purpose gives way first when the room is short. Its state, when it
+  needs saying, follows as on any thread. No portrait (the sidebar's Cats row already shows the face and its state), no project
+  name, no menu. A clowder thread's chip is words too ("mochi's clowder"), no face.
 - **The intro** (a thread nobody wrote in): its 72 point portrait, its name in the xl step, one line in the third ink on what it
   reads and keeps. The band already says its purpose, so the intro does not repeat it.
-- **Its turns** are led by a 20 point portrait and its name (sm, semibold), on the reading edge, a block gap above the first block:
-  the one place a face leads turns. An ordinary thread's turns have no head.
+- **Its turns have no head,** as every thread's (owner, 2026-12-17: T3 Code puts no name or face above a reply). The composer's
+  "Message mochi" says who answers.
 - **The pane's Overview:** sections a 24 point gap apart, each with the small semibold heading in the second ink and its count; rows of
   a control and a bit high with the status mark in a 16 point slot (clowder) or an amber dot (waiting for you), a title in the sm step and a
   quiet xs line, the age at the right. "Done (n)" folds finished clowder. The files are chips in mono with their ages. New thread in its

@@ -372,8 +372,8 @@ How it looks is in `design.md` ("A cat").
 
 - **Opening a cat** opens its own thread (`App::open_cattain`): the sidebar's cats row, Search's cats, Settings ▸
   cats' Open, and a clowder thread's band ("miso's clowder"). The cat page is gone.
-- **The thread:** the band leads with its 28 point portrait in its state, its name as the title and its purpose as the band's quiet
-  words; its turns are led by its face and name (the one place a face leads turns); a thread nobody wrote in opens on who it is
+- **The thread:** the band is words only, its name as the title and its purpose as the band's quiet words (no portrait, owner
+  2026-12-17); its turns have no head, as every thread's (no face, no name above a reply); a thread nobody wrote in opens on who it is
   (`cattain_view::intro`); the composer says "Message miso".
 - **The right pane** has Overview, Digest, Files and Profile instead of Overview and Changes (kitten tabs follow as usual).
   - Overview: Inbox (the first five from its own thread and its clowder, "n more" opens the Inbox page), Clowder (rows with the

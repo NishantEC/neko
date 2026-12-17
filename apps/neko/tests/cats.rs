@@ -111,7 +111,7 @@ fn a_cattain_has_its_own_thread_its_files_and_a_crew_that_reads_crew_md() {
     assert!(own.cattain && !rt.state.thread_order().contains(&own.id), "its own thread is not listed under Threads");
     let band = rt.elements().into_iter().find(|e| e.key.as_deref() == Some("band-title")).expect("the band's title");
     assert_eq!(band.text.as_deref(), Some("pip"), "the band leads with its name");
-    assert!(has_key(&rt, |k| k == "band-face"), "and its face");
+    assert!(!has_key(&rt, |k| k == "band-face"), "in words only: no portrait in the band");
 
     // RULES.md, in the Files tab: typed, unsaved, saved.
     let p = pip.clone();
@@ -124,13 +124,14 @@ fn a_cattain_has_its_own_thread_its_files_and_a_crew_that_reads_crew_md() {
     until(&mut rt, "RULES.md saved", move |rt| rt.state.cattains.files.get(&(p.clone(), "RULES.md".to_owned())).is_some_and(|f| f.text == "PIP-RULE: answer in one short paragraph." && f.previous));
     assert_eq!(std::fs::read_to_string(dir.join("cattains").join(&pip).join("RULES.md")).unwrap(), "PIP-RULE: answer in one short paragraph.", "on disk");
 
-    // Writing to pip: its run is handed RULES.md, and its turn is led by its face.
+    // Writing to pip: its run is handed RULES.md, and its turn has no head (no face, no name), as any thread's.
     type_in(&mut rt, "reply-input", "What is open? [fake:cattain-notes]");
     press(&mut rt, Key::Enter, Mods::default());
     let o = own.id.clone();
     until(&mut rt, "pip's answer", move |rt| rt.state.tasks.iter().any(|t| t.id == o && t.status == TaskStatus::Done));
     let o = own.id.clone();
-    until(&mut rt, "its turn, led by its face", move |rt| rt.state.books.get(&o).is_some_and(|b| b.runs.len() == 1) && has_key(rt, |k| k.starts_with("turn-") && k.ends_with("-who")));
+    until(&mut rt, "its turn", move |rt| rt.state.books.get(&o).is_some_and(|b| b.runs.len() == 1) && has_key(rt, |k| k.starts_with("turn-")));
+    assert!(!has_key(&rt, |k| k.starts_with("turn-") && k.ends_with("-who")), "a cat's turn has no head");
     let got = blocks(&record);
     assert_eq!(got.len(), 1);
     assert!(got[0].starts_with("<neko-cat>\nYou are pip, one of the person's cats in Neko") && got[0].contains("Your standing rules (RULES.md):\nPIP-RULE: answer in one short paragraph.\n</neko-cat>"), "{}", got[0]);

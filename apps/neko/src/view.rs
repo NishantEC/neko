@@ -462,8 +462,8 @@ fn content_band(s: &App, t: &Theme, lights: f32, layer: &mut Vec<El>) -> El {
         // A subagent's band says whose conversation it is: `Fix login / Kitten 1`, the thread's title a way back.
         band.child(crate::subagents_view::crumb(s, t, task, narrow))
     } else if let Some(c) = own {
-        // A Cattain's own thread leads with who it is: its portrait, its name, its purpose (docs/knowledge/cats.md).
-        band.child(crate::cattain_view::band_lead(s, t, c, TITLE_MIN))
+        // A Cattain's own thread leads with its name and its purpose, in words (docs/knowledge/cats.md).
+        band.child(crate::cattain_view::band_lead(t, c, TITLE_MIN))
     } else {
         band.child(text(task.title.clone()).key("band-title").role("heading").level(1).font(weight(t.ty.lg, t.ty.semibold)).color(t.ink()).truncate().min_w(TITLE_MIN).shrink())
     };
@@ -478,7 +478,6 @@ fn content_band(s: &App, t: &Theme, lights: f32, layer: &mut Vec<El>) -> El {
         let face = row().key("task-cat").role("button").label(format!("In {}'s clowder", c.name)).help(format!("Open {}", c.name)).focusable(true).px(t.space.at(1.5)).h(t.control.sm).gap(t.space.at(1.5)).center_y().radius(t.radius.md).round_as(t);
         band = band.child(
             paint_state(face, &t.mat.row, States::default())
-                .child(crate::faces::portrait(t, "task-cat-face", &c.face, 14.0))
                 .child(text(format!("{}'s clowder", c.name)).font(weight(t.ty.sm, t.ty.medium)).color(t.ink_muted()).a11y_hidden())
                 .on_press(move |s: &mut App| s.open_cattain(&id)),
         );

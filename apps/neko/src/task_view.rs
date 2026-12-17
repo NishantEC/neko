@@ -591,22 +591,17 @@ fn run_block(s: &App, t: &Theme, book: &Book, r: &Run, parts: &[&Part], task: &T
     let w = who(task);
     let steered: Vec<&Part> = parts.iter().copied().filter(|p| matches!(p.body, PartBody::Person { .. })).collect();
     let parts: Vec<&Part> = parts.iter().copied().filter(|p| !matches!(p.body, PartBody::Person { .. })).collect();
-    // No turn has a head (a portrait and "done"): the words are the agent's, as in any agent app. What a run is doing is its live
-    // line, then its fold; what a thread rests on is the line that ends the conversation.
-    let header = s.cattain_of(&task.id).map(|c| crate::cattain_view::turn_header(t, &format!("turn-{}", r.id.0), c));
+    // No turn has a head (no portrait, no name, not even in a cat's own thread): the words are the agent's, as in any agent app and
+    // in T3 Code. What a run is doing is its live line, then its fold; what a thread rests on is the line that ends the conversation.
     let bubble = |p: &Part| turn::person(s, t, &format!("part-{}", p.seq), &format!("part-{}-words", p.seq), p.body.text());
-    // The pieces become turns: the first with something in it carries the run's key and (in a Cattain's thread) its face.
+    // The pieces become turns: the first with something in it carries the run's key.
     let assemble = |chunks: Vec<Vec<El>>| -> Vec<El> {
         let mut els = Vec::new();
-        let mut header = header.clone();
         let mut first = true;
         for (i, chunk) in chunks.into_iter().enumerate() {
             if !chunk.is_empty() {
                 let key = if first { format!("turn-{}", r.id.0) } else { format!("turn-{}-{i}", r.id.0) };
-                let mut turn = Message::assistant(key, w.subject()).column(COLUMN);
-                if first && let Some(h) = header.take() {
-                    turn = turn.header(h);
-                }
+                let turn = Message::assistant(key, w.subject()).column(COLUMN);
                 first = false;
                 els.push(chunk.into_iter().fold(turn, Message::child).build(t));
             }

@@ -38,17 +38,16 @@ pub fn cattain_status(s: &App, c: &Cat) -> Option<TaskStatus> {
 
 // ---- The thread -------------------------------------------------------------------------------------------------------------------
 
-/// The band's lead in a Cattain's thread: its 28 point portrait in its state, its name as the title, then its purpose as the band's
-/// quiet words, all on the band's line. The purpose gives way first when the room is short.
-pub fn band_lead(s: &App, t: &Theme, c: &Cat, min_title: f32) -> El {
-    let face = crate::faces::portrait_in(t, "band-face", &c.face, 28.0, cattain_status(s, c), crate::view::ground(t)).a11y_hidden();
+/// The band's lead in a Cattain's thread: its name as the title, as any thread's title (no portrait: T3's header is words, and the
+/// sidebar already shows the cat's face), then its purpose as the band's quiet words. The purpose gives way first when the room is
+/// short; the thread's state follows as on any thread (`view::state_line`).
+pub fn band_lead(t: &Theme, c: &Cat, min_title: f32) -> El {
     let mut lead = row()
         .key("band-cattain")
         .min_w(0.0)
         .shrink()
         .gap(t.space.at(2.5))
         .center_y()
-        .child(face)
         .child(text(c.name.clone()).key("band-title").role("heading").level(1).font(weight(t.ty.lg, t.ty.semibold)).color(t.ink()).truncate().min_w(min_title.min(48.0)).max_w(260.0));
     let line = match (&c.purpose, c.is_active()) {
         (_, false) => Some("Retired: takes no new threads".to_owned()),
@@ -59,16 +58,6 @@ pub fn band_lead(s: &App, t: &Theme, c: &Cat, min_title: f32) -> El {
         lead = lead.child(text(p).key("band-purpose").font(t.ty.sm).color(t.ink_muted()).truncate().min_w(0.0).shrink());
     }
     lead
-}
-
-/// The head of a Cattain's turn: its face and name, on the reading edge.
-pub fn turn_header(t: &Theme, key: &str, c: &Cat) -> El {
-    row()
-        .key(format!("{key}-who"))
-        .gap(t.space.at(2.0))
-        .center_y()
-        .child(crate::faces::portrait(t, &format!("{key}-face"), &c.face, 20.0))
-        .child(text(c.name.clone()).font(weight(t.ty.sm, t.ty.semibold)).color(t.ink()).a11y_hidden())
 }
 
 /// A Cattain's thread before anyone has written in it: who it is, and where its files are.
