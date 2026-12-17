@@ -144,6 +144,6 @@ fn a_send_while_signed_out_keeps_its_words_and_makes_no_failed_run() {
     assert!(rt.state.tasks.is_empty(), "no thread, so no failed run: {:?}", rt.state.tasks.iter().map(|t| &t.title).collect::<Vec<_>>());
     until(&mut rt, "the account item", |rt| rt.state.needs.iter().any(|i| matches!(i.need, Need::Account { .. })));
     let accounts = rt.state.needs.iter().filter(|i| matches!(i.need, Need::Account { .. })).count();
-    assert_eq!(accounts, 1, "Needs you has exactly one account item");
+    assert_eq!(accounts, 1, "Inbox has exactly one account item");
     assert!(has_key(&rt, "account-band"), "and the band stays");
 }

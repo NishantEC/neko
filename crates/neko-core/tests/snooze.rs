@@ -64,7 +64,7 @@ fn a_snoozed_thread_needs_nobody_and_unsnoozing_puts_it_back_as_it_was() {
     assert!(get(&core, &t.id).needs_you);
     let (t2, _) = core.store.set_snooze(&t.id, Some(T0 + DAY), T0 + 10).unwrap();
     assert!(!t2.needs_you, "its request is not the person's to answer until it wakes");
-    assert!(neko_core::needs::derive(&core.store).unwrap().iter().all(|i| i.task != t.id), "and Needs you does not list it");
+    assert!(neko_core::needs::derive(&core.store).unwrap().iter().all(|i| i.task != t.id), "and Inbox does not list it");
     let (t3, _) = core.store.set_snooze(&t.id, None, T0 + 20).unwrap();
     assert!(!t3.snoozed() && !t3.back_from_snooze, "unsnoozing is the person's own doing: no mark");
     assert!(t3.needs_you);

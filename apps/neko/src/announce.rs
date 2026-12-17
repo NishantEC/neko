@@ -2,7 +2,7 @@
 //!
 //! Before, one slot held the next words and each change overwrote it, so "Fix login needs you" was lost when "Tidy the Downloads is
 //! done" arrived in the same batch. Now every line waits its turn: what needs the person (assertive) goes first, several of them
-//! become one line ("2 threads need you: Fix login, Rename the button"), and the polite lines follow in the order they came.
+//! become one line ("2 threads are waiting for you: Fix login, Rename the button"), and the polite lines follow in the order they came.
 
 use crate::state::App;
 
@@ -59,7 +59,7 @@ impl Queue {
         match needs.len() {
             0 => {}
             1 => out.push(sentence(&needs[0].words)),
-            n => out.push(sentence(&format!("{n} threads need you: {}", needs.iter().filter_map(|l| l.needs.clone()).collect::<Vec<_>>().join(", ")))),
+            n => out.push(sentence(&format!("{n} threads are waiting for you: {}", needs.iter().filter_map(|l| l.needs.clone()).collect::<Vec<_>>().join(", ")))),
         }
         out.extend(lines.iter().filter(|l| l.urgent && l.needs.is_none()).map(|l| sentence(&l.words)));
         out.extend(lines.iter().filter(|l| !l.urgent).map(|l| sentence(&l.words)));
@@ -87,13 +87,13 @@ mod tests {
     fn what_needs_the_person_goes_first_and_merges() {
         let mut q = Queue::default();
         q.push("Tidy the Downloads is done", false);
-        q.push_needs("Fix login", "Fix login needs you");
-        assert_eq!(q.take(), Some(("Fix login needs you. Tidy the Downloads is done.".to_owned(), true)));
+        q.push_needs("Fix login", "Fix login is waiting for you");
+        assert_eq!(q.take(), Some(("Fix login is waiting for you. Tidy the Downloads is done.".to_owned(), true)));
         assert_eq!(q.take(), None, "drained");
-        q.push_needs("Fix login", "Fix login needs you");
+        q.push_needs("Fix login", "Fix login is waiting for you");
         q.push_needs("Rename the button", "Rename the button has a question for you");
         q.push("That was already answered.", false);
-        assert_eq!(q.take(), Some(("2 threads need you: Fix login, Rename the button. That was already answered.".to_owned(), true)));
+        assert_eq!(q.take(), Some(("2 threads are waiting for you: Fix login, Rename the button. That was already answered.".to_owned(), true)));
         q.push("Archived", false);
         q.push("Archived", false);
         assert_eq!(q.take(), Some(("Archived.".to_owned(), false)), "the same words once, politely");

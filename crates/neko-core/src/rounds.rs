@@ -110,9 +110,9 @@ pub enum RoundError {
 impl std::fmt::Display for RoundError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
-            RoundError::NotFound => f.write_str("There is no such round."),
+            RoundError::NotFound => f.write_str("There is no such schedule."),
             RoundError::InvalidName(w) | RoundError::InvalidWords(w) | RoundError::Refused(w) | RoundError::Busy(w) => f.write_str(w),
-            RoundError::Store(e) => write!(f, "The round could not be saved: {e}"),
+            RoundError::Store(e) => write!(f, "The schedule could not be saved: {e}"),
         }
     }
 }
@@ -365,7 +365,7 @@ impl Core {
     /// round then says so and skips).
     fn check_round_parts(&self, cat: Option<&str>, standing: bool, workspace: Option<&str>) -> Result<(String, Workspace), RoundError> {
         let cat = match cat.filter(|c| !c.is_empty()) {
-            None if standing => return Err(RoundError::Refused("A round that posts into a cat's thread needs a cat. Choose one.".into())),
+            None if standing => return Err(RoundError::Refused("A schedule that posts into a cat's thread needs a cat. Choose one.".into())),
             None => String::new(),
             Some(cat) => {
                 let c = self.store.get_cat(cat)?.ok_or_else(|| RoundError::Refused("That cat is not there any more. Choose another.".into()))?;
@@ -385,7 +385,7 @@ impl Core {
 
     fn check_round_words(words: &str) -> Result<(), RoundError> {
         if words.trim().is_empty() {
-            return Err(RoundError::InvalidWords("Say what the round should do.".into()));
+            return Err(RoundError::InvalidWords("Say what the schedule should do.".into()));
         }
         if words.len() > neko_protocol::MAX_WORDS_BYTES {
             return Err(RoundError::InvalidWords("That is longer than a thread can be. Put the long part in a file.".into()));
@@ -401,7 +401,7 @@ impl Core {
         let schedule = schedule.normalized().map_err(RoundError::Refused)?;
         let (cat, w) = self.check_round_parts(cat, standing, workspace)?;
         if self.store.round_rows()?.len() >= rounds::MAX_ROUNDS {
-            return Err(RoundError::Refused(format!("Neko keeps at most {} rounds. Remove one first.", rounds::MAX_ROUNDS)));
+            return Err(RoundError::Refused(format!("Neko keeps at most {} schedules. Remove one first.", rounds::MAX_ROUNDS)));
         }
         let enabled = on || !schedule.is_automatic();
         let row = RoundRow {
@@ -631,7 +631,7 @@ impl Core {
                     lines.push(line(self, dues[0], RunKind::Missed, Some(why)));
                 }
                 let skip = if paused {
-                    Some("Every round was paused.".to_owned())
+                    Some("Every schedule was paused.".to_owned())
                 } else if let Some((_, why)) = self.blocker(&row) {
                     why
                 } else {
@@ -728,7 +728,7 @@ impl Core {
             row.changed_ms = env.now;
             let rev = self.store.write_round(&row, if notice.is_some() { "round_braked" } else { "round_settled" }, env.now)?;
             if let Some((t, note)) = notice {
-                let outs = crate::conductor::standalone_notice(self, &t, Tone::Warning, format!("This round {}", note.replacen("Turned", "turned", 1)), Some("Fix what failed, then turn the round back on.".into()), None)?;
+                let outs = crate::conductor::standalone_notice(self, &t, Tone::Warning, format!("This schedule {}", note.replacen("Turned", "turned", 1)), Some("Fix what failed, then turn the schedule back on.".into()), None)?;
                 for o in outs {
                     if let crate::conductor::Out::Change(rev, change) = o {
                         events.push((rev, change));

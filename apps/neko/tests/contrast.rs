@@ -41,7 +41,7 @@ fn words_reach_four_and_a_half_to_one_on_every_surface() {
             ("second ink", t.ink_muted()),
             ("third ink", t.ink_faint()),
             ("working (identity)", t.c.accent.fg),
-            ("needs you", t.c.warning.fg),
+            ("is waiting for you", t.c.warning.fg),
             ("failed", t.c.danger.fg),
             ("added", t.c.success.fg),
         ];

@@ -89,7 +89,7 @@ fn the_lab_never_sends_a_request_or_touches_the_records() {
         assert_eq!(rt.state.lab.as_ref().unwrap().preset, Preset::ALL[i]);
     }
     click(&mut rt, &SegmentedControl::<App>::segment_key("lab-preset", 2));
-    for key in ["lab-projects-more", "lab-threads-less", "lab-cats-less", "lab-count-needs-you-more", "lab-count-working-less", "lab-count-snoozed-more", "lab-long", "lab-open-all", "lab-shuffle"] {
+    for key in ["lab-projects-more", "lab-threads-less", "lab-cats-less", "lab-count-inbox-more", "lab-count-working-less", "lab-count-snoozed-more", "lab-long", "lab-open-all", "lab-shuffle"] {
         click(&mut rt, key);
     }
     // Every press of the sidebar itself: each place, each row, each fold and button. They change the lab only.
@@ -177,7 +177,7 @@ fn the_lab_shows_one_design_and_every_place_and_preset_draws() {
     for name in ["sidebar-lab-home", "sidebar-lab-cats", "sidebar-lab-threads", "sidebar-lab-needs", "sidebar-lab-states", "sidebar-lab-empty", "sidebar-lab-new", "sidebar-lab-extreme"] {
         let rt = runtime((1280.0, 800.0), false, scene(name));
         assert!(has_key(&rt, "lab-sidebar") && has_key(&rt, "rail"), "{name}: the sidebar's drawing");
-        assert_eq!(has_key(&rt, "sidebar-card"), name != "sidebar-lab-needs", "{name}: the panel, except on Needs you");
+        assert_eq!(has_key(&rt, "sidebar-card"), name != "sidebar-lab-needs", "{name}: the panel, except on Inbox");
         assert!(!has_key(&rt, "lab-option"), "{name}: no option switch");
     }
     let names: Vec<&str> = scenes().iter().map(|s| s.0).filter(|n| n.starts_with("sidebar-lab-")).collect();

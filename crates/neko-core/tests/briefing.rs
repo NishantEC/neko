@@ -167,7 +167,7 @@ fn finished_shows_each_way_a_task_ends_with_its_first_sentence() {
     core.store.interrupt_leftovers(t0 + 6 * HOUR).unwrap();
 
     let b = window(&core, t0, t0 + 24 * HOUR);
-    assert_eq!(b.finished.len(), 5, "the crash waits in Needs you (Retry), not among the finished");
+    assert_eq!(b.finished.len(), 5, "the crash waits in Inbox (Retry), not among the finished");
     assert!(b.needs.iter().any(|n| n.title == "Crash"), "{:?}", b.needs);
     let by = |title: &str| b.finished.iter().find(|t| t.title == title).unwrap_or_else(|| panic!("no {title}: {:?}", b.finished.iter().map(|t| &t.title).collect::<Vec<_>>()));
     let t = by("Rename the label");
@@ -212,7 +212,7 @@ fn a_task_that_waits_for_the_person_is_in_needs_you_and_not_in_finished() {
     assert_eq!(b.working.iter().map(|w| (w.title.as_str(), w.since_ms)).collect::<Vec<_>>(), [("Still going", t0 + 4 * HOUR)]);
     let c = b.counts();
     assert_eq!((c.needs_you, c.finished, c.working, c.news), (2, 1, 1, true));
-    assert_eq!(c.headline(), "1 finished, 2 need you");
+    assert_eq!(c.headline(), "1 finished, 2 waiting for you");
 }
 
 #[test]
@@ -358,7 +358,7 @@ fn a_store_from_before_the_briefing_opens_with_its_defaults_and_needs_no_migrati
         seed(&mut core, &d, Seed::done("Old", "Done.", 1_764_000_100_000));
         core.store.connection().execute("DELETE FROM settings WHERE key LIKE 'briefing_%'", []).unwrap();
     }
-    assert_eq!(SCHEMA_VERSION, 41, "the briefing keeps its marks in `settings`: no table, no migration (the eighth migration is plugins', the ninth threads', the tenth subagents', the eleventh new thread's, the twelfth the composer's, the thirteenth pin, settle and archive's, the fourteenth search's, the fifteenth kittens' place, order and drafts, the sixteenth questions going up, the seventeenth Cattains, the eighteenth the thread that made a Cattain, the nineteenth the crew, the twentieth timers and watches, the twenty-first the permission gate, the twenty-second a run's commit count, the twenty-third a thread's own choices, the twenty-fourth CLOWDER.md, the twenty-fifth the bundled plugins, the twenty-sixth the Outbox, the twenty-ninth a run's generated files and newest commit, the thirtieth the row after what Neko did itself, the thirty-first project servers' project, the thirty-third approvals in words, the thirty-fourth usage's, the thirty-fifth forks', the thirty-sixth recipes', the thirty-eighth indexes for the queries over every part, the thirty-ninth Claude accounts, the fortieth Codex's own default account, the forty-first Gemini's')");
+    assert_eq!(SCHEMA_VERSION, 41, "the catch up keeps its marks in `settings`: no table, no migration (the eighth migration is plugins', the ninth threads', the tenth subagents', the eleventh new thread's, the twelfth the composer's, the thirteenth pin, settle and archive's, the fourteenth search's, the fifteenth kittens' place, order and drafts, the sixteenth questions going up, the seventeenth Cattains, the eighteenth the thread that made a Cattain, the nineteenth the crew, the twentieth timers and watches, the twenty-first the permission gate, the twenty-second a run's commit count, the twenty-third a thread's own choices, the twenty-fourth CLOWDER.md, the twenty-fifth the bundled plugins, the twenty-sixth the Outbox, the twenty-ninth a run's generated files and newest commit, the thirtieth the row after what Neko did itself, the thirty-first project servers' project, the thirty-third approvals in words, the thirty-fourth usage's, the thirty-fifth forks', the thirty-sixth workflows', the thirty-eighth indexes for the queries over every part, the thirty-ninth Claude accounts, the fortieth Codex's own default account, the forty-first Gemini's')");
     let store = Store::open(&path).unwrap();
     assert_eq!((store.briefing_read_ms().unwrap(), store.briefing_settings().unwrap()), (None, BriefingSettings::default()));
 }

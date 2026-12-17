@@ -197,7 +197,7 @@ fn what_needs_the_person_is_announced_first_and_assertively_even_when_more_arriv
     s.change(neko_protocol::Change::TaskUpdated { task: a.clone() });
     s.change(neko_protocol::Change::TaskUpdated { task: b.clone() });
     let (words, urgent) = s.take_announcement().expect("something is said");
-    assert!(words.starts_with(&format!("{} needs you", a.title)), "{words}");
+    assert!(words.starts_with(&format!("{} is waiting for you", a.title)), "{words}");
     assert!(words.contains(&format!("{} is done", b.title)), "the polite line follows, not lost: {words}");
     assert!(urgent, "at assertive priority");
     assert_eq!(s.take_announcement(), None, "said once");

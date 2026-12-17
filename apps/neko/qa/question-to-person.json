@@ -1,7 +1,7 @@
 {
   "name": "question-to-person",
   "title": "The agent passes a kitten's question to the person; their answer goes back down",
-  "about": "Kitten 1 asks; the woken thread cannot answer and calls ask_person naming the kitten. The thread needs the person, ends on a card led by \"Kitten 1 has a question\" (\"Kitten 1 asked, through Claude\" under it), and Needs you leads the item with the same words. The person answers in Needs you; the thread runs with their words, passes them to Kitten 1 with message_subagent (\"The agent answered Kitten 1\"), and the kitten resumes with them.",
+  "about": "Kitten 1 asks; the woken thread cannot answer and calls ask_person naming the kitten. The thread needs the person, ends on a card led by \"Kitten 1 has a question\" (\"Kitten 1 asked, through Claude\" under it), and Inbox leads the item with the same words. The person answers in Inbox; the thread runs with their words, passes them to Kitten 1 with message_subagent (\"The agent answered Kitten 1\"), and the kitten resumes with them.",
   "cli": [
     "fake"
   ],
@@ -32,7 +32,7 @@
         "see": {
           "role": "option",
           "label": "Plan the migration",
-          "name": "Needs you"
+          "name": "Inbox"
         }
       },
       "within": 60,
@@ -84,7 +84,7 @@
         }
       },
       "within": 5,
-      "expect": "Needs you lists the question"
+      "expect": "Inbox lists the question"
     },
     {
       "do": "assert",
@@ -98,7 +98,7 @@
     {
       "do": "snap",
       "name": "needs-you",
-      "expect": "The item in Needs you"
+      "expect": "The item in Inbox"
     },
     {
       "do": "key",
@@ -163,7 +163,7 @@
         "all": [
           {
             "sh": {
-              "run": "grep '\"mcp_call\"' $work/fake-record.jsonl | grep -c 'The person has Kitten 1.s question in Needs you'",
+              "run": "grep '\"mcp_call\"' $work/fake-record.jsonl | grep -c 'The person has Kitten 1.s question in Inbox'",
               "is": "1"
             }
           },

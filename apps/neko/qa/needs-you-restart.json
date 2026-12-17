@@ -1,6 +1,6 @@
 {
   "name": "needs-you-restart",
-  "title": "Needs you survives a restart",
+  "title": "Inbox survives a restart",
   "about": "A request, a question and a failure wait. After the app quits and starts again all three are listed; after the daemon also restarts, the question and the failure are still listed (the request's run was interrupted, so the request expired, as documented).",
   "cli": [
     "fake"

@@ -217,7 +217,7 @@ fn a_request_in_the_chat_is_answered_by_a_button_and_it_is_the_same_record_as_th
     assert_eq!(needs(&mut c).len(), 1, "still waiting");
     // The owner's press answers it.
     assert!(r.fake.press(ASHA, Some(mid), "a"));
-    until("the request to leave Needs you", || needs(&mut c).is_empty());
+    until("the request to leave Inbox", || needs(&mut c).is_empty());
     until("the card to be closed", || r.fake.message(mid).is_some_and(|m| m["text"].as_str().unwrap_or("").contains("Allowed once. (from Telegram)")));
     assert_eq!(r.fake.message(mid).unwrap()["reply_markup"]["inline_keyboard"].as_array().map(Vec::len), Some(0), "its buttons are gone");
     let Reply::Transcript { transcript } = c.request(Request::GetTranscript { task: task.id.clone() }).unwrap() else { panic!() };

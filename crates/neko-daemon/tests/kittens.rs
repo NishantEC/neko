@@ -535,7 +535,7 @@ fn conflicting_kittens_become_one_needs_you_item_and_the_threads_branch_is_uncha
     assert_eq!(state, MergeState::Conflict { number: "2".into(), files: vec!["same.txt".into()] });
     // One item in Needs you, listing the files.
     let id = neko_protocol::land::need_id(&part);
-    until("the item in Needs you", || matches!(c.request(Request::ListNeeds).unwrap(), Reply::Needs { items } if items.iter().any(|i| i.id == id)));
+    until("the item in Inbox", || matches!(c.request(Request::ListNeeds).unwrap(), Reply::Needs { items } if items.iter().any(|i| i.id == id)));
     let Reply::Needs { items } = c.request(Request::ListNeeds).unwrap() else { panic!("needs") };
     let mine: Vec<&NeedsItem> = items.iter().filter(|i| i.id == id).collect();
     assert_eq!(mine.len(), 1, "{items:?}");

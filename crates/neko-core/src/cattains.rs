@@ -177,7 +177,7 @@ pub fn own_block(cat: &Cat, folder: &Path, project: Option<(&str, &str)>, rules:
         b.push('\n');
     }
     b.push_str(&format!(
-        "\nYou work in your own folder, {}. It holds your files:\n- RULES.md: your standing rules, from the person (below, as they are now).\n- CLOWDER.md: what every thread in your clowder reads on every run (it was called CREW.md).\nWhen you write RULES.md or CLOWDER.md, Neko keeps your change as a proposal for the person: it takes effect only when they apply it.\n- NOTES.md: your own plan. Keep it current.\n- DIGEST.md: what happened, for the person, under three headings: Needs you, New, In progress. Keep it current.\nRead RULES.md, NOTES.md and DIGEST.md at the start of every turn. To the person they are your rules, your clowder's words, your notes and your digest: never write the file names, paths or ids to them.\n",
+        "\nYou work in your own folder, {}. It holds your files:\n- RULES.md: your standing rules, from the person (below, as they are now).\n- CLOWDER.md: what every thread in your clowder reads on every run (it was called CREW.md).\nWhen you write RULES.md or CLOWDER.md, Neko keeps your change as a proposal for the person: it takes effect only when they apply it.\n- NOTES.md: your own plan. Keep it current.\n- DIGEST.md: what happened, for the person, under three headings: Inbox, New, In progress. Keep it current.\nRead RULES.md, NOTES.md and DIGEST.md at the start of every turn. To the person they are your rules, your clowder's words, your notes and your digest: never write the file names, paths or ids to them.\n",
         folder.display()
     ));
     b.push('\n');

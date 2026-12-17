@@ -69,7 +69,7 @@ fn the_note_says_what_woke_the_thread_and_folds_its_note() {
 fn a_standing_rounds_words_are_a_message_from_the_round() {
     let rt = runtime((1200.0, 800.0), false, scene("round-standing"));
     let all = texts(&rt);
-    assert!(all.contains("The round Morning check said"), "a message from the round, not the person: {all}");
+    assert!(all.contains("The schedule Morning check said"), "a message from the schedule, not the person: {all}");
     assert!(all.contains("Look over the open pull requests on acme-api and tell me which are ready to merge."));
 }
 
@@ -77,14 +77,14 @@ fn a_standing_rounds_words_are_a_message_from_the_round() {
 fn a_round_of_nobodys_is_led_by_the_rounds_mark_and_a_standing_one_says_where_it_posts() {
     let rt = runtime((1200.0, 800.0), false, scene("rounds"));
     let all = texts(&rt);
-    assert!(all.contains("Tidy downloads: Only when you press Run now"), "a round of nobody's names no cat: {all}");
+    assert!(all.contains("Tidy downloads: Only when you press Run now"), "a schedule of nobody's names no cat: {all}");
     assert!(all.contains("Morning check: miso, in its own thread, Every day at 08:30"), "{all}");
     let lead = |id: &str| rt.elements().iter().find(|e| e.key.as_deref() == Some(&format!("round-{id}-face"))).map(|e| e.rect).unwrap();
     let (face, mark) = (lead("round_00000000000000000000000001"), lead("round_00000000000000000000000003"));
     assert_eq!((face[0], face[2]), (mark[0], mark[2]), "the mark takes a face's room, so the words line up");
     let rt = runtime((1200.0, 800.0), false, scene("round-new-standing"));
     assert!(texts(&rt).contains("Post in miso's own thread"));
-    assert!(!has_key(&rt, "round-workspace"), "a standing round has no project to choose");
+    assert!(!has_key(&rt, "round-workspace"), "a standing schedule has no project to choose");
 }
 
 #[test]

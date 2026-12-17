@@ -1,7 +1,7 @@
 {
   "name": "briefing",
-  "title": "Briefing: what happened while the person was away, answered in place, marked read",
-  "about": "In ask mode a round (every day, a minute from now, mochi's or the first cat's) starts by itself and finishes; a thread finishes; a second thread waits on a request. The Briefing (⌘4) lists the finished threads with the first sentence of their answers, the round's line, and the waiting request first, as a Needs you card. The request is answered from the Briefing; Mark as read (⌘↩) says the person is caught up and when the next briefing is; Home's line is gone; a new finished thread makes it come back. Nothing here calls a model: the fake CLI answers, and the briefing is made from the daemon's own records.",
+  "title": "Catch up: what happened while the person was away, answered in place, marked read",
+  "about": "In ask mode a schedule (every day, a minute from now, mochi's or the first cat's) starts by itself and finishes; a thread finishes; a second thread waits on a request. The Catch up (⌘4) lists the finished threads with the first sentence of their answers, the schedule's line, and the waiting request first, as a Inbox card. The request is answered from the Catch up; Mark as read (⌘↩) says the person is caught up and when the next catch up is; Home's line is gone; a new finished thread makes it come back. Nothing here calls a model: the fake CLI answers, and the catch up is made from the daemon's own records.",
   "cli": [
     "fake"
   ],
@@ -63,7 +63,7 @@
         }
       },
       "within": 15,
-      "expect": "Rounds offers New round…"
+      "expect": "Schedules offers New schedule…"
     },
     {
       "do": "click",
@@ -79,7 +79,7 @@
         }
       },
       "within": 15,
-      "expect": "The New round panel opens"
+      "expect": "The New schedule panel opens"
     },
     {
       "do": "click",
@@ -135,7 +135,7 @@
         }
       },
       "within": 15,
-      "expect": "The round is made, due at the next minute"
+      "expect": "The schedule is made, due at the next minute"
     },
     {
       "do": "key",
@@ -215,7 +215,7 @@
         }
       },
       "within": 150,
-      "expect": "The round started by itself at its minute and finished"
+      "expect": "The schedule started by itself at its minute and finished"
     },
     {
       "do": "key",
@@ -234,18 +234,18 @@
           {
             "see": {
               "key": "briefing-summary",
-              "text": "2 finished, 1 needs you"
+              "text": "2 finished, 1 waiting for you"
             }
           }
         ]
       },
       "within": 15,
-      "expect": "The Briefing counts what happened: 2 finished, 1 needs you"
+      "expect": "The Catch up counts what happened: 2 finished, 1 waiting for you"
     },
     {
       "do": "snap",
       "name": "briefing",
-      "expect": "The Briefing: the request first, then what finished, the round, the totals"
+      "expect": "The Catch up: the request first, then what finished, the schedule, the totals"
     },
     {
       "do": "assert",
@@ -290,7 +290,7 @@
           }
         ]
       },
-      "expect": "The right items in the right sections, with the first sentence of each answer, the round's line and the totals with the cost note"
+      "expect": "The right items in the right sections, with the first sentence of each answer, the schedule's line and the totals with the cost note"
     },
     {
       "do": "click",
@@ -306,7 +306,7 @@
         }
       },
       "within": 10,
-      "expect": "The request is answered from the Briefing and leaves it"
+      "expect": "The request is answered from the Catch up and leaves it"
     },
     {
       "do": "wait",
@@ -339,7 +339,7 @@
         "all": [
           {
             "see": {
-              "text": "Your next briefing is"
+              "text": "Your next catch up is"
             }
           },
           {
@@ -349,12 +349,12 @@
           }
         ]
       },
-      "expect": "It says when the next briefing is"
+      "expect": "It says when the next catch up is"
     },
     {
       "do": "snap",
       "name": "caught-up",
-      "expect": "You're caught up, and the page says when the next briefing is"
+      "expect": "You're caught up, and the page says when the next catch up is"
     },
     {
       "do": "key",
@@ -367,7 +367,7 @@
           "key": "home-briefing"
         }
       },
-      "expect": "Home has no briefing line once it is read"
+      "expect": "Home has no catch up line once it is read"
     },
     {
       "do": "key",
@@ -424,7 +424,7 @@
     {
       "do": "snap",
       "name": "home-line",
-      "expect": "While you were away: 1 finished, with Open briefing"
+      "expect": "While you were away: 1 finished, with Open catch up"
     }
   ]
 }

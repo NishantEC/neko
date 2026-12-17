@@ -360,7 +360,7 @@ fn the_card_keeps_its_buttons_whole_at_the_smallest_window() {
 fn the_briefing_shows_a_plugin_item_without_a_cat_or_a_workspace() {
     let mut rt = runtime((1200.0, 800.0), false, scene("briefing"));
     rt.update(|s, _| {
-        let mut b = s.briefing.clone().expect("the briefing scene has one");
+        let mut b = s.briefing.clone().expect("the catch up scene has one");
         scene("needs-you-plugin-only")(s);
         b.needs = s.needs.clone();
         s.briefing = Some(b);
@@ -559,7 +559,7 @@ fn paste_approve_test_set_a_secret_choose_cats_switch_off_and_remove_against_a_r
     assert_eq!(focus(&rt), Some(format!("plugin-{id}-approve")), "the keyboard goes to it");
 
     // Needs you holds the card (the person is in another app: one banner with no buttons, never the secret).
-    until(&mut rt, "the card in Needs you", |rt| rt.state.needs.iter().any(|i| matches!(i.need, Need::Plugin { .. })));
+    until(&mut rt, "the card in Inbox", |rt| rt.state.needs.iter().any(|i| matches!(i.need, Need::Plugin { .. })));
     let sent = rec.take();
     let banners: Vec<&neko_app::notify::Note> = sent.iter().filter_map(|s| if let Sent::Post(n) = s { Some(n) } else { None }).collect();
     assert_eq!(banners.len(), 1, "{sent:?}");

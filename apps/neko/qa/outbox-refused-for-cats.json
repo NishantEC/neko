@@ -111,7 +111,7 @@
         }
       },
       "within": 15,
-      "expect": "It waits in Needs you"
+      "expect": "It waits in Inbox"
     },
     {
       "do": "assert",

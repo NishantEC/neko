@@ -1,7 +1,7 @@
 {
   "name": "briefing-morning",
-  "title": "Briefing: the morning notification comes once, with the right counts",
-  "about": "One thread finishes and one ends with a question. The morning time is set to three hours from now (Settings ▸ Rounds & wakes) and the scheduler's clock is moved to just after it (a debug daemon with NEKO_DEBUG_CLOCK=1): the app posts one notification, \"Your briefing: 1 finished, 1 needs you\", logged through its notification log (nothing reaches the system). Moving the clock on again the same day posts no second one. Opening the Briefing from the notification's link route shows the page. The briefing is made from the daemon's records: no model is called.",
+  "title": "Catch up: the morning notification comes once, with the right counts",
+  "about": "One thread finishes and one ends with a question. The morning time is set to three hours from now (Settings ▸ Schedules & wakes) and the scheduler's clock is moved to just after it (a debug daemon with NEKO_DEBUG_CLOCK=1): the app posts one notification, \"Catch up: 1 finished, 1 waiting for you\", logged through its notification log (nothing reaches the system). Moving the clock on again the same day posts no second one. Opening the Catch up from the notification's link route shows the page. The catch up is made from the daemon's records: no model is called.",
   "cli": [
     "fake"
   ],
@@ -106,7 +106,7 @@
         }
       },
       "within": 15,
-      "expect": "Settings ▸ Rounds & wakes shows the morning time"
+      "expect": "Settings ▸ Schedules & wakes shows the morning time"
     },
     {
       "do": "click",
@@ -142,7 +142,7 @@
       "that": {
         "posts": {
           "max": 0,
-          "titled": "Your briefing"
+          "titled": "Your catch up"
         }
       },
       "expect": "Nothing is posted before the morning"
@@ -155,7 +155,7 @@
       "do": "wait",
       "until": {
         "notified": {
-          "title": "Your briefing: 1 finished, 1 needs you"
+          "title": "Catch up: 1 finished, 1 waiting for you"
         }
       },
       "within": 20,
@@ -182,7 +182,7 @@
       "that": {
         "posts": {
           "max": 1,
-          "titled": "Your briefing"
+          "titled": "Your catch up"
         }
       },
       "expect": "Moving past it again the same day posts no second one"
@@ -196,16 +196,16 @@
       "until": {
         "see": {
           "key": "briefing-summary",
-          "text": "1 finished, 1 needs you"
+          "text": "1 finished, 1 waiting for you"
         }
       },
       "within": 10,
-      "expect": "The Briefing says the same counts as the notification"
+      "expect": "The Catch up says the same counts as the notification"
     },
     {
       "do": "snap",
       "name": "briefing",
-      "expect": "The Briefing the notification opens"
+      "expect": "The Catch up the notification opens"
     }
   ]
 }

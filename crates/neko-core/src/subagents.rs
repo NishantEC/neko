@@ -856,8 +856,8 @@ pub fn asked_text(to: AskTo, passing: Option<&str>) -> String {
     match (to, passing) {
         (AskTo::Parent, None) => "Your question is with the agent that started you. End your turn now: Neko resumes you with the answer as your next message. Do not guess it or go on without it.".to_owned(),
         (AskTo::Parent, Some(n)) => format!("Kitten {n}'s question is with the agent that started you. End your turn now: Neko resumes you with the answer, and then you pass it on to Kitten {n} with message_subagent."),
-        (AskTo::Person, None) => "The person has your question in Needs you. End your turn now: their answer is your next message.".to_owned(),
-        (AskTo::Person, Some(n)) => format!("The person has Kitten {n}'s question in Needs you. End your turn now: their answer is your next message. Then pass it on to Kitten {n} with message_subagent."),
+        (AskTo::Person, None) => "The person has your question in Inbox. End your turn now: their answer is your next message.".to_owned(),
+        (AskTo::Person, Some(n)) => format!("The person has Kitten {n}'s question in Inbox. End your turn now: their answer is your next message. Then pass it on to Kitten {n} with message_subagent."),
     }
 }
 

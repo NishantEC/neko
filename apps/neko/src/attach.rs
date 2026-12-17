@@ -529,7 +529,7 @@ impl App {
                 threads.sort_by(|a, b| a.0.cmp(&b.0).then(b.1.activity_ms.cmp(&a.1.activity_ms)));
                 for (_, t) in threads.into_iter().take(THREADS_SHOWN) {
                     let status = neko_protocol::status::describe(t, None, None).word.to_owned();
-                    items.push(Item { section: "Threads", label: t.title.clone(), detail: Some(status).filter(|w| w == "Needs you" || w == "Working"), insert: Insert::Pill(format!("thread:{}", t.id.0), format!("@{}", t.title)), kind: "thread" });
+                    items.push(Item { section: "Threads", label: t.title.clone(), detail: Some(status).filter(|w| w == "Waiting for you" || w == "Working"), insert: Insert::Pill(format!("thread:{}", t.id.0), format!("@{}", t.title)), kind: "thread" });
                 }
                 if let Some(f) = fetched.filter(|f| f.mentions.project) {
                     let mut skills: Vec<_> = f.mentions.skills.iter().filter_map(|s| matches_query(&s.name, &q).map(|r| (r, s))).collect();

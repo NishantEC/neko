@@ -91,7 +91,7 @@ fn a_cat_an_agent_suggests_is_made_only_by_the_persons_press_and_not_now_makes_n
     press(&mut rt, Key::Enter, Mods::default());
     until(&mut rt, "the thread to finish", |rt| rt.state.open_task().is_some_and(|t| t.status == TaskStatus::Done));
     let thread = rt.state.open_task().unwrap().id.clone();
-    until(&mut rt, "the card in the thread and the item in Needs you", |rt| has_key(rt, |k| k.starts_with("cat-suggestion-") && k.ends_with("-make")) && rt.state.needs.iter().any(|i| matches!(i.need, Need::CatSuggestion { .. })));
+    until(&mut rt, "the card in the thread and the item in Inbox", |rt| has_key(rt, |k| k.starts_with("cat-suggestion-") && k.ends_with("-make")) && rt.state.needs.iter().any(|i| matches!(i.need, Need::CatSuggestion { .. })));
     assert!(rt.state.cats.is_empty(), "the agent made no cat");
     let card = rt.elements().into_iter().find(|e| e.role == "group" && e.label.as_deref().is_some_and(|l| l.starts_with("Claude suggests a cat"))).expect("the card");
     assert_eq!(card.label.as_deref(), Some("Claude suggests a cat: yuzu. iOS work"));
@@ -121,7 +121,7 @@ fn a_cat_an_agent_suggests_is_made_only_by_the_persons_press_and_not_now_makes_n
         rt.frame(0.0);
     }
     assert_eq!(toast_titles(&rt), ["Made yuzu"], "one press made it; the second said nothing");
-    until(&mut rt, "the item gone from Needs you", |rt| rt.state.needs.iter().all(|i| !matches!(i.need, Need::CatSuggestion { .. })));
+    until(&mut rt, "the item gone from Inbox", |rt| rt.state.needs.iter().all(|i| !matches!(i.need, Need::CatSuggestion { .. })));
 
     // Open: yuzu's own thread, on who it is.
     let open = rt.elements().into_iter().find(|e| e.key.as_deref().is_some_and(|k| k.starts_with("cat-suggestion-") && k.ends_with("-open"))).unwrap().key.unwrap();
@@ -153,10 +153,10 @@ fn a_cat_an_agent_suggests_is_made_only_by_the_persons_press_and_not_now_makes_n
     click(&mut rt, "composer-input");
     press(&mut rt, Key::Text("Make a cat for the Android work [fake:mcp] mcp neko make_cattain {\"purpose\":\"Android work\"}".into()), Mods::default());
     press(&mut rt, Key::Enter, Mods::default());
-    until(&mut rt, "the second suggestion in Needs you", |rt| rt.state.needs.iter().any(|i| matches!(&i.need, Need::CatSuggestion { purpose, .. } if purpose == "Android work")));
+    until(&mut rt, "the second suggestion in Inbox", |rt| rt.state.needs.iter().any(|i| matches!(&i.need, Need::CatSuggestion { purpose, .. } if purpose == "Android work")));
     rt.update(|s, _| s.open_needs());
     settle(&mut rt);
-    let not_now = rt.elements().into_iter().find(|e| e.key.as_deref().is_some_and(|k| k.starts_with("need-suggest:") && k.ends_with("-not-now"))).expect("Not now on the Needs you row").key.unwrap();
+    let not_now = rt.elements().into_iter().find(|e| e.key.as_deref().is_some_and(|k| k.starts_with("need-suggest:") && k.ends_with("-not-now"))).expect("Not now on the Inbox row").key.unwrap();
     click(&mut rt, &not_now);
     until(&mut rt, "the item gone", |rt| rt.state.needs.iter().all(|i| !matches!(i.need, Need::CatSuggestion { .. })));
     assert_eq!(rt.state.cats.len(), 1, "only yuzu (retired): Not now made nothing");

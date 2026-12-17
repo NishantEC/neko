@@ -1,7 +1,7 @@
 {
   "name": "busy-provider",
   "title": "A busy provider: said, retried in view, and a way forward",
-  "about": "The fake CLI plays an overloaded provider: it retries three times, then gives up. The thread's live line says Anthropic is busy and which try; the run ends with a quiet card (how many tries over how long, Try again and Try again with Opus), the thread waits in Needs you, and pressing Try again resumes the thread to a finished run.",
+  "about": "The fake CLI plays an overloaded provider: it retries three times, then gives up. The thread's live line says Anthropic is busy and which try; the run ends with a quiet card (how many tries over how long, Try again and Try again with Opus), the thread waits in Inbox, and pressing Try again resumes the thread to a finished run.",
   "cli": [
     "fake"
   ],
@@ -77,13 +77,13 @@
     },
     {
       "do": "wait",
-      "expect": "The header and the sidebar row say what really happened, in the card's words (Needs you · Anthropic is busy right now)",
+      "expect": "The header and the sidebar row say what really happened, in the card's words (Inbox · Anthropic is busy right now)",
       "until": {
         "all": [
           {
             "see": {
               "key": "band-state",
-              "label": "Needs you · Anthropic is busy right now"
+              "label": "Inbox · Anthropic is busy right now"
             }
           },
           {
@@ -120,12 +120,12 @@
         }
       },
       "within": 10,
-      "expect": "Needs you lists the busy thread as something that ended with a problem"
+      "expect": "Inbox lists the busy thread as something that ended with a problem"
     },
     {
       "do": "snap",
       "name": "needs-you",
-      "expect": "Needs you shows the busy thread with Try again"
+      "expect": "Inbox shows the busy thread with Try again"
     },
     {
       "do": "key",

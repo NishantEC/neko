@@ -102,7 +102,7 @@ fn home_draws_the_real_cats_threads_and_projects() {
         assert!(has_key(&rt, &k), "{k} has a face");
         assert!((r[&k][1] - r["cat-cat_yuzu"][1]).abs() < 0.5, "{k}: one row, every face on one line");
     }
-    assert!(cats.iter().all(|c| r.get(&format!("cat-{}", c.id)).is_none_or(|x| x[0] >= r["cat-cat_yuzu"][0])), "the cat that needs you leads");
+    assert!(cats.iter().all(|c| r.get(&format!("cat-{}", c.id)).is_none_or(|x| x[0] >= r["cat-cat_yuzu"][0])), "the cat that is waiting for you leads");
     assert!(has_key(&rt, "cat-cat_yuzu-dot"), "its amber dot");
     assert!(has_key(&rt, "cat-cat_miso-face-arc"), "a working cat's turning ring");
     assert!(r["new-cat"][0] > r[&format!("cat-{}", data.cats[*shown.last().unwrap()].id)][0], "+ New cat after the faces");
@@ -111,14 +111,14 @@ fn home_draws_the_real_cats_threads_and_projects() {
     assert!(r["cat-cat_yuzu-name"][1] > r["cat-cat_yuzu-face"][1] + 20.0, "under it");
     // Threads: the top six, the one that needs you first.
     let side_needs: Vec<&str> = data.threads.iter().filter(|t| t.state == ThreadState::NeedsYou && Data::active(t)).map(|t| t.id.as_str()).collect();
-    assert!(!side_needs.is_empty(), "the scene has a thread that needs you");
+    assert!(!side_needs.is_empty(), "the scene has a thread that is waiting for you");
     let tops: Vec<(f32, String)> = {
         let mut v: Vec<(f32, String)> = rects(&rt).into_iter().filter(|(k, _)| k.starts_with("top-task_") && !k["top-".len()..].contains('-')).map(|(k, r)| (r[1], k["top-".len()..].to_owned())).collect();
         v.sort_by(|a, b| a.0.total_cmp(&b.0));
         v
     };
     assert_eq!(tops.len(), 6.min(data.threads.iter().filter(|t| Data::active(t)).count()));
-    assert_eq!(tops[0].1, side_needs[0], "what needs you leads Threads");
+    assert_eq!(tops[0].1, side_needs[0], "what is waiting for you leads Threads");
     // Projects: a card for each project with its threads, its name opening its page.
     for p in data.projects.iter() {
         assert!(has_key(&rt, &format!("ws-{}-card", p.id)), "a card for {}", p.name);
@@ -312,14 +312,14 @@ fn a_hidden_panel_is_neither_focused_nor_read() {
 fn the_keys_still_work() {
     let mut rt = runtime((1280.0, 800.0), false, scene("sidebar-cattains"));
     press(&mut rt, Key::Command('2'), cmd());
-    assert!(rt.state.needs_open, "⌘2: the Needs you page");
+    assert!(rt.state.needs_open, "⌘2: the Inbox page");
     assert_eq!(real::lit(&rt.state), Place::NeedsYou, "and the rail says so");
     press(&mut rt, Key::Command('5'), cmd());
     assert!(rt.state.usage_open && real::lit(&rt.state) == Place::Usage, "⌘5: Usage");
     press(&mut rt, Key::Command('3'), cmd());
-    assert!(rt.state.rounds_open, "⌘3: Rounds");
+    assert!(rt.state.rounds_open, "⌘3: Schedules");
     press(&mut rt, Key::Command('4'), cmd());
-    assert!(rt.state.briefing_open, "⌘4: Briefing");
+    assert!(rt.state.briefing_open, "⌘4: Catch up");
     press(&mut rt, Key::Command('1'), cmd());
     assert!(!rt.state.briefing_open && real::lit(&rt.state) == Place::Home, "⌘1: Home");
     press(&mut rt, Key::Command('k'), cmd());
@@ -466,7 +466,7 @@ fn homes_top_six_are_in_order() {
         };
         assert!(top.windows(2).all(|w| (rank(w[0].state), w[0].idle_s) <= (rank(w[1].state), w[1].idle_s)), "{preset}: ordered");
         let needs = d.threads.iter().filter(|x| Data::active(x) && x.state == ThreadState::NeedsYou).count();
-        assert!(top.iter().take(needs.min(6)).all(|x| x.state == ThreadState::NeedsYou), "{preset}: what needs you leads");
+        assert!(top.iter().take(needs.min(6)).all(|x| x.state == ThreadState::NeedsYou), "{preset}: what is waiting for you leads");
         let mut drawn: Vec<(f32, String)> = r.iter().filter(|(k, _)| k.starts_with("top-t-") && !k["top-t-".len()..].contains('-')).map(|(k, v)| (v[1], k["top-".len()..].to_owned())).collect();
         drawn.sort_by(|a, b| a.0.total_cmp(&b.0));
         let drawn: Vec<String> = drawn.into_iter().map(|x| x.1).collect();
@@ -569,12 +569,12 @@ fn a_row_carries_one_mark_and_every_state_shows() {
     assert!(r.keys().any(|k| k.ends_with("-unread")), "an unread dot");
     assert!(r.keys().any(|k| k.ends_with("-pr")), "a PR");
     assert!(r.keys().any(|k| k.ends_with("-kittens")), "kittens");
-    assert!(r.keys().any(|k| k.starts_with("rest-t-")), "the snoozed and settled list is open");
-    assert!(r.keys().any(|k| k.starts_with("cat-") && k.ends_with("-dot")), "a cat that needs you has its dot");
+    assert!(r.keys().any(|k| k.starts_with("rest-t-")), "the snoozed and put away list is open");
+    assert!(r.keys().any(|k| k.starts_with("cat-") && k.ends_with("-dot")), "a cat that is waiting for you has its dot");
     assert!(r.keys().any(|k| k.starts_with("cat-") && k.ends_with("-arc")), "a working cat's ring");
     assert_eq!(text_of(&rt, "needs-you-count"), d.threads.iter().filter(|x| x.state == ThreadState::NeedsYou).count().to_string(), "the rail's amber count");
     let words = text_of(&rt, "side-rest-words");
-    assert!(words.contains("snoozed") && words.contains("settled"), "the quiet line: {words}");
+    assert!(words.contains("snoozed") && words.contains("put away"), "the quiet line: {words}");
 }
 
 #[test]
@@ -597,7 +597,7 @@ fn cards_fold_and_show_more_and_a_row_selects_in_the_lab_only() {
     click(&mut rt, &format!("top-{id}"));
     assert_eq!(lab(&rt).selected.as_deref(), Some(id.as_str()));
     click(&mut rt, "side-rest");
-    assert!(has_key(&rt, "side-rest-list"), "the quiet line lists what is snoozed and settled");
+    assert!(has_key(&rt, "side-rest-list"), "the quiet line lists what is snoozed and put away");
     assert!(rt.state.open.is_none(), "no real thread opened");
     assert_eq!(records(&rt.state), before, "the daemon's records are untouched");
     assert_eq!(rt.state.sends_tried.get(), 0, "nothing was sent");
@@ -612,7 +612,7 @@ fn empty_lab_gives_helpful_empty_states() {
     }
     assert!(!has_key(&rt, "needs-you-badge"), "no count when nothing waits");
     click(&mut rt, "rail-needs-you");
-    assert!(!has_key(&rt, "sidebar-card"), "Needs you has no panel");
+    assert!(!has_key(&rt, "sidebar-card"), "Inbox has no panel");
     click(&mut rt, "rail-cats");
     click(&mut rt, "new-cat");
     assert_eq!(lab(&rt).selected.as_deref(), Some("new-cat"));

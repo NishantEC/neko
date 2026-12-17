@@ -1,7 +1,7 @@
 {
   "name": "plugins-changed",
   "title": "Plugins: a changed manifest is left out of runs and asks again",
-  "about": "A plugin folder is added from Settings > Plugins and approved in Needs you. A thread gets its server. Its neko-plugin.json is then edited by hand: Needs you asks again showing what changed, and the next thread does not get the server (its tool is not there and nothing asks). Approving the new manifest brings it back.",
+  "about": "A plugin folder is added from Settings > Plugins and approved in Inbox. A thread gets its server. Its neko-plugin.json is then edited by hand: Inbox asks again showing what changed, and the next thread does not get the server (its tool is not there and nothing asks). Approving the new manifest brings it back.",
   "cli": [
     "fake"
   ],
@@ -73,7 +73,7 @@
         }
       },
       "within": 15,
-      "expect": "The plugin waits in Needs you, led by a plug and not a cat"
+      "expect": "The plugin waits in Inbox, led by a plug and not a cat"
     },
     {
       "do": "assert",
@@ -103,7 +103,7 @@
           "key": "need-plugin:*-approve"
         }
       },
-      "expect": "Approved: the plugin leaves Needs you"
+      "expect": "Approved: the plugin leaves Inbox"
     },
     {
       "do": "key",
@@ -175,7 +175,7 @@
         }
       },
       "within": 20,
-      "expect": "Needs you asks again about the changed manifest"
+      "expect": "Inbox asks again about the changed manifest"
     },
     {
       "do": "assert",

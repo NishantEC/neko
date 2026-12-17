@@ -117,7 +117,7 @@ fn watch(shared: &Arc<Shared>) {
         }
         let (mono, wall) = (last.0.elapsed(), SystemClock.now_ms() - last.1);
         if jumped(wall, mono) {
-            eprintln!("neko-daemon: the clock moved {} s more than time did (the Mac slept, or the clock was set): looking at the rounds now", (wall - mono.as_millis() as i64) / 1000);
+            eprintln!("neko-daemon: the clock moved {} s more than time did (the Mac slept, or the clock was set): looking at the schedules now", (wall - mono.as_millis() as i64) / 1000);
         }
         let (started, posted, wake_at, settle_in, day, now0) = {
             // The core stays locked while events leave, so they go out in revision order.
@@ -131,7 +131,7 @@ fn watch(shared: &Arc<Shared>) {
                     (tick.started, tick.posted, tick.wake_at_ms)
                 }
                 Err(e) => {
-                    eprintln!("neko-daemon: rounds: {e}");
+                    eprintln!("neko-daemon: schedules: {e}");
                     (Vec::new(), false, None)
                 }
             };

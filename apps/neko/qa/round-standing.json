@@ -1,7 +1,7 @@
 {
   "name": "round-standing",
-  "title": "A standing round posts its words into its Cattain's own thread",
-  "about": "A round of miso's, standing (it posts into miso's own thread), is made in the New round panel: Cattain miso, Post in miso's own thread on, no project to choose. Run now posts its words: miso's thread shows them as \"From the round Morning check\" and miso's run reads them in a <neko-wake kind=\"round\">. No thread of its own is made, and the round's card says where it posts.",
+  "title": "A standing schedule posts its words into its Cattain's own thread",
+  "about": "A schedule of miso's, standing (it posts into miso's own thread), is made in the New schedule panel: Cattain miso, Post in miso's own thread on, no project to choose. Run now posts its words: miso's thread shows them as \"From the schedule Morning check\" and miso's run reads them in a <neko-wake kind=\"round\">. No thread of its own is made, and the schedule's card says where it posts.",
   "cli": [
     "fake"
   ],
@@ -46,7 +46,7 @@
         }
       },
       "within": 15,
-      "expect": "The New round panel opens, for no Cattain"
+      "expect": "The New schedule panel opens, for no Cattain"
     },
     {
       "do": "assert",
@@ -56,7 +56,7 @@
           "label": "No cat"
         }
       },
-      "expect": "A new round from the page belongs to nobody until a Cattain is chosen"
+      "expect": "A new schedule from the page belongs to nobody until a Cattain is chosen"
     },
     {
       "do": "click",
@@ -129,7 +129,7 @@
         }
       },
       "within": 10,
-      "expect": "A standing round has no project to choose"
+      "expect": "A standing schedule has no project to choose"
     },
     {
       "do": "click",
@@ -187,11 +187,11 @@
       "until": {
         "see": {
           "role": "article",
-          "label": "The round Morning check said"
+          "label": "The schedule Morning check said"
         }
       },
       "within": 30,
-      "expect": "miso's thread shows the round's words as a message from the round"
+      "expect": "miso's thread shows the schedule's words as a message from the schedule"
     },
     {
       "do": "wait",
@@ -227,12 +227,12 @@
           }
         ]
       },
-      "expect": "miso's own thread read the round's words; no thread of the round's own was made"
+      "expect": "miso's own thread read the schedule's words; no thread of the schedule's own was made"
     },
     {
       "do": "snap",
       "name": "posted",
-      "expect": "From the round Morning check, in miso's thread, and miso's answer"
+      "expect": "From the schedule Morning check, in miso's thread, and miso's answer"
     }
   ]
 }

@@ -1,7 +1,7 @@
 {
   "name": "crew-needs-you",
   "title": "A crew thread's request is the person's: the amber count on its Cattain",
-  "about": "Asking before risky steps, miso starts two crew threads; the second wants to run a command. The request is in Needs you and first in miso's Overview, and miso's row in the sidebar carries the amber count 1. miso hears of it once (a note \"… needs you\"), and nothing of miso's answers it: the person allows it in Needs you, the crew thread runs the command and ends, and miso hears that too. A crew thread finishing posts no notification.",
+  "about": "Asking before risky steps, miso starts two crew threads; the second wants to run a command. The request is in Inbox and first in miso's Overview, and miso's row in the sidebar carries the amber count 1. miso hears of it once (a note \"… is waiting for you\"), and nothing of miso's answers it: the person allows it in Inbox, the crew thread runs the command and ends, and miso hears that too. A crew thread finishing posts no notification.",
   "cli": [
     "fake"
   ],
@@ -107,7 +107,7 @@
           {
             "see": {
               "key": "cat-cat_miso",
-              "name": "Needs you"
+              "name": "Inbox"
             }
           },
           {
@@ -133,19 +133,19 @@
         ]
       },
       "within": 40,
-      "expect": "miso's row on Home says Needs you with its amber dot, and the request is first in miso's Overview"
+      "expect": "miso's row on Home says Inbox with its amber dot, and the request is first in miso's Overview"
     },
     {
       "do": "snap",
       "name": "needs-you",
-      "expect": "miso's row with the amber dot; Needs you first in its Overview"
+      "expect": "miso's row with the amber dot; Inbox first in its Overview"
     },
     {
       "do": "wait",
       "until": {
         "see": {
           "role": "note",
-          "label": "Run the tests needs you"
+          "label": "Run the tests is waiting for you"
         }
       },
       "within": 30,

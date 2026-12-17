@@ -37,15 +37,15 @@ fn waits(t: &Theme) -> El {
 fn automatic(s: &App, t: &Theme) -> El {
     let paused = s.rounds_paused;
     let sw = Switch::<App>::new("settings-rounds-pause", "Pause automatic work", paused)
-        .help("While paused no round starts, no timer wakes a thread and no watch checks; what was due is not made up after. It lasts until you resume, across restarts.")
+        .help("While paused no schedule starts, no timer wakes a thread and no watch checks; what was due is not made up after. It lasts until you resume, across restarts.")
         .on_toggle(move |s: &mut App| s.set_rounds_paused(!paused))
         .build(t);
     let words = match s.rounds.len() {
-        0 => "No rounds yet. Make one on the Rounds page (⌘3).".to_owned(),
-        1 => "1 round, on the Rounds page (⌘3).".to_owned(),
-        n => format!("{n} rounds, on the Rounds page (⌘3)."),
+        0 => "No schedules yet. Make one on the Schedules page (⌘3).".to_owned(),
+        1 => "1 schedule, on the Schedules page (⌘3).".to_owned(),
+        n => format!("{n} schedules, on the Schedules page (⌘3)."),
     };
-    section(t, "settings-rounds", "Automatic work", Some("Rounds start work on a schedule; timers and watches wake a thread when it asked to be woken.")).child(sw).child(note(t, "settings-rounds-count", words))
+    section(t, "settings-rounds", "Automatic work", Some("Schedules start work at set times; timers and watches wake a thread when it asked to be woken.")).child(sw).child(note(t, "settings-rounds-count", words))
 }
 
 /// The morning Briefing: what it shows, its switch and its time.
@@ -53,11 +53,11 @@ fn briefing(s: &App, t: &Theme) -> El {
     let mut part = section(
         t,
         "settings-briefing",
-        "Morning Briefing",
+        "Morning catch up",
         Some("What happened while you were away, made from what Neko already keeps. No model writes it, it asks for no key, and it costs nothing."),
     );
-    let shows = ["What still waits for you, first", "What finished, with the first line of each answer", "What your rounds did", "What is still working", "The totals, with the cost as Claude Code reported it"];
-    let mut list = col().key("settings-briefing-shows").role("list").label("What the briefing shows").w_full().gap(t.space.at(1.5)).pl(t.space.at(1.0));
+    let shows = ["What still waits for you, first", "What finished, with the first line of each answer", "What your schedules did", "What is still working", "The totals, with the cost as Claude Code reported it"];
+    let mut list = col().key("settings-briefing-shows").role("list").label("What the catch up shows").w_full().gap(t.space.at(1.5)).pl(t.space.at(1.0));
     for line in shows {
         list = list.child(row().role("listitem").label(line).gap(t.space.at(2.5)).center_y().child(glyph(&icons::CHECK, t.control.icon_sm, t.ink_faint())).child(text(line).font(t.ty.base).color(t.ink()).wrap().min_w(0.0).shrink().a11y_hidden()));
     }
@@ -67,7 +67,7 @@ fn briefing(s: &App, t: &Theme) -> El {
     };
     let on = cfg.morning_on;
     part = part.child(h4(t, "Each morning").pt(t.space.at(3.0))).child(
-        Switch::<App>::new("briefing-morning-on", "Tell me when my briefing is ready", on).help("One quiet notification, only when something happened. Focus decides what shows.").on_toggle(move |s: &mut App| s.save_briefing_settings(Some(!on))).build(t),
+        Switch::<App>::new("briefing-morning-on", "Tell me when my catch up is ready", on).help("One quiet notification, only when something happened. Focus decides what shows.").on_toggle(move |s: &mut App| s.save_briefing_settings(Some(!on))).build(t),
     );
     let typed = s.typed_morning();
     let changed = typed.as_deref().is_some_and(|a| a != cfg.morning_at);

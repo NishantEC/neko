@@ -1,7 +1,7 @@
 {
   "name": "keys-real",
-  "title": "The keyboard in the launched app: Escape while typing, a request mid-typing, ⌃2 from the composer, a doubled Return in Needs you",
-  "about": "Window only, the fake CLI, real key events in the launched development app (2 captures a second for the clip). The four moments the roast found the keyboard destroys or approves something (docs/knowledge/keyboard-checklist.md): Escape with words in the box keeps the request and the words; a request that arrives while the person types takes no keystroke; ⌃2 with the composer focused opens the second thread and leaves the draft as it was; a doubled Return in Needs you opens the item and approves nothing. Written for roast batch 5, which makes it pass; run it after that lands.",
+  "title": "The keyboard in the launched app: Escape while typing, a request mid-typing, ⌃2 from the composer, a doubled Return in Inbox",
+  "about": "Window only, the fake CLI, real key events in the launched development app (2 captures a second for the clip). The four moments the roast found the keyboard destroys or approves something (docs/knowledge/keyboard-checklist.md): Escape with words in the box keeps the request and the words; a request that arrives while the person types takes no keystroke; ⌃2 with the composer focused opens the second thread and leaves the draft as it was; a doubled Return in Inbox opens the item and approves nothing. Written for roast batch 5, which makes it pass; run it after that lands.",
   "cli": ["fake"],
   "window": true,
   "headless": false,
@@ -42,10 +42,10 @@
     {"do": "assert", "that": {"see": {"text": "typing while a request arrives one two three four five six seven eight nine ten"}}, "expect": "The draft is as it was"},
 
     {"do": "key", "key": "cmd+2"},
-    {"do": "wait", "until": {"see": {"name": "2 waiting"}}, "within": 5, "expect": "Needs you lists both requests"},
-    {"do": "key", "key": "return", "times": 2, "gap": 0.1, "fate": false, "why": "Return in Needs you is not a send"},
+    {"do": "wait", "until": {"see": {"name": "2 waiting"}}, "within": 5, "expect": "Inbox lists both requests"},
+    {"do": "key", "key": "return", "times": 2, "gap": 0.1, "fate": false, "why": "Return in Inbox is not a send"},
     {"do": "sleep", "secs": 1},
-    {"do": "snap", "name": "doubled-return", "expect": "After a doubled Return in Needs you"},
+    {"do": "snap", "name": "doubled-return", "expect": "After a doubled Return in Inbox"},
     {"do": "assert", "that": {"all": [{"gone": {"matches": "(?i)allowed .*once"}}, {"see": {"name": "2 waiting"}}]}, "expect": "A doubled Return opens an item and approves nothing"}
   ]
 }

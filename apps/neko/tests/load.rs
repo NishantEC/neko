@@ -114,7 +114,7 @@ fn the_app_on_a_big_store() {
     rt.update(|s, _| s.close_palette());
     rt.frame(0.016);
 
-    for (name, open) in [("Needs you", App::open_needs as fn(&mut App)), ("the Briefing", App::open_briefing), ("Usage (⌘5)", App::open_usage)] {
+    for (name, open) in [("Inbox", App::open_needs as fn(&mut App)), ("the Catch up", App::open_briefing), ("Usage (⌘5)", App::open_usage)] {
         let t = Instant::now();
         rt.update(move |s, _| open(s));
         rt.frame(0.016);

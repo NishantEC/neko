@@ -119,7 +119,7 @@ fn idle_s(s: &App, ms: i64) -> u64 {
 /// A thread's line without the state word its row already says ("Needs you · Run cargo test" is "Run cargo test").
 fn bare(line: &Line) -> String {
     let w = line.words();
-    for lead in ["Needs you \u{b7} ", "Failed \u{b7} "] {
+    for lead in ["Waiting for you \u{b7} ", "Failed \u{b7} "] {
         if let Some(rest) = w.strip_prefix(lead) {
             return rest.to_owned();
         }

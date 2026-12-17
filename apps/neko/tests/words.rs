@@ -93,8 +93,8 @@ fn no_scene_says_cattain_captain_crew_subagent_or_a_task_id() {
         if let Some(b) = &rt.state.briefing {
             let body = neko_app::briefing::note_body(b, &|t| rt.state.whose(t));
             let n = briefing_note(&b.counts(), &body);
-            words.push(("briefing notification title", n.title));
-            words.push(("briefing notification body", n.body));
+            words.push(("catch up notification title", n.title));
+            words.push(("catch up notification body", n.body));
         }
         for (what, text) in words {
             if let Some(why) = banned(&text) {

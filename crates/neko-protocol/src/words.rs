@@ -78,7 +78,7 @@ mod tests {
     #[test]
     fn counts_agree_with_their_noun() {
         assert_eq!(plural(1, "thread", "threads"), "1 thread");
-        assert_eq!(plural(2, "needs you", "need you"), "2 need you");
+        assert_eq!(plural(2, "waiting for you", "waiting for you"), "2 waiting for you");
         assert_eq!(plural(0, "kitten", "kittens"), "0 kittens");
     }
 

@@ -47,7 +47,7 @@ fn each_preset_stores_the_counts_it_states() {
         assert_eq!(c, shape.counts.stored(), "{} counts (needs and working are live, never stored)", p.name());
         assert_eq!(threads, shape.projects * shape.threads_per, "{} threads", p.name());
         assert_eq!(core.store.list_cats().unwrap().len(), shape.cats, "{} cats", p.name());
-        assert_eq!(core.store.round_rows().unwrap().len(), shape.rounds, "{} rounds", p.name());
+        assert_eq!(core.store.round_rows().unwrap().len(), shape.rounds, "{} schedules", p.name());
         assert!(core.store.pending_permissions().unwrap().is_empty(), "no request waits in a store with no daemon");
         let _ = std::fs::remove_dir_all(&d);
     }

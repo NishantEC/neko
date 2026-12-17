@@ -101,7 +101,7 @@ fn build() -> Vec<Command> {
         c("neko-new-task", "New thread", "Threads", "Anywhere", Anywhere, Window, Some("cmd+n"), "start compose create"),
         c("neko-stop", "Stop the thread", "Threads", "A thread is working", Anywhere, Typing, Some("cmd+."), "cancel period interrupt"),
         c("neko-pin", "Pin or unpin the thread", "Threads", "A thread is open", Thread, Window, Some("shift+cmd+p"), "pinned"),
-        c("neko-settle", "Settle the thread", "Threads", "A thread is open", Thread, Window, Some("shift+cmd+s"), "settled put away"),
+        c("neko-settle", "Put the thread away", "Threads", "A thread is open", Thread, Window, Some("shift+cmd+s"), "put away"),
         c("neko-archive", "Archive the thread", "Threads", "A thread is open", Thread, Window, Some("ctrl+cmd+a"), "archived restore"),
         c("neko-side", "Ask a side question", "Threads", "A thread is open, also while typing", Thread, Typing, Some("alt+cmd+s"), "side btw quick question copy conversation"),
         c("neko-fork", "Fork the thread from here", "Threads", "A thread is open, also while typing", Thread, Typing, Some("alt+cmd+f"), "branch copy new thread summary"),
@@ -114,12 +114,12 @@ fn build() -> Vec<Command> {
         Command { repeat: true, ..c("step-down", "Thread after, in the sidebar", "Threads", "Anywhere", Anywhere, Window, Some("alt+cmd+down"), "next option arrow") },
         c("neko-next-unread", "Next unread thread", "Threads", "Anywhere", Anywhere, Typing, Some("alt+shift+cmd+down"), "unread inbox"),
         c("neko-previous-unread", "Previous unread thread", "Threads", "Anywhere", Anywhere, Typing, Some("alt+shift+cmd+up"), "unread inbox"),
-        c("neko-next-ask", "Next that needs you", "Threads", "A thread waits for you", Anywhere, Typing, Some("shift+cmd+."), "ask question request pager"),
+        c("neko-next-ask", "Next thread waiting for you", "Threads", "A thread waits for you", Anywhere, Typing, Some("shift+cmd+."), "ask question request pager"),
         // Navigation
         c("neko-home", "Home", "Navigation", "Anywhere", Anywhere, Window, Some("cmd+1"), "new thread start"),
-        c("neko-needs", "Needs you", "Navigation", "Anywhere", Anywhere, Window, Some("cmd+2"), "waiting inbox"),
-        c("neko-rounds", "Rounds", "Navigation", "Anywhere", Anywhere, Window, Some("cmd+3"), "schedule"),
-        c("neko-briefing", "Briefing", "Navigation", "Anywhere", Anywhere, Window, Some("cmd+4"), "away summary"),
+        c("neko-needs", "Inbox", "Navigation", "Anywhere", Anywhere, Window, Some("cmd+2"), "waiting inbox"),
+        c("neko-rounds", "Schedules", "Navigation", "Anywhere", Anywhere, Window, Some("cmd+3"), "schedule"),
+        c("neko-briefing", "Catch up", "Navigation", "Anywhere", Anywhere, Window, Some("cmd+4"), "away summary"),
         c("neko-usage", "Usage", "Navigation", "Anywhere", Anywhere, Window, Some("cmd+5"), "limits tokens"),
         c("neko-search", "Search", "Navigation", "Anywhere", Anywhere, Window, Some("cmd+k"), "find palette"),
         c("neko-settings", "Settings", "Navigation", "Anywhere", Anywhere, Window, Some("cmd+,"), "preferences"),
@@ -127,7 +127,7 @@ fn build() -> Vec<Command> {
         // Composer
         c("chip-model", "Choose the model", "Composer", "A thread is open", Thread, Window, Some("shift+cmd+m"), "chip"),
         c("chip-effort", "Choose the effort", "Composer", "A thread is open", Thread, Window, Some("shift+cmd+e"), "chip thinking"),
-        c("chip-recipe", "Choose the recipe", "Composer", "A thread is open, before its first run, or New thread", Thread, Window, Some("shift+cmd+r"), "chip recipe review plan build"),
+        c("chip-recipe", "Choose the workflow", "Composer", "A thread is open, before its first run, or New thread", Thread, Window, Some("shift+cmd+r"), "chip workflow review plan build"),
         c("chip-access", "Choose the access", "Composer", "A thread is open", Thread, Window, Some("shift+cmd+a"), "chip permissions"),
         c("attach-files", "Attach files or pictures", "Composer", "A thread is open, or New thread; also while typing", Anywhere, Typing, Some("cmd+u"), "upload attachment image screenshot paperclip plus"),
         // Panes
@@ -182,10 +182,10 @@ fn build() -> Vec<Command> {
     fixed("composer-send-now", "Send (while Claude works it does the job set under Send keys)", "Composer focused", Composer, Some("cmd+return"), None, "command return");
     fixed("composer-interrupt", "Interrupt and send", "A run is working", Composer, Some("shift+cmd+return"), None, "interrupt shift command return");
     fixed("home-background", "Start a new thread without opening it", "New thread screen", Home, Some("alt+cmd+return"), None, "background option command return");
-    fixed("needs-open", "Open a Needs you item (never answers it)", "Needs you is open", Needs, Some("return"), None, "needs you return");
-    fixed("needs-allow", "Allow the Needs you request that has the keyboard, once", "Needs you is open", Needs, Some("cmd+return"), None, "needs you approve allow");
-    fixed("briefing-read", "Mark the Briefing read", "Briefing is open", Briefing, Some("cmd+return"), None, "briefing");
-    fixed("row-menu", "With a thread's menu open: pin, settle, unread, archive, snooze", "A thread's menu is open", Anywhere, None, Some("P S U A Z"), "menu letters row");
+    fixed("needs-open", "Open an Inbox item (never answers it)", "Inbox is open", Needs, Some("return"), None, "inbox return");
+    fixed("needs-allow", "Allow the Inbox request that has the keyboard, once", "Inbox is open", Needs, Some("cmd+return"), None, "inbox approve allow");
+    fixed("briefing-read", "Mark the Catch up read", "Catch up is open", Briefing, Some("cmd+return"), None, "briefing");
+    fixed("row-menu", "With a thread's menu open: pin, put away, unread, archive, snooze", "A thread's menu is open", Anywhere, None, Some("P S U A Z"), "menu letters row");
     v
 }
 

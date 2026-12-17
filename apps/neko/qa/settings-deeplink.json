@@ -1,7 +1,7 @@
 {
   "name": "settings-deeplink",
   "title": "Settings: a plugin's Open in Settings lands on it",
-  "about": "A plugin folder is added and waits in Needs you. Settings was last left on General. Open in Settings on the plugin's card opens Settings on the Plugins page, its row selected, with the plugin's card there and the keyboard on its Approve. The person's place in Settings does not win over the link.",
+  "about": "A plugin folder is added and waits in Inbox. Settings was last left on General. Open in Settings on the plugin's card opens Settings on the Plugins page, its row selected, with the plugin's card there and the keyboard on its Approve. The person's place in Settings does not win over the link.",
   "cli": [
     "fake"
   ],
@@ -54,7 +54,7 @@
         }
       },
       "within": 15,
-      "expect": "The plugin waits in Needs you with Open in Settings"
+      "expect": "The plugin waits in Inbox with Open in Settings"
     },
     {
       "do": "click",

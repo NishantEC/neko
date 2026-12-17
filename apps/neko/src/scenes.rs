@@ -1091,7 +1091,7 @@ fn threads_pinned_menu(s: &mut App) {
 /// A thread was just settled: the toast says so, with Undo (sticky here, so a picture can be taken).
 fn threads_toast_settled(s: &mut App) {
     threads_settled(s);
-    s.toasts.push(crate::ui::toast::ToastSpec::new("Settled").description("Fix the contact form on Safari").action("Undo", "unsettle:none:0").sticky());
+    s.toasts.push(crate::ui::toast::ToastSpec::new("Put away").description("Fix the contact form on Safari").action("Undo", "unsettle:none:0").sticky());
 }
 
 /// Two threads snoozed (until later today and until tomorrow morning): the Snoozed fold is at the end of the list, open, the soonest
@@ -2384,7 +2384,7 @@ fn rounds_history(s: &mut App) {
         vec![
             line(&docs, 1, Some(nine(s, 0)), nine(s, 0), RunKind::Started, Some(&done), Some(RunEnd::Done), None),
             line(&docs, 2, Some(nine(s, -1)), nine(s, -1), RunKind::Started, Some(&done), Some(RunEnd::Failed), None),
-            line(&docs, 3, Some(nine(s, -2)), nine(s, -2), RunKind::Skipped, None, None, Some("Every round was paused")),
+            line(&docs, 3, Some(nine(s, -2)), nine(s, -2), RunKind::Skipped, None, None, Some("Every schedule was paused")),
             line(&docs, 4, Some(nine(s, -5)), nine(s, -3) + HOUR, RunKind::Started, Some(&done), Some(RunEnd::Done), None),
             line(&docs, 5, Some(nine(s, -6)), nine(s, -3) + HOUR, RunKind::Missed, None, None, Some("Neko was not running, or this Mac was asleep")),
         ],
@@ -2469,7 +2469,7 @@ fn round_invalid(s: &mut App) {
     round_new(s);
     let f = s.form_mut();
     f.time = TextEdit::new("9am");
-    f.error = Some("Neko could not save the round.".into());
+    f.error = Some("Neko could not save the schedule.".into());
 }
 
 fn round_cat_menu(s: &mut App) {

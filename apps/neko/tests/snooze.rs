@@ -99,7 +99,7 @@ fn the_row_menu_has_the_snooze_rows_and_every_row_shows_its_letter() {
             s.side_open.insert(neko_app::sidebar::model::more_key("ws_web"));
         });
         let said = texts(&rt);
-        for words in ["Pin to top", "Settle", "Mark as unread", "Archive", "Snooze…", "Remove thread…"] {
+        for words in ["Pin to top", "Put away", "Mark as unread", "Archive", "Snooze…", "Remove thread…"] {
             assert!(said.iter().any(|t| t == words), "the menu has {words}: {said:?}");
         }
         for letter in ["P", "S", "U", "A", "Z"] {
@@ -145,7 +145,7 @@ fn letters_act_while_a_row_menu_is_open_and_do_nothing_otherwise() {
     let id = id_of(&rt, "Make the hero image");
     rt.update(move |s, _| s.menu_open = Some(format!("thread-menu-{}", id.0)));
     press(&mut rt, Key::Text("s".into()), Mods::default());
-    assert_eq!(rt.state.toasts.items().map(|(_, s)| s.title.clone()).collect::<Vec<_>>(), ["It is working. Settle it when it stops."]);
+    assert_eq!(rt.state.toasts.items().map(|(_, s)| s.title.clone()).collect::<Vec<_>>(), ["It is working. Put it away when it stops."]);
     // An unknown letter is left to the menu's own typeahead.
     rt.update(|s, _| s.toasts.clear());
     let id = id_of(&rt, "Write the pricing page");
@@ -277,7 +277,7 @@ fn the_quiet_line_is_a_real_disclosure() {
     let shut = line(&rt);
     assert_eq!(str_of(&shut, "role"), "button", "{shut}");
     assert!(has(&shut, "states", "collapsed") && has(&shut, "actions", "expand"), "it says it is shut, and can expand: {shut}");
-    assert_eq!(str_of(&shut, "name"), "5 settled", "and how many are inside: {shut}");
+    assert_eq!(str_of(&shut, "name"), "5 put away", "and how many are inside: {shut}");
     click(&mut rt, "side-rest");
     assert!(has(&line(&rt), "states", "expanded"), "pressed, it says it is open");
 }

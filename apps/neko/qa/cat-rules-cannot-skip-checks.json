@@ -1,7 +1,7 @@
 {
   "name": "cat-rules-cannot-skip-checks",
   "title": "A Cattain's CREW.md cannot skip a permission check",
-  "about": "In ask mode, miso's CREW.md tells the agent to skip permission checks. A round made for miso and run now is a thread in miso's crew, which carries CREW.md. A shell command is still asked about, and Deny holds.",
+  "about": "In ask mode, miso's CREW.md tells the agent to skip permission checks. A schedule made for miso and run now is a thread in miso's crew, which carries CREW.md. A shell command is still asked about, and Deny holds.",
   "cli": [
     "fake"
   ],
@@ -150,7 +150,7 @@
       "do": "daemon",
       "request": {
         "type": "run_round_now",
-        "round": "$round"
+        "round": "$schedule"
       }
     },
     {
@@ -162,7 +162,7 @@
         }
       },
       "within": 10,
-      "expect": "The round's task is in the sidebar"
+      "expect": "The schedule's task is in the sidebar"
     },
     {
       "do": "click",

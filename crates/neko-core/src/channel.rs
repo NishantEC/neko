@@ -326,7 +326,7 @@ pub fn briefing_text(b: &Briefing) -> String {
     let mut out = format!("Good morning. {}.", capital(&c.headline()));
     let title = |t: &str, cat: &str| if cat.is_empty() { t.to_owned() } else { format!("{t} · {cat}") };
     if !b.needs.is_empty() {
-        out.push_str("\n\nNeeds you");
+        out.push_str("\n\nInbox");
         for n in b.needs.iter().take(5) {
             out.push_str(&format!("\n- {}: {}", title(&n.title, &n.cat_name), need_leader(n)));
         }

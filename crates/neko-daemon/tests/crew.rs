@@ -206,7 +206,7 @@ fn a_crew_threads_request_tells_its_cattain_once_and_only_the_person_answers_it(
     until("its request", || task(&mut c, &t.id).needs_you);
     // The person's Needs you has it, under miso.
     let Reply::Needs { items } = c.request(Request::ListNeeds).unwrap() else { panic!("needs") };
-    let item = items.iter().find(|i| i.task == t.id).expect("the request is in Needs you");
+    let item = items.iter().find(|i| i.task == t.id).expect("the request is in Inbox");
     assert_eq!(item.cat, "cat_miso");
     let Need::Permission { permission } = &item.need else { panic!("a permission") };
     // miso hears it once, as a request it cannot approve.

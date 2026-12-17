@@ -389,13 +389,13 @@ fn main_label(s: &App) -> String {
         return "Settings".to_owned();
     }
     if s.needs_open {
-        return "Needs you".to_owned();
+        return "Inbox".to_owned();
     }
     if s.rounds_open {
-        return "Rounds".to_owned();
+        return "Schedules".to_owned();
     }
     if s.briefing_open {
-        return "Briefing".to_owned();
+        return "Catch up".to_owned();
     }
     if s.usage_open {
         return "Usage".to_owned();
@@ -658,7 +658,7 @@ fn dialogs(s: &App, t: &Theme, layer: &mut Vec<El>) {
             Dialog::<App>::new("retire-cat", format!("Retire {name}?"))
                 .width(400.0)
                 .click_outside(false)
-                .description(format!("{name} takes no new work after this, and its rounds stop running.{tasks}"))
+                .description(format!("{name} takes no new work after this, and its schedules stop running.{tasks}"))
                 .child(back)
                 .footer(vec![
                     Button::<App>::new("retire-cat-cancel", "Cancel").variant(ButtonVariant::Secondary).on_press(|s: &mut App| s.confirm = None).build(t),
@@ -671,7 +671,7 @@ fn dialogs(s: &App, t: &Theme, layer: &mut Vec<El>) {
         }
         Some(Confirm::RemoveRound(id)) => {
             let name = s.round(id).map_or_else(String::new, |r| r.name.clone());
-            AlertDialog::new("remove-round", format!("Remove the round {name}?"))
+            AlertDialog::new("remove-round", format!("Remove the schedule {name}?"))
                 .description("It stops starting by itself, and its history goes. The threads it made stay where they are.")
                 .destructive()
                 .cancel("Cancel", |s: &mut App| s.confirm = None)
@@ -738,7 +738,7 @@ fn dialogs(s: &App, t: &Theme, layer: &mut Vec<El>) {
         }
         Some(Confirm::MergeKittens { branches, into, .. }) => {
             AlertDialog::new("merge-kittens", neko_protocol::land::merge_question(branches, into))
-                .description(format!("Neko merges each branch with a merge commit and never forces anything. If one conflicts, nothing is merged and the files are listed in Needs you. You can undo the merge afterwards. {into} is the only branch that changes."))
+                .description(format!("Neko merges each branch with a merge commit and never forces anything. If one conflicts, nothing is merged and the files are listed in Inbox. You can undo the merge afterwards. {into} is the only branch that changes."))
                 .cancel("Cancel", |s: &mut App| s.confirm = None)
                 .action("Merge", |s: &mut App| s.confirmed())
                 .open(true)

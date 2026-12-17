@@ -67,7 +67,7 @@ fn live_states_come_from_real_threads_the_fake_cli_runs() {
         Reply::Needs { items } => items.len(),
         r => panic!("list_needs: {r:?}"),
     };
-    assert!(needs >= 3, "Needs you lists the real requests ({needs})");
+    assert!(needs >= 3, "Inbox lists the real requests ({needs})");
     // And back down: the same requests the other way.
     let down = Live { needs: 1, working: 0, failed: 1, unread: 0, snoozed: 2, settled: 12 };
     assert_eq!(live::apply(&mut c, down).unwrap(), down);

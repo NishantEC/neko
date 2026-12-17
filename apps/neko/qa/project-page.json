@@ -1,7 +1,7 @@
 {
   "name": "project-page",
-  "title": "The Project page: what runs in a project, its cats, threads, rounds and what it brings, live",
-  "about": "acme-api is a project with a round of mochi's. A thread works in it. Clicking the project's name in the sidebar opens its page: the working thread is under Running now with its status line, mochi is not under Running now (a napping cat is not running); she is under Cats here, napping until the round's next time, and under Rounds here. When the run finishes the thread leaves Running now and stays under Threads. The page says it brings two skills. New thread in this project opens New thread in acme-api.",
+  "title": "The Project page: what runs in a project, its cats, threads, schedules and what it brings, live",
+  "about": "acme-api is a project with a schedule of mochi's. A thread works in it. Clicking the project's name in the sidebar opens its page: the working thread is under Working with its status line, mochi is not under Working (a napping cat is not running); she is under Cats here, napping until the schedule's next time, and under Schedules here. When the run finishes the thread leaves Working and stays under Threads. The page says it brings two skills. New thread in this project opens New thread in acme-api.",
   "cli": [
     "fake"
   ],
@@ -51,7 +51,7 @@
           "key": "rounds-new-empty"
         }
       },
-      "expect": "Rounds offers New round",
+      "expect": "Schedules offers New schedule",
       "within": 15
     },
     {
@@ -168,7 +168,7 @@
           "key": "round-*-run"
         }
       },
-      "expect": "The round is on the Rounds page",
+      "expect": "The schedule is on the Schedules page",
       "within": 15
     },
     {
@@ -245,7 +245,7 @@
           "key": "project-running-task_*-line"
         }
       },
-      "expect": "The working thread is under Running now with its status line",
+      "expect": "The working thread is under Working with its status line",
       "within": 10
     },
     {
@@ -256,7 +256,7 @@
           "text": "napping until"
         }
       },
-      "expect": "mochi, whose round is here, is under Cats here, napping until its next time"
+      "expect": "mochi, whose schedule is here, is under Cats here, napping until its next time"
     },
     {
       "do": "assert",
@@ -274,12 +274,12 @@
           "key": "project-round-round_*"
         }
       },
-      "expect": "The round is under Rounds here"
+      "expect": "The schedule is under Schedules here"
     },
     {
       "do": "snap",
       "name": "running",
-      "expect": "The page with a working thread and a napping cat under Running now"
+      "expect": "The page with a working thread and a napping cat under Working"
     },
     {
       "do": "wait",
@@ -288,7 +288,7 @@
           "key": "project-running-task_*-line"
         }
       },
-      "expect": "When the run finishes the thread leaves Running now",
+      "expect": "When the run finishes the thread leaves Working",
       "within": 90
     },
     {

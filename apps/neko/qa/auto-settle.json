@@ -57,7 +57,7 @@
             "see": {
               "role": "option",
               "label": "Asking thread",
-              "name": "Needs you"
+              "name": "Inbox"
             }
           }
         ]
@@ -101,7 +101,7 @@
           {
             "see": {
               "key": "side-rest-words",
-              "text": "1 settled"
+              "text": "1 put away"
             }
           },
           {
@@ -127,7 +127,7 @@
           {
             "see": {
               "role": "button",
-              "label_is": "1 settled"
+              "label_is": "1 put away"
             }
           },
           {
@@ -140,7 +140,7 @@
             "see": {
               "role": "option",
               "label": "Asking thread",
-              "name": "Needs you"
+              "name": "Inbox"
             }
           },
           {

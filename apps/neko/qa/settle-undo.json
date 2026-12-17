@@ -1,7 +1,7 @@
 {
   "name": "settle-undo",
-  "title": "Settle puts a thread in its group's Settled fold with an Undo toast; Undo and the toast's timing; settling again by key",
-  "about": "Two finished threads in No project. The open one is settled with ⌘⇧S: a toast says so with Undo (a polite status), the thread leaves the lists and Home's quiet line under the project cards says 1 settled, and the thread stays open. ⌘Z takes it back: the quiet line is gone and the thread is back in its place, above the older one. Settled again, the toast goes by itself after the kit's 8 seconds and the quiet line stays; pressing it lists the settled thread as a row; ⌘⇧S on the settled thread brings it back with no toast.",
+  "title": "Settle puts a thread in its group's Put away fold with an Undo toast; Undo and the toast's timing; settling again by key",
+  "about": "Two finished threads in No project. The open one is settled with ⌘⇧S: a toast says so with Undo (a polite status), the thread leaves the lists and Home's quiet line under the project cards says 1 put away, and the thread stays open. ⌘Z takes it back: the quiet line is gone and the thread is back in its place, above the older one. Settled again, the toast goes by itself after the kit's 8 seconds and the quiet line stays; pressing it lists the settled thread as a row; ⌘⇧S on the settled thread brings it back with no toast.",
   "cli": [
     "fake"
   ],
@@ -120,19 +120,19 @@
           {
             "see": {
               "role": "status",
-              "label_is": "Settled"
+              "label_is": "Put away"
             }
           },
           {
             "see": {
               "key": "side-rest-words",
-              "text": "1 settled"
+              "text": "1 put away"
             }
           }
         ]
       },
       "within": 10,
-      "expect": "Settling says so in a toast with Undo, and Home's quiet line says 1 settled"
+      "expect": "Settling says so in a toast with Undo, and Home's quiet line says 1 put away"
     },
     {
       "do": "snap",
@@ -164,7 +164,7 @@
           {
             "see": {
               "role": "button",
-              "label_is": "1 settled"
+              "label_is": "1 put away"
             }
           }
         ]
@@ -193,7 +193,7 @@
           {
             "gone": {
               "role": "status",
-              "label_is": "Settled"
+              "label_is": "Put away"
             }
           }
         ]
@@ -226,7 +226,7 @@
       "until": {
         "see": {
           "role": "status",
-          "label_is": "Settled"
+          "label_is": "Put away"
         }
       },
       "within": 10,
@@ -237,7 +237,7 @@
       "until": {
         "gone": {
           "role": "status",
-          "label_is": "Settled"
+          "label_is": "Put away"
         }
       },
       "within": 12,
@@ -250,7 +250,7 @@
           {
             "see": {
               "key": "side-rest-words",
-              "text": "1 settled"
+              "text": "1 put away"
             }
           },
           {
@@ -313,7 +313,7 @@
           {
             "gone": {
               "role": "status",
-              "label_is": "Settled"
+              "label_is": "Put away"
             }
           }
         ]

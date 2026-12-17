@@ -1,7 +1,7 @@
 {
   "name": "outbox-draft-send",
   "title": "The Outbox: a step that sends is a draft card; Send runs it as drafted",
-  "about": "A plugin whose tool is declared as sending is added and approved. A thread's agent calls send_message. Nothing is sent: a draft card shows in the thread and in Needs you with the exact fields, Send, Edit and Skip. Send lets the tool run once with the draft as it was, the card becomes a quiet Sent line, and the ledger (Needs you, Sent from Neko) lists it as drafted.",
+  "about": "A plugin whose tool is declared as sending is added and approved. A thread's agent calls send_message. Nothing is sent: a draft card shows in the thread and in Inbox with the exact fields, Send, Edit and Skip. Send lets the tool run once with the draft as it was, the card becomes a quiet Sent line, and the ledger (Inbox, Sent from Neko) lists it as drafted.",
   "cli": [
     "fake"
   ],
@@ -73,7 +73,7 @@
         }
       },
       "within": 15,
-      "expect": "It waits in Needs you"
+      "expect": "It waits in Inbox"
     },
     {
       "do": "assert",

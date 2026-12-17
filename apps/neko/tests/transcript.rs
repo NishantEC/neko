@@ -277,7 +277,7 @@ fn a_run_that_ends_with_a_question_says_needs_you() {
     let row = rt.elements().into_iter().find(|e| e.key.as_deref() == Some(&format!("thread-{}", open.0))).expect("the thread's row");
     let tree = nodes(&rt.accessibility_json());
     let node = tree.iter().find(|(_, n)| str_of(n, "key") == format!("thread-{}", open.0)).map(|(_, n)| n.clone()).expect("the row in the tree");
-    assert!(str_of(&node, "description").starts_with("Needs you"), "the row says it needs you, not done: {node}");
+    assert!(str_of(&node, "description").starts_with("Waiting for you"), "the row says it is waiting for you, not done: {node}");
     assert!(!rt.state.open_is_working(), "it is not working: the person can answer");
     assert!(row.rect[2] > 0.0);
     assert!(rt.accessibility_json().to_string().contains("Answer the question"), "the composer asks for the answer");

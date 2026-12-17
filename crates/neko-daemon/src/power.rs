@@ -203,9 +203,9 @@ mod tests {
         let now = 1_000_000_000;
         assert!(wanted(false, 1, None, now), "a run works");
         assert!(!wanted(false, 0, None, now), "nothing works");
-        assert!(wanted(false, 0, Some(now + 4 * 60_000), now), "a round within five minutes");
-        assert!(wanted(false, 0, Some(now - 1_000), now), "a round that is due now");
-        assert!(!wanted(false, 0, Some(now + 6 * 60_000), now), "a round later on");
+        assert!(wanted(false, 0, Some(now + 4 * 60_000), now), "a schedule within five minutes");
+        assert!(wanted(false, 0, Some(now - 1_000), now), "a schedule that is due now");
+        assert!(!wanted(false, 0, Some(now + 6 * 60_000), now), "a schedule later on");
         assert!(!wanted(true, 3, Some(now), now), "the person let the Mac sleep");
     }
 }

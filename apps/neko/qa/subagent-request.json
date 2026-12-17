@@ -1,7 +1,7 @@
 {
   "name": "subagent-request",
   "title": "A kitten's risky step asks the person, never its parent",
-  "about": "Asking before risky steps, Kitten 1 wants to run a command. The request goes straight to Needs you, led by \"Kitten 1 wants to run cargo test\" in the thread's title; the thread's agent is offered no tool that could answer it (the record of its tools has nothing to allow or deny with). Allow once in Needs you lets the kitten run it; its report wakes the thread.",
+  "about": "Asking before risky steps, Kitten 1 wants to run a command. The request goes straight to Inbox, led by \"Kitten 1 wants to run cargo test\" in the thread's title; the thread's agent is offered no tool that could answer it (the record of its tools has nothing to allow or deny with). Allow once in Inbox lets the kitten run it; its report wakes the thread.",
   "cli": [
     "fake"
   ],
@@ -90,7 +90,7 @@
         }
       },
       "within": 5,
-      "expect": "Needs you leads it with \"Kitten 1 wants to run cargo test\""
+      "expect": "Inbox leads it with \"Kitten 1 wants to run cargo test\""
     },
     {
       "do": "assert",
@@ -104,7 +104,7 @@
     {
       "do": "snap",
       "name": "request",
-      "expect": "A kitten's request in Needs you"
+      "expect": "A kitten's request in Inbox"
     },
     {
       "do": "assert",
@@ -142,7 +142,7 @@
         }
       },
       "within": 10,
-      "expect": "⌘↩ allowed it once in Needs you (Return only opens it)"
+      "expect": "⌘↩ allowed it once in Inbox (Return only opens it)"
     },
     {
       "do": "key",

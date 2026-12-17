@@ -114,12 +114,12 @@ fn a_thread_has_one_word_and_one_reason_on_every_surface() {
     assert!(fixtures[1].1.is_some() && fixtures[2].1.is_some());
     let expected: Vec<String> = fixtures.iter().map(|(id, item)| describe(&task_of(&rt, id), item.as_ref(), None).line()).collect();
     assert_eq!(expected[0], "Failed \u{b7} Claude Code is not signed in.");
-    assert_eq!(expected[1], "Needs you \u{b7} Stopped unexpectedly");
-    assert_eq!(expected[2], "Needs you \u{b7} Run cargo test");
+    assert_eq!(expected[1], "Waiting for you \u{b7} Stopped unexpectedly");
+    assert_eq!(expected[2], "Waiting for you \u{b7} Run cargo test");
 
     // 1. The sidebar's row: its state word on its second line, and the word and its reason in what it says for assistive technology.
     let on_screen = texts(&rt);
-    for word in ["Failed", "Needs you"] {
+    for word in ["Failed", "Waiting for you"] {
         assert!(on_screen.iter().any(|t| t == word), "the sidebar's second line says {word:?}: {on_screen:?}");
     }
     let rows = names(&rt);
@@ -155,7 +155,7 @@ fn a_thread_has_one_word_and_one_reason_on_every_surface() {
     rt.update(|s, _| s.open_briefing());
     settle(&mut rt);
     let n = names(&rt);
-    assert!(n.iter().any(|x| x.starts_with(&expected[0])), "the Briefing's row says {:?}: {n:?}", expected[0]);
+    assert!(n.iter().any(|x| x.starts_with(&expected[0])), "the Catch up's row says {:?}: {n:?}", expected[0]);
     let on_screen = texts(&rt);
     for (_, item) in fixtures.iter().filter(|(_, i)| i.is_some()) {
         assert!(on_screen.contains(&need_leader(item.as_ref().unwrap())), "{on_screen:?}");
@@ -171,7 +171,7 @@ fn a_thread_has_one_word_and_one_reason_on_every_surface() {
     let bodies: Vec<String> = rec.take().into_iter().filter_map(|s| if let Sent::Post(n) = s { Some(n.body) } else { None }).collect();
     assert_eq!(bodies.len(), 2, "{bodies:?}");
     for item in &items {
-        let want = format!("Needs you: {}", need_leader(item));
+        let want = format!("Inbox: {}", need_leader(item));
         assert!(bodies.iter().any(|b| b.starts_with(&want)), "{want:?} in {bodies:?}");
         let _ = neko_app::notify::note_for(item, &Whose::Thread);
     }

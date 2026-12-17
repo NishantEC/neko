@@ -263,8 +263,8 @@ fn a_standing_round_posts_its_words_into_its_cattains_own_thread() {
     assert!(round.standing && round.cat.as_deref() == Some("cat_miso"));
     let Reply::Task { task: thread } = c.request(Request::RunRoundNow { round: round.id.clone() }).unwrap() else { panic!("run now") };
     assert!(thread.cattain, "the Cattain's own thread, not a new one");
-    until("the round's run", || r.argvs().len() == 1);
-    let woke = r.messages().into_iter().find(|m| m.starts_with("<neko-wake kind=\"round\"")).expect("the round's message");
+    until("the schedule's run", || r.argvs().len() == 1);
+    let woke = r.messages().into_iter().find(|m| m.starts_with("<neko-wake kind=\"round\"")).expect("the schedule's message");
     assert!(woke.contains("round=\"Morning check\"") && woke.contains("Look over the open pull requests"), "{woke}");
     until("the thread to be done", || task(&mut c, &thread.id).status == TaskStatus::Done);
     assert_eq!(events(&transcript(&mut c, &thread.id)), [EventKind::Round]);

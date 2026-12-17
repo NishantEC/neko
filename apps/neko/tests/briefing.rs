@@ -42,9 +42,9 @@ fn command_4_opens_the_briefing_and_the_sidebar_row_is_chosen() {
     assert!(!has_key(&rt, "briefing-title"));
     press(&mut rt, Key::Command('4'), cmd());
     assert!(rt.state.briefing_open, "⌘4 opens it");
-    assert_eq!(rt.state.window_title(), "Briefing");
-    assert_eq!(neko_app::sidebar::real::lit(&rt.state), neko_app::sidebar::model::Place::Briefing, "the rail lights Briefing");
-    let lit = nodes(&rt.accessibility_json()).into_iter().find(|(_, n)| str_of(n, "key") == "rail-briefing").map(|(_, n)| n).expect("the rail's Briefing");
+    assert_eq!(rt.state.window_title(), "Catch up");
+    assert_eq!(neko_app::sidebar::real::lit(&rt.state), neko_app::sidebar::model::Place::Briefing, "the rail lights Catch up");
+    let lit = nodes(&rt.accessibility_json()).into_iter().find(|(_, n)| str_of(n, "key") == "rail-briefing").map(|(_, n)| n).expect("the rail's Catch up");
     assert!(has(&lit, "states", "selected"), "its tile is the chosen one: {lit}");
     press(&mut rt, Key::Command('1'), cmd());
     assert!(!rt.state.briefing_open, "Home leaves it");
@@ -70,7 +70,7 @@ fn a_full_morning_says_its_sections_in_order_each_in_its_words() {
     let all = texts(&rt);
     for line in [
         "Since yesterday 18:00",
-        "6 finished, 2 need you",
+        "6 finished, 2 waiting for you",
         "Renamed the button and its menu item, and kept ⌘, as the shortcut.",
         "Failed",
         "Stopped",
@@ -94,7 +94,7 @@ fn a_full_morning_says_its_sections_in_order_each_in_its_words() {
     let order = ["briefing-needs", "briefing-cattains", "briefing-finished", "briefing-rounds", "briefing-working", "briefing-totals", "briefing-read-row"];
     let ys: Vec<f32> = order.iter().map(|k| y_of(&rt, k)).collect();
     assert!(ys.windows(2).all(|w| w[0] < w[1]), "{order:?} are at {ys:?}");
-    assert_eq!(rt.state.window_title(), "Briefing");
+    assert_eq!(rt.state.window_title(), "Catch up");
     // One workspace has the activity: one list, no workspace headings.
     assert!(!rt.elements().iter().any(|e| e.key.as_deref().is_some_and(|k| k.contains("-ws-"))), "one project: no headings");
 }
@@ -150,7 +150,7 @@ fn tab_goes_through_the_page_in_reading_order_and_ends_on_mark_as_read() {
     let working = at(&|k| k.starts_with("briefing-working-"));
     let read = at(&|k| k == "briefing-read");
     assert!(need < need_end && need_end < digest && digest < fin && fin_end < round && round < working && working < read, "reading order: {seen:?}");
-    assert_eq!(seen.iter().filter(|k| *k == "briefing-read").count(), 1, "once round");
+    assert_eq!(seen.iter().filter(|k| *k == "briefing-read").count(), 1, "once schedule");
     // The rail's stop is the Briefing's tile, the lit one.
     assert_eq!(seen[0], "rail-briefing", "the rail's places are one stop, on the page that is open: {seen:?}");
 }
@@ -259,7 +259,7 @@ fn a_cattains_own_turn_posts_no_done_and_a_crew_thread_nobody_hears_says_whose_c
 #[test]
 fn a_digest_with_nothing_under_needs_you_or_new_still_shows_it_changed_in_one_quiet_line() {
     let rt = runtime((1200.0, 800.0), false, scene("briefing-cattains-quiet"));
-    assert!(has_key(&rt, "briefing-digest-cat_mochi-quiet") && texts(&rt).contains("Nothing under Needs you or New."));
+    assert!(has_key(&rt, "briefing-digest-cat_mochi-quiet") && texts(&rt).contains("Nothing under Inbox or New."));
     assert!(!has_key(&rt, "briefing-digest-cat_mochi-new"));
 }
 
@@ -268,13 +268,13 @@ fn an_empty_window_says_so_in_one_line_and_a_caught_up_page_says_when_the_next_o
     let rt = runtime((1200.0, 800.0), false, scene("briefing-empty"));
     let all = texts(&rt);
     assert!(all.contains("Nothing happened since yesterday 08:05."), "{all}");
-    assert!(all.contains("Your next briefing is tomorrow at 08:00."), "{all}");
+    assert!(all.contains("Your next catch up is tomorrow at 08:00."), "{all}");
     assert!(!has_key(&rt, "briefing-read"), "nothing to read: no Mark as read");
     assert!(!has_key(&rt, "briefing-caught-up"));
 
     let rt = runtime((1200.0, 800.0), false, scene("briefing-caught-up"));
     let all = texts(&rt);
-    assert!(all.contains("You're caught up") && all.contains("Your next briefing is tomorrow at 08:00."), "{all}");
+    assert!(all.contains("You're caught up") && all.contains("Your next catch up is tomorrow at 08:00."), "{all}");
     assert!(!has_key(&rt, "briefing-read") && has_key(&rt, "briefing-caught-up"));
 
     let rt = runtime((1200.0, 800.0), false, scene("briefing-morning-off"));
@@ -285,7 +285,7 @@ fn an_empty_window_says_so_in_one_line_and_a_caught_up_page_says_when_the_next_o
     let rt = runtime((1200.0, 800.0), false, scene("briefing-caught-up-waiting"));
     let all = texts(&rt);
     assert!(!all.contains("You're caught up") && !has_key(&rt, "briefing-caught-up"), "something waits: {all}");
-    assert!(all.contains("Nothing new since 08:01") && all.contains("2 still need you") && all.contains("Still waiting for you"), "{all}");
+    assert!(all.contains("Nothing new since 08:01") && all.contains("2 still waiting for you") && all.contains("Still waiting for you"), "{all}");
     assert!(has_key(&rt, "briefing-needs") && !has_key(&rt, "briefing-read"));
 }
 
@@ -293,9 +293,9 @@ fn an_empty_window_says_so_in_one_line_and_a_caught_up_page_says_when_the_next_o
 fn waiting_items_are_never_caught_up_and_the_headline_counts_them() {
     let rt = runtime((1200.0, 800.0), false, scene("briefing-waiting"));
     let all = texts(&rt);
-    assert!(all.contains("2 need you"), "the headline: {all}");
+    assert!(all.contains("2 waiting for you"), "the headline: {all}");
     assert!(!all.contains("caught up") && !has_key(&rt, "briefing-caught-up"), "{all}");
-    assert!(has_key(&rt, "briefing-needs"), "the two cards are the Needs you list's own");
+    assert!(has_key(&rt, "briefing-needs"), "the two cards are the Inbox list's own");
 }
 
 #[test]
@@ -317,7 +317,7 @@ fn a_digest_line_is_quoted_under_the_cats_name_and_an_open_question_of_its_is_th
 #[test]
 fn home_has_one_quiet_line_when_there_is_news_and_nothing_otherwise() {
     let rt = runtime((1200.0, 800.0), false, scene("home-briefing"));
-    assert!(texts(&rt).contains("While you were away: 6 finished, 2 need you"));
+    assert!(texts(&rt).contains("While you were away: 6 finished, 2 waiting for you"));
     assert!(has_key(&rt, "home-briefing") && has_key(&rt, "home-briefing-open"));
     for name in ["briefing-empty", "briefing-caught-up", "new-thread"] {
         let mut rt = runtime((1200.0, 800.0), false, scene(name));
@@ -335,7 +335,7 @@ fn home_has_one_quiet_line_when_there_is_news_and_nothing_otherwise() {
 fn settings_has_a_briefing_page_with_the_morning_switch_and_time() {
     let rt = runtime((1200.0, 800.0), false, scene("settings-briefing"));
     let all = texts(&rt);
-    assert!(all.contains("No model writes it") && all.contains("What it shows") && all.contains("Tell me when my briefing is ready"), "{all}");
+    assert!(all.contains("No model writes it") && all.contains("What it shows") && all.contains("Tell me when my catch up is ready"), "{all}");
     assert!(has_key(&rt, "briefing-morning-on") && has_key(&rt, "briefing-morning-time") && has_key(&rt, "briefing-morning-save"));
     assert_eq!(rt.state.typed_morning().as_deref(), Some("08:00"));
     let rt = runtime((1200.0, 800.0), false, scene("settings-briefing-invalid"));
@@ -409,7 +409,7 @@ impl Drop for Folder {
 fn until(rt: &mut Runtime<App>, what: &str, ok: impl Fn(&Runtime<App>) -> bool) {
     let end = Instant::now() + Duration::from_secs(30);
     while !ok(rt) {
-        assert!(Instant::now() < end, "timed out waiting for {what}: briefing {:?}, threads {:?}, home line {}", rt.state.briefing.as_ref().map(|b| (b.finished.len(), b.from_ms, b.to_ms, b.totals.finished)), rt.state.tasks.iter().map(|t| t.status).collect::<Vec<_>>(), has_key(rt, "home-briefing"));
+        assert!(Instant::now() < end, "timed out waiting for {what}: catch up {:?}, threads {:?}, home line {}", rt.state.briefing.as_ref().map(|b| (b.finished.len(), b.from_ms, b.to_ms, b.totals.finished)), rt.state.tasks.iter().map(|t| t.status).collect::<Vec<_>>(), has_key(rt, "home-briefing"));
         std::thread::sleep(Duration::from_millis(20));
         rt.frame(0.0);
     }
@@ -467,7 +467,7 @@ fn the_whole_flow_against_a_real_daemon() {
 
     // A task finishes: the briefing hears it, and Home has its one line.
     make_task(&mut rt, "Check the docs [fake:plain]");
-    until(&mut rt, "the briefing to list it", |rt| rt.state.briefing.as_ref().is_some_and(|b| b.finished.len() == 1) && has_key(rt, "home-briefing"));
+    until(&mut rt, "the catch up to list it", |rt| rt.state.briefing.as_ref().is_some_and(|b| b.finished.len() == 1) && has_key(rt, "home-briefing"));
     assert!(texts(&rt).contains("While you were away: 1 finished"));
 
     // The page: the task, its first sentence, its cat.
@@ -479,14 +479,14 @@ fn the_whole_flow_against_a_real_daemon() {
     // A request waits: it is in the Briefing, answered there with the Needs you card.
     make_task(&mut rt, "Run the tests [fake:permission]");
     rt.update(|s, _| s.open_briefing());
-    until(&mut rt, "the request in the briefing", |rt| rt.state.briefing.as_ref().is_some_and(|b| b.needs.len() == 1) && rt.state.visible_needs().len() == 1);
+    until(&mut rt, "the request in the catch up", |rt| rt.state.briefing.as_ref().is_some_and(|b| b.needs.len() == 1) && rt.state.visible_needs().len() == 1);
     let item = rt.state.visible_needs()[0].clone();
     assert!(matches!(item.need, Need::Permission { .. }));
-    assert!(has_key(&rt, &need_key(&item.id)), "the card is on the Briefing");
+    assert!(has_key(&rt, &need_key(&item.id)), "the card is on the Catch up");
     click(&mut rt, &format!("{}-allow", need_key(&item.id)));
     assert!(rt.state.visible_needs().is_empty(), "answered: gone at once");
     until(&mut rt, "the daemon to drop it and the thread to finish", |rt| rt.state.needs.is_empty() && rt.state.tasks.iter().any(|t| t.id == item.task && t.status == TaskStatus::Done));
-    until(&mut rt, "both finished in the briefing", |rt| rt.state.briefing.as_ref().is_some_and(|b| b.finished.len() == 2 && b.needs.is_empty()));
+    until(&mut rt, "both finished in the catch up", |rt| rt.state.briefing.as_ref().is_some_and(|b| b.finished.len() == 2 && b.needs.is_empty()));
 
     // Mark as read with ⌘↩: caught up, and the Home line is gone.
     press(&mut rt, Key::Enter, cmd());
@@ -517,7 +517,7 @@ fn the_whole_flow_against_a_real_daemon() {
     until(&mut rt, "the morning's notification", |_| posts(&rec.0.borrow()).iter().any(|n| n.id == "neko.briefing"));
     let sent = rec.take();
     let note = posts(&sent).into_iter().find(|n| n.id == "neko.briefing").expect("posted");
-    assert_eq!(note.title, "Your briefing: 1 finished");
+    assert_eq!(note.title, "Catch up: 1 finished");
     assert!(note.info.contains(&("url".to_owned(), "neko://briefing".to_owned())));
     for extra in [4 * 60_000, 3_600_000, 5 * 3_600_000] {
         assert_eq!(c.request(Request::DebugClock { offset_ms: Some(3 * 3_600_000 + 2 * 60_000 + extra) }).unwrap(), Reply::Ok);
@@ -528,7 +528,7 @@ fn the_whole_flow_against_a_real_daemon() {
         assert!(posts(&rec.take()).iter().all(|n| n.id != "neko.briefing"), "once a day");
     }
     rt.update(|s, _| s.open_briefing());
-    assert!(rec.take().contains(&Sent::Withdraw(vec!["neko.briefing".to_owned()])), "opening the Briefing takes the notification back");
+    assert!(rec.take().contains(&Sent::Withdraw(vec!["neko.briefing".to_owned()])), "opening the Catch up takes the notification back");
     c.close();
 
     rt.update(|s, _| s.conn = None);

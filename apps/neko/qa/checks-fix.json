@@ -153,7 +153,7 @@
         }
       },
       "within": 30,
-      "expect": "The first round fails and the card says so, with the check's name"
+      "expect": "The first schedule fails and the card says so, with the check's name"
     },
     {
       "do": "snap",
@@ -168,7 +168,7 @@
         }
       },
       "within": 60,
-      "expect": "Neko sent the failure back, the agent fixed app.txt, and the second round passes"
+      "expect": "Neko sent the failure back, the agent fixed app.txt, and the second schedule passes"
     },
     {
       "do": "assert",

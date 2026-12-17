@@ -97,7 +97,7 @@ fn a_changed_manifest_says_what_differs_in_words() {
     assert!(lines.contains(&"Internet: imap.example.com to imap.example.com, smtp.example.com".to_owned()), "{lines:?}");
     assert!(lines.contains(&"Reading: allowed to asks you each time".to_owned()), "{lines:?}");
     assert!(lines.contains(&"Now also: Mac notifications: may show them".to_owned()), "{lines:?}");
-    assert!(lines.contains(&"No longer: Needs you: may add items".to_owned()), "{lines:?}");
+    assert!(lines.contains(&"No longer: Inbox: may add items".to_owned()), "{lines:?}");
     // The budget is a line too.
     let dearer = hashed(&MAIL.replace("\"calls_per_day\": 500", "\"calls_per_day\": 5000"));
     assert!(dearer.changes_from(&old, None).iter().any(|l| l.starts_with("Asks for: ")));

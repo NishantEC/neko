@@ -97,7 +97,7 @@ impl Manifest {
         if !g.secrets.is_empty() {
             touch.push(say("Secrets", format!("{} (kept in the Keychain)", list(&self.secret_labels()))));
         }
-        for (on, label, what) in [(g.notify, "Mac notifications", "may show them"), (g.needs_you, "Needs you", "may add items"), (g.thread_say, "Threads", "may write messages into them"), (g.runs_start, "Runs", "may start them by itself")] {
+        for (on, label, what) in [(g.notify, "Mac notifications", "may show them"), (g.needs_you, "Inbox", "may add items"), (g.thread_say, "Threads", "may write messages into them"), (g.runs_start, "Runs", "may start them by itself")] {
             if on {
                 touch.push(say(label, what));
             }

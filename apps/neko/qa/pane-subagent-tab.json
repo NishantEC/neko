@@ -94,7 +94,7 @@
         ]
       },
       "within": 30,
-      "expect": "Overview lists Kitten 1's request under Needs you and Kitten 1 in the tree"
+      "expect": "Overview lists Kitten 1's request under Inbox and Kitten 1 in the tree"
     },
     {
       "do": "snap",

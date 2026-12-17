@@ -150,7 +150,7 @@ fn a_message_wakes_a_snoozed_thread_early_and_a_snoozed_request_is_not_needs_you
     until(&mut c, "the request to be listed", 1);
     let s = snooze(&mut c, &ask.id, Some(SnoozeUntil::TomorrowMorning));
     assert!(s.snoozed() && !s.needs_you);
-    until(&mut c, "the snoozed request to leave Needs you", 0);
+    until(&mut c, "the snoozed request to leave Inbox", 0);
     // Unsnoozing brings it back to Needs you.
     snooze(&mut c, &ask.id, None);
     until(&mut c, "the request to be the person's again", 1);

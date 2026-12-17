@@ -130,7 +130,7 @@ pub struct CatalogEntry {
 /// What comes with Neko, in the order the catalog lists it.
 pub const CATALOG: [CatalogEntry; 3] = [
     CatalogEntry { id: "browser", name: "Browser", line: "A browser of its own for each cat, with its own sign-ins." },
-    CatalogEntry { id: "telegram", name: "Telegram", line: "Answer what needs you from Telegram on your phone." },
+    CatalogEntry { id: "telegram", name: "Telegram", line: "Answer what is waiting for you from Telegram on your phone." },
     CatalogEntry { id: "email", name: "Email", line: "Let chosen cats read your mail and draft replies; sending waits for your Send." },
 ];
 

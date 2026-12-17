@@ -146,7 +146,7 @@ fn a_changed_key_shows_in_the_menu_bar_and_in_search() {
     });
     settle(&mut rt);
     let words = texts(&rt);
-    assert!(words.iter().any(|w| w == "J"), "Search's Needs you action shows ⌃⌘J: {words:?}");
+    assert!(words.iter().any(|w| w == "J"), "Search's Inbox action shows ⌃⌘J: {words:?}");
     assert!(!words.iter().any(|w| w == "2"), "and no longer ⌘2");
 }
 

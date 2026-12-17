@@ -251,7 +251,7 @@ pub struct BriefingCounts {
 }
 
 impl BriefingCounts {
-    /// "3 finished, 1 needs you", "6 finished, 2 need you" (counts agree with their noun: `words::plural`). When neither is there: the digests and new Cattains, then what the rounds did, then what is
+    /// "3 finished, 1 needs you", "6 finished, 2 waiting for you" (counts agree with their noun: `words::plural`). When neither is there: the digests and new Cattains, then what the rounds did, then what is
     /// working.
     pub fn headline(&self) -> String {
         let mut parts = Vec::new();
@@ -260,7 +260,7 @@ impl BriefingCounts {
         }
         let plural = |n: u32, one: &str, many: &str| crate::words::plural(n as usize, one, many);
         if self.needs_you > 0 {
-            parts.push(plural(self.needs_you, "needs you", "need you"));
+            parts.push(plural(self.needs_you, "waiting for you", "waiting for you"));
         }
         if parts.is_empty() {
             if self.digests > 0 {
@@ -272,9 +272,9 @@ impl BriefingCounts {
         }
         if parts.is_empty() {
             if self.rounds_ran > 0 {
-                parts.push(format!("{} ran", plural(self.rounds_ran, "round", "rounds")));
+                parts.push(format!("{} ran", plural(self.rounds_ran, "schedule", "schedules")));
             } else if self.rounds_not_run > 0 {
-                parts.push(format!("{} did not run", plural(self.rounds_not_run, "round", "rounds")));
+                parts.push(format!("{} did not run", plural(self.rounds_not_run, "schedule", "schedules")));
             }
         }
         if parts.is_empty() && self.working > 0 {
@@ -469,7 +469,7 @@ fn heading_of(line: &str) -> Option<DigestPart> {
     // "Needs you (2)" and "New · 3" keep their name.
     let name: String = words.split(['(', '·', '-', '—']).next().unwrap_or("").trim().to_owned();
     let part = match name.as_str() {
-        "needs you" | "needs your attention" | "needs your decision" => Some(DigestPart::NeedsYou),
+        "needs you" | "inbox" | "needs your attention" | "needs your decision" => Some(DigestPart::NeedsYou),
         "new" => Some(DigestPart::New),
         "in progress" => Some(DigestPart::Other),
         _ => None,
@@ -485,7 +485,7 @@ fn heading_of(line: &str) -> Option<DigestPart> {
 /// A line that only says there is nothing to say.
 fn says_nothing(line: &str) -> bool {
     let l = line.trim().trim_end_matches(['.', '!']).trim().to_lowercase();
-    matches!(l.as_str(), "none" | "none yet" | "(none)" | "nothing" | "nothing yet" | "nothing new" | "nothing right now" | "nothing needs you" | "n/a" | "—" | "-")
+    matches!(l.as_str(), "none" | "none yet" | "(none)" | "nothing" | "nothing yet" | "nothing new" | "nothing right now" | "nothing needs you" | "nothing in your inbox" | "n/a" | "—" | "-")
 }
 
 /// A quote's or list item's marker taken off, and whether it was a list item.
@@ -670,14 +670,14 @@ mod tests {
     #[test]
     fn the_headline_names_what_matters() {
         let c = BriefingCounts { needs_you: 1, finished: 3, working: 2, rounds_ran: 1, rounds_not_run: 0, news: true, digests: 1, new_cattains: 0 };
-        assert_eq!(c.headline(), "3 finished, 1 needs you");
+        assert_eq!(c.headline(), "3 finished, 1 waiting for you");
         assert_eq!(BriefingCounts { digests: 2, new_cattains: 1, rounds_ran: 1, news: true, ..BriefingCounts::default() }.headline(), "2 digests updated, 1 new cat");
         assert_eq!(BriefingCounts { digests: 1, news: true, ..BriefingCounts::default() }.headline(), "1 digest updated");
         assert_eq!(BriefingCounts { finished: 1, news: true, ..BriefingCounts::default() }.headline(), "1 finished");
-        assert_eq!(BriefingCounts { needs_you: 2, news: true, ..BriefingCounts::default() }.headline(), "2 need you", "the count agrees");
-        assert_eq!(BriefingCounts { finished: 6, needs_you: 2, news: true, ..BriefingCounts::default() }.headline(), "6 finished, 2 need you");
-        assert_eq!(BriefingCounts { rounds_ran: 2, news: true, ..BriefingCounts::default() }.headline(), "2 rounds ran");
-        assert_eq!(BriefingCounts { rounds_not_run: 1, news: true, ..BriefingCounts::default() }.headline(), "1 round did not run");
+        assert_eq!(BriefingCounts { needs_you: 2, news: true, ..BriefingCounts::default() }.headline(), "2 waiting for you", "the count agrees");
+        assert_eq!(BriefingCounts { finished: 6, needs_you: 2, news: true, ..BriefingCounts::default() }.headline(), "6 finished, 2 waiting for you");
+        assert_eq!(BriefingCounts { rounds_ran: 2, news: true, ..BriefingCounts::default() }.headline(), "2 schedules ran");
+        assert_eq!(BriefingCounts { rounds_not_run: 1, news: true, ..BriefingCounts::default() }.headline(), "1 schedule did not run");
         assert_eq!(BriefingCounts { working: 1, ..BriefingCounts::default() }.headline(), "1 still working");
         assert_eq!(BriefingCounts::default().headline(), "");
     }

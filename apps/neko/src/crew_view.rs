@@ -34,7 +34,7 @@ pub fn live_crew<'a>(s: &'a App, cat: &str) -> Vec<&'a Task> {
 pub fn wake_words(title: &str, status: &str) -> String {
     match status {
         "asked" => format!("{title} asks you"),
-        "needs_you" => format!("{title} needs you"),
+        "needs_you" => format!("{title} is waiting for you"),
         other => format!("Woken by {title} \u{b7} {other}"),
     }
 }
@@ -207,7 +207,7 @@ mod tests {
     fn a_crew_wake_says_whose_turn_ended_and_a_need_says_itself() {
         assert_eq!(wake_words("Fix login", "done"), "Woken by Fix login \u{b7} done");
         assert_eq!(wake_words("Fix login", "asked"), "Fix login asks you");
-        assert_eq!(wake_words("Fix login", "needs_you"), "Fix login needs you");
+        assert_eq!(wake_words("Fix login", "needs_you"), "Fix login is waiting for you");
     }
 
     #[test]

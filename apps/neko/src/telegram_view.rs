@@ -73,7 +73,7 @@ pub fn plugin_card(s: &App, t: &Theme) -> El {
 
     let mut card = col().key("telegram-card").role("group").label(format!("Telegram: {}", state_words(info.as_ref()))).w_full().padding(t.metrics.inset).gap(t.space.at(3.0)).radius(t.radius.xl).round_as(t);
     card = paint(card, &t.mat.slab.base).child(head);
-    card = card.child(plain(t, "telegram-card-about", "Get what needs you in Telegram, and answer from your phone: Allow or Deny a request, pick an answer, approve a plan, or reply to a message to send words into a thread."));
+    card = card.child(plain(t, "telegram-card-about", "Get what is waiting for you in Telegram, and answer from your phone: Allow or Deny a request, pick an answer, approve a plan, or reply to a message to send words into a thread."));
 
     match (state, info.as_ref()) {
         (Some(ChannelState::NeedsToken), _) => {

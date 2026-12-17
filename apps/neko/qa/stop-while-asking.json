@@ -1,7 +1,7 @@
 {
   "name": "stop-while-asking",
   "title": "Stop while a request waits: it expires at once",
-  "about": "The agent asks to run a destructive command. The person presses Stop. The request's card reads \"Expired · you stopped the run\" with no buttons, Needs you has nothing, and the band says only \"Stopping…\" until the run ends.",
+  "about": "The agent asks to run a destructive command. The person presses Stop. The request's card reads \"Expired · you stopped the run\" with no buttons, Inbox has nothing, and the band says only \"Stopping…\" until the run ends.",
   "cli": [
     "fake"
   ],
@@ -93,7 +93,7 @@
         ]
       },
       "soft": true,
-      "expect": "No buttons; the band does not say Needs you"
+      "expect": "No buttons; the band does not say Inbox"
     },
     {
       "do": "snap",

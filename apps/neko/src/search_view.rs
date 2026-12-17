@@ -53,7 +53,7 @@ fn found_item(s: &App, t: &Theme, task: &Task, kitten: bool, by: FoundBy, snippe
     }
     let age = crate::threads::age(s.now_ms, s.utc_offset_s, task.activity_ms.max(task.created_ms));
     let project = s.workspace_of(&task.workspace).filter(|w| !w.is_general()).map(|w| short(&w.name, PROJECT_CHARS));
-    let kept = if task.archived { Some("archived") } else if task.settled { Some("settled") } else { None };
+    let kept = if task.archived { Some("archived") } else if task.settled { Some("put away") } else { None };
     let hint: Vec<String> = kept.map(str::to_owned).into_iter().chain(project).chain(std::iter::once(age)).collect();
     item = item.hint(hint.join(" · "));
     // The daemon matched it by something Command's own fuzzy matching may not see (a stem, an accent, a filter): only then do the typed

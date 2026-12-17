@@ -214,7 +214,7 @@ fn digest_block(s: &App, t: &Theme, c: &BriefingCattain, made: Option<&BriefingN
         body = body.child(digest_part(s, t, &format!("{key}-new"), &c.name, &c.cat, t.ink_muted(), &c.new, c.new_more));
     }
     if c.needs.is_empty() && c.new.is_empty() {
-        body = body.child(text("Nothing under Needs you or New.").key(format!("{key}-quiet")).font(t.ty.base).color(t.ink_muted()).wrap().min_w(0.0));
+        body = body.child(text("Nothing under Inbox or New.").key(format!("{key}-quiet")).font(t.ty.base).color(t.ink_muted()).wrap().min_w(0.0));
     }
     let mut label = format!("{}'s digest", c.name);
     if made.is_some() {
@@ -364,7 +364,7 @@ fn round_row(s: &App, t: &Theme, l: &BriefingRound, i: usize, n: usize) -> El {
         Some(a) => format!("{what}: {a}"),
         None => what.clone(),
     };
-    let desc = if l.cat_name.is_empty() { when.clone() } else { format!("{}'s round, {when}", l.cat_name) };
+    let desc = if l.cat_name.is_empty() { when.clone() } else { format!("{}'s schedule, {when}", l.cat_name) };
     let mut r = row().key(key.clone()).role("listitem").label(label).description(desc).position_in_set(i, n).w_full().px(t.space.at(4.0)).py(t.space.at(2.5)).gap(t.space.at(3.5)).center_y();
     let mark = match &l.task {
         Some(task) => mark_lead(s, t, &format!("{key}-mark"), task, false, 0.0),
@@ -469,7 +469,7 @@ pub fn briefing_view(s: &App, t: &Theme) -> El {
             .w_full()
             .gap(t.space.at(1.5))
             .child(text(crate::clock::date_line(s.now_ms, s.utc_offset_s)).key("briefing-date").font(weight(t.ty.sm, t.ty.semibold)).color(t.ink_faint()))
-            .child(text("Briefing").key("briefing-title").role("heading").level(1).font(weight(t.ty.xl, t.ty.medium)).color(t.ink()))
+            .child(text("Catch up").key("briefing-title").role("heading").level(1).font(weight(t.ty.xl, t.ty.medium)).color(t.ink()))
             .child(text(waiting).key("briefing-empty").role("status").font(t.ty.lg).color(t.ink_muted()));
         return wrap(t, page.child(h));
     };
@@ -485,7 +485,7 @@ pub fn briefing_view(s: &App, t: &Theme) -> El {
         .w_full()
         .gap(t.space.at(1.5))
         .child(text(crate::clock::date_line(s.now_ms, s.utc_offset_s)).key("briefing-date").font(weight(t.ty.sm, t.ty.semibold)).color(t.ink_faint()))
-        .child(text(if caught { "Briefing".to_owned() } else { words::heading(b, s.now_ms, &*zone) }).key("briefing-title").role("heading").level(1).font(weight(t.ty.xl, t.ty.medium)).color(t.ink()));
+        .child(text(if caught { "Catch up".to_owned() } else { words::heading(b, s.now_ms, &*zone) }).key("briefing-title").role("heading").level(1).font(weight(t.ty.xl, t.ty.medium)).color(t.ink()));
     if !caught {
         headline = headline.child(text(words::summary(b, s.now_ms, &*zone)).key("briefing-summary").font(weight(t.ty.lg, t.ty.regular)).color(t.ink_muted()).wrap().min_w(0.0));
     }
@@ -506,7 +506,7 @@ pub fn briefing_view(s: &App, t: &Theme) -> El {
     let needs: Vec<&neko_protocol::NeedsItem> = needs.into_iter().filter(|i| !taken.contains(&i.id)).collect();
     if !needs.is_empty() {
         let keys: Vec<String> = needs.iter().map(|i| crate::state::need_key(&i.id)).collect();
-        let mut sec = col().key("briefing-needs").w_full().gap(t.space.at(3.0)).child(head(t, "briefing-needs", if quiet { "Still waiting for you" } else { "Needs you" }, needs.len(), t.c.warning.fg));
+        let mut sec = col().key("briefing-needs").w_full().gap(t.space.at(3.0)).child(head(t, "briefing-needs", if quiet { "Still waiting for you" } else { "Inbox" }, needs.len(), t.c.warning.fg));
         let mut at = 0usize;
         let groups: Vec<(String, Vec<&&neko_protocol::NeedsItem>)> = if grouped { group_by(&needs, |i| i.workspace.as_str()) } else { vec![(String::new(), needs.iter().collect())] };
         for (ws, list) in groups {
@@ -580,7 +580,7 @@ pub fn briefing_view(s: &App, t: &Theme) -> El {
     // Rounds.
     if !b.rounds.is_empty() {
         let total = (b.rounds_ran + b.rounds_not_run) as usize;
-        let mut sec = col().key("briefing-rounds").w_full().gap(t.space.at(3.0)).child(head(t, "briefing-rounds", "Rounds", total, t.ink_faint()));
+        let mut sec = col().key("briefing-rounds").w_full().gap(t.space.at(3.0)).child(head(t, "briefing-rounds", "Schedules", total, t.ink_faint()));
         // Newest first by the time each line shows (the time it was due, else when it happened).
         let mut sorted = b.rounds.clone();
         sorted.sort_by_key(|r| std::cmp::Reverse(r.due_ms.unwrap_or(r.at_ms)));
@@ -591,7 +591,7 @@ pub fn briefing_view(s: &App, t: &Theme) -> El {
             if grouped {
                 sec = sec.child(workspace_head(s, t, "briefing-rounds", &ws));
             }
-            sec = sec.child(rows_well(t, &format!("briefing-rounds-list-{ws}"), "Rounds", rows));
+            sec = sec.child(rows_well(t, &format!("briefing-rounds-list-{ws}"), "Schedules", rows));
         }
         if b.rounds_more() > 0 {
             sec = sec.child(text(format!("and {} more", b.rounds_more())).key("briefing-rounds-more").font(t.ty.sm).color(t.ink_faint()).px(t.space.at(1.0)));

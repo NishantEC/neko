@@ -244,7 +244,7 @@ fn pausing_every_round_holds_them_and_nothing_is_caught_up_after() {
     let t = c.tick_rounds(env(at(2026, 11, 21, 9, 0))).unwrap();
     assert!(t.started.is_empty());
     let h = c.round_history(&id).unwrap();
-    assert_eq!((h[0].kind, h[0].reason.as_deref()), (RunKind::Skipped, Some("Every round was paused.")));
+    assert_eq!((h[0].kind, h[0].reason.as_deref()), (RunKind::Skipped, Some("Every schedule was paused.")));
     c.set_rounds_paused(false, env(at(2026, 11, 21, 12, 0))).unwrap();
     assert!(c.tick_rounds(env(at(2026, 11, 21, 12, 1))).unwrap().started.is_empty(), "the 09:00 that passed is not run now");
     assert_eq!(c.tick_rounds(env(at(2026, 11, 22, 9, 0))).unwrap().started.len(), 1);
@@ -470,7 +470,7 @@ fn the_migration_from_store_six_adds_rounds_and_changes_nothing_else() {
     }
     assert_eq!(Store::open_at(&path, 6).unwrap().version().unwrap(), 6);
     let mut core = Core::open(&path, Box::new(FixedClock::new(1_764_000_100_000, 1000)), Box::new(SequentialIds::default())).unwrap();
-    assert_eq!(core.store.version().unwrap(), 41, "every migration after 6 ran: rounds' own is the seventh");
+    assert_eq!(core.store.version().unwrap(), 41, "every migration after 6 ran: schedules' own is the seventh");
     assert_eq!(SCHEMA_VERSION, 41);
     let tasks: Vec<_> = core.store.all_tasks().unwrap().into_iter().filter(|t| t.listed()).collect();
     assert_eq!((tasks.len(), tasks[0].title.as_str(), tasks[0].round.clone()), (1, "Rename the sidebar label", None));

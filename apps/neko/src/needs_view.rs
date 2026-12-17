@@ -438,7 +438,7 @@ pub fn needs_view(s: &App, t: &Theme) -> El {
     let items = s.visible_needs();
     let n = items.len();
     let mut page = col().key("needs").w_full().max_w(COLUMN).gap(t.space.at(6.0));
-    let mut title = row().w_full().gap(t.space.at(3.0)).center_y().child(text("Needs you").key("needs-title").role("heading").level(1).font(weight(t.ty.xl, t.ty.medium)).color(t.ink()));
+    let mut title = row().w_full().gap(t.space.at(3.0)).center_y().child(text("Inbox").key("needs-title").role("heading").level(1).font(weight(t.ty.xl, t.ty.medium)).color(t.ink()));
     if n > 0 {
         title = title.child(text(if n == 1 { "1 waiting".to_owned() } else { format!("{n} waiting") }).key("needs-count").font(rune_ui_style::tabular(t.ty.base)).color(t.ink_faint()));
     }
@@ -448,7 +448,7 @@ pub fn needs_view(s: &App, t: &Theme) -> El {
     }
     if items.is_empty() {
         let waiting = !s.needs_loaded && s.daemon != Daemon::Absent;
-        let words = if waiting { "Loading…" } else { "Nothing needs you right now." };
+        let words = if waiting { "Loading…" } else { "Nothing in your inbox." };
         // It fades in once the last item has faded out, never over it (and over its "1 waiting").
         page = page.child(text(words).key("needs-empty").role("status").font(t.ty.base).color(t.ink_muted()).wrap().min_w(0.0).transition(rune::Transition::opacity()).enter_delay(EMPTY_AFTER));
         if !waiting {

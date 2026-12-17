@@ -56,7 +56,7 @@ fn a_busy_end_is_a_quiet_card_with_two_ways_on_not_a_failed_run() {
         assert!(!has_key(&rt, "run-run_1"), "no closing line under the card");
         assert!(!t.iter().any(|x| x == "Failed \u{b7} Anthropic is busy right now."), "{t:?}");
         let state = rt.elements().into_iter().find(|e| e.key.as_deref() == Some("band-state")).expect("the header's state");
-        assert_eq!(state.label.as_deref(), Some("Needs you \u{b7} Anthropic is busy right now"));
+        assert_eq!(state.label.as_deref(), Some("Waiting for you \u{b7} Anthropic is busy right now"));
     }
 }
 
@@ -173,13 +173,13 @@ fn both_buttons_resume_the_thread_against_a_real_daemon() {
     rt.update(move |s, _| s.open_task_id(&t2));
     until(&mut rt, "the busy end", |rt| rt.state.tasks.iter().any(|t| t.id == task && t.status == TaskStatus::Failed) && named(rt, "-again").is_some());
     // The list is derived a moment after the card arrives (at most a second later).
-    until(&mut rt, "its Needs you item", |rt| rt.state.needs.iter().any(|i| i.task == task && matches!(i.need, Need::Failure { failure: FailureKind::Busy, .. })));
+    until(&mut rt, "its Inbox item", |rt| rt.state.needs.iter().any(|i| i.task == task && matches!(i.need, Need::Failure { failure: FailureKind::Busy, .. })));
 
     // Try again: the same thread, a second run, done; nothing waits.
     let key = named(&rt, "-again").unwrap().key.clone().unwrap();
     click(&mut rt, &key);
     until(&mut rt, "the second run", |rt| rt.state.tasks.iter().any(|t| t.id == task && t.status == TaskStatus::Done) && rt.state.books[&task].runs.len() == 2);
-    until(&mut rt, "its Needs you item to go", |rt| rt.state.needs.iter().all(|i| i.task != task));
+    until(&mut rt, "its Inbox item to go", |rt| rt.state.needs.iter().all(|i| i.task != task));
     assert!(rt.state.books[&task].runs.iter().all(|r| r.status != RunStatus::Running));
 
     // The other model: busy again (the fake runs as no Opus, so the other one is Opus), then Try again with Opus sets the thread's model chip and runs on it.

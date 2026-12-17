@@ -248,13 +248,13 @@ fn a_round_defaults_to_just_build_whatever_the_projects_recipe() {
     let Reply::Round { round } = c.request(Request::CreateRound { name: "Tidy".into(), words: "Tidy the README [fake:edit]".into(), cat: None, standing: false, workspace: Some(ws.id.clone()), schedule: neko_protocol::schedule::Schedule::Every { hours: 24 }, on: false }).unwrap() else { panic!("create_round") };
     assert!(matches!(c.request(Request::RunRoundNow { round: round.id.clone() }).unwrap(), Reply::Ok | Reply::Round { .. } | Reply::Task { .. }));
     let mut made = None;
-    until("the round's thread", || {
+    until("the schedule's thread", || {
         let Reply::Tasks { tasks } = c.request(Request::ListTasks).unwrap() else { panic!("tasks") };
         made = tasks.into_iter().find(|t| t.round.as_ref().is_some_and(|x| x.id == round.id));
         made.is_some()
     });
     let t = made.unwrap();
-    assert!(t.choices.recipe.is_none(), "a round's thread is Just build: {:?}", t.choices);
+    assert!(t.choices.recipe.is_none(), "a schedule's thread is Just build: {:?}", t.choices);
     until("its run", || task(&mut c, &t.id).status == TaskStatus::Done);
     std::thread::sleep(Duration::from_millis(600));
     assert_eq!(transcript(&mut c, &t.id).runs.len(), 1, "no plan, no review");

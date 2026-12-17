@@ -1216,7 +1216,7 @@ fn answer(text: &str, conn: u64, said_hello: &mut bool, shared: &Arc<Shared>) ->
         | Request::DeclinePlugin { .. }
         | Request::SetPluginEnabled { .. }
         | Request::SetPluginAccess { .. }) => crate::plugins::quick(shared, &r).unwrap_or_else(|| Reply::error(ErrorCode::BadRequest, "Not a plugin request.")),
-        r @ (Request::GetProjectRecipe { .. } | Request::SetProjectRecipe { .. } | Request::GetHouseRules | Request::SetHouseRules { .. }) => crate::recipes::quick(shared, &r).unwrap_or_else(|| Reply::error(ErrorCode::BadRequest, "Not a recipes request.")),
+        r @ (Request::GetProjectRecipe { .. } | Request::SetProjectRecipe { .. } | Request::GetHouseRules | Request::SetHouseRules { .. }) => crate::recipes::quick(shared, &r).unwrap_or_else(|| Reply::error(ErrorCode::BadRequest, "Not a workflows request.")),
         r @ (Request::GetChecks { .. } | Request::SetChecksOn { .. } | Request::SetCheckEnabled { .. } | Request::SaveCheck { .. } | Request::RemoveCheck { .. } | Request::ResetChecks { .. } | Request::SetChecksTimeout { .. } | Request::AnswerChecks { .. }) => crate::checks::quick(shared, &r).unwrap_or_else(|| Reply::error(ErrorCode::BadRequest, "Not a checks request.")),
         r @ (Request::ApproveProjectPlugins { .. } | Request::DeclineProjectPlugins { .. } | Request::GetProjectBrings { .. }) => crate::projects::quick(shared, &r).unwrap_or_else(|| Reply::error(ErrorCode::BadRequest, "Not a project request.")),
         // Answered on their own threads (`session`); never reached here.

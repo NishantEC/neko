@@ -74,7 +74,7 @@ fn history(s: &App, t: &Theme, r: &Round) -> El {
         let zone = s.zone();
         let mut list = col().key(format!("round-{}-history-list", r.id)).role("list").label(format!("History of {}", r.name)).w_full().gap(t.space.at(1.0)).pl(t.space.at(1.0));
         if lines.is_empty() {
-            list = list.child(text("Nothing yet. Each time this round starts work, it is listed here.").font(t.ty.sm).color(t.ink_faint()));
+            list = list.child(text("Nothing yet. Each time this schedule starts work, it is listed here.").font(t.ty.sm).color(t.ink_faint()));
         }
         for l in lines.iter().take(HISTORY_SHOWN) {
             let status = l.task.as_ref().and_then(|id| s.task_status(id));
@@ -149,7 +149,7 @@ fn card(s: &App, t: &Theme, r: &Round, i: usize, n: usize, layer: &mut Vec<El>) 
             let id = id.clone();
             DropdownMenuItem::new("Remove…").danger(true).on_select(move |s: &mut App| s.ask_remove_round(&id))
         });
-    let menu = menu_named(menu, t, layer, "Round options", open);
+    let menu = menu_named(menu, t, layer, "Schedule options", open);
     // A manual round has nothing to switch: it runs when Run now is pressed.
     let mut controls = row().key(format!("round-{id}-controls")).gap(t.space.at(2.5)).center_y();
     if r.schedule.is_automatic() {
@@ -201,10 +201,10 @@ pub fn rounds_view(s: &App, t: &Theme, layer: &mut Vec<El>) -> El {
     let n = s.rounds.len();
     let mut page = col().key("rounds").w_full().max_w(COLUMN).gap(t.space.at(6.0));
     // One primary action at a time: while every round is paused, Resume is it and New round… steps back.
-    let new = Button::new("rounds-new", "New round…").variant(if s.rounds_paused && n > 0 { ButtonVariant::Secondary } else { ButtonVariant::Default }).size(Size::Sm).on_press(|s: &mut App| s.start_new_round(None)).build(t);
-    let mut head = row().w_full().gap(t.space.at(3.0)).center_y().child(text("Rounds").key("rounds-title").role("heading").level(1).font(weight(t.ty.xl, t.ty.medium)).color(t.ink()));
+    let new = Button::new("rounds-new", "New schedule…").variant(if s.rounds_paused && n > 0 { ButtonVariant::Secondary } else { ButtonVariant::Default }).size(Size::Sm).on_press(|s: &mut App| s.start_new_round(None)).build(t);
+    let mut head = row().w_full().gap(t.space.at(3.0)).center_y().child(text("Schedules").key("rounds-title").role("heading").level(1).font(weight(t.ty.xl, t.ty.medium)).color(t.ink()));
     if n > 0 {
-        head = head.child(text(if n == 1 { "1 round".to_owned() } else { format!("{n} rounds") }).key("rounds-count").font(tabular(t.ty.base)).color(t.ink_faint()));
+        head = head.child(text(if n == 1 { "1 schedule".to_owned() } else { format!("{n} schedules") }).key("rounds-count").font(tabular(t.ty.base)).color(t.ink_faint()));
     }
     head = head.child(el().grow(1.0));
     if n > 0 {
@@ -218,9 +218,9 @@ pub fn rounds_view(s: &App, t: &Theme, layer: &mut Vec<El>) -> El {
     }
     page = page.child(head.child(new));
     if n == 0 {
-        let action = Button::new("rounds-new-empty", "New round…").on_press(|s: &mut App| s.start_new_round(None)).build(t);
-        let empty = Empty::new("rounds-empty", &crate::icons::ROUNDS, "No rounds yet")
-            .description("A round is work that starts by itself at its times, like “every weekday at 09:00, check the docs for broken links”. Each time is an ordinary thread you can follow, stop and undo, or a message in a cat's own thread.")
+        let action = Button::new("rounds-new-empty", "New schedule…").on_press(|s: &mut App| s.start_new_round(None)).build(t);
+        let empty = Empty::new("rounds-empty", &crate::icons::ROUNDS, "No schedules yet")
+            .description("A schedule is work that starts by itself at its times, like “every weekday at 09:00, check the docs for broken links”. Each time is an ordinary thread you can follow, stop and undo, or a message in a cat's own thread.")
             .action(action)
             .build(t);
         return wrap(t, page.child(empty).child(honest_note(t)));
@@ -243,15 +243,15 @@ pub fn rounds_view(s: &App, t: &Theme, layer: &mut Vec<El>) -> El {
         );
     }
     let all: Vec<&Round> = s.rounds.iter().collect();
-    page = page.child(cards(s, t, "rounds-list", "Rounds", &all, layer)).child(honest_note(t));
+    page = page.child(cards(s, t, "rounds-list", "Schedules", &all, layer)).child(honest_note(t));
     wrap(t, page)
 }
 
 /// What the paused band says: everything that starts by itself waits.
-pub const PAUSED_WORDS: &str = "Automatic work is paused. No round starts, and no timer or watch wakes a thread, until you resume.";
+pub const PAUSED_WORDS: &str = "Automatic work is paused. No schedule starts, and no timer or watch wakes a thread, until you resume.";
 
 fn honest_note(t: &Theme) -> El {
-    text("Rounds run while Neko is running and this Mac is awake. A time that passes while it sleeps runs once when it wakes, if it was at most a day ago.")
+    text("Schedules run while Neko is running and this Mac is awake. A time that passes while it sleeps runs once when it wakes, if it was at most a day ago.")
         .key("rounds-honest")
         .font(t.ty.sm)
         .color(t.ink_faint())
@@ -388,15 +388,15 @@ pub fn dialog(s: &App, t: &Theme, layer: &mut Vec<El>) {
     if let Some(e) = &f.error {
         body = body.child(text(e.clone()).key("round-error").role("alert").font(t.ty.sm).color(t.c.danger.fg).wrap().min_w(0.0));
     }
-    body = body.child(text("Rounds run while Neko is running and this Mac is awake.").key("round-honest").font(t.ty.xs).color(t.ink_faint()).wrap().min_w(0.0));
+    body = body.child(text("Schedules run while Neko is running and this Mac is awake.").key("round-honest").font(t.ty.xs).color(t.ink_faint()).wrap().min_w(0.0));
     let cancel = Button::new("round-cancel", "Cancel").variant(ButtonVariant::Secondary).on_press(|s: &mut App| s.round_form = None).build(t);
-    let save = Button::new("round-save", if editing { "Save" } else { "Make round" }).disabled(!f.ready()).on_press(|s: &mut App| s.save_round()).build(t);
+    let save = Button::new("round-save", if editing { "Save" } else { "Make schedule" }).disabled(!f.ready()).on_press(|s: &mut App| s.save_round()).build(t);
     let back = match &f.id {
         Some(id) => format!("round-{id}-menu"),
         None => "rounds-new".to_owned(),
     };
     let _ = GENERAL;
-    Dialog::new("round", if editing { "Edit round" } else { "New round" })
+    Dialog::new("round", if editing { "Edit schedule" } else { "New schedule" })
         .description("Work that starts by itself at its times.")
         .child(body)
         .footer(vec![cancel, save])

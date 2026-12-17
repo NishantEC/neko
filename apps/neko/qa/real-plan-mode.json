@@ -1,7 +1,7 @@
 {
   "name": "real-plan-mode",
-  "title": "A real run's ExitPlanMode waits for the person in Needs you, and nothing is written before",
-  "about": "Real model calls (the cheapest model). In \"Ask before risky steps\" the agent plans first: it enters plan mode and asks to leave it with its plan (ExitPlanMode). That is a decision for the person, not one of Claude Code's own bookkeeping steps (roast batch 2): it reaches the person as a request and is counted in Needs you, and no file is written until it is allowed.",
+  "title": "A real run's ExitPlanMode waits for the person in Inbox, and nothing is written before",
+  "about": "Real model calls (the cheapest model). In \"Ask before risky steps\" the agent plans first: it enters plan mode and asks to leave it with its plan (ExitPlanMode). That is a decision for the person, not one of Claude Code's own bookkeeping steps (roast batch 2): it reaches the person as a request and is counted in Inbox, and no file is written until it is allowed.",
   "cli": [
     "real"
   ],
@@ -117,7 +117,7 @@
           }
         ]
       },
-      "expect": "Needs you counts it, and nothing was written before the plan was approved"
+      "expect": "Inbox counts it, and nothing was written before the plan was approved"
     },
     {
       "do": "key",
@@ -137,12 +137,12 @@
         }
       },
       "within": 5,
-      "expect": "The Needs you list shows the plan waiting"
+      "expect": "The Inbox list shows the plan waiting"
     },
     {
       "do": "snap",
       "name": "plan-in-needs-you",
-      "expect": "The plan, waiting in Needs you"
+      "expect": "The plan, waiting in Inbox"
     },
     {
       "do": "key",

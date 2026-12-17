@@ -46,7 +46,7 @@ pub const INTERRUPTED: &str = "Neko closed while this was running. Its work so f
 pub fn describe(task: &Task, need: Option<&NeedsItem>, waiting: Option<&str>) -> Described {
     let d = |state, word, reason: String| Described { state, word, reason };
     if task.needs_you || need.is_some() {
-        return d(State::NeedsYou, "Needs you", need.map(need_reason).unwrap_or_default());
+        return d(State::NeedsYou, "Waiting for you", need.map(need_reason).unwrap_or_default());
     }
     match task.thread_status {
         ThreadStatus::Working => return d(State::Working, "Working", String::new()),
@@ -224,7 +224,7 @@ mod tests {
         assert_eq!(need_reason(&run), "Run cargo test");
         let mut t = task(TaskStatus::NeedsYou, ThreadStatus::Working);
         t.needs_you = true;
-        assert_eq!(describe(&t, Some(&run), None).line(), "Needs you · Run cargo test");
+        assert_eq!(describe(&t, Some(&run), None).line(), "Waiting for you · Run cargo test");
         let long = item(perm("Run a command", &"x".repeat(80)));
         assert_eq!(need_leader(&long), "Wants to run a command");
         let mut k = item(perm("Edit a file", "/w/a.rs"));

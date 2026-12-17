@@ -112,7 +112,7 @@ fn a_failed_run_shows_failed_until_the_thread_is_opened_and_says_why() {
     finish(&mut core, &mut b, Outcome::Failed(Failure::Crashed { code: Some(3), words: "fatal".into() }));
     let f = task(&core, &t.id);
     assert_eq!((f.status, f.thread_status), (TaskStatus::Failed, ThreadStatus::Failed));
-    assert!(f.needs_you, "it stopped unexpectedly: Needs you offers Retry");
+    assert!(f.needs_you, "it stopped unexpectedly: Inbox offers Retry");
     assert!(f.failure_line.contains("stopped unexpectedly"), "{}", f.failure_line);
     let now = core.now();
     let (read, _) = core.store.set_read(&t.id, true, now).unwrap();

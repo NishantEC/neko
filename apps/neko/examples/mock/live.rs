@@ -148,7 +148,7 @@ pub fn apply(c: &mut Client, want: Live) -> Result<Live, String> {
     let more = want.settled.saturating_sub(have.settled) as usize;
     let ids_more = ids(&ts, free, more);
     if ids_more.len() < more {
-        return Err(format!("only {} threads at rest can be settled, {more} were asked for", ids_more.len()));
+        return Err(format!("only {} threads at rest can be put away, {more} were asked for", ids_more.len()));
     }
     for id in ids_more {
         send(c, Request::SettleTask { task: id, settled: true }, "settle_task")?;

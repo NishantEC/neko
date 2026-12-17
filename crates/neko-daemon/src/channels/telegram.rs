@@ -128,7 +128,7 @@ fn pairing_attempt(shared: &Arc<Shared>, bot: &Api, chat: i64, private: bool, fi
                 st.pairing = None;
                 st.problem = None;
             }
-            let _ = bot.send_message(chat, "Paired. I will send you what needs you here. Tap a button to answer, or reply to a message to answer it or to send words into its thread. For anything else, open Neko.", &vec![]);
+            let _ = bot.send_message(chat, "Paired. I will send you what lands in your inbox here. Tap a button to answer, or reply to a message to answer it or to send words into its thread. For anything else, open Neko.", &vec![]);
             changed(shared);
             shared.channels.poke();
         }
@@ -287,7 +287,7 @@ fn sync_needs(shared: &Arc<Shared>, bot: &Api, chat: i64) -> Result<(), ApiError
     }
     let rest = &fresh[fresh.len().min(channel::MAX_CARDS)..];
     if !rest.is_empty() {
-        let words = if rest.len() == 1 { "1 more thing needs you.".to_owned() } else { format!("{} more things need you.", rest.len()) };
+        let words = if rest.len() == 1 { "1 more thing in your inbox.".to_owned() } else { format!("{} more things in your inbox.", rest.len()) };
         bot.send_message(chat, &format!("{words} Open Neko to see {}.", if rest.len() == 1 { "it" } else { "them" }), &vec![])?;
         let now = now_ms(shared);
         let core = lock(&shared.core);

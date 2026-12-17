@@ -21,23 +21,23 @@ pub fn project_section(s: &App, t: &Theme, w: &Workspace) -> El {
     let current = s.project_recipe(&w.id);
     let options: Vec<(&str, Option<&str>)> = Recipe::ALL.iter().map(|r| (r.name(), Some(r.sentence()))).collect();
     let ws = w.id.clone();
-    let radio = RadioGroup::<App>::new("project-recipe-choice", "Recipe for new threads", &options, Recipe::ALL.iter().position(|r| *r == current))
+    let radio = RadioGroup::<App>::new("project-recipe-choice", "Workflow for new threads", &options, Recipe::ALL.iter().position(|r| *r == current))
         .on_change(move |s: &mut App, i| {
             if let Some(r) = Recipe::ALL.get(i) {
                 s.set_project_recipe(&ws, *r);
             }
         })
         .build(t);
-    let about = text("New threads in this project start with it. A thread's own Recipe chip, under its box, chooses for that thread; rounds always just build.").key("project-recipe-about").font(t.ty.sm).color(t.ink_faint()).wrap().min_w(0.0);
-    section(t, key, "Recipe for new threads", None, vec![radio, about])
+    let about = text("New threads in this project start with it. A thread's own Workflow chip, under its box, chooses for that thread; schedules always just build.").key("project-recipe-about").font(t.ty.sm).color(t.ink_faint()).wrap().min_w(0.0);
+    section(t, key, "Workflow for new threads", None, vec![radio, about])
 }
 
 /// The Overview's line: the recipe the thread was started with (nothing for a thread that never chose one: it just builds).
 pub fn overview(s: &App, t: &Theme, root: &TaskId) -> Option<El> {
     let task = s.tasks.iter().find(|x| &x.id == root)?;
     let r = task.choices.recipe?;
-    let line = row().key("pane-recipe-line").role("note").label(format!("Recipe: {}. {}", r.name(), r.sentence())).w_full().gap(t.space.at(2.0)).child(text(r.name()).font(t.ty.sm).color(t.ink()).a11y_hidden()).child(text(r.sentence()).font(t.ty.sm).color(t.ink_muted()).wrap().min_w(0.0).shrink().a11y_hidden());
-    Some(section(t, "pane-recipe", "Recipe", None, vec![line]))
+    let line = row().key("pane-recipe-line").role("note").label(format!("Workflow: {}. {}", r.name(), r.sentence())).w_full().gap(t.space.at(2.0)).child(text(r.name()).font(t.ty.sm).color(t.ink()).a11y_hidden()).child(text(r.sentence()).font(t.ty.sm).color(t.ink_muted()).wrap().min_w(0.0).shrink().a11y_hidden());
+    Some(section(t, "pane-recipe", "Workflow", None, vec![line]))
 }
 
 /// Settings ▸ Agents & models ▸ House rules.

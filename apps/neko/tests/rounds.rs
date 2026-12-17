@@ -33,7 +33,7 @@ fn command_3_opens_the_rounds_page_and_the_sidebar_row_is_chosen() {
     assert!(!has_key(&rt, "rounds-title"));
     press(&mut rt, Key::Command('3'), Mods { cmd: true, ..Mods::default() });
     assert!(rt.state.rounds_open, "⌘3 opens it");
-    assert!(has_key(&rt, "rounds-title") && has_key(&rt, "rounds-empty"), "with no rounds it explains itself and offers New round…");
+    assert!(has_key(&rt, "rounds-title") && has_key(&rt, "rounds-empty"), "with no schedules it explains itself and offers New schedule…");
     assert!(has_key(&rt, "rounds-new-empty"));
     press(&mut rt, Key::Command('1'), Mods { cmd: true, ..Mods::default() });
     assert!(!rt.state.rounds_open, "Home leaves it");
@@ -64,9 +64,9 @@ fn the_reasons_a_round_does_not_run_are_said_on_its_card() {
         assert!(all.contains(words), "{words}: {all}");
     }
     let rt = runtime((1200.0, 800.0), false, scene("rounds-paused"));
-    assert!(texts(&rt).contains("Automatic work is paused. No round starts, and no timer or watch wakes a thread"));
+    assert!(texts(&rt).contains("Automatic work is paused. No schedule starts, and no timer or watch wakes a thread"));
     assert!(has_key(&rt, "rounds-paused"));
-    assert!(texts(&rt).contains("Resume automatic work"), "the control says what it will do, now for rounds, timers and watches");
+    assert!(texts(&rt).contains("Resume automatic work"), "the control says what it will do, now for schedules, timers and watches");
     assert!(rt.state.rounds.iter().filter(|r| r.on && r.schedule.is_automatic()).all(|r| r.status == RoundStatus::Paused));
 }
 
@@ -75,7 +75,7 @@ fn the_history_opens_in_the_card() {
     let rt = runtime((1200.0, 800.0), false, scene("rounds-history"));
     let all = texts(&rt);
     assert!(all.contains("History of Docs check"), "{all}");
-    assert!(all.contains("Skipped, every round was paused"), "{all}");
+    assert!(all.contains("Skipped, every schedule was paused"), "{all}");
     assert!(all.contains("Missed, Neko was not running"), "{all}");
 }
 
@@ -103,7 +103,7 @@ fn the_panel_names_everything_and_waits_for_a_name_and_words() {
     let mut rt = runtime((1200.0, 800.0), false, scene("round-new"));
     let all = texts(&rt);
     assert!(all.contains("The first run is tomorrow at 09:00."), "it says when, before saving: {all}");
-    assert!(all.contains("Rounds run while Neko is running and this Mac is awake."));
+    assert!(all.contains("Schedules run while Neko is running and this Mac is awake."));
     for key in ["round-name-input", "round-words-input", "round-cat", "round-workspace", "round-kind", "round-time-input", "round-cancel", "round-save"] {
         assert!(has_key(&rt, key), "{key}");
     }
@@ -201,7 +201,7 @@ fn removing_a_round_asks_first() {
 #[test]
 fn a_task_a_round_made_says_so_and_links_back() {
     let rt = runtime((1200.0, 800.0), false, scene("task-from-round"));
-    assert!(texts(&rt).contains("From the round Docs check, due today at 09:00"), "{}", texts(&rt));
+    assert!(texts(&rt).contains("From the schedule Docs check, due today at 09:00"), "{}", texts(&rt));
     assert!(has_key(&rt, "task-round-open"));
     let rt = runtime((1200.0, 800.0), false, scene("task-done"));
     assert!(!has_key(&rt, "task-round"), "a thread the person made has no such line");
@@ -217,7 +217,7 @@ fn a_cattains_overview_lists_its_rounds_and_offers_a_new_one() {
     let f = rt.state.round_form.as_ref().expect("the panel opens");
     assert_eq!(f.cat, "cat_mochi", "for this Cattain");
     let rt = runtime((1300.0, 800.0), false, scene("cattain-thread-new"));
-    assert!(texts(&rt).contains("miso has no rounds"));
+    assert!(texts(&rt).contains("miso has no schedules"));
 }
 
 #[test]
@@ -276,12 +276,12 @@ fn the_band_has_no_step_pill_and_the_runs_fold_counts_the_steps() {
 #[test]
 fn a_manual_round_has_no_switch_and_no_line_repeating_its_schedule() {
     let rt = runtime((1200.0, 800.0), false, scene("rounds"));
-    let manual = rt.state.rounds.iter().find(|r| !r.schedule.is_automatic()).expect("a manual round").id.clone();
-    let auto = rt.state.rounds.iter().find(|r| r.schedule.is_automatic()).expect("a scheduled round").id.clone();
+    let manual = rt.state.rounds.iter().find(|r| !r.schedule.is_automatic()).expect("a manual schedule").id.clone();
+    let auto = rt.state.rounds.iter().find(|r| r.schedule.is_automatic()).expect("a scheduled schedule").id.clone();
     assert!(!has_key(&rt, &format!("round-{manual}-switch")), "nothing to switch");
     assert!(has_key(&rt, &format!("round-{manual}-run")), "Run now stays");
     assert!(!has_key(&rt, &format!("round-{manual}-next")), "no second line saying it runs only when pressed");
-    assert!(has_key(&rt, &format!("round-{auto}-switch")), "a scheduled round has its switch");
+    assert!(has_key(&rt, &format!("round-{auto}-switch")), "a scheduled schedule has its switch");
     assert!(texts(&rt).contains("Only when you press Run now"));
 }
 

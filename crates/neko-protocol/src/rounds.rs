@@ -146,10 +146,10 @@ pub struct TaskRound {
 pub fn clean_name(name: &str) -> Result<String, String> {
     let name = name.split_whitespace().collect::<Vec<_>>().join(" ");
     if name.is_empty() {
-        return Err("A round needs a name.".into());
+        return Err("A schedule needs a name.".into());
     }
     if name.chars().count() > MAX_NAME {
-        return Err(format!("A round's name can be at most {MAX_NAME} characters."));
+        return Err(format!("A schedule's name can be at most {MAX_NAME} characters."));
     }
     Ok(name)
 }

@@ -47,7 +47,7 @@ fn main() -> ExitCode {
     };
     match generate(&mut core, &clock, preset, seed, long, &out) {
         Ok(m) => {
-            println!("{}: {} projects, {} threads, {} cats, {} rounds; stored {:?}", preset.name(), m.projects, m.threads, m.cats, m.rounds, m.counts);
+            println!("{}: {} projects, {} threads, {} cats, {} schedules; stored {:?}", preset.name(), m.projects, m.threads, m.cats, m.rounds, m.counts);
             ExitCode::SUCCESS
         }
         Err(e) => usage(&e),

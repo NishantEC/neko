@@ -557,7 +557,7 @@ pub fn question_to_person(s: &mut App) {
     sc2.seq = sc.seq;
     question_wake(&mut sc2);
     let q = "Which database should the migration target: SQLite or Postgres? Production's database is not named anywhere in the project.";
-    sc2.tool("mcp__neko__ask_person", "", &format!("{{\n  \"question\": \"{q}\",\n  \"subagent\": \"1\"\n}}"), "The person has Kitten 1's question in Needs you.", ToolState::Done, 1);
+    sc2.tool("mcp__neko__ask_person", "", &format!("{{\n  \"question\": \"{q}\",\n  \"subagent\": \"1\"\n}}"), "The person has Kitten 1's question in Inbox.", ToolState::Done, 1);
     sc2.say("Kitten 1 needs to know which database to target, and nothing in the project says which one production uses, so I passed its question to you.", true);
     let mut second = run("run_2", &th, RunStatus::Done, start(s) + 6 * 60_000, 9);
     second.changes = None;

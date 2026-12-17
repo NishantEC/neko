@@ -1,7 +1,7 @@
 {
   "name": "pause-automatic",
   "title": "Pause automatic work holds a timer: no run, the skip recorded, and the thread says so",
-  "about": "The fake CLI sets a timer for 30 minutes on. The person presses Pause automatic work on the Rounds page (the paused band says it holds rounds, timers and watches). The scheduler's clock moves past the timer: no run starts, the store records the timer as skipped, and the thread says \"Not woken at …: automatic work was paused.\" Resuming starts nothing after the fact.",
+  "about": "The fake CLI sets a timer for 30 minutes on. The person presses Pause automatic work on the Schedules page (the paused band says it holds schedules, timers and watches). The scheduler's clock moves past the timer: no run starts, the store records the timer as skipped, and the thread says \"Not woken at …: automatic work was paused.\" Resuming starts nothing after the fact.",
   "cli": [
     "fake"
   ],
@@ -63,7 +63,7 @@
         }
       },
       "within": 15,
-      "expect": "Rounds offers Pause automatic work"
+      "expect": "Schedules offers Pause automatic work"
     },
     {
       "do": "click",
@@ -90,7 +90,7 @@
         ]
       },
       "within": 15,
-      "expect": "The band says what is held: rounds, timers and watches"
+      "expect": "The band says what is held: schedules, timers and watches"
     },
     {
       "do": "snap",

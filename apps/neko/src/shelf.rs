@@ -60,11 +60,11 @@ impl App {
         let Some(t) = self.task_by(id) else { return };
         let (title, was_pinned) = (t.title.clone(), t.pinned);
         if settled && !self.can_shelve(id, Shelf::Settle) {
-            return self.shelf_refused("It is working. Settle it when it stops.".to_owned());
+            return self.shelf_refused("It is working. Put it away when it stops.".to_owned());
         }
         self.shelf_request(id, Shelf::Settle, settled);
         if settled {
-            self.toasts.push(ToastSpec::new("Settled").description(title).action("Undo", format!("unsettle:{}:{}", id.0, u8::from(was_pinned))));
+            self.toasts.push(ToastSpec::new("Put away").description(title).action("Undo", format!("unsettle:{}:{}", id.0, u8::from(was_pinned))));
         }
     }
 

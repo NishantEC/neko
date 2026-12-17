@@ -1,7 +1,7 @@
 {
   "name": "rounds-due",
-  "title": "Rounds: a time comes while the app is open, the next is skipped while a request waits, pause all holds it",
-  "about": "In ask mode a round (every 6 hours, mochi's) is made due by moving the scheduler's clock (a debug daemon with NEKO_DEBUG_CLOCK=1). Its thread starts by itself and its step waits in Needs you, exactly as a thread made by hand would. The next time comes while that request waits: it is skipped, with its reason. Pause all holds the third time. After the request is denied, letting rounds go on and a fourth time makes a second thread.",
+  "title": "Schedules: a time comes while the app is open, the next is skipped while a request waits, pause all holds it",
+  "about": "In ask mode a schedule (every 6 hours, mochi's) is made due by moving the scheduler's clock (a debug daemon with NEKO_DEBUG_CLOCK=1). Its thread starts by itself and its step waits in Inbox, exactly as a thread made by hand would. The next time comes while that request waits: it is skipped, with its reason. Pause all holds the third time. After the request is denied, letting schedules go on and a fourth time makes a second thread.",
   "cli": [
     "fake"
   ],
@@ -63,7 +63,7 @@
         }
       },
       "within": 15,
-      "expect": "Rounds says what it is and offers New round…"
+      "expect": "Schedules says what it is and offers New schedule…"
     },
     {
       "do": "click",
@@ -79,7 +79,7 @@
         }
       },
       "within": 15,
-      "expect": "The New round panel opens"
+      "expect": "The New schedule panel opens"
     },
     {
       "do": "click",
@@ -161,7 +161,7 @@
         }
       },
       "within": 15,
-      "expect": "The round is made"
+      "expect": "The schedule is made"
     },
     {
       "do": "clock",
@@ -176,7 +176,7 @@
         }
       },
       "within": 20,
-      "expect": "The round's thread started by itself and its step waits for the person"
+      "expect": "The schedule's thread started by itself and its step waits for the person"
     },
     {
       "do": "key",
@@ -191,12 +191,12 @@
         }
       },
       "within": 15,
-      "expect": "The card says the last run needs you"
+      "expect": "The card says the last run is waiting for you"
     },
     {
       "do": "snap",
       "name": "started",
-      "expect": "The round started by itself; its step waits"
+      "expect": "The schedule started by itself; its step waits"
     },
     {
       "do": "clock",
@@ -253,7 +253,7 @@
       "until": {
         "see": {
           "key": "round-*-last-words",
-          "text": "every round was paused"
+          "text": "every schedule was paused"
         }
       },
       "within": 20,
@@ -278,7 +278,7 @@
         }
       },
       "within": 15,
-      "expect": "Rounds go on"
+      "expect": "Schedules go on"
     },
     {
       "do": "key",
@@ -292,7 +292,7 @@
         }
       },
       "within": 15,
-      "expect": "The request is in Needs you"
+      "expect": "The request is in Inbox"
     },
     {
       "do": "click",
@@ -343,7 +343,7 @@
     {
       "do": "snap",
       "name": "later",
-      "expect": "After the request was answered the round runs again"
+      "expect": "After the request was answered the schedule runs again"
     }
   ]
 }

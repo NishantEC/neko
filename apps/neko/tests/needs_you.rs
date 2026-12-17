@@ -32,7 +32,7 @@ fn command_2_opens_the_list_with_the_keyboard_on_its_oldest_item_and_the_arrows_
     let mut rt = runtime((1200.0, 800.0), false, scene("workspaces"));
     press(&mut rt, Key::Command('2'), Mods { cmd: true, ..Mods::default() });
     assert!(rt.state.needs_open);
-    assert_eq!(rt.state.window_title(), "Needs you");
+    assert_eq!(rt.state.window_title(), "Inbox");
     press(&mut rt, Key::Command('1'), Mods { cmd: true, ..Mods::default() });
     assert!(!rt.state.needs_open && rt.state.open.is_none(), "⌘1 is Home");
 
@@ -165,14 +165,14 @@ fn the_list_is_grouped_one_column_and_says_how_long_each_item_waited() {
     let rects: Vec<[f32; 4]> = rt.state.needs.iter().filter_map(|i| el(&rt, &need_key(&i.id)).map(|e| e.rect)).collect();
     assert!(rects.windows(2).all(|w| (w[0][0] - w[1][0]).abs() < 0.5 && (w[0][2] - w[1][2]).abs() < 0.5), "{rects:?}");
     let empty = runtime((760.0, 560.0), false, scene("needs-you-empty"));
-    assert!(el(&empty, "needs-empty").is_some_and(|e| e.text.unwrap_or_default().starts_with("Nothing needs you")), "one quiet line");
+    assert!(el(&empty, "needs-empty").is_some_and(|e| e.text.unwrap_or_default().starts_with("Nothing in your inbox")), "one quiet line");
 }
 
 #[test]
 fn the_sidebar_and_the_dock_count_what_needs_the_person() {
     let mut rt = runtime((1200.0, 800.0), false, scene("needs-you"));
     let all = nodes(&rt.accessibility_json());
-    let row = all.iter().map(|(_, n)| n).find(|n| str_of(n, "key") == "rail-needs-you").expect("the rail's Needs you");
+    let row = all.iter().map(|(_, n)| n).find(|n| str_of(n, "key") == "rail-needs-you").expect("the rail's Inbox");
     assert_eq!(str_of(row, "description"), "5 waiting");
     assert_eq!(rt.elements().into_iter().find(|e| e.key.as_deref() == Some("needs-you-count")).and_then(|e| e.text).as_deref(), Some("5"), "the amber count");
     // The Needs you page has no panel; the project cards are Home's.
@@ -181,9 +181,9 @@ fn the_sidebar_and_the_dock_count_what_needs_the_person() {
     rt.frame(1.0);
     let all = nodes(&rt.accessibility_json());
     let acme = all.iter().map(|(_, n)| n).find(|n| str_of(n, "key") == "ws-ws_acme-open").expect("acme-api's card");
-    assert!(str_of(acme, "description").ends_with(", 2 need you"), "a card counts the threads that need the person there, not what works: {}", str_of(acme, "description"));
+    assert!(str_of(acme, "description").ends_with(", 2 waiting for you"), "a card counts the threads that need the person there, not what works: {}", str_of(acme, "description"));
     let web = all.iter().map(|(_, n)| n).find(|n| str_of(n, "key") == "ws-ws_web-open").unwrap();
-    assert!(str_of(web, "description").ends_with(", 1 needs you"), "its working thread is not counted: {}", str_of(web, "description"));
+    assert!(str_of(web, "description").ends_with(", 1 waiting for you"), "its working thread is not counted: {}", str_of(web, "description"));
     assert_eq!(rt.state.badge_count(), 5);
     rt.update(|s, _| {
         let first = s.needs[0].id.clone();
@@ -379,8 +379,8 @@ fn stop_while_a_request_waits_expires_it_at_once_and_the_header_says_only_stoppi
     assert!(texts.iter().any(|t| t == "Expired") && texts.iter().any(|t| t == "cargo test --package acme-app labels") && texts.iter().any(|t| t == "you stopped the run"), "{texts:?}");
     assert!(rt.elements().iter().all(|e| !e.key.as_deref().is_some_and(|k| k.starts_with("perm-") && (k.ends_with("-allow") || k.ends_with("-deny")))), "no buttons on an expired request");
     assert!(texts.iter().any(|t| t == "Stopping\u{2026}"), "the header says Stopping: {texts:?}");
-    assert!(rt.elements().iter().all(|e| e.key.as_deref() != Some("band-state")), "and the band has no Needs you beside it");
-    rt.update(|s, _| assert!(s.visible_needs().is_empty(), "Needs you drops it at once"));
+    assert!(rt.elements().iter().all(|e| e.key.as_deref() != Some("band-state")), "and the band has no Inbox beside it");
+    rt.update(|s, _| assert!(s.visible_needs().is_empty(), "Inbox drops it at once"));
 }
 
 #[test]

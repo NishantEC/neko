@@ -239,7 +239,7 @@ fn needs(s: &App, t: &Theme, c: &Cat) -> Option<El> {
         let more = items.len() - NEEDS_SHOWN;
         rows.push(row().child(Button::<App>::new("cattain-needs-more", format!("{more} more")).variant(ButtonVariant::Link).size(Size::Sm).on_press(|s: &mut App| s.open_needs()).build(t)));
     }
-    Some(section(t, "cattain-needs", "Needs you", Some(items.len()), rows))
+    Some(section(t, "cattain-needs", "Inbox", Some(items.len()), rows))
 }
 
 /// One crew thread: its status mark, its title, its project and its age.
@@ -331,13 +331,13 @@ fn rounds(s: &App, t: &Theme, c: &Cat) -> El {
         })
         .collect();
     if mine.is_empty() {
-        rows.push(text(format!("{} has no rounds. A round starts work by itself at the times you choose.", c.name)).key("cattain-no-rounds").font(t.ty.sm).color(t.ink_faint()).wrap().min_w(0.0));
+        rows.push(text(format!("{} has no schedules. A schedule starts work by itself at the times you choose.", c.name)).key("cattain-no-rounds").font(t.ty.sm).color(t.ink_faint()).wrap().min_w(0.0));
     }
     if c.is_active() {
         let id = c.id.clone();
-        rows.push(row().pt(t.space.at(1.0)).child(Button::<App>::new("cat-new-round", "New round…").variant(ButtonVariant::Ghost).size(Size::Sm).icon(&icons::PLUS).on_press(move |s: &mut App| s.start_new_round(Some(&id))).build(t)));
+        rows.push(row().pt(t.space.at(1.0)).child(Button::<App>::new("cat-new-round", "New schedule…").variant(ButtonVariant::Ghost).size(Size::Sm).icon(&icons::PLUS).on_press(move |s: &mut App| s.start_new_round(Some(&id))).build(t)));
     }
-    section(t, "cattain-rounds", "Rounds", (!mine.is_empty()).then_some(mine.len()), rows)
+    section(t, "cattain-rounds", "Schedules", (!mine.is_empty()).then_some(mine.len()), rows)
 }
 
 /// The Overview of a Cattain's thread.
@@ -380,7 +380,7 @@ pub fn digest(s: &App, t: &Theme, c: &Cat) -> El {
         None => page = page.child(text("Reading DIGEST.md…").key("cattain-digest-loading").font(t.ty.sm).color(t.ink_faint())),
         Some(f) if f.text.trim().is_empty() => {
             page = page.child(
-                text(format!("{} has not written a digest yet. It keeps one in DIGEST.md as it works: what needs you, what is new and what is in progress.", c.name))
+                text(format!("{} has not written a digest yet. It keeps one in DIGEST.md as it works: what is waiting for you, what is new and what is in progress.", c.name))
                     .key("cattain-digest-empty")
                     .font(t.ty.sm)
                     .color(t.ink_muted())
@@ -683,7 +683,7 @@ pub fn profile(s: &App, t: &Theme, c: &Cat, layer: &mut Vec<El>) -> El {
         .child(text(format!("{}'s own thread runs with these when you write to it. Its clowder never has more access than {} ({}).", c.name, c.name, access_words(own_mode))).font(t.ty.xs).color(t.ink_faint()).wrap().min_w(0.0).pt(t.space.at(1.0)))
         .child(fact_row(t, "cat-away-row", "Away", away))
         .child(
-            text(format!("Rounds, clowder threads, wakes and kittens of {}'s run as {} while you are away.", c.name, access_words(effective)))
+            text(format!("Schedules, clowder threads, wakes and kittens of {}'s run as {} while you are away.", c.name, access_words(effective)))
                 .key("cat-away-effective")
                 .role("status")
                 .font(t.ty.xs)

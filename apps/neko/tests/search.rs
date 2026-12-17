@@ -60,7 +60,7 @@ fn with_nothing_typed_it_lists_the_recent_threads_then_the_actions() {
         assert_eq!(headings(&rt), ["Recent", "Actions"]);
         let o = options(&rt);
         assert!(o[0].starts_with("Answer the question about the retry limit"), "the newest thread first: {o:?}");
-        assert!(o.iter().any(|n| n == "New thread") && o.iter().any(|n| n == "Needs you"), "{o:?}");
+        assert!(o.iter().any(|n| n == "New thread") && o.iter().any(|n| n == "Inbox"), "{o:?}");
     }
 }
 
@@ -112,7 +112,7 @@ fn a_filters_problem_fits_inside_the_panel_with_room_at_both_edges() {
 fn put_away_threads_say_so_and_a_waiting_answer_keeps_the_rows_and_shows_the_spinner() {
     let rt = runtime((1200.0, 800.0), false, scene("search-put-away"));
     let texts: Vec<String> = rt.elements().into_iter().filter_map(|e| e.text).collect();
-    assert!(texts.iter().any(|t| t.starts_with("settled · ")) && texts.iter().any(|t| t.starts_with("archived · ")), "{texts:?}");
+    assert!(texts.iter().any(|t| t.starts_with("put away · ")) && texts.iter().any(|t| t.starts_with("archived · ")), "{texts:?}");
     let rt = runtime((1200.0, 800.0), false, scene("search-loading"));
     assert!(rt.state.palette_loading());
     assert!(options(&rt).iter().any(|n| n == "Move the blog to the new layout"), "the rows stay while the answer is awaited");

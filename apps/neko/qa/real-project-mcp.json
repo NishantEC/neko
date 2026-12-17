@@ -1,7 +1,7 @@
 {
   "name": "real-project-mcp",
   "title": "A real run in a project with a .mcp.json is given its approved server and no other",
-  "about": "Real model calls (the cheapest model). A temp project has a .mcp.json with one server, projfake, which is neko-fake-mcp. The project's card is allowed in Needs you; a thread in the project is asked to name the MCP servers it was given and does not call any. The reply names projfake, which the real CLI can only know if its init listed it in mcp_servers: --mcp-config carried the project server and --strict-mcp-config stayed on. With all.sh --real the run's streams/ folder also holds the init line; check there that mcp_servers has projfake as connected and lists no server from the person's own settings. Written, not yet run (real model calls need the owner's OK).",
+  "about": "Real model calls (the cheapest model). A temp project has a .mcp.json with one server, projfake, which is neko-fake-mcp. The project's card is allowed in Inbox; a thread in the project is asked to name the MCP servers it was given and does not call any. The reply names projfake, which the real CLI can only know if its init listed it in mcp_servers: --mcp-config carried the project server and --strict-mcp-config stayed on. With all.sh --real the run's streams/ folder also holds the init line; check there that mcp_servers has projfake as connected and lists no server from the person's own settings. Written, not yet run (real model calls need the owner's OK).",
   "cli": [
     "real"
   ],

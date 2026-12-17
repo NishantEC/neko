@@ -184,7 +184,7 @@ fn a_threads_agent_only_suggests_a_cat_nothing_is_made_and_needs_you_lists_it_la
     assert_eq!((card[0].1.as_str(), card[0].2.as_str(), &card[0].3), ("yuzu", "iOS work", &SuggestState::Waiting));
     assert!(heard.iter().any(|ch| matches!(ch, Change::PartChanged { part } if matches!(part.body, PartBody::CatSuggestion { .. }))), "every screen heard the card");
     assert!(tr.parts.iter().any(|p| matches!(&p.body, PartBody::Tool { name, summary, .. } if name == "mcp__neko__make_cattain" && summary == "iOS work")));
-    until("the suggestion in Needs you", || !suggestion_items(&mut c).is_empty());
+    until("the suggestion in Inbox", || !suggestion_items(&mut c).is_empty());
     let items = suggestion_items(&mut c);
     assert_eq!(items.len(), 1);
     assert_eq!(items[0].id, format!("suggest:{}", card[0].0 .0));
@@ -224,7 +224,7 @@ fn make_cat_makes_the_cat_exactly_as_asked_and_the_agent_hears_it_once_in_its_ne
     assert!(heard.iter().any(|ch| matches!(ch, Change::CattainFileChanged { file } if file.cat == yuzu.id && file.name == "RULES.md")));
     assert!(heard.iter().any(|ch| matches!(ch, Change::PartChanged { part: p } if p.id == part && matches!(&p.body, PartBody::CatSuggestion { state: SuggestState::Made { cat }, .. } if *cat == yuzu.id))));
     assert_eq!(cards(&transcript(&mut c, &t.id))[0].3, SuggestState::Made { cat: yuzu.id.clone() });
-    until("the item to leave Needs you", || suggestion_items(&mut c).is_empty());
+    until("the item to leave Inbox", || suggestion_items(&mut c).is_empty());
     // Answered once.
     assert!(matches!(answer(&mut c, &t.id, &part, false), Reply::Error { code: ErrorCode::Refused, message } if message.contains("answered already")));
     assert_eq!(cats(&mut c).len(), 1);
@@ -252,7 +252,7 @@ fn not_now_closes_the_card_makes_nothing_and_the_agent_hears_it() {
     until("the item", || !suggestion_items(&mut c).is_empty());
     assert_eq!(answer(&mut c, &t.id, &part, false), Reply::Ok);
     assert_eq!(cards(&transcript(&mut c, &t.id))[0].3, SuggestState::NotNow);
-    until("the item to leave Needs you", || suggestion_items(&mut c).is_empty());
+    until("the item to leave Inbox", || suggestion_items(&mut c).is_empty());
     assert!(cats(&mut c).is_empty(), "Not now makes nothing");
     let first = told(&r).len();
     assert!(matches!(c.request(Request::FollowUp { task: t.id.clone(), words: "Ok [fake:plain]".into(), answering: None, mode: None }).unwrap(), Reply::Sent { .. }));
@@ -398,7 +398,7 @@ fn many_threads_suggesting_at_once_each_get_a_cat_of_their_own_name_and_each_can
     names.sort_unstable();
     names.dedup();
     assert_eq!(names.len(), purposes.len(), "each card names a different cat: {all:?}");
-    until("every suggestion in Needs you", || suggestion_items(&mut c).len() == purposes.len());
+    until("every suggestion in Inbox", || suggestion_items(&mut c).len() == purposes.len());
     let make_it = [true, false, true, true, false, true];
     for i in [0, 1, 5, 2, 4, 3] {
         let (task, part, name) = &all[i];
@@ -408,5 +408,5 @@ fn many_threads_suggesting_at_once_each_get_a_cat_of_their_own_name_and_each_can
     for (i, (.., name)) in all.iter().enumerate() {
         assert_eq!(made.contains(name), make_it[i], "{name} made {}: {made:?}", make_it[i]);
     }
-    until("Needs you to let every suggestion go", || suggestion_items(&mut c).is_empty());
+    until("Inbox to let every suggestion go", || suggestion_items(&mut c).is_empty());
 }

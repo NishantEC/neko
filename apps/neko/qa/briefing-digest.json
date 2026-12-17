@@ -1,7 +1,7 @@
 {
   "name": "briefing-digest",
-  "title": "The Briefing reads the digests: only the one that changed since it was read",
-  "about": "miso and mochi each write their DIGEST.md in their own threads (the fake CLI's write step, as a Cattain's agent would). The Briefing (⌘4) has a Cattains section with both, each led by its face, quoting its Needs you and New lines; miso's turn is not also a finished row. Mark as read (⌘↩); then only miso writes again. The Briefing now shows miso's block alone, with its new lines, and nothing of mochi's. No model is called: the fake CLI writes the files and the Briefing is made from the daemon's records.",
+  "title": "The Catch up reads the digests: only the one that changed since it was read",
+  "about": "miso and mochi each write their DIGEST.md in their own threads (the fake CLI's write step, as a Cattain's agent would). The Catch up (⌘4) has a Cattains section with both, each led by its face, quoting its Inbox and New lines; miso's turn is not also a finished row. Mark as read (⌘↩); then only miso writes again. The Catch up now shows miso's block alone, with its new lines, and nothing of mochi's. No model is called: the fake CLI writes the files and the Catch up is made from the daemon's records.",
   "cli": [
     "fake"
   ],
@@ -226,7 +226,7 @@
         ]
       },
       "within": 15,
-      "expect": "The Briefing's Cattains section has both digests, each led by its face; mochi's \"Nothing.\" is not a line"
+      "expect": "The Catch up's Cattains section has both digests, each led by its face; mochi's \"Nothing.\" is not a line"
     },
     {
       "do": "assert",
@@ -243,7 +243,7 @@
     {
       "do": "snap",
       "name": "both-digests",
-      "expect": "Cattains: miso's block (Needs you, New) and mochi's (New)"
+      "expect": "Cattains: miso's block (Inbox, New) and mochi's (New)"
     },
     {
       "do": "key",

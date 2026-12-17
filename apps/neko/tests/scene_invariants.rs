@@ -36,7 +36,7 @@ fn needs_you_counts_the_same_in_the_sidebar_the_list_and_its_heading() {
         let items = rt.elements().iter().filter(|e| !e.exiting && e.key.as_deref().is_some_and(|k| k.starts_with("need-")) && e.role == "listitem").count();
         let heading = text_of(&rt, "needs-count").and_then(|t| number_in(&t));
         if items != state || heading != Some(state) {
-            wrong.push(format!("{name}: the app holds {state} waiting, Needs you lists {items} and its heading says {heading:?}"));
+            wrong.push(format!("{name}: the app holds {state} waiting, Inbox lists {items} and its heading says {heading:?}"));
         }
         checked += 1;
     }

@@ -1,7 +1,7 @@
 {
   "name": "real-questions",
   "title": "A real kitten asks its parent something only the person knows; the question reaches the person and the answer comes back down",
-  "about": "Real model calls (the cheapest model). The thread starts one kitten that must ask (ask_parent) instead of guessing; the thread passes the question to the person (ask_person); the person answers in Needs you; the thread passes the answer down (message_subagent); the kitten writes the file. Only the real CLI can show the real agent follows this path.",
+  "about": "Real model calls (the cheapest model). The thread starts one kitten that must ask (ask_parent) instead of guessing; the thread passes the question to the person (ask_person); the person answers in Inbox; the thread passes the answer down (message_subagent); the kitten writes the file. Only the real CLI can show the real agent follows this path.",
   "cli": [
     "real"
   ],
@@ -80,7 +80,7 @@
         }
       },
       "within": 10,
-      "expect": "Needs you leads with Kitten 1 has a question"
+      "expect": "Inbox leads with Kitten 1 has a question"
     },
     {
       "do": "click",

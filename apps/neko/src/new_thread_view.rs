@@ -226,7 +226,7 @@ pub fn new_thread(s: &App, t: &Theme, layer: &mut Vec<El>) -> El {
 pub fn briefing_line(s: &App, t: &Theme) -> Option<El> {
     let c = s.briefing_news()?;
     let words = format!("While you were away: {}", c.headline());
-    let open = crate::ui::button::Button::<App>::new("home-briefing-open", "Open briefing").variant(rune_ui_style::ButtonVariant::Secondary).size(rune_ui_style::Size::Sm).on_press(|s: &mut App| s.open_briefing()).build(t);
+    let open = crate::ui::button::Button::<App>::new("home-briefing-open", "Open catch up").variant(rune_ui_style::ButtonVariant::Secondary).size(rune_ui_style::Size::Sm).on_press(|s: &mut App| s.open_briefing()).build(t);
     let r = row()
         .key("home-briefing")
         .role("group")

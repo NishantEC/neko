@@ -108,7 +108,7 @@ impl CatState {
         match self {
             CatState::Napping => "napping".to_owned(),
             CatState::Working(n) => format!("working on {n}"),
-            CatState::NeedsYou => "needs you".to_owned(),
+            CatState::NeedsYou => "waiting for you".to_owned(),
         }
     }
 }
@@ -606,9 +606,9 @@ pub fn need_key(item: &str) -> String {
 /// What is left, in words, after an item leaves the list.
 fn left_words(n: usize) -> String {
     match n {
-        0 => "Nothing needs you now.".to_owned(),
-        1 => "1 thing needs you.".to_owned(),
-        n => format!("{n} things need you."),
+        0 => "Nothing in your inbox.".to_owned(),
+        1 => "1 thing in your inbox.".to_owned(),
+        n => format!("{n} things in your inbox."),
     }
 }
 
@@ -795,13 +795,13 @@ impl App {
             return "Settings".to_owned();
         }
         if self.needs_open {
-            return "Needs you".to_owned();
+            return "Inbox".to_owned();
         }
         if self.rounds_open {
-            return "Rounds".to_owned();
+            return "Schedules".to_owned();
         }
         if self.briefing_open {
-            return "Briefing".to_owned();
+            return "Catch up".to_owned();
         }
         match self.open_task() {
             Some(t) => {
@@ -2110,7 +2110,7 @@ impl App {
         match task.status {
             // In view, the request's own announcement says it (who asks, what, and the keys: `lib.rs`).
             S::NeedsYou if in_view => {}
-            S::NeedsYou => self.announce.push_needs(task.title.clone(), format!("{} needs you", task.title)),
+            S::NeedsYou => self.announce.push_needs(task.title.clone(), format!("{} is waiting for you", task.title)),
             S::Asked => self.announce.push_needs(task.title.clone(), format!("{} has a question for you", task.title)),
             S::Done => {
                 let first = if in_view { self.last_words(&task.id).and_then(|w| w.lines().map(str::trim).find(|l| !l.is_empty()).map(str::to_owned)) } else { None };
@@ -2239,7 +2239,7 @@ impl App {
                 return;
             }
             Reply::Error { message, .. } if matches!(asked, Some(Asked::Round | Asked::RoundRun)) => {
-                let title = if matches!(asked, Some(Asked::RoundRun)) { "Neko did not run this round" } else { "Neko could not do that" };
+                let title = if matches!(asked, Some(Asked::RoundRun)) { "Neko did not run this schedule" } else { "Neko could not do that" };
                 self.refusal = Some(Refusal { title: title.into(), words: message, reveal: None });
                 return;
             }

@@ -170,13 +170,13 @@ impl App {
         let target = match here.as_ref().and_then(|h| threads.iter().position(|t| t == h)) {
             Some(i) if threads.len() > 1 => threads[(i + 1) % threads.len()].clone(),
             Some(_) => {
-                self.say("Nothing else needs you.", false);
+                self.say("Nothing else in your inbox.", false);
                 return false;
             }
             None => match threads.first() {
                 Some(t) => t.clone(),
                 None => {
-                    self.say("Nothing needs you right now.", false);
+                    self.say("Nothing in your inbox.", false);
                     return false;
                 }
             },

@@ -276,7 +276,7 @@ impl App {
     }
 
     pub fn form_mut(&mut self) -> &mut RoundForm {
-        self.round_form.as_mut().expect("the round form is open")
+        self.round_form.as_mut().expect("the schedule form is open")
     }
 
     /// Save in the panel: the whole round goes to the daemon; it closes when the daemon accepts it.
@@ -389,8 +389,8 @@ mod tests {
         assert_eq!(said(&started(None), Some(TaskStatus::NeedsYou)).0, "Last: waiting for you, today at 09:00");
         let skipped = line(RunKind::Skipped, None, Some("The last run is still working."), Some(at(26, 13, 45)), at(26, 13, 45) + 400);
         assert_eq!(said(&skipped, None), ("Last: skipped today at 13:45, the last run is still working".to_owned(), "Skipped, the last run is still working".to_owned()));
-        let paused = line(RunKind::Skipped, None, Some("Every round was paused."), Some(at(25, 9, 0)), at(25, 9, 0));
-        assert_eq!(said(&paused, None).0, "Last: skipped yesterday at 09:00, every round was paused");
+        let paused = line(RunKind::Skipped, None, Some("Every schedule was paused."), Some(at(25, 9, 0)), at(25, 9, 0));
+        assert_eq!(said(&paused, None).0, "Last: skipped yesterday at 09:00, every schedule was paused");
         let retired = line(RunKind::Skipped, None, Some("mochi is retired."), Some(at(26, 9, 0)), at(26, 9, 0));
         assert_eq!(said(&retired, None).0, "Last: skipped today at 09:00, mochi is retired");
         let missed = line(RunKind::Missed, None, Some("Neko was not running, or this Mac was asleep"), Some(at(26, 9, 0)), at(26, 11, 0));

@@ -110,11 +110,11 @@
         "see": {
           "role": "option",
           "label": "Rename the button",
-          "name": "Needs you"
+          "name": "Inbox"
         }
       },
       "within": 20,
-      "expect": "The first thread ends with a question: its row says it needs you"
+      "expect": "The first thread ends with a question: its row says it is waiting for you"
     },
     {
       "do": "click",
@@ -311,10 +311,10 @@
         "see": {
           "role": "option",
           "label": "Rename the button",
-          "name": "Needs you"
+          "name": "Inbox"
         }
       },
-      "expect": "The question's row still says it needs you"
+      "expect": "The question's row still says it is waiting for you"
     },
     {
       "do": "assert",

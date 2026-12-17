@@ -34,7 +34,7 @@ fn a_kittens_card_says_it_asks_the_agent() {
     assert!(t.iter().any(|x| x == &format!("Asks Claude: {Q}")), "{t:?}");
     assert!(str_of(&node(&rt, "subagent-card-1"), "name").contains(&format!("Has a question. Asks Claude: {Q}")), "{}", str_of(&node(&rt, "subagent-card-1"), "name"));
     // Nothing waits for the person: the thread's row is not amber for it.
-    assert!(!t.iter().any(|x| x.starts_with("Needs you \u{b7} Which database")), "{t:?}");
+    assert!(!t.iter().any(|x| x.starts_with("Waiting for you \u{b7} Which database")), "{t:?}");
 }
 
 #[test]
@@ -57,9 +57,9 @@ fn a_thread_that_asked_the_person_ends_on_the_question_and_says_whose_it_is() {
     assert!(has_key(&rt, "question-block"));
     assert!(t.iter().any(|x| x.starts_with("Asks you (via Claude): ")), "the card says the person has it: {t:?}");
     // The sidebar's row: "Needs you" on its second line, and whose it is in what it says ("Needs you · … · Kitten 1").
-    assert!(t.iter().any(|x| x == "Needs you"), "the row's word: {t:?}");
+    assert!(t.iter().any(|x| x == "Inbox"), "the row's word: {t:?}");
     let said: Vec<String> = nodes(&rt.accessibility_json()).into_iter().filter(|(_, n)| str_of(n, "role") == "list-box-option").map(|(_, n)| str_of(&n, "description").to_owned()).collect();
-    assert!(said.iter().any(|d| d.contains("Needs you \u{b7} ") && d.contains(" \u{b7} Kitten 1")), "the row says whose: {said:?}");
+    assert!(said.iter().any(|d| d.contains("Waiting for you \u{b7} ") && d.contains(" \u{b7} Kitten 1")), "the row says whose: {said:?}");
 }
 
 #[test]
@@ -75,7 +75,7 @@ fn needs_you_leads_a_passed_up_question_with_the_kitten_and_whom_it_came_through
 fn a_kittens_tab_shows_its_question_and_then_the_agents_answer_as_the_agents() {
     let rt = runtime((1200.0, 800.0), false, scene("question-kitten-tab"));
     let t = texts(&rt);
-    assert!(t.iter().any(|x| x == "Kitten 1 asks Claude") && t.iter().any(|x| x == "Claude passed it to you in Needs you."), "{t:?}");
+    assert!(t.iter().any(|x| x == "Kitten 1 asks Claude") && t.iter().any(|x| x == "Claude passed it to you in Inbox."), "{t:?}");
     assert!(!has_key(&rt, "pane-kitten-report"), "a kitten waiting on its answer has no report yet");
     let rt = runtime((1200.0, 800.0), false, scene("question-kitten-answered"));
     let t = texts(&rt);

@@ -1,7 +1,7 @@
 {
   "name": "rounds",
-  "title": "Rounds: make one, run it now, see where its thread came from, switch it off, remove it",
-  "about": "New round… on the Rounds page, with mochi picked, makes a round (every 6 hours, in the acme-api project). Run now makes an ordinary thread: it appears under acme-api, is mochi's, and says it came from the round. The round's history shows how it ended. Switching the round off is said on its card. Removing it asks first; its thread stays.",
+  "title": "Schedules: make one, run it now, see where its thread came from, switch it off, remove it",
+  "about": "New schedule… on the Schedules page, with mochi picked, makes a schedule (every 6 hours, in the acme-api project). Run now makes an ordinary thread: it appears under acme-api, is mochi's, and says it came from the schedule. The schedule's history shows how it ended. Switching the schedule off is said on its card. Removing it asks first; its thread stays.",
   "cli": [
     "fake"
   ],
@@ -44,7 +44,7 @@
         }
       },
       "within": 15,
-      "expect": "Rounds says what it is and offers New round…"
+      "expect": "Schedules says what it is and offers New schedule…"
     },
     {
       "do": "click",
@@ -60,7 +60,7 @@
         }
       },
       "within": 15,
-      "expect": "The New round panel opens"
+      "expect": "The New schedule panel opens"
     },
     {
       "do": "click",
@@ -166,12 +166,12 @@
         }
       },
       "within": 15,
-      "expect": "The round is on the Rounds page"
+      "expect": "The schedule is on the Schedules page"
     },
     {
       "do": "snap",
       "name": "round-made",
-      "expect": "The Rounds page lists the new round"
+      "expect": "The Schedules page lists the new schedule"
     },
     {
       "do": "click",
@@ -203,7 +203,7 @@
     {
       "do": "snap",
       "name": "run-now",
-      "expect": "The round says it last went Done"
+      "expect": "The schedule says it last went Done"
     },
     {
       "do": "click",
@@ -218,7 +218,7 @@
           {
             "see": {
               "key": "task-round",
-              "label": "From the round Docs check, run by hand"
+              "label": "From the schedule Docs check, run by hand"
             }
           },
           {
@@ -252,7 +252,7 @@
     {
       "do": "snap",
       "name": "task-from-round",
-      "expect": "The thread says it is from the round Docs check"
+      "expect": "The thread says it is from the schedule Docs check"
     },
     {
       "do": "key",
@@ -266,7 +266,7 @@
         }
       },
       "within": 15,
-      "expect": "⌘3 opens Rounds"
+      "expect": "⌘3 opens Schedules"
     },
     {
       "do": "click",
@@ -321,7 +321,7 @@
     {
       "do": "snap",
       "name": "off",
-      "expect": "The round is off"
+      "expect": "The schedule is off"
     },
     {
       "do": "click",
@@ -383,12 +383,12 @@
         ]
       },
       "within": 15,
-      "expect": "The round is gone and its thread is still in the sidebar"
+      "expect": "The schedule is gone and its thread is still in the sidebar"
     },
     {
       "do": "snap",
       "name": "removed",
-      "expect": "No rounds; the thread stays"
+      "expect": "No schedules; the thread stays"
     }
   ]
 }

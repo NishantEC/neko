@@ -6,7 +6,6 @@ use support::*;
 
 #[test]
 fn no_sidebar_text_overflows_its_column_at_760_and_1280() {
-    let mut saw_empty_line = false;
     // Scenes with nothing drawn over the window: a dialog or menu covering the sidebar is not the sidebar's text.
     const PLAIN: [&str; 6] = ["new-thread", "tasks-home", "task-open", "workspaces", "sparse-empty", "workspace-missing"];
     for &(name, scene) in scenes().iter().filter(|s| PLAIN.contains(&s.0)) {
@@ -30,10 +29,9 @@ fn no_sidebar_text_overflows_its_column_at_760_and_1280() {
                     if e.rect[0] >= side.rect[0] && e.rect[0] < right && e.opacity > 0.0 && e.rect[2] > 0.0 {
                         assert!(e.rect[0] + e.rect[2] <= right + 0.5, "{name} at {}x{}: {t:?} runs past the sidebar's edge ({:?}, sidebar right {right})", size.0, size.1, e.rect);
                     }
-                    saw_empty_line |= t == "Nothing open here";
+                    assert_ne!(t, "Nothing open here", "{name}: a project with no open thread shows just its name");
                 }
             }
         }
     }
-    assert!(saw_empty_line, "some scene shows the empty line, so the check covers it");
 }

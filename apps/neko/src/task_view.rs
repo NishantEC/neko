@@ -308,14 +308,14 @@ fn rules_changed(t: &Theme, p: &Part) -> Option<El> {
 fn from_round(s: &App, t: &Theme, task: &Task) -> Option<El> {
     let r = task.round.as_ref()?;
     let said = match r.due_ms {
-        Some(due) => format!("From the round {}, due {}", r.name, crate::rounds::when_at(due, s.now_ms, &*s.zone())),
-        None => format!("From the round {}, run by hand", r.name),
+        Some(due) => format!("From the schedule {}, due {}", r.name, crate::rounds::when_at(due, s.now_ms, &*s.zone())),
+        None => format!("From the schedule {}, run by hand", r.name),
     };
     let mut line = row().key("task-round").role("note").label(said.clone()).w_full().gap(t.space.at(2.0)).center_y().min_w(0.0);
     line = line.child(glyph(&crate::icons::ROUNDS, t.control.icon_sm, t.ink_faint()).a11y_hidden());
     line = line.child(text(said.clone()).font(t.ty.sm).color(t.ink_muted()).truncate().min_w(0.0).shrink().a11y_hidden());
     if s.round(&r.id).is_some() {
-        line = line.child(crate::ui::button::Button::new("task-round-open", "Open round").variant(rune_ui_style::ButtonVariant::Link).size(rune_ui_style::Size::Sm).on_press(|s: &mut App| s.open_rounds()).build(t));
+        line = line.child(crate::ui::button::Button::new("task-round-open", "Open schedule").variant(rune_ui_style::ButtonVariant::Link).size(rune_ui_style::Size::Sm).on_press(|s: &mut App| s.open_rounds()).build(t));
     }
     Some(line)
 }

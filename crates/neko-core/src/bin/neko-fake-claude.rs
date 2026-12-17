@@ -1067,7 +1067,7 @@ impl Fake {
                     }
                     if chunk.starts_with(" kind=\"round\"") {
                         let body = chunk.split_once('>').map(|(_, b)| b).unwrap_or("").split("</neko-wake>").next().unwrap_or("").trim().lines().next().unwrap_or("").to_owned();
-                        seen.push(format!("Round {}: {}", attr("round"), body));
+                        seen.push(format!("Schedule {}: {}", attr("round"), body));
                         continue;
                     }
                     if chunk.starts_with(" kind=\"question\"") {

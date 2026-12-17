@@ -1,7 +1,7 @@
 {
   "name": "recipes",
-  "title": "Recipes: Build, then review runs a review pass after a change and says Reviewed: nothing to fix",
-  "about": "New thread in acme-api. The Recipe chip says Just build; its menu lists the three recipes, each with its sentence. The person chooses Build, then review and sends a task that edits files (the fake CLI's edit script). The first run ends with changes, so Neko starts one more run in the same thread: a quiet note says Review pass, the review run reads the diff and the agent says Reviewed: nothing to fix. The review prompt is never shown as the person's words, and the thread ends done.",
+  "title": "Workflows: Build, then review runs a review pass after a change and says Reviewed: nothing to fix",
+  "about": "New thread in acme-api. The Workflow chip says Just build; its menu lists the three workflows, each with its sentence. The person chooses Build, then review and sends a task that edits files (the fake CLI's edit script). The first run ends with changes, so Neko starts one more run in the same thread: a quiet note says Review pass, the review run reads the diff and the agent says Reviewed: nothing to fix. The review prompt is never shown as the person's words, and the thread ends done.",
   "cli": [
     "fake"
   ],
@@ -56,10 +56,10 @@
       "that": {
         "see": {
           "key": "chip-recipe",
-          "label": "Recipe: Just build"
+          "label": "Workflow: Just build"
         }
       },
-      "expect": "The Recipe chip is there and says Just build"
+      "expect": "The Workflow chip is there and says Just build"
     },
     {
       "do": "click",
@@ -74,7 +74,7 @@
           "key": "chip-recipe-plan-build-review"
         }
       },
-      "expect": "The menu lists the three recipes",
+      "expect": "The menu lists the three workflows",
       "within": 10
     },
     {
@@ -93,12 +93,12 @@
           }
         ]
       },
-      "expect": "Each recipe has its one sentence"
+      "expect": "Each workflow has its one sentence"
     },
     {
       "do": "snap",
       "name": "recipe-menu",
-      "expect": "The Recipe menu with its three recipes"
+      "expect": "The Workflow menu with its three workflows"
     },
     {
       "do": "click",
@@ -111,7 +111,7 @@
       "until": {
         "see": {
           "key": "chip-recipe",
-          "label": "Recipe: Build, then review"
+          "label": "Workflow: Build, then review"
         }
       },
       "expect": "The chip says Build, then review",

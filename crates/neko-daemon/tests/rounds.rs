@@ -42,7 +42,7 @@ fn hourly(c: &mut Client, name: &str, words: &str) -> Round {
 
 fn round(c: &mut Client, id: &str) -> Round {
     match c.request(Request::ListRounds).unwrap() {
-        Reply::Rounds { rounds, .. } => rounds.into_iter().find(|r| r.id == id).expect("the round is listed"),
+        Reply::Rounds { rounds, .. } => rounds.into_iter().find(|r| r.id == id).expect("the schedule is listed"),
         r => panic!("list_rounds: {r:?}"),
     }
 }
@@ -146,7 +146,7 @@ fn a_round_becomes_due_and_starts_by_itself_and_an_unattended_step_that_would_as
     mode(&mut c, PermissionMode::Ask);
     let r = hourly(&mut c, "Run tests", "Run the tests [fake:hook-shell]");
     clock(&mut c, 61);
-    let task = wait_for("the task a round made", || tasks_of(&mut c, &r.id).into_iter().next());
+    let task = wait_for("the task a schedule made", || tasks_of(&mut c, &r.id).into_iter().next());
     let due = task.round.as_ref().unwrap().due_ms.unwrap();
     assert!(due > r.created_ms && due <= r.created_ms + 61 * MIN + 5_000, "due an hour after it was made");
     // The same step waits for the person, as it does in a task the person made: the permission mode is the one in Settings.
@@ -189,7 +189,7 @@ fn a_round_becomes_due_and_starts_by_itself_and_an_unattended_step_that_would_as
     wait_for("the task to end", || tasks_of(&mut c, &r.id).into_iter().find(|t| t.status == TaskStatus::Done));
     clock(&mut c, 181);
     let h = wait_for("the paused skip", || Some(history(&mut c, &r.id)).filter(|h| h.len() == 3));
-    assert_eq!((h[0].kind, h[0].reason.as_deref()), (RunKind::Skipped, Some("Every round was paused.")));
+    assert_eq!((h[0].kind, h[0].reason.as_deref()), (RunKind::Skipped, Some("Every schedule was paused.")));
     assert_eq!(tasks_of(&mut c, &r.id).len(), 1);
     assert_eq!(c.request(Request::SetRoundsPaused { paused: false }).unwrap(), Reply::Ok);
     clock(&mut c, 241);
@@ -228,7 +228,7 @@ fn runs_that_failed_because_the_provider_was_busy_never_turn_the_round_off() {
     }
     std::thread::sleep(Duration::from_millis(500));
     let row = round(&mut c, &r.id);
-    assert!(row.on && row.status != RoundStatus::Braked, "four busy runs in a row are not the round's fault: {row:?}");
+    assert!(row.on && row.status != RoundStatus::Braked, "four busy runs in a row are not the schedule's fault: {row:?}");
 }
 
 #[test]
@@ -287,7 +287,7 @@ fn a_retired_cats_round_says_so_and_a_round_cannot_run_now_while_its_task_works(
     assert_eq!(c.request(Request::StopTask { task: task.id.clone() }).unwrap(), Reply::Ok);
     wait_for("the task to stop", || tasks_of(&mut c, &r.id).into_iter().find(|t| t.status == TaskStatus::Stopped));
     assert!(matches!(c.request(Request::RetireCat { cat: "cat_tofu".into() }).unwrap(), Reply::Cat { .. }));
-    let view = wait_for("the round to say so", || Some(round(&mut c, &r.id)).filter(|r| r.status == RoundStatus::CatRetired));
+    let view = wait_for("the schedule to say so", || Some(round(&mut c, &r.id)).filter(|r| r.status == RoundStatus::CatRetired));
     assert_eq!(view.note.as_deref(), Some("tofu is retired."));
     assert_eq!(code(c.request(Request::RunRoundNow { round: r.id.clone() }).unwrap()), Some(ErrorCode::Refused));
 }

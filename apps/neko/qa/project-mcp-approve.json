@@ -1,7 +1,7 @@
 {
   "name": "project-mcp-approve",
   "title": "Project MCP servers: one card per project, approved servers reach only that project's threads",
-  "about": "Two folders are added as projects. acme-api has a .mcp.json with one server (the fake MCP server) that is handed GH_TOKEN and REGION. Needs you shows one card for the project with the exact command and the variable names, never the value. Allow all approves it. A thread in acme-api gets the server (its tool asks); a thread in acme-web does not have it.",
+  "about": "Two folders are added as projects. acme-api has a .mcp.json with one server (the fake MCP server) that is handed GH_TOKEN and REGION. Inbox shows one card for the project with the exact command and the variable names, never the value. Allow all approves it. A thread in acme-api gets the server (its tool asks); a thread in acme-web does not have it.",
   "cli": [
     "fake"
   ],
@@ -118,7 +118,7 @@
           "key": "need-project-mcp:*-approve"
         }
       },
-      "expect": "Allow all: the card leaves Needs you"
+      "expect": "Allow all: the card leaves Inbox"
     },
     {
       "do": "key",

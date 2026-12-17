@@ -36,7 +36,7 @@ fn the_page_has_its_five_sections_in_order_and_says_what_the_folder_brings() {
     for size in SIZES {
         for dark in [false, true] {
             let rt = runtime(size, dark, scene("project-page"));
-            for words in ["Running now", "Cats here", "Threads", "Rounds here", "What it brings"] {
+            for words in ["Working", "Cats here", "Threads", "Schedules here", "Setup"] {
                 assert!(has_text(&rt, words), "{words} at {size:?}");
             }
             let y = |k: &str| rt.find(k).unwrap_or_else(|| panic!("no {k}")).1;
@@ -68,7 +68,7 @@ fn a_project_with_nothing_in_it_says_so_in_plain_words() {
     assert_eq!(text_of(&rt, "project-running-empty"), "Nothing is running here. A thread you start in this project shows here while it works.");
     assert_eq!(text_of(&rt, "project-cats-empty"), "No cat has worked here yet. A cat that works in this project is listed here.");
     assert_eq!(text_of(&rt, "project-threads-empty"), "No threads in this project yet. Start one from New thread.");
-    assert!(text_of(&rt, "project-rounds-empty").starts_with("No rounds here."));
+    assert!(text_of(&rt, "project-rounds-empty").starts_with("No schedules here."));
     assert_eq!(text_of(&rt, "project-brings-mcp-value"), "none (no .mcp.json servers)");
     assert!(!exists(&rt, "project-brings-review"), "nothing to review");
 }
@@ -85,7 +85,7 @@ fn the_page_moves_when_a_run_starts_and_ends_with_no_request_of_its_own() {
     settle(&mut rt);
     assert!(!exists(&rt, &format!("project-running-{}", id.0)), "a finished thread is not running");
     assert!(exists(&rt, &format!("project-thread-{}", id.0)), "it is still in Threads");
-    assert!(!exists(&rt, "project-running-cat-cat_tofu-words"), "a cat with nothing on here and no round here is not running");
+    assert!(!exists(&rt, "project-running-cat-cat_tofu-words"), "a cat with nothing on here and no schedule here is not running");
     assert_eq!(text_of(&rt, "project-cat-cat_tofu-words"), "napping", "but it is still one of the cats here");
     // A run starts again: it is back at once.
     let mut again = working(&rt);
@@ -122,7 +122,7 @@ fn the_sidebar_name_opens_the_page_and_the_chevron_only_folds() {
     click(&mut rt, "ws-ws_acme-open");
     assert_eq!(rt.state.project_open.as_deref(), Some("ws_acme"));
     assert_eq!(rt.state.window_title(), "acme-api — project");
-    assert!(has_text(&rt, "Running now"));
+    assert!(has_text(&rt, "Working"));
 }
 
 #[test]
@@ -154,7 +154,7 @@ fn command_k_lists_the_project_as_open_project_and_return_opens_its_page() {
     rt.update(|s, _| s.palette_choose("project:ws_acme", false));
     settle(&mut rt);
     assert_eq!(rt.state.project_open.as_deref(), Some("ws_acme"));
-    assert!(has_text(&rt, "Running now"));
+    assert!(has_text(&rt, "Working"));
 }
 
 #[test]

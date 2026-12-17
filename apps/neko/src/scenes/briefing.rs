@@ -286,7 +286,7 @@ pub fn briefing_cattains(s: &mut App) {
     s.open_briefing();
 }
 
-/// Two requests began to wait in the window and nothing else happened: nothing is "caught up", the headline says "2 need you".
+/// Two requests began to wait in the window and nothing else happened: nothing is "caught up", the headline says "2 waiting for you".
 pub fn briefing_waiting(s: &mut App) {
     quiet_morning(s);
     s.tasks.clear();

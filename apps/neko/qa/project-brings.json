@@ -126,7 +126,7 @@
     {
       "do": "snap",
       "name": "brings",
-      "expect": "What it brings"
+      "expect": "Setup"
     },
     {
       "do": "click",

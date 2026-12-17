@@ -381,7 +381,7 @@ pub const BRIEFING_NOTE: &str = "neko.briefing";
 pub fn briefing_note(counts: &neko_protocol::BriefingCounts, body: &str) -> Note {
     Note {
         id: BRIEFING_NOTE.into(),
-        title: format!("Your briefing: {}", counts.headline()),
+        title: format!("Catch up: {}", counts.headline()),
         body: short(body, BODY_CHARS),
         info: vec![("briefing".to_owned(), "1".to_owned()), ("url".to_owned(), crate::deeplink::BRIEFING_URL.to_owned())],
         buttons: Vec::new(),
@@ -446,7 +446,7 @@ pub fn note_for(item: &NeedsItem, whose: &Whose) -> Note {
         Need::Permission { permission: p } => {
             info.push(("permission".into(), p.id.0.clone()));
             // A subagent's request says which one asks: "Kitten 1 wants to edit a file".
-            let body = short(&format!("Needs you: {}", wants_words(item)), BODY_CHARS);
+            let body = short(&format!("Inbox: {}", wants_words(item)), BODY_CHARS);
             if p.destructive {
                 // The destructive form has no default and never confirms from a banner: the notification only opens the task.
                 info.push(("destructive".into(), "1".into()));
@@ -457,7 +457,7 @@ pub fn note_for(item: &NeedsItem, whose: &Whose) -> Note {
             } else {
                 // The banner's buttons have fixed titles (rune-notify registers a category's actions once, with `&'static str` titles), so
                 // the rule "Always allow" would make is said in the body instead.
-                let body = short(&format!("Needs you: {} \u{b7} Always allow means {}", wants_words(item), p.always), BODY_CHARS);
+                let body = short(&format!("Inbox: {} \u{b7} Always allow means {}", wants_words(item), p.always), BODY_CHARS);
                 let b = vec![
                     Button::Action { id: ALLOW_ONCE, label: "Allow once" },
                     Button::Action { id: ALWAYS_ALLOW, label: "Always allow" },
@@ -469,21 +469,21 @@ pub fn note_for(item: &NeedsItem, whose: &Whose) -> Note {
         Need::Question { run, question, kitten, via, .. } => {
             info.push(("run".into(), run.0.clone()));
             let from = kitten.as_deref().map(|k| format!("{}: ", crate::subagents::question_says(Some(k), via))).unwrap_or_default();
-            (short(&format!("Needs you: {from}{question}"), BODY_CHARS), vec![Button::Reply { id: REPLY, placeholder: "Your answer", label: "Send" }])
+            (short(&format!("Inbox: {from}{question}"), BODY_CHARS), vec![Button::Reply { id: REPLY, placeholder: "Your answer", label: "Send" }])
         }
         // A run that ended badly waits in Needs you, so the thread's word is "Needs you" here as on every other surface.
-        Need::Failure { .. } => (short(&format!("Needs you: {}", wants_words(item)), BODY_CHARS), Vec::new()),
+        Need::Failure { .. } => (short(&format!("Inbox: {}", wants_words(item)), BODY_CHARS), Vec::new()),
         // Approving a plugin is never done from a banner: the notification only opens the list.
         Need::Plugin { ask } => {
             info.push(("plugin".into(), ask.plugin.clone()));
             (short(&crate::plugins::note_words(ask), BODY_CHARS), Vec::new())
         }
         // A Cattain's change to its own rules is read whole before it is applied: the notification only opens it.
-        Need::Proposal { .. } => (short(&format!("Needs you: {}", wants_words(item)), BODY_CHARS), Vec::new()),
+        Need::Proposal { .. } => (short(&format!("Inbox: {}", wants_words(item)), BODY_CHARS), Vec::new()),
         // The merge is the person's to settle in the thread: the notification only opens it.
-        Need::MergeConflict { kitten, files, .. } => (short(&format!("Needs you: {}: {}", crate::land_view::conflict_words(kitten, files.len()), files.join(", ")), BODY_CHARS), Vec::new()),
+        Need::MergeConflict { kitten, files, .. } => (short(&format!("Inbox: {}: {}", crate::land_view::conflict_words(kitten, files.len()), files.join(", ")), BODY_CHARS), Vec::new()),
         // Starting kittens and signing in are the person's to do in Neko or in Terminal: the notification only opens it.
-        Need::Drafts { .. } | Need::Account { .. } | Need::Limit { .. } => (short(&format!("Needs you: {}", wants_words(item)), BODY_CHARS), Vec::new()),
+        Need::Drafts { .. } | Need::Account { .. } | Need::Limit { .. } => (short(&format!("Inbox: {}", wants_words(item)), BODY_CHARS), Vec::new()),
         // A suggestion is never posted (`NeedsItem::is_low`); the arm only keeps the match whole.
         Need::CatSuggestion { name, purpose, .. } => (short(&format!("Claude suggests a cat: {name} \u{b7} {purpose}"), BODY_CHARS), Vec::new()),
     };
@@ -491,7 +491,7 @@ pub fn note_for(item: &NeedsItem, whose: &Whose) -> Note {
     // kitten's request in its thread stays the thread's: the kitten asks, not the Cattain.)
     let asks = matches!(item.need, Need::Question { .. } | Need::Proposal { .. }) || matches!(item.need, Need::Permission { .. }) && item.subagent.is_none();
     let (title, body) = match whose {
-        Whose::Cattain(name) if asks => (format!("{name} asks"), body.strip_prefix("Needs you: ").map(str::to_owned).unwrap_or(body)),
+        Whose::Cattain(name) if asks => (format!("{name} asks"), body.strip_prefix("Inbox: ").map(str::to_owned).unwrap_or(body)),
         _ => (titled(&item.title, whose), body),
     };
     Note { id: note_id(&key_of(item)), title, body, info, buttons }
@@ -528,9 +528,9 @@ fn draft_words(item: &NeedsItem, p: &neko_protocol::Permission) -> String {
     let behind = p.draft.as_ref().map_or(0, |d| d.behind);
     let who = if item.cat_name.is_empty() { "Claude".to_owned() } else { item.cat_name.clone() };
     if behind > 0 {
-        return format!("Needs you: {who} has {} drafts to send", behind + 1);
+        return format!("Inbox: {who} has {} drafts to send", behind + 1);
     }
-    format!("Needs you: {}", wants_words(item))
+    format!("Inbox: {}", wants_words(item))
 }
 
 /// What a click on a notification asks for.
@@ -736,7 +736,7 @@ mod tests {
         let sent = r.take();
         let p = posted(&sent);
         assert_eq!(p.len(), 1);
-        assert_eq!((p[0].id.as_str(), p[0].title.as_str(), p[0].body.as_str()), ("neko.task.task_00000000000000000000000001", "Run the tests", "Needs you: Wants to run cargo test \u{b7} Always allow means cargo test"));
+        assert_eq!((p[0].id.as_str(), p[0].title.as_str(), p[0].body.as_str()), ("neko.task.task_00000000000000000000000001", "Run the tests", "Inbox: Wants to run cargo test \u{b7} Always allow means cargo test"));
         assert_eq!(
             p[0].buttons,
             vec![Button::Action { id: ALLOW_ONCE, label: "Allow once" }, Button::Action { id: ALWAYS_ALLOW, label: "Always allow" }, Button::Action { id: DENY, label: "Deny" }],
@@ -748,16 +748,16 @@ mod tests {
         let d = note_for(&perm(T2, true), &Whose::Thread);
         assert!(d.buttons.is_empty(), "a destructive request's notification only opens the thread: {d:?}");
         let q = note_for(&question(T2), &Whose::Thread);
-        assert_eq!((q.body.as_str(), &q.buttons[..]), ("Needs you: Should I rename all four?", &[Button::Reply { id: REPLY, placeholder: "Your answer", label: "Send" }][..]));
+        assert_eq!((q.body.as_str(), &q.buttons[..]), ("Inbox: Should I rename all four?", &[Button::Reply { id: REPLY, placeholder: "Your answer", label: "Send" }][..]));
         let f = note_for(&failure(T2), &Whose::Thread);
-        assert_eq!((f.body.as_str(), f.buttons.len()), ("Needs you: Claude Code is not signed in", 0));
+        assert_eq!((f.body.as_str(), f.buttons.len()), ("Inbox: Claude Code is not signed in", 0));
         // A kitten's question the agent passed up says whose it is.
         let mut up = question(T2);
         if let Need::Question { kitten, via, .. } = &mut up.need {
             *kitten = Some("1.2".into());
             *via = vec!["1".into()];
         }
-        assert_eq!(note_for(&up, &Whose::Thread).body, "Needs you: Kitten 1.2 asks (via Kitten 1 and Claude): Should I rename all four?");
+        assert_eq!(note_for(&up, &Whose::Thread).body, "Inbox: Kitten 1.2 asks (via Kitten 1 and Claude): Should I rename all four?");
     }
 
     #[test]
@@ -777,10 +777,10 @@ mod tests {
         let mut kitten = perm(T1, false);
         kitten.subagent = Some("1".into());
         assert_eq!(note_for(&kitten, &miso).title, "Run the tests");
-        assert_eq!(note_for(&failure(T1), &miso).body, "Needs you: Claude Code is not signed in");
+        assert_eq!(note_for(&failure(T1), &miso).body, "Inbox: Claude Code is not signed in");
         let crew = Whose::Crew("miso".into());
         let p = note_for(&perm(T2, false), &crew);
-        assert_eq!((p.title.as_str(), p.body.as_str()), ("Run the tests (miso's clowder)", "Needs you: Wants to run cargo test \u{b7} Always allow means cargo test"));
+        assert_eq!((p.title.as_str(), p.body.as_str()), ("Run the tests (miso's clowder)", "Inbox: Wants to run cargo test \u{b7} Always allow means cargo test"));
         assert_eq!(note_for(&question(T2), &crew).title, "Rename the button (miso's clowder)");
         assert_eq!(titled("Fix login", &Whose::Thread), "Fix login");
         // The list as the app hands it: each item worded by whose it is, once.
@@ -807,7 +807,7 @@ mod tests {
         assert_eq!(posted(&r.take()).len(), 1, "in front, but in a different thread");
         let in_list = Here { front: true, task: None, needs_view: true, ..Here::default() };
         n.needs(&[perm(T1, false), question(T2), failure("task_00000000000000000000000003"), failure("task_00000000000000000000000004")], &in_list);
-        assert!(r.take().is_empty(), "the Needs you list shows it");
+        assert!(r.take().is_empty(), "the Inbox list shows it");
         let home = Here { front: true, task: None, needs_view: false, ..Here::default() };
         n.needs(&[failure("task_00000000000000000000000005")], &home);
         assert_eq!(posted(&r.take()).len(), 1, "Home does not show it");
@@ -891,8 +891,8 @@ mod tests {
         let sent = r.take();
         let p = posted(&sent);
         assert_eq!(p.len(), 1);
-        assert_eq!((p[0].id.as_str(), p[0].title.as_str(), p[0].body.as_str()), ("neko.briefing", "Your briefing: 3 finished, 1 needs you", "mochi asks: Run a command: cargo test"));
-        assert!(p[0].buttons.is_empty(), "no actions: a click opens the Briefing");
+        assert_eq!((p[0].id.as_str(), p[0].title.as_str(), p[0].body.as_str()), ("neko.briefing", "Catch up: 3 finished, 1 waiting for you", "mochi asks: Run a command: cargo test"));
+        assert!(p[0].buttons.is_empty(), "no actions: a click opens the Catch up");
         assert_eq!(read_click(None, None, &p[0].info), ClickDo::OpenBriefing);
         assert!(p[0].info.contains(&("url".to_owned(), "neko://briefing".to_owned())));
         // Opening the Briefing takes it back, once.

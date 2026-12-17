@@ -47,7 +47,7 @@ mod tests {
     fn the_briefing_link_is_read_strictly() {
         assert!(is_briefing("neko://briefing") && is_briefing("NEKO://briefing/") && is_briefing(BRIEFING_URL));
         for bad in ["neko://briefing/more", "neko://briefing?x=1", "neko://briefings", "neko://briefing#top", "neko:briefing", "https://briefing", "neko://task/briefing", ""] {
-            assert!(!is_briefing(bad), "{bad:?} is not the briefing link");
+            assert!(!is_briefing(bad), "{bad:?} is not the catch up link");
         }
         assert_eq!(parse("neko://briefing"), None, "it is not a task link");
     }

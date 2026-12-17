@@ -1,7 +1,7 @@
 {
   "name": "pager-next-thread",
-  "title": "Shift-command-period goes to the next thread that needs you",
-  "about": "In ask mode two threads each wait on the person: the first on a plan, the second on a question. Shift-command-period from the second opens the first (Needs you's order wraps), command-return approves the plan, and shift-command-period again lands on the question, where a digit answers it. Keys only after the two messages. The real window's accessibility tree goes stale (voiceover.md), so a window run keeps the pictures and the daemon-side outcome; the words are checked headless.",
+  "title": "Shift-command-period goes to the next thread that is waiting for you",
+  "about": "In ask mode two threads each wait on the person: the first on a plan, the second on a question. Shift-command-period from the second opens the first (Inbox's order wraps), command-return approves the plan, and shift-command-period again lands on the question, where a digit answers it. Keys only after the two messages. The real window's accessibility tree goes stale (voiceover.md), so a window run keeps the pictures and the daemon-side outcome; the words are checked headless.",
   "cli": [
     "fake"
   ],

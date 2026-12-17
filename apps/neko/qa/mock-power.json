@@ -1,7 +1,7 @@
 {
   "name": "mock-power",
   "title": "Fake data, real code: the Power user's store under the real daemon and app, changed by real requests",
-  "about": "neko-mock-store writes a real store (the Power user preset: 8 projects, 120 threads, 6 cats, 2 rounds, 2 failed threads) into the data folder before the real debug daemon opens it, with the fake CLI as claude. The real, unchanged app is open on it: Needs you says 2 (the failed threads) and the sidebar lists the cats and the projects. Then two normal create_task requests start threads whose words carry the fake CLI's permission script: two real requests wait, and the pill rises to 4 as it would in life. Nothing here calls a model, and nothing is a mock request (docs/knowledge/mocking.md).",
+  "about": "neko-mock-store writes a real store (the Power user preset: 8 projects, 120 threads, 6 cats, 2 schedules, 2 failed threads) into the data folder before the real debug daemon opens it, with the fake CLI as claude. The real, unchanged app is open on it: Inbox says 2 (the failed threads) and the sidebar lists the cats and the projects. Then two normal create_task requests start threads whose words carry the fake CLI's permission script: two real requests wait, and the pill rises to 4 as it would in life. Nothing here calls a model, and nothing is a mock request (docs/knowledge/mocking.md).",
   "cli": [
     "fake"
   ],
@@ -23,7 +23,7 @@
         }
       },
       "within": 30,
-      "expect": "Needs you counts 2: the two failed threads of the stored Power user"
+      "expect": "Inbox counts 2: the two failed threads of the stored Power user"
     },
     {
       "do": "assert",

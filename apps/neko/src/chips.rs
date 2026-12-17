@@ -483,7 +483,7 @@ pub fn chips(s: &App, t: &Theme, layer: &mut Vec<El>) -> Option<El> {
         let shown = s.recipe_shown();
         let chosen = subject.choices.recipe.is_some();
         let help = format!("How this thread's work is run: {} (\u{2318}\u{21e7}R)", shown.sentence());
-        let face_r = face(t, "chip-recipe", "Recipe", shown.name(), if compact { shown.short() } else { shown.name() }, chosen, help, open == Some(Chip::Recipe));
+        let face_r = face(t, "chip-recipe", "Workflow", shown.name(), if compact { shown.short() } else { shown.name() }, chosen, help, open == Some(Chip::Recipe));
         let rows: Vec<DropdownMenuItem<App>> = neko_protocol::recipes::Recipe::ALL
             .iter()
             .map(|r| {
@@ -491,7 +491,7 @@ pub fn chips(s: &App, t: &Theme, layer: &mut Vec<El>) -> Option<El> {
                 row_of(&format!("chip-recipe-{}", r.key()), r.name(), shown == r, std::rc::Rc::new(move |s: &mut App| s.choose_recipe(r))).description(r.sentence())
             })
             .collect();
-        group = group.child(menu(t, layer, "chip-recipe-menu", "Recipe", face_r, open == Some(Chip::Recipe), 560.0, rows));
+        group = group.child(menu(t, layer, "chip-recipe-menu", "Workflow", face_r, open == Some(Chip::Recipe), 560.0, rows));
     }
 
     // Model.

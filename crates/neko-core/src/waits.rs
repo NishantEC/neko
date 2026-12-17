@@ -586,7 +586,7 @@ pub fn wake_element(w: &WakeRow, when: Option<String>) -> String {
 pub fn round_element(w: &WakeRow, when: Option<String>) -> String {
     let at = when.map(|t| format!(" due=\"{}\"", attr(&t))).unwrap_or_default();
     format!(
-        "<neko-wake kind=\"round\" round=\"{}\"{at}>\n{}\n</neko-wake>\nThis is your standing round, written by the person. Do it now, in this thread, then update DIGEST.md and NOTES.md and end your turn.",
+        "<neko-wake kind=\"round\" round=\"{}\"{at}>\n{}\n</neko-wake>\nThis is your standing schedule, written by the person. Do it now, in this thread, then update DIGEST.md and NOTES.md and end your turn.",
         attr(&w.title),
         escape(w.summary.trim())
     )

@@ -158,7 +158,7 @@
         }
       },
       "within": 240,
-      "expect": "The kitten's command waits in Needs you (Ask mode)"
+      "expect": "The kitten's command waits in Inbox (Ask mode)"
     },
     {
       "do": "key",

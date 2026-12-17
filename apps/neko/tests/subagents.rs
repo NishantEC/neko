@@ -299,7 +299,7 @@ fn needs_you_reads_subagent_1_asks_with_the_thread_as_its_quiet_line_and_opens_t
     assert!(has_key(&rt, "subagent-readonly"));
     // Its notification: the number asks, not a cat.
     let note = neko_app::notify::note_for(&item, &neko_app::notify::Whose::Thread);
-    assert!(note.body.starts_with("Needs you: Kitten 1 wants to "), "{}", note.body);
+    assert!(note.body.starts_with("Inbox: Kitten 1 wants to "), "{}", note.body);
 }
 
 #[test]
@@ -434,8 +434,8 @@ fn a_subagents_request_turns_its_threads_mark_amber_and_the_right_side_says_the_
     let key = format!("thread-{}", thread.id.0);
     let n = node(&rt, &key);
     let d = str_of(&n, "description");
-    assert!(d.starts_with("Needs you \u{b7} ") && d.contains(" \u{b7} Kitten 1,"), "the row names the subagent: {d}");
-    assert!(rt.elements().into_iter().find(|e| e.key.as_deref() == Some(&format!("{key}-state"))).and_then(|e| e.text).as_deref() == Some("Needs you"), "its second line");
+    assert!(d.starts_with("Waiting for you \u{b7} ") && d.contains(" \u{b7} Kitten 1,"), "the row names the subagent: {d}");
+    assert!(rt.elements().into_iter().find(|e| e.key.as_deref() == Some(&format!("{key}-state"))).and_then(|e| e.text).as_deref() == Some("Waiting for you"), "its second line");
     // The row says what its mark says: a thread behind an amber dot is never "Working".
     assert!(!d.contains("Working") && !d.ends_with("working"), "{d}");
 }

@@ -117,7 +117,7 @@
         "see": {
           "role": "option",
           "label": "Sort the notes",
-          "name": "Needs you"
+          "name": "Inbox"
         }
       },
       "within": 25,

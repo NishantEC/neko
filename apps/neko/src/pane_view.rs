@@ -98,7 +98,7 @@ fn needs(s: &App, t: &Theme, root: &TaskId) -> Option<El> {
             None => s.close_sheet(),
         }));
     }
-    Some(section(t, "pane-needs", "Needs you", Some(items.len()), rows))
+    Some(section(t, "pane-needs", "Inbox", Some(items.len()), rows))
 }
 
 /// The "always" rules this thread and its kittens hold: what each lets go ahead, when it was answered, and Remove (it stops applying
@@ -435,7 +435,7 @@ fn put_away(s: &App, t: &Theme, root: &TaskId) -> Option<El> {
     if task.settled {
         buttons = buttons.child(Button::<App>::new("overview-unsettle", "Bring back").variant(ButtonVariant::Secondary).size(Size::Sm).on_press(move |s: &mut App| s.settle_thread(&id, false)).build(t));
     } else if task.status == TaskStatus::Done && task.thread_status != neko_protocol::ThreadStatus::Working {
-        buttons = buttons.child(Button::<App>::new("overview-settle", "Settle").variant(ButtonVariant::Secondary).size(Size::Sm).on_press(move |s: &mut App| s.settle_thread(&id, true)).build(t));
+        buttons = buttons.child(Button::<App>::new("overview-settle", "Put away").variant(ButtonVariant::Secondary).size(Size::Sm).on_press(move |s: &mut App| s.settle_thread(&id, true)).build(t));
     }
     let id = task.id.clone();
     buttons = if task.snoozed() {
@@ -446,7 +446,7 @@ fn put_away(s: &App, t: &Theme, root: &TaskId) -> Option<El> {
     let said = if task.snoozed() {
         task.snoozed_until_ms.map(|at| format!("Snoozed until {}.", crate::threads::when(s.now_ms, s.utc_offset_s, at)))
     } else if task.settled {
-        Some("Settled: it waits in the Settled line. New activity brings it back.".to_owned())
+        Some("Put away: it waits in the Put away line. New activity brings it back.".to_owned())
     } else {
         None
     };
@@ -537,7 +537,7 @@ fn overview_body(s: &App, t: &Theme, root: &TaskId) -> El {
         page = page.child(p);
     }
     if !any {
-        page = page.child(text("Nothing here yet. What needs you, the kittens, the changes and the folder show here as they come.").key("pane-overview-empty").font(t.ty.sm).color(t.ink_faint()).wrap().min_w(0.0));
+        page = page.child(text("Nothing here yet. What is waiting for you, the kittens, the changes and the folder show here as they come.").key("pane-overview-empty").font(t.ty.sm).color(t.ink_faint()).wrap().min_w(0.0));
     }
     // The terminal and the dev server are always offered; they do not count as something to show either.
     page = page.child(crate::terminal_view::overview_section(s, t, root));

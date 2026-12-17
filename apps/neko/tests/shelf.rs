@@ -123,9 +123,9 @@ fn settled_threads_wait_in_homes_quiet_line_with_their_count_that_opens_in_place
     let settled = rt.state.tasks.iter().filter(|t| t.listed() && t.settled && !t.archived).count();
     assert_eq!(settled, 5);
     assert!(rows_of(&rt, &web).is_empty() && rows_of(&rt, &acme).is_empty(), "closed: the settled threads are not rows");
-    assert_eq!(rest_words(&rt), "5 settled", "the quiet line counts them");
+    assert_eq!(rest_words(&rt), "5 put away", "the quiet line counts them");
     let line = nodes(&rt.accessibility_json()).into_iter().find(|(_, n)| str_of(n, "key") == "side-rest").map(|(_, n)| n).expect("the quiet line");
-    assert_eq!(str_of(&line, "name"), "5 settled", "it says how many are inside, in words");
+    assert_eq!(str_of(&line, "name"), "5 put away", "it says how many are inside, in words");
     click(&mut rt, "side-rest");
     for id in [&web, &acme] {
         assert_eq!(rows_of(&rt, id), [format!("rest-{}", id.0)], "pressed open, each is one row under the line");
@@ -177,7 +177,7 @@ fn a_thread_that_is_pinned_and_archived_is_in_neither_place() {
 fn the_row_menu_offers_pin_settle_and_archive_and_says_which_way() {
     let rt = runtime((1200.0, 800.0), false, scene("threads-pinned-menu"));
     let t = texts(&rt);
-    for want in ["Unpin", "Settle", "Archive", "Mark as read"] {
+    for want in ["Unpin", "Put away", "Archive", "Mark as read"] {
         assert!(t.iter().any(|x| x == want), "{want} in {t:?}");
     }
     let rt = runtime((1200.0, 800.0), false, scene("threads-row-menu"));
@@ -188,7 +188,7 @@ fn the_row_menu_offers_pin_settle_and_archive_and_says_which_way() {
 fn the_band_menu_has_the_same_three() {
     let rt = runtime((1200.0, 800.0), false, scene("thread-band-menu"));
     let t = texts(&rt);
-    for want in ["Pin to top", "Settle", "Archive", "All changes", "Remove thread…"] {
+    for want in ["Pin to top", "Put away", "Archive", "All changes", "Remove thread…"] {
         assert!(t.iter().any(|x| x == want), "{want} in {t:?}");
     }
 }
@@ -197,7 +197,7 @@ fn the_band_menu_has_the_same_three() {
 fn a_toast_says_what_happened_with_an_undo_and_is_read_out_politely() {
     let mut rt = runtime((1200.0, 800.0), false, scene("threads-toast-settled"));
     let all = nodes(&rt.accessibility_json());
-    let toast = all.iter().find(|(_, n)| str_of(n, "role") == "status" && str_of(n, "name") == "Settled");
+    let toast = all.iter().find(|(_, n)| str_of(n, "role") == "status" && str_of(n, "name") == "Put away");
     assert!(toast.is_some(), "a status named Settled");
     assert!(all.iter().any(|(_, n)| str_of(n, "role") == "button" && str_of(n, "name") == "Undo"));
     assert!(all.iter().any(|(_, n)| str_of(n, "role") == "button" && str_of(n, "name") == "Dismiss"));
@@ -257,7 +257,7 @@ fn a_thread_that_works_cannot_be_settled_and_the_toast_says_why() {
     settle(&mut rt);
     press(&mut rt, Key::Command('s'), cmd_shift());
     let toasts: Vec<(String, bool)> = rt.state.toasts.items().map(|(_, s)| (s.title.clone(), s.action.is_some())).collect();
-    assert_eq!(toasts, [("It is working. Settle it when it stops.".to_owned(), false)], "a quiet refusal with no Undo, and no Settled toast");
+    assert_eq!(toasts, [("It is working. Put it away when it stops.".to_owned(), false)], "a quiet refusal with no Undo, and no Settled toast");
 }
 
 #[test]

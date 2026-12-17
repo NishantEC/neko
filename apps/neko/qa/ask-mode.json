@@ -85,11 +85,11 @@
         "see": {
           "role": "option",
           "label": "Run the checks",
-          "name": "Needs you"
+          "name": "Inbox"
         }
       },
       "soft": true,
-      "expect": "The sidebar row says the thread needs you",
+      "expect": "The sidebar row says the thread is waiting for you",
       "window": false
     },
     {

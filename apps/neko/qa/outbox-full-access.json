@@ -111,7 +111,7 @@
         }
       },
       "within": 15,
-      "expect": "It waits in Needs you"
+      "expect": "It waits in Inbox"
     },
     {
       "do": "assert",
@@ -214,7 +214,7 @@
       "do": "wait",
       "until": {
         "see": {
-          "text": "Nothing needs you right now."
+          "text": "Nothing in your inbox."
         }
       },
       "within": 10
@@ -235,7 +235,7 @@
           }
         ]
       },
-      "expect": "Nothing was sent, so Needs you has no Sent from Neko heading to open"
+      "expect": "Nothing was sent, so Inbox has no Sent from Neko heading to open"
     }
   ]
 }

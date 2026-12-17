@@ -463,7 +463,7 @@ pub fn poll(s: &mut App, t: f64, tx: &mut Tx) -> bool {
         if s.badge_set != Some(badge)
             && let Some(w) = &s.window_handle
         {
-            let words = if badge == 1 { "1 thing needs you".to_owned() } else { format!("{badge} things need you") };
+            let words = if badge == 1 { "1 thing is waiting for you".to_owned() } else { format!("{badge} things are waiting for you") };
             w.set_taskbar(rune::Taskbar::new().badge(badge, words));
             s.badge_set = Some(badge);
             notify::log_event(serde_json::json!({"badge": badge}));

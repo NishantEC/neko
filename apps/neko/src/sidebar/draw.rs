@@ -226,7 +226,7 @@ fn rail(t: &Theme, v: &Side) -> El {
         let mut tip = if keys.is_empty() { pl.name().to_owned() } else { format!("{}  {keys}", pl.name()) };
         let mut tl = tile(t, v, pl, sel, i, places.len(), icon);
         if pl == Place::NeedsYou && needs > 0 {
-            tip = format!("Needs you · {needs} waiting  {keys}");
+            tip = format!("Inbox · {needs} waiting  {keys}");
             tl = tl.description(if needs == 1 { "1 waiting".to_owned() } else { format!("{needs} waiting") }).child(count_badge(t, needs, tile_under(t, sel)));
         }
         top = top.child(tl.help(tip).help_side(Edge::Right));
@@ -473,7 +473,7 @@ fn all_cell(t: &Theme, v: &Side) -> El {
 fn cat_doing(t: &Theme, v: &Side, c: usize) -> (&'static str, Color, String) {
     let cat = &v.data.cats[c];
     match cat.state {
-        ThreadState::NeedsYou => ("Needs you", t.c.warning.fg, cat.doing.clone()),
+        ThreadState::NeedsYou => ("Waiting for you", t.c.warning.fg, cat.doing.clone()),
         ThreadState::Failed => ("Stuck", t.c.danger.fg, cat.doing.clone()),
         ThreadState::Working => ("Working", t.ink_muted(), cat.doing.clone()),
         _ => ("Napping", t.ink_faint(), cat.doing.clone()),
@@ -619,8 +619,8 @@ fn project_card(t: &Theme, v: &Side, pi: usize) -> El {
     let open = if latest.len() == 1 { "1 thread".to_owned() } else { format!("{} threads", latest.len()) };
     let said = match needs {
         0 => open,
-        1 => format!("{open}, 1 needs you"),
-        n => format!("{open}, {n} need you"),
+        1 => format!("{open}, 1 waiting for you"),
+        n => format!("{open}, {n} waiting for you"),
     };
     let words = text(p.name.clone()).key(format!("{key}-name")).font(weight(t.ty.sm, t.ty.semibold)).color(t.ink()).truncate().min_w(0.0).shrink().a11y_hidden();
     let name = if p.page {
@@ -677,12 +677,9 @@ fn project_card(t: &Theme, v: &Side, pi: usize) -> El {
     if folded {
         return tile;
     }
+    // A project with nothing open shows just its name: no line says so (and while the daemon's list is on its way, Threads says "Loading…").
     if latest.is_empty() {
-        // One state at a time: while the daemon's list is on its way, Threads says "Loading…" and a card says nothing.
-        if v.loading {
-            return tile;
-        }
-        return tile.child(row().key(format!("{key}-none")).w_full().h(ROW_1).pl(TEXT_X - BODY_X - TILE_PAD).center_y().child(text("Nothing open here").font(t.ty.xs).color(t.ink_faint())));
+        return tile;
     }
     let open = v.is_open(&more_key(&p.id));
     let shown = if open { latest.len().min(CAP) } else { latest.len().min(CARD_ROWS) };
@@ -763,7 +760,7 @@ fn rest_line(t: &Theme, v: &Side) -> Option<El> {
         parts.push(format!("{snoozed} snoozed"));
     }
     if settled > 0 {
-        parts.push(format!("{settled} settled"));
+        parts.push(format!("{settled} put away"));
     }
     if archived > 0 {
         parts.push(format!("{archived} archived"));
@@ -795,7 +792,7 @@ fn rest_line(t: &Theme, v: &Side) -> Option<El> {
         let mut l: Vec<&Thread> = v.data.threads.iter().filter(|x| !super::model::Data::active(x)).collect();
         l.sort_by_key(|x| (x.archived, x.settled, x.idle_s));
         let n = l.len().min(CAP);
-        let mut list = col().key("side-rest-list").role("listbox").label("Snoozed and settled").w_full().gap(ROW_GAP).focus_group();
+        let mut list = col().key("side-rest-list").role("listbox").label("Snoozed and put away").w_full().gap(ROW_GAP).focus_group();
         for (i, th) in l.into_iter().take(n).enumerate() {
             list = list.child(thread_row(t, v, th, "rest-", i, n, super::panel_bg(t), true));
         }
@@ -835,11 +832,11 @@ fn state_word(t: &Theme, th: &Thread) -> Option<(String, Color, bool)> {
         return Some(("Archived".to_owned(), t.ink_muted(), false));
     }
     if th.settled {
-        return Some(("Settled".to_owned(), t.ink_muted(), false));
+        return Some(("Put away".to_owned(), t.ink_muted(), false));
     }
     match th.state {
         ThreadState::Working => Some(("Working".to_owned(), t.ink_muted(), false)),
-        ThreadState::NeedsYou => Some(("Needs you".to_owned(), t.c.warning.fg, true)),
+        ThreadState::NeedsYou => Some(("Waiting for you".to_owned(), t.c.warning.fg, true)),
         ThreadState::Failed => Some(("Failed".to_owned(), t.c.danger.fg, true)),
         ThreadState::Done => Some(("Done".to_owned(), t.ink_muted(), false)),
         // Not started, stopped, waiting or long done: its last line says more than "Idle" (and every row keeps its second line).
@@ -1086,7 +1083,7 @@ fn quiet_empty(t: &Theme, v: &Side, key: &str, icon: &'static rune::Icon, title:
 fn all_threads(t: &Theme, v: &Side, b: El) -> El {
     let mut l: Vec<&Thread> = v.data.threads.iter().filter(|x| super::model::Data::active(x)).collect();
     if l.is_empty() {
-        return b.child(quiet_empty(t, v, "side-empty-threads", &crate::icons::COMPOSE, "No threads yet", "Start one and it shows here, what needs you first.", Some(("side-empty-new", "New thread", Act::NewThread))));
+        return b.child(quiet_empty(t, v, "side-empty-threads", &crate::icons::COMPOSE, "No threads yet", "Start one and it shows here, what is waiting for you first.", Some(("side-empty-new", "New thread", Act::NewThread))));
     }
     l.sort_by_key(|x| thread_rank(x));
     let all = v.is_open(ALL_KEY);

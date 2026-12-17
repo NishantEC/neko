@@ -86,5 +86,5 @@ fn a_request_in_a_thread_is_working_with_the_needs_you_flag_and_a_failure_is_fai
     assert_eq!(get(&mut c, &crashed.id).thread_status, ThreadStatus::Idle, "opened since it failed");
     let signin = create(&mut c, "Hi [fake:signin]");
     let s = task_until(&mut c, &signin.id, "the sign-in failure", |t| t.status == TaskStatus::Failed);
-    assert!(!s.needs_you && s.thread_status == ThreadStatus::Failed, "signing in is the account's one item in Needs you, not the thread's");
+    assert!(!s.needs_you && s.thread_status == ThreadStatus::Failed, "signing in is the account's one item in Inbox, not the thread's");
 }

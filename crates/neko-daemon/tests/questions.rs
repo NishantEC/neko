@@ -187,7 +187,7 @@ fn a_question_only_the_person_can_answer_reaches_them_and_the_answer_goes_back_d
     let r = rig("q-person", &[("NEKO_FAKE_ON_QUESTION", "1=up")]);
     let mut c = r.client();
     let t = create(&mut c, &script(&[start("Plan the migration", &asks(Q))]));
-    until("the question in Needs you", || questions(&mut c).len() == 1);
+    until("the question in Inbox", || questions(&mut c).len() == 1);
     let item = questions(&mut c).remove(0);
     let Need::Question { run, question, kitten: who, via, unanswered, .. } = item.need.clone() else { unreachable!() };
     assert_eq!((question.as_str(), who.as_deref(), via.len(), unanswered), (Q, Some("1"), 0, false), "Kitten 1 asks, via the agent");
@@ -213,7 +213,7 @@ fn questions_go_up_one_level_at_a_time() {
     let mut c = r.client();
     let p1 = format!("[fake:steps]\n{}", start("Check the schema", &asks(Q)));
     let t = create(&mut c, &script(&[start("Plan the migration", &p1)]));
-    until("the question in Needs you", || questions(&mut c).len() == 1);
+    until("the question in Inbox", || questions(&mut c).len() == 1);
     let Need::Question { question, kitten: who, via, .. } = questions(&mut c).remove(0).need else { unreachable!() };
     assert_eq!((question.as_str(), who.as_deref(), via.as_slice()), (Q, Some("1.1"), ["1".to_owned()].as_slice()), "Kitten 1.1 asks, via Kitten 1 and the agent");
     // Kitten 1 was woken by its own kitten's question and passed it up; the thread was woken by Kitten 1's, saying where it came from.
@@ -233,7 +233,7 @@ fn a_question_the_agent_left_unanswered_goes_up_by_itself() {
     let r = rig("q-unanswered", &[]);
     let mut c = r.client();
     let t = create(&mut c, &script(&[start("Plan the migration", &asks(Q))]));
-    until("the question in Needs you", || questions(&mut c).len() == 1);
+    until("the question in Inbox", || questions(&mut c).len() == 1);
     let Need::Question { question, kitten: who, unanswered, .. } = questions(&mut c).remove(0).need else { unreachable!() };
     assert_eq!((question.as_str(), who.as_deref(), unanswered), (Q, Some("1"), true), "Neko passed it on, and says the agent did not answer");
     let last = transcript(&mut c, &t.id).runs.pop().unwrap();
@@ -245,7 +245,7 @@ fn reports_wait_while_the_thread_waits_for_the_persons_answer() {
     let r = rig("q-hold", &[("NEKO_FAKE_ON_QUESTION", "1=up")]);
     let mut c = r.client();
     let t = create(&mut c, &script(&[start("Plan the migration", &asks(Q)), start("Count the tables", "Count them [fake:long:3]")]));
-    until("the question in Needs you", || questions(&mut c).len() == 1);
+    until("the question in Inbox", || questions(&mut c).len() == 1);
     until("Kitten 2 to finish", || find_kitten(&mut c, &t.id, "2").is_some_and(|k| k.status == TaskStatus::Done));
     let before = r.starts();
     std::thread::sleep(Duration::from_millis(1200));
@@ -273,7 +273,7 @@ fn stop_takes_a_waiting_question_back_and_the_tools_refuse_what_they_cannot_do()
             format!("mcp neko ask_person {}", json!({"question": "Pass up what?", "subagent": "1"})),
         ]),
     );
-    until("the unanswered question in Needs you", || questions(&mut c).len() == 1);
+    until("the unanswered question in Inbox", || questions(&mut c).len() == 1);
     let errors: Vec<String> = r.mcp_calls().into_iter().filter(|m| m["error"] == true).map(|m| m["text"].as_str().unwrap_or("").to_owned()).collect();
     assert!(errors.iter().any(|e| e.contains("You have no Kitten 7")), "{errors:?}");
     assert!(errors.iter().any(|e| e.contains("No such tool available: ask_parent")), "a thread is not offered ask_parent: {errors:?}");

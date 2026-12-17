@@ -202,7 +202,7 @@ fn stop_expires_a_waiting_request_at_once_before_the_run_ends() {
     let ended_at = changes.iter().position(|ch| matches!(ch, Change::RunChanged { run } if run.task == ask.id && run.status == RunStatus::Stopped));
     assert!(ended_at.is_none_or(|e| expired_at.unwrap() < e), "the request expires before the run's end is announced: {changes:#?}");
     match c.request(Request::ListNeeds).unwrap() {
-        Reply::Needs { items } => assert!(items.iter().all(|i| i.task != ask.id), "Needs you drops it: {items:?}"),
+        Reply::Needs { items } => assert!(items.iter().all(|i| i.task != ask.id), "Inbox drops it: {items:?}"),
         r => panic!("needs: {r:?}"),
     }
     let late = c.request(Request::AnswerPermission { permission: p.id, decision: Decision::AllowOnce, answers: vec![], note: None }).unwrap();

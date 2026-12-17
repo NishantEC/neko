@@ -96,7 +96,7 @@ fn a_follow_up_sent_as_a_run_finishes_always_starts_a_run_and_keeps_it_working()
         // The run `i` finishes: its RunChanged to done is the moment.
         let end = Instant::now() + T;
         loop {
-            assert!(Instant::now() < end, "round {i}: run {i} did not finish");
+            assert!(Instant::now() < end, "schedule {i}: run {i} did not finish");
             if let Some(ServerMessage::Event { change: Change::RunChanged { run }, .. }) = c.next_event(Duration::from_millis(50)).unwrap()
                 && run.task == t.id
                 && run.status == RunStatus::Done
@@ -110,21 +110,21 @@ fn a_follow_up_sent_as_a_run_finishes_always_starts_a_run_and_keeps_it_working()
         match follow_up(&mut c, &t.id, &words, Some(SendMode::Steer)) {
             Reply::Sent { fate: SendFate::Started { .. } } => started += 1,
             Reply::Sent { fate: SendFate::Queued { .. } } => queued += 1,
-            other => panic!("round {i}: the words had no fate that leads to a run: {other:?}"),
+            other => panic!("schedule {i}: the words had no fate that leads to a run: {other:?}"),
         }
         // A run starts with them, and the thread says Working until that run ends: an older run's end never writes over it.
         let mut running = false;
         let end = Instant::now() + T;
         loop {
-            assert!(Instant::now() < end, "round {i}: no run started with the words");
+            assert!(Instant::now() < end, "schedule {i}: no run started with the words");
             match c.next_event(Duration::from_millis(50)).unwrap() {
                 Some(ServerMessage::Event { change: Change::RunChanged { run }, .. }) if run.task == t.id && run.status == RunStatus::Running => running = true,
                 Some(ServerMessage::Event { change: Change::TaskUpdated { task }, .. }) if task.id == t.id && running => {
-                    assert!(task.status == TaskStatus::Working || task.status == TaskStatus::Done, "round {i}: {:?}", task.status);
+                    assert!(task.status == TaskStatus::Working || task.status == TaskStatus::Done, "schedule {i}: {:?}", task.status);
                     if task.status == TaskStatus::Working {
                         break;
                     }
-                    panic!("round {i}: the thread said Done while the run its words started was going");
+                    panic!("schedule {i}: the thread said Done while the run its words started was going");
                 }
                 Some(ServerMessage::Event { change: Change::PartChanged { part }, .. }) if part.task == t.id && running && matches!(&part.body, PartBody::Person { text } if *text == words) => break,
                 _ => {}

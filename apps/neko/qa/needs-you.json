@@ -1,7 +1,7 @@
 {
   "name": "needs-you",
-  "title": "Needs you: one list of what waits for the person",
-  "about": "In ask mode one thread waits on a permission request; another ends with a question. The Needs you row counts 2; the list shows both under No project, oldest first. Command-Return allows the request once (Return would only open its thread) and the keyboard moves to the question, with its ring; a typed reply is sent with Return; the list is then empty and says so. A second answer to the same question is refused.",
+  "title": "Inbox: one list of what waits for the person",
+  "about": "In ask mode one thread waits on a permission request; another ends with a question. The Inbox row counts 2; the list shows both under No project, oldest first. Command-Return allows the request once (Return would only open its thread) and the keyboard moves to the question, with its ring; a typed reply is sent with Return; the list is then empty and says so. A second answer to the same question is refused.",
   "cli": [
     "fake"
   ],
@@ -130,7 +130,7 @@
         "see": {
           "role": "option",
           "label": "Plan the trip",
-          "name": "Needs you"
+          "name": "Inbox"
         }
       },
       "within": 10,
@@ -145,7 +145,7 @@
         }
       },
       "within": 5,
-      "expect": "The rail's Needs you counts 2"
+      "expect": "The rail's Inbox counts 2"
     },
     {
       "do": "key",
@@ -170,7 +170,7 @@
     {
       "do": "snap",
       "name": "needs-list",
-      "expect": "The Needs you list"
+      "expect": "The Inbox list"
     },
     {
       "do": "key",
@@ -281,7 +281,7 @@
       "until": {
         "see": {
           "key": "needs-empty",
-          "text": "Nothing needs you right now"
+          "text": "Nothing in your inbox."
         }
       },
       "within": 5,
@@ -295,12 +295,12 @@
         },
         "ring": false
       },
-      "expect": "After the last answer the keyboard is on the rail's Needs you"
+      "expect": "After the last answer the keyboard is on the rail's Inbox"
     },
     {
       "do": "snap",
       "name": "needs-empty",
-      "expect": "Nothing needs you right now"
+      "expect": "Nothing in your inbox."
     },
     {
       "do": "sleep",

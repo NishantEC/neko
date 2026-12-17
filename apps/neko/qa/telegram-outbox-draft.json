@@ -33,7 +33,7 @@
     { "do": "add-plugin-folder", "path": "$files/outbox-plugin" },
     { "do": "wait", "until": { "see": { "text": "Waiting for your approval" } }, "within": 15, "expect": "The sending plugin is added and waits" },
     { "do": "key", "key": "cmd+2" },
-    { "do": "wait", "until": { "see": { "key": "need-plugin:*-approve" } }, "within": 15, "expect": "It waits in Needs you" },
+    { "do": "wait", "until": { "see": { "key": "need-plugin:*-approve" } }, "within": 15, "expect": "It waits in Inbox" },
     { "do": "click", "on": { "key": "need-plugin:*-approve" } },
     { "do": "wait", "until": { "gone": { "key": "need-plugin:*-approve" } }, "expect": "Approved" },
     { "do": "daemon", "request": { "type": "create_task", "words": "Tell Asha [fake:mcp]\nmcp acme-outbox send_message {\"to\":\"asha@example.com\",\"text\":\"Hello Asha\"}" }, "save_as": "t" },

@@ -136,7 +136,7 @@ pub fn state_words(task: &Task) -> String {
         parts.push("pinned".to_owned());
     }
     if task.settled {
-        parts.push("settled".to_owned());
+        parts.push("put away".to_owned());
     }
     if task.archived {
         parts.push("archived".to_owned());
@@ -451,7 +451,7 @@ mod tests {
         task.failure_line.clear();
         assert_eq!(second_line(&task, None, None), Line::Failed(format!("Failed \u{b7} {}", neko_protocol::status::NO_CAUSE)), "a failure always has a cause");
         task.needs_you = true;
-        assert_eq!(second_line(&task, None, None), Line::NeedsYou("Needs you".into()), "Needs you comes before Failed; with no item there is no reason");
+        assert_eq!(second_line(&task, None, None), Line::NeedsYou("Waiting for you".into()), "Waiting for you comes before Failed; with no item there is no reason");
         let mut stopped = t("s", 1);
         stopped.status = TaskStatus::Stopped;
         assert_eq!(second_line(&stopped, None, None), Line::Quiet("Stopped \u{b7} You stopped it.".into()));
@@ -471,7 +471,7 @@ mod tests {
         task.last_read_ms = 1;
         task.thread_status = ThreadStatus::Working;
         task.needs_you = true;
-        assert_eq!(state_words(&task), "needs you, working, unread");
+        assert_eq!(state_words(&task), "waiting for you, working, unread");
         task.thread_status = ThreadStatus::Waiting;
         task.needs_you = false;
         assert_eq!(state_words(&task), "waiting, unread");

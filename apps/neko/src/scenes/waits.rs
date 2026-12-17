@@ -150,7 +150,7 @@ pub fn timer_paused(s: &mut App) {
     let (mut book, seq) = turn_one(s, &th, &[WAKE_ME], "The docs branch is pushed and the site is building; that takes about an hour. I'll check again at 18:00 that the install page is live and the old links redirect.");
     let mut sc = Script::new(&th, "none", s.now_ms - 2 * 60_000);
     sc.seq = seq;
-    sc.notice(Tone::Info, "Not woken at 18:00: automatic work was paused.", "The timer was for: Check the install page is live and the old links redirect. Resume automatic work in Rounds, or write here to carry on.");
+    sc.notice(Tone::Info, "Not woken at 18:00: automatic work was paused.", "The timer was for: Check the install page is live and the old links redirect. Resume automatic work in Schedules, or write here to carry on.");
     for p in &mut sc.parts {
         p.run = None;
     }
@@ -170,7 +170,7 @@ pub fn round_standing(s: &mut App) {
     sc.part(PartBody::EventWake { event: EventKind::Round, note: "Morning check".into(), detail: "Look over the open pull requests on acme-api and tell me which are ready to merge.".into(), at_ms: Some(at), from: "round_00000000000000000000000009".into() }, 0, true);
     sc.tool("Bash", "gh pr list --state open", "gh pr list --state open", "12  Fix the install page  docs\n14  Bump the version  release", ToolState::Done, 2);
     sc.tool("Write", "DIGEST.md", "{}", "Wrote the file.", ToolState::Done, 1);
-    sc.say("Two pull requests are open. **acme-api#12** (the install page) passes its checks and is ready; **#14** waits on a review from Lee. I put both under Needs you in the digest.", true);
+    sc.say("Two pull requests are open. **acme-api#12** (the install page) passes its checks and is ready; **#14** waits on a review from Lee. I put both under Inbox in the digest.", true);
     let mut r = run("run_m2", &task, RunStatus::Done, at, 24);
     r.changes = None;
     r.branch = None;

@@ -105,7 +105,7 @@ fn what_finished_is_in_the_briefing_with_its_first_sentence_and_marking_it_read_
     let b = briefing(&mut c);
     assert!(b.is_empty() && b.first && b.read_ms.is_none(), "{b:?}");
     let t = finished_task(&mut c, "Check the docs [fake:plain]");
-    let b = wait_for("the briefing to list it", || Some(briefing(&mut c)).filter(|b| !b.finished.is_empty()));
+    let b = wait_for("the catch up to list it", || Some(briefing(&mut c)).filter(|b| !b.finished.is_empty()));
     let item = &b.finished[0];
     assert_eq!((item.task.clone(), item.end, item.cat_name.as_str()), (t.id.clone(), FinishedEnd::Done, ""), "a thread has no cat to name");
     assert_eq!(item.answer.as_deref(), Some("Hello from the fake Claude Code."), "plain text, the first sentence");
@@ -131,7 +131,7 @@ fn the_briefing_is_pushed_when_its_content_changes_and_not_when_it_does_not() {
     let mut watcher = screen(&d);
     let t = task(&mut c, "Look at the docs [fake:plain]");
     // A finished task changes the briefing: it arrives whole.
-    let b = wait_for("a briefing with the task", || match watcher.next_event(Duration::from_millis(100)).unwrap() {
+    let b = wait_for("a catch up with the task", || match watcher.next_event(Duration::from_millis(100)).unwrap() {
         Some(ServerMessage::Event { change: Change::BriefingChanged { briefing }, .. }) if !briefing.finished.is_empty() => Some(briefing),
         _ => None,
     });
@@ -144,7 +144,7 @@ fn the_briefing_is_pushed_when_its_content_changes_and_not_when_it_does_not() {
             more += 1;
         }
     }
-    assert_eq!(more, 0, "an unchanged briefing is not pushed again");
+    assert_eq!(more, 0, "an unchanged catch up is not pushed again");
 }
 
 #[test]
@@ -157,11 +157,11 @@ fn a_question_and_a_request_are_in_needs_you_first_and_never_also_finished() {
     let b = wait_for("two things waiting", || Some(briefing(&mut c)).filter(|b| b.needs.len() == 2));
     assert!(b.finished.is_empty(), "what waits for the person is not finished");
     assert!(b.needs.iter().any(|n| n.task == q.id) && b.needs.iter().any(|n| n.task == waiting.id));
-    assert_eq!(b.counts().headline(), "2 need you");
+    assert_eq!(b.counts().headline(), "2 waiting for you");
     // The same items Needs you lists, whole, so the app answers them with the cards it already has.
     let Reply::Needs { items } = c.request(Request::ListNeeds).unwrap() else { panic!("needs") };
     assert_eq!(b.needs, items);
-    assert_eq!(b.working.len(), 0, "a run waiting on a request is in Needs you, not still working");
+    assert_eq!(b.working.len(), 0, "a run waiting on a request is in Inbox, not still working");
 }
 
 #[test]
@@ -207,7 +207,7 @@ fn the_morning_posts_one_notification_with_the_counts_and_no_second_the_same_day
     clock(&mut c, start + 3 * HOUR + 2 * MIN);
     let counts = due_within(&mut c, Duration::from_secs(10)).expect("the morning's notification");
     assert_eq!((counts.finished, counts.needs_you, counts.news), (1, 1, true));
-    assert_eq!(counts.headline(), "1 finished, 1 needs you");
+    assert_eq!(counts.headline(), "1 finished, 1 waiting for you");
     // Later the same morning, and later the same day: nothing more.
     for extra in [4 * MIN, HOUR, 5 * HOUR] {
         clock(&mut c, start + 3 * HOUR + 2 * MIN + extra);
@@ -314,7 +314,7 @@ fn the_briefing_reads_the_digest_a_cattain_wrote_and_only_one_that_changed_since
     let mut c = screen(&d);
     let mut other = screen(&d);
     let miso = cattain_writes(&mut c, "cat_miso", r"## Needs you\n- Merge acme#12?\n\n## New\n- Fix login: a PR is open.\n\n## In progress\n- The docs.");
-    let b = wait_for("miso's digest in the briefing", || Some(briefing(&mut c)).filter(|b| !b.cattains.is_empty()));
+    let b = wait_for("miso's digest in the catch up", || Some(briefing(&mut c)).filter(|b| !b.cattains.is_empty()));
     assert_eq!(b.cattains.len(), 1);
     let block = &b.cattains[0];
     assert_eq!((block.name.as_str(), block.needs.as_slice(), block.new.as_slice()), ("miso", &["Merge acme#12?".to_owned()][..], &["Fix login: a PR is open.".to_owned()][..]));

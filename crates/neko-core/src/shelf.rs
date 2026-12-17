@@ -45,7 +45,7 @@ pub fn refusal(t: &Task, shelf: Shelf, on: bool) -> Option<&'static str> {
         return None;
     }
     match (shelf, t.thread_status) {
-        (Shelf::Settle, ThreadStatus::Working) => Some("It is working. Settle it when it stops."),
+        (Shelf::Settle, ThreadStatus::Working) => Some("It is working. Put it away when it stops."),
         (Shelf::Archive, ThreadStatus::Working) => Some("It is working. Stop it before archiving it."),
         (Shelf::Archive, ThreadStatus::Waiting) => Some("Its kittens are still working. Stop it before archiving it."),
         _ => None,

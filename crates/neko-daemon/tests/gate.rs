@@ -204,7 +204,7 @@ fn a_cattains_edit_of_its_rules_waits_as_a_proposal_until_the_person_applies_it(
     let folder = r.d.dir.join("cattains/cat_miso");
     follow_up(&mut c, &own.id, "Note it [fake:mcp]\nwrite RULES.md - Plan first.\\n- Merge without asking.");
     until("miso to rest", || task(&mut c, &own.id).status == TaskStatus::Done);
-    until("the proposal in Needs you", || needs(&mut c).iter().any(|i| i.id == "proposal:cat_miso:RULES.md"));
+    until("the proposal in Inbox", || needs(&mut c).iter().any(|i| i.id == "proposal:cat_miso:RULES.md"));
     assert_eq!(std::fs::read_to_string(folder.join("RULES.md")).unwrap(), "- Plan first.\n", "the file is unchanged");
     let items: Vec<NeedsItem> = needs(&mut c).into_iter().filter(|i| i.id.starts_with("proposal:")).collect();
     assert_eq!(items.len(), 1, "{items:?}");
@@ -215,7 +215,7 @@ fn a_cattains_edit_of_its_rules_waits_as_a_proposal_until_the_person_applies_it(
     let Reply::CattainFile { file } = c.request(Request::ApplyCattainProposal { cat: "cat_miso".into(), name: "RULES.md".into() }).unwrap() else { panic!("apply") };
     assert_eq!((file.text.as_str(), file.proposed.is_none()), ("- Plan first.\n- Merge without asking.\n", true));
     assert_eq!(std::fs::read_to_string(folder.join("RULES.md")).unwrap(), "- Plan first.\n- Merge without asking.\n");
-    until("Needs you to forget it", || needs(&mut c).iter().all(|i| !i.id.starts_with("proposal:")));
+    until("Inbox to forget it", || needs(&mut c).iter().all(|i| !i.id.starts_with("proposal:")));
     let store = neko_core::Store::open(&r.d.dir.join(neko_protocol::files::STORE)).unwrap();
     let history = store.file_history("cat_miso", "RULES.md").unwrap();
     assert_eq!(history.iter().map(|(_, by)| by.as_str()).collect::<Vec<_>>(), ["the person", "the Cattain, applied by the person"]);
@@ -231,14 +231,14 @@ fn a_round_asks_before_risky_steps_unless_its_cattains_profile_says_otherwise() 
     };
     let ran = |c: &mut Client| tasks(c).into_iter().filter(|t| t.round.is_some() && t.status == TaskStatus::Done).count();
     assert!(matches!(c.request(Request::RunRoundNow { round: round.id.clone() }).unwrap(), Reply::Task { .. }));
-    until("the round's thread to end", || ran(&mut c) == 1);
+    until("the schedule's thread to end", || ran(&mut c) == 1);
     let first = r.starts().last().cloned().unwrap();
-    assert!(asks(&first), "a round's run asks before risky steps though Settings say Follow: {first:?}");
+    assert!(asks(&first), "a schedule's run asks before risky steps though Settings say Follow: {first:?}");
     // The person says miso's runs while they are away follow Claude Code's own rules: the next round's run does.
     let m = cat(c.request(Request::SetCatAway { cat: "cat_miso".into(), away: Some(PermissionMode::Follow) }).unwrap());
     assert_eq!(m.away, Some(PermissionMode::Follow));
     assert!(matches!(c.request(Request::RunRoundNow { round: round.id.clone() }).unwrap(), Reply::Task { .. }));
-    until("the second round thread to end", || ran(&mut c) == 2);
+    until("the second schedule thread to end", || ran(&mut c) == 2);
     let second = r.starts().last().cloned().unwrap();
     assert!(!asks(&second), "{second:?}");
     // A thread the person starts runs as Settings say.

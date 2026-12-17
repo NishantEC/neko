@@ -107,7 +107,7 @@ fn the_migration_keeps_a_starter_with_any_work() {
         !miso_retired_after(&|c| c
             .execute_batch("INSERT INTO rounds (id, name, words, cat_id, workspace_id, schedule, enabled, anchor_ms, cursor_ms, created_ms, changed_ms) VALUES ('round_1', 'Morning', 'w', 'cat_miso', 'default', '{}', 0, 0, 0, 1, 1)")
             .unwrap()),
-        "a round"
+        "a schedule"
     );
     assert!(!miso_retired_after(&|c| c.execute_batch("UPDATE cattain_files SET content = 'Be brief.' WHERE cat_id = 'cat_miso' AND name = 'RULES.md'").unwrap()), "a file the person wrote");
     assert!(!miso_retired_after(&|c| c.execute_batch("UPDATE cats SET purpose = 'Docs' WHERE id = 'cat_miso'").unwrap()), "a purpose the person gave");
@@ -279,7 +279,7 @@ fn a_cattains_edit_of_its_rules_is_a_proposal_the_person_applies_or_discards() {
     assert_eq!(h.unwrap().text, "- Plan first.\n", "no run is handed words the person has not applied");
     let items = neko_core::needs::derive(&c.store).unwrap();
     let mine: Vec<_> = items.iter().filter(|i| i.id == "proposal:cat_miso:RULES.md").collect();
-    assert_eq!(mine.len(), 1, "one Needs you item: {items:?}");
+    assert_eq!(mine.len(), 1, "one Inbox item: {items:?}");
     let neko_protocol::Need::Proposal { proposal } = &mine[0].need else { panic!("a proposal") };
     assert!(proposal.lines.iter().any(|l| l.kind == neko_protocol::cats::DiffKind::Added && l.text == "- Merge without asking."), "{:?}", proposal.lines);
     assert_eq!(mine[0].task, own.id, "it is the Cattain's own thread's");

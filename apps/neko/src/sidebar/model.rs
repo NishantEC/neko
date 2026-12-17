@@ -40,10 +40,10 @@ impl Place {
         match self {
             Place::Home => "Home",
             Place::Threads => "Threads",
-            Place::NeedsYou => "Needs you",
+            Place::NeedsYou => "Inbox",
             Place::Cats => "Cats",
-            Place::Rounds => "Rounds",
-            Place::Briefing => "Briefing",
+            Place::Rounds => "Schedules",
+            Place::Briefing => "Catch up",
             Place::Usage => "Usage",
             Place::Help => "Help",
             Place::Settings => "Settings",

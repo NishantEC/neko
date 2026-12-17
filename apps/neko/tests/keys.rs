@@ -47,7 +47,7 @@ fn tab_reaches_every_control_once_in_reading_order() {
             "chip-access",
             "workspace-picker"
         ],
-        "the rail's places (one stop, on the lit Home), Help and Settings (one stop); the panel's Search and New thread; Home's lists: the cats' faces (one stop), + New cat at the row's end (one cat fits, so no All ›), the threads (one stop), No project's chevron (it has no page), its threads (one stop), Add project… (no project of the person's yet); then the composer's words, the + (attach), the Recipe, Model and Access chips (Effort only where Claude Code has the flag), then the project chip under the composer"
+        "the rail's places (one stop, on the lit Home), Help and Settings (one stop); the panel's Search and New thread; Home's lists: the cats' faces (one stop), + New cat at the row's end (one cat fits, so no All ›), the threads (one stop), No project's chevron (it has no page), its threads (one stop), Add project… (no project of the person's yet); then the composer's words, the + (attach), the Workflow, Model and Access chips (Effort only where Claude Code has the flag), then the project chip under the composer"
     );
     // Round once, the focus is back on the first control; Shift+Tab walks back the same way, wrapping.
     assert_eq!(focus(&rt).as_deref(), Some("rail-home"));

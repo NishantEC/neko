@@ -79,8 +79,8 @@ pub fn model(keys: &Keymap, sidebar: bool, pane: bool, full_screen: bool, safe: 
         item("neko-close-window", "Close Window", Some("File")),
         item("neko-home", "Home", Some("View")),
         item("neko-needs", "Needs You", Some("View")),
-        item("neko-rounds", "Rounds", Some("View")),
-        item("neko-briefing", "Briefing", Some("View")),
+        item("neko-rounds", "Schedules", Some("View")),
+        item("neko-briefing", "Catch up", Some("View")),
         item("neko-usage", "Usage", Some("View")),
         Item { separator: true, ..item("neko-view-sep", "", Some("View")) },
         item("neko-sidebar", if sidebar { "Hide Sidebar" } else { "Show Sidebar" }, Some("View")),
@@ -96,7 +96,7 @@ pub fn model(keys: &Keymap, sidebar: bool, pane: bool, full_screen: bool, safe: 
         item("neko-stop", "Stop", Some("Thread")),
         Item { separator: true, ..item("neko-thread-sep", "", Some("Thread")) },
         item("neko-pin", "Pin", Some("Thread")),
-        item("neko-settle", "Settle", Some("Thread")),
+        item("neko-settle", "Put away", Some("Thread")),
         item("neko-archive", "Archive", Some("Thread")),
         item("neko-unread", "Mark as Unread", Some("Thread")),
         item("neko-side", "Side Question…", Some("Thread")),
@@ -390,7 +390,7 @@ mod tests {
         let lines: Vec<String> = default_model().iter().filter(|i| !i.separator).map(|i| format!("{} / {} / {}", i.menu.unwrap_or("Neko"), i.title, i.key.as_deref().unwrap_or("-"))).collect();
         assert_eq!(
             lines,
-            ["Neko / About Neko / -", "Neko / Settings… / cmd+,", "Neko / Start Without Plugins / -", "File / New Thread / cmd+n", "File / Search… / cmd+k", "File / Import from Claude Code… / -", "File / Close Window / cmd+w", "View / Home / cmd+1", "View / Needs You / cmd+2", "View / Rounds / cmd+3", "View / Briefing / cmd+4", "View / Usage / cmd+5", "View / Hide Sidebar / ctrl+cmd+s", "View / Show Pane / alt+cmd+b", "View / Changes / shift+cmd+g", "View / Terminal / cmd+j", "View / Start Dev Server / alt+cmd+r", "View / Dev Server Output / alt+shift+cmd+o", "View / Open Dev Server in Browser / alt+shift+cmd+w", "View / Enter Full Screen / ctrl+cmd+f", "Thread / Stop / cmd+.", "Thread / Pin / shift+cmd+p", "Thread / Settle / shift+cmd+s", "Thread / Archive / ctrl+cmd+a", "Thread / Mark as Unread / shift+cmd+u", "Thread / Side Question… / alt+cmd+s", "Thread / Fork from Here… / alt+cmd+f", "Thread / Comment on Selection / alt+cmd+c", "Thread / Snooze… / alt+cmd+z", "Thread / Previous Thread / cmd+[", "Thread / Next Thread / cmd+]", "Thread / Next Unread Thread / alt+shift+cmd+down", "Thread / Previous Unread Thread / alt+shift+cmd+up", "Thread / Next That Needs You / shift+cmd+.", "Help / Neko Help / -", "Help / Sidebar Lab… / alt+shift+cmd+l"]
+            ["Neko / About Neko / -", "Neko / Settings… / cmd+,", "Neko / Start Without Plugins / -", "File / New Thread / cmd+n", "File / Search… / cmd+k", "File / Import from Claude Code… / -", "File / Close Window / cmd+w", "View / Home / cmd+1", "View / Needs You / cmd+2", "View / Schedules / cmd+3", "View / Catch up / cmd+4", "View / Usage / cmd+5", "View / Hide Sidebar / ctrl+cmd+s", "View / Show Pane / alt+cmd+b", "View / Changes / shift+cmd+g", "View / Terminal / cmd+j", "View / Start Dev Server / alt+cmd+r", "View / Dev Server Output / alt+shift+cmd+o", "View / Open Dev Server in Browser / alt+shift+cmd+w", "View / Enter Full Screen / ctrl+cmd+f", "Thread / Stop / cmd+.", "Thread / Pin / shift+cmd+p", "Thread / Put away / shift+cmd+s", "Thread / Archive / ctrl+cmd+a", "Thread / Mark as Unread / shift+cmd+u", "Thread / Side Question… / alt+cmd+s", "Thread / Fork from Here… / alt+cmd+f", "Thread / Comment on Selection / alt+cmd+c", "Thread / Snooze… / alt+cmd+z", "Thread / Previous Thread / cmd+[", "Thread / Next Thread / cmd+]", "Thread / Next Unread Thread / alt+shift+cmd+down", "Thread / Previous Unread Thread / alt+shift+cmd+up", "Thread / Next That Needs You / shift+cmd+.", "Help / Neko Help / -", "Help / Sidebar Lab… / alt+shift+cmd+l"]
         );
         let folded = model(&Keymap::default(), false, true, true, false);
         assert!(folded.iter().any(|i| i.title == "Show Sidebar") && folded.iter().any(|i| i.title == "Hide Pane") && folded.iter().any(|i| i.title == "Exit Full Screen"), "titles follow the window");

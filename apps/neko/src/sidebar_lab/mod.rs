@@ -112,7 +112,7 @@ pub struct Counts {
 
 /// One count, by its place in [`Counts::NAMES`].
 impl Counts {
-    pub const NAMES: [&'static str; 8] = ["Needs you", "Working", "Failed", "Unread", "PRs", "Kittens", "Snoozed", "Settled"];
+    pub const NAMES: [&'static str; 8] = ["Inbox", "Working", "Failed", "Unread", "PRs", "Kittens", "Snoozed", "Put away"];
     pub fn get(&self, i: usize) -> usize {
         [self.needs, self.working, self.failed, self.unread, self.prs, self.kittens, self.snoozed, self.settled][i.min(7)]
     }
@@ -943,7 +943,7 @@ mod tests {
             assert_eq!(th.iter().filter(|t| t.kittens > 0).count(), c.kittens, "{p:?}");
             assert_eq!(th.iter().filter(|t| t.snoozed.is_some()).count(), c.snoozed, "{p:?}");
             assert_eq!(th.iter().filter(|t| t.settled).count(), c.settled, "{p:?}");
-            assert!(th.iter().all(|t| !(t.settled && t.snoozed.is_some())), "snoozed and settled are apart");
+            assert!(th.iter().all(|t| !(t.settled && t.snoozed.is_some())), "snoozed and put away are apart");
         }
     }
 

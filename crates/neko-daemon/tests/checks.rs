@@ -114,7 +114,7 @@ fn until_need(c: &mut Client) -> Vec<NeedsItem> {
         if !items.is_empty() {
             return items;
         }
-        assert!(Instant::now() < end, "timed out waiting for Needs you");
+        assert!(Instant::now() < end, "timed out waiting for Inbox");
         std::thread::sleep(Duration::from_millis(50));
     }
 }
@@ -198,7 +198,7 @@ fn the_third_failure_waits_in_needs_you_and_try_again_gives_three_more() {
     let t = create(&mut c, "Change it [fake:checks-break]", &ws);
     rests(&mut c, &t.id, &[TaskStatus::Failed]);
     let tr = transcript(&mut c, &t.id);
-    assert_eq!(proofs(&tr).iter().map(|p| p.round).collect::<Vec<_>>(), [1, 2, 3], "three rounds, then it stops");
+    assert_eq!(proofs(&tr).iter().map(|p| p.round).collect::<Vec<_>>(), [1, 2, 3], "three schedules, then it stops");
     assert_eq!(tr.runs.len(), 3);
     let items = until_need(&mut c);
     let Need::Failure { failure, text, next, .. } = &items[0].need else { panic!("{items:?}") };
@@ -207,14 +207,14 @@ fn the_third_failure_waits_in_needs_you_and_try_again_gives_three_more() {
     assert!(next.as_deref().unwrap().contains("Still failing: test") && next.as_deref().unwrap().contains("broken"), "{next:?}");
     // Try again: the agent gets three more tries, counted from one.
     assert!(matches!(c.request(Request::AnswerChecks { task: t.id.clone(), answer: neko_protocol::checks::ChecksAnswer::TryAgain }).unwrap(), Reply::Sent { .. }));
-    until("three more rounds", || proofs(&transcript(&mut c, &t.id)).len() >= 6);
+    until("three more schedules", || proofs(&transcript(&mut c, &t.id)).len() >= 6);
     rests(&mut c, &t.id, &[TaskStatus::Failed]);
     assert_eq!(proofs(&transcript(&mut c, &t.id)).iter().map(|p| p.round).collect::<Vec<_>>(), [1, 2, 3, 1, 2, 3]);
     until_need(&mut c);
     // Leave it: the thread goes back to Done and Needs you is empty; nothing more runs.
     assert_eq!(c.request(Request::AnswerChecks { task: t.id.clone(), answer: neko_protocol::checks::ChecksAnswer::Leave }).unwrap(), Reply::Ok);
     assert_eq!(task(&mut c, &t.id).status, TaskStatus::Done);
-    until("Needs you to empty", || needs(&mut c).is_empty());
+    until("Inbox to empty", || needs(&mut c).is_empty());
     assert_eq!(transcript(&mut c, &t.id).runs.len(), 6);
     // Answering again is refused: nothing waits.
     assert!(matches!(c.request(Request::AnswerChecks { task: t.id.clone(), answer: neko_protocol::checks::ChecksAnswer::Leave }).unwrap(), Reply::Error { .. }));
@@ -324,7 +324,7 @@ fn the_count_of_three_survives_a_restart() {
     // Round 1 fails at once; later rounds hang (the marker file is written by the first).
     own_check(&mut c, &ws, "if [ -f seen ]; then sleep 60; else touch seen; exit 1; fi");
     let t = create(&mut c, "Change it [fake:checks-break]", &ws);
-    until("round 2's checks to be running", || proofs(&transcript(&mut c, &t.id)).iter().any(|p| p.round == 2 && p.state == ProofState::Running));
+    until("schedule 2's checks to be running", || proofs(&transcript(&mut c, &t.id)).iter().any(|p| p.round == 2 && p.state == ProofState::Running));
     assert_eq!(proofs(&transcript(&mut c, &t.id))[0].round, 1);
     // The daemon dies in the middle of round 2.
     d.keep_dir = true;

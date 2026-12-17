@@ -298,7 +298,7 @@ pub fn question_block(s: &App, t: &Theme, task: &Task, _last: Option<&neko_proto
     let under = match q.with {
         neko_protocol::QuestionWith::Parent => format!("Waiting for {whom} to answer."),
         neko_protocol::QuestionWith::Up => format!("{} passed it up.", capital(&whom)),
-        neko_protocol::QuestionWith::Person => format!("{} passed it to you in Needs you.", capital(&whom)),
+        neko_protocol::QuestionWith::Person => format!("{} passed it to you in Inbox.", capital(&whom)),
     };
     let (head, words, under) = (format!("{} asks {whom}", name(&of.number)), q.text.clone(), Some(under));
     let label = match &under {

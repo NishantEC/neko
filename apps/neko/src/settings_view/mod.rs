@@ -111,7 +111,7 @@ impl Page {
             Page::Projects => "Projects",
             Page::Cattains => "Cats",
             Page::Kittens => "Kittens",
-            Page::Rounds => "Rounds & wakes",
+            Page::Rounds => "Schedules & wakes",
             Page::Notifications => "Notifications",
             Page::Plugins => "Plugins",
             Page::Shortcuts => "Shortcuts",
@@ -151,7 +151,7 @@ impl Page {
             Page::Projects => "workspaces folders repositories",
             Page::Cattains => "cats clowder rules faces",
             Page::Kittens => "kittens helpers",
-            Page::Rounds => "automatic schedule wake timers briefing morning",
+            Page::Rounds => "automatic schedule wake timers catch up morning",
             Page::Notifications => "alerts notify badge",
             Page::Plugins => "mcp servers tools extensions",
             Page::Shortcuts => "keyboard keys hotkeys",
@@ -180,16 +180,16 @@ const OPTIONS: &[(Page, &str, &str, &str)] = &[
     (Page::General, "settings-sending", "While Claude works", "steer queue return option send follow-up keys"),
     (Page::Shortcuts, "settings-send-keys", "Send keys while Claude works", "steer queue interrupt return option command send keys follow-up swap"),
     (Page::General, "settings-grouping", "Group threads by", "project none list view sidebar"),
-    (Page::General, "settings-show-settled", "Show settled threads", "settle put away view sidebar"),
+    (Page::General, "settings-show-settled", "Show put away threads", "put away view sidebar"),
     (Page::General, "settings-show-archived", "Show archived threads", "archive sleeping restore view sidebar"),
-    (Page::General, "settings-auto-settle", "Auto-settle", "settle seven days week idle put away"),
-    (Page::General, "settings-settle-after-done", "Settle threads a day after they're done", "settle day done quiet put away automatic"),
+    (Page::General, "settings-auto-settle", "Auto put away", "put away seven days week idle put away"),
+    (Page::General, "settings-settle-after-done", "Put away threads a day after they're done", "put away day done quiet put away automatic"),
     (Page::General, "settings-keep-awake", "Keep the Mac awake while Neko works", "sleep awake power caffeinate idle lunch"),
     (Page::General, "settings-resume-after-restart", "After Neko restarts, continue interrupted threads", "restart resume continue interrupted install quit"),
     (Page::Agents, "settings-agents", "Agent CLIs", "installed signed in version login terminal api key"),
     (Page::Agents, "settings-runtime", "New threads use", "default agent runtime"),
     (Page::Agents, "settings-model", "Model", "model effort default"),
-    (Page::Agents, "settings-house-rules", "House rules", "rules system prompt commit push tests secrets claude.md agents.md instructions recipe"),
+    (Page::Agents, "settings-house-rules", "House rules", "rules system prompt commit push tests secrets claude.md agents.md instructions workflow"),
     (Page::Accounts, "settings-accounts", "Claude accounts", "login sign in signed config folder"),
     (Page::Accounts, "settings-add-account", "Add account…", "new second work personal sign in login"),
     (Page::Accounts, "settings-account-defaults", "Which account", "project cat default thread"),
@@ -201,11 +201,11 @@ const OPTIONS: &[(Page, &str, &str, &str)] = &[
     (Page::Cattains, "settings-cats-about", "At most 16 active", "limit retired bring back"),
     (Page::Kittens, "settings-ask-first-kitten", "Ask before a thread's first kitten", "draft start kitten"),
     (Page::Kittens, "settings-kitten-limits", "How many work at once", "limits depth parallel warm kittens"),
-    (Page::Rounds, "settings-rounds-pause", "Pause automatic work", "pause resume stop automatic rounds timers watches"),
+    (Page::Rounds, "settings-rounds-pause", "Pause automatic work", "pause resume stop automatic schedules timers watches"),
     (Page::Rounds, "settings-waits", "Timers and watches", "timer watch wake later limits files check"),
-    (Page::Rounds, "settings-briefing", "Morning Briefing", "briefing morning time notification daily summary"),
+    (Page::Rounds, "settings-briefing", "Morning catch up", "catch up morning time notification daily summary"),
     (Page::Notifications, "settings-notify-permission", "Permission in System Settings", "system allow"),
-    (Page::Notifications, "notify-needs", "When a thread needs you", "request question"),
+    (Page::Notifications, "notify-needs", "When a thread is waiting for you", "request question"),
     (Page::Notifications, "notify-finished", "When a thread finishes", "done"),
     (Page::Notifications, "notify-badge", "Show the count on the Dock icon", "badge dock"),
     (Page::Notifications, "settings-notify-test", "Send a test notification", "test"),
@@ -526,7 +526,7 @@ mod tests {
             assert_eq!(Page::of_slug(p.slug()), Some(p));
             assert_eq!(p.key(), format!("settings-page-{}", p.slug()));
         }
-        assert_eq!(Page::of_slug("briefing"), None, "the Briefing's page went to Rounds & wakes");
+        assert_eq!(Page::of_slug("briefing"), None, "the Catch up's page went to Schedules & wakes");
     }
 
     #[test]

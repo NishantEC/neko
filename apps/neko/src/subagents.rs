@@ -28,7 +28,7 @@ pub fn card_word(s: TaskStatus) -> &'static str {
     match s {
         TaskStatus::New => "Queued",
         TaskStatus::Working => "Working",
-        TaskStatus::NeedsYou => "Needs you",
+        TaskStatus::NeedsYou => "Waiting for you",
         TaskStatus::Waiting => "Waiting",
         TaskStatus::Done => "Done",
         TaskStatus::Failed => "Failed",

@@ -439,7 +439,7 @@ fn in_ask_before_risky_steps_the_plugins_tool_asks_the_same_way() {
     let task = create(&mut c, "[fake:plugin-tool:acme-docs:search]", None);
     let ask = pending(&events_until(&mut c, "the plugin's tool to be asked", task_is(&task.id, TaskStatus::NeedsYou)));
     assert_eq!((ask.title.as_str(), ask.tool.as_str()), ("Use search from acme-docs", "mcp__acme-docs__search"));
-    let item = needs(&mut c).into_iter().find(|i| i.task == task.id).expect("in Needs you");
+    let item = needs(&mut c).into_iter().find(|i| i.task == task.id).expect("in Inbox");
     let Need::Permission { permission } = item.need else { panic!() };
     assert_eq!(permission.id, ask.id);
     // Deny: the step is denied, not run.

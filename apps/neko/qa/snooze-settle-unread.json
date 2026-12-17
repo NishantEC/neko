@@ -1,7 +1,7 @@
 {
   "name": "snooze-settle-unread",
   "title": "A snoozed thread leaves the list and comes back unread; a done thread is settled; one key walks the unread threads",
-  "about": "Three finished threads. One is snoozed until later today: it leaves the lists and Home's quiet line under the cards says 1 snoozed. The scheduler's clock (a debug daemon) moves on 200 minutes: the thread is back, unread and first, with Back from snooze, and the quiet line is gone. The second thread is opened and settled with the keys: the quiet line says 1 settled. Then ⌥⇧⌘↓ opens the next unread thread in list order, again, and a third time says Nothing unread and stays where it is.",
+  "about": "Three finished threads. One is snoozed until later today: it leaves the lists and Home's quiet line under the cards says 1 snoozed. The scheduler's clock (a debug daemon) moves on 200 minutes: the thread is back, unread and first, with Back from snooze, and the quiet line is gone. The second thread is opened and settled with the keys: the quiet line says 1 put away. Then ⌥⇧⌘↓ opens the next unread thread in list order, again, and a third time says Nothing unread and stays where it is.",
   "cli": [
     "fake"
   ],
@@ -224,7 +224,7 @@
           {
             "see": {
               "key": "side-rest-words",
-              "text": "1 settled"
+              "text": "1 put away"
             }
           },
           {
@@ -243,10 +243,10 @@
       "that": {
         "see": {
           "role": "button",
-          "label_is": "1 settled"
+          "label_is": "1 put away"
         }
       },
-      "expect": "The quiet line says 1 settled"
+      "expect": "The quiet line says 1 put away"
     },
     {
       "do": "key",

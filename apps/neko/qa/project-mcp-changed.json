@@ -1,7 +1,7 @@
 {
   "name": "project-mcp-changed",
   "title": "Project MCP servers: a changed .mcp.json entry is left out and asks again",
-  "about": "acme-api's server is approved and used. Its .mcp.json entry is edited by hand: the next thread does not get the server, Needs you asks again showing what changed, and Allow all brings it back.",
+  "about": "acme-api's server is approved and used. Its .mcp.json entry is edited by hand: the next thread does not get the server, Inbox asks again showing what changed, and Allow all brings it back.",
   "cli": [
     "fake"
   ],
@@ -118,7 +118,7 @@
           "key": "need-project-mcp:*-approve"
         }
       },
-      "expect": "Allow all: the card leaves Needs you"
+      "expect": "Allow all: the card leaves Inbox"
     },
     {
       "do": "key",
@@ -242,7 +242,7 @@
           "key": "need-project-mcp:*-approve"
         }
       },
-      "expect": "Needs you asks again about the project",
+      "expect": "Inbox asks again about the project",
       "within": 20
     },
     {

@@ -57,7 +57,7 @@ pub fn page(s: &App, t: &Theme, f: &Found) -> El {
         });
         part = part.child(row().child(open));
     }
-    let needs = Switch::<App>::new("notify-needs", "When a thread needs you", sw.needs).help("A request to answer, a question, or a failure you can fix.").on_toggle(|s: &mut App| {
+    let needs = Switch::<App>::new("notify-needs", "When a thread is waiting for you", sw.needs).help("A request to answer, a question, or a failure you can fix.").on_toggle(|s: &mut App| {
         let mut w = s.notifier.switches;
         w.needs = !w.needs;
         s.set_switches(w);
@@ -67,7 +67,7 @@ pub fn page(s: &App, t: &Theme, f: &Found) -> El {
         w.finished = !w.finished;
         s.set_switches(w);
     });
-    let badge = Switch::<App>::new("notify-badge", "Show the count on the Dock icon", sw.badge).help("How many things need you.").on_toggle(|s: &mut App| {
+    let badge = Switch::<App>::new("notify-badge", "Show the count on the Dock icon", sw.badge).help("How many things are in your inbox.").on_toggle(|s: &mut App| {
         let mut w = s.notifier.switches;
         w.badge = !w.badge;
         s.set_switches(w);
@@ -85,7 +85,7 @@ pub fn page(s: &App, t: &Theme, f: &Found) -> El {
     part = part.child(note(
         t,
         "settings-notify-rules",
-        "Neko tells you only when it is not in front, or you are in another thread. It never plays a sound of its own, and Focus decides what shows. The morning Briefing's notification is in Rounds & wakes.",
+        "Neko tells you only when it is not in front, or you are in another thread. It never plays a sound of its own, and Focus decides what shows. The morning Catch up's notification is in Schedules & wakes.",
     ));
     let test = Button::new("settings-notify-test", "Send a test notification").variant(ButtonVariant::Secondary).size(Size::Sm).disabled(allowed == Allowed::Unavailable).on_press(|s: &mut App| s.send_test()).build(t);
     part.child(row().child(f.lit_hug(t, "settings-notify-test", test)))

@@ -1,7 +1,7 @@
 {
   "name": "no-cat",
   "title": "A thread has no cat: no cat block reaches the agent",
-  "about": "A thread started from New thread has no cat. The fake CLI records what it was given: its system text holds what Neko tells every agent about subagents and no Cattain's block, whatever files the Cattains have. A thread in a Cattain's crew (a round made for it, run now) still carries its CREW.md.",
+  "about": "A thread started from New thread has no cat. The fake CLI records what it was given: its system text holds what Neko tells every agent about subagents and no Cattain's block, whatever files the Cattains have. A thread in a Cattain's crew (a schedule made for it, run now) still carries its CREW.md.",
   "cli": [
     "fake"
   ],
@@ -114,12 +114,12 @@
         }
       },
       "within": 10,
-      "expect": "The round for miso is on the Rounds page"
+      "expect": "The schedule for miso is on the Schedules page"
     },
     {
       "do": "snap",
       "name": "round",
-      "expect": "The round"
+      "expect": "The schedule"
     }
   ]
 }

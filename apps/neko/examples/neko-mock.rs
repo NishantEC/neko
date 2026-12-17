@@ -152,12 +152,12 @@ impl Mock {
 }
 
 const COUNTS: [(&str, &str); 6] = [
-    ("Needs you", "Threads with a request or a question waiting"),
+    ("Inbox", "Threads with a request or a question waiting"),
     ("Working", "Threads with a run going"),
     ("Failed", "Threads whose last run failed"),
     ("Unread", "Threads at rest with something unread"),
     ("Snoozed", "Threads snoozed"),
-    ("Settled", "Threads settled"),
+    ("Put away", "Threads put away"),
 ];
 
 fn value(c: &Live, i: usize) -> u32 {

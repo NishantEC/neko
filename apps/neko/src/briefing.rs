@@ -38,7 +38,7 @@ pub fn heading(b: &Briefing, now_ms: i64, zone: &dyn Zone) -> String {
     if !c.news && c.needs_you > 0 { format!("Nothing new since {since}") } else { format!("Since {since}") }
 }
 
-/// The line under the heading: what there is ("3 finished, 1 needs you"), or what still waits ("2 still need you"), or that there
+/// The line under the heading: what there is ("3 finished, 1 needs you"), or what still waits ("2 still waiting for you"), or that there
 /// is nothing.
 pub fn summary(b: &Briefing, now_ms: i64, zone: &dyn Zone) -> String {
     let c = b.counts();
@@ -47,7 +47,7 @@ pub fn summary(b: &Briefing, now_ms: i64, zone: &dyn Zone) -> String {
         return words;
     }
     if !c.news && c.needs_you > 0 {
-        return neko_protocol::words::plural(c.needs_you as usize, "still needs you", "still need you");
+        return neko_protocol::words::plural(c.needs_you as usize, "still waiting for you", "still waiting for you");
     }
     format!("Nothing happened since {}.", since_phrase(b.from_ms, now_ms, zone))
 }
@@ -149,7 +149,7 @@ pub fn note_body(b: &Briefing, whose: &dyn Fn(&TaskId) -> Whose) -> String {
         return match (&n.need, &w) {
             (Need::Question { .. } | Need::Proposal { .. }, Whose::Cattain(name)) => format!("{name} asks: {what}"),
             (Need::Permission { .. }, Whose::Cattain(name)) if n.subagent.is_none() => format!("{name} asks: {what}"),
-            _ => format!("{} \u{b7} Needs you: {what}", titled(&n.title, &w)),
+            _ => format!("{} \u{b7} Inbox: {what}", titled(&n.title, &w)),
         };
     }
     if let Some(t) = b.finished.first() {
@@ -206,7 +206,7 @@ pub fn group_by<'a, T>(items: &'a [T], workspace: impl Fn(&T) -> &str) -> Vec<(S
 pub fn next_words(b: &Briefing, settings: Option<&BriefingSettings>, now_ms: i64, zone: &dyn Zone) -> String {
     match (settings.map(|s| s.morning_on), b.next_morning_ms) {
         (Some(false), _) => "Morning briefings are off. Turn them on in Settings.".to_owned(),
-        (_, Some(ms)) => format!("Your next briefing is {}.", crate::rounds::when_at(ms, now_ms, zone)),
+        (_, Some(ms)) => format!("Your next catch up is {}.", crate::rounds::when_at(ms, now_ms, zone)),
         _ => String::new(),
     }
 }
@@ -289,7 +289,7 @@ impl App {
     /// The daemon marked it read: the page says so, and the keyboard goes to the sidebar's row.
     pub fn caught_up(&mut self) {
         let waiting = self.visible_needs().iter().filter(|i| !i.is_low()).count();
-        self.say(if waiting == 0 { "You're caught up.".to_owned() } else { format!("Marked as read. {}.", neko_protocol::words::plural(waiting, "still needs you", "still need you")) }, false);
+        self.say(if waiting == 0 { "You're caught up.".to_owned() } else { format!("Marked as read. {}.", neko_protocol::words::plural(waiting, "still waiting for you", "still waiting for you")) }, false);
         if self.briefing_open {
             self.focus_next = Some("briefing".to_owned());
         }

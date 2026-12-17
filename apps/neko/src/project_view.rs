@@ -49,7 +49,7 @@ pub fn rounds_here<'a>(s: &'a App, ws: &str) -> Vec<&'a Round> {
 pub fn cat_words(s: &App, c: &Cat, ws: &str) -> String {
     let live: Vec<&Task> = s.tasks.iter().filter(|t| is_running(t) && t.workspace == ws && t.cat.as_deref() == Some(c.id.as_str())).collect();
     if s.visible_needs().iter().any(|i| i.cat == c.id && !i.is_low() && s.tasks.iter().any(|t| t.id == i.task && t.workspace == ws)) {
-        return "needs you".to_owned();
+        return "waiting for you".to_owned();
     }
     if !live.is_empty() {
         return "working".to_owned();
@@ -109,7 +109,7 @@ fn empty_line(t: &Theme, key: &str, words: &str) -> El {
 fn running(s: &App, t: &Theme, ws: &str) -> El {
     let live: Vec<&Task> = threads_of(s, ws).into_iter().filter(|x| is_running(x)).collect();
     // A napping cat is not running: it is listed under Cats here, with when it wakes.
-    let working: Vec<&Cat> = cats_here(s, ws).into_iter().filter(|c| matches!(cat_words(s, c, ws).as_str(), "working" | "needs you")).collect();
+    let working: Vec<&Cat> = cats_here(s, ws).into_iter().filter(|c| matches!(cat_words(s, c, ws).as_str(), "working" | "waiting for you")).collect();
     let mut rows: Vec<El> = Vec::new();
     for task in &live {
         rows.push(thread_row(s, t, "project-running", task));
@@ -120,7 +120,7 @@ fn running(s: &App, t: &Theme, ws: &str) -> El {
     if rows.is_empty() {
         rows.push(empty_line(t, "project-running-empty", "Nothing is running here. A thread you start in this project shows here while it works."));
     }
-    section(t, "project-running", "Running now", (!live.is_empty()).then_some(live.len()), rows)
+    section(t, "project-running", "Working", (!live.is_empty()).then_some(live.len()), rows)
 }
 
 fn cats(s: &App, t: &Theme, ws: &str) -> El {
@@ -174,9 +174,9 @@ fn rounds_section(s: &App, t: &Theme, ws: &str) -> El {
         })
         .collect();
     if mine.is_empty() {
-        rows.push(empty_line(t, "project-rounds-empty", "No rounds here. A round starts work by itself at the times you choose."));
+        rows.push(empty_line(t, "project-rounds-empty", "No schedules here. A schedule starts work by itself at the times you choose."));
     }
-    section(t, "project-rounds", "Rounds here", (!mine.is_empty()).then_some(mine.len()), rows)
+    section(t, "project-rounds", "Schedules here", (!mine.is_empty()).then_some(mine.len()), rows)
 }
 
 fn fact(t: &Theme, key: &str, label: &str, value: El) -> El {
@@ -191,7 +191,7 @@ fn value(t: &Theme, key: &str, words: String) -> El {
 fn brings(s: &App, t: &Theme, w: &Workspace) -> El {
     let key = "project-brings";
     let Some(b) = s.project_brings.get(&w.id) else {
-        return section(t, key, "What it brings", None, vec![empty_line(t, "project-brings-loading", if w.missing { "The folder is not there, so there is nothing to read." } else { "Reading the folder…" })]);
+        return section(t, key, "Setup", None, vec![empty_line(t, "project-brings-loading", if w.missing { "The folder is not there, so there is nothing to read." } else { "Reading the folder…" })]);
     };
     let mut rows: Vec<El> = Vec::new();
     let skills = if b.skills == 0 { "none".to_owned() } else { format!("{} (from .claude/skills)", b.skills) };
@@ -221,7 +221,7 @@ fn brings(s: &App, t: &Theme, w: &Workspace) -> El {
     rows.push(fact(t, "project-brings-mcp", "MCP servers", line));
     rows.push(fact(t, "project-brings-settings", "Project settings", value(t, "project-brings-settings-value", if b.settings_file { "yes (.claude/settings.json)".into() } else { "no".into() })));
     rows.push(text("Skills, CLAUDE.md and settings need no approval: Claude Code loads them itself from this folder. MCP servers run only after you approve them.").key("project-brings-note").font(t.ty.sm).color(t.ink_faint()).wrap().min_w(0.0));
-    section(t, key, "What it brings", None, rows)
+    section(t, key, "Setup", None, rows)
 }
 
 /// The page.

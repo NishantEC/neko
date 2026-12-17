@@ -207,7 +207,7 @@ pub fn wake_note(s: &App, t: &Theme, p: &Part) -> Option<El> {
 /// A standing round's words in its Cattain's thread: the person's own words, in their well, "From the round Morning check".
 pub fn round_message(s: &App, t: &Theme, p: &Part) -> Option<El> {
     let PartBody::EventWake { event: EventKind::Round, note, detail, .. } = &p.body else { return None };
-    Some(crate::turn::person_from(s, t, &format!("round-message-{}", p.seq), &format!("round-message-{}-words", p.seq), detail, &format!("the round {note}")))
+    Some(crate::turn::person_from(s, t, &format!("round-message-{}", p.seq), &format!("round-message-{}-words", p.seq), detail, &format!("the schedule {note}")))
 }
 
 /// The activity bar's lines when the thread rests on its timers and watches alone: one quiet line each, with its ×.

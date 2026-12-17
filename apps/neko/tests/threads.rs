@@ -32,7 +32,7 @@ fn each_row_says_its_state_its_line_and_its_age_in_words() {
     let failed = described(&rt, "Sync the changelog");
     assert!(failed.contains("Failed · Claude Code is not signed in."), "{failed}");
     let asks = described(&rt, "Find out why the nightly build");
-    assert!(asks.contains("Needs you · Run cargo test"), "{asks}");
+    assert!(asks.contains("Waiting for you · Run cargo test"), "{asks}");
     let unread = described(&rt, "What changed this week");
     assert!(unread.starts_with("Unread"), "a finished thread nobody opened: {unread}");
     // The needs-you thread is first, then the rest by last activity.
@@ -69,9 +69,10 @@ fn the_start_up_sidebar_has_one_loading_line_then_one_empty_line_never_two_at_on
     });
     assert_eq!(count(&loading, "Loading…"), 1, "{:?}", texts(&loading));
     assert_eq!(count(&loading, "No threads yet") + count(&loading, "Nothing open here"), 0, "{:?}", texts(&loading));
-    // Loaded, with no thread anywhere: the one empty line; the project's card says it has nothing open.
+    // Loaded, with no thread anywhere: the one empty line; the project's card shows just its name.
     let empty = runtime((1200.0, 800.0), false, scene("sparse-empty"));
     assert_eq!(count(&empty, "No threads yet"), 1);
+    assert_eq!(count(&empty, "Nothing open here"), 0, "{:?}", texts(&empty));
     assert_eq!(count(&empty, "Loading…"), 0, "{:?}", texts(&empty));
     assert!(keys(&empty).iter().any(|k| k == "ws-ws_acme-card"), "the project is still listed");
 }

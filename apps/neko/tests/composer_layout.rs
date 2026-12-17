@@ -130,7 +130,7 @@ fn no_chip_is_ever_cut_off_with_the_recipe_chip_the_pane_open_or_closed_at_760_1
             }
             // The full name stays in the accessible name whatever the chip shows.
             let label = |key: &str| rt.elements().into_iter().find(|e| e.key.as_deref() == Some(key)).and_then(|e| e.label).unwrap_or_default();
-            assert_eq!(label("chip-recipe"), "Recipe: Plan, build, review", "{what}");
+            assert_eq!(label("chip-recipe"), "Workflow: Plan, build, review", "{what}");
             assert_eq!(label("chip-access"), "Access: Ask before risky steps", "{what}");
         }
     }

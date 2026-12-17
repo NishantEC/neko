@@ -478,7 +478,7 @@ fn a_round_never_opens_a_pull_request_and_neko_never_asks_gh_to_merge() {
     assert!(matches!(f.c.request(Request::SetSettings { settings }).unwrap(), Reply::Settings { .. }));
     let round = match f.c.request(Request::CreateRound { name: "Tidy".into(), words: "Add a changelog and open a pull request [fake:commit:1]".into(), cat: None, standing: false, workspace: Some(f.workspace.clone()), schedule: Schedule::Every { hours: 24 }, on: false }).unwrap() {
         Reply::Round { round } => round,
-        r => panic!("round: {r:?}"),
+        r => panic!("schedule: {r:?}"),
     };
     let Reply::Task { task } = f.c.request(Request::RunRoundNow { round: round.id }).unwrap() else { panic!("run now") };
     f.rest(&task.id);

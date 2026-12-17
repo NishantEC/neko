@@ -162,7 +162,7 @@ pub fn list_tool(shared: &Arc<Shared>, run: &McpRun, args: &Value) -> Value {
                 l.push_str(" · started by the person");
             }
             if t.round.is_some() {
-                l.push_str(" · a round's");
+                l.push_str(" · a schedule's");
             }
             if t.archived {
                 l.push_str(" · archived");

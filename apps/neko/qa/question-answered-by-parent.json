@@ -1,7 +1,7 @@
 {
   "name": "question-answered-by-parent",
-  "title": "A kitten asks the agent, the agent answers, and the kitten goes on; nothing reaches Needs you",
-  "about": "The thread starts Kitten 1, which asks its parent a question with ask_parent and ends its turn. Its card says \"Asks the agent: \u2026\" in the quiet ink. The thread is woken with kind=\"question\" (\"Kitten 1 has a question\"), answers with message_subagent (the fake parent follows NEKO_FAKE_ON_QUESTION), and the conversation says \"The agent answered Kitten 1\". The kitten resumes its own conversation with the answer as its next message, reports again, and the thread reads that report. Needs you never lists the question.",
+  "title": "A kitten asks the agent, the agent answers, and the kitten goes on; nothing reaches Inbox",
+  "about": "The thread starts Kitten 1, which asks its parent a question with ask_parent and ends its turn. Its card says \"Asks the agent: \u2026\" in the quiet ink. The thread is woken with kind=\"question\" (\"Kitten 1 has a question\"), answers with message_subagent (the fake parent follows NEKO_FAKE_ON_QUESTION), and the conversation says \"The agent answered Kitten 1\". The kitten resumes its own conversation with the answer as its next message, reports again, and the thread reads that report. Inbox never lists the question.",
   "cli": [
     "fake"
   ],
@@ -67,7 +67,7 @@
         "gone": {
           "role": "option",
           "label": "Plan the migration",
-          "name": "Needs you"
+          "name": "Inbox"
         }
       },
       "expect": "The thread never needed the person"
