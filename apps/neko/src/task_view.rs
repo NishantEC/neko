@@ -302,7 +302,6 @@ fn rules_changed(t: &Theme, p: &Part) -> Option<El> {
             .label(words.clone())
             .w_full()
             .h(t.control.md)
-            .pl(t.space.at(1.5))
             .gap(t.metrics.gap)
             .center_y()
             .child(row().size(t.control.icon, t.control.icon).center().child(glyph(&icons::INFO, t.control.icon, t.ink_faint())))
@@ -663,7 +662,7 @@ fn run_block(s: &App, t: &Theme, book: &Book, r: &Run, parts: &[&Part], task: &T
         })
         .flatten();
     let mut out = Vec::new();
-    let lead = crate::status_mark::no_lead(t);
+    // "Worked for" starts on the answer's left edge (T3's one left edge): no mark slot before its words.
     if r.runtime == "neko" {
         // Neko's own commit is not Claude's work: no "Worked for", no steps; its line (below) is all there is.
     } else if work.is_empty() {
@@ -672,12 +671,12 @@ fn run_block(s: &App, t: &Theme, book: &Book, r: &Run, parts: &[&Part], task: &T
         if let Some(w) = &resting {
             words = format!("{words} · {w}");
         }
-        out.push(row().key(key).role("status").label(words.clone()).description(model_note(r)).w_full().h(t.control.md).pl(t.space.at(1.5)).gap(t.metrics.gap).center_y().child(lead).child(text(words).font(t.ty.base).color(t.ink_muted()).a11y_hidden()));
+        out.push(row().key(key).role("status").label(words.clone()).description(model_note(r)).w_full().h(t.control.md).gap(t.metrics.gap).center_y().child(text(words).font(t.ty.base).color(t.ink_muted()).a11y_hidden()));
     } else {
         // The same count as the band's chip: tool calls (a thought is not a step).
         let n = turn::step_count(parts.iter().copied());
         let k = key.clone();
-        let mut line = FoldLine::<App>::new(key.clone(), worked_words(r), s.is_open(&key)).lead(lead).indent(false).on_toggle(move |s: &mut App| s.flip(&k));
+        let mut line = FoldLine::<App>::new(key.clone(), worked_words(r), s.is_open(&key)).flush(true).indent(false).on_toggle(move |s: &mut App| s.flip(&k));
         // An undone run's steps stay readable, marked "undone".
         let steps = (n > 0).then(|| neko_protocol::words::plural(n as usize, "step", "steps"));
         let meta = match (steps, offer.undone) {

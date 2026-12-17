@@ -315,16 +315,15 @@ rune-ui 0.10.0 gave Neko the portrait, the turn header and well bubble, neutral 
 identity ramp, type steps and scrim. What Neko still builds itself, and what would let it stop, is in
 `docs/knowledge/rune-ui-in-neko.md`, "What rune-ui cannot do here".
 
-**One left edge in the thread (waiting on rune-ui 0.13.1).** T3 Code starts "Worked for 20s ›", the answer under it and the
-"Waiting on 4 subagents" line's mark at one x. Neko's "Worked for" fold is rune-ui's `FoldLine`, which always puts a 16 point lead
-slot and 6 points of padding before its words, so they start about 30 points right of the answer. The fix is upstream:
-`FoldLine::flush(true)` (agent 0.10.1; the face's padding pulled out past the edge, no wrench standing in for a missing lead).
-Once it is released Neko takes it with `rune-ui update` and then, in its own code: `.flush(true)` on the "Worked for" fold
-(`task_view::run_block`) and on each step's line (`turn::step`, its mark then on the edge); the `pl(t.space.at(1.5))` removed from
-the quiet "Worked for" line with no steps (and its blank lead), the live line (`turn::live_line`) and the waiting line
-(`subagents_view::waiting_line`), so their marks stand on the edge too. Notices, the kitten card, the answer and the change line
-already start on the column's edge. Until then the fold and those lines keep the step inset they share today, so nothing is half
-moved.
+**One left edge in the thread (rune-ui 0.13.1, 2026-12-17).** T3 Code starts "Worked for 20s ›", the answer under it and the
+"Waiting on 4 subagents" line's mark at one x, and so does Neko now. rune-ui's `FoldLine` used to put a 16 point lead slot and
+6 points of padding before its words, about 30 points right of the answer. `FoldLine::flush(true)` (agent 0.10.1, in v0.13.1) pulls
+the face's padding out past the edge and draws no wrench for a missing lead. Neko sets it on the "Worked for" fold
+(`task_view::run_block`, with no lead: its words stand on the edge) and on each step's line (`turn::step`, its mark on the edge);
+the quiet "Worked for" line with no steps lost its blank lead and inset, and the live line (`turn::live_line`) and the waiting
+line (`subagents_view::waiting_line`) lost their inset, so their marks stand on the edge too. So did the thought (`Reasoning::flush`,
+rune-ui 0.13.2), the permission line, the rules-changed note and the clowder's and timers' waiting lines. Notices, the kitten card, the answer
+and the change line already started there. The row's hover tint still reaches past the edge, as T3's does.
 
 ## The right pane
 

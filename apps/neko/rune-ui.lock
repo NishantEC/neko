@@ -4,9 +4,9 @@ rune = "53f6d36a96439d357a6f2a2560383d7b9e9ec9c2"
 
 [[item]]
 name = "agent"
-version = "0.10.0"
+version = "0.10.1"
 files = [
-  { target = "src/ui/agent.rs", sha256 = "4ab61b618bc77d26e41df73c925c35577fa6c9a1c43456aa6b57e8bc7786545e" },
+  { target = "src/ui/agent.rs", sha256 = "995b50928ebd0cd1a393ed35691668631a74e47ca6da4bd4de41e31e4583f9c4" },
 ]
 
 [[item]]
@@ -171,9 +171,9 @@ files = [
 
 [[item]]
 name = "reasoning"
-version = "0.10.0"
+version = "0.10.1"
 files = [
-  { target = "src/ui/reasoning.rs", sha256 = "b50d4686187019711d6718d7d01969a0be63aeebb900b4b4b497ebe4f05461d8" },
+  { target = "src/ui/reasoning.rs", sha256 = "d45ef22324e6ef8ffa7ff99e4e4a3da9a9f49ce4d6ec78eff5218299892c8789" },
 ]
 
 [[item]]

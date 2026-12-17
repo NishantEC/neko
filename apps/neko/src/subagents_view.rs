@@ -374,7 +374,7 @@ pub fn waiting_line(s: &App, t: &Theme, task: &Task) -> Option<El> {
     }
     let names: Vec<String> = live.iter().filter_map(|x| x.subagent_name()).collect();
     let sentence = if names.is_empty() { "Reading the reports".to_owned() } else { format!("Waiting on {}", names_sentence(&names)) };
-    let mut line = row().key("waiting-line").role("status").label(sentence).w_full().min_h(t.control.lg).pl(t.space.at(1.5)).gap(0.0).center_y().flex_wrap().child(row().size(t.control.icon, t.control.icon).mr(t.metrics.gap).center().child(still_ring(t, t.control.icon - 2.0).a11y_hidden()));
+    let mut line = row().key("waiting-line").role("status").label(sentence).w_full().min_h(t.control.lg).gap(0.0).center_y().flex_wrap().child(row().size(t.control.icon, t.control.icon).mr(t.metrics.gap).center().child(still_ring(t, t.control.icon - 2.0).a11y_hidden()));
     let words = |w: String| text(w).font(t.ty.base).color(t.ink_muted()).a11y_hidden();
     if live.is_empty() {
         return Some(line.child(words("Reading the reports".to_owned())));

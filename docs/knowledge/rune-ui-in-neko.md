@@ -43,6 +43,13 @@ and the context share in words. Rune stays at `53f6d36a`.
 now in the tag. Both git dependencies on `tag = "v0.13.0"` (the CLI built from the published tag), `rune-ui update` changed no file
 (the copies already equalled the registry) and `rune-ui diff --check` says "no drift". Rune stays at `53f6d36a`.
 
+0.13.1 (2026-12-17): a patch release cut from v0.13.0 with one change, `agent` 0.10.1's `FoldLine::flush` (one left edge in the
+thread; see design.md). Both git dependencies on `tag = "v0.13.1"`, the CLI built from the tag, `rune-ui update` merged `agent`
+only. rune-ui's main carries more since 0.13.0 (a theme, Lucide icons) that Neko does not take yet.
+
+0.13.2 (2026-12-17): `reasoning` 0.10.1's `Reasoning::flush`, so "Thought for 4s" stands on the edge with the steps. Both git
+dependencies on `tag = "v0.13.2"`, `rune-ui update` merged `reasoning` only.
+
 What 0.11 let Neko drop: the plug glyph it drew itself (`icons::PLUGIN`; `ui::icons::PLUG` is the kit's), the Add-server sheet's own
 150 point scroll for a long list of servers (`Dialog::scroll_body(true)`: the header and the buttons stay, the body scrolls), and
 the JSON field is `Textarea::mono(true)`.

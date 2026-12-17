@@ -134,7 +134,6 @@ pub fn waiting_line(s: &App, t: &Theme, task: &Task) -> Option<El> {
         .label(sentence.clone())
         .w_full()
         .min_h(t.control.lg)
-        .pl(t.space.at(1.5))
         .gap(0.0)
         .center_y()
         .flex_wrap()

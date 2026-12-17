@@ -147,7 +147,6 @@ pub fn waiting_line(s: &App, t: &Theme, task: &Task) -> Option<El> {
             .label(said.clone())
             .w_full()
             .min_h(t.control.lg)
-            .pl(t.space.at(1.5))
             .gap(t.metrics.gap)
             .center_y()
             .child(row().size(t.control.icon, t.control.icon).center().child(crate::subagents_view::still_ring(t, t.control.icon - 2.0).a11y_hidden()))

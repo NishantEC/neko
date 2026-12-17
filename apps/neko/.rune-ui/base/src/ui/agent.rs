@@ -1,4 +1,4 @@
-//! rune-ui registry: agent 0.10.0 (base). What the agent set shares: a step's [`Status`] and its mark, the quiet [`FoldLine`] every
+//! rune-ui registry: agent 0.10.1 (base). What the agent set shares: a step's [`Status`] and its mark, the quiet [`FoldLine`] every
 //! tool call, reasoning and step list folds behind, a small icon button that can reach the clipboard, a chip face, the slab code and
 //! output sit on, monospaced type, and the words for durations, token counts and money. `rune-ui add` copies it with any agent item.
 //!
@@ -216,6 +216,7 @@ pub struct FoldLine<S: 'static> {
     open: bool,
     disabled: bool,
     indent: bool,
+    flush: bool,
     middle: bool,
     pinned: Option<State>,
     toggle: Option<Press<S>>,
@@ -224,7 +225,16 @@ pub struct FoldLine<S: 'static> {
 impl<S: 'static> FoldLine<S> {
     /// `label` is the line's words and its name.
     pub fn new(key: impl Into<String>, label: impl Into<String>, open: bool) -> FoldLine<S> {
-        FoldLine { key: key.into(), label: label.into(), words: None, lead: None, meta: Vec::new(), open, disabled: false, indent: true, middle: false, pinned: None, toggle: None }
+        FoldLine { key: key.into(), label: label.into(), words: None, lead: None, meta: Vec::new(), open, disabled: false, indent: true, flush: false, middle: false, pinned: None, toggle: None }
+    }
+
+    /// Puts the line's first thing on its own left edge (false by default): the face's padding is pulled out past the edge, so its
+    /// hover surface bleeds outward as a Checkbox's label does, and no wrench stands in for a missing [`FoldLine::lead`]. With no lead,
+    /// "Worked for 2m 14s ›" starts exactly where the answer under it starts; with one, the mark sits on the edge. An indented body
+    /// sits under the words.
+    pub fn flush(mut self, on: bool) -> Self {
+        self.flush = on;
+        self
     }
 
     /// Draws the words as this element (a shimmer) instead of plain text; the label still names the line.
@@ -278,10 +288,19 @@ impl<S: 'static> FoldLine<S> {
         let h = t.control.md;
         let st = states(self.pinned, self.disabled, false);
         let trigger_key = format!("{}-trigger", self.key);
-        let mut face = row().key(trigger_key.clone()).role("button").label(self.label.clone()).expanded(self.open).focusable(!self.disabled).h(h).pl(t.space.at(1.5)).pr(t.space.at(2.0)).gap(t.metrics.gap).center_y().radius(rune_ui_style::Radius::fit(t.radius.md, h)).round_as(t);
+        let pad = t.space.at(1.5);
+        let mut face = row().key(trigger_key.clone()).role("button").label(self.label.clone()).expanded(self.open).focusable(!self.disabled).h(h).pl(pad).pr(t.space.at(2.0)).gap(t.metrics.gap).center_y().radius(rune_ui_style::Radius::fit(t.radius.md, h)).round_as(t);
+        if self.flush {
+            face = face.ml(-pad);
+        }
         face = paint_state(face, &t.mat.row, st);
         let icon = t.control.icon;
-        face = face.child(row().size(icon, icon).center().child(self.lead.unwrap_or_else(|| glyph(&icons::WRENCH, icon, t.ink_faint()))));
+        // A flush line draws a mark only when it is given one; else its words lead.
+        let lead = if self.flush { self.lead } else { Some(self.lead.unwrap_or_else(|| glyph(&icons::WRENCH, icon, t.ink_faint()))) };
+        let led = lead.is_some();
+        if let Some(l) = lead {
+            face = face.child(row().size(icon, icon).center().child(l));
+        }
         let middle = self.middle;
         face = face.child(self.words.unwrap_or_else(|| {
             let w = text(self.label.clone()).font(t.ty.base).color(t.ink_muted()).min_w(0.0).shrink();
@@ -302,7 +321,12 @@ impl<S: 'static> FoldLine<S> {
         let line = row().w_full().min_w(0.0).child(hit_area(&trigger_key, face.min_w(0.0).shrink(), 0.0, t.control.slop(h), press).min_w(0.0).shrink());
         let mut c = col().key(self.key.clone()).w_full().gap(t.space.at(1.0)).child(line);
         if self.open && !body.is_empty() {
-            let indent = if self.indent { t.space.at(1.5) + icon + t.metrics.gap } else { 0.0 };
+            // Under the words: past the padding (not pulled out on a flush line) and the mark (only where one is drawn).
+            let indent = if !self.indent {
+                0.0
+            } else {
+                (if self.flush { 0.0 } else { pad }) + if led { icon + t.metrics.gap } else { 0.0 }
+            };
             c = c.child(col().key(format!("{}-content", self.key)).w_full().pl(indent).pb(t.space.at(1.0)).gap(t.space.at(2.0)).children(body));
         }
         c

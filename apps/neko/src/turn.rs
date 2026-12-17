@@ -179,7 +179,7 @@ pub fn step(s: &App, t: &Theme, key: &str, p: &Part, workdir: &str) -> Option<El
     let open = s.is_open(key);
     let k = key.to_owned();
     let words = text(label).font(t.ty.base).color(t.ink_muted()).min_w(0.0).shrink().truncate_middle();
-    let mut line = FoldLine::<App>::new(key.to_owned(), whole, open).words(words).lead(mark_for(t, *state, waits_on_person(name))).truncate_middle(true).on_toggle(move |s: &mut App| s.flip(&k));
+    let mut line = FoldLine::<App>::new(key.to_owned(), whole, open).flush(true).words(words).lead(mark_for(t, *state, waits_on_person(name))).truncate_middle(true).on_toggle(move |s: &mut App| s.flip(&k));
     match (state, exit) {
         (ToolState::Denied, _) => line = line.meta("Denied".to_owned()),
         (ToolState::Failed, _) => line = line.meta("Could not run".to_owned()),
@@ -219,7 +219,7 @@ pub fn thought(s: &App, t: &Theme, key: &str, p: &Part) -> Option<El> {
     }
     let secs = p.ended_ms.map_or(0.0, |e| (e - p.at_ms).max(0) as f64 / 1000.0);
     let k = key.to_owned();
-    let r = Reasoning::<App>::new(key.to_owned(), !*done, secs, s.is_open(key)).text(words.clone()).icon(None).on_toggle(move |s: &mut App| s.flip(&k));
+    let r = Reasoning::<App>::new(key.to_owned(), !*done, secs, s.is_open(key)).text(words.clone()).icon(None).flush(true).on_toggle(move |s: &mut App| s.flip(&k));
     // While it thinks, its shimmer fades to the page's colour: on the card, the card's.
     Some(if *done { r.build(t) } else { r.build(&crate::view::on_card(t)) })
 }
@@ -245,8 +245,7 @@ pub fn live_line(t: &Theme, r: &Run, name: &str, thinking: bool, retry: Option<&
         .label(label)
         .w_full()
         .h(t.control.lg)
-        // A step's own inset and gap (rune-ui's FoldLine), so the mark and the words sit under the steps' marks and words.
-        .pl(t.space.at(1.5))
+        // On the column's edge like a flush step (rune-ui's FoldLine::flush), so the mark and the words sit under the steps'.
         .gap(t.metrics.gap)
         .center_y()
         .child(row().size(t.control.icon, t.control.icon).center().child(mark(t, ToolState::Running)))
@@ -295,7 +294,6 @@ pub fn request(s: &App, t: &Theme, p: &Permission, name: &str, typing: bool) -> 
             .label(format!("{}: {said}", p.title))
             .w_full()
             .h(t.control.md)
-            .pl(t.space.at(1.5))
             .gap(t.metrics.gap)
             .center_y()
             .child(mark)
