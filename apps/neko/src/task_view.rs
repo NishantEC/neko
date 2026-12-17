@@ -1140,19 +1140,30 @@ pub fn task_view(s: &App, t: &Theme, layer: &mut Vec<El>) -> El {
         composer = composer.attachment(chip);
     }
     crate::attach_view::menu(s, t, layer);
-    // Model, Effort and Access for this thread (`chips.rs`), then the context ring and the send mode.
-    if let Some(chips) = crate::chips::chips(s, t, layer) {
-        composer = composer.tool(chips);
-    }
-    if let Some(ring) = context_ring(s, t, book, layer) {
-        composer = composer.tool(ring);
-    }
-    if let Some(chip) = crate::composer::mode_chip(s, t, layer) {
-        composer = composer.tool(chip);
+    // Model, Effort and Access for this thread (`chips.rs`), then the context ring and the send mode. A development-only option
+    // (`NEKO_COMPOSER`, `chips/options`) draws its own footer and moves the ring under the box.
+    let option = crate::chips::options::on();
+    let ring = context_ring(s, t, book, layer);
+    let mut strip_ring = None;
+    if option {
+        for tool in crate::chips::options::tools(s, t, layer) {
+            composer = composer.tool(tool);
+        }
+        strip_ring = ring;
+    } else {
+        if let Some(chips) = crate::chips::chips(s, t, layer) {
+            composer = composer.tool(chips);
+        }
+        if let Some(ring) = ring {
+            composer = composer.tool(ring);
+        }
+        if let Some(chip) = crate::composer::mode_chip(s, t, layer) {
+            composer = composer.tool(chip);
+        }
     }
     // The composer stands alone: who will answer is already in the band and in its placeholder ("Reply to miso"). The keys that choose
     // how words reach a working agent are read by the wrapper, before the text field sees them.
-    let composer = col().key("reply-block").w_full().help(crate::composer::help(s, task, asking)).on_key_preview(crate::composer::key_preview).child(composer.build(t));
+    let composer = col().key("reply-block").w_full().help(crate::composer::help(s, task, asking)).on_key_preview(crate::composer::key_preview).child(crate::chips::options::style_well(composer.build(t), t));
     let mut foot = col().key("reply-area").w_full().max_w(COLUMN).gap(t.space.at(2.0));
     // A subagent is read, not talked to: no composer, a quiet line and the way back (and Stop while it works).
     if task.subagent.is_some() {
@@ -1179,12 +1190,15 @@ pub fn task_view(s: &App, t: &Theme, layer: &mut Vec<El>) -> El {
         }
         // Above the box: what waits to be read or sent, then the one thin line of what still runs.
         if let Some(w) = crate::composer::waiting(s, t) {
-            foot = foot.child(w);
+            foot = foot.child(crate::chips::options::drawer(w, t));
         }
         if let Some(bar) = crate::composer::activity_bar(s, t) {
             foot = foot.child(bar);
         }
         foot = foot.child(composer);
+        if option && let Some(strip) = crate::chips::options::thread_strip(s, t, layer, strip_ring) {
+            foot = foot.child(strip);
+        }
     }
     if let Some(line) = crate::view::slow_line(s, t) {
         foot = foot.child(line);

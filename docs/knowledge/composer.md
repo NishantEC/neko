@@ -379,3 +379,23 @@ nothing is copied to the thread's folder. On send the words are followed by a qu
 
 so the agent can act on the selector with `browser_click` and `browser_type`. A chip alone (no words) sends. The chip counts toward the ten a
 message may carry. In a narrow window the pane is a sheet; it closes when the element is picked so the chip shows.
+
+## Composer options (a design probe, development builds only)
+
+`NEKO_COMPOSER=a|b|c` in a debug build draws the composer in one of three looks, so one can be chosen from real renders; unset, and
+always in a release build, the composer is today's. Only layout, sizes and materials change (House's colours, words and cat faces stay).
+The controls open today's menus or a plain stand-in popover; the behaviour behind them is not rebuilt. The code is
+`apps/neko/src/composer_options.rs` (a child of `chips`); `tests/composer_options.rs` draws each option in the three states.
+
+- **A, "T3 anatomy".** A box with a hairline edge and a smaller radius. One model chip in the footer ("✳ Opus · High", one popover with
+  Model and Effort). A strip under the box, in threads too: where the thread works at the left, Access at the right (only when it is
+  not Settings' default), the context in words; the keys while the agent works. The card of what waits is drawn as a drawer tucked
+  behind the box.
+- **B, "soft material".** The box is a pressed-in well: no outline, an inner top shadow. Ghost pills that name their field ("✳ Opus",
+  "Effort: High"); an Access pill ("Access: Ask before risky steps") always shown in the strip.
+- **C, "one summary chip, one quiet line".** Today's box. One chip says the values in one line ("✳ Opus · High", and the access when it
+  is not Settings' default), opening one popover with Model, Effort and Access. Under the box one quiet line: project, place and branch
+  as words that still open their menus (New thread), the place in a thread, and the keys while the agent works.
+
+In all three the chip shows what is chosen, "Auto" when nothing is. Not in the probe: the send button's icon showing steer or queue
+(rune-ui's `PromptInput` has one arrow), the Account and Workflow sections of the popover, a footer padding different from the text's.

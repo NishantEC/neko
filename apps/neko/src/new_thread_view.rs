@@ -32,9 +32,19 @@ pub fn headline(s: &App) -> String {
     }
 }
 
+/// A picker's face: a chip, or (in the quiet line of option C) plain words that still open their menu.
+fn face_base(t: &Theme, key: &str, quiet: bool) -> El {
+    if !quiet {
+        return chip(t, key, None);
+    }
+    let f = row().key(key.to_owned()).h(24.0).px(t.space.at(1.0)).center_y().radius(t.radius.sm).round_as(t);
+    crate::ui::base::paint_state(f, &t.mat.ghost, crate::ui::base::states(None, false, false))
+}
+
 /// Where a new thread goes: a pop-up menu (the current choice checked) with No project, the projects and "Add folder…". The chip
 /// names a folder that is still being added at once.
 fn project_chip(s: &App, t: &Theme, layer: &mut Vec<El>) -> El {
+    let quiet = crate::chips::options::look() == crate::chips::options::Look::C;
     let options = s.picker_options();
     let current = options.iter().find(|o| o.1.as_deref() == Some(s.workspace.as_str())).map_or_else(|| "No project".to_owned(), |o| o.0.clone());
     let name = s.chip_project_name();
@@ -49,15 +59,15 @@ fn project_chip(s: &App, t: &Theme, layer: &mut Vec<El>) -> El {
     };
     let missing = !adding && s.chosen().is_some_and(|w| w.missing);
     let has_folder = adding || s.chosen().is_some_and(|w| w.folder.is_some());
-    let face = chip(t, "workspace-picker", None)
+    let face = face_base(t, "workspace-picker", quiet)
         .role("button")
         .label(if adding { format!("Project: {name}, adding") } else { format!("Project: {name}") })
         .help(help)
         .expanded(s.picker_open)
         .focusable(true)
-        .child(glyph(if has_folder { &crate::ui::icons::FOLDER } else { &icons::COMPOSE }, t.control.icon_sm, if missing { t.c.warning.fg } else { t.ink_muted() }))
-        .child(text(name).font(t.ty.sm).color(t.ink()).truncate().max_w(200.0).min_w(0.0).a11y_hidden())
-        .child(glyph(&crate::ui::icons::CHEVRON_UP_DOWN, t.control.icon_sm, t.ink_faint()))
+        .children((!quiet).then(|| glyph(if has_folder { &crate::ui::icons::FOLDER } else { &icons::COMPOSE }, t.control.icon_sm, if missing { t.c.warning.fg } else { t.ink_muted() })))
+        .child(text(name).font(if quiet { t.ty.xs } else { t.ty.sm }).color(if quiet { t.ink_muted() } else { t.ink() }).truncate().max_w(200.0).min_w(0.0).a11y_hidden())
+        .children((!quiet).then(|| glyph(&crate::ui::icons::CHEVRON_UP_DOWN, t.control.icon_sm, t.ink_faint())))
         .on_press(|s: &mut App| s.picker_open = !s.picker_open);
     let mut menu = DropdownMenu::new("workspace-menu").trigger(face).open(s.picker_open).min_width(260.0).on_close(|s: &mut App| s.picker_open = false).label("New thread in");
     for (label, id) in options {
@@ -73,17 +83,18 @@ fn project_chip(s: &App, t: &Theme, layer: &mut Vec<El>) -> El {
 
 /// A repository only: "Its own copy" (the default: the thread works in a copy of its own, on its own branch) or "Your folder".
 fn place_chip(s: &App, t: &Theme, layer: &mut Vec<El>) -> El {
+    let quiet = crate::chips::options::look() == crate::chips::options::Look::C;
     let in_folder = s.new_thread.in_folder;
     let name = if in_folder { "Your folder" } else { "Its own copy" };
     let help = if in_folder { "The thread works in your own checkout. Its first change asks." } else { "The thread works in a copy of its own on its own branch. Your checkout is not touched." };
-    let face = chip(t, "place-picker", None)
+    let face = face_base(t, "place-picker", quiet)
         .role("button")
         .label(format!("Where it works: {name}"))
         .help(help)
         .expanded(s.new_thread.place_open)
         .focusable(true)
-        .child(text(name).font(t.ty.sm).color(t.ink()).a11y_hidden())
-        .child(glyph(&crate::ui::icons::CHEVRON_UP_DOWN, t.control.icon_sm, t.ink_faint()))
+        .child(text(name).font(if quiet { t.ty.xs } else { t.ty.sm }).color(if quiet { t.ink_muted() } else { t.ink() }).a11y_hidden())
+        .children((!quiet).then(|| glyph(&crate::ui::icons::CHEVRON_UP_DOWN, t.control.icon_sm, t.ink_faint())))
         .on_press(|s: &mut App| s.new_thread.place_open = !s.new_thread.place_open);
     let menu = DropdownMenu::new("place-menu")
         .trigger(face)
@@ -98,17 +109,18 @@ fn place_chip(s: &App, t: &Theme, layer: &mut Vec<El>) -> El {
 
 /// The branch a worktree starts from, named as git names it; the checkout's own is the default.
 fn branch_chip(s: &App, t: &Theme, layer: &mut Vec<El>) -> Option<El> {
+    let quiet = crate::chips::options::look() == crate::chips::options::Look::C;
     let list = s.branch_list()?;
     let shown = s.start_branch().unwrap_or_else(|| "HEAD".to_owned());
-    let face = chip(t, "branch-picker", None)
+    let face = face_base(t, "branch-picker", quiet)
         .role("button")
         .label(format!("Starts from the branch {shown}"))
         .help("The branch this thread's copy starts from")
         .expanded(s.new_thread.branch_open)
         .focusable(true)
-        .child(glyph(&icons::BRANCH, t.control.icon_sm, t.ink_muted()))
-        .child(text(shown.clone()).font(t.ty.sm).color(t.ink()).truncate().max_w(200.0).min_w(0.0).a11y_hidden())
-        .child(glyph(&crate::ui::icons::CHEVRON_UP_DOWN, t.control.icon_sm, t.ink_faint()))
+        .children((!quiet).then(|| glyph(&icons::BRANCH, t.control.icon_sm, t.ink_muted())))
+        .child(text(shown.clone()).font(if quiet { t.ty.xs } else { t.ty.sm }).color(if quiet { t.ink_muted() } else { t.ink() }).truncate().max_w(200.0).min_w(0.0).a11y_hidden())
+        .children((!quiet).then(|| glyph(&crate::ui::icons::CHEVRON_UP_DOWN, t.control.icon_sm, t.ink_faint())))
         .on_press(|s: &mut App| s.new_thread.branch_open = !s.new_thread.branch_open);
     let mut menu = DropdownMenu::new("branch-menu").trigger(face).open(s.new_thread.branch_open).min_width(220.0).on_close(|s: &mut App| s.new_thread.branch_open = false).label("Start from");
     for b in &list.names {
@@ -135,10 +147,14 @@ fn composer(s: &App, t: &Theme, layer: &mut Vec<El>) -> El {
     }
     crate::attach_view::menu(s, t, layer);
     // Model, Effort and Access, the same three as a thread's composer (`chips.rs`); what is chosen goes with the first message.
-    if let Some(chips) = crate::chips::chips(s, t, layer) {
+    if crate::chips::options::on() {
+        for tool in crate::chips::options::tools(s, t, layer) {
+            field = field.tool(tool);
+        }
+    } else if let Some(chips) = crate::chips::chips(s, t, layer) {
         field = field.tool(chips);
     }
-    let field = field.build(t);
+    let field = crate::chips::options::style_well(field.build(t), t);
     col().key("composer-block").w_full().on_key_preview(|s: &mut App, k: &KeyEvent, tx: &mut Tx| {
         if crate::attach::preview(s, k, tx) {
             return true;
@@ -181,26 +197,36 @@ fn where_line(s: &App, t: &Theme) -> Option<El> {
 
 /// New thread, the whole page.
 pub fn new_thread(s: &App, t: &Theme, layer: &mut Vec<El>) -> El {
-    let mut chips = row().key("new-thread-chips").w_full().gap(t.space.at(2.0)).center_y().flex_wrap().pl(t.space.at(1.0));
+    let mut pieces: Vec<El> = Vec::new();
     if let Some(c) = s.new_thread.crew.as_deref().and_then(|c| s.cat(c)) {
-        chips = chips.child(crew_chip(t, c));
+        pieces.push(crew_chip(t, c));
     }
-    chips = chips.child(project_chip(s, t, layer));
+    pieces.push(project_chip(s, t, layer));
     if s.branch_list().is_some() {
-        chips = chips.child(place_chip(s, t, layer));
+        pieces.push(place_chip(s, t, layer));
         if !s.new_thread.in_folder
             && let Some(b) = branch_chip(s, t, layer)
         {
-            chips = chips.child(b);
+            pieces.push(b);
         }
     }
+    let (chips, pieces) = if crate::chips::options::on() {
+        (el(), pieces)
+    } else {
+        (row().key("new-thread-chips").w_full().gap(t.space.at(2.0)).center_y().flex_wrap().pl(t.space.at(1.0)).children(pieces), Vec::new())
+    };
     let mut page = col()
         .key("new-thread")
         .w_full()
         .max_w(WIDTH)
         .gap(t.space.at(6.0))
         .child(text(headline(s)).key("new-thread-headline").role("heading").level(1).font(weight(t.ty.xl, t.ty.semibold)).color(t.ink()).wrap().min_w(0.0).align(rune::Align::Center))
-        .child(col().w_full().gap(t.space.at(3.0)).children(crate::account_band::band(s, t)).child(composer(s, t, layer)).child(chips).children(where_line(s, t)));
+        .child(if crate::chips::options::on() {
+            let strip = crate::chips::options::new_strip(s, t, layer, pieces, where_line(s, t));
+            col().w_full().gap(t.space.at(1.5)).children(crate::account_band::band(s, t)).child(composer(s, t, layer)).child(strip)
+        } else {
+            col().w_full().gap(t.space.at(3.0)).children(crate::account_band::band(s, t)).child(composer(s, t, layer)).child(chips).children(where_line(s, t))
+        });
     if let Some(line) = crate::view::slow_line(s, t) {
         page = page.child(line);
     }

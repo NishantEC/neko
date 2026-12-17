@@ -525,6 +525,22 @@ mod waits;
 /// the thread's status, the Needs you flag, why it failed and what it last said. A scene sets `status`, and anything it wants
 /// different afterwards (an unread thread: `last_read_ms`).
 pub fn finish(s: &mut App) {
+    // The composer options (`NEKO_COMPOSER`) are looked at with a model and an effort chosen, so the chip shows values as it does
+    // in use; with the switch unset a scene is as it was.
+    if crate::chips::options::on() {
+        if s.runtimes.is_none() {
+            s.runtimes = Some(agents(true, neko_protocol::PermissionMode::Follow));
+        }
+        let claude = s.chip_runtime() == neko_protocol::accounts::CLAUDE;
+        if let Some(id) = s.open.clone()
+            && claude
+            && let Some(t) = s.tasks.iter_mut().find(|t| t.id == id)
+            && t.choices.model.is_none()
+        {
+            t.choices.model = Some("opus".into());
+            t.choices.effort = Some(neko_protocol::Effort::High);
+        }
+    }
     let failing: Vec<TaskId> = s.needs.iter().filter(|i| matches!(i.need, Need::Failure { .. })).map(|i| i.task.clone()).collect();
     // A subagent's request makes its thread need the person, as the daemon works it out.
     let subagent_asks: Vec<TaskId> = s.needs.iter().filter(|i| i.subagent.is_some()).filter_map(|i| s.tasks.iter().find(|t| t.id == i.task).and_then(|t| t.subagent.as_ref().map(|o| o.root.clone()))).collect();

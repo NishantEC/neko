@@ -16,6 +16,9 @@ use crate::ui::base::{Shape, Theme, glyph, paint_state, states};
 use crate::ui::dropdown_menu::{DropdownMenu, DropdownMenuItem};
 use crate::view::menu_named;
 
+#[path = "composer_options.rs"]
+pub mod options;
+
 /// Which chip's menu is open.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Chip {
