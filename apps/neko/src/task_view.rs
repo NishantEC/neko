@@ -267,6 +267,12 @@ fn notice(t: &Theme, p: &Part) -> Option<El> {
     if let Some(n) = next.as_ref().filter(|_| !imported) {
         lines = lines.child(text(n.clone()).font(t.ty.base).color(t.ink_muted()).wrap().min_w(0.0).selectable(true));
     }
+    // "Continued on Codex": the provider's own mark in place of the info sign (docs/knowledge/design.md, "Provider marks").
+    let moved_to = words.strip_prefix("Continued on ").and_then(crate::provider_mark::runtime_named);
+    let lead = match moved_to {
+        Some(r) => crate::provider_mark::mark(t, r, t.control.icon).key(kk(format!("notice-{}-mark", p.seq))),
+        None => glyph(icon, t.control.icon, ink),
+    };
     let mut r = row()
         .key(kk(format!("notice-{}", p.seq)))
         .role("status")
@@ -274,7 +280,7 @@ fn notice(t: &Theme, p: &Part) -> Option<El> {
         .w_full()
         .gap(t.metrics.gap)
         .items_start()
-        .child(row().size(t.control.icon, t.ty.base.line_height.max(t.control.icon)).center().child(glyph(icon, t.control.icon, ink)))
+        .child(row().size(t.control.icon, t.ty.base.line_height.max(t.control.icon)).center().child(lead))
         .child(lines);
     if let Some(d) = next.as_ref().filter(|_| imported) {
         r = r.description(d.clone()).help(d.clone());

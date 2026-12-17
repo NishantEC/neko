@@ -36,7 +36,8 @@ fn card(s: &App, t: &Theme, a: &Account) -> El {
         }
         None => text(a.name.clone()).role("heading").level(4).font(weight(t.ty.md, t.ty.medium)).color(t.ink()).truncate().min_w(0.0).shrink(),
     };
-    let head = row().w_full().gap(t.space.at(3.0)).center_y().child(row().grow(1.0).min_w(0.0).child(title)).child(Badge::new(format!("{key}-state"), word).tone(tone).dot().build(t));
+    // The provider's mark before the account's name (docs/knowledge/design.md, "Provider marks").
+    let head = row().w_full().gap(t.space.at(3.0)).center_y().child(crate::provider_mark::mark(t, &a.runtime, t.control.icon).key(format!("{key}-mark"))).child(row().grow(1.0).min_w(0.0).child(title)).child(Badge::new(format!("{key}-state"), word).tone(tone).dot().build(t));
     let mut facts: Vec<String> = Vec::new();
     facts.push(match &a.folder {
         Some(f) => f.replace(&std::env::var("HOME").unwrap_or_default(), "~"),

@@ -15,6 +15,17 @@ Neko.app ships the following work by others, each under its own licence. The tex
 - vt100 (https://github.com/doy/vt100-rust), MIT: the daemon's terminal emulator (it parses what a shell prints into a screen of
   cells). It and its dependencies (vte, utf8parse, unicode-width, arrayvec; MIT or Apache-2.0) are in crates.md. Used as a
   dependency, not copied.
+- T3 Code (https://github.com/pingdotgg/t3code), MIT. Copyright (c) 2026 T3 Tools Inc. t3code-LICENSE.txt
+  Taken and changed: Claude's and OpenAI's marks (apps/neko/assets/providers/claude.svg and openai.svg, the path data of its
+  Icons.tsx, set on a square view box), the project monogram rule (apps/neko/src/sidebar/draw.rs, `monogram`, rewritten in
+  Rust), and the anatomy and measurements of its thread rows. Neko is not T3 Code and is not affiliated with T3 Tools Inc.; no T3
+  name, logo or icon is used.
+- Lobe Icons (https://github.com/lobehub/lobe-icons), MIT. Copyright (c) 2023 LobeHub. lobe-icons-LICENSE.txt
+  Taken and changed: Gemini's mark (apps/neko/assets/providers/gemini.svg, from @lobehub/icons-static-svg 1.107.0's
+  gemini-color.svg, its title and fixed 1em size removed). T3 Code takes its marks from the same set.
+- The providers' marks (apps/neko/assets/providers/) are trademarks of their owners: Claude of Anthropic, OpenAI's mark of OpenAI,
+  Gemini of Google. Neko uses them only to name the provider that does a piece of work; it is not affiliated with or endorsed by
+  any of them. See apps/neko/assets/providers/README.md.
 - The cats' illustrations (apps/neko/assets/cats/, in the app's Resources/cats): AI-generated images the project owner made with
   Figma's AI image generator. They are not MIT-licensed original work and are not covered by the MIT License above; Neko claims
   only whatever rights the output carries. Each file keeps its embedded content credentials (a C2PA manifest). See

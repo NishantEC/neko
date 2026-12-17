@@ -91,10 +91,13 @@ fn card_row(s: &App, t: &Theme, r: &Row, first: bool) -> El {
     let asking = task.and_then(|x| question_line(x, s.parent_of(x)));
     // A question still with the agents above waits on them, not on the person: the still ring and the quiet ink, never amber.
     let with_agent = task.and_then(|x| x.subagent.as_ref()?.question.as_ref()).is_some_and(|q| q.with != neko_protocol::QuestionWith::Person);
+    // Its provider's mark before its name (T3 Code's subagent rows; docs/knowledge/design.md, "Provider marks").
+    let runtime = task.map_or_else(|| neko_protocol::accounts::CLAUDE.to_owned(), |x| s.provider_of(x));
     let head = row()
         .w_full()
         .gap(t.space.at(2.0))
         .center_y()
+        .child(crate::provider_mark::mark(t, &runtime, t.control.icon_sm).key(format!("subagent-mark-{}", r.number)))
         .child(text(who.clone()).font(weight(t.ty.base, t.ty.semibold)).color(t.ink()).a11y_hidden())
         .child(text(r.title.to_owned()).font(t.ty.base).color(t.ink_muted()).truncate().min_w(0.0).grow(1.0).a11y_hidden())
         .child(if discarded { el().size(0.0, 0.0) } else if with_agent { still_ring(t, t.control.icon - 2.0) } else { status_glyph(t, st, t.control.icon - 2.0) })

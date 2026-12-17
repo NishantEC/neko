@@ -55,6 +55,7 @@ pub mod recipes;
 pub mod recipes_view;
 pub mod project_view;
 pub mod projects_view;
+pub mod provider_mark;
 pub mod review_view;
 pub mod rounds;
 pub mod rounds_view;

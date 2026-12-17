@@ -28,6 +28,8 @@ fn agent_card(t: &Theme, r: &RuntimeInfo) -> El {
         .w_full()
         .gap(t.space.at(3.0))
         .center_y()
+        // The provider's mark before its name, as T3 Code's Providers list (docs/knowledge/design.md, "Provider marks").
+        .child(if crate::provider_mark::known(&r.id) { crate::provider_mark::mark(t, &r.id, t.control.icon).key(format!("{key}-mark")) } else { rune::el().size(t.control.icon, t.control.icon).a11y_hidden() })
         .child(text(r.name.clone()).role("heading").level(4).font(weight(t.ty.md, t.ty.medium)).color(t.ink()).grow(1.0).truncate().min_w(0.0).shrink())
         .child(Badge::new(format!("{key}-state"), word).tone(tone).dot().build(t));
     let mut facts: Vec<String> = Vec::new();

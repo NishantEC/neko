@@ -160,7 +160,15 @@ fn kittens(s: &App, t: &Theme, root: &TaskId) -> Option<El> {
         let id = k.id.clone();
         // A list item, not a button: a live kitten's row holds its Stop (never a button inside a button). A press still opens it.
         let mut line = press_row(t, key.clone(), label, t.control.lg + 8.0).role("listitem").grow(1.0).min_w(0.0);
-        line = line.child(status_glyph(t, k.status, t.control.icon - 2.0));
+        // Its provider's mark, with a dot while it is live (T3 Code's lineage); the still status glyph for the rest.
+        let dot = match k.status {
+            TaskStatus::Working => Some(t.c.accent.fg),
+            TaskStatus::NeedsYou | TaskStatus::Asked => Some(t.c.warning.fg),
+            TaskStatus::Failed => Some(t.c.danger.fg),
+            _ => None,
+        };
+        let runtime = s.provider_of(k);
+        line = line.child(crate::provider_mark::with_dot(t, &format!("{key}-mark"), &runtime, t.control.icon, dot, crate::sidebar::pane_bg(t)));
         let first = row().w_full().gap(t.space.at(1.5)).center_y().child(text(who.clone()).font(weight(t.ty.sm, t.ty.semibold)).color(t.ink()).a11y_hidden()).child(text(k.title.clone()).font(t.ty.sm).color(t.ink_muted()).truncate().min_w(0.0).grow(1.0).a11y_hidden());
         let second = text(facts.join(" \u{b7} ")).font(t.ty.xs).color(t.ink_faint()).truncate().min_w(0.0).a11y_hidden();
         line = line.child(col().grow(1.0).min_w(0.0).gap(1.0).child(first).child(second));

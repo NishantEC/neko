@@ -293,11 +293,22 @@ impl App {
 
 /// One chip's face: quiet text and a small chevron; flat until the pointer is on it, a hairline while its menu is open.
 fn face(t: &Theme, key: &str, name: &str, value: &str, shown: &str, chosen: bool, help: String, open: bool) -> El {
+    face_marked(t, key, name, value, shown, chosen, help, open, None)
+}
+
+/// A chip's face with the provider's mark before its words, as T3 Code's model chip ("✳ Opus 5.5 High"); `runtime` names the
+/// provider (docs/knowledge/design.md, "Provider marks").
+#[allow(clippy::too_many_arguments)]
+fn face_marked(t: &Theme, key: &str, name: &str, value: &str, shown: &str, chosen: bool, help: String, open: bool, runtime: Option<&str>) -> El {
     let h = t.control.sm;
     let f = row().key(key.to_owned()).role("button").label(format!("{name}: {value}")).help(help).expanded(open).focusable(true).h(h).px(t.space.at(2.0)).gap(t.space.at(1.0)).center_y().radius(Radius::fit(t.radius.md, h)).round_as(t);
     let mat = if open { &t.mat.outline } else { &t.mat.ghost };
-    paint_state(f, mat, states(None, false, false))
-        .child(text(shown.to_owned()).font(t.ty.sm).color(if chosen { t.ink() } else { t.ink_muted() }).truncate().max_w(190.0).min_w(0.0).a11y_hidden())
+    let mut f = paint_state(f, mat, states(None, false, false));
+    if let Some(r) = runtime {
+        // The mark, then a little more air than the chevron gets: T3's "✳ Opus" reads as one name.
+        f = f.child(row().key(format!("{key}-mark")).size(t.control.icon_sm, t.control.icon_sm).mr(t.space.at(0.5)).center().child(crate::provider_mark::mark(t, r, t.control.icon_sm)));
+    }
+    f.child(text(shown.to_owned()).font(t.ty.sm).color(if chosen { t.ink() } else { t.ink_muted() }).truncate().max_w(190.0).min_w(0.0).a11y_hidden())
         .child(glyph(&crate::ui::icons::CHEVRON_DOWN, t.control.icon_sm, t.ink_faint()))
 }
 
@@ -502,7 +513,8 @@ pub fn chips(s: &App, t: &Theme, layer: &mut Vec<El>) -> Option<El> {
         _ => ("Default model".to_owned(), false),
     };
     let help = "The model for this thread's next message (⌘⇧M)".to_owned();
-    let face_m = face(t, "chip-model", "Model", &model_shown, if compact && !model_chosen && model_shown == "Default model" { "Model" } else { &model_shown }, model_chosen, help, open == Some(Chip::Model));
+    let runtime = s.chip_runtime();
+    let face_m = face_marked(t, "chip-model", "Model", &model_shown, if compact && !model_chosen && model_shown == "Default model" { "Model" } else { &model_shown }, model_chosen, help, open == Some(Chip::Model), Some(&runtime));
     let current = subject.choices.model.clone();
     let parts = match s.other_models() {
         Some(models) => other_model_parts(current.as_deref(), &models, &s.chip_runtime()),
@@ -516,7 +528,8 @@ pub fn chips(s: &App, t: &Theme, layer: &mut Vec<El>) -> Option<El> {
         let name = s.account_name(&id);
         let started = s.account_started();
         let help = if s.providers_offered() { "The provider and account this thread's next message runs on" } else { "The Claude account this thread's next message runs on" }.to_owned();
-        let face_a = face(t, "chip-account", "Account", &name, &name, chosen, help, open == Some(Chip::Account));
+        let account_runtime = s.account_runtime(&id);
+        let face_a = face_marked(t, "chip-account", "Account", &name, &name, chosen, help, open == Some(Chip::Account), s.providers_offered().then_some(account_runtime.as_str()));
         let mut rows = Vec::new();
         for a in s.accounts.list.iter().filter(|a| s.account_offered(a)) {
             let pick = a.id.clone();
