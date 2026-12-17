@@ -112,6 +112,18 @@ impl App {
         }
     }
 
+    /// Asks, once each, whether every other project is a repository and which branch its checkout is on: a thread row's third line
+    /// names the branch a thread works on (`App::branch_of`, docs/knowledge/threads.md, "What a row shows"). The daemon answers
+    /// each on a thread of its own, with no model and nothing written.
+    pub fn ask_every_branch(&mut self) {
+        let ids: Vec<String> = self.workspaces.iter().filter(|w| w.is_active() && !w.is_general() && w.folder.is_some() && !w.missing && !self.new_thread.branches_asked.contains_key(&w.id)).map(|w| w.id.clone()).collect();
+        for w in ids {
+            if let Some(id) = self.send(Request::ListBranches { workspace: w.clone() }) {
+                self.new_thread.branches_asked.insert(w, id);
+            }
+        }
+    }
+
     /// Whether the newest branch request for the chosen project is still unanswered (the list shown, if any, is an older one).
     pub fn branches_waiting(&self) -> bool {
         let asked = self.new_thread.branches_asked.get(&self.workspace);

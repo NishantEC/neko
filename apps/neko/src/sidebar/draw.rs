@@ -49,8 +49,9 @@ const ICON: f32 = 16.0;
 pub const HEAD: f32 = 44.0;
 /// How far the sections sit in from the panel's edges, both sides.
 pub const BODY_X: f32 = 8.0;
-/// A row's own padding, both sides (the pill reaches this far past the icons and the ages).
-pub const ROW_PX: f32 = 8.0;
+/// A row's own padding, both sides (the pill reaches this far past the icons and the ages): T3 Code's 10, so every left edge is 18
+/// points from the panel's.
+pub const ROW_PX: f32 = 10.0;
 /// Where every icon and every header's words start, from the panel's left edge.
 pub const ICON_X: f32 = BODY_X + ROW_PX;
 /// The lead column (a face, a mark, a folder) and the gap after it.
@@ -64,6 +65,19 @@ const TILE_PAD: f32 = 4.0;
 pub const ROW_1: f32 = 30.0;
 pub const ROW_CAT: f32 = 32.0;
 pub const ROW_2: f32 = 44.0;
+/// A thread row, T3 Code's (measured from its screenshots at 1440 x 900): [`ROW_PAD_TOP`] above, a [`LINE_H`] top line (the
+/// project's badge and name, the status), a [`LINE_H`] title, a [`LINE_3`] third line (the branch, the provider's mark), and
+/// [`ROW_PAD_BOTTOM`] below: 77 points, [`THREAD_GAP`] apart (an 83 point pitch).
+pub const ROW_PAD_TOP: f32 = 4.0;
+pub const LINE_H: f32 = 24.0;
+pub const LINE_3: f32 = 18.0;
+pub const ROW_PAD_BOTTOM: f32 = 7.0;
+pub const THREAD_GAP: f32 = 6.0;
+/// The project's badge (T3's `ProjectMonogram`, `size-4`) and the gap after it.
+pub const BADGE: f32 = 16.0;
+pub const BADGE_GAP: f32 = 8.0;
+/// The provider's mark at a row's right.
+pub const PROVIDER: f32 = 14.0;
 pub const SEC_HEAD: f32 = 28.0;
 /// The space between sections, between stacked rows, and between project cards.
 pub const SECTION_GAP: f32 = 20.0;
@@ -528,7 +542,7 @@ fn threads_section(t: &Theme, v: &Side) -> El {
         return s.child(quiet_row(t, v, "side-no-threads", &crate::icons::COMPOSE, "No threads yet", "start one with +", Act::NewThread));
     }
     let n = top.len();
-    let mut list = col().key("side-threads-list").role("listbox").label("Threads").w_full().gap(ROW_GAP).focus_group();
+    let mut list = col().key("side-threads-list").role("listbox").label("Threads").w_full().gap(THREAD_GAP).focus_group();
     for (i, th) in top.into_iter().enumerate() {
         list = list.child(thread_row(t, v, th, "top-", i, n, super::panel_bg(t), true));
     }
@@ -691,7 +705,7 @@ fn project_card(t: &Theme, v: &Side, pi: usize) -> El {
         rows.push(th);
     }
     let n = rows.len();
-    let mut list = col().key(format!("{key}-list")).role("listbox").label(format!("Threads in {}", p.name)).w_full().gap(ROW_GAP).focus_group();
+    let mut list = col().key(format!("{key}-list")).role("listbox").label(format!("Threads in {}", p.name)).w_full().gap(THREAD_GAP).focus_group();
     for (i, th) in rows.into_iter().enumerate() {
         list = list.child(thread_row(t, v, th, "thread-", i, n, tile_bg(t), false).pl(ROW_PX - TILE_PAD).pr(ROW_PX - TILE_PAD));
     }
@@ -792,7 +806,7 @@ fn rest_line(t: &Theme, v: &Side) -> Option<El> {
         let mut l: Vec<&Thread> = v.data.threads.iter().filter(|x| !super::model::Data::active(x)).collect();
         l.sort_by_key(|x| (x.archived, x.settled, x.idle_s));
         let n = l.len().min(CAP);
-        let mut list = col().key("side-rest-list").role("listbox").label("Snoozed and put away").w_full().gap(ROW_GAP).focus_group();
+        let mut list = col().key("side-rest-list").role("listbox").label("Snoozed and put away").w_full().gap(THREAD_GAP).focus_group();
         for (i, th) in l.into_iter().take(n).enumerate() {
             list = list.child(thread_row(t, v, th, "rest-", i, n, super::panel_bg(t), true));
         }
@@ -865,14 +879,68 @@ fn mark_of(th: &Thread) -> Option<Mark> {
     }
 }
 
-/// A two-line thread row. Line one: the title (semibold while unread) and its age at the right. Line two: the project (where the
-/// list crosses projects) · the state word · the PR · the kittens. The lead is one mark: the status mark, else the unread dot.
+/// The project's monogram, as T3 Code makes it (`projectMonogram`, MIT, adapted): the first letter of its name and, after it, the
+/// first digit in its first word ("t3code" → "T3"), else the first letter of its last word ("harbor-api" → "HA"), else the last
+/// letter of its one word ("postplan" → "PN", "x" → "XX"); upper case. "PR" for a name with no letter or digit.
+pub fn monogram(name: &str) -> String {
+    let words: Vec<&str> = name.split(|c: char| !c.is_alphanumeric()).filter(|w| !w.is_empty()).collect();
+    let Some(first) = words.first() else { return "PR".to_owned() };
+    let a = first.chars().next().unwrap_or('P');
+    let digit = first.chars().skip(1).find(|c| c.is_numeric());
+    let b = digit.or_else(|| if words.len() > 1 { words.last().and_then(|w| w.chars().next()) } else { first.chars().last() }).unwrap_or(a);
+    a.to_uppercase().take(1).chain(b.to_uppercase().take(1)).collect()
+}
+
+/// A project's badge: its monogram in its hue on a 14% wash of it, a [`BADGE`] point tile with a quarter-round corner (T3 Code's
+/// `ProjectMonogram`).
+pub fn badge(t: &Theme, key: &str, name: &str, hue_index: usize, under: Color) -> El {
+    let ink = hue(t, hue_index, under);
+    let m = monogram(name);
+    let size = if m.chars().count() > 1 { 7.5 } else { 8.5 };
+    let font = weight(rune::TextStyle { size, line_height: BADGE, ..t.ty.xs }, 700.0);
+    el().key(key.to_owned()).size(BADGE, BADGE).radius(BADGE / 4.0).fill(ink.alpha(0.14)).center().a11y_hidden().child(text(m).font(font).color(ink).a11y_hidden())
+}
+
+/// What the row says at its top right (T3 Code's "✓ Done", "Waiting 18s"): the status mark and its word while it works, needs the
+/// person or failed; "Done" when it finished; else its age. The unread dot stands before it.
+/// Needs you or Failed on a thread with no known branch: the word goes to the third line (where T3 Code has the branch) and the
+/// top keeps the mark and the age, so the word is said once.
+fn word_below(th: &Thread) -> bool {
+    th.branch.is_none() && super::model::Data::active(th) && matches!(th.state, ThreadState::NeedsYou | ThreadState::Failed)
+}
+
+fn top_right(t: &Theme, th: &Thread, key: &str, under: Color) -> El {
+    let mut r = row().key(format!("{key}-status")).gap(4.0).center_y().a11y_hidden();
+    if th.unread && mark_of(th).is_none() {
+        r = r.child(el().key(format!("{key}-unread")).size(7.0, 7.0).radius(3.5).fill(unread_ink(t, under)).mr(2.0));
+    }
+    let word = match (mark_of(th), th.state) {
+        (Some(_), ThreadState::Working) => Some(("Working", t.ink_muted())),
+        (Some(_), ThreadState::NeedsYou) if !word_below(th) => Some(("Needs you", t.c.warning.fg)),
+        (Some(_), ThreadState::Failed) if !word_below(th) => Some(("Failed", t.c.danger.fg)),
+        (None, ThreadState::Done) if !th.settled && th.snoozed.is_none() && !th.archived => Some(("Done", t.ink_muted())),
+        _ => None,
+    };
+    if let Some(m) = mark_of(th) {
+        r = r.child(el().key(format!("{key}-mark")).size(MARK, MARK).child(crate::status_mark::glyph(t, m, MARK, under)));
+    }
+    match word {
+        Some((w, ink)) => r.child(text(w).key(format!("{key}-word")).font(weight(t.ty.xs, t.ty.medium)).color(ink)),
+        None => r.child(text(th.age.clone()).key(format!("{key}-age")).font(tabular(t.ty.xs)).color(t.ink_faint())),
+    }
+}
+
+/// A thread row, T3 Code's anatomy (docs/knowledge/threads.md, "What a row shows"): where the list crosses projects, a top line with
+/// the project's badge and name and, at the right, the status (or the age); the title (semibold while unread); a third line with the
+/// branch (else the state's reason or the agent's last line), the PR and the kittens, and at its right the provider's mark. Inside a
+/// project's card the top line goes: the status stands at the title's right. Title, badge and branch share one left edge.
 #[allow(clippy::too_many_arguments)]
 fn thread_row(t: &Theme, v: &Side, th: &Thread, prefix: &str, i: usize, n: usize, ground: Color, project: bool) -> El {
     let selected = v.is_selected(&th.id);
     let under = if selected { row_under(t, true) } else { ground };
     let key = format!("{prefix}{}", th.id);
     let pname = v.data.projects.get(th.project).map(|p| p.name.as_str()).unwrap_or_default();
+    let phue = v.data.projects.get(th.project).map_or(0, |p| p.hue);
     let mut said = Vec::new();
     if th.unread {
         said.push("Unread".to_owned());
@@ -896,7 +964,11 @@ fn thread_row(t: &Theme, v: &Side, th: &Thread, prefix: &str, i: usize, n: usize
         said.push(if th.kittens == 1 { "1 kitten".to_owned() } else { format!("{} kittens", th.kittens) });
     }
     said.push(format!("in {pname}"));
-    let r = row()
+    if let Some(b) = &th.branch {
+        said.push(format!("branch {b}"));
+    }
+    said.push(format!("on {}", crate::provider_mark::words(&th.provider)));
+    let r = col()
         .key(key.clone())
         .role("option")
         .label(th.title.clone())
@@ -907,37 +979,63 @@ fn thread_row(t: &Theme, v: &Side, th: &Thread, prefix: &str, i: usize, n: usize
         .focus_selected(selected)
         .press_on_return()
         .w_full()
-        .h(ROW_2)
+        .h(thread_row_h(project))
+        .pt(ROW_PAD_TOP)
+        .pb(ROW_PAD_BOTTOM)
         .pl(ROW_PX)
         .pr(ROW_PX)
-        .gap(LEAD_GAP)
         .radius(t.radius.lg)
         .round_as(t);
     let r = pill(t, r, selected);
-    // The lead, on the title's line: the status mark, else the unread dot (one mark a row).
-    let mut lead = el().key(format!("{key}-lead")).size(MARK, MARK).a11y_hidden();
-    if let Some(m) = mark_of(th) {
-        lead = lead.child(el().key(format!("{key}-mark")).size(MARK, MARK).child(crate::status_mark::glyph(t, m, MARK, under)));
-    } else if th.unread {
-        lead = lead.center().child(el().key(format!("{key}-unread")).size(7.0, 7.0).radius(3.5).fill(unread_ink(t, under)));
-    }
-    let lead = col().w(LEAD).h_full().child(lead.mt(9.0));
     let title = text(th.title.clone()).key(format!("{key}-title")).font(weight(t.ty.sm, if th.unread { t.ty.semibold } else { t.ty.regular })).color(t.ink()).truncate().grow(1.0).min_w(0.0).a11y_hidden();
-    let when = text(th.age.clone()).key(format!("{key}-age")).font(tabular(t.ty.xs)).color(t.ink_faint()).a11y_hidden();
-    let line1 = row().w_full().gap(LEAD_GAP).center_y().child(title).child(when);
-    let words = col().grow(1.0).min_w(0.0).h_full().justify_center().gap(2.0).child(line1).child(meta(t, th, &key, under, project.then_some(pname), word));
-    let r = with_thread_menu(v, r.child(lead).child(words), &th.id).on_press_tx(act(v, Act::Thread(th.id.clone())));
+    let status = top_right(t, th, &key, under);
+    let mut c = r;
+    if project {
+        let top = row()
+            .key(format!("{key}-top"))
+            .w_full()
+            .h(LINE_H)
+            .gap(BADGE_GAP)
+            .center_y()
+            .child(badge(t, &format!("{key}-badge"), pname, phue, under))
+            .child(text(pname.to_owned()).key(format!("{key}-project")).font(t.ty.xs).color(t.ink_muted()).truncate().min_w(0.0).shrink().a11y_hidden())
+            .child(el().grow(1.0))
+            .child(status);
+        c = c.child(top).child(row().key(format!("{key}-line1")).w_full().h(LINE_H).center_y().child(title));
+    } else {
+        c = c.child(row().key(format!("{key}-line1")).w_full().h(LINE_H).gap(LEAD_GAP).center_y().child(title).child(status));
+    }
+    c = c.child(meta(t, th, &key, under, word));
+    let r = with_thread_menu(v, c, &th.id).on_press_tx(act(v, Act::Thread(th.id.clone())));
     on_menu(v, r, Act::ThreadMenu(th.id.clone()))
 }
 
-/// The meta line: the project · the state word · the PR · the kittens, apart by faint middle dots.
-fn meta(t: &Theme, th: &Thread, key: &str, under: Color, project: Option<&str>, word: Option<(String, Color, bool)>) -> El {
+/// A thread row's height: with its project's top line, or without it (inside the project's card).
+pub fn thread_row_h(project: bool) -> f32 {
+    ROW_PAD_TOP + if project { LINE_H } else { 0.0 } + LINE_H + LINE_3 + ROW_PAD_BOTTOM
+}
+
+/// The third line: what the row would say about where it stands (a state's reason in its ink, or a snooze, settled or archived
+/// word), else the branch, else the agent's last line; then the PR and the kittens; and at the right the provider's mark.
+fn meta(t: &Theme, th: &Thread, key: &str, under: Color, word: Option<(String, Color, bool)>) -> El {
     let mut parts: Vec<El> = Vec::new();
-    if let Some(p) = project {
-        parts.push(text(p.to_owned()).key(format!("{key}-project")).font(t.ty.xs).color(t.ink_muted()).truncate().min_w(24.0).shrink().a11y_hidden());
-    }
-    if let Some((w, ink, strong)) = word {
-        parts.push(text(w).key(format!("{key}-state")).font(weight(t.ty.xs, if strong { t.ty.medium } else { t.ty.regular })).color(ink).truncate().min_w(24.0).shrink().a11y_hidden());
+    // Snoozed, settled and archived win the line; Needs you and Failed have it when no branch is known (their word, never the
+    // question itself: that is the thread's card, said once on screen).
+    let telling = th.snoozed.is_some() || th.settled || th.archived || word_below(th);
+    match (&word, &th.branch) {
+        (Some((w, ink, strong)), _) if telling => {
+            parts.push(text(w.clone()).key(format!("{key}-state")).font(weight(t.ty.xs, if *strong { t.ty.medium } else { t.ty.regular })).color(*ink).truncate().min_w(24.0).shrink().a11y_hidden());
+        }
+        (_, Some(b)) => {
+            parts.push(text(b.clone()).key(format!("{key}-branch")).font(t.ty.xs).color(t.ink_muted()).truncate_middle().min_w(24.0).shrink().a11y_hidden());
+        }
+        (Some((w, ink, _)), None) if !matches!(th.state, ThreadState::Working | ThreadState::Done) => {
+            parts.push(text(w.clone()).key(format!("{key}-state")).font(t.ty.xs).color(*ink).truncate().min_w(24.0).shrink().a11y_hidden());
+        }
+        _ if !th.line.is_empty() => {
+            parts.push(text(th.line.trim_end_matches('.').to_owned()).key(format!("{key}-state")).font(t.ty.xs).color(t.ink_muted()).truncate().min_w(24.0).shrink().a11y_hidden());
+        }
+        _ => {}
     }
     if let Some(pr) = th.pr {
         let (icon, ink) = match pr.state {
@@ -950,14 +1048,15 @@ fn meta(t: &Theme, th: &Thread, key: &str, under: Color, project: Option<&str>, 
     if th.kittens > 0 {
         parts.push(row().key(format!("{key}-kittens")).gap(3.0).center_y().child(glyph(&crate::icons::PAW, META_ICON, t.ink_muted())).child(text(th.kittens.to_string()).font(tabular(t.ty.xs)).color(t.ink_muted()).a11y_hidden()));
     }
-    let mut m = row().w_full().gap(5.0).center_y().min_w(0.0);
+    let mut m = row().key(format!("{key}-line3")).w_full().h(LINE_3).gap(5.0).center_y().min_w(0.0);
     for (i, p) in parts.into_iter().enumerate() {
         if i > 0 {
             m = m.child(text("·").font(t.ty.xs).color(t.ink_faint()).a11y_hidden());
         }
         m = m.child(p);
     }
-    m
+    // The provider of its newest run, at the row's right edge (T3 Code's ✳).
+    m.child(el().grow(1.0).min_w(LEAD_GAP)).child(row().key(format!("{key}-provider")).size(PROVIDER, PROVIDER).center().a11y_hidden().child(crate::provider_mark::mark_in(&th.provider, PROVIDER, t.ink_muted())))
 }
 
 /// A one-line thread row for a cat's clowder: the mark, the title, the age, under the cat's name.
@@ -1089,7 +1188,7 @@ fn all_threads(t: &Theme, v: &Side, b: El) -> El {
     let all = v.is_open(ALL_KEY);
     let total = l.len();
     let shown = if all { total } else { total.min(CAP) };
-    let mut list = col().key("side-all-list").role("listbox").label("Threads").w_full().gap(ROW_GAP).focus_group();
+    let mut list = col().key("side-all-list").role("listbox").label("Threads").w_full().gap(THREAD_GAP).focus_group();
     for (i, th) in l.into_iter().take(shown).enumerate() {
         list = list.child(thread_row(t, v, th, "all-", i, shown, super::panel_bg(t), true));
     }
@@ -1229,7 +1328,8 @@ mod tests {
 
     #[test]
     fn the_columns_line_up() {
-        assert_eq!(ICON_X, 16.0);
-        assert_eq!(TEXT_X, 44.0);
+        // T3's measured edges: row content 18pt from the panel, text 28 further in (design.md, Filipiuk's rule).
+        assert_eq!(ICON_X, 18.0);
+        assert_eq!(TEXT_X, 46.0);
     }
 }

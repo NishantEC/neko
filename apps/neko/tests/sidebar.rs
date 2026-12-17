@@ -523,22 +523,29 @@ fn icons_and_headers_share_one_x_and_titles_another() {
             let (f, n) = (r[&format!("cat-{id}-face")], r[&format!("cat-{id}-name")]);
             assert!(((f[0] + f[2] / 2.0) - (n[0] + n[2] / 2.0)).abs() < 0.5, "{id}: its name is centred under its face");
         }
+        // A thread's row is T3 Code's: its project's badge, its title and its third line all start at the one x.
         for th in draw::top_threads(&v) {
-            near(&format!("top-{}-lead", th.id), x);
-            near(&format!("top-{}-title", th.id), tx);
+            near(&format!("top-{}-badge", th.id), x);
+            near(&format!("top-{}-title", th.id), x);
+            near(&format!("top-{}-line3", th.id), x);
         }
         for p in &l.data.projects {
             near(&format!("ws-{}-icon", p.id), x);
             near(&format!("ws-{}-name", p.id), tx);
         }
         for th in d.threads.iter().filter(|x| r.contains_key(&format!("thread-{}-title", x.id))) {
-            near(&format!("thread-{}-lead", th.id), x);
-            near(&format!("thread-{}-title", th.id), tx);
+            near(&format!("thread-{}-title", th.id), x);
+            near(&format!("thread-{}-line3", th.id), x);
         }
+        // The provider's mark ends at the same mirrored x as the status.
         let right = r["sidebar"][0] + r["sidebar"][2];
         for th in draw::top_threads(&v) {
-            let a = r[&format!("top-{}-age", th.id)];
-            assert!(((right - (a[0] + a[2])) - ICON_X).abs() < 0.5, "an age ends {} from the card's right", right - (a[0] + a[2]));
+            let m = r[&format!("top-{}-provider", th.id)];
+            assert!(((right - (m[0] + m[2])) - ICON_X).abs() < 0.5, "a provider's mark ends {} from the card's right", right - (m[0] + m[2]));
+        }
+        for th in draw::top_threads(&v) {
+            let a = r[&format!("top-{}-status", th.id)];
+            assert!(((right - (a[0] + a[2])) - ICON_X).abs() < 0.5, "a status ends {} from the card's right", right - (a[0] + a[2]));
         }
     }
 }
@@ -556,10 +563,10 @@ fn a_row_carries_one_mark_and_every_state_shows() {
     let r = rects(&rt);
     let l = lab(&rt);
     let d = l.view_data();
-    let rows: Vec<&String> = r.keys().filter(|k| k.ends_with("-lead") && (k.starts_with("top-") || k.starts_with("thread-"))).collect();
+    let rows: Vec<&String> = r.keys().filter(|k| k.ends_with("-status") && (k.starts_with("top-") || k.starts_with("thread-"))).collect();
     assert!(!rows.is_empty());
     for lead in rows {
-        let base = lead.trim_end_matches("-lead");
+        let base = lead.trim_end_matches("-status");
         assert!(!(r.contains_key(&format!("{base}-mark")) && r.contains_key(&format!("{base}-unread"))), "{base}: one mark a row");
     }
     for st in [ThreadState::Working, ThreadState::NeedsYou, ThreadState::Failed] {
@@ -579,7 +586,8 @@ fn a_row_carries_one_mark_and_every_state_shows() {
 
 #[test]
 fn cards_fold_and_show_more_and_a_row_selects_in_the_lab_only() {
-    let mut rt = runtime((1280.0, 2400.0), false, scene("sidebar-lab-home"));
+    // Tall enough that the whole panel is on screen: T3's 77-point rows put the quiet line near y 2560.
+    let mut rt = runtime((1280.0, 2800.0), false, scene("sidebar-lab-home"));
     let before = records(&rt.state);
     let p = lab(&rt).data.projects[0].id.clone();
     let shown = |rt: &Runtime<App>| rects(rt).keys().filter(|k| k.starts_with("thread-t-") && k.ends_with("-title")).count();
@@ -617,4 +625,11 @@ fn empty_lab_gives_helpful_empty_states() {
     click(&mut rt, "new-cat");
     assert_eq!(lab(&rt).selected.as_deref(), Some("new-cat"));
     assert!(rt.state.naming.is_none(), "the lab opened no real panel");
+}
+
+#[test]
+fn a_projects_badge_is_t3s_monogram() {
+    for (name, want) in [("postplan", "PN"), ("t3code", "T3"), ("harbor-api", "HA"), ("acme web", "AW"), ("fieldnotes", "FS"), ("x", "XX"), ("", "PR"), ("--", "PR")] {
+        assert_eq!(draw::monogram(name), want, "{name:?}");
+    }
 }

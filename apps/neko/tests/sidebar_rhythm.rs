@@ -3,7 +3,7 @@
 //! Home's sections and one between project cards; Home's cats one row of cells, side by side.
 
 mod support;
-use neko_app::sidebar::draw::{CARD_GAP, CELL, HEAD, ROW_1, ROW_2, ROW_CAT, ROW_FACES, ROW_GAP, SEC_HEAD, SECTION_GAP};
+use neko_app::sidebar::draw::{CARD_GAP, CELL, HEAD, ROW_1, ROW_2, ROW_CAT, ROW_FACES, ROW_GAP, SEC_HEAD, SECTION_GAP, THREAD_GAP, thread_row_h};
 use support::*;
 
 type Rects = std::collections::HashMap<String, [f32; 4]>;
@@ -57,18 +57,19 @@ fn run(r: &Rects, at: &str, prefix: &str, h: f32, head: Option<&str>) -> usize {
     rows.len()
 }
 
-/// Rows in one list are a row gap apart.
-fn apart(r: &Rects, at: &str, prefix: &str) {
+/// Rows in one list are `gap` apart (a thread list: `THREAD_GAP`, T3 Code's pitch).
+fn apart(r: &Rects, at: &str, prefix: &str, gap: f32) {
     let mut rows: Vec<(String, f32, f32)> = r.iter().filter(|(k, _)| is_row(k, prefix)).map(|(k, v)| (k.clone(), v[1], v[1] + v[3])).collect();
     rows.sort_by(|a, b| a.1.total_cmp(&b.1));
     for w in rows.windows(2) {
-        near(w[1].1 - w[0].2, ROW_GAP, &format!("{at}: gap between {} and {}", w[0].0, w[1].0));
+        near(w[1].1 - w[0].2, gap, &format!("{at}: gap between {} and {}", w[0].0, w[1].0));
     }
 }
 
 fn check(scene: &str, dark: bool) {
     assert_eq!((ROW_1, ROW_CAT, ROW_2, SEC_HEAD, HEAD), (30.0, 32.0, 44.0, 28.0, 44.0));
     assert_eq!((ROW_GAP, CARD_GAP, SECTION_GAP), (2.0, 8.0, 20.0));
+    assert_eq!((thread_row_h(true), thread_row_h(false), THREAD_GAP), (77.0, 53.0, 6.0), "T3 Code's thread row: 77 points, 83 apart");
     assert!(SECTION_GAP > CARD_GAP && CARD_GAP > ROW_GAP, "a header sits closer to its rows than sections are to each other");
     let sc = scenes().iter().find(|s| s.0 == scene).unwrap_or_else(|| panic!("no scene {scene}")).1;
     let rt = runtime((1200.0, 2400.0), dark, sc);
@@ -82,7 +83,7 @@ fn check(scene: &str, dark: bool) {
     near(top(&r, "side-threads") - bottom(&r, "side-cats"), SECTION_GAP, &format!("{at}: Cats to Threads"));
     near(top(&r, "side-projects") - bottom(&r, "side-threads"), SECTION_GAP, &format!("{at}: Threads to Projects"));
     // Cats: one row of cells, a row gap under its header, side by side with "+ New cat" at its end (one compact line with none);
-    // Threads: two-line rows, a row gap under their header and a row gap apart.
+    // Threads: T3 Code's three-line rows (77 points), a row gap under their header and `THREAD_GAP` apart.
     if rt.state.active_cats().is_empty() {
         near(height(&r, "new-cat"), ROW_CAT, &format!("{at}: + New cat alone is one compact line"));
         near(top(&r, "new-cat") - bottom(&r, "side-sec-cats"), ROW_GAP, &format!("{at}: Cats' header to + New cat"));
@@ -105,8 +106,8 @@ fn check(scene: &str, dark: bool) {
         }
     }
     if r.contains_key("side-threads-list") {
-        assert!(run(&r, &at, "top-task_", ROW_2, Some("side-sec-threads")) > 0, "{at}: threads");
-        apart(&r, &at, "top-task_");
+        assert!(run(&r, &at, "top-task_", thread_row_h(true), Some("side-sec-threads")) > 0, "{at}: threads");
+        apart(&r, &at, "top-task_", THREAD_GAP);
     }
     // Project cards, a card gap apart; their headers one line high; their rows two lines high.
     let mut cards: Vec<(String, f32, f32)> = r.iter().filter(|(k, _)| k.starts_with("ws-") && k.ends_with("-card")).map(|(k, v)| (k.clone(), v[1], v[1] + v[3])).collect();
@@ -119,7 +120,7 @@ fn check(scene: &str, dark: bool) {
         let head = card.trim_end_matches("-card");
         near(height(&r, head), ROW_1, &format!("{at}: {head} height"));
     }
-    run(&r, &at, "thread-task_", ROW_2, None);
+    run(&r, &at, "thread-task_", thread_row_h(false), None);
 }
 
 #[test]

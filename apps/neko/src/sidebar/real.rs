@@ -221,6 +221,8 @@ pub fn data(s: &App) -> Data {
             age: threads::age(s.now_ms, s.utc_offset_s, task.activity_ms.max(task.created_ms)),
             cat: task.crew_of().and_then(|c| cat_index.get(c).copied()),
             line,
+            branch: s.branch_of(task),
+            provider: s.provider_of(task),
         });
     }
     let cats = cats.into_iter().map(|c| cat(s, c, &threads, &need_of)).collect();
@@ -340,5 +342,27 @@ impl Menus for RealMenus<'_> {
         }
         let w = self.s.workspace_of(id)?;
         Some(super::project_menu(self.s, self.t, w, layer))
+    }
+}
+
+impl App {
+    /// The branch a thread works on, for its row's third line, from what the window already knows (no request is made for it): the
+    /// Overview's branch once the pane has read it; else its own copy's branch (`neko/` and the last eight letters of its id, as the
+    /// daemon names it in `workplace::place`) when a run of it worked in that copy, or when its project is a repository and it did
+    /// not choose the folder itself; else, working in the folder itself, the branch that checkout is on. None for No project, for a
+    /// folder that is not a repository, and while nothing says.
+    pub fn branch_of(&self, task: &Task) -> Option<String> {
+        if let Some(b) = self.pane.overview.get(&task.id).and_then(|o| o.branch.clone()) {
+            return Some(b);
+        }
+        let id = task.id.0.as_str();
+        let short = id[id.len().saturating_sub(8)..].to_lowercase();
+        let own = format!("neko/{short}");
+        let copy = format!("/worktrees/{short}");
+        if self.books.get(&task.id).is_some_and(|b| b.runs.iter().any(|r| r.workdir.contains(&copy))) {
+            return Some(own);
+        }
+        let list = self.new_thread.branches.get(&task.workspace).filter(|l| l.git)?;
+        if task.in_folder { list.current.clone() } else { Some(own) }
     }
 }

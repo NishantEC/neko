@@ -141,6 +141,10 @@ pub struct Thread {
     pub cat: Option<usize>,
     /// What it needs, why it failed, or the agent's last line.
     pub line: String,
+    /// The branch it works on ("neko/x7k2m9qa"), when the window knows it: the row's third line, as T3 Code's.
+    pub branch: Option<String>,
+    /// The runtime of its newest run ("claude", "codex", "gemini"): its provider's mark at the row's right.
+    pub provider: String,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]

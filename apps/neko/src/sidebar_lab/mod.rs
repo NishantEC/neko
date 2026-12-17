@@ -799,6 +799,8 @@ impl Lab {
                 age: age(t.age_min),
                 cat: t.cat,
                 line: t.line.clone(),
+                branch: None,
+                provider: "claude".to_owned(),
             })
             .collect();
         let cats = (0..d.cats.len())

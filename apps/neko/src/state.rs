@@ -2410,6 +2410,7 @@ impl App {
                     self.workspace = GENERAL.to_owned();
                 }
                 self.ask_branches();
+                self.ask_every_branch();
                 return;
             }
             Reply::Workspace { workspace, .. } => {
