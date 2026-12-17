@@ -54,15 +54,23 @@
       "expect": "The Model chip is under the composer"
     },
     {
+      "do": "key",
+      "key": "cmd+shift+a"
+    },
+    {
       "do": "wait",
       "until": {
         "see": {
-          "key": "chip-access",
-          "label": "Access: Claude Code's rules"
+          "key": "chip-access-as-settings",
+          "role": "menuitemcheckbox"
         }
       },
-      "within": 30,
-      "expect": "A thread with no choice has Settings' access"
+      "within": 10,
+      "expect": "Settings' access is ticked in the + menu"
+    },
+    {
+      "do": "key",
+      "key": "escape"
     },
     {
       "do": "snap",
@@ -101,7 +109,7 @@
       "until": {
         "see": {
           "key": "chip-model",
-          "label": "Model: Sonnet"
+          "label": "Model and effort: Sonnet"
         }
       },
       "within": 30,
@@ -128,15 +136,23 @@
       }
     },
     {
+      "do": "key",
+      "key": "cmd+shift+a"
+    },
+    {
       "do": "wait",
       "until": {
         "see": {
-          "key": "chip-access",
-          "label": "Access: Ask before risky steps"
+          "key": "chip-access-ask",
+          "role": "menuitemcheckbox"
         }
       },
-      "within": 30,
-      "expect": "The chip says Ask before risky steps"
+      "within": 10,
+      "expect": "Ask before risky steps is ticked in the + menu"
+    },
+    {
+      "do": "key",
+      "key": "escape"
     },
     {
       "do": "snap",
@@ -243,22 +259,30 @@
       "key": "return"
     },
     {
+      "do": "key",
+      "key": "cmd+shift+a"
+    },
+    {
       "do": "wait",
       "until": {
         "see": {
-          "key": "chip-access",
-          "label": "Access: Claude Code's rules"
+          "key": "chip-access-as-settings",
+          "role": "menuitemcheckbox"
         }
       },
-      "within": 30,
-      "expect": "A new thread starts from Settings' access"
+      "within": 10,
+      "expect": "Settings' access is ticked in the + menu"
+    },
+    {
+      "do": "key",
+      "key": "escape"
     },
     {
       "do": "wait",
       "until": {
         "see": {
           "key": "chip-model",
-          "label": "Model: Default model"
+          "label": "Model and effort: Auto"
         }
       },
       "within": 30,

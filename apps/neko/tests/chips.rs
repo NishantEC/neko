@@ -1,6 +1,6 @@
-//! The composer's chips (docs/knowledge/composer.md, "The chips"), on scenes: three quiet chips with the thread's choices, menus that
-//! open from the chips and from ⌘⇧M, ⌘⇧E and ⌘⇧A, the faint wider rows of a thread in a cat's clowder, and no Effort chip where the
-//! installed Claude Code has no effort flag. What reaches the CLI is checked against a real daemon in `crates/neko-daemon/tests/choices.rs`.
+//! The composer's chip and `+` (docs/knowledge/composer.md, "The chips"), on scenes: one model chip with the thread's values, whose
+//! popover holds Model and Effort, a `+` menu with the Access, menus that open from the chip and from ⌘⇧M, ⌘⇧E and ⌘⇧A, the faint wider
+//! rows of a thread in a cat's clowder, and no Effort section where the installed Claude Code has no effort flag. What reaches the CLI is checked against a real daemon in `crates/neko-daemon/tests/choices.rs`.
 
 mod support;
 use neko_app::state::App;
@@ -19,16 +19,25 @@ fn label_of(rt: &Runtime<App>, key: &str) -> String {
     rt.elements().into_iter().find(|e| e.key.as_deref() == Some(key)).and_then(|e| e.label).unwrap_or_default()
 }
 
+/// Whether a menu row, found by the words it says, is ticked.
+fn ticked(rt: &Runtime<App>, words: &str) -> bool {
+    nodes(&rt.accessibility_json()).iter().any(|(_, n)| str_of(n, "role") == "menu-item-check-box" && str_of(n, "name").contains(words) && has(n, "states", "checked"))
+}
+
 #[test]
-fn a_thread_shows_its_three_chips_with_defaults_and_with_its_choices() {
+fn a_thread_shows_one_chip_with_its_values_and_its_access_is_in_the_plus_menu() {
     let rt = runtime((1200.0, 800.0), false, scene("composer-idle"));
-    assert_eq!(label_of(&rt, "chip-model"), "Model: Default model");
-    assert_eq!(label_of(&rt, "chip-effort"), "Effort: Default effort");
-    assert_eq!(label_of(&rt, "chip-access"), "Access: Claude Code's rules");
+    assert_eq!(label_of(&rt, "chip-model"), "Model and effort: Auto");
+    assert!(!has_key(&rt, "chip-effort") && !has_key(&rt, "chip-access"), "no chip row: Effort is in the model popover, Access in the +");
+    assert!(label_of(&rt, "reply-attach").starts_with("Attach files"), "the + holds attach, the place and the access");
     let rt = runtime((1200.0, 800.0), false, scene("chips-chosen"));
-    assert_eq!(label_of(&rt, "chip-model"), "Model: Sonnet");
-    assert_eq!(label_of(&rt, "chip-effort"), "Effort: High");
-    assert_eq!(label_of(&rt, "chip-access"), "Access: Ask before risky steps");
+    assert_eq!(label_of(&rt, "chip-model"), "Model and effort: Sonnet \u{b7} High");
+    // Its access is ticked in the + menu (⌘⇧A opens it).
+    let mut rt = runtime((1200.0, 800.0), false, scene("chips-chosen"));
+    press(&mut rt, Key::Command('a'), Mods { cmd: true, shift: true, ..Mods::default() });
+    settle(&mut rt);
+    assert!(ticked(&rt, "Ask before risky steps"), "the chosen access is ticked");
+    assert!(!ticked(&rt, "As in Settings"));
 }
 
 #[test]
@@ -73,16 +82,16 @@ fn texts(rt: &Runtime<App>) -> Vec<String> {
 }
 
 #[test]
-fn the_access_chip_the_ticked_row_and_what_as_in_settings_says_agree_capped_and_uncapped() {
+fn the_ticked_access_row_and_what_as_in_settings_says_agree_capped_and_uncapped() {
     // Uncapped: Settings' mode applies to a thread that chose none.
     let mut rt = runtime((1200.0, 800.0), false, scene("composer-idle"));
-    assert_eq!(label_of(&rt, "chip-access"), "Access: Claude Code's rules");
-    click(&mut rt, "chip-access");
+    press(&mut rt, Key::Command('a'), Mods { cmd: true, shift: true, ..Mods::default() });
     settle(&mut rt);
+    assert!(ticked(&rt, "As in Settings"), "nothing chosen: As in Settings is ticked");
     assert!(texts(&rt).iter().any(|t| t == "Follow Claude Code's own rules"), "As in Settings says what applies: {:?}", texts(&rt));
-    // Capped: the cat has less than Settings, so the chip, the row and the run all say the cat's mode, and name the limit.
+    // Capped: the cat has less than Settings, so the row and the run both say the cat's mode, and name the limit.
     let rt = runtime((1200.0, 800.0), false, scene("chips-access-capped"));
-    assert_eq!(label_of(&rt, "chip-access"), "Access: Ask before risky steps");
+    assert!(ticked(&rt, "As in Settings"), "nothing chosen: As in Settings is ticked, and says the cat has less");
     let said = texts(&rt);
     assert!(said.iter().any(|t| t.starts_with("Ask before risky steps (") && t.ends_with("limit)")), "As in Settings says the cat's limit: {said:?}");
 }

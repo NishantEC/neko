@@ -1,7 +1,7 @@
 {
   "name": "new-thread",
   "title": "New thread: one question, the composer, and a thread in the project chosen",
-  "about": "The app opens on \"What should we work on?\" with the composer and a Project chip: no greeting, no house, no cat picker. A folder chosen from the chip names the project at once. Return starts the thread and opens it, in that project's group. Then the folder race: choosing \"Add folder…\" and pressing Return before the daemon has made the folder a project still starts the thread in that project, not in No project.",
+  "about": "The app opens on \"What should we build?\" with the composer and a Project chip: no greeting, no house, no cat picker. A folder chosen from the chip names the project at once. Return starts the thread and opens it, in that project's group. Then the folder race: choosing \"Add folder…\" and pressing Return before the daemon has made the folder a project still starts the thread in that project, not in No project.",
   "cli": [
     "fake"
   ],
@@ -34,7 +34,7 @@
           {
             "see": {
               "key": "new-thread-headline",
-              "text": "What should we work on?"
+              "text": "What should we build?"
             }
           },
           {
@@ -90,7 +90,7 @@
           {
             "see": {
               "key": "new-thread-headline",
-              "text": "What should we work on in acme-site?"
+              "text": "What should we build in acme-site?"
             }
           }
         ]

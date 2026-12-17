@@ -67,7 +67,7 @@
       "until": {
         "see": {
           "key": "chip-model",
-          "label": "Model: Sonnet"
+          "label": "Model and effort: Sonnet"
         }
       },
       "within": 30,

@@ -10,10 +10,10 @@ fn scene(name: &str) -> fn(&mut App) {
     scenes().iter().find(|s| s.0 == name).unwrap_or_else(|| panic!("no scene {name}")).1
 }
 
-/// Every control of the composer that is on screen: the text, the three chips, the context ring, the send mode, Send/Stop, and the
-/// rows above the box.
+/// Every control of the composer that is on screen: the `+`, the text, the model chip, the context ring, the send mode, Send/Stop, and
+/// the drawer and the bar above the box.
 fn controls(rt: &Runtime<App>) -> Vec<(String, [f32; 4])> {
-    let keys = ["reply-input", "chip-recipe", "chip-model", "chip-effort", "chip-access", "ctx", "send-mode", "reply-submit", "waiting", "activity-bar"];
+    let keys = ["reply-attach", "reply-input", "chip-model", "ctx", "send-mode", "reply-submit", "composer-drawer", "activity-bar"];
     rt.elements().into_iter().filter(|e| e.opacity > 0.0 && e.rect[2] > 0.0 && e.rect[3] > 0.0).filter_map(|e| e.key.filter(|k| keys.contains(&k.as_str())).map(|k| (k, e.rect))).collect()
 }
 
@@ -57,10 +57,10 @@ fn the_widest_labels_with_words_typed_fit_in_the_smallest_window() {
         });
         settle(&mut rt);
         let found = controls(&rt);
-        for k in ["chip-model", "chip-effort", "chip-access", "send-mode", "reply-submit"] {
+        for k in ["reply-attach", "chip-model", "send-mode", "reply-submit"] {
             assert!(found.iter().any(|(n, _)| n == k), "{k} is shown at {size:?}: {found:?}");
         }
-        none_overlap(&format!("every chip chosen, words typed, at {size:?}"), &found);
+        none_overlap(&format!("everything chosen, words typed, at {size:?}"), &found);
     }
 }
 
@@ -82,7 +82,7 @@ fn nothing_overlaps_in_the_frames_after_words_are_sent() {
     }
 }
 
-/// A thread before its first run with every chip chosen as wide as they get, words typed, the pane open or closed.
+/// A thread before its first run with everything chosen as wide as they get, words typed, the pane open or closed.
 fn widest_closed(s: &mut App) {
     widest(s, false);
 }
@@ -112,13 +112,13 @@ fn widest(s: &mut App, pane: bool) {
 }
 
 #[test]
-fn no_chip_is_ever_cut_off_with_the_recipe_chip_the_pane_open_or_closed_at_760_1024_and_1280() {
+fn no_control_is_ever_cut_off_with_everything_chosen_the_pane_open_or_closed_at_760_1024_and_1280() {
     for pane in [false, true] {
         for size in [(760.0, 560.0), (1024.0, 700.0), (1280.0, 800.0)] {
             let rt = runtime(size, false, if pane { widest_open } else { widest_closed });
             let found = controls(&rt);
-            let what = format!("every chip chosen, pane {}, at {size:?}", if pane { "open" } else { "closed" });
-            for k in ["chip-recipe", "chip-model", "chip-effort", "chip-access", "reply-submit"] {
+            let what = format!("everything chosen, pane {}, at {size:?}", if pane { "open" } else { "closed" });
+            for k in ["reply-attach", "chip-model", "reply-submit"] {
                 assert!(found.iter().any(|(n, _)| n == k), "{k} is shown ({what}): {found:?}");
             }
             none_overlap(&what, &found);
@@ -130,8 +130,8 @@ fn no_chip_is_ever_cut_off_with_the_recipe_chip_the_pane_open_or_closed_at_760_1
             }
             // The full name stays in the accessible name whatever the chip shows.
             let label = |key: &str| rt.elements().into_iter().find(|e| e.key.as_deref() == Some(key)).and_then(|e| e.label).unwrap_or_default();
-            assert_eq!(label("chip-recipe"), "Workflow: Plan, build, review", "{what}");
-            assert_eq!(label("chip-access"), "Access: Ask before risky steps", "{what}");
+            assert_eq!(label("chip-model"), "Model and effort: Sonnet \u{b7} Medium", "{what}");
+            assert_eq!(label("reply-attach"), "Attach files, and settings: workflow Plan, build, review", "{what}");
         }
     }
 }

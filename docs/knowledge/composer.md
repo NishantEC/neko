@@ -1,6 +1,6 @@
 # The composer while the agent works (2026-11-27)
 
-Words typed while a run goes can reach the agent three ways, and what has not yet gone waits above the composer. Protocol 16, store 12; the chips under the box, protocol 30;
+Words typed while a run goes can reach the agent three ways, and what has not yet gone waits in the drawer on top of the box (the pill and the drawer, last section). Protocol 16, store 12; the chips, protocol 30;
 every send's fate and unread steers, protocol 28.
 The app's side is `apps/neko/src/composer.rs`; the daemon's is `crates/neko-daemon/src/queue.rs` and `crates/neko-core/src/queue.rs`.
 The scenarios are `steer`, `queue` and `interrupt` (`qa.md`).
@@ -27,25 +27,26 @@ With no mode named, `follow_up` steers, as it always did.
 The Send button is Stop while the box is empty and Send once there are words. A chip beside it (`send-mode`) names what Return does
 and opens a menu with the three ways and their keys; choosing one sends in that mode. What each key does ("Return steers · ⌥Return
 queues · ⌘Return steers · ⇧⌘Return interrupts") is that chip's tooltip: nothing is drawn under or inside the box for it (a line
-there was drawn over the chips, 2026-11-30). **Layout:** the box is the text, then one toolbar row: Workflow (before a thread's first run), Model, Effort, Access (and the
-context ring and the send mode once there is something to say), then Send or Stop at the right. No two of these may overlap, in
-idle, typing, working and waiting, at 1280, 1100 and the 760 minimum (`tests/composer_layout.rs`). The placeholder says
+there was drawn over the chips, 2026-11-30). **Layout:** the box is the text, then one footer row: the `+` (attach, where it works, the Workflow before a first run, Access), the
+model chip (and the context ring and the send mode once there is something to say), then Send or Stop at the right. No two of these
+may overlap, in idle, typing, working and waiting, at 1280, 1100 and the 760 minimum (`tests/composer_layout.rs`). The placeholder says
 "Steer the agent (⌥↩ to queue)". Escape stops the agent only from an empty box; with words typed it stops nothing (⌘. stops from
 anywhere, `app-shell.md`, "Keyboard safety"). It never answers a request.
 
 ## The card for what waits on the person
 
-Above the box, and above the lines below, sits the one card of everything the thread waits on the person for (`needs-you.md`, "The
-card above the composer"): requests, questions, a plan, a draft. While a request waits the composer does not send (Return keeps the
+Above the box sits the one card of everything the thread waits on the person for (`needs-you.md`, "The
+card above the composer"): requests, questions, a plan, a draft. (One plain permission request that is all the thread waits for is
+answered in the drawer instead: Allow, Deny and the reason under it; the card is not drawn then. Its keys, below, are the same.) While a request waits the composer does not send (Return keeps the
 words) and Escape never stops the run; the card's keys are ⌘↩ (the primary answer), ⌘⌫ (deny a request), digits (pick a numbered
 answer) and ⇧⌘. (the next ask). The composer's tooltip says which ("Answer the request above the box. ⌘↩ allows it once, ⌘⌫ denies
 it." / "Answer the question above the box: a number picks, ⌘↩ submits."). **Typing is never hijacked:** ⌘ chords never type, so they
 answer from the box as before; a digit picks only when the composer has no words (an empty box, focused or not) and no box on the
 card has the keyboard. A draft's keys do nothing, in any state.
 
-## What waits above the composer
+## What waits in the drawer
 
-One block with a hairline between rows, each one line, in the order the messages were sent:
+The drawer joins the box's top edge (`pill_composer.rs`, "The pill and the drawer" below). Its queued rows are one block with a hairline between rows, each one line, in the order the messages were sent:
 
 - **Steered** ("Steered · waiting to be read"): in the agent already. No actions: it cannot be taken back.
 - **Not read** (`unread`, protocol 28): steered into a run that ended, stopped or failed before the agent read it. Send (as Send now),
@@ -145,7 +146,7 @@ old run's Done wrote over (`runtimes.md`, "When a run ends").
 
 ## What the activity bar is
 
-One thin line (32 pt) above the composer, shown only while something besides the run itself goes: a kitten of this thread that works
+One thin line (32 pt) above the box (the drawer already says "Working"), shown only while something besides the run itself goes: a kitten of this thread that works
 or waits its turn, or a command that has run for more than five seconds (a Bash step of the running run). "2 kittens working · 1
 command running" ("1 kitten working, 1 waiting its turn": a queued kitten is not called working), with a caret; it opens to one line each, with × on the agent (the same as Stop) and on each kitten (`stop_task` on
 the kitten: it stops with its own kittens). A command has no × of its own: Neko cannot stop one step, only the run. Pressing a kitten
@@ -168,12 +169,16 @@ person still cannot write to a kitten (`follow_up` on one is refused): what they
 
 ## The chips: model, effort and access (S15a, protocol 30, store 23)
 
-Under the box, left of Send, three quiet chips for the thread: **Model** ("Default model", Opus, Sonnet, Haiku), **Effort** ("Default
-effort", Low, Medium, High) and **Access** (the three modes of `permissions.md`, in their words: "Ask before risky steps", "Follow
-Claude Code's own rules", "Full access", and "As in Settings" to go back). Each is text and a small chevron, flat, no outline until its
-menu is open (a hairline then), no focus ring until a key moves focus. ⌘⇧M, ⌘⇧E and ⌘⇧A open them (commands of the key table, `keymap.rs`, which a test holds apart
-from every menu's and the system's; the person can change them in Settings ▸ Shortcuts). The code is `apps/neko/src/chips.rs`; the daemon's is
-`crates/neko-daemon/src/choices.rs`.
+The box carries one chip, **✳ Opus · High** (the provider's mark, the model in the first ink and the effort in the second; "Auto" and no
+effort when nothing is chosen), and a `+`. The chip's popover holds **Model** (Opus, Sonnet, Haiku, or the runtime's own list),
+**Effort** (Auto, Low, Medium, High) and, with more than one account, the **Account** (first) or provider. The `+` holds Attach files or
+pictures, then where the thread works (the folder, its own copy, the branch), the **Workflow** (before a thread's first run) and **Access** (the
+three modes of `permissions.md`, in their words: "Ask before risky steps", "Follow Claude Code's own rules", "Full access", and "As in
+Settings" to go back). ⌘⇧M and ⌘⇧E open the chip's popover, ⌘⇧A and ⌘⇧R open the `+` menu, ⌘U attaches (commands of the key table, `keymap.rs`,
+which a test holds apart from every menu's and the system's; the person can change them in Settings ▸ Shortcuts). Menus are flat
+until open (a hairline then), no focus ring until a key moves focus. The code is `apps/neko/src/chips.rs` (the menus' rows) and
+`pill_composer.rs` (the chip and the `+`); the daemon's is `crates/neko-daemon/src/choices.rs`. The chip's accessible label says
+everything the popover holds ("Model and effort: Opus · High, workflow Just build, account Work").
 
 - **A choice sticks to its thread** (`Task.choices`, `set_choices {task, model?, effort?, access?}`, columns `tasks.model`, `effort`,
   `access`) and reaches its next run: `--model NAME`, `--effort LEVEL`, and the access through the existing route (`permissions.md`).
@@ -185,7 +190,7 @@ from every menu's and the system's; the person can change them in Settings ▸ S
 - **Never broader than who started it.** A kitten has at most its thread's access, and a thread in a cat's clowder at most its
   cat's (the cat's Profile, else Settings'). A wider choice, from the chip or from `start_subagent`'s `access`, is refused with
   `escalation_denied`: "This thread runs with “Ask before risky steps”, so the kitten it started cannot have “Full access”." In the
-  chip's menu the wider rows are faint and say who has what. A kitten told to have less than its thread runs with that.
+  `+` menu the wider rows are faint and say who has what. A kitten told to have less than its thread runs with that.
 - **`/plan <message>`** sends that one message with `--permission-mode plan` in place of the thread's mode (the Ask hook stays); the
   CLI gets the message without the command, the transcript keeps what was typed, and the next message is back to the thread's
   access. `/plan` with nothing after it, and every other `/command`, reach the CLI as typed. Steered into a working agent, `/plan`
@@ -194,17 +199,17 @@ from every menu's and the system's; the person can change them in Settings ▸ S
   "The model line"), so choose Sonnet, send, and read it. Headless: the `composer-chips` scenario does this with the fake CLI, which
   reports the `--model` it was given. Real: `real-model-chip` chooses Sonnet (real QA runs default to Haiku) and asserts the line
   reads Sonnet; it has not been run, its spend (about $0.06) needs the owner's OK.
-- **On New thread (protocol 38):** the same three chips sit in New thread's composer, with the same keys (⌘⇧M, ⌘⇧E, ⌘⇧A) and the
+- **On New thread (protocol 38):** the same chip and `+` sit in New thread's composer, with the same keys (⌘⇧M, ⌘⇧E, ⌘⇧A) and the
   same menus. What is chosen is kept by the screen (`NewThread.choices`, like the place) and goes in `create_task`'s `choices`; the daemon
   stores it with the thread before the first run starts, so that run's `--model`, `--effort` and `--permission-mode` are the chosen ones.
   Nothing chosen: Settings' access and the CLI's own model and effort, as before. A thread started in a cat's clowder is held to the
   cat's access exactly as a thread's chip is: the wider rows are faint, the screen narrows a stale choice when it sends, and the daemon
-  refuses a wider one (`escalation_denied`) before any thread is made. Where the thread will work is said by the chips themselves in a
-  repository (project · "Its own copy" or "Your folder" · branch); only where there is no place chip a quiet line under them says it:
-  "acme-calc · in your folder" (a plain folder) or "No project · a scratch folder of its own".
+  refuses a wider one (`escalation_denied`) before any thread is made. Where the thread will work is the context line under the box
+  (project · "Its own copy" or "Your folder" · branch, quiet words that still open their menus); where there is no place picker the
+  same line says it: "acme-calc · in your folder" (a plain folder) or "No project · a scratch folder of its own".
   Tests: `tests/new_thread_chips.rs`, `tests/new_thread.rs` (the first run's argv), `crates/neko-daemon/tests/choices.rs`; scenes
   `new-thread-chips`, `new-thread-chips-access-open`, `new-thread-crew-capped`; rig scenario `new-thread-chips`.
-- **The Workflow chip (protocol 52, store 36):** a fourth chip, first in the row (⌘⇧R), on New thread and in a thread before its first run: Just build, Build, then review, Plan, build, review, each with a sentence. It is `Choices.recipe`, sent like the others. `recipes.md`.
+- **The Workflow (protocol 52, store 36):** a section of the `+` menu (⌘⇧R), on New thread and in a thread before its first run: Just build, Build, then review, Plan, build, review, each with a sentence. It is `Choices.recipe`, sent like the others. `recipes.md`.
 - **What each model has cost (protocol 53, no store change).** Under each model's sentence the Model menu says, quietly, your own
   average cost per run with that model over the last 30 days and the run count: "About $0.04 a run · 23 runs, last 30 days". Fewer
   than three runs (or fewer than three that reported a cost) say "Not enough runs to say yet", for a model with none too. The figure
@@ -216,7 +221,6 @@ from every menu's and the system's; the person can change them in Settings ▸ S
   everything fits a 800 high window; in a window as short as 560 it scrolls inside. Code: `model_parts`, `model_cost_line` in
   `chips.rs`; `Store::model_costs`. Tests: `chips.rs` unit tests, `tests/model_costs.rs`, `neko-core/tests/usage.rs`; scene `model-menu`;
   rig scenario `model-costs`.
-- **Not here yet:** `+` attachments, and the `@` and `/` menus (S15b).
 
 A busy provider's card (`transcript.md`, "When the provider is busy") sends "Try again." as a follow-up, and with another model sets the model chip first.
 
@@ -380,34 +384,36 @@ nothing is copied to the thread's folder. On send the words are followed by a qu
 so the agent can act on the selector with `browser_click` and `browser_type`. A chip alone (no words) sends. The chip counts toward the ten a
 message may carry. In a narrow window the pane is a sheet; it closes when the element is picked so the chip shows.
 
-## Composer options (a design probe, development builds only)
+## The pill and the drawer (2026-12-18)
 
-`NEKO_COMPOSER=pill|tab|drawer|glass|pilldrawer` in a debug build draws the composer, and New thread's page around it, in one of five directions,
-so one can be chosen from real renders; unset, and always in a release build, the composer is today's. House's colours, texture, words
-and cat faces stay; the box, its places and the page change. Controls open today's menus or a plain stand-in popover; the behaviour
-behind them is not rebuilt. The code is `apps/neko/src/composer_options.rs` (a child of `chips`); `tests/composer_options.rs` draws each
-direction in three states.
+One composer everywhere (`apps/neko/src/pill_composer.rs`, a child of `chips`; the pieces are `pill_box`, `drawer_band`, `new_page`).
+The owner chose it from real renders of five directions. It is Neko's own box, not rune-ui's `PromptInput` (see "Upstream asks").
 
-- **pill.** A round one-line bar (48 high) that grows into a rounded box when the words wrap: `+`, the words, one model chip, a round
-  send. Place, branch and access are in the `+` menu. New thread: a larger centred headline, a soft glow behind, the cats as "Ask miso"
-  suggestions under the bar.
-- **tab.** A tab docked on the box's top edge (same material, joined corners) with where the thread works and the context; a quiet line
-  under the box with access and the keys. New thread: a left-aligned headline, and the project, place and branch pickers in the tab.
-- **drawer.** A band attached above the box that is the agent's live state: working (with Stop), waiting for you (Allow, Deny) and the
-  queued messages as rows; it replaces the queued card and the activity bar. A mode chip (Workflow) at the box's left, the model chip
-  at its right. Under the box one context line. New thread: a centred box, the context line, then "Start with" suggestions.
-- **glass.** A hairline box on a lifted fill, a paperclip and the model chip in the footer, a strip under it with where the thread works,
-  the branch and the access. New thread: a centred headline, "or start without a project", the box and its strip.
+- **The box.** One line is a round bar (48 high): `+` at the left, the words, the model chip, a round Send (Stop while the agent works and
+  the box is empty; the arrow is ink). The place, the branch and the access are in the `+` menu, never a row under the box. While words
+  wait for a working agent the send mode ("Queue", "Steer") stands before the model chip, and the context ring in a thread over half
+  full; the keys do what they did: Return steers, ⌥Return queues, ⌘Return interrupts as set, "Queue for Codex" and "Queue for Gemini"
+  where the agent takes no steer.
+- **Long prompts.** When the words wrap or a second line starts, the bar becomes a rounded box (radius stays 24) and the `+`, the chips
+  and Send drop to a footer row under the text, so the text has the whole width and the controls stay where the eye knows them. It
+  grows to about 40% of the window's height (about ten lines at 800 high, five at 560) and then scrolls inside, fading under its top
+  edge. The drawer stays attached. Scenes `long-prompt-{1,3,20}-{new,working}`; `tests/pill_composer.rs`.
+- **The drawer** joins the box's top edge in a thread (the box's top corners square off under it) and is the agent's live state: **Working ·
+  what it does · step N** with Stop; **Waiting for you · Run a command: …** with Allow and Deny, and the reason in one line under it
+  (no Details link); and the **queued messages as rows** (Send now, Edit, Discard; more than two fold behind "3 queued"). It replaces
+  the old queued block and the old live line. The activity bar (kittens, long commands, timers) stays above the drawer: it is
+  information the drawer does not carry. Only a plain permission request that is all the thread waits for is answered in the drawer; a
+  question, a plan, a draft or several waits keep the card above the box.
+- **New thread** is a larger centred headline ("What should we build in acme-api?"), a soft glow, the bar, one context line under it
+  (the project, where it works, the branch: quiet words that still open their menus), and the cats as "Ask miso" chips (pressing one
+  sends the thread to its clowder). Return starts the thread; ⌥⌘Return starts it in the background.
+- **The chip's words are values:** "Opus · High", "Auto" when nothing is chosen, never a field name or "Default model".
 
-The chip shows what is chosen, "Auto" when nothing is. Not in the probe: a red stop in glass and the send icon showing steer or
-queue (rune-ui's `PromptInput` has one ink arrow and one ink stop; the pill has its own send), mentions in the pill, the Account section
-of the popover, and the kitten and clowder cards inside the drawer.
-- **pilldrawer (the owner's pick).** The pill's look with the drawer's behaviour on top of it. New thread: a centred headline, the glow, the
-  round bar, the context line (project, place, branch) under it, then "Ask miso" chips. In a thread: the slim round bar only; the place,
-  the branch and the access are in its `+` menu. The drawer joins the pill (the pill's top corners square off under it): working
-  ("Working · what it does · step N" with Stop), waiting for a plain permission ("Waiting for you · Run a command: ..." with Allow and
-  Deny, and the reason under it on a second line, so the explanation needs no click), and the queued messages as rows in it.
-  **Growth:** one line is a round bar with everything on that line; when the words wrap or a second line starts it becomes a rounded box
-  (radius stays 24) and the `+`, the model chip and the send drop to a footer row under the text, so the text has the whole width and
-  the controls stay where the eye knows them. It grows to about 40% of the window's height (10 lines at 800 high) and then scrolls inside,
-  fading under its top edge; the drawer stays attached. Dev scenes: `long-prompt-{1,3,20}-{new,working}`.
+**Upstream asks (rune-ui, Rune).** `PromptInput` cannot place its footer on the text line and drop it below when the words wrap, nor
+square its top corners where something joins it, nor take a round send of its own size, so the pill is a Neko-own box (to be
+replaced when `PromptInput` can: a `footer` placement, `corners`, `submit_icon`, a stop tone). The pill has no `@` and `/` menus yet
+(the attach menus in `attach_view.rs` are built for `PromptInput`). Rune cannot say at build time how many lines a text wraps to, so
+the footer's drop and the top fade go by an estimate of characters a line (72 on New thread, 48 in a thread), and the fade shows only
+when the estimate passes the cap (the scroll position is not readable). The window's height reaches the cap through a thread-local
+(`sidebar_lab::HEIGHT`) because a view does not know its window. A text field cannot yet scroll to the caret inside a fixed box with
+its own fade: `auto_grow` and a clip stand in.

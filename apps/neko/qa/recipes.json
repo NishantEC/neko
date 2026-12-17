@@ -1,7 +1,7 @@
 {
   "name": "recipes",
   "title": "Workflows: Build, then review runs a review pass after a change and says Reviewed: nothing to fix",
-  "about": "New thread in acme-api. The Workflow chip says Just build; its menu lists the three workflows, each with its sentence. The person chooses Build, then review and sends a task that edits files (the fake CLI's edit script). The first run ends with changes, so Neko starts one more run in the same thread: a quiet note says Review pass, the review run reads the diff and the agent says Reviewed: nothing to fix. The review prompt is never shown as the person's words, and the thread ends done.",
+  "about": "New thread in acme-api. The + button's label says the workflow is Just build; its menu lists the three workflows, each with its sentence. The person chooses Build, then review and sends a task that edits files (the fake CLI's edit script). The first run ends with changes, so Neko starts one more run in the same thread: a quiet note says Review pass, the review run reads the diff and the agent says Reviewed: nothing to fix. The review prompt is never shown as the person's words, and the thread ends done.",
   "cli": [
     "fake"
   ],
@@ -55,16 +55,16 @@
       "do": "assert",
       "that": {
         "see": {
-          "key": "chip-recipe",
-          "label": "Workflow: Just build"
+          "key": "reply-attach",
+          "label": "workflow Just build"
         }
       },
-      "expect": "The Workflow chip is there and says Just build"
+      "expect": "The + button's label says the workflow, Just build"
     },
     {
       "do": "click",
       "on": {
-        "key": "chip-recipe"
+        "key": "reply-attach"
       }
     },
     {
@@ -110,11 +110,11 @@
       "do": "wait",
       "until": {
         "see": {
-          "key": "chip-recipe",
-          "label": "Workflow: Build, then review"
+          "key": "reply-attach",
+          "label": "workflow Build, then review"
         }
       },
-      "expect": "The chip says Build, then review",
+      "expect": "The + button says Build, then review",
       "within": 10
     },
     {

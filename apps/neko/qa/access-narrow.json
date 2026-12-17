@@ -40,10 +40,18 @@
       "expect": "The first run ends"
     },
     {
-      "do": "click",
-      "on": {
-        "key": "chip-access"
-      }
+      "do": "key",
+      "key": "cmd+shift+a"
+    },
+    {
+      "do": "wait",
+      "until": {
+        "see": {
+          "key": "chip-access-ask"
+        }
+      },
+      "within": 30,
+      "expect": "The + menu opens on Access"
     },
     {
       "do": "click",
@@ -52,15 +60,23 @@
       }
     },
     {
+      "do": "key",
+      "key": "cmd+shift+a"
+    },
+    {
       "do": "wait",
       "until": {
         "see": {
-          "key": "chip-access",
-          "label": "Access: Ask before risky steps"
+          "key": "chip-access-ask",
+          "role": "menuitemcheckbox"
         }
       },
-      "within": 30,
+      "within": 10,
       "expect": "The thread is in Ask"
+    },
+    {
+      "do": "key",
+      "key": "escape"
     },
     {
       "do": "click",

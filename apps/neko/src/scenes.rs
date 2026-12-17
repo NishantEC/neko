@@ -48,11 +48,11 @@ pub const SCENES: &[Scene] = &[
     ("tasks-home", |s| { tasks_home(s); finish(s) }),
     ("task-working", |s| { task_working(s); finish(s) }),
     ("task-working-live", |s| { task_working_live(s); finish(s) }),
-    ("long-prompt-1-working", |s| { long_working(s, 1); finish(s) }),
-    ("long-prompt-3-new", |s| { long_new(s, 3); finish(s) }),
-    ("long-prompt-3-working", |s| { long_working(s, 3); finish(s) }),
-    ("long-prompt-20-new", |s| { long_new(s, 20); finish(s) }),
-    ("long-prompt-20-working", |s| { long_working(s, 20); finish(s) }),
+    ("long-prompt-1-working", |s| { long_working(s, 1); dressed(s); finish(s) }),
+    ("long-prompt-3-new", |s| { long_new(s, 3); dressed(s); finish(s) }),
+    ("long-prompt-3-working", |s| { long_working(s, 3); dressed(s); finish(s) }),
+    ("long-prompt-20-new", |s| { long_new(s, 20); dressed(s); finish(s) }),
+    ("long-prompt-20-working", |s| { long_working(s, 20); dressed(s); finish(s) }),
     ("task-stopping", |s| { task_stopping(s); finish(s) }),
     ("task-stopping-asking", |s| { task_stopping_asking(s); finish(s) }),
     ("task-needs-you", |s| { task_needs_you(s); finish(s) }),
@@ -526,33 +526,32 @@ mod terminal;
 mod usage;
 mod waits;
 
+/// A scene looked at with a model and an effort chosen, and a copy of its own on a branch, as the composer reads in use.
+fn dressed(s: &mut App) {
+    if s.runtimes.is_none() {
+        s.runtimes = Some(agents(true, neko_protocol::PermissionMode::Follow));
+    }
+    let claude = s.chip_runtime() == neko_protocol::accounts::CLAUDE;
+    if let Some(id) = s.open.clone()
+        && claude
+        && let Some(t) = s.tasks.iter_mut().find(|t| t.id == id)
+        && t.choices.model.is_none()
+    {
+        t.choices.model = Some("opus".into());
+        t.choices.effort = Some(neko_protocol::Effort::High);
+    }
+    if let Some(id) = s.open.clone()
+        && !s.pane.overview.contains_key(&id)
+        && s.open_task().is_some_and(|t| t.folder.is_some())
+    {
+        s.pane.overview.insert(id.clone(), neko_protocol::Overview { task: id, folder: Some("/Users/example/Library/Application Support/neko/worktrees/x7k2m9qa".into()), branch: Some("neko/x7k2m9qa".into()), changes: None, uncommitted: None, uncommitted_files: vec![], committed: None, land: None, landed: None, ready: None });
+    }
+}
+
 /// What the daemon works out about each task, worked out here for placeholder data (the app never derives it for a real one):
 /// the thread's status, the Needs you flag, why it failed and what it last said. A scene sets `status`, and anything it wants
 /// different afterwards (an unread thread: `last_read_ms`).
 pub fn finish(s: &mut App) {
-    // The composer options (`NEKO_COMPOSER`) are looked at with a model and an effort chosen, so the chip shows values as it does
-    // in use; with the switch unset a scene is as it was.
-    if crate::chips::options::on() {
-        if s.runtimes.is_none() {
-            s.runtimes = Some(agents(true, neko_protocol::PermissionMode::Follow));
-        }
-        let claude = s.chip_runtime() == neko_protocol::accounts::CLAUDE;
-        if let Some(id) = s.open.clone()
-            && claude
-            && let Some(t) = s.tasks.iter_mut().find(|t| t.id == id)
-            && t.choices.model.is_none()
-        {
-            t.choices.model = Some("opus".into());
-            t.choices.effort = Some(neko_protocol::Effort::High);
-        }
-        // And a copy of its own on a branch, so the place reads as it does once a run has started.
-        if let Some(id) = s.open.clone()
-            && !s.pane.overview.contains_key(&id)
-            && s.open_task().is_some_and(|t| t.folder.is_some())
-        {
-            s.pane.overview.insert(id.clone(), neko_protocol::Overview { task: id, folder: Some("/Users/example/Library/Application Support/neko/worktrees/x7k2m9qa".into()), branch: Some("neko/x7k2m9qa".into()), changes: None, uncommitted: None, uncommitted_files: vec![], committed: None, land: None, landed: None, ready: None });
-        }
-    }
     let failing: Vec<TaskId> = s.needs.iter().filter(|i| matches!(i.need, Need::Failure { .. })).map(|i| i.task.clone()).collect();
     // A subagent's request makes its thread need the person, as the daemon works it out.
     let subagent_asks: Vec<TaskId> = s.needs.iter().filter(|i| i.subagent.is_some()).filter_map(|i| s.tasks.iter().find(|t| t.id == i.task).and_then(|t| t.subagent.as_ref().map(|o| o.root.clone()))).collect();

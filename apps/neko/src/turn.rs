@@ -314,19 +314,10 @@ pub fn request_card(s: &App, t: &Theme, p: &Permission, name: &str, typing: bool
     request_card_with(s, t, p, name, typing, pager, together, true)
 }
 
-/// `request_card`, with `keycaps` false where no key answers it (a kitten's tab: the chords act on the card of the thread in view, so
-/// the tab's card shows buttons only, and says nothing of those keys).
-#[allow(clippy::too_many_arguments)]
-pub fn request_card_with(s: &App, t: &Theme, p: &Permission, name: &str, typing: bool, pager: Option<El>, together: Option<bool>, keycaps: bool) -> El {
+/// The answers to a request that asks: Allow once, Always allow (only where a rule can cover the step) and Deny, named by what they act
+/// on, with their keys. A step that cannot be undone has two equal buttons and no default. The card and the composer's drawer share them.
+pub fn request_answers(t: &Theme, p: &Permission, keycaps: bool) -> El {
     let key = format!("perm-{}", p.id.0);
-    // A step that sends, posts or pays: a draft card, with the exact fields and Send, Edit and Skip (docs/knowledge/outbox.md).
-    if let Some(d) = &p.draft {
-        return crate::draft_card::inline(s, t, p, d, name, pager);
-    }
-    // Claude Code's own questions and plan have a card of their own, in the words of Needs you.
-    if let Some(ask) = &p.person {
-        return person_card(s, t, p, ask, name, pager, together);
-    }
     let destructive = p.destructive;
     let id = p.id.clone();
     let decide = Rc::new(move |s: &mut App, d: neko_protocol::Decision| s.decide(&id, d));
@@ -362,6 +353,40 @@ pub fn request_card_with(s: &App, t: &Theme, p: &Permission, name: &str, typing:
         answers = answers.child(answer("always", &crate::keyboard::always_label(p), always_name, None, ButtonVariant::Secondary, neko_protocol::Decision::AlwaysAllow));
     }
     answers = answers.child(answer("deny", "Deny", deny_name, Some(crate::keyboard::DENY_KEYS), if destructive { ButtonVariant::Secondary } else { ButtonVariant::Ghost }, neko_protocol::Decision::Deny));
+    answers
+}
+
+/// What a card of a request does with keys: Escape on it or its answers denies; Return on the card itself presses nothing (an answer
+/// with the keyboard took its own Return already).
+pub fn request_keys(e: El, p: &Permission) -> El {
+    let id = p.id.clone();
+    e.on_key(move |s: &mut App, k: &KeyEvent, _: &mut Tx| match k.key {
+        Key::Escape if !(k.mods.cmd || k.mods.alt || k.mods.ctrl || k.mods.shift) => {
+            s.decide(&id, neko_protocol::Decision::Deny);
+            true
+        }
+        Key::Enter if !k.mods.cmd => true,
+        _ => false,
+    })
+}
+
+/// `request_card`, with `keycaps` false where no key answers it (a kitten's tab: the chords act on the card of the thread in view, so
+/// the tab's card shows buttons only, and says nothing of those keys).
+#[allow(clippy::too_many_arguments)]
+pub fn request_card_with(s: &App, t: &Theme, p: &Permission, name: &str, typing: bool, pager: Option<El>, together: Option<bool>, keycaps: bool) -> El {
+    let key = format!("perm-{}", p.id.0);
+    // A step that sends, posts or pays: a draft card, with the exact fields and Send, Edit and Skip (docs/knowledge/outbox.md).
+    if let Some(d) = &p.draft {
+        return crate::draft_card::inline(s, t, p, d, name, pager);
+    }
+    // Claude Code's own questions and plan have a card of their own, in the words of Needs you.
+    if let Some(ask) = &p.person {
+        return person_card(s, t, p, ask, name, pager, together);
+    }
+    let destructive = p.destructive;
+    let id = p.id.clone();
+    let decide = Rc::new(move |s: &mut App, d: neko_protocol::Decision| s.decide(&id, d));
+    let answers = request_answers(t, p, keycaps);
     let asks = if destructive { format!("{name} asks to do something that cannot be undone") } else { format!("{name} asks") };
     // A small mark leads it: amber for what needs the person, red when what is asked cannot be taken back.
     let mark_ink = if destructive { t.c.danger.fg } else { t.c.warning.fg };

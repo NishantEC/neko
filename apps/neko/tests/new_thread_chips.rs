@@ -24,13 +24,11 @@ fn texts(rt: &Runtime<App>) -> Vec<String> {
 }
 
 #[test]
-fn new_thread_has_the_same_three_chips_with_the_same_keys_and_says_where_it_will_work() {
+fn new_thread_has_the_same_chip_and_plus_with_the_same_keys_and_says_where_it_will_work() {
     let mut rt = runtime((1200.0, 800.0), false, scene("new-thread-chips"));
-    assert_eq!(label_of(&rt, "chip-model"), "Model: Sonnet");
-    assert_eq!(label_of(&rt, "chip-effort"), "Effort: High");
-    assert_eq!(label_of(&rt, "chip-access"), "Access: Ask before risky steps");
+    assert_eq!(label_of(&rt, "chip-model"), "Model and effort: Sonnet \u{b7} High");
     assert_eq!(label_of(&rt, "place-picker"), "Where it works: Its own copy");
-    assert!(!has_key(&rt, "new-thread-where"), "the chips say it: no second line");
+    assert!(!has_key(&rt, "new-thread-where"), "the context line says it: no second line");
     let cmd_shift = Mods { cmd: true, shift: true, ..Mods::default() };
     for (c, menu) in [('m', "chip-model-default"), ('e', "chip-effort-default"), ('a', "chip-access-as-settings")] {
         press(&mut rt, Key::Command(c), cmd_shift);
@@ -39,6 +37,12 @@ fn new_thread_has_the_same_three_chips_with_the_same_keys_and_says_where_it_will
         press(&mut rt, Key::Command(c), cmd_shift);
         settle(&mut rt);
     }
+    // The access chosen in the scene is ticked in the + menu.
+    press(&mut rt, Key::Command('a'), cmd_shift);
+    settle(&mut rt);
+    assert!(nodes(&rt.accessibility_json()).iter().any(|(_, n)| str_of(n, "name") == "Ask before risky steps" && has(n, "states", "checked")), "the chosen access is ticked");
+    press(&mut rt, Key::Command('a'), cmd_shift);
+    settle(&mut rt);
     // A choice made in a menu is New thread's own: it is kept for the first message.
     click(&mut rt, "chip-model");
     settle(&mut rt);
@@ -46,7 +50,7 @@ fn new_thread_has_the_same_three_chips_with_the_same_keys_and_says_where_it_will
     rt.update(|s, _| s.choose(|c| c.model = Some("haiku".into())));
     settle(&mut rt);
     assert_eq!(rt.state.new_thread.choices.model.as_deref(), Some("haiku"));
-    assert_eq!(label_of(&rt, "chip-model"), "Model: Haiku");
+    assert_eq!(label_of(&rt, "chip-model"), "Model and effort: Haiku \u{b7} High");
 }
 
 #[test]

@@ -131,8 +131,8 @@
       "do": "wait",
       "until": {
         "see": {
-          "key": "chip-account",
-          "label": "Account: Personal"
+          "key": "chip-model",
+          "label": "account Personal"
         }
       },
       "within": 20,

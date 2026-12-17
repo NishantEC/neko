@@ -1,7 +1,7 @@
 {
   "name": "new-thread-chips",
   "title": "New thread has the composer's chips: what is chosen reaches the first run",
-  "about": "In a repository project, New thread shows Model, Effort and Access and shows the project, \"Its own copy\" and the branch. Sonnet is chosen with the pointer and Ask before risky steps with the keyboard (⌘⇧A). The thread starts with both: the fake CLI's recorded arguments of its very first run hold --model sonnet and --permission-mode default, and the thread's own chips read the same choices. A second new thread starts from the defaults again.",
+  "about": "In a repository project, New thread shows the model chip and a + menu with Access and shows the project, \"Its own copy\" and the branch. Sonnet is chosen with the pointer and Ask before risky steps with the keyboard (⌘⇧A). The thread starts with both: the fake CLI's recorded arguments of its very first run hold --model sonnet and --permission-mode default, and the thread's own chips read the same choices. A second new thread starts from the defaults again.",
   "cli": [
     "fake"
   ],
@@ -61,15 +61,23 @@
       "expect": "The place chip says Its own copy: where the thread will work, in plain words"
     },
     {
+      "do": "key",
+      "key": "cmd+shift+a"
+    },
+    {
       "do": "wait",
       "until": {
         "see": {
-          "key": "chip-access",
-          "label": "Access: Claude Code's rules"
+          "key": "chip-access-as-settings",
+          "role": "menuitemcheckbox"
         }
       },
       "within": 10,
-      "expect": "New thread has the Access chip, at Settings' mode"
+      "expect": "New thread's + menu has Access, at Settings' mode (As in Settings is ticked)"
+    },
+    {
+      "do": "key",
+      "key": "escape"
     },
     {
       "do": "snap",
@@ -93,7 +101,7 @@
       "until": {
         "see": {
           "key": "chip-model",
-          "label": "Model: Sonnet"
+          "label": "Model and effort: Sonnet"
         }
       },
       "within": 10,
@@ -110,15 +118,23 @@
       }
     },
     {
+      "do": "key",
+      "key": "cmd+shift+a"
+    },
+    {
       "do": "wait",
       "until": {
         "see": {
-          "key": "chip-access",
-          "label": "Access: Ask before risky steps"
+          "key": "chip-access-ask",
+          "role": "menuitemcheckbox"
         }
       },
       "within": 10,
-      "expect": "⌘⇧A opened the Access menu and the chip says Ask before risky steps"
+      "expect": "⌘⇧A opened the + menu and Ask before risky steps is ticked"
+    },
+    {
+      "do": "key",
+      "key": "escape"
     },
     {
       "do": "snap",
@@ -142,23 +158,32 @@
     {
       "do": "wait",
       "until": {
-        "all": [
-          {
-            "see": {
-              "key": "chip-model",
-              "label": "Model: Sonnet"
-            }
-          },
-          {
-            "see": {
-              "key": "chip-access",
-              "label": "Access: Ask before risky steps"
-            }
-          }
-        ]
+        "see": {
+          "key": "chip-model",
+          "label": "Model and effort: Sonnet"
+        }
       },
       "within": 30,
-      "expect": "The thread's own chips read what was chosen"
+      "expect": "The thread's own chip reads what was chosen"
+    },
+    {
+      "do": "key",
+      "key": "cmd+shift+a"
+    },
+    {
+      "do": "wait",
+      "until": {
+        "see": {
+          "key": "chip-access-ask",
+          "role": "menuitemcheckbox"
+        }
+      },
+      "within": 10,
+      "expect": "and its + menu has Ask before risky steps ticked"
+    },
+    {
+      "do": "key",
+      "key": "escape"
     },
     {
       "do": "wait",
@@ -208,7 +233,7 @@
       "until": {
         "see": {
           "key": "chip-model",
-          "label": "Model: Default model"
+          "label": "Model and effort: Auto"
         }
       },
       "within": 10,

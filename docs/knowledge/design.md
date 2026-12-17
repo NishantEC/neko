@@ -65,10 +65,11 @@ A (flat controls, no lift in dark) and B (texture everywhere) stay reachable in 
 ## New thread
 
 The screen the app opens on (`new_thread_view.rs`; behaviour in `threads.md`). One column, centred, with the headline a little above
-the middle of the content area: "What should we work on?" ("... in <project>?"), plain text in the xl step, semibold. Then the
-composer, 640 points wide, four lines at rest and up to twelve as it grows, placeholder "Describe the work", and under it one row of
-chips (Project; for a repository, Its own copy / Your folder and the branch a worktree starts from), each a quiet pop-up in the
-chip step the composer's footer used. Under the chips, only when they apply, the notice line, the daemon-slow line and the
+the middle of the content area: "What should we build?" ("... in <project>?"), plain text in the xl step, semibold, centred, over a
+soft glow of the identity colour (a faint radial gradient). Then the composer, 640 points wide: the round bar (`composer.md`, "The pill
+and the drawer"), one line at rest and growing into a box that scrolls past about 40% of the window, placeholder "Describe the work",
+and under it one context line (Project; for a repository, Its own copy / Your folder and the branch a worktree starts from), the
+words in the xs step and the second ink, each still a pop-up. Under that the cats as "Ask miso" chips (their face and a name). Under them, only when they apply, the notice line, the daemon-slow line and the
 Catch up's line. Nothing else: no greeting, no date, no house of cats, no lists of threads (the sidebar has them). Keyboard
 focus is in the composer but no focus ring is drawn until a key moves focus, as on the Catch up and Inbox. The scenes
 are `new-thread`, `-typed`, `-folder`, `-in-folder`, `-place-menu`, `-branch-menu`, `-adding`, `-started`, `-busy` and `sparse-new-thread`.
@@ -244,16 +245,17 @@ A kitten has a number and no face, so nothing in its look borrows a cat's colour
 
 ## The composer while it works
 
-Quiet, because the person is mid-thought. The messages that wait are **one block** above the box in the hover tint, radius `lg`, one line
-per message (the control height plus four points), a hairline between lines, no border of its own: the kind in medium weight and ink
-muted ("Steered", "Queued", "Interrupting"), the first line of the words in `sm` and ink faint, "waiting to be read" at the right of a
-steered one, and for a queued one the ghost buttons Send now and Edit and a × (Discard). More than two queued fold behind "3 queued"
-and a chevron. The **activity bar** is one line of the same height with no fill: the working ring, "2 kittens working · 1 command
-running" in `sm` ink muted, a chevron; open, a line each (name in ink, the title faint, how long at the right, a × that stops it), under
-the bar and above the box. The **send mode** is a chip in the toolbar ("Steer" and the up-down mark), and a faint hint line under the
-box ("Return steers · ⌥Return queues · ⌘Return steers · ⇧⌘Return interrupts") shows only while words are typed and the agent works. Nothing else changes: at
-rest the composer is what it was. Rendered schedule three of three (`composer-*` and `activity-*` scenes); the first schedule had a stripe per
-message and a fill per row, which read as three small cards, so they became one block.
+Quiet, because the person is mid-thought. What the agent is doing and what waits is the **drawer**, a band joined to the box's top edge in
+the box's own material, its top corners as round as the box and its bottom square, a hairline between it and the box. Its lines are 40
+points: the working ring, "Working · Edit src/menu.rs · step 3" in `sm` ink muted, and Stop in the danger ink at the right; or an amber
+dot, "Waiting for you" in the warning ink, what it asks in ink muted, Allow in first ink and Deny in the danger ink, with the reason
+under it in `xs` ink muted. The queued messages are rows under that, a hairline between lines (the control height plus four points): the
+kind in medium weight and ink muted ("Steered", "Queued", "Interrupting"), the first line of the words in `sm` and ink faint, "waiting to
+be read" at the right of a steered one, and for a queued one the ghost buttons Send now and Edit and a × (Discard). More than two queued
+fold behind "3 queued" and a chevron. The **activity bar** is one line with no fill above the drawer: the working ring, "2 kittens working · 1 command
+running" in `sm` ink muted, a chevron; open, a line each. The box is the round bar: `+` at the left, the model chip ("✳ Opus · High") and
+a round ink Send at the right; the **send mode** ("Steer" and the up-down mark) stands before the chip while words wait for a working
+agent. Nothing else changes: at rest the composer is a bar and nothing above it. Scenes `composer-*`, `activity-*` and `long-prompt-*`.
 
 ## Faces
 
@@ -443,8 +445,7 @@ the breakdown and the cost. Tested in `tests/status_marks.rs`.
 ## The composer at rest (roast batch 7)
 
 Placeholders are a few words, at most 24 characters: "Message Claude", "Steer Claude" (or "Queue for Claude"), "Message mochi",
-"Answer the question", "Answer the request above". What the keys do is the box's tooltip. While the agent works the hints' row
-under the box is kept, empty until words are typed, so the box never moves on the first key. A text field never draws a focus ring
+"Answer the question", "Answer the request above". What the keys do is the box's tooltip. A text field never draws a focus ring
 (the caret says where typing goes); every other control rings only after Tab or an arrow key since the last pointer press. Tested in
 `tests/composer.rs`.
 

@@ -27,16 +27,17 @@
       "do": "wait",
       "until": {
         "see": {
-          "key": "chip-account"
+          "key": "chip-model",
+          "label": "account "
         }
       },
       "within": 30,
-      "expect": "Gemini is found and has its account, so the Provider chip shows"
+      "expect": "Gemini is found and has its account, so the model chip names the account"
     },
     {
       "do": "click",
       "on": {
-        "key": "chip-account"
+        "key": "chip-model"
       }
     },
     {
@@ -64,8 +65,8 @@
       "do": "wait",
       "until": {
         "see": {
-          "key": "chip-account",
-          "label": "Account: Gemini"
+          "key": "chip-model",
+          "label": "account Gemini"
         }
       },
       "within": 30,
@@ -108,7 +109,7 @@
     {
       "do": "click",
       "on": {
-        "key": "chip-account"
+        "key": "chip-model"
       }
     },
     {
@@ -131,8 +132,8 @@
       "do": "wait",
       "until": {
         "see": {
-          "key": "chip-account",
-          "label": "Account: Claude"
+          "key": "chip-model",
+          "label": "account Claude"
         }
       },
       "within": 30,

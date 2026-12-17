@@ -131,7 +131,7 @@ Kittens are not threads: no row, no group. Not here yet (later slices): drag a r
 The app opens on **New thread** (⌘N and ⌘1; the View menu's "New Thread"), not on a list. A thread has no cat: the daemon assigns
 none (`cats.md`). The screen is `new_thread_view.rs`, its state `new_thread.rs`.
 
-- **The screen:** the headline "What should we work on?" ("... in <project>?" once a project is chosen), the composer ("Describe
+- **The screen:** the headline "What should we build?" ("... in <project>?" once a project is chosen), the composer ("Describe
   the work"), then one row of chips. Under it, when they apply: the notice line, the daemon-slow line, the Catch up's line.
 - **Chips:** Project (No project, the projects, Add folder…). Only for a project that is a git repository with a commit: **Its own copy**
   or **Your folder**, and, for a worktree, the branch it starts from. Its own copy is the default every time, and it

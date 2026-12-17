@@ -18,6 +18,10 @@ fn text_of(rt: &Runtime<App>, key: &str) -> String {
     rt.elements().into_iter().find(|e| e.key.as_deref() == Some(key)).and_then(|e| e.text).unwrap_or_default()
 }
 
+fn label_of(rt: &rune::Runtime<neko_app::state::App>, key: &str) -> String {
+    rt.elements().into_iter().find(|e| e.key.as_deref() == Some(key)).and_then(|e| e.label).unwrap_or_default()
+}
+
 #[test]
 fn settings_lists_the_accounts_with_what_the_cli_said_and_the_default_cannot_be_removed() {
     let rt = runtime((1200.0, 800.0), false, scene("accounts-two"));
@@ -38,14 +42,14 @@ fn one_account_has_no_chip_and_no_which_account_list() {
         s.accounts.list = vec![neko_protocol::accounts::Account { id: "default".into(), name: "Default".into(), runtime: "claude".into(), folder: None, signed_in: Some(true), login: None, threads: 0, out_until_ms: None, created_ms: 0, projects: vec![], cats: vec![] }];
     });
     settle(&mut rt);
-    assert!(!has_key(&rt, "chip-account"), "no Account chip with one account");
+    assert!(!label_of(&rt, "chip-model").contains("account"), "no Account section with one account");
 }
 
 #[test]
 fn the_account_chip_shows_with_two_accounts_and_is_changeable_once_a_thread_has_started() {
     let rt = runtime((1200.0, 800.0), false, scene("account-chip"));
-    assert!(has_key(&rt, "chip-account"));
-    assert!(has_key(&rt, "chip-account-default") && has_key(&rt, "chip-account-acct_personal"));
+    assert!(label_of(&rt, "chip-model").contains("account Default"), "the model chip's label names the account: {}", label_of(&rt, "chip-model"));
+    assert!(has_key(&rt, "chip-account-default") && has_key(&rt, "chip-account-acct_personal"), "the account rows are the first section of its popover");
     let mut rt = runtime((1200.0, 800.0), false, scene("account-chip-started"));
     assert!(has_key(&rt, "chip-account-acct_personal"));
     settle(&mut rt);

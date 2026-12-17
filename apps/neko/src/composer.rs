@@ -546,12 +546,13 @@ fn discard_press(id: QueuedId) -> PressTx<App> {
     std::rc::Rc::new(move |s: &mut App, _: &mut Tx| s.discard_queued(&id))
 }
 
-/// What waits above the composer, in one quiet block with a hairline between rows: the steered and interrupting messages as they
-/// are, the queued ones one by one (two at most), more folded behind "3 queued".
-pub fn waiting(s: &App, t: &Theme) -> Option<El> {
-    let queued = &s.book()?.queued;
+/// What waits, as the rows of the drawer on top of the composer, a hairline between them: the steered and interrupting messages as
+/// they are, the queued ones one by one (two at most), more folded behind "3 queued". Empty when nothing waits.
+pub fn waiting_rows(s: &App, t: &Theme) -> Vec<El> {
+    let Some(book) = s.book() else { return Vec::new() };
+    let queued = &book.queued;
     if queued.is_empty() {
-        return None;
+        return Vec::new();
     }
     let held: Vec<&Queued> = queued.iter().filter(|q| q.kind == QueuedKind::Queued).collect();
     let mut shown: Vec<&Queued> = queued.iter().filter(|q| q.kind != QueuedKind::Queued).collect();
@@ -562,21 +563,21 @@ pub fn waiting(s: &App, t: &Theme) -> Option<El> {
         shown.extend(held.iter().copied());
     }
     let rows = shown.len() + usize::from(folded);
-    let mut stack = col().key("waiting").role("list").label("Messages waiting").w_full().gap(0.0).radius(t.radius.lg).round_as(t).fill(t.c.hover);
+    let mut out = Vec::new();
     let mut n = 0;
     for (i, q) in shown.iter().enumerate() {
         // The fold stands after the messages on their way and before the queued ones it holds.
         if folded && i == on_way {
-            stack = stack.child(fold_row(t, held.len(), open, n + 1 < rows));
+            out.push(fold_row(t, held.len(), open, n + 1 < rows));
             n += 1;
         }
-        stack = stack.child(waiting_row(t, q, n, n + 1 < rows));
+        out.push(waiting_row(t, q, n, n + 1 < rows));
         n += 1;
     }
     if folded && !open {
-        stack = stack.child(fold_row(t, held.len(), open, false));
+        out.push(fold_row(t, held.len(), open, false));
     }
-    Some(stack)
+    out
 }
 
 fn fold_row(t: &Theme, count: usize, open: bool, rule: bool) -> El {

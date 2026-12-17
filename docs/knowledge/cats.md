@@ -404,7 +404,7 @@ How it looks is in `design.md` ("A cat").
   Cats ▸ New cat…, as does New cat in the Cats place's header. Kittens are never rows here, in the
   Catch up or in Search's cats (they are tasks with a parent; `Task::is_thread` is false for them).
 - **New thread** in a clowder shows a chip with the face and "miso's clowder" (× takes the thread out of the clowder) and asks "What should
-  miso's clowder work on?".
+  miso's clowder build?".
 - **Its clowder at work** (design.md, "A cat's clowder"): the sidebar's Cats place nests its clowder threads under the cat, and the
   cat's row carries an amber dot when something of its clowder or itself waits on the person; its Overview lists them under Clowder with Needs
   you first. A clowder thread its cat started has "Started by miso" with Open miso above its conversation (where a schedule's thread says

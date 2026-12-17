@@ -335,6 +335,12 @@ pub fn portrait(t: &Theme, key: &str, face: &str, size: f32) -> El {
     tile(t, key, face, size, Activity::None, false, crate::sidebar::panel_bg(t))
 }
 
+/// A portrait drawn in vector, never from the picture: for the smallest marks (16 points), where decoding a 1024 pixel picture for
+/// each cat would cost more, on the first frame, than the picture adds at that size.
+pub fn portrait_drawn(t: &Theme, key: &str, face: &str, size: f32) -> El {
+    Portrait::new(key, words(face), size).ground(hex(coat(face).ground)).state(Activity::None).ringed(false).under(crate::sidebar::panel_bg(t)).decorative(true).face(drawing(face, size)).build(t)
+}
+
 /// A portrait in its state: a calm turning ring in the identity colour while the cat works (a still arc under Reduce Motion), a
 /// dot at its foot when it needs the person (amber) or could not go on (red). `under` is the surface it sits on (the dot's ring).
 /// It takes the same room in every state ([`ringed`]), so nothing moves when the state changes.
