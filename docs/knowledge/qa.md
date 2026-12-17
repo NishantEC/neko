@@ -777,6 +777,11 @@ slow every time still fails. Most flakes are time limits missed while other buil
 frame within 1 s, search within 50 ms); a flake whose assertion is about behaviour, not time, is a race to fix, never to accept.
 Read the flake log before each schedule of fixes.
 
+A worktree that shares a build folder with the main checkout (the same `NEKO_TARGET`) can leave a test binary that carries the
+worktree's `CARGO_MANIFEST_DIR`: cargo does not rebuild a workspace member whose sources did not change when only its folder did.
+Once the worktree is removed, a test that reads a file by that path (the plugin cards' golden text) reads nothing and fails in
+the main checkout, every time, also alone. Touch the test's source (or give each worktree its own build folder) and run it again.
+
 ## The changes scenarios (core loop, deep slice 2)
 
 `changes-generated` runs the fake's `[fake:pycache]` script (two source files and two `.pyc` files nothing ignores, and a new binary `logo.png`): the run card and Overview say 3 files (the logo is a normal file) and a quiet "2 generated files", Review lists the source first and folds the compiled files into one line until it is opened, and Undo removes all four. `review-small-diffs-open` (`[fake:small]`): both short diffs show their lines without a click; after a 50-file run the review stays folded. `changes-after-commit` (`[fake:small]`, then `[fake:commit-all]`, which commits what is there and writes no file): the second run has its own "Committed a1b2c3d · Add multiply" line, Overview says "Committed on neko/…" and nothing about what is not committed, and Overview's Undo asks the same commit question as the card. The rig cannot yet select a disabled button, so which card's Undo is enabled is proved by `neko_protocol::undo` (`after_a_commit_only_run_…`) and the daemon test, not by the scenario.
