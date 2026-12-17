@@ -7,7 +7,7 @@ What it can touch
   Folders: none
   Programs: node
   Secrets: App password (kept in the Keychain)
-  Needs you: may add items
+  Inbox: may add items
 
 What it can do
   Reading: allowed
