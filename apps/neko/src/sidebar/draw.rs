@@ -916,7 +916,7 @@ fn top_right(t: &Theme, th: &Thread, key: &str, under: Color) -> El {
     }
     let word = match (mark_of(th), th.state) {
         (Some(_), ThreadState::Working) => Some(("Working", t.ink_muted())),
-        (Some(_), ThreadState::NeedsYou) if !word_below(th) => Some(("Needs you", t.c.warning.fg)),
+        (Some(_), ThreadState::NeedsYou) if !word_below(th) => Some(("Waiting for you", t.c.warning.fg)),
         (Some(_), ThreadState::Failed) if !word_below(th) => Some(("Failed", t.c.danger.fg)),
         (None, ThreadState::Done) if !th.settled && th.snoozed.is_none() && !th.archived => Some(("Done", t.ink_muted())),
         _ => None,
