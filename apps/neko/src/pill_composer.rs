@@ -248,7 +248,8 @@ fn note(t: &Theme, words: &str) -> El {
     row().w_full().px(8.0).pt(4.0).pb(6.0).child(text(words.to_owned()).font(t.ty.xs).color(t.ink_faint()).wrap().min_w(0.0).grow(1.0).shrink().a11y_hidden())
 }
 
-/// One menu row: a check (its room kept when not chosen), a dot for an access, the name over its sentence, quiet words at the right.
+/// One menu row: a dot for an access (level with the name), the name over its sentence, quiet words, and the check at the right end
+/// of the chosen row. No room is kept for a check at the left: with no row chosen (As in Settings) it read as an empty indent.
 struct MenuRow {
     key: String,
     name: String,
@@ -262,14 +263,17 @@ struct MenuRow {
 
 fn menu_row(t: &Theme, r: MenuRow) -> El {
     let ink = if r.disabled { t.ink_faint() } else { t.ink() };
-    let mut e = row().key(r.key).role("menuitemcheckbox").label(r.name.clone()).description(r.sentence.clone()).help(r.sentence.clone()).checked(r.on).min_h(30.0).px(8.0).py(5.0).gap(8.0).center_y().radius(8.0).round_as(t);
-    e = e.child(row().size(14.0, 14.0).center().children(r.on.then(|| glyph(&crate::ui::icons::CHECK, 14.0, ink))));
+    let mut e = row().key(r.key).role("menuitemcheckbox").label(r.name.clone()).description(r.sentence.clone()).help(r.sentence.clone()).checked(r.on).min_h(30.0).px(8.0).py(5.0).gap(8.0).items_start().radius(8.0).round_as(t);
+    // The dot sits on the name's line (13 pt text on an 18 pt line: (18 - 7) / 2 down).
     if let Some(m) = r.dot {
-        e = e.child(mode_dot(t, m));
+        e = e.child(mode_dot(t, m).mt(5.5));
     }
     e = e.child(col().grow(1.0).shrink().min_w(0.0).gap(1.0).child(text(r.name).font(t.ty.sm).color(ink).a11y_hidden()).child(text(r.sentence).font(t.ty.xs).color(t.ink_faint()).wrap().min_w(0.0).a11y_hidden()));
     if let Some(w) = r.trailing {
-        e = e.child(text(w).font(tabular(t.ty.xs)).color(t.ink_faint()).a11y_hidden());
+        e = e.child(text(w).font(tabular(t.ty.xs)).color(t.ink_faint()).pt(1.0).a11y_hidden());
+    }
+    if r.on {
+        e = e.child(row().size(14.0, 18.0).center().child(glyph(&crate::ui::icons::CHECK, 14.0, ink)));
     }
     if r.disabled {
         return e.disabled(true);
