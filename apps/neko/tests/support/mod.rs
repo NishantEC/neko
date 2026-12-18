@@ -92,9 +92,9 @@ macro_rules! scene_shards {
             }
             #[test]
             fn shards_cover_every_scene_exactly_once() {
-                const _: () = assert!(crate::support::SHARDS == 8, "scene_shards! writes eight shard tests");
-                let mut seen = crate::support::sharded_names();
-                let all: Vec<&str> = crate::support::scenes().iter().map(|s| s.0).collect();
+                const _: () = assert!($crate::support::SHARDS == 8, "scene_shards! writes eight shard tests");
+                let mut seen = $crate::support::sharded_names();
+                let all: Vec<&str> = $crate::support::scenes().iter().map(|s| s.0).collect();
                 assert_eq!(seen.len(), all.len(), "a scene is in no shard or in two");
                 seen.sort_unstable();
                 let mut want = all;
