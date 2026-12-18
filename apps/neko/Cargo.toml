@@ -57,6 +57,11 @@ debug = "line-tables-only"
 [profile.dev.package."*"]
 opt-level = 2
 
+# Neko's own crate at opt-level 1: its image scaling (the cats' faces) and scene drawing are the other half of what a sweep waits for;
+# an edit still rebuilds in about the time it does unoptimised (measured: 15 s against 13 s to compile the tests), and debug assertions stay on.
+[profile.dev.package.neko-app]
+opt-level = 1
+
 [patch.crates-io]
 winit = { git = "https://github.com/anomalyco/rune", rev = "53f6d36a96439d357a6f2a2560383d7b9e9ec9c2" }
 sctk-adwaita = { git = "https://github.com/anomalyco/rune", rev = "53f6d36a96439d357a6f2a2560383d7b9e9ec9c2" }
