@@ -4,6 +4,7 @@
 mod support;
 use neko_app::appearance::{Mode, TextSize, Width};
 use neko_app::settings_view::Page;
+use neko_app::themes::Family;
 use neko_app::state::App;
 use rune::Runtime;
 use support::*;
@@ -29,6 +30,11 @@ fn slow_settle(rt: &mut Runtime<App>) {
 
 fn appearance(dark: bool) -> Runtime<App> {
     runtime((1200.0, 800.0), dark, scene("settings-appearance"))
+}
+
+/// The page with every group on screen: the Theme gallery pushes Text below the fold of an 800 point window.
+fn tall_appearance(dark: bool) -> Runtime<App> {
+    runtime((1200.0, 1500.0), dark, scene("settings-appearance"))
 }
 
 #[test]
@@ -93,7 +99,7 @@ fn every_text_style_scales_by_the_factor_and_controls_keep_their_heights() {
 
 #[test]
 fn the_text_size_choice_is_applied_to_what_is_drawn_and_the_sample_grows() {
-    let mut rt = appearance(false);
+    let mut rt = tall_appearance(false);
     let before = el(&rt, "settings-text-sample").rect;
     click(&mut rt, "settings-text-size-3");
     slow_settle(&mut rt);
@@ -133,7 +139,7 @@ fn the_conversation_width_changes_the_thread_columns() {
 
 #[test]
 fn width_and_text_choices_are_pressed_and_kept_in_state() {
-    let mut rt = appearance(false);
+    let mut rt = tall_appearance(false);
     click(&mut rt, "settings-conversation-width-1");
     assert_eq!(rt.state.conversation_width, Width::Wide);
     click(&mut rt, "settings-conversation-width-2");
@@ -147,12 +153,12 @@ fn the_choices_are_kept_in_the_apps_prefs_and_read_back() {
     let dir = std::env::temp_dir().join(format!("neko-appearance-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     let mut prefs = rune::prefs::Prefs::at(dir.join("prefs.json"));
-    assert_eq!(neko_app::appearance::load(&prefs), (Mode::System, TextSize::Default, Width::Comfortable), "nothing kept: the defaults");
-    for (m, t, w) in [(Mode::Dark, TextSize::Larger, Width::Full), (Mode::Light, TextSize::Small, Width::Wide), (Mode::System, TextSize::Large, Width::Comfortable)] {
-        neko_app::appearance::store(&mut prefs, m, t, w).unwrap();
+    assert_eq!(neko_app::appearance::load(&prefs), (Mode::System, TextSize::Default, Width::Comfortable, Family::House), "nothing kept: the defaults");
+    for (m, t, w, f) in [(Mode::Dark, TextSize::Larger, Width::Full, Family::Nord), (Mode::Light, TextSize::Small, Width::Wide, Family::RosePine), (Mode::System, TextSize::Large, Width::Comfortable, Family::House)] {
+        neko_app::appearance::store(&mut prefs, m, t, w, f).unwrap();
         // A fresh read, as the next launch does.
         let again = rune::prefs::Prefs::at(dir.join("prefs.json"));
-        assert_eq!(neko_app::appearance::load(&again), (m, t, w));
+        assert_eq!(neko_app::appearance::load(&again), (m, t, w, f));
     }
     std::fs::remove_dir_all(&dir).ok();
 }

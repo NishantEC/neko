@@ -192,7 +192,8 @@ const OPTIONS: &[(Page, &str, &str, &str)] = &[
     (Page::General, "settings-settle-after-done", "Put away threads a day after they're done", "put away day done quiet put away automatic"),
     (Page::General, "settings-keep-awake", "Keep the Mac awake while Neko works", "sleep awake power caffeinate idle lunch"),
     (Page::General, "settings-resume-after-restart", "After Neko restarts, continue interrupted threads", "restart resume continue interrupted install quit"),
-    (Page::Appearance, "settings-mode", "Mode", "appearance theme light dark system night day"),
+    (Page::Appearance, "settings-mode", "Mode", "appearance light dark system night day"),
+    (Page::Appearance, "settings-theme", "Theme", "appearance colour color palette scheme look family variant"),
     (Page::Appearance, "settings-text-size", "Text size", "font larger smaller bigger zoom scale small default large words"),
     (Page::Appearance, "settings-conversation-width", "Conversation width", "messages column comfortable wide full thread reading"),
     (Page::Appearance, "settings-from-macos", "From macOS", "accessibility display system settings"),
@@ -236,6 +237,12 @@ const OPTIONS: &[(Page, &str, &str, &str)] = &[
 pub fn entries(s: &App) -> Vec<Entry> {
     let mut v: Vec<Entry> = OPTIONS.iter().map(|(page, key, label, keywords)| Entry { page: *page, key: (*key).to_owned(), label: (*label).to_owned(), keywords: (*keywords).to_owned() }).collect();
     let mut add = |page: Page, key: String, label: &str, keywords: &str| v.push(Entry { page, key, label: label.to_owned(), keywords: keywords.to_owned() });
+    // Each colour family by name (and the names of its looks that are not just Light and Dark), so typing "nord" or "mocha" marks that tile.
+    for f in crate::themes::Family::ALL {
+        let (light, dark) = f.variants();
+        let own: Vec<&str> = [light, dark].into_iter().filter(|v| !matches!(*v, "Light" | "Dark")).collect();
+        add(Page::Appearance, format!("settings-theme-{}", f.key()), f.title(), &format!("{} {}", f.title().replace('é', "e"), own.join(" ")));
+    }
     if let Some((list, _)) = &s.runtimes {
         for r in list {
             add(Page::Agents, format!("agent-{}", r.id), &r.name, "agent cli");

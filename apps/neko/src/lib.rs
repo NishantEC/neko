@@ -4,6 +4,7 @@
 
 pub mod about;
 pub mod appearance;
+pub mod themes;
 pub mod trace;
 pub mod announce;
 pub mod account_band;
@@ -166,7 +167,7 @@ fn init() -> App {
     let grouping = threads::Grouping::from_key(&prefs.get::<String>(GROUPING_KEY).unwrap_or_default());
     let (show_settled, show_archived) = (prefs.get::<bool>(SHOW_SETTLED_KEY).unwrap_or(false), prefs.get::<bool>(SHOW_ARCHIVED_KEY).unwrap_or(false));
     // Settings ▸ Appearance: the mode (told to the window at the first poll), the text size and the width of a thread's messages.
-    let (mode, text_size, conversation_width) = appearance::load(&prefs);
+    let (mode, text_size, conversation_width, theme_family) = appearance::load(&prefs);
     let lab_fx = if mode == appearance::Mode::System { Vec::new() } else { vec![sidebar_lab::LabFx::Scheme(mode.forced())] };
     // The real window posts real notifications; everything else keeps the recorder `App::default` gives.
     let mut notifier = notify::Notifier::new(Box::new(notify::System));
@@ -174,7 +175,7 @@ fn init() -> App {
     let keymap = prefs.get::<keymap::Keymap>(keymap::KEY).unwrap_or_default().sanitized();
     trace::mark("init: prefs read");
     let import_offer_dismissed = prefs.get::<bool>(IMPORT_OFFER_KEY).unwrap_or(false);
-    App { daemon: Daemon::Starting, now_ms, utc_offset_s, clock: state::system_clock, window: window_place::Keeper::new(saved), persist: true, width, pane, workspace, folded, grouping, show_settled, show_archived, mode, text_size, conversation_width, lab_fx, home: std::env::var("HOME").ok(), notifier, keymap, import_offer_dismissed, ..App::default() }
+    App { daemon: Daemon::Starting, now_ms, utc_offset_s, clock: state::system_clock, window: window_place::Keeper::new(saved), persist: true, width, pane, workspace, folded, grouping, show_settled, show_archived, mode, text_size, conversation_width, theme_family, lab_fx, home: std::env::var("HOME").ok(), notifier, keymap, import_offer_dismissed, ..App::default() }
 }
 
 /// New Task (⌘N): Home with the keyboard in the composer, in the workspace of the task in view.

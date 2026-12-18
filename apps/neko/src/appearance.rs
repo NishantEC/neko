@@ -1,13 +1,15 @@
-//! Settings ▸ Appearance: the window's mode, the text size and the width of a thread's messages. They are this Mac's own view
+//! Settings ▸ Appearance: the window's mode, its colour theme, the text size and the width of a thread's messages. They are this Mac's own view
 //! preferences, kept in the app's prefs (as the sidebar's grouping is), never in the daemon (docs/knowledge/app-shell.md,
 //! "Appearance").
 
 use std::cell::Cell;
 
 use crate::state::App;
+use crate::themes::Family;
 
 /// The prefs keys.
 pub const MODE_KEY: &str = "appearance-mode";
+pub const THEME_KEY: &str = "appearance-theme";
 pub const TEXT_KEY: &str = "appearance-text-size";
 pub const WIDTH_KEY: &str = "appearance-conversation-width";
 
@@ -144,12 +146,15 @@ thread_local! {
     static WIDTH_NOW: Cell<Width> = const { Cell::new(Width::Comfortable) };
     /// The text size of the last view built, for the tests.
     static TEXT_NOW: Cell<TextSize> = const { Cell::new(TextSize::Default) };
+    /// The colour theme of the last view built: a row built later than its view (`view::theme_now`) and the unread dot read it.
+    static FAMILY_NOW: Cell<Family> = const { Cell::new(Family::House) };
     /// Whether the Mac's Increase Contrast was on at the last view (Settings ▸ Appearance says so).
     static CONTRAST_NOW: Cell<bool> = const { Cell::new(false) };
 }
 
 /// Called by the view each frame.
-pub fn remember(width: Width, text: TextSize, contrast: bool) {
+pub fn remember(width: Width, text: TextSize, contrast: bool, family: Family) {
+    FAMILY_NOW.with(|c| c.set(family));
     WIDTH_NOW.with(|c| c.set(width));
     TEXT_NOW.with(|c| c.set(text));
     CONTRAST_NOW.with(|c| c.set(contrast));
@@ -158,6 +163,11 @@ pub fn remember(width: Width, text: TextSize, contrast: bool) {
 /// Whether the Mac's Increase Contrast was on at the last view built.
 pub fn increased_contrast_now() -> bool {
     CONTRAST_NOW.with(Cell::get)
+}
+
+/// The colour theme of the last view built.
+pub fn family_now() -> Family {
+    FAMILY_NOW.with(Cell::get)
 }
 
 /// The text size of the last view built.
@@ -186,26 +196,28 @@ pub fn measure() -> f32 {
     }
 }
 
-/// What the prefs hold: the three choices, the defaults for what is missing or unknown.
-pub fn load(prefs: &rune::prefs::Prefs) -> (Mode, TextSize, Width) {
+/// What the prefs hold: the four choices, the defaults for what is missing or unknown.
+pub fn load(prefs: &rune::prefs::Prefs) -> (Mode, TextSize, Width, Family) {
     (
         Mode::from_key(&prefs.get::<String>(MODE_KEY).unwrap_or_default()),
         TextSize::from_key(&prefs.get::<String>(TEXT_KEY).unwrap_or_default()),
         Width::from_key(&prefs.get::<String>(WIDTH_KEY).unwrap_or_default()),
+        Family::from_key(&prefs.get::<String>(THEME_KEY).unwrap_or_default()),
     )
 }
 
-/// Keeps the three choices in `prefs`.
-pub fn store(prefs: &mut rune::prefs::Prefs, mode: Mode, text: TextSize, width: Width) -> Result<(), rune::prefs::PrefsError> {
+/// Keeps the four choices in `prefs`.
+pub fn store(prefs: &mut rune::prefs::Prefs, mode: Mode, text: TextSize, width: Width, family: Family) -> Result<(), rune::prefs::PrefsError> {
     prefs.set(MODE_KEY, mode.key())?;
     prefs.set(TEXT_KEY, &text.key())?;
-    prefs.set(WIDTH_KEY, width.key())
+    prefs.set(WIDTH_KEY, width.key())?;
+    prefs.set(THEME_KEY, family.key())
 }
 
 /// Keeps what is chosen now in the app's own prefs, on a thread of its own (the same way the sidebar's grouping is kept).
-fn save(mode: Mode, text: TextSize, width: Width) {
+fn save(mode: Mode, text: TextSize, width: Width, family: Family) {
     let _ = std::thread::Builder::new().name("neko-prefs".into()).spawn(move || {
-        let _ = store(&mut rune::prefs::Prefs::open(crate::PREFS_ID), mode, text, width);
+        let _ = store(&mut rune::prefs::Prefs::open(crate::PREFS_ID), mode, text, width, family);
     });
 }
 
@@ -218,21 +230,33 @@ impl App {
         self.mode = mode;
         self.lab_fx.push(crate::sidebar_lab::LabFx::Scheme(mode.forced()));
         if self.persist {
-            save(mode, self.text_size, self.conversation_width);
+            save(mode, self.text_size, self.conversation_width, self.theme_family);
+        }
+    }
+
+    /// Settings ▸ Appearance ▸ Theme: the whole window takes the family's colours in its next frame, the light variant in Light and the
+    /// dark one in Dark (Mode decides which).
+    pub fn set_theme_family(&mut self, family: Family) {
+        if self.theme_family == family {
+            return;
+        }
+        self.theme_family = family;
+        if self.persist {
+            save(self.mode, self.text_size, self.conversation_width, family);
         }
     }
 
     pub fn set_text_size(&mut self, size: TextSize) {
         self.text_size = size;
         if self.persist {
-            save(self.mode, size, self.conversation_width);
+            save(self.mode, size, self.conversation_width, self.theme_family);
         }
     }
 
     pub fn set_conversation_width(&mut self, width: Width) {
         self.conversation_width = width;
         if self.persist {
-            save(self.mode, self.text_size, width);
+            save(self.mode, self.text_size, width, self.theme_family);
         }
     }
 }
@@ -253,5 +277,6 @@ mod tests {
             assert_eq!(Width::from_key(w.key()), w);
         }
         assert_eq!((Mode::from_key("x"), TextSize::from_key("x"), Width::from_key("x")), (Mode::System, TextSize::Default, Width::Comfortable));
+        assert_eq!(Family::from_key("x"), Family::House);
     }
 }

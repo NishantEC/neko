@@ -23,6 +23,20 @@ Neko.app ships the following work by others, each under its own licence. The tex
 - Lobe Icons (https://github.com/lobehub/lobe-icons), MIT. Copyright (c) 2023 LobeHub. lobe-icons-LICENSE.txt
   Taken and changed: Gemini's mark (apps/neko/assets/providers/gemini.svg, from @lobehub/icons-static-svg 1.107.0's
   gemini-color.svg, its title and fixed 1em size removed). T3 Code takes its marks from the same set.
+- Colour palettes (Settings > Appearance > Theme; apps/neko/themes/, made by scripts/make-theme.py), each MIT, each text in
+  THIRD_PARTY_LICENSES/. Only the published colour values were taken, and some shades were moved to keep Neko's contrast rules
+  (docs/knowledge/design.md, "Themes"); no code, name or art:
+  - Catppuccin (https://github.com/catppuccin/catppuccin), Latte and Mocha. Copyright (c) 2021 Catppuccin. catppuccin-LICENSE.txt
+  - Gruvbox (https://github.com/morhetz/gruvbox, declared MIT/X11 in its README; the licence text is that of the community
+    fork https://github.com/gruvbox-community/gruvbox), light and dark. Copyright (c) 2018 Pavel Pertsev. gruvbox-LICENSE.txt
+  - Rosé Pine (https://github.com/rose-pine/rose-pine-theme and its palette), Dawn and Main. Copyright (c) 2023 Rosé Pine.
+    rose-pine-LICENSE.txt
+  - Solarized (https://github.com/altercation/solarized), light and dark. Copyright (c) 2011 Ethan Schoonover. solarized-LICENSE.txt
+  - Tokyo Night (https://github.com/tokyo-night/tokyo-night-vscode-theme), Night and its light theme as Day. Copyright (c)
+    2018-present Enkia. tokyo-night-LICENSE.txt
+  - Nord (https://github.com/nordtheme/nord), Polar Night and Snow Storm. Copyright (c) 2016-present Sven Greb. nord-LICENSE.txt
+    (the author's e-mail address is left out of the copyright line, which keeps his name and website.)
+  Neutral and House are Neko's own palettes. None of these projects is affiliated with Neko.
 - The providers' marks (apps/neko/assets/providers/) are trademarks of their owners: Claude of Anthropic, OpenAI's mark of OpenAI,
   Gemini of Google. Neko uses them only to name the provider that does a piece of work; it is not affiliated with or endorsed by
   any of them. See apps/neko/assets/providers/README.md.

@@ -14,6 +14,7 @@ use rune_ui_style::ButtonVariant;
 
 use crate::icons;
 use crate::state::{App, Confirm, Effect};
+use crate::themes::Family;
 use crate::ui::agent::{PressTx, icon_button};
 use crate::ui::alert_dialog::AlertDialog;
 use crate::ui::base::{Shape, Size, States, Theme, paint, paint_state};
@@ -98,10 +99,9 @@ pub fn flat() -> bool {
 
 /// B's theme: the theme file with the materials it had before A (gradient fills on raised and ink controls, grain). The values are
 /// the old file's, kept here so both can be rendered side by side until the owner picks.
-fn card_theme_json() -> &'static str {
-    static JSON: std::sync::OnceLock<String> = std::sync::OnceLock::new();
-    JSON.get_or_init(|| {
-        let mut v: serde_json::Value = serde_json::from_str(THEME).expect("the theme file is JSON");
+fn card_theme_json(family: Family) -> String {
+    {
+        let mut v: serde_json::Value = serde_json::from_str(family.json()).expect("the theme file is JSON");
         for (mode, part, key, value) in [
             ("light", "component", "raised-top", serde_json::json!("{neutral.0}")),
             ("light", "component", "raised-bottom", serde_json::json!("{neutral.100}")),
@@ -120,7 +120,7 @@ fn card_theme_json() -> &'static str {
             }
         }
         v.to_string()
-    })
+    }
 }
 
 /// The theme in the system's appearance, with the person's Reduce Motion. House's type scale, its identity colour and its scrim are
@@ -130,19 +130,23 @@ pub fn theme(dark: bool, reduced_motion: bool) -> Theme {
     theme_scaled(dark, reduced_motion, crate::appearance::TextSize::Default)
 }
 
-/// The theme file with every step of its type ramp at `pct` percent: sizes to half points and line heights to whole ones, as the
-/// kit's own `TypeScale::scaled` does, and the tracking in proportion. Done on the file, so the kit's menus, the key caps and every
-/// component that reads a step follow together; the controls' heights are not in the ramp and stay. Kept for each (surfaces, pct).
-fn scaled_theme_json(flat: bool, pct: u32) -> std::rc::Rc<String> {
+/// A family's theme file with every step of its type ramp at `pct` percent: sizes to half points and line heights to whole ones, as
+/// the kit's own `TypeScale::scaled` does, and the tracking in proportion. Done on the file, so the kit's menus, the key caps and
+/// every component that reads a step follow together; the controls' heights are not in the ramp and stay. Kept for each (family,
+/// surfaces, pct).
+fn scaled_theme_json(family: Family, flat: bool, pct: u32) -> std::rc::Rc<String> {
     thread_local! {
-        static CACHE: std::cell::RefCell<std::collections::HashMap<(bool, u32), std::rc::Rc<String>>> = std::cell::RefCell::new(std::collections::HashMap::new());
+        static CACHE: std::cell::RefCell<std::collections::HashMap<(Family, bool, u32), std::rc::Rc<String>>> = std::cell::RefCell::new(std::collections::HashMap::new());
     }
     CACHE.with(|c| {
         c.borrow_mut()
-            .entry((flat, pct))
+            .entry((family, flat, pct))
             .or_insert_with(|| {
-                let base = if flat { THEME } else { card_theme_json() };
-                let mut v: serde_json::Value = serde_json::from_str(base).expect("the theme file is JSON");
+                let base = if flat { family.json().to_owned() } else { card_theme_json(family) };
+                if pct == 100 {
+                    return std::rc::Rc::new(base);
+                }
+                let mut v: serde_json::Value = serde_json::from_str(&base).expect("the theme file is JSON");
                 let k = pct as f64 / 100.0;
                 if let Some(steps) = v["type"].as_object_mut() {
                     for (name, step) in steps.iter_mut().filter(|(n, _)| !n.starts_with('$')) {
@@ -165,8 +169,14 @@ fn scaled_theme_json(flat: bool, pct: u32) -> std::rc::Rc<String> {
     })
 }
 
-/// [`theme`] with the person's text size (Settings ▸ Appearance): every text style of the theme scaled by it.
+/// [`theme`] with the person's text size (Settings ▸ Appearance): every text style of the theme scaled by it. House's colours.
 pub fn theme_scaled(dark: bool, reduced_motion: bool, size: crate::appearance::TextSize) -> Theme {
+    theme_in(Family::House, dark, reduced_motion, size)
+}
+
+/// The theme of a colour family (Settings ▸ Appearance ▸ Theme) in a look, at the person's text size. The window and every view built
+/// from it use this; `theme` and `theme_scaled` are House's, for what is not about the person's choice (and the tests).
+pub fn theme_in(family: Family, dark: bool, reduced_motion: bool, size: crate::appearance::TextSize) -> Theme {
     // The theme file names Figtree, so the fonts must be known before it is read. `AppSpec` installs them for the window, but a
     // caller that builds a theme on its own (a test) would otherwise depend on some other test in its process having done it first.
     static FONTS: std::sync::Once = std::sync::Once::new();
@@ -174,13 +184,8 @@ pub fn theme_scaled(dark: bool, reduced_motion: bool, size: crate::appearance::T
         rune_ui_style::fonts::install(crate::ui::FONTS);
     });
     let flat = flat();
-    let json = if size.percent() == 100 { None } else { Some(scaled_theme_json(flat, size.percent())) };
-    let source: &str = match &json {
-        Some(j) => j.as_str(),
-        None if flat => THEME,
-        None => card_theme_json(),
-    };
-    let mut t = Theme::from_json(source, dark).expect("the theme file is valid (tested)").with_reduced_motion(reduced_motion);
+    let source = scaled_theme_json(family, flat, size.percent());
+    let mut t = Theme::from_json(&source, dark).expect("the theme file is valid (tested)").with_reduced_motion(reduced_motion);
     if flat {
         flatten(&mut t);
     }
@@ -194,20 +199,20 @@ pub fn theme_scaled(dark: bool, reduced_motion: bool, size: crate::appearance::T
 
 thread_local! {
     /// The theme of the last view, for a row built later than the view that made its list (`theme_now`).
-    static THEME_NOW: std::cell::RefCell<Option<((bool, bool, bool, crate::appearance::TextSize), Rc<Theme>)>> = const { std::cell::RefCell::new(None) };
+    static THEME_NOW: std::cell::RefCell<Option<((bool, bool, bool, crate::appearance::TextSize, Family), Rc<Theme>)>> = const { std::cell::RefCell::new(None) };
 }
 
 /// The theme the last view used, kept: a long conversation builds a row when it comes near the viewport, not in the view, and parsing
 /// the theme file again for each would cost more than the row.
 pub fn theme_now() -> Rc<Theme> {
     let (dark, reduced) = LOOK.with(std::cell::Cell::get);
-    let look = (dark, reduced, flat(), crate::appearance::text_now());
+    let look = (dark, reduced, flat(), crate::appearance::text_now(), crate::appearance::family_now());
     THEME_NOW.with(|c| {
         let mut c = c.borrow_mut();
         match &*c {
             Some((l, t)) if *l == look => t.clone(),
             _ => {
-                let t = Rc::new(theme_scaled(dark, reduced, crate::appearance::text_now()));
+                let t = Rc::new(theme_in(look.4, dark, reduced, look.3));
                 *c = Some((look, t.clone()));
                 t
             }
@@ -320,9 +325,9 @@ pub fn live_tasks(s: &App) -> Vec<&neko_protocol::Task> {
 pub fn view(s: &App, cx: &mut Cx<App>) -> El {
     crate::trace::first_frame();
     // The Sidebar lab may force light or dark for its comparisons, then Settings ▸ Appearance ▸ Mode; otherwise the system's appearance.
-    let t = theme_scaled(s.lab.as_ref().and_then(|l| l.dark()).or(s.mode.forced()).unwrap_or_else(|| cx.system_dark()), cx.is_reduced_motion(), s.text_size);
+    let t = theme_in(s.theme_family, s.lab.as_ref().and_then(|l| l.dark()).or(s.mode.forced()).unwrap_or_else(|| cx.system_dark()), cx.is_reduced_motion(), s.text_size);
     LOOK.with(|l| l.set((t.dark, t.reduced_motion)));
-    crate::appearance::remember(s.conversation_width, s.text_size, cx.system_increased_contrast());
+    crate::appearance::remember(s.conversation_width, s.text_size, cx.system_increased_contrast(), s.theme_family);
     cx.help_look(crate::ui::tooltip::look(&t));
     let full_screen = cx.is_full_screen();
     crate::FULL_SCREEN.with(|c| c.set(full_screen));

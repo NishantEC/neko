@@ -1,4 +1,5 @@
-//! Settings ▸ Appearance: the window's mode (System, Light, Dark, each a small picture of Neko), the text size with a live line, how wide
+//! Settings ▸ Appearance: the window's mode (System, Light, Dark, each a small picture of Neko), the colour theme (a gallery of
+//! families, each a picture split light | dark), the text size with a live line, how wide
 //! a thread's messages run, and what the Mac says about contrast and motion, read-only (docs/knowledge/app-shell.md, "Appearance").
 //! These are this Mac's own view preferences, kept in the app's prefs (`crate::appearance`), never in the daemon.
 
@@ -8,6 +9,7 @@ use rune_ui_style::weight;
 use super::look::{self, Group, Row, footnote};
 use super::Found;
 use crate::appearance::{Mode, TextSize, Width};
+use crate::themes::{self, Family};
 use crate::state::App;
 use crate::ui::base::{Shape, Size, States, Theme, glyph, paint_state};
 use crate::ui::segmented_control::SegmentedControl;
@@ -17,15 +19,12 @@ pub const SAMPLE: &str = "Miso finished the tests: 42 passed, and the gate took 
 /// System Settings ▸ Accessibility ▸ Display.
 pub const SYSTEM_DISPLAY: &str = "x-apple.systempreferences:com.apple.Accessibility-Settings.extension?Display";
 
-/// A mode picture's height.
+/// A mode or theme picture's height.
 const PICTURE_H: f32 = 98.0;
+/// Theme tiles in a row (the Mode tiles are three too).
+const TILES_PER_ROW: usize = 3;
 
-thread_local! {
-    /// The theme in each mode, for the pictures (they show Neko in a mode, whichever the window is in).
-    static MODES: (std::rc::Rc<Theme>, std::rc::Rc<Theme>) = (std::rc::Rc::new(crate::view::theme(false, false)), std::rc::Rc::new(crate::view::theme(true, false)));
-}
-
-/// A colour of the picture in each mode; System takes both, split across the picture.
+/// A colour of the picture in each look; System (and a theme's tile) takes both, split across the picture.
 struct Pair {
     light: Color,
     dark: Color,
@@ -42,43 +41,82 @@ impl Pair {
     }
 }
 
-/// Neko in `mode`, drawn small: the window's ground, a pane card with three lines, and a pill.
-fn picture(t: &Theme, key: &str, mode: Mode) -> El {
-    let (l, d) = MODES.with(|m| (m.0.clone(), m.1.clone()));
-    let ground = Pair { light: crate::view::ground(&l), dark: crate::view::ground(&d) };
-    let card = Pair { light: crate::sidebar::panel_bg(&l), dark: crate::sidebar::panel_bg(&d) };
-    let pill = Pair { light: crate::view::raised_fill(&l), dark: crate::view::raised_fill(&d) };
+/// Neko drawn small in `mode`, in the colours of `l` (the light theme) and `d` (the dark one): the window's ground, a pane card with
+/// an accent dot and three lines, and a pill. System (a theme's tile) splits it, light | dark.
+fn picture(key: &str, l: &Theme, d: &Theme, mode: Mode) -> El {
+    let ground = Pair { light: crate::view::ground(l), dark: crate::view::ground(d) };
+    let card = Pair { light: crate::sidebar::panel_bg(l), dark: crate::sidebar::panel_bg(d) };
+    let pill = Pair { light: crate::view::raised_fill(l), dark: crate::view::raised_fill(d) };
     let line = Pair { light: l.ink().alpha(0.16), dark: d.ink().alpha(0.2) };
+    let dot = Pair { light: l.identity().solid, dark: d.identity().solid };
     let mut lines = col().w_full().gap(4.0);
     for w in [0.66, 1.0, 0.66] {
         lines = lines.child(row().w_full().child(line.paint(el().h(5.0).w(88.0 * w).radius(2.5), mode)));
     }
-    let pane = col().key(format!("{key}-pane")).w(130.0).h(PICTURE_H - 18.0).mt(18.0).padding(8.0).gap(14.0).child(lines).child(row().w_full().justify_center().child(pill.paint(el().w(82.0).h(10.0).radius(5.0), mode)));
+    let head = row().w_full().gap(5.0).items_center().child(dot.paint(el().size(7.0, 7.0).radius(3.5), mode)).child(line.paint(el().h(5.0).w(34.0).radius(2.5), mode));
+    let pane = col().key(format!("{key}-pane")).w(130.0).h(PICTURE_H - 18.0).mt(18.0).padding(8.0).gap(8.0).child(head).child(lines).child(row().w_full().justify_center().child(pill.paint(el().w(82.0).h(10.0).radius(5.0), mode)));
     let pane = card.paint(pane.radius(6.0), mode);
     let inner = row().w_full().h_full().justify_center().child(pane);
-    let _ = t;
     ground.paint(col().key(format!("{key}-picture")).w_full().h(PICTURE_H).clip_rounded(7.0).child(inner), mode)
 }
 
-/// One tile of the mode choice: its picture over its name, a teal ring when chosen.
-fn mode_tile(t: &Theme, mode: Mode, chosen: bool) -> El {
-    let key = format!("settings-mode-{}", mode.key());
+/// One tile of a choice: its picture over its name, a ring of the accent when chosen (2 points; a hairline otherwise).
+fn tile(t: &Theme, key: String, title: &str, label: String, chosen: bool, pic: El, lit: bool, on_press: impl Fn(&mut App) + 'static) -> El {
     let ring = if chosen { t.identity().solid } else { t.c.line };
-    let pic = picture(t, &key, mode);
-    // The ring is a frame of its own round the picture, so the picture's clip never covers it: 2 points teal when chosen, else a hairline.
+    // The ring is a frame of its own round the picture, so the picture's clip never covers it.
     let frame = col().key(format!("{key}-frame")).w_full().padding(2.0).radius(11.0).round_as(t).border(if chosen { 2.0 } else { 1.0 }, ring).child(pic);
-    let name = text(mode.title()).font(weight(t.ty.xs, if chosen { t.ty.medium } else { t.ty.regular })).color(if chosen { t.ink() } else { t.ink_muted() }).a11y_hidden();
-    let face = col().key(key).role("radio").label(mode.title()).checked(chosen).focusable(true).grow(1.0).min_w(0.0).gap(6.0).items_center().radius(10.0).round_as(t).child(frame).child(name);
-    paint_state(face, &t.mat.ghost, States::default()).on_press(move |s: &mut App| s.set_mode(mode))
+    let name = text(title.to_owned()).font(weight(t.ty.xs, if chosen { t.ty.medium } else { t.ty.regular })).color(if chosen { t.ink() } else { t.ink_muted() }).a11y_hidden();
+    let mut face = col().key(key).role("radio").label(label).checked(chosen).focusable(true).grow(1.0).min_w(0.0).gap(6.0).items_center().radius(10.0).round_as(t).child(frame).child(name);
+    if lit {
+        // A search found it: the same tint that marks a found row.
+        face = face.fill(t.identity().bg);
+    }
+    paint_state(face, &t.mat.ghost, States::default()).on_press(on_press)
+}
+
+/// One tile of the mode choice: Neko in that look (in the chosen theme's colours).
+fn mode_tile(t: &Theme, family: Family, mode: Mode, chosen: bool) -> El {
+    let key = format!("settings-mode-{}", mode.key());
+    let (l, d) = themes::previews(family);
+    let pic = picture(&key, &l, &d, mode);
+    tile(t, key, mode.title(), mode.title().to_owned(), chosen, pic, false, move |s: &mut App| s.set_mode(mode))
 }
 
 fn modes(s: &App, t: &Theme, f: &Found) -> El {
     let mut tiles = row().key("settings-mode").role("radiogroup").label("Mode").w_full().gap(8.0).focus_group();
     for m in Mode::ALL {
-        tiles = tiles.child(mode_tile(t, m, m == s.mode));
+        tiles = tiles.child(mode_tile(t, s.theme_family, m, m == s.mode));
     }
     let tray = col().key("settings-mode-row").w_full().padding(look::PAD_X).child(tiles);
     f.lit(t, "settings-mode", Group::new("settings-mode-group", "Mode").row(tray).build(t))
+}
+
+/// One tile of the theme choice: the family's light look beside its dark one.
+fn theme_tile(t: &Theme, family: Family, chosen: bool, lit: bool) -> El {
+    let key = format!("settings-theme-{}", family.key());
+    let (l, d) = themes::previews(family);
+    let pic = picture(&key, &l, &d, Mode::System);
+    let (light, dark) = family.variants();
+    tile(t, key, family.title(), format!("{}, {light} and {dark}", family.title()), chosen, pic, lit, move |s: &mut App| s.set_theme_family(family))
+}
+
+/// The colour themes, three to a row; Mode decides which look of the chosen one shows.
+fn themes_group(s: &App, t: &Theme, f: &Found) -> El {
+    let mut grid = col().key("settings-theme-grid").role("radiogroup").label("Theme").w_full().gap(12.0).focus_group();
+    for chunk in Family::ALL.chunks(TILES_PER_ROW) {
+        let mut line = row().key(format!("settings-theme-line-{}", chunk[0].key())).w_full().gap(8.0);
+        for fam in chunk {
+            line = line.child(theme_tile(t, *fam, *fam == s.theme_family, f.is_lit(&format!("settings-theme-{}", fam.key()))));
+        }
+        // An unfinished row keeps its tiles the width of the rest.
+        for _ in chunk.len()..TILES_PER_ROW {
+            line = line.child(col().grow(1.0).min_w(0.0));
+        }
+        grid = grid.child(line);
+    }
+    let tray = col().key("settings-theme-row").w_full().padding(look::PAD_X).child(grid);
+    let foot = footnote(t, "settings-theme-words", "Each theme has a light and a dark look; Mode above picks which one shows.");
+    f.lit(t, "settings-theme", Group::new("settings-theme-group", "Theme").row(tray).foot(foot).build(t))
 }
 
 fn text_group(s: &App, t: &Theme, f: &Found) -> El {
@@ -141,5 +179,5 @@ fn from_macos(t: &Theme, f: &Found) -> El {
 }
 
 pub fn page(s: &App, t: &Theme, f: &Found) -> El {
-    look::groups(t, vec![modes(s, t, f), text_group(s, t, f), from_macos(t, f)])
+    look::groups(t, vec![modes(s, t, f), themes_group(s, t, f), text_group(s, t, f), from_macos(t, f)])
 }

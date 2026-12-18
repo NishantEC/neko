@@ -13,6 +13,7 @@ use neko_protocol::{DiffFile, DiffPatch, DiffSummary, FileStatus, RunUndo, UndoS
 use rune::TextEdit;
 
 use crate::state::{App, Book};
+use crate::themes::Family;
 
 /// A scene: its name and what it does to the fresh state.
 pub type Scene = (&'static str, fn(&mut App));
@@ -107,6 +108,23 @@ pub const SCENES: &[Scene] = &[
     ("task-interrupted", |s| { task_interrupted(s); finish(s) }),
     ("settings", |s| { settings(s); finish(s) }),
     ("settings-appearance", |s| { settings_appearance(s); finish(s) }),
+    // A thread in each theme family and look (Settings ▸ Appearance ▸ Theme): the sidebar's marks, a working run, the composer.
+    ("thread-theme-house-light", |s| themed(s, Family::House, false)),
+    ("thread-theme-house-dark", |s| themed(s, Family::House, true)),
+    ("thread-theme-catppuccin-latte", |s| themed(s, Family::Catppuccin, false)),
+    ("thread-theme-catppuccin-mocha", |s| themed(s, Family::Catppuccin, true)),
+    ("thread-theme-gruvbox-light", |s| themed(s, Family::Gruvbox, false)),
+    ("thread-theme-gruvbox-dark", |s| themed(s, Family::Gruvbox, true)),
+    ("thread-theme-rose-pine-dawn", |s| themed(s, Family::RosePine, false)),
+    ("thread-theme-rose-pine-main", |s| themed(s, Family::RosePine, true)),
+    ("thread-theme-solarized-light", |s| themed(s, Family::Solarized, false)),
+    ("thread-theme-solarized-dark", |s| themed(s, Family::Solarized, true)),
+    ("thread-theme-tokyo-night-day", |s| themed(s, Family::TokyoNight, false)),
+    ("thread-theme-tokyo-night-night", |s| themed(s, Family::TokyoNight, true)),
+    ("thread-theme-nord-snow-storm", |s| themed(s, Family::Nord, false)),
+    ("thread-theme-nord-polar-night", |s| themed(s, Family::Nord, true)),
+    ("thread-theme-neutral-light", |s| themed(s, Family::Neutral, false)),
+    ("thread-theme-neutral-dark", |s| themed(s, Family::Neutral, true)),
     ("settings-agents", |s| { settings_agents(s); finish(s) }),
     ("settings-permissions", |s| { settings_permissions(s); finish(s) }),
     ("settings-ask", |s| { settings_ask(s); finish(s) }),
@@ -1789,6 +1807,15 @@ fn settings(s: &mut App) {
     s.tasks = sample_tasks();
     s.settings_open = true;
     s.runtimes = Some(agents(true, PermissionMode::Follow));
+}
+
+/// A working thread with the composer's chips, the person having chosen `family` and Light or Dark.
+fn themed(s: &mut App, family: Family, dark: bool) {
+    task_working(s);
+    dressed(s);
+    s.theme_family = family;
+    s.mode = if dark { crate::appearance::Mode::Dark } else { crate::appearance::Mode::Light };
+    finish(s);
 }
 
 fn settings_appearance(s: &mut App) {

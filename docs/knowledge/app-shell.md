@@ -22,7 +22,7 @@
 | `terminal.rs`, `terminal_view.rs` | A thread's terminals and dev server: what the daemon last said, keys as a terminal's bytes, scrolling, Send to Claude, the polling; the grid of mono rows with colour spans, the bar, Overview's Terminal section and the Project page's Dev server (`terminal.md`). |
 | `pane.rs`, `pane_view.rs`, `review_view.rs` | The right pane: its state and words (open or shut, width, the tabs, each thread's overview), its drawing (header with tabs, Overview, a kitten's tab, the sheet), and the Changes tab (the files as rune-ui's Diff, the source switch, Undo, Redo, Copy diff). |
 | `settings_view/` | Settings (⌘,): the page list and its search (`mod.rs`: `Page`, the search's entries, `Found`, the marks), the group and row kit every page is built from (`look.rs`) and one file per page (`general.rs`, `appearance.rs` … `storage.rs`; Plugins' page is `plugins_view::page`, Accounts' `accounts_view::page`). |
-| `appearance.rs` | The three view preferences of Settings ▸ Appearance (mode, text size, conversation width): their keys in the app's prefs, `App::set_mode` and friends, and the column and measure a thread reads (`column()`, `measure()`). |
+| `appearance.rs`, `themes.rs` | The view preferences of Settings ▸ Appearance (mode, theme, text size, conversation width): their keys in the app's prefs, `App::set_mode` and friends, and the column and measure a thread reads (`column()`, `measure()`). |
 | `rounds.rs`, `rounds_view.rs` | Schedules (⌘3): the words for schedules and times, the New schedule / Edit panel's form; the page of cards and the panel (`rounds.md`). |
 | `briefing.rs`, `briefing_view.rs` | The Catch up (⌘4): the words for a window, a schedule line and the totals, the state it keeps; the page (`briefing.md`). |
 | `plugins.rs`, `plugins_view.rs` | Plugins: the words for a state, a check and an ask; the Add sheet's state, read live with the daemon's own `parse_mcp_json`; Settings ▸ Plugins, the Add sheet, the approval block Inbox shares, a cat's plugins (`plugins.md`). |
@@ -530,11 +530,17 @@ and well-made Mac apps do. The segmented control is gone.
 - **Search (⌘K)** has a Settings tab built from this same index (`settings_view::entries`): every page and option; choosing one opens the
   page and marks the option (`App::settings_mark`, `search.md`).
 - **Appearance** (`settings_view/appearance.rs`, `appearance.rs`). These are this Mac's own view preferences, kept in the app's prefs
-  (`appearance-mode`, `appearance-text-size`, `appearance-conversation-width`) like the sidebar's grouping, never in the daemon.
-  Defaults: System, Default, Comfortable. **Mode**: three tiles (`settings-mode-system|light|dark`, a radio group), each a drawn
+  (`appearance-mode`, `appearance-theme`, `appearance-text-size`, `appearance-conversation-width`) like the sidebar's grouping, never in the
+  daemon. Defaults: System, House, Default, Comfortable. **Mode**: three tiles (`settings-mode-system|light|dark`, a radio group), each a drawn
   picture of Neko in that mode (System is split from top to bottom, light left, dark right), a 2 point identity ring on the chosen one.
   Light and Dark force the window's appearance through the same path the Sidebar lab uses (`LabFx::Scheme`, then `tx.set_color_scheme`),
-  and the view takes that mode for its theme (the lab's choice first while it is open); System lets the Mac decide again. **Text size**
+  and the view takes that mode for its theme (the lab's choice first while it is open); System lets the Mac decide again. **Theme**: a
+  gallery of colour families under Mode, three tiles to a row (`settings-theme-house|catppuccin|gruvbox|rose-pine|solarized|tokyo-night|nord|neutral`,
+  a radio group), each a picture split light | dark in the family's colours, the chosen one in a 2 point accent ring; choosing one
+  sets `App::theme_family` (`set_theme_family`, kept in the prefs) and the next frame builds every view from that family's file
+  (`view::theme_in`), its light variant in Light and its dark one in Dark, so the window, sidebar, composer, menus and Settings follow at
+  once with no restart; the Mode pictures are drawn in the chosen family too. The files, the contrast rules and what is not a theme
+  colour are in `design.md`, "Themes". Search finds "Theme" and each family by name. **Text size**
   scales every step of the theme's type ramp in the theme file before it is read (`view::theme_scaled`: sizes to half points, line
   heights to whole points, tracking in proportion), so the kit's menus and key caps follow; control heights are not in the ramp and keep
   theirs. **Conversation width**: Comfortable is `view::COLUMN` (680) and `MEASURE` (528), Wide is 1.3 times each, Full has no end (the

@@ -192,6 +192,8 @@ pub struct App {
     pub mode: crate::appearance::Mode,
     pub text_size: crate::appearance::TextSize,
     pub conversation_width: crate::appearance::Width,
+    /// Settings ▸ Appearance ▸ Theme: the colour family (its light variant in Light, its dark one in Dark). Remembered likewise.
+    pub theme_family: crate::themes::Family,
     /// The Snooze panel: the thread, the day chosen (0 today, 1 tomorrow, then the next days) and the time being typed.
     pub snooze_dialog: Option<crate::snooze::SnoozeDialog>,
     /// The Import from Claude Code sheet, while it is open (`import.rs`), and whether its quiet offer was dismissed for good.
@@ -647,6 +649,7 @@ impl Default for App {
             show_archived: false,
             mode: crate::appearance::Mode::default(),
             text_size: crate::appearance::TextSize::default(),
+            theme_family: crate::themes::Family::default(),
             conversation_width: crate::appearance::Width::default(),
             snooze_dialog: None,
             import: None,

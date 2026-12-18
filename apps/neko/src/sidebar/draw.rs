@@ -832,9 +832,9 @@ fn pill(t: &Theme, r: El, selected: bool) -> El {
     if crate::view::flat() { paint_state(r, &t.mat.row, States { selected, ..States::default() }) } else { paint_state(if selected { raised(t, r) } else { r }, &t.mat.row, States::default()) }
 }
 
-/// The unread dot's blue, taken toward the ink until it shows.
+/// The unread dot's blue (the theme family's own: House's is #5c9eff in dark and #3082f6 in light), taken toward the ink until it shows.
 fn unread_ink(t: &Theme, under: Color) -> Color {
-    seen_on(rune_ui_style::hex(if t.dark { "#5c9eff" } else { "#3082f6" }), t.ink(), under, DOT_CONTRAST)
+    seen_on(crate::themes::blue(crate::appearance::family_now(), t.dark), t.ink(), under, DOT_CONTRAST)
 }
 
 /// A thread's state word and ink; None at rest.

@@ -54,7 +54,7 @@ behaviour may inspire, never their code, text or art). Dependencies are MIT, Apa
 - [The protocol](docs/knowledge/protocol.md) — requests, replies and events as JSON, versioned at hello, the WebSocket pump.
 - [The app shell](docs/knowledge/app-shell.md) — the band, folding, the window's frame, menus, keyboard, accessibility, the link, Settings' pages and search.
 - [rune-ui in Neko](docs/knowledge/rune-ui-in-neko.md) — installing with the CLI, never editing copies, the theme, licences, upstream asks.
-- [Design: House](docs/knowledge/design.md) — the one design: type scale, colour and contrast, the cats' faces, `NEKO_CAT_ART` (dev builds only), motion.
+- [Design: House](docs/knowledge/design.md) — the one design: type scale, colour and contrast, the colour themes (Settings ▸ Appearance ▸ Theme), the cats' faces, `NEKO_CAT_ART` (dev builds only), motion.
 - [Runtimes](docs/knowledge/runtimes.md) — the agent contract, how Claude Code is found and run, the fake CLI, what is not sure yet.
 - [Permissions](docs/knowledge/permissions.md) — what goes ahead, what asks, "always" covering every command of a line, protected paths, runs Neko starts by itself, test overrides, the threat model.
 - [The run guard](docs/knowledge/run-guard.md) — nothing a run starts outlives it; Stop polite first; four hours of work and what counts as silence; the Mac kept awake; continuing after a restart; the known gap.

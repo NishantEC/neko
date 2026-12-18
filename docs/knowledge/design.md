@@ -30,7 +30,7 @@ Nothing that matters is under 12 points. The steps are in the theme file (`type.
 
 One identity colour, the teal (the theme's `identity`; `ring` and `accent` use it): focus, the working ring, the word "working", the run counter. Amber says the
 person is needed, red that something could not go on, green and red are the + and − of changes. Finished things carry no colour.
-Contrast is measured from the theme by `tests/contrast.rs`: every ink on every surface at least 4.5:1, the rings and dots 3:1.
+Contrast is measured from the theme by `tests/contrast.rs` (and for every family, `tests/themes.rs`, "Themes" below): every ink on every surface at least 4.5:1, the rings and dots 3:1.
 
 A run earns a change line only when it changed files or failed: `Changed 3 files · +19 −7 · Review · Undo`, one quiet line (the small step, the second ink, the figures green and red, Review and Undo ghost buttons; the dots between are the faint ink). A run that changed nothing gets no line (no "worked on a
 branch", no branch name); what undo has to say about it is one quiet line under the answer. The files, the folder and the branch are in the right pane. The reply composer stands alone:
@@ -61,6 +61,56 @@ not to have a floating and texture; can be just plainer." The rule (`view::Surfa
 
 A (flat controls, no lift in dark) and B (texture everywhere) stay reachable in a development build for comparisons:
 `NEKO_SURFACES=flush` and `NEKO_SURFACES=card`; the card holds everything right of the rail in both.
+
+## Themes (2026-12-18)
+
+Settings ▸ Appearance ▸ Theme chooses a **family**: House (the default, `themes/neko.json`), Catppuccin (Latte, Mocha), Gruvbox (Light,
+Dark), Rosé Pine (Dawn, Main), Solarized (Light, Dark), Tokyo Night (Day, Night), Nord (Snow Storm, Polar Night) and Neutral (Light, Dark).
+A family is one theme file with a light variant and a dark variant, so Mode still decides which shows. The old app's Glass is not
+brought back. `themes::Family` lists them; `view::theme_in(family, dark, reduced_motion, size)` builds the theme every view reads
+(`view::theme` and `theme_scaled` are House's, for the tests). The choice is kept in the app's prefs (`appearance-theme`, a family's
+key; an unknown word is House) and the next frame is the whole window in it, with no restart: the shell, the sidebar, the composer, the
+menus and Settings are all drawn from the theme's roles.
+
+**How a theme file is made.** Each file has House's own structure (`base`, the type ramp, the ramps, every role, state, component and
+number); only the colours differ. `scripts/make-theme.py` writes them from each family's published palette (`--check` fails when a file
+is not what the script makes), starting from `neko.json`. The two modes share one set of ramps, so a light variant's colours sit on the
+steps a light House uses (paper on `neutral.25`, ground on 100, ink on 925, second and third ink on 700 and 600, the floating white on
+0) and a dark variant's on a dark House's (ground 975, slab 950, floating 900, raised 850, ink 50, second and third ink 300 and 400); a
+step no role reads is mixed between its neighbours. The `blue` ramp holds the family's blue (500 in light, 400 in dark: the unread
+dot's colour, `themes::blue`), the `identity` ramp its signature colour (Catppuccin's mauve, Rosé Pine's iris, Nord's frost blue, and
+so on; ring, accent and the working ring), and `info`, `success`, `warning` and `danger` are the family's blue, green, yellow and red.
+Which palette colour fills which role is in the script's tables. Rosé Pine has no green, so its success is foam. Tokyo Night Day is the
+project's published "Tokyo Night Light"; Neutral and House are Neko's own.
+
+**Contrast.** The family files keep House's rules, held by `tests/themes.rs` (the same lists as `tests/contrast.rs`, for every family
+and look, plus the words on each tone's solid colour): every ink at least 4.5:1 on every surface, the rings and dots 3:1, a cat's wash
+the same step from the card. The generator moves a palette's shade only when a rule fails (to 4.55:1, with a darker or lighter wash
+among its surfaces): a quiet ink is mixed toward the ink, a hue (the identity, warning, danger, success and info inks) is made
+lighter or darker with its hue and saturation kept, and a solid colour moves until the words on it read. What moved, by variant
+(Latte and Mocha, Gruvbox Light and Dark, and so on; the run prints each shade's old and new value):
+
+- Catppuccin Latte: third ink; the identity, danger, success, warning and info inks (the green and the yellow the most). Mocha: none.
+- Gruvbox Light: the success, warning and info inks. Dark: third ink; the identity, danger and info inks.
+- Rosé Pine Dawn: both quiet inks (Dawn's muted and subtle are under 3:1 on its paper); every tone's ink; the identity solid. Main: both
+  quiet inks; the danger and info inks; the info solid.
+- Solarized Light: both quiet inks; every tone's ink; the identity solid. Dark: both quiet inks; every tone's ink; the identity solid.
+- Tokyo Night Day: third ink; every tone's ink (a little). Night: both quiet inks; the identity, danger and info inks (a little).
+- Nord Snow Storm: every tone's ink (the green and the yellow far darker); the identity solid. Polar Night: third ink; every
+  tone's ink (the red the most: Nord's red is 3:1 on the lifted card, so its "failed" ink is a pale rose).
+- Neutral Light: third ink; every tone's ink. Dark: both quiet inks; the identity, danger and info inks; the identity solid.
+
+**The gallery** (`settings_view/appearance.rs`): under Mode, a Theme group of tiles, three to a row in the 600 point column, each a
+small picture of Neko split light | dark in that family's own colours (the window's ground, a pane card with an accent dot and three
+lines, a pill), its name under it, the chosen one in a 2 point ring of the accent (the Mode tiles' style). The Mode pictures are drawn
+in the chosen family. Keys: `settings-theme-<family key>`; search finds "Theme" and each family by name (and a look's own name:
+mocha, dawn, polar night).
+
+**What is not a theme colour.** The cats' coats and grounds (`faces.rs`), the projects' identity tints (`sidebar/model.rs`, "HUES":
+a project's own folder colour, taken toward the ink until it reads) and the provider marks (Claude's orange) stay as they are; they
+are identities, not the window's look. The terminal's sixteen ANSI colours (`terminal_view.rs`) are one palette for light and one
+for dark, read against the theme's ground; they do not follow the family yet. The one hard-coded colour that was the theme's, the
+unread dot's blue (`sidebar/draw.rs`), now reads the family's `blue` ramp (House's values are the old ones).
 
 ## New thread
 
