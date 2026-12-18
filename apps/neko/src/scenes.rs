@@ -452,6 +452,8 @@ pub const SCENES: &[Scene] = &[
     ("proof-failed", |s| { checks::failed(s); finish(s) }),
     ("proof-offer", |s| { checks::offer(s); finish(s) }),
     ("proof-giving-up", |s| { checks::giving_up(s); finish(s) }),
+    // The checks that still fail, as the page of the drawer they are in the thread they belong to.
+    ("task-checks-wait", |s| { checks::giving_up(s); let id = s.tasks[1].id.clone(); s.open_task_id(&id); finish(s) }),
     ("project-checks", |s| { checks::project(s); finish(s) }),
     ("project-checks-off", |s| { checks::project_off_custom(s); finish(s) }),
     ("project-checks-empty", |s| { checks::project_empty(s); finish(s) }),

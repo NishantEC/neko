@@ -33,11 +33,10 @@ may overlap, in idle, typing, working and waiting, at 1280, 1100 and the 760 min
 "Steer the agent (⌥↩ to queue)". Escape stops the agent only from an empty box; with words typed it stops nothing (⌘. stops from
 anywhere, `app-shell.md`, "Keyboard safety"). It never answers a request.
 
-## The card for what waits on the person
+## What waits on the person
 
-Above the box sits the one card of everything the thread waits on the person for (`needs-you.md`, "The
-card above the composer"): requests, questions, a plan, a draft. (One plain permission request that is all the thread waits for is
-answered in the drawer instead: Allow, Deny and the reason under it; the card is not drawn then. Its keys, below, are the same.) While a request waits the composer does not send (Return keeps the
+The drawer on the box holds the one ask of everything the thread waits on the person for (`needs-you.md`, "The drawer"):
+requests, questions, a plan, a draft, checks. Nothing is drawn above the box for them. While a request waits the composer does not send (Return keeps the
 words) and Escape never stops the run; the card's keys are ⌘↩ (the primary answer), ⌘⌫ (deny a request), digits (pick a numbered
 answer) and ⇧⌘. (the next ask). The composer's tooltip says which ("Answer the request above the box. ⌘↩ allows it once, ⌘⌫ denies
 it." / "Answer the question above the box: a number picks, ⌘↩ submits."). **Typing is never hijacked:** ⌘ chords never type, so they
@@ -419,13 +418,14 @@ of the real build. It is Neko's own box, not rune-ui's `PromptInput` (see "Upstr
   faint, say "miso has “Ask before risky steps”" and "miso's limit" at the right, and press nothing. Escape, Tab, a press outside, and
   choosing a row close them; the arrow keys move; the chosen row has the check and takes focus on open.
 - **The drawer** is tucked behind the box's top edge in a thread, inset 8, with rounded top corners, no border, no shadow and no divider
-  (the box covers its last 24 points) and is the agent's live state: **Working · what it does · step N** with Stop; **Waiting for you ·
-  Run a command: …** with Allow and Deny, and the reason in one line under it (no Details link); and the **queued messages as rows**
-  (Send now, Edit, Discard; more than two fold behind "3 queued"). Its tint says what is going on: the tray's grey while the agent
-  works or only messages wait, amber (the warning colour at 9%) for a request waiting. (A request that cannot be undone would be red,
-  but that one keeps its card above the box, so the drawer has no red yet.) The activity bar (kittens, long commands, timers) stays
-  above the drawer: it is information the drawer does not carry. Only a plain permission request that is all the thread waits for is
-  answered in the drawer; a question, a plan, a draft or several waits keep the card above the box.
+  (the box covers its last 24 points). It is the agent's live state: **Working · what it does · step N** with Stop; or, when
+  anything waits for the person, **the ask on show** (`needs-you.md`, "The drawer": a head line with the kind and the pager, the
+  title, numbered answers, a quiet row for the person's own words), with the working line left out; and the **queued messages as
+  rows** (Send now, Edit, Discard; more than two fold behind "3 queued"), under the ask after a one point line. Its tint says what is
+  going on: the tray's grey (4.5% ink) while the agent works or only messages wait, amber (the warning colour at 9%) for any ask, red
+  (the danger colour at 8%) for a request that cannot be undone. The tray shows "Waiting for you" (an amber dot, role `status`) left
+  of the access chip while anything waits. The activity bar (kittens, long commands, timers) stays above the drawer: it is
+  information the drawer does not carry. `drawer_tint`, `drawer_band`; tests in `tests/pager.rs` and `tests/pill_composer.rs`.
 - **New thread** is a larger centred headline ("What should we build in acme-api?") on the plain page (no glow), the box with its tray
   (the project, where it works and the branch; "No project · a scratch folder of its own"), and the cats as "Ask miso" chips (pressing
   one sends the thread to its clowder). Return starts the thread; ⌥⌘Return starts it in the background.
@@ -435,8 +435,6 @@ of the real build. It is Neko's own box, not rune-ui's `PromptInput` (see "Upstr
 take a round send of its own size, so the box is Neko's own (to be
 replaced when `PromptInput` can: a `footer` placement, `corners`, `submit_icon`, a stop tone). The box has no `@` and `/` menus yet
 (the attach menus in `attach_view.rs` are built for `PromptInput`). Rune cannot say at build time how many lines a text wraps to, so
-the top fade, and the choice of the one-line pill, go by an estimate of characters a line (72 on New thread, 48 in a thread; a thread
-beside an open pane has less room than 48 characters, so a line near the estimate wraps inside the row and the pill is a little taller
-until the next character turns it into the box), and the fade shows only when the estimate passes the cap (the scroll position is not readable). The window's height reaches the cap through a thread-local
+the top fade goes by an estimate of characters a line, and the choice of the one-line pill by the width the pill had in the frame before (`rune::memo::layout_size` of the box and of what shares its row, over the width of an average letter of the reading size: 7.6 points at 15); the first frame uses the estimate (72 on New thread, 48 in a thread). The fade shows only when the estimate passes the cap (the scroll position is not readable). The window's height reaches the cap through a thread-local
 (`sidebar_lab::HEIGHT`) because a view does not know its window. A text field cannot yet scroll to the caret inside a fixed box with
 its own fade: `auto_grow` and a clip stand in.

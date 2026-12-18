@@ -118,10 +118,10 @@ fn a_question_with_answers_has_a_button_for_each_and_other_and_says_the_question
 fn a_plan_has_approve_and_keep_planning_with_a_note_and_never_always() {
     let mut rt = runtime((1200.0, 800.0), false, scene("task-plan-card"));
     let key = need_key("perm:perm_run_1_ExitPlanMode");
-    assert_eq!(name_of(&rt, &format!("{key}-approve")), "Approve");
+    assert_eq!(name_of(&rt, &format!("{key}-approve")), "Approve and build");
     assert_eq!(name_of(&rt, &format!("{key}-keep")), "Keep planning…");
     assert!(!rt.elements().iter().any(|e| e.key.as_deref().is_some_and(|k| k.ends_with("-always"))), "a plan is never approved always");
-    assert!(texts(&rt).iter().any(|x| x == "Has a plan for you to approve"));
+    assert!(texts(&rt).iter().any(|x| x == "Plan ready"), "the drawer's head says what it is");
     assert!(!has_key(&rt, &format!("{key}-note-reply")));
     click(&mut rt, &format!("{key}-keep"));
     assert!(has_key(&rt, &format!("{key}-note-reply")) && has_key(&rt, &format!("{key}-note-send")), "the note box and its Send");
@@ -136,7 +136,7 @@ fn claude_codes_questions_have_a_pick_for_each_answer_other_and_send() {
     }
     assert_eq!(name_of(&rt, &format!("{key}-q0-option-2")), "A new branch");
     let t = texts(&rt);
-    for want in ["Branch", "Which branch should the rename go on?", "Which checks should run before it is done?", "Finds the old label anywhere in the app.", "Has a question"] {
+    for want in ["Branch", "Which branch should the rename go on?", "Which checks should run before it is done?", "Finds the old label anywhere in the app.", "Claude asks"] {
         assert!(t.iter().any(|x| x == want), "{want} in {t:?}");
     }
     assert!(has_key(&rt, &format!("{key}-send")) && has_key(&rt, &format!("{key}-q1-other-reply")), "several questions need Send; Other… shows its box");

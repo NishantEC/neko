@@ -448,8 +448,9 @@ fn command_comma_opens_settings() {
     assert!(rt.elements().iter().any(|e| e.key.as_deref() == Some("settings-title")));
 }
 
-/// A request that cannot be undone puts Allow and Deny at one weight: both secondary (one fill, one height), the red only in Allow's
-/// words, and neither is the default: Return on either, or on the card, answers nothing.
+/// A request that cannot be undone puts Allow and Deny at one weight (both are plain rows, one fill, neither a default key), the red in
+/// the head that says so ("Cannot be undone"), and Return on either, or on the card, answers nothing. Allow's row has a second line
+/// ("Neko asks every time for this"), so the rows are alike in the least they need, not in their height.
 #[test]
 fn a_destructive_request_has_two_equal_buttons_and_no_default() {
     for dark in [false, true] {
@@ -457,10 +458,11 @@ fn a_destructive_request_has_two_equal_buttons_and_no_default() {
         let find = |rt: &rune::Runtime<neko_app::state::App>, end: &str| rt.elements().into_iter().find(|e| e.key.as_deref().is_some_and(|k| k.starts_with("perm-") && k.ends_with(end))).unwrap_or_else(|| panic!("no {end}"));
         let (allow, deny) = (find(&rt, "-allow"), find(&rt, "-deny"));
         assert_eq!(allow.fill, deny.fill, "dark {dark}: one fill");
-        assert_eq!(allow.rect[3], deny.rect[3], "dark {dark}: one height");
+        assert!(allow.rect[3] >= 36.0 && deny.rect[3] >= 36.0, "dark {dark}: both are rows at least 36 high: {:?} {:?}", allow.rect, deny.rect);
         let t = neko_app::view::theme(dark, false);
         let words = |rt: &rune::Runtime<neko_app::state::App>, w: &str| rt.elements().into_iter().find(|e| e.text.as_deref() == Some(w)).and_then(|e| e.text_color);
-        assert_eq!(words(&rt, "Allow once"), Some(t.c.danger.fg), "dark {dark}: the red is in Allow's words");
+        assert_eq!(words(&rt, "Cannot be undone"), Some(t.c.danger.fg), "dark {dark}: the red is in the head");
+        assert_ne!(words(&rt, "Allow once"), Some(t.c.danger.fg), "dark {dark}: Allow's words are plain");
         assert_ne!(words(&rt, "Deny"), Some(t.c.danger.fg));
         for end in ["-allow", "-deny"] {
             let key = find(&rt, end).key.expect("key");

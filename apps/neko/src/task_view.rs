@@ -1163,7 +1163,7 @@ pub fn task_view(s: &App, t: &Theme, layer: &mut Vec<El>) -> El {
     let mut foot = col().key("reply-area").w_full().max_w(COLUMN).gap(t.space.at(2.0));
     // A subagent is read, not talked to: no composer, a quiet line and the way back (and Stop while it works).
     if task.subagent.is_some() {
-        if let Some(w) = crate::pager::card(s, t, task) {
+        if let Some(w) = crate::pager::card(s, t, task, crate::ask_card::Frame::Card) {
             foot = foot.child(w);
         }
         foot = foot.child(crate::subagents_view::readonly_foot(s, t, task));
@@ -1172,10 +1172,7 @@ pub fn task_view(s: &App, t: &Theme, layer: &mut Vec<El>) -> El {
         if let Some(b) = crate::account_band::band(s, t) {
             foot = foot.child(b);
         }
-        // Everything that waits for the person, in one card, above everything else the box carries (`pager.rs`).
-        if !crate::chips::pill::drawer_has_request(s) && let Some(w) = crate::pager::card(s, t, task) {
-            foot = foot.child(w);
-        }
+        // Everything that waits for the person is in the drawer on the box (`pill_composer.rs`, `pager.rs`): nothing above it.
         // The thread's account is out of its usage limit: Continue on another account, or Wait (`accounts_view.rs`).
         if let Some(w) = crate::accounts_view::limit_card(s, t, task) {
             foot = foot.child(w);

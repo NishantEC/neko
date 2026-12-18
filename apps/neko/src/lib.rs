@@ -40,6 +40,7 @@ pub mod land_view;
 pub mod link;
 pub mod menu;
 pub mod needs_view;
+pub mod drawer_ask;
 pub mod pager;
 pub mod new_thread;
 pub mod new_thread_view;

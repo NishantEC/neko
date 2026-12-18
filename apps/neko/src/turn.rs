@@ -10,6 +10,7 @@ use neko_protocol::{Part, PartBody, Permission, PermissionState, Run, RunStatus,
 use rune::{El, Key, KeyEvent, Transition, Tx, col, el, row, text};
 use rune_ui_style::{ButtonVariant, Size, tabular, weight};
 
+use crate::ask_card::Frame;
 use crate::state::App;
 use crate::ui::agent::{FoldLine, Marks, PressTx, Status, caption, icon_button, mark_with, pre, return_presses, took};
 use crate::ui::reasoning::Reasoning;
@@ -305,13 +306,14 @@ pub fn request(s: &App, t: &Theme, p: &Permission, name: &str, typing: bool) -> 
         return line;
     }
     // A request still waiting is not in the transcript: it is the card above the composer (`pager.rs`), which calls `request_card`.
-    request_card(s, t, p, name, typing, None, None)
+    request_card(s, t, p, name, typing, None, None, Frame::Card)
 }
 
-/// A request that waits, as the card above the composer: its own card, with the pager's line at the top when other asks wait too
+/// A request that waits, as the ask in the drawer (`Frame::Drawer`) or its own card, with the pager's line at the top when other asks wait too
 /// (`pager`), and `together` when several questions wait and one Submit sends them all.
-pub fn request_card(s: &App, t: &Theme, p: &Permission, name: &str, typing: bool, pager: Option<El>, together: Option<bool>) -> El {
-    request_card_with(s, t, p, name, typing, pager, together, true)
+#[allow(clippy::too_many_arguments)]
+pub fn request_card(s: &App, t: &Theme, p: &Permission, name: &str, typing: bool, pager: Option<El>, together: Option<bool>, frame: Frame) -> El {
+    request_card_with(s, t, p, name, typing, pager, together, true, frame)
 }
 
 /// The answers to a request that asks: Allow once, Always allow (only where a rule can cover the step) and Deny, named by what they act
@@ -373,15 +375,19 @@ pub fn request_keys(e: El, p: &Permission) -> El {
 /// `request_card`, with `keycaps` false where no key answers it (a kitten's tab: the chords act on the card of the thread in view, so
 /// the tab's card shows buttons only, and says nothing of those keys).
 #[allow(clippy::too_many_arguments)]
-pub fn request_card_with(s: &App, t: &Theme, p: &Permission, name: &str, typing: bool, pager: Option<El>, together: Option<bool>, keycaps: bool) -> El {
+pub fn request_card_with(s: &App, t: &Theme, p: &Permission, name: &str, typing: bool, pager: Option<El>, together: Option<bool>, keycaps: bool, frame: Frame) -> El {
     let key = format!("perm-{}", p.id.0);
     // A step that sends, posts or pays: a draft card, with the exact fields and Send, Edit and Skip (docs/knowledge/outbox.md).
     if let Some(d) = &p.draft {
-        return crate::draft_card::inline(s, t, p, d, name, pager);
+        return crate::draft_card::inline(s, t, p, d, name, pager, frame);
     }
     // Claude Code's own questions and plan have a card of their own, in the words of Needs you.
     if let Some(ask) = &p.person {
-        return person_card(s, t, p, ask, name, pager, together);
+        return person_card(s, t, p, ask, name, pager, together, frame);
+    }
+    // In the composer's drawer: numbered rows, no card (`drawer_ask.rs`).
+    if frame == Frame::Drawer {
+        return crate::drawer_ask::request(t, p, name, pager);
     }
     let destructive = p.destructive;
     let id = p.id.clone();
@@ -460,15 +466,32 @@ pub fn request_card_with(s: &App, t: &Theme, p: &Permission, name: &str, typing:
 
 /// Claude Code's own question or plan, in the thread where it waits: the same card as in Needs you (`ask_card.rs`). A kitten's is led
 /// by its name ("Kitten 1 has a question"), the agent's own by the verb ("Has a question").
-fn person_card(s: &App, t: &Theme, p: &Permission, ask: &neko_protocol::PersonAsk, name: &str, pager: Option<El>, together: Option<bool>) -> El {
+#[allow(clippy::too_many_arguments)]
+fn person_card(s: &App, t: &Theme, p: &Permission, ask: &neko_protocol::PersonAsk, name: &str, pager: Option<El>, together: Option<bool>, frame: Frame) -> El {
     let item = crate::ask_card::perm_item(&p.id);
     let key = format!("perm-{}", p.id.0);
     let lead = |rest: &str| if name == "Claude" { crate::ask_card::first_upper(rest) } else { format!("{name} {rest}") };
-    let (leader, body, label) = match ask {
-        neko_protocol::PersonAsk::Plan { plan } => (lead("has a plan for you to approve"), crate::ask_card::plan_answers(s, t, &item, p, plan, None), "A plan to approve".to_owned()),
-        neko_protocol::PersonAsk::Questions { questions } => (lead("has a question"), crate::ask_card::askq_answers(s, t, &item, p, questions, None, together), questions.first().map_or_else(|| p.title.clone(), |q| q.question.clone())),
+    let (leader, body, label, head) = match ask {
+        neko_protocol::PersonAsk::Plan { plan } => (
+            lead("has a plan for you to approve"),
+            crate::ask_card::plan_answers(s, t, &item, p, plan, None, frame),
+            "A plan to approve".to_owned(),
+            crate::ask_card::DrawerHead { icon: &crate::icons::LIST, kind: "Plan ready".to_owned(), red: false, title: crate::drawer_ask::plan_title(plan, &p.title), under: None },
+        ),
+        neko_protocol::PersonAsk::Questions { questions } => {
+            let title = match questions.as_slice() {
+                [q] => q.question.clone(),
+                many => neko_protocol::words::plural(many.len(), "question", "questions"),
+            };
+            (
+                lead("has a question"),
+                crate::ask_card::askq_answers(s, t, &item, p, questions, None, together, frame),
+                questions.first().map_or_else(|| p.title.clone(), |q| q.question.clone()),
+                crate::ask_card::DrawerHead { icon: &crate::icons::HELP, kind: format!("{name} asks"), red: false, title, under: None },
+            )
+        }
     };
-    crate::ask_card::paged_card(t, &key, &leader, None, format!("{leader}: {label}"), body, pager)
+    crate::ask_card::paged_card(t, frame, &key, &leader, None, format!("{leader}: {label}"), body, pager, &head)
 }
 
 pub fn lower_first(s: &str) -> String {

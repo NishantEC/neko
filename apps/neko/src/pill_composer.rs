@@ -79,11 +79,6 @@ fn field_paint(t: &Theme, e: El) -> El {
     paint_state(e, &t.mat.raised, states(None, false, false))
 }
 
-/// A hairline between the pieces that join the box.
-fn divider(t: &Theme) -> El {
-    el().w_full().h(1.0).fill(t.ink().alpha(0.07))
-}
-
 // ---- the chips and their menus ------------------------------------------------------------------------------------------------
 
 /// "✳ Sonnet": the provider's mark and the model. Its menu has the provider (or account, with more than one) and the model, one line a
@@ -372,6 +367,10 @@ pub fn tray(s: &App, t: &Theme, layer: &mut Vec<El>, place: Option<El>) -> Optio
         tray = tray.child(recipe_chip(s, t, layer));
     }
     tray = tray.child(row().grow(1.0));
+    // Anything that waits for the person in this thread is in the drawer; the tray says so, in amber, beside the access.
+    if !s.waits().is_empty() {
+        tray = tray.child(row().key("composer-waiting").role("status").label("Waiting for you").gap(6.0).center_y().child(el().size(7.0, 7.0).radius(3.5).fill(t.c.warning.fg).a11y_hidden()).child(text("Waiting for you").font(t.ty.sm).color(t.c.warning.fg).a11y_hidden()));
+    }
     tray = tray.children(access_chip(s, t, layer));
     Some(tray)
 }
@@ -490,9 +489,13 @@ pub fn pill_box(t: &Theme, a: PillArgs<'_>) -> El {
     let slop = t.control.slop(h);
     let send_button = hit_area(&key, face, slop, slop, press);
     let text = &a.edit.text;
-    let per_line = a.per_line.max(10);
-    // One line: the text has no new line, fits in a line and nothing is attached.
-    let one_line = a.attachments.is_empty() && !text.contains('\n') && text.chars().count() <= per_line;
+    // How many characters a line holds: from the widths the last frame laid out, else the caller's estimate (the first frame).
+    let (one_cap, box_cap) = match measured_chars(t, a.key, &key) {
+        Some((one, boxed)) => (one.max(10), boxed.max(10)),
+        None => (a.per_line.max(10), a.per_line.max(10)),
+    };
+    // One line: the text has no new line, fits in the pill's one line and nothing is attached.
+    let one_line = a.attachments.is_empty() && !text.contains('\n') && text.chars().count() <= one_cap;
     let mut well = field_paint(t, col().key(a.key.to_owned()).role("group").label("Message composer").w_full().radius(BOX_RADIUS).round_as(t));
     if !disabled && let Some((w, o, c)) = recipes::field(t).root.live().focus_ring {
         well = well.focus_within_ring(w, o, c);
@@ -508,7 +511,7 @@ pub fn pill_box(t: &Theme, a: PillArgs<'_>) -> El {
     }
     // The text on top with the whole width, the controls in a footer row under it (as T3's and every other agent's composer). It grows
     // with the words to its most, then scrolls inside, fading under the top edge.
-    let est: usize = text.split('\n').map(|l| l.chars().count().max(1).div_ceil(per_line)).sum();
+    let est: usize = text.split('\n').map(|l| l.chars().count().max(1).div_ceil(box_cap)).sum();
     let overflow = est > a.rows.1;
     if !a.attachments.is_empty() {
         well = well.child(row().key(format!("{}-attachments", a.key)).w_full().gap(t.space.at(2.0)).flex_wrap().px(t.space.at(3.0)).pt(t.space.at(3.0)).children(a.attachments));
@@ -521,71 +524,66 @@ pub fn pill_box(t: &Theme, a: PillArgs<'_>) -> El {
     well.child(text_box).child(footer)
 }
 
+/// How many characters of the box's type fit a line, from what Rune laid out the frame before: the pill's own width (the same in
+/// both of its shapes) less what shares its one line (the `+`, the chips, the ring, Send), and, for the box, less its 16 point sides.
+/// `None` on the first frame, before anything is laid out. The glyph is the width of an average letter of the reading size (7.6
+/// points at 15, measured once in the app's face).
+fn measured_chars(t: &Theme, key: &str, submit: &str) -> Option<(usize, usize)> {
+    let [w, _] = rune::memo::layout_size(key)?;
+    let avg = t.ty.md.size * (7.6 / 15.0);
+    let mut shares = 0.0;
+    let mut items = 2.0;
+    for k in ["reply-attach", "chip-model", "chip-effort", "send-mode", "ctx", submit] {
+        if let Some([cw, _]) = rune::memo::layout_size(k) {
+            shares += cw;
+            items += 1.0;
+        }
+    }
+    // The pill's padding (12) and the gap between the pieces (8).
+    let one = (w - 12.0 - shares - 8.0 * items).max(0.0) / avg;
+    let boxed = (w - 32.0).max(0.0) / avg;
+    Some((one.floor() as usize, boxed.floor() as usize))
+}
+
 /// The box's corner radius: all four corners, one line or many.
 pub const BOX_RADIUS: f32 = 24.0;
 
 // ---- the drawer ---------------------------------------------------------------------------------------------------------------
 
-/// The drawer's request: a plain permission request (not a plan, a question, a draft or a step that cannot be undone), alone in what
-/// waits, answered in the band. The others keep their card above the box.
-fn drawer_request(s: &App) -> Option<neko_protocol::Permission> {
-    if s.waits().len() != 1 {
-        return None;
-    }
-    let id = s.pending_request()?;
-    let p = s.book()?.permissions.get(&id)?.clone();
-    (p.person.is_none() && p.draft.is_none() && !p.destructive).then_some(p)
-}
-
-/// Whether the drawer answers the open thread's request (so the card above the composer is not drawn).
-pub fn drawer_has_request(s: &App) -> bool {
-    drawer_request(s).is_some()
-}
-
 fn text_action(t: &Theme, key: &str, words: &str, label: String, ink: rune::Color, press: impl Fn(&mut App) + 'static) -> El {
     row().key(key.to_owned()).role("button").label(label).focusable(true).h(28.0).px(t.space.at(2.0)).center_y().radius(t.radius.md).round_as(t).hover(t.c.hover).child(text(words.to_owned()).font(t.ty.sm).color(ink).a11y_hidden()).on_press(press)
 }
 
-/// The drawer: the agent's live state on top of the box, and what is queued as rows in it. None when nothing is going on.
+/// The tint of the drawer by what is on show: red for a step that cannot be undone, amber for anything else that waits for the person,
+/// the tray's grey while the agent works or words queue.
+pub fn drawer_tint(t: &Theme, shown: Option<&crate::pager::Wait>) -> rune::Color {
+    match shown {
+        Some(crate::pager::Wait::Request(p)) if p.destructive => t.c.danger.fg.alpha(0.08),
+        Some(_) => t.c.warning.fg.alpha(0.09),
+        None => t.ink().alpha(0.045),
+    }
+}
+
+/// The drawer: what the agent is doing, or what waits for the person, on top of the box, and what is queued as rows under it. None when
+/// nothing is going on. Whatever waits (`App::waits`) is the page on show (`wait_now`); the working line is not drawn then.
 fn drawer_band(s: &App, t: &Theme) -> Option<El> {
-    s.open_task().filter(|t| t.is_thread())?;
+    let task = s.open_task().filter(|t| t.is_thread())?;
     let running = s.open_is_running();
     let queued = crate::composer::waiting_rows(s, t);
-    let request = drawer_request(s);
-    if !running && request.is_none() && queued.is_empty() {
+    let wait = s.wait_now().map(|(w, _, _)| w);
+    if !running && wait.is_none() && queued.is_empty() {
         return None;
     }
-    // Tucked behind the pill's top edge, tinted by what is going on: the tray's grey while the agent works or words queue, amber for a
-    // request waiting. (A request that cannot be undone would be `t.c.danger.fg.alpha(0.08)`; one never reaches the drawer yet.)
-    let tint = if request.is_some() { t.c.warning.fg.alpha(0.09) } else { t.ink().alpha(0.045) };
+    // Tucked behind the pill's top edge, tinted by what is going on.
+    let tint = drawer_tint(t, wait.as_ref());
     let mut band = col().key("composer-drawer").role("group").label("What the agent is doing").mx(8.0).mb(-DRAWER_UNDER).pb(DRAWER_UNDER + 6.0).corners([18.0, 18.0, 0.0, 0.0]).round_as(t).fill(tint);
     let line = |key: &str| row().key(key.to_owned()).w_full().min_h(40.0).px(t.space.at(4.0)).gap(t.space.at(2.5)).center_y();
-    let live = request.is_some() || running;
-    if let Some(p) = &request {
-        // The request's own keys and answers (`turn.rs`): ⌘↩ allows once, ⌘⌫ denies, Escape here denies, Always allow where a rule can
-        // cover the step; the keyboard comes here when it appears.
-        let key = format!("perm-{}", p.id.0);
-        let who = crate::composer::agent_name(s);
-        let one = p.detail.lines().next().unwrap_or("").trim().to_owned();
-        let single = p.detail.lines().count() <= 1 && one.chars().count() <= 70;
-        let what = if one.is_empty() || !single { p.title.clone() } else { format!("{}: {}", p.title, one) };
-        // The words on one line, the answers under them (they carry their keys and can be wide), then the reason.
-        let head = line("drawer-waiting")
-            .child(el().size(8.0, 8.0).radius(4.0).fill(t.c.warning.fg))
-            .child(text("Waiting for you").font(t.ty.sm).color(t.c.warning.fg).a11y_hidden())
-            .child(text(what).font(t.ty.sm).color(t.ink_muted()).truncate().grow(1.0).shrink().min_w(0.0).a11y_hidden());
-        let answers = col().w_full().pl(t.space.at(9.5)).pr(t.space.at(4.0)).pb(t.space.at(1.0)).child(crate::turn::request_answers(t, p, true).w_full());
-        let mut ask = col().key(key.clone()).role("alertdialog").label(format!("{who} asks to {}", crate::keyboard::asks_to(p))).description("Command Return allows once, Command Delete denies; Escape here denies too.").focusable(true).w_full().child(head).child(answers);
-        // The reason, one line under it in the second ink: the explanation without a click.
-        let pad = t.space.at(9.5);
-        if !p.why.is_empty() {
-            ask = ask.child(text(format!("{who} asks because {}", crate::turn::lower_first(&p.why))).key(format!("{key}-why")).font(t.ty.xs).color(t.ink_muted()).wrap().min_w(0.0).pl(pad).pr(t.space.at(4.0)).pb(t.space.at(2.0)));
+    let live = wait.is_some() || running;
+    if wait.is_some() {
+        // The ask on show, 16 at the sides and 12 on top; the pill covers the bottom 24 (`pager.rs`, `drawer_ask.rs`).
+        if let Some(ask) = crate::pager::card(s, t, task, crate::ask_card::Frame::Drawer) {
+            band = band.child(col().key("drawer-ask").w_full().px(16.0).pt(12.0).child(ask));
         }
-        // A command of more than a line is read in full before it is allowed.
-        if !single && !p.detail.is_empty() {
-            ask = ask.child(col().w_full().pl(pad).pr(t.space.at(4.0)).pb(t.space.at(2.5)).child(crate::ui::agent::pre(t, &format!("{key}-detail"), &p.detail, t.ink(), 96.0)));
-        }
-        band = band.child(col().key("waiting").role("region").label("Waiting for you").w_full().child(crate::turn::request_keys(ask, p)));
     } else if running {
         let workdir = s.open_task().and_then(|t| t.folder.clone()).unwrap_or_default();
         let (step, n) = s
@@ -613,9 +611,9 @@ fn drawer_band(s: &App, t: &Theme) -> Option<El> {
     }
     if !queued.is_empty() {
         if live {
-            band = band.child(divider(t));
+            band = band.child(el().w_full().h(1.0).mt(if wait.is_some() { 6.0 } else { 0.0 }).fill(t.c.line).a11y_hidden());
         }
-        band = band.child(col().key("waiting").role("list").label("Messages waiting").w_full().children(queued));
+        band = band.child(col().key("waiting-queue").role("list").label("Messages waiting").w_full().children(queued));
     }
     Some(band)
 }

@@ -396,3 +396,16 @@ fn sent_from_neko_is_there_only_once_something_was_sent() {
     assert!(!rt.state.sent.is_empty());
     assert!(el(&rt, "sent-toggle").is_some() && el(&rt, "sent-0").is_some(), "the ledger shows once it has entries");
 }
+
+/// Needs you's list keeps the card it always had (`Frame::Card`): buttons with their keys, not the drawer's numbered rows, and no
+/// drawer on the page.
+#[test]
+fn the_list_still_draws_the_card_with_buttons_not_numbered_rows() {
+    let rt = runtime((1200.0, 800.0), false, scene("needs-you"));
+    let keys: Vec<String> = rt.elements().iter().filter_map(|e| e.key.clone()).collect();
+    assert!(!keys.iter().any(|k| k == "composer-drawer" || k == "composer-waiting"), "the list has no composer drawer");
+    assert!(!keys.iter().any(|k| k.ends_with("-allow-digit") || k.ends_with("-deny-digit")), "no numbered rows in the list");
+    let allow = rt.elements().into_iter().find(|e| e.key.as_deref().is_some_and(|k| k.ends_with("-allow"))).expect("an Allow once button");
+    assert_eq!(allow.role, "button");
+    assert!(allow.rect[3] < 36.0, "a button, not a 36 point row: {:?}", allow.rect);
+}

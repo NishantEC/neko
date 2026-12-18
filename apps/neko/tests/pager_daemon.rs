@@ -1,4 +1,4 @@
-//! The card above the composer against a real daemon and the fake CLI (docs/knowledge/needs-you.md, "The card above the composer"):
+//! The card above the composer against a real daemon and the fake CLI (docs/knowledge/needs-you.md, "The drawer"):
 //! three asks at once (`[fake:askmany]`: two `AskUserQuestion` calls and a request to run `cargo test`), answered with keys only, the
 //! two questions kept and sent together by one ⌘↩, and the agent's last words proving what each answer was.
 

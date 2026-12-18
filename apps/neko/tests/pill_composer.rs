@@ -73,23 +73,82 @@ fn while_the_agent_works_the_drawer_says_what_it_does_and_stops_it() {
 }
 
 #[test]
-fn a_plain_permission_is_answered_in_the_drawer_with_its_reason_under_it() {
+fn a_plain_permission_is_answered_in_the_drawer_with_its_reason_under_the_rows() {
     let rt = runtime((1200.0, 800.0), false, scene("task-needs-you"));
-    assert!(has_key(&rt, "composer-drawer") && has_key(&rt, "drawer-waiting"), "Waiting for you, in the drawer");
+    assert!(has_key(&rt, "composer-drawer") && has_key(&rt, "waiting"), "the request is in the drawer");
+    assert!(!has_key(&rt, "drawer-working"), "the working line is not drawn while something waits");
     let keys: Vec<String> = rt.elements().iter().filter_map(|e| e.key.clone()).filter(|k| k.starts_with("perm-")).collect();
-    assert!(keys.iter().any(|k| k.ends_with("-allow")) && keys.iter().any(|k| k.ends_with("-deny")), "Allow once and Deny in the band: {keys:?}");
-    assert!(keys.iter().any(|k| k.ends_with("-why")), "the reason is one line under it: {keys:?}");
+    assert!(keys.iter().any(|k| k.ends_with("-allow")) && keys.iter().any(|k| k.ends_with("-deny")), "Allow once and Deny as rows: {keys:?}");
+    assert!(keys.iter().any(|k| k.ends_with("-allow-digit")) && keys.iter().any(|k| k.ends_with("-deny-digit")), "numbered: {keys:?}");
+    assert!(keys.iter().any(|k| k.ends_with("-why")), "the reason is a line under the rows: {keys:?}");
     let (drawer, bar) = (rect_of(&rt, "composer-drawer"), rect_of(&rt, "reply"));
     assert!(drawer[1] < bar[1] && (drawer[1] + drawer[3] - (bar[1] + 24.0)).abs() <= 1.0, "tucked behind the box's top edge");
     let region = rect_of(&rt, "waiting");
     assert!(region[1] >= drawer[1] && region[1] + region[3] <= drawer[1] + drawer[3] + 1.0, "its region is inside the drawer, not a card above the box: {region:?} {drawer:?}");
+    // Every row is at least 36 high; the first key is on the first row's right.
+    for k in keys.iter().filter(|k| k.ends_with("-allow") || k.ends_with("-deny")) {
+        assert!(rect_of(&rt, k)[3] >= 36.0, "{k} is a row of at least 36");
+    }
+    assert!(has_key(&rt, "composer-waiting"), "the tray says it waits");
+    let (words, quiet) = (rect_of(&rt, &keys.iter().find(|k| k.ends_with("-instead")).cloned().expect("the quiet row")), rect_of(&rt, &keys.iter().find(|k| k.ends_with("-deny-quiet")).cloned().expect("its Deny")));
+    assert!(quiet[0] > words[0], "the small Deny is at the right of the quiet row");
 }
 
 #[test]
-fn a_step_that_cannot_be_undone_keeps_its_full_card_above_the_box() {
+fn a_step_that_cannot_be_undone_is_in_the_drawer_in_red() {
     let rt = runtime((1200.0, 800.0), false, scene("task-needs-you-destructive"));
-    assert!(!has_key(&rt, "drawer-waiting"), "not answered in the drawer");
-    assert!(has_key(&rt, "waiting"), "the card above the box, two equal buttons and no default");
+    assert!(has_key(&rt, "waiting") && !has_key(&rt, "drawer-waiting"));
+    let region = rect_of(&rt, "waiting");
+    let drawer = rect_of(&rt, "composer-drawer");
+    assert!(region[1] >= drawer[1] && region[1] + region[3] <= drawer[1] + drawer[3] + 1.0, "in the drawer: two rows, no default");
+    assert!(texts(&rt).iter().any(|t| t == "Cannot be undone"));
+}
+
+fn texts(rt: &rune::Runtime<App>) -> Vec<String> {
+    rt.elements().into_iter().filter(|e| e.opacity > 0.0).filter_map(|e| e.text).collect()
+}
+
+#[test]
+fn the_trays_waiting_words_are_there_only_while_something_waits() {
+    for (name, waits) in [("task-needs-you", true), ("task-plan-card", true), ("task-working-live", false), ("task-done-open", false), ("composer-queued", false)] {
+        let rt = runtime((1200.0, 800.0), false, scene(name));
+        assert_eq!(has_key(&rt, "composer-waiting"), waits, "{name}");
+    }
+}
+
+#[test]
+fn queued_words_stay_below_an_ask_after_a_line() {
+    let mut rt = runtime((1200.0, 800.0), false, scene("composer-queued"));
+    // The same thread with a request waiting too: the ask first, then a line, then what queued.
+    rt.update(|s, _| {
+        let id = s.open.clone().unwrap();
+        let task = id.clone();
+        let run = s.books.get(&id).and_then(|b| b.runs.last()).map(|r| r.id.clone()).expect("a run");
+        let p = neko_protocol::Permission {
+            id: neko_protocol::PermissionId("perm_q_bash".into()),
+            run,
+            task,
+            tool: "Bash".into(),
+            title: "Run a command".into(),
+            detail: "cargo test".into(),
+            why: String::new(),
+            always: "cargo commands".into(),
+            never: String::new(),
+            destructive: false,
+            person: None,
+            draft: None,
+            state: neko_protocol::PermissionState::Pending,
+            removed: false,
+            asked_ms: s.now_ms,
+            answered_ms: None,
+        };
+        s.books.get_mut(&id).unwrap().permissions.insert(p.id.clone(), p);
+    });
+    settle(&mut rt);
+    assert!(has_key(&rt, "waiting") && has_key(&rt, "waiting-queue"), "the ask and the queue are both in the drawer");
+    let (ask, queue, drawer) = (rect_of(&rt, "waiting"), rect_of(&rt, "waiting-queue"), rect_of(&rt, "composer-drawer"));
+    assert!(ask[1] + ask[3] <= queue[1] + 0.5 && queue[1] + queue[3] <= drawer[1] + drawer[3] + 1.0, "the queue is under the ask, inside the drawer: {ask:?} {queue:?} {drawer:?}");
+    assert!(!has_key(&rt, "drawer-working"), "no working line beside an ask");
 }
 
 #[test]
@@ -196,6 +255,10 @@ fn the_drawer_has_no_border_comes_before_the_pill_and_is_tinted_by_what_is_going
     assert_eq!(drawer("task-working-live"), t.ink().alpha(0.045), "working: the tray's grey");
     assert_eq!(drawer("composer-queued-folded-open"), t.ink().alpha(0.045), "queued words: the tray's grey");
     assert_eq!(drawer("task-needs-you"), t.c.warning.fg.alpha(0.09), "a request waiting: amber");
+    assert_eq!(drawer("task-needs-you-destructive"), t.c.danger.fg.alpha(0.08), "a step that cannot be undone: red");
+    for name in ["task-plan-card", "task-askq-card", "task-outbox-draft", "question-to-person"] {
+        assert_eq!(drawer(name), t.c.warning.fg.alpha(0.09), "{name}: anything else that waits is amber");
+    }
 }
 
 #[test]
@@ -241,4 +304,26 @@ fn the_field_keeps_the_keyboard_when_the_pill_becomes_a_box() {
     settle(&mut rt);
     assert!(has_key(&rt, "reply-bar"), "now the column");
     assert_eq!(rt.presented_focus_key(), Some("reply-input"), "the shape changed under the caret, the focus stayed");
+}
+
+#[test]
+fn the_pill_turns_into_the_box_by_the_width_the_field_really_has() {
+    // The reply field's width in the last frame, not a guess: beside the open pane the pill is narrow and twenty characters no longer
+    // fit its one line; in a wide pill forty do.
+    let high = |width: f32, chars: usize| {
+        let mut rt = runtime((width, 800.0), false, scene("composer-idle"));
+        let words: String = "abcdefg ".repeat(chars / 8 + 1).chars().take(chars).collect();
+        rt.update(move |s, _| {
+            let id = s.open.clone().unwrap();
+            s.replies.insert(id, rune::TextEdit::new(&words));
+        });
+        for _ in 0..4 {
+            rt.frame(0.1);
+        }
+        rect_of(&rt, "reply")[3]
+    };
+    assert!(high(1200.0, 20) > 60.0, "beside the pane (a 450 wide pill) twenty characters make the box");
+    assert!(high(1600.0, 40) < 60.0, "in a wide pill forty characters stay one line");
+    assert!(high(1600.0, 70) > 60.0, "and seventy do not");
+    assert!(high(1000.0, 40) < 60.0 && high(1000.0, 60) > 60.0, "with the pane folded the pill has its whole column");
 }

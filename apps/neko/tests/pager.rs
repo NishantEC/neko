@@ -1,4 +1,4 @@
-//! The card above the composer (docs/knowledge/needs-you.md, "The card above the composer"): everything in a thread that waits for the
+//! The drawer on the composer (docs/knowledge/needs-you.md, "The drawer"): everything in a thread that waits for the
 //! person in one card, in the order it arrived, with a pager ("2 of 3", ‹ ›, ⇧⌘.), numbered answers picked with digits, a multi-select,
 //! "Other…", answers kept and sent together with one Submit, the keys that never act while words are typed, a kitten's question, a
 //! plan's approval and the Outbox's own rule (no key answers a draft), on scenes and against a real daemon with the fake CLI.
@@ -186,12 +186,100 @@ fn digits_are_not_taken_while_words_are_typed_in_the_composer() {
 }
 
 #[test]
-fn a_request_page_answers_to_the_command_keys_only_and_digits_do_nothing() {
+fn a_request_page_has_numbered_rows_and_a_digit_answers_like_its_row() {
+    let mut rt = runtime((1200.0, 800.0), false, scene("task-pager"));
+    // Allow once, Always allow, Deny: 1, 2, 3, each with its chip.
+    for (i, end) in ["allow", "always", "deny"].iter().enumerate() {
+        assert!(has_key(&rt, &format!("perm-perm_run_1_bash-{end}-digit")), "row {} has its number", i + 1);
+    }
+    digit(&mut rt, '2');
+    assert_eq!(rt.state.answers.last().map(|a| (a.0 .0.as_str(), a.1)), Some(("perm_run_1_bash", neko_protocol::Decision::AlwaysAllow)), "2 is the second row");
     let mut rt = runtime((1200.0, 800.0), false, scene("task-pager"));
     digit(&mut rt, '1');
-    assert!(rt.state.answers.is_empty(), "a digit never allows a request");
+    assert_eq!(rt.state.answers.last().map(|a| (a.0 .0.as_str(), a.1)), Some(("perm_run_1_bash", neko_protocol::Decision::AllowOnce)), "1 allows once");
+    let mut rt = runtime((1200.0, 800.0), false, scene("task-pager"));
+    digit(&mut rt, '3');
+    assert_eq!(rt.state.answers.last().map(|a| a.1), Some(neko_protocol::Decision::Deny), "3 denies");
+    // The command chords act as they always did.
+    let mut rt = runtime((1200.0, 800.0), false, scene("task-pager"));
     press(&mut rt, Key::Enter, cmd());
     assert_eq!(rt.state.answers.last().map(|a| (a.0 .0.as_str(), a.1)), Some(("perm_run_1_bash", neko_protocol::Decision::AllowOnce)));
+}
+
+#[test]
+fn a_digit_is_typed_not_taken_while_the_composer_has_words_and_a_row_can_be_pressed() {
+    let mut rt = runtime((1200.0, 800.0), false, scene("task-pager"));
+    click(&mut rt, "reply-input");
+    press(&mut rt, Key::Text("abc".into()), Mods::default());
+    digit(&mut rt, '1');
+    assert_eq!(typed(&rt), "abc1", "the digit is typed");
+    assert!(rt.state.answers.is_empty(), "and answers nothing");
+    // The row is pressed with the pointer all the same.
+    click(&mut rt, "perm-perm_run_1_bash-deny");
+    assert_eq!(rt.state.answers.last().map(|a| a.1), Some(neko_protocol::Decision::Deny));
+}
+
+#[test]
+fn no_bare_key_and_no_command_return_allows_a_step_that_cannot_be_undone() {
+    let mut rt = runtime((1200.0, 800.0), false, scene("task-needs-you-destructive"));
+    let id = rt.state.pending_request().expect("a request waits");
+    assert!(rt.state.book().unwrap().permissions[&id].destructive);
+    digit(&mut rt, '1');
+    assert!(rt.state.answers.is_empty(), "1 is Allow once: no bare key allows it");
+    press(&mut rt, Key::Enter, cmd());
+    assert!(rt.state.answers.is_empty(), "command Return never allows it");
+    // Two rows: Allow once, Deny. The second digit denies; the row is named by what it denies.
+    assert!(has_key(&rt, &format!("perm-{}-allow", id.0)) && has_key(&rt, &format!("perm-{}-deny", id.0)) && !has_key(&rt, &format!("perm-{}-always", id.0)));
+    digit(&mut rt, '2');
+    assert_eq!(rt.state.answers.last().map(|a| a.1), Some(neko_protocol::Decision::Deny));
+}
+
+/// Where an element is: inside the drawer on the box (its rect within the drawer's).
+fn rect_of(rt: &Runtime<App>, key: &str) -> [f32; 4] {
+    rt.elements().iter().find(|e| e.key.as_deref() == Some(key)).map(|e| e.rect).unwrap_or_else(|| panic!("no {key}"))
+}
+
+fn in_drawer(rt: &Runtime<App>, key: &str) -> bool {
+    let rect = |k: &str| rt.elements().iter().find(|e| e.key.as_deref() == Some(k)).map(|e| e.rect);
+    match (rect("composer-drawer"), rect(key)) {
+        (Some(d), Some(r)) => r[1] >= d[1] - 0.5 && r[1] + r[3] <= d[1] + d[3] + 0.5 && r[0] >= d[0] - 0.5 && r[0] + r[2] <= d[0] + d[2] + 0.5,
+        _ => false,
+    }
+}
+
+#[test]
+fn every_kind_of_ask_is_drawn_in_the_drawer_and_none_above_the_box() {
+    // A request, Claude Code's questions, a plan, a draft, the question an agent asked, and failing checks (the last page).
+    for name in ["task-needs-you", "task-needs-you-destructive", "task-askq-card", "task-plan-card", "task-outbox-draft", "question-to-person"] {
+        let rt = runtime((1200.0, 800.0), false, scene(name));
+        assert!(!rt.state.waits().is_empty(), "{name}: something waits");
+        assert!(has_key(&rt, "composer-drawer") && in_drawer(&rt, "waiting"), "{name}: the ask is in the drawer");
+        for e in rt.elements().iter().filter(|e| e.key.as_deref().is_some_and(|k| k.starts_with("perm-") && !k.contains("-digit") && !k.contains("-keys"))) {
+            let k = e.key.clone().unwrap();
+            // A tall ask scrolls inside the drawer: its top and sides are the drawer's, its bottom may be scrolled out of sight.
+            let (d, r) = (rect_of(&rt, "composer-drawer"), rect_of(&rt, &k));
+            assert!(r[1] >= d[1] - 0.5 && r[0] >= d[0] - 0.5 && r[0] + r[2] <= d[0] + d[2] + 0.5, "{name}: {k} starts inside the drawer, not above the box: {r:?} {d:?}");
+        }
+    }
+    let mut rt = runtime((1200.0, 800.0), false, scene("proof-giving-up"));
+    let id = rt.state.tasks[1].id.clone();
+    rt.update(move |s, _| s.open_task_id(&id));
+    settled(&mut rt);
+    assert!(has_key(&rt, "waiting-checks"), "failing checks are a page");
+    let (d, r) = (rect_of(&rt, "composer-drawer"), rect_of(&rt, "waiting-checks"));
+    assert!(r[1] >= d[1] - 0.5 && r[0] >= d[0] - 0.5 && r[0] + r[2] <= d[0] + d[2] + 0.5, "of the drawer: {r:?} {d:?}");
+}
+
+#[test]
+fn the_drawer_pager_is_in_the_head_line_and_the_tray_says_it_waits() {
+    let rt = runtime((1200.0, 800.0), false, scene("task-pager"));
+    let rect = |k: &str| rt.elements().iter().find(|e| e.key.as_deref() == Some(k)).map(|e| e.rect).unwrap_or_else(|| panic!("no {k}"));
+    let (head, pager) = (rect("perm-perm_run_1_bash-ask-head"), rect("waiting-pager"));
+    assert!(pager[1] >= head[1] - 0.5 && pager[1] + pager[3] <= head[1] + head[3] + 0.5 && pager[0] + pager[2] <= head[0] + head[2] + 0.5 && pager[0] > head[0] + head[2] / 2.0, "the pager is at the right of the head line: {pager:?} {head:?}");
+    let tray = node(&rt, "composer-waiting");
+    assert_eq!((str_of(&tray, "role"), str_of(&tray, "name")), ("status", "Waiting for you"));
+    let (w, a, t) = (rect("composer-waiting"), rect("chip-access"), rect("composer-tray"));
+    assert!(w[0] + w[2] <= a[0] + 0.5 && w[0] >= t[0], "just left of the access chip: {w:?} {a:?}");
 }
 
 #[test]

@@ -95,9 +95,9 @@ card); ⌘2 opens this page, and the rail lights Inbox while it is open. ⌘1 is
   thread's draft kittens. The account (Claude Code not installed, signed out, at its limit): one card for Neko in a group headed "Neko",
   with the line to copy, Check again (the daemon reads detection afresh on a Settings read while the account is in trouble), Open Terminal, and "Resets at 15:00" when it is known; no thread to open. A plugin's card says Allow and Deny.
 - A failure: what happened, what to do next, and the sign-in or install line with Copy.
-- The question and plan cards are drawn the same way in the card above the composer (`ask_card.rs`, `pager.rs`), with the same keys, so what is
-  picked or typed in one is there in the other. Their answers are numbered rows here too (the digits act only in the card).
-- Open task, on every item, goes to the task, on that item's page of the card above the composer (`pager.rs`).
+- The question and plan cards are drawn the same way in the composer's drawer (`ask_card.rs`, `drawer_ask.rs`, `pager.rs`), with the same keys, so what is
+  picked or typed in one is there in the other. Their answers are numbered rows here too (the digits act only in the drawer).
+- Open task, on every item, goes to the task, on that item's page of the drawer (`pager.rs`).
 - Keys, as in a Mac list (roast batch 5): the oldest item has the keyboard when the list opens, with its ring (a key acts on it).
   Up and Down move between items, across groups, and stop at the ends. Return opens or expands an item and never answers it: a
   request opens its thread (it stays pending), a question its reply box, a failure its thread, a plugin its page in Settings.
@@ -112,25 +112,48 @@ card); ⌘2 opens this page, and the rail lights Inbox while it is open. ⌘1 is
 - The rows are `listitem`s with their place in a named `list`. When an item leaves the list, the live region says how many are
   left; a task that starts needing the person is announced as before.
 
-## The card above the composer
+## The drawer
 
-Everything in a thread that waits for the person is **one card above the composer** (`apps/neko/src/pager.rs`), in the order it
-arrived: permission requests, Claude Code's own `AskUserQuestion` and `ExitPlanMode`, a question the agent asked with `ask_person`
-(a kitten's, passed up, included, with whose it is in its second line), and the Outbox's drafts. Nothing waiting is drawn in the
-transcript any more; once answered, the thread keeps its quiet line for the answer (`permissions.md`), as it always did. The card is
-built from the pieces Inbox's rows use (`turn::request_card`, `ask_card.rs`, `draft_card.rs`), so what is picked or typed in one
-is there in the other, and the list (⌘2) goes on listing every item: **Open thread** on an item opens the thread on that item's page.
+Everything in a thread that waits for the person is **one ask in the drawer on the composer** (`apps/neko/src/pager.rs`,
+`drawer_ask.rs`, `pill_composer.rs`; nothing is drawn above the box), in the order it arrived: permission requests, Claude Code's own
+`AskUserQuestion` and `ExitPlanMode`, a question the agent asked with `ask_person` (a kitten's, passed up, included, with whose it is
+in a quiet line under the title), the Outbox's drafts and checks that still fail. Nothing waiting is drawn in the transcript; once
+answered, the thread keeps its quiet line for the answer (`permissions.md`), as it always did. The ask is built from the pieces
+Inbox's rows use (`ask_card.rs`, `draft_card.rs`), so what is picked or typed in one is there in the other, and the list (⌘2) goes on
+listing every item: **Open thread** on an item opens the thread on that item's page. Inbox's list and a kitten's own page (no
+composer there) keep the raised card they had (`ask_card::Frame::Card`); `Frame::Drawer` is the drawer's drawing.
 
-- **The pager.** With more than one ask the card begins with "2 of 4", ‹ and › (off at the ends) and "⇧⌘. next". One ask has no
-  pager. The card is a `region` named "Waiting for you, 2 of 4" ("Waiting for you" alone); a page change is announced ("2 of 4. Claude
+- **What it looks like.** No card, no border, no shadow: the drawer's tint is the ground. A head line: a 14 point glyph and the
+  kind in a word (amber: "Run a command", "Claude asks", "Plan ready", "Draft to send", "Checks still fail"; red with an alert
+  triangle for "Cannot be undone"), the pager at the right; under it the title in the medium size, semibold (the request's title, the
+  question, the plan's first heading); then the answers. The tint is amber (the warning colour at 9%) for anything that waits, red (the
+  danger colour at 8%) for a request that cannot be undone, and the tray's grey only when nothing waits. The working line is not
+  drawn while something waits; queued words stay below the ask, after a one point line. The tray says "Waiting for you" (an amber dot,
+  role `status`) just left of the access chip for as long as anything waits. A tall ask scrolls inside the drawer (the larger of 300
+  points and 55% of the window, at most 460), so its answers stay in sight.
+- **A request's rows.** Numbered rows at least 36 high, a number chip (the default answer's is ink, the others one step lighter than the
+  tint), the words, a line under them where there is one, and the key at the right: 1 **Allow once** (⌘↩), 2 **Always allow …** ("In
+  this thread, every time"; only where a rule can cover the step), last **Deny** (⌘⌫). A step that cannot be undone has two: 1 Allow
+  once ("Neko asks every time for this", no key, no default), 2 Deny (its chip is ink). Under the rows a hairline and a quiet row: a
+  pencil and "Or type in the box below" (pressing it puts the keyboard in the box) with a small **Deny** at the right. Words sent while
+  a request waits are not sent (`send_words`: the box keeps them until it is answered), so the row says where to type and does not
+  promise more; nothing in the protocol or the daemon was changed for this. The reason ("Claude asks because …"), what Always covers
+  and why there is no Always are faint lines under that.
+- **Questions and the plan.** Each answer is the same kind of row (chip, label, a line for its meaning, "Recommended" as a tag), with
+  "Something else" as the quiet row (it opens the box; the digit after the last answer does too) and **Skip** (an answer of "no" to
+  Claude Code's question) as the small button; one that needs Submit has it under the rows. A plan is its text in a box of its own
+  height (150 points, scrolling) so the rows never scroll away, **Approve and build** (1, ⌘↩) and **Keep planning** (2), then "Or say
+  what to change" and a small Keep planning, both opening the note box. A draft and checks keep their own buttons.
+- **The pager.** With more than one ask the head line ends with ‹ "2 of 4" › (off at the ends) and the ⇧⌘. cap. One ask has no
+  pager. The ask is a `region` named "Waiting for you, 2 of 4" ("Waiting for you" alone); a page change is announced ("2 of 4. Claude
   asks to run cargo test."). The page is kept for each thread by item, so a new ask arriving does not move the person; when the ask on
   show is answered, the card stays on the same place (the next one slides into it). `App::waits` collects the items from the thread's
   own transcript (pending permissions, and the last run's question while the thread is `asked`), sorted by when each arrived.
 - **⇧⌘. (Thread ▸ Next That Needs You)** goes to the next ask; at the last one of the thread, to the next thread in Inbox's order
   (oldest group first, wrapping), on its first page. From Home, Settings or the list it opens the first thread that needs the
   person. With nothing waiting anywhere it says so.
-- **Numbered answers.** A question's answers are rows with a digit, the answer, and what it means in a line. "Other…" is the row
-  after the last, and opens its box. Digits 1 to 9 pick; on a question with several parts the digit goes to the first part with no
+- **Numbered answers.** A question's or request's answers are rows with a digit, the answer, and what it means in a line. "Other…" is
+  the digit after the last answer of a question, and opens its box. Digits 1 to 9 pick (on a request, the row of that number); on a question with several parts the digit goes to the first part with no
   answer. A multi-select toggles with each digit (a second press takes it back; Tab to a row and Space toggles it too). **Recommended**:
   Claude Code has no field for it, but asks its model to end the label it recommends with "(Recommended)"; the card shows the label
   without it and a "Recommended" tag, and sends the label as it was asked. Neko's `ask_person` has no such field either, and the same
@@ -147,7 +170,7 @@ is there in the other, and the list (⌘2) goes on listing every item: **Open th
   card itself still denies a request, as it did; digits pick. **The rule: a chord with ⌘ never types, so it works whatever has the
   keyboard (as before); a bare key (a digit) acts only when no text field has the keyboard**: not the composer with words in it, not
   "Other…", a reply box, a note or a draft's field. An empty composer does not stop a digit from picking. A destructive request has no
-  key that allows it. A draft has no key at all (⌘↩, ⌘⌫, Escape and digits say so or do nothing): it is answered only by the
+  key that allows it: not ⌘↩, and not its digit 1 either (its digit 2 denies). A draft has no key at all (⌘↩, ⌘⌫, Escape and digits say so or do nothing): it is answered only by the
   person's own press on Send or Skip, in every mode (`outbox.md`), and it is in the card for that reason alone.
 - **Checks.** Checks that still failed after three tries (`FailureKind::ChecksFailing`, `checks.md`) are a page of the card: what still
   fails, **Try again** (the primary, ⌘↩) and **Leave it** (a press of its own; ⌘⌫ is not its "no"). Same requests as Inbox's row.

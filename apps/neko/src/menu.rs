@@ -108,7 +108,7 @@ pub fn model(keys: &Keymap, sidebar: bool, pane: bool, full_screen: bool, safe: 
         item("neko-next", "Next Thread", Some("Thread")),
         item("neko-next-unread", "Next Unread Thread", Some("Thread")),
         item("neko-previous-unread", "Previous Unread Thread", Some("Thread")),
-        // The next ask waiting for the person (docs/knowledge/needs-you.md, "The card above the composer"): the next page of the card,
+        // The next ask waiting for the person (docs/knowledge/needs-you.md, "The drawer"): the next page of the card,
         // then the next thread that needs the person.
         item("neko-next-ask", "Next That Needs You", Some("Thread")),
         Item { keys_first: false, ..item("neko-help", "Neko Help", Some("Help")) },

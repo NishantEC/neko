@@ -1,5 +1,5 @@
-//! Everything in a thread that waits for the person, in one card above the composer (docs/knowledge/needs-you.md, "The card above the
-//! composer"): permission requests, Claude Code's own questions and plan, a question the agent asked with `ask_person` (a kitten's,
+//! Everything in a thread that waits for the person, in the composer's drawer (docs/knowledge/needs-you.md, "The drawer"; a kitten's
+//! page, which has no composer, keeps the card above its foot): permission requests, Claude Code's own questions and plan, a question the agent asked with `ask_person` (a kitten's,
 //! passed up, included) and the Outbox's drafts, in the order they arrived. A pager says where the person is ("2 of 4", ‹ ›),
 //! answering moves to the next one, ⇧⌘. goes to the next ask, across threads when this one has no more.
 //!
@@ -7,7 +7,7 @@
 //! picked or typed in one is there in the other. The thread's transcript keeps the line of every answer.
 //!
 //! Keys. ⌘↩ is the primary answer (Allow once, Approve, Submit), ⌘⌫ denies a request, Escape on the card says no, as before. Digits 1 to 9
-//! pick the numbered answer of a question. Every one of these is read before a text field sees it, so the rule is: **a chord with ⌘
+//! pick the numbered answer of a question or a request. Every one of these is read before a text field sees it, so the rule is: **a chord with ⌘
 //! never types, so it always works; a bare key (a digit) acts only when no text field has the keyboard**: neither the composer with
 //! words in it nor an "Other…" or reply box. An empty composer does not keep a digit from picking. No key ever answers a draft.
 
@@ -17,10 +17,10 @@ use neko_protocol::{Decision, Permission, PermissionState, PersonAsk, QuestionAn
 use rune::{El, Key, KeyEvent, Tx, col, el, row, text};
 use rune_ui_style::{tabular, weight};
 
-use crate::ask_card::{answer_of, answers_of, perm_item, question_item};
+use crate::ask_card::{Frame, answer_of, answers_of, perm_item, question_item};
 use crate::state::App;
 use crate::ui::agent::{PressTx, icon_button};
-use crate::ui::base::Theme;
+use crate::ui::base::{Shape, Theme};
 use crate::ui::icons;
 
 /// One ask waiting in the open thread.
@@ -394,7 +394,17 @@ impl App {
                     false
                 }
             }
-            Wait::Request(_) | Wait::Draft(_) | Wait::Checks { .. } => false,
+            // A request's rows are numbered as drawn (`drawer_ask::request_choices`). No bare key allows a step that cannot be undone.
+            Wait::Request(p) => {
+                let Some(d) = crate::drawer_ask::request_choices(p).get(n).copied() else { return false };
+                if p.destructive && d == Decision::AllowOnce {
+                    self.say("This step cannot be undone, so no key allows it: press its Allow once row.", false);
+                } else {
+                    self.decide(&p.id, d);
+                }
+                true
+            }
+            Wait::Draft(_) | Wait::Checks { .. } => false,
         }
     }
 
@@ -473,9 +483,32 @@ pub fn keys(s: &mut App, ev: &KeyEvent, tx: &mut Tx, digit: Option<usize>) -> bo
     false
 }
 
-/// The pager's line at the top of the card: where the person is ("2 of 4"), ‹ ›, and the key for the next.
-fn pager_row(t: &Theme, at: usize, len: usize) -> El {
+/// The pager: where the person is ("2 of 4"), ‹ › and the key for the next. In a card it is a line of its own at the top; in the
+/// drawer (`Frame::Drawer`) it is small and quiet, at the right of the head line.
+fn pager_row(t: &Theme, at: usize, len: usize, frame: Frame) -> El {
     let (prev, next): (PressTx<App>, PressTx<App>) = (Rc::new(|s: &mut App, _: &mut Tx| s.wait_step(-1)), Rc::new(|s: &mut App, _: &mut Tx| s.wait_step(1)));
+    if frame == Frame::Drawer {
+        let step = |key: &str, name: &str, icon: &'static rune::Icon, off: bool, press: PressTx<App>| {
+            let mut b = row().key(key.to_owned()).role("button").label(name.to_owned()).help(name.to_owned()).focusable(!off).size(20.0, 20.0).center().radius(6.0).round_as(t).child(crate::ui::base::glyph(icon, 12.0, if off { t.ink_faint().alpha(0.4) } else { t.ink_faint() }));
+            if off {
+                b = b.disabled(true);
+            } else {
+                b = b.hover(t.c.hover).on_press_tx(move |s: &mut App, tx: &mut Tx| press(s, tx));
+            }
+            b
+        };
+        return row()
+            .key("waiting-pager")
+            .role("group")
+            .label(format!("{} of {len}", at + 1))
+            .gap(2.0)
+            .center_y()
+            .child(step("waiting-prev", "Previous ask", &icons::CHEVRON_LEFT, at == 0, prev))
+            .child(text(format!("{} of {len}", at + 1)).key("waiting-place").font(tabular(t.ty.xs)).color(t.ink_faint()).a11y_hidden())
+            .child(step("waiting-next", "Next ask", &icons::CHEVRON_RIGHT, at + 1 == len, next))
+            .child(el().w(6.0))
+            .child(crate::ui::kbd::Kbd::new("waiting-keys", "⇧⌘.").build(t).a11y_hidden());
+    }
     row()
         .key("waiting-pager")
         .role("group")
@@ -492,7 +525,7 @@ fn pager_row(t: &Theme, at: usize, len: usize) -> El {
 }
 
 /// Checks that still failed after three tries: what fails in the daemon's words, Try again (⌘↩) and Leave it.
-fn checks_card(t: &Theme, item: &str, text: &str, next: Option<&str>, pager: Option<El>) -> El {
+fn checks_card(t: &Theme, item: &str, text: &str, next: Option<&str>, pager: Option<El>, frame: Frame) -> El {
     let key = crate::state::need_key(item);
     let mut body = col().w_full().gap(t.space.at(3.0));
     if let Some(n) = next {
@@ -508,14 +541,21 @@ fn checks_card(t: &Theme, item: &str, text: &str, next: Option<&str>, pager: Opt
         s.settle_focus();
     });
     body = body.child(row().key(format!("{key}-answers")).w_full().gap(t.space.at(2.0)).center_y().child(again.build(t)).child(leave.build(t)));
-    crate::ask_card::paged_card(t, "waiting-checks", text, None, text.to_owned(), body, pager)
+    let head = crate::ask_card::DrawerHead { icon: &icons::CIRCLE_X, kind: "Checks still fail".to_owned(), red: false, title: text.to_owned(), under: None };
+    crate::ask_card::paged_card(t, frame, "waiting-checks", text, None, text.to_owned(), body, pager, &head)
 }
 
-/// The tallest the card grows before it scrolls.
+/// The tallest the ask grows before it scrolls.
 const CARD_MAX: f32 = 340.0;
 
-/// The card above the composer: the ask on show, with its pager when more than one waits. None when nothing waits.
-pub fn card(s: &App, t: &Theme, task: &Task) -> Option<El> {
+/// The tallest the drawer's ask grows: over half the window, so the answers and the reason stay in sight.
+fn drawer_max() -> f32 {
+    (crate::sidebar_lab::HEIGHT.with(std::cell::Cell::get) * 0.55).clamp(300.0, 460.0)
+}
+
+/// The ask on show, with its pager when more than one waits: in the composer's drawer, or (`Frame::Card`) as the card above a
+/// kitten's foot. None when nothing waits.
+pub fn card(s: &App, t: &Theme, task: &Task, frame: Frame) -> Option<El> {
     let waits = s.waits();
     if waits.is_empty() {
         return None;
@@ -523,19 +563,19 @@ pub fn card(s: &App, t: &Theme, task: &Task) -> Option<El> {
     let len = waits.len();
     let at = s.wait_page(&waits).min(len - 1);
     let together = waits.iter().filter(|w| w.is_question()).count() > 1;
-    let pager = (len > 1).then(|| pager_row(t, at, len));
+    let pager = (len > 1).then(|| pager_row(t, at, len, frame));
     let who = task.subagent_name().unwrap_or_else(|| "Claude".to_owned());
     let inner = match &waits[at] {
-        Wait::Checks { item, text, next, .. } => checks_card(t, item, text, next.as_deref(), pager),
-        Wait::Request(p) | Wait::Ask(p) | Wait::Draft(p) => crate::turn::request_card(s, t, p, &who, s.typing_in_composer(), pager, Some(together)),
+        Wait::Checks { item, text, next, .. } => checks_card(t, item, text, next.as_deref(), pager, frame),
+        Wait::Request(p) | Wait::Ask(p) | Wait::Draft(p) => crate::turn::request_card(s, t, p, &who, s.typing_in_composer(), pager, Some(together), frame),
         Wait::Question { run, .. } => {
             let run = s.book()?.runs.iter().find(|r| &r.id == run)?;
-            crate::subagents_view::question_card(s, t, task, run, pager, together)?
+            crate::subagents_view::question_card(s, t, task, run, pager, together, frame)?
         }
     };
     let label = if len > 1 { format!("Waiting for you, {} of {len}", at + 1) } else { "Waiting for you".to_owned() };
-    // A tall card (a plan, several questions) scrolls inside its own height, so the conversation above it keeps room.
-    Some(col().key("waiting").role("region").label(label).w_full().max_h(CARD_MAX).scroll(rune::ScrollSpec { stick_bottom: false }).child(inner))
+    // A tall ask (a plan, several questions) scrolls inside its own height, so the conversation above it keeps room.
+    Some(col().key("waiting").role("region").label(label).w_full().max_h(if frame == Frame::Drawer { drawer_max() } else { CARD_MAX }).scroll(rune::ScrollSpec { stick_bottom: false }).child(inner))
 }
 
 #[cfg(test)]

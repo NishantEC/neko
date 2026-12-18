@@ -631,7 +631,7 @@ fn kitten_body(s: &App, t: &Theme, kitten: &TaskId, layer: &mut Vec<El>) -> El {
     let waiting: Vec<El> = s
         .books
         .get(kitten)
-        .map(|b| b.permissions.values().filter(|p| p.state == neko_protocol::PermissionState::Pending && p.person.is_none() && !s.stopping.contains(&p.run)).map(|p| col().key(format!("pane-kitten-waiting-{}", p.id.0)).w_full().px(t.space.at(4.0)).pb(t.space.at(3.0)).child(crate::turn::request_card_with(s, t, p, &who_asks, false, None, None, false))).collect())
+        .map(|b| b.permissions.values().filter(|p| p.state == neko_protocol::PermissionState::Pending && p.person.is_none() && !s.stopping.contains(&p.run)).map(|p| col().key(format!("pane-kitten-waiting-{}", p.id.0)).w_full().px(t.space.at(4.0)).pb(t.space.at(3.0)).child(crate::turn::request_card_with(s, t, p, &who_asks, false, None, None, false, crate::ask_card::Frame::Card))).collect())
         .unwrap_or_default();
     col().key("pane-kitten").w_full().grow(1.0).min_h(0.0).child(top).child(el().w_full().h(1.0).fill(t.c.line).a11y_hidden()).child(col().w_full().grow(1.0).min_h(0.0).child(conversation)).children(waiting)
 }

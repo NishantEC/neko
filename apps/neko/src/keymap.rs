@@ -170,7 +170,7 @@ fn build() -> Vec<Command> {
     };
     fixed("allow-request", "Allow the waiting request once", "A request is waiting", Thread, Some("cmd+return"), None, "permission approve allow return");
     fixed("deny-request", "Deny the waiting request", "A request is waiting", Thread, Some("cmd+backspace"), None, "permission deny no delete");
-    fixed("pager-digit", "Pick an answer on the card above the composer", "A card waits and no box has the keyboard", Thread, None, Some("1 2 3 …"), "ask question answer option digit number");
+    fixed("pager-digit", "Pick an answer in the drawer on the composer", "A card waits and no box has the keyboard", Thread, None, Some("1 2 3 …"), "ask question answer option digit number");
     fixed("undo-toast", "Take back what the newest toast offers", "A toast offers Undo", Anywhere, Some("cmd+z"), None, "undo");
     fixed("escape", "Close, go back or give focus back (on a request's own card: deny it)", "Anywhere", Anywhere, Some("escape"), None, "back deny");
     fixed("composer-send", "Send", "Composer focused", Composer, Some("return"), None, "enter");

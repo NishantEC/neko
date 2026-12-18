@@ -9,7 +9,7 @@ use std::collections::{BTreeSet, HashMap, HashSet};
 use std::rc::Rc;
 
 use neko_protocol::{AskQuestion, Decision, Permission, PermissionId, QuestionAnswer, Request, RunId, TaskId};
-use rune::{El, TextEdit, col, el, row, text};
+use rune::{El, Icon, TextEdit, col, el, row, text};
 use rune_ui_style::{ButtonVariant, Size, weight};
 
 use crate::needs_view::answer;
@@ -36,6 +36,26 @@ pub struct AskUi {
     /// A draft card (the Outbox, `draft_card.rs`): its fields are boxes the person edits, by field key.
     pub draft_edit: bool,
     pub draft_fields: HashMap<String, TextEdit>,
+}
+
+/// Where an ask is drawn: the raised, bordered card (Needs you's list, a kitten's own page), or the composer's drawer, which has
+/// no chrome of its own (the drawer's tint is its ground) and numbers its answers (`drawer_ask.rs`).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Frame {
+    #[default]
+    Card,
+    Drawer,
+}
+
+/// What the head of an ask in the drawer says: a glyph and the kind in a word (amber, or red when it cannot be undone), the title
+/// under them and, when there is one, a quiet line under the title.
+#[derive(Clone, Debug)]
+pub struct DrawerHead {
+    pub icon: &'static Icon,
+    pub kind: String,
+    pub red: bool,
+    pub title: String,
+    pub under: Option<String>,
 }
 
 /// The words with a capital first letter.
@@ -261,7 +281,10 @@ fn typed_row(t: &Theme, key: &str, edit: &TextEdit, name: String, placeholder: &
 /// the box when it offered none. `open` goes at the end of the controls (Needs you's "Open thread"), none inline. `paged`: the card
 /// above the composer (`pager.rs`); `Some(true)` when other asks wait with it, so a pick is kept and one Submit sends them all.
 #[allow(clippy::too_many_arguments)]
-pub fn question_answers(s: &App, t: &Theme, item: &str, task: &TaskId, run: &RunId, title: &str, options: &[String], open: Option<El>, paged: Option<bool>) -> El {
+pub fn question_answers(s: &App, t: &Theme, item: &str, task: &TaskId, run: &RunId, title: &str, options: &[String], open: Option<El>, paged: Option<bool>, frame: Frame) -> El {
+    if frame == Frame::Drawer {
+        return crate::drawer_ask::question(s, t, item, task, run, title, options, paged == Some(true));
+    }
     let key = need_key(item);
     let together = paged == Some(true);
     let other = s.ask_ui.get(item).is_some_and(|u| u.other_open.contains(&0));
@@ -334,7 +357,10 @@ pub fn submit_row(t: &Theme, key: &str, count: usize, ready: bool) -> El {
 /// description beside it, "Recommended" when the model marked one), "Other…" for the person's own words; Send when the answer is more
 /// than one click. `paged`: the card above the composer (`pager.rs`): picks are kept, digits pick, and one Submit sends them (all of
 /// the thread's asks together when `Some(true)`).
-pub fn askq_answers(s: &App, t: &Theme, item: &str, perm: &Permission, questions: &[AskQuestion], open: Option<El>, paged: Option<bool>) -> El {
+pub fn askq_answers(s: &App, t: &Theme, item: &str, perm: &Permission, questions: &[AskQuestion], open: Option<El>, paged: Option<bool>, frame: Frame) -> El {
+    if frame == Frame::Drawer {
+        return crate::drawer_ask::askq(s, t, item, perm, questions, paged == Some(true));
+    }
     let key = need_key(item);
     let ui = s.ask_ui.get(item).cloned().unwrap_or_default();
     let together = paged == Some(true);
@@ -401,7 +427,10 @@ pub fn askq_answers(s: &App, t: &Theme, item: &str, perm: &Permission, questions
 }
 
 /// The plan, as Markdown, and its answers: Approve (the default), or "Keep planning…" with a note for the agent. No "Always".
-pub fn plan_answers(s: &App, t: &Theme, item: &str, perm: &Permission, plan: &str, open: Option<El>) -> El {
+pub fn plan_answers(s: &App, t: &Theme, item: &str, perm: &Permission, plan: &str, open: Option<El>, frame: Frame) -> El {
+    if frame == Frame::Drawer {
+        return crate::drawer_ask::plan(s, t, item, perm, plan);
+    }
     let key = need_key(item);
     let ui = s.ask_ui.get(item).cloned().unwrap_or_default();
     let mut c = col().key(format!("{key}-ask")).w_full().gap(t.space.at(3.0));
@@ -428,13 +457,11 @@ pub fn plan_answers(s: &App, t: &Theme, item: &str, perm: &Permission, plan: &st
 }
 
 /// A card in the thread where the question waits: led by what it is (the amber mark and the leader's words), what is asked, and the
-/// answers, in the raised card a request has.
-pub fn inline_card(t: &Theme, key: &str, leader: &str, under: Option<&str>, label: String, body: El) -> El {
-    paged_card(t, key, leader, under, label, body, None)
-}
-
-/// [`inline_card`] with the pager's line ("1 of 3", ‹ ›) at the top of the card (`pager.rs`).
-pub fn paged_card(t: &Theme, key: &str, leader: &str, under: Option<&str>, label: String, body: El, pager: Option<El>) -> El {
+/// answers, in the raised card a request has. In the drawer (`Frame::Drawer`) the head is `head` instead and nothing is raised.
+pub fn paged_card(t: &Theme, frame: Frame, key: &str, leader: &str, under: Option<&str>, label: String, body: El, pager: Option<El>, head: &DrawerHead) -> El {
+    if frame == Frame::Drawer {
+        return crate::drawer_ask::frame(t, key, label, head, body, pager);
+    }
     let head = row()
         .w_full()
         .gap(t.space.at(2.5))

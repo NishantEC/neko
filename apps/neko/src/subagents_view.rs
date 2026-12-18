@@ -324,7 +324,7 @@ pub fn question_block(s: &App, t: &Theme, task: &Task, _last: Option<&neko_proto
 /// The question the person has, as the card above the composer (`pager.rs`): one card, as in Needs you (`ask_card.rs`), led by a verb
 /// phrase, whose it is in the quiet line under it. `pager` is the line at its top when other asks wait; `together`: several questions
 /// wait and one Submit sends them all.
-pub fn question_card(s: &App, t: &Theme, task: &Task, run: &neko_protocol::Run, pager: Option<El>, together: bool) -> Option<El> {
+pub fn question_card(s: &App, t: &Theme, task: &Task, run: &neko_protocol::Run, pager: Option<El>, together: bool, frame: crate::ask_card::Frame) -> Option<El> {
     let a = run.ask.as_ref().filter(|a| a.to == neko_protocol::AskTo::Person)?;
     let (kitten, via) = match a.chain.split_first() {
         Some((k, rest)) => (Some(k.as_str()), rest.to_vec()),
@@ -337,11 +337,16 @@ pub fn question_card(s: &App, t: &Theme, task: &Task, run: &neko_protocol::Run, 
     let under = [crate::subagents::question_under(kitten, &via), a.unanswered.then(|| "Claude did not answer it, so Neko passed it to you.".to_owned())].into_iter().flatten().collect::<Vec<_>>().join(". ");
     let item = crate::ask_card::question_item(&run.id);
     let words = text(a.text.clone()).key(crate::task_view::kk("question-words".into())).font(t.ty.md).color(t.ink()).wrap().min_w(0.0).selectable(true);
-    let answers = crate::ask_card::question_answers(s, t, &item, &task.id, &run.id, &task.title, &a.options, None, Some(together));
-    let body = col().w_full().gap(t.space.at(3.0)).child(words).child(answers);
+    let answers = crate::ask_card::question_answers(s, t, &item, &task.id, &run.id, &task.title, &a.options, None, Some(together), frame);
+    // In the drawer the question is the title, said once.
+    let body = if frame == crate::ask_card::Frame::Drawer { answers } else { col().w_full().gap(t.space.at(3.0)).child(words).child(answers) };
     let label = format!("{leader}: {}", a.text);
     let under = (!under.is_empty()).then_some(under);
-    Some(crate::ask_card::paged_card(t, &crate::task_view::kk("question-block".into()), &leader, under.as_deref(), label, body, pager))
+    let head = crate::ask_card::DrawerHead { icon: &crate::icons::HELP, kind: match kitten {
+        Some(k) => format!("{} asks", name(k)),
+        None => "Claude asks".to_owned(),
+    }, red: false, title: a.text.clone(), under: under.clone() };
+    Some(crate::ask_card::paged_card(t, frame, &crate::task_view::kk("question-block".into()), &leader, under.as_deref(), label, body, pager, &head))
 }
 
 fn capital(s: &str) -> String {
