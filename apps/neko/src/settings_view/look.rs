@@ -137,7 +137,7 @@ impl Group {
 }
 
 fn hairline(t: &Theme, key: &str, from: f32) -> El {
-    row().key(key.to_owned()).w_full().pl(from).pr(PAD_X).child(el().grow(1.0).h(1.0).fill(t.c.line)).a11y_hidden()
+    row().key(key.to_owned()).w_full().pl(from).pr(PAD_X).child(el().key(format!("{key}-rule")).grow(1.0).h(1.0).fill(t.c.line)).a11y_hidden()
 }
 
 /// The icon tile: a small rounded square on the box's own tint, the glyph in the second ink.

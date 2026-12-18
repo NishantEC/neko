@@ -166,9 +166,7 @@ fn init() -> App {
     let grouping = threads::Grouping::from_key(&prefs.get::<String>(GROUPING_KEY).unwrap_or_default());
     let (show_settled, show_archived) = (prefs.get::<bool>(SHOW_SETTLED_KEY).unwrap_or(false), prefs.get::<bool>(SHOW_ARCHIVED_KEY).unwrap_or(false));
     // Settings ▸ Appearance: the mode (told to the window at the first poll), the text size and the width of a thread's messages.
-    let mode = appearance::Mode::from_key(&prefs.get::<String>(appearance::MODE_KEY).unwrap_or_default());
-    let text_size = appearance::TextSize::from_key(&prefs.get::<String>(appearance::TEXT_KEY).unwrap_or_default());
-    let conversation_width = appearance::Width::from_key(&prefs.get::<String>(appearance::WIDTH_KEY).unwrap_or_default());
+    let (mode, text_size, conversation_width) = appearance::load(&prefs);
     let lab_fx = if mode == appearance::Mode::System { Vec::new() } else { vec![sidebar_lab::LabFx::Scheme(mode.forced())] };
     // The real window posts real notifications; everything else keeps the recorder `App::default` gives.
     let mut notifier = notify::Notifier::new(Box::new(notify::System));

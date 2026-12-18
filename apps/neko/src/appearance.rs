@@ -186,9 +186,26 @@ pub fn measure() -> f32 {
     }
 }
 
-fn save(key: &'static str, value: String) {
+/// What the prefs hold: the three choices, the defaults for what is missing or unknown.
+pub fn load(prefs: &rune::prefs::Prefs) -> (Mode, TextSize, Width) {
+    (
+        Mode::from_key(&prefs.get::<String>(MODE_KEY).unwrap_or_default()),
+        TextSize::from_key(&prefs.get::<String>(TEXT_KEY).unwrap_or_default()),
+        Width::from_key(&prefs.get::<String>(WIDTH_KEY).unwrap_or_default()),
+    )
+}
+
+/// Keeps the three choices in `prefs`.
+pub fn store(prefs: &mut rune::prefs::Prefs, mode: Mode, text: TextSize, width: Width) -> Result<(), rune::prefs::PrefsError> {
+    prefs.set(MODE_KEY, mode.key())?;
+    prefs.set(TEXT_KEY, &text.key())?;
+    prefs.set(WIDTH_KEY, width.key())
+}
+
+/// Keeps what is chosen now in the app's own prefs, on a thread of its own (the same way the sidebar's grouping is kept).
+fn save(mode: Mode, text: TextSize, width: Width) {
     let _ = std::thread::Builder::new().name("neko-prefs".into()).spawn(move || {
-        let _ = rune::prefs::Prefs::open(crate::PREFS_ID).set(key, &value);
+        let _ = store(&mut rune::prefs::Prefs::open(crate::PREFS_ID), mode, text, width);
     });
 }
 
@@ -201,21 +218,21 @@ impl App {
         self.mode = mode;
         self.lab_fx.push(crate::sidebar_lab::LabFx::Scheme(mode.forced()));
         if self.persist {
-            save(MODE_KEY, mode.key().to_owned());
+            save(mode, self.text_size, self.conversation_width);
         }
     }
 
     pub fn set_text_size(&mut self, size: TextSize) {
         self.text_size = size;
         if self.persist {
-            save(TEXT_KEY, size.key());
+            save(self.mode, size, self.conversation_width);
         }
     }
 
     pub fn set_conversation_width(&mut self, width: Width) {
         self.conversation_width = width;
         if self.persist {
-            save(WIDTH_KEY, width.key().to_owned());
+            save(self.mode, self.text_size, width);
         }
     }
 }

@@ -1,4 +1,4 @@
-//! Settings as a page list (docs/knowledge/app-shell.md, "Settings"): eleven pages down the left, one page at a time, a search that
+//! Settings as a page list (docs/knowledge/app-shell.md, "Settings"): thirteen pages down the left, one page at a time, a search that
 //! narrows the list, says what matched and marks it on the page, and every setting there was before still reachable on its page.
 
 mod support;
@@ -38,13 +38,13 @@ fn type_in_search(rt: &mut Runtime<App>, words: &str) {
 }
 
 #[test]
-fn the_list_has_twelve_pages_in_order_and_no_segmented_control() {
+fn the_list_has_thirteen_pages_in_order_and_no_segmented_control() {
     let rt = runtime((1200.0, 800.0), false, scene("settings"));
     let rows: Vec<String> = rt.elements().into_iter().filter_map(|e| e.key).filter(|k| k.starts_with("settings-page-") && k != "settings-page-title").collect();
     let want: Vec<String> = Page::ALL.iter().map(|p| p.key()).collect();
     assert_eq!(rows, want);
     let titles: Vec<&str> = Page::ALL.iter().map(|p| p.title()).collect();
-    assert_eq!(titles, ["General", "Agents & models", "Accounts", "Permissions", "Projects", "Cats", "Kittens", "Schedules & wakes", "Notifications", "Plugins", "Shortcuts", "Storage"]);
+    assert_eq!(titles, ["General", "Appearance", "Agents & models", "Accounts", "Permissions", "Projects", "Cats", "Kittens", "Schedules & wakes", "Notifications", "Plugins", "Shortcuts", "Storage"]);
     assert!(!rt.elements().iter().any(|e| e.key.as_deref().is_some_and(|k| k.starts_with("settings-page-") && k[14..].parse::<usize>().is_ok())), "no numbered segment is left");
     assert_eq!(text_of(&rt, "settings-title"), "Settings");
     assert_eq!(text_of(&rt, "settings-page-title"), "General", "Settings opens on General the first time");
@@ -69,6 +69,7 @@ fn every_setting_there_was_is_on_its_page() {
     let mut rt = settings();
     let homes: &[(Page, &[&str])] = &[
         (Page::General, &["settings-sending", "settings-grouping", "settings-show-settled", "settings-show-archived", "settings-auto-settle", "settings-keep-awake", "settings-resume-after-restart"]),
+        (Page::Appearance, &["settings-mode", "settings-text-size", "settings-conversation-width", "settings-increase-contrast", "settings-reduce-motion"]),
         (Page::Agents, &["agent-claude", "settings-runtime", "settings-model"]),
         (Page::Permissions, &["settings-mode", "settings-rules", "settings-kitten-access"]),
         (Page::Projects, &["settings-add-workspace", "settings-branches"]),
@@ -230,8 +231,11 @@ fn every_scene_that_says_a_settings_arrow_names_a_page(k: usize) {
             let rt = runtime(size, false, *f);
             for e in rt.elements() {
                 if let Some(t) = e.text.filter(|t| t.contains(arrow)) {
-                    let after = t.split(arrow).nth(1).unwrap_or("");
-                    assert!(names_a_page(after), "scene {name}: {t:?}");
+                    // Neko's own settings only, as in the source check: "System Settings ▸ Accessibility" is the Mac's.
+                    for (i, _) in t.match_indices(arrow).filter(|(i, _)| !t[..*i].ends_with("System ")) {
+                        let after = &t[i + arrow.len()..];
+                        assert!(names_a_page(after), "scene {name}: {t:?}");
+                    }
                 }
             }
         }

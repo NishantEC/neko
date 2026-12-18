@@ -328,6 +328,9 @@ line (`subagents_view::waiting_line`) lost their inset, so their marks stand on 
 rune-ui 0.13.2), the permission line, the rules-changed note and the clowder's and timers' waiting lines. Notices, the kitten card, the answer
 and the change line already started there. The row's hover tint still reaches past the edge, as T3's does.
 
+**A compact Switch (asked 2026-12-18, not yet made).** Settings' rows use a 28 by 17 switch (`settings_view::look::switch`, Neko's own
+drawing); rune-ui's Switch is 36 by 22. A `Switch::compact()` in rune-ui would let Neko drop its own.
+
 ## The right pane
 
 Native and calm: a hairline at its edge (rune-ui's Split handle), in the window's card with no fill of its own (so it reads as part
@@ -416,12 +419,31 @@ gains a second line in the faint ink naming what matched (52 points, a two-line 
 a cat's head (cats), a paw (Kittens) and a drive (Storage); the rest are rune-ui's (gear, sparkle, shield, folder, bell, plug, ⌘)
 and Neko's Schedules arrows.
 
-The page: its name in the xl step, then sections a 32 point gap apart, each a md semibold heading, an optional line on what it is for
-in the second ink, and its controls; facts under them in the small step and the faint ink. Cards (an agent CLI, a project, a cat)
-keep their slab. A found option is marked with the identity colour's quiet tint, spread 8 points past its edges, rounded, so the page
-does not move when the search changes. Renders: the `settings-*` scenes (`settings`, `-agents`, `-permissions`, `-ask`,
-`-full-access`, `-signed-out`, `-workspaces`, `-cats`, `-kittens`, `-briefing`, `-notifications*`, `-shortcuts`, `-storage`, `-undo`,
-`-search-undo`, `-search-notify`, `-search-miso`, `-search-none`) and `plugins*`, light and dark at 1200 by 800 and 760 by 560.
+The page ("Mac inset with icons", the owner's pick, 2026-12-18): one column at most 600 points wide, centred. Its name is a quiet
+15 point semibold line on the box's text inset, 14 points above the first group. Tokens, all in `settings_view/look.rs`:
+
+| Part | Value |
+| --- | --- |
+| Group gap | 20 |
+| Section name | 12 point semibold, `ink_faint`, inset 12, 6 above the box |
+| Box | radius 10 (continuous), fill `ink` at 0.045 alpha (it follows the theme, light and dark), no ring, no shadow |
+| Footnote | 12 point (`xs`), `ink_faint`, inset 12, 6 under the box |
+| Row | min height 44, padding 8 vertical and 12 horizontal, gap 10; stacked content at x = 46 |
+| Icon tile | 24 square, radius 6, the box's own tint, a 15 point glyph in `ink_muted` |
+| Name, description | 13 point (`sm`) in `ink`; 12 point (`xs`) in `ink_faint`, wrapping |
+| Control | 14 from the text |
+| Hairline | `t.c.line`, from x = 46 to 12 from the right, between rows only |
+| Small switch | 28 by 17, 2 point padding, a white disc; the identity colour on, the ink at 0.16 (0.22 in dark) off |
+| Link | the accent ink, 13 point, "Name ›" |
+
+Cards (an agent CLI, a project, a cat, an account) are rows of a box, not slabs; a plugin's detail card is a box of its own. The
+Appearance page's mode tiles are small drawings of Neko built from the theme's own surfaces in each mode (the window's ground, the
+card, three lines, a pill), 98 points tall, a 1 point hairline round them and a 2 point identity ring on the chosen one. A found
+option is marked with the identity colour's quiet tint (a group: 8 points past its edges; a row: over the row inside its box). Neko
+draws four more glyphs for the page: palette, text size, width and contrast (and a motion, a sun and an arrow out). Renders: the
+`settings-*` scenes (`settings`, `-appearance`, `-agents`, `-permissions`, `-ask`, `-full-access`, `-signed-out`, `-workspaces`,
+`-cats`, `-kittens`, `-briefing`, `-notifications*`, `-shortcuts`, `-storage`, `-undo`, `-search-undo`, `-search-notify`,
+`-search-miso`, `-search-none`) and `plugins*`, light and dark at 1200 by 800 and 760 by 560.
 
 ## One mark per state (roast batch 7)
 

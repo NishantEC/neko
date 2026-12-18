@@ -21,7 +21,8 @@
 | `cattain.rs`, `cattain_view.rs` | A cat (`cats.md`): opening its own thread, its files and the words being edited in them, its Profile's changes; its band lead, the head of its turns, its intro, and the pane's Overview, Digest, Files and Profile. |
 | `terminal.rs`, `terminal_view.rs` | A thread's terminals and dev server: what the daemon last said, keys as a terminal's bytes, scrolling, Send to Claude, the polling; the grid of mono rows with colour spans, the bar, Overview's Terminal section and the Project page's Dev server (`terminal.md`). |
 | `pane.rs`, `pane_view.rs`, `review_view.rs` | The right pane: its state and words (open or shut, width, the tabs, each thread's overview), its drawing (header with tabs, Overview, a kitten's tab, the sheet), and the Changes tab (the files as rune-ui's Diff, the source switch, Undo, Redo, Copy diff). |
-| `settings_view/` | Settings (⌘,): the page list and its search (`mod.rs`: `Page`, the search's entries, `Found`, the marks) and one file per page (`general.rs` … `storage.rs`; Plugins' page is `plugins_view::page`). |
+| `settings_view/` | Settings (⌘,): the page list and its search (`mod.rs`: `Page`, the search's entries, `Found`, the marks), the group and row kit every page is built from (`look.rs`) and one file per page (`general.rs`, `appearance.rs` … `storage.rs`; Plugins' page is `plugins_view::page`, Accounts' `accounts_view::page`). |
+| `appearance.rs` | The three view preferences of Settings ▸ Appearance (mode, text size, conversation width): their keys in the app's prefs, `App::set_mode` and friends, and the column and measure a thread reads (`column()`, `measure()`). |
 | `rounds.rs`, `rounds_view.rs` | Schedules (⌘3): the words for schedules and times, the New schedule / Edit panel's form; the page of cards and the panel (`rounds.md`). |
 | `briefing.rs`, `briefing_view.rs` | The Catch up (⌘4): the words for a window, a schedule line and the totals, the state it keeps; the page (`briefing.md`). |
 | `plugins.rs`, `plugins_view.rs` | Plugins: the words for a state, a check and an ask; the Add sheet's state, read live with the daemon's own `parse_mcp_json`; Settings ▸ Plugins, the Add sheet, the approval block Inbox shares, a cat's plugins (`plugins.md`). |
@@ -493,6 +494,7 @@ and well-made Mac apps do. The segmented control is gone.
   | Page (`slug`) | On it |
   | --- | --- |
   | General (`general`) | While Claude works (a link to Shortcuts); Threads in the sidebar: Group threads (By project, One list), Show put away threads, Show archived threads (the View menu's choices, kept in step); the auto-settle week said as a fact |
+  | Appearance (`appearance`) | Mode (System, Light, Dark, a small picture of Neko each); Text size (Small, Default, Large, Larger: 90, 100, 115, 130 percent) with a live sample line; Conversation width (Comfortable, Wide, Full); From macOS: Increase contrast and Reduce motion as the Mac reports them, read-only (see "Appearance" below) |
   | Agents & models (`agents`) | The agent CLIs found, with install and sign-in lines; New threads use; Model (Neko chooses none: the CLI's own applies) |
   | Permissions (`permissions`) | The three modes, the line on what the person's Claude Code rules allow (in Follow), the full-access warning; Kittens: never more access than their thread (said, not a switch) |
   | Projects (`projects`) | Each project with its folder and thread count, Rename…, Reveal in Finder or Locate…, Remove…; Add project…; Worktree branches (`neko/…`) |
@@ -504,19 +506,42 @@ and well-made Mac apps do. The segmented control is gone.
   | Shortcuts (`shortcuts`) | Every command with its key and when it works, a filter, Edit and Reset on each row, Reset all, and the send keys' jobs (see "Shortcuts") |
   | Storage (`storage`) | Undo history with Clear undo history… (moved from Workspaces); Worktrees (what is kept and tidied); Archived threads (how many, where to find them) |
 
-- **The page** (`settings-scroll`, `settings-<slug>-page`) starts with its name (level 2, xl, `settings-page-title`); its sections are
-  level 3 and their parts level 4. A page another replaces is gone in that frame (`view::page_swap`). Settings opens on the page it was last
+- **The page** (`settings-scroll`, `settings-<slug>-page`) is one column at most 600 points wide, centred, and starts with its name (level 2,
+  15 points semibold, `settings-page-title`, on the box's text inset); then its groups, 20 points apart. A group (`look::Group`) is a
+  section name (level 3, 12 points semibold, the faint ink, 6 points above the box), the box (role group, labelled with the name:
+  radius 10, the ink at 4.5 percent, no ring, no shadow) and an optional footnote (12 points, faint, 6 points under, on the 12 point
+  inset). A row (`look::Row`) is at least 44 tall, 8 and 12 of padding, 10 between: a 24 point icon tile (radius 6, the box's own tint,
+  a 15 point glyph in the second ink), the name (13 points) over a description (12 points, faint, wrapping), and the control at the
+  right, 14 points from the text. A hairline sits between rows, from the text edge (46) to 12 from the right, never above the first
+  row. A row that needs room (a list, a card, a form) is "stacked": its content stands under its text at the text's inset. Controls:
+  the small switch (`look::switch`, 28 by 17, the identity colour on; rune-ui's is 36 by 22, so a compact size is an upstream ask),
+  a small segmented control for two to four short choices, "Name ›" for a row that opens another page, a faint value for a read-only
+  fact. Each control carries its row's name and description to assistive technology, and the row's own words are then hidden from
+  it. A page another replaces is gone in that frame (`view::page_swap`). A page another replaces is gone in that frame (`view::page_swap`). Settings opens on the page it was last
   on (General the first time), with the search empty.
 - **Search** (`settings-search`, rune-ui's `Input::search`, at the top of the list; ⌘F goes to it) matches every word typed against each
   page's name and words and each option's name and words (`settings_view::OPTIONS`, and the names of agents, projects, cats, plugins
   and every shortcut). The list keeps only the pages that have a match, each row's second line naming what matched ("Undo history"); the
-  options found are marked on the page (`<key>-found`: the identity colour's quiet tint, spread a few points past the option's edges, so
-  nothing moves). When the page in view is not in the list any more, the page that fits best takes its place (a page's own name or words
+  options found are marked on the page (`<key>-found`: the identity colour's quiet tint, spread a few points past a group's edges or laid
+  over a row inside its box, so nothing moves). When the page in view is not in the list any more, the page that fits best takes its place (a page's own name or words
   first, then an option's name, then its other words; the list's order on a tie), so "undo" shows Storage though ⌘Z on Shortcuts also says
   undo. Return opens the best page. With no match the list says `No results for “…”` (`settings-no-results`) and the page stays. Escape
   in the field empties it first.
 - **Search (⌘K)** has a Settings tab built from this same index (`settings_view::entries`): every page and option; choosing one opens the
   page and marks the option (`App::settings_mark`, `search.md`).
+- **Appearance** (`settings_view/appearance.rs`, `appearance.rs`). These are this Mac's own view preferences, kept in the app's prefs
+  (`appearance-mode`, `appearance-text-size`, `appearance-conversation-width`) like the sidebar's grouping, never in the daemon.
+  Defaults: System, Default, Comfortable. **Mode**: three tiles (`settings-mode-system|light|dark`, a radio group), each a drawn
+  picture of Neko in that mode (System is split from top to bottom, light left, dark right), a 2 point identity ring on the chosen one.
+  Light and Dark force the window's appearance through the same path the Sidebar lab uses (`LabFx::Scheme`, then `tx.set_color_scheme`),
+  and the view takes that mode for its theme (the lab's choice first while it is open); System lets the Mac decide again. **Text size**
+  scales every step of the theme's type ramp in the theme file before it is read (`view::theme_scaled`: sizes to half points, line
+  heights to whole points, tracking in proportion), so the kit's menus and key caps follow; control heights are not in the ramp and keep
+  theirs. **Conversation width**: Comfortable is `view::COLUMN` (680) and `MEASURE` (528), Wide is 1.3 times each, Full has no end (the
+  pane's width less its padding); the thread, its right pane's transcript and the composer's column read `appearance::column()` and
+  `measure()`. **From macOS** shows Increase Contrast (`cx.system_increased_contrast()`) and Reduce Motion (`cx.is_reduced_motion()`)
+  as On or Off, each with an arrow that opens System Settings ▸ Accessibility ▸ Display; Neko does not change either. Not yet: Neko's
+  colours do not change under Increase contrast.
 - **Not yet:** the auto-settle week as a choice, the right pane's default and Open at login need settings the daemon does not keep, so
   General says the week as a fact and has neither of the others; remapping a key.
 
