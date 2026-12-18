@@ -33,7 +33,7 @@ fn rig(name: &str) -> Rig {
     let dir = temp_dir(name);
     let record = dir.join("record.jsonl");
     let r = record.to_string_lossy().into_owned();
-    Rig { d: Daemon::start_with(dir, &[("NEKO_FAKE_RECORD", &r), ("NEKO_WAKE_BATCH_MS", "300"), ("NEKO_DEBUG_CLOCK", "1")]), record }
+    Rig { d: Daemon::start_with(dir, &[("NEKO_FAKE_RECORD", &r), ("NEKO_WAKE_BATCH_MS", "300"), ("NEKO_DEBUG_CLOCK", "1"), ("NEKO_FSEVENTS_LATENCY_MS", "100"), ("NEKO_OWN_CHANGES_MS", "400")]), record }
 }
 
 impl Rig {
@@ -152,9 +152,9 @@ fn a_watched_file_wakes_the_thread_and_stop_watching_ends_the_watch() {
     let folder = PathBuf::from(&transcript(&mut c, &t.id).runs[0].workdir);
     // A change to a file it does not watch wakes nothing; then the one it watches does. (Past the moment after the run ends, when its
     // own changes may still be arriving.)
-    std::thread::sleep(Duration::from_millis(3_500));
+    std::thread::sleep(Duration::from_millis(1_000));
     std::fs::write(folder.join("other.txt"), "x").unwrap();
-    std::thread::sleep(Duration::from_millis(2_000));
+    std::thread::sleep(Duration::from_millis(700));
     assert_eq!(r.argvs().len(), 1, "a file it does not watch");
     std::fs::write(folder.join("build.log"), "build ok").unwrap();
     until("the watch's wake run", || r.argvs().len() == 2);
@@ -169,9 +169,9 @@ fn a_watched_file_wakes_the_thread_and_stop_watching_ends_the_watch() {
     let stopped = task(&mut c, &t.id);
     assert!(stopped.waits.is_empty() && stopped.status == TaskStatus::Done, "{stopped:?}");
     assert!(matches!(c.request(Request::StopWaiting { task: t.id.clone(), wait: w.id.clone() }).unwrap(), Reply::Error { code: ErrorCode::NotFound, .. }));
-    std::thread::sleep(Duration::from_millis(1_000));
+    std::thread::sleep(Duration::from_millis(400));
     std::fs::write(folder.join("build.log"), "build ok again").unwrap();
-    std::thread::sleep(Duration::from_millis(3_000));
+    std::thread::sleep(Duration::from_millis(900));
     assert_eq!(r.argvs().len(), 2, "a stopped watch wakes nothing");
 }
 

@@ -326,8 +326,11 @@ pub fn stopping() {
     }
 }
 
-/// How long after a thread's run ends its own changes may still be arriving (FSEvents tells them a second late).
-const OWN_CHANGES_MS: i64 = 3_000;
+/// How long after a thread's run ends its own changes may still be arriving (FSEvents tells them a second late). `NEKO_OWN_CHANGES_MS`
+/// shortens it in a debug build, together with `NEKO_FSEVENTS_LATENCY_MS`.
+fn own_changes_ms() -> i64 {
+    neko_core::dev::number("NEKO_OWN_CHANGES_MS", 3_000)
+}
 
 /// Whether changes heard at `heard_ms` were the agent's own: its run was going then, or had only just ended.
 fn own_changes(shared: &Shared, task: &TaskId, heard_ms: i64) -> bool {
@@ -335,7 +338,7 @@ fn own_changes(shared: &Shared, task: &TaskId, heard_ms: i64) -> bool {
         return true;
     }
     let ended = lock(&shared.core).store.runs_of(task).ok().and_then(|r| r.last().and_then(|r| r.ended_ms));
-    ended.is_some_and(|e| heard_ms <= e + OWN_CHANGES_MS)
+    ended.is_some_and(|e| heard_ms <= e + own_changes_ms())
 }
 
 // ---- The scheduler's pass ---------------------------------------------------------------------------------------------------------

@@ -87,7 +87,7 @@ fn alive(pid: i32) -> bool {
 
 #[test]
 fn words_sent_while_the_cli_exits_after_its_result_wait_and_start_the_next_run_in_every_mode() {
-    let (d, record) = rig("run-end-window", &[("NEKO_FAKE_LINGER_MS", "1500")]);
+    let (d, record) = rig("run-end-window", &[("NEKO_FAKE_LINGER_MS", "800")]);
     let mut c = client(&d);
     for mode in [SendMode::Steer, SendMode::Interrupt, SendMode::Queue] {
         let t = create(&mut c, &format!("First ask ({mode:?}) [fake:plain]"));

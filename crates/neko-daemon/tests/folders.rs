@@ -21,7 +21,7 @@ fn wait_missing(c: &mut neko_protocol::client::Client, id: &str, missing: bool) 
 
 #[test]
 fn a_folder_removed_and_put_back_while_a_screen_watches_is_pushed_within_seconds() {
-    let d = Daemon::start("folders");
+    let d = Daemon::start_with(temp_dir("folders"), &[("NEKO_FOLDERS_EVERY_MS", "100")]);
     let mut c = d.client();
     assert!(matches!(c.request(Request::Subscribe).unwrap(), Reply::Subscribed { .. }));
     let folder = d.dir.join("tofu-notes");
@@ -30,7 +30,7 @@ fn a_folder_removed_and_put_back_while_a_screen_watches_is_pushed_within_seconds
         Reply::Workspace { workspace, .. } => workspace.id,
         r => panic!("add: {r:?}"),
     };
-    std::thread::sleep(Duration::from_secs(4));
+    std::thread::sleep(Duration::from_millis(500));
     std::fs::remove_dir_all(&folder).unwrap();
     let gone = wait_missing(&mut c, &id, true);
     std::fs::create_dir_all(&folder).unwrap();

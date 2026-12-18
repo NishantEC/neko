@@ -98,16 +98,21 @@ pub trait Launcher: Send + Sync {
 /// The real thing: the installed Chrome.
 pub struct ChromeLauncher {
     pub chrome: Option<Found>,
+    /// How long Stop waits for the browser to quit on its own after `Browser.close` before it ends it by its pid.
+    pub stop_grace: Duration,
 }
+
+/// What a real Chrome needs to write its profile out and quit after `Browser.close`.
+const STOP_GRACE: Duration = Duration::from_secs(6);
 
 impl ChromeLauncher {
     pub fn new() -> Self {
-        ChromeLauncher { chrome: find() }
+        ChromeLauncher { chrome: find(), stop_grace: STOP_GRACE }
     }
 
     /// With a program of the caller's choosing (a test's stand-in script).
     pub fn with(found: Found) -> Self {
-        ChromeLauncher { chrome: Some(found) }
+        ChromeLauncher { chrome: Some(found), stop_grace: STOP_GRACE }
     }
 }
 
@@ -123,6 +128,7 @@ const START_WITHIN: Duration = Duration::from_secs(20);
 struct Spawned {
     child: Child,
     addr: String,
+    stop_grace: Duration,
 }
 
 impl Running for Spawned {
@@ -142,13 +148,13 @@ impl Running for Spawned {
             use crate::cdp::Cdp;
             let _ = c.call("Browser.close", serde_json::json!({}), Duration::from_secs(3));
         }
-        let end = Instant::now() + Duration::from_secs(6);
+        let end = Instant::now() + self.stop_grace;
         while Instant::now() < end {
             if !self.alive() {
                 let _ = self.child.wait();
                 return;
             }
-            std::thread::sleep(Duration::from_millis(100));
+            std::thread::sleep(Duration::from_millis(10));
         }
         // Still there: the process this launcher started, by its pid.
         let _ = self.child.kill();
@@ -257,7 +263,7 @@ impl Launcher for ChromeLauncher {
         let end = Instant::now() + START_WITHIN;
         loop {
             if let Some(port) = read_port(profile) {
-                return Ok(Box::new(Spawned { child, addr: format!("127.0.0.1:{port}") }));
+                return Ok(Box::new(Spawned { child, addr: format!("127.0.0.1:{port}"), stop_grace: self.stop_grace }));
             }
             // A browser already open on this profile hands the work to that one and quits at once: nothing here is ours.
             if let Ok(Some(_)) = child.try_wait() {
@@ -336,7 +342,7 @@ mod tests {
 
     #[test]
     fn with_no_browser_the_launcher_says_so_plainly() {
-        let l = ChromeLauncher { chrome: None };
+        let l = ChromeLauncher { chrome: None, stop_grace: STOP_GRACE };
         assert_eq!(l.available().unwrap_err(), NOT_FOUND);
         assert!(l.launch(Path::new("/nonexistent/x"), false, None).is_err());
     }

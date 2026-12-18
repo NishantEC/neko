@@ -13,8 +13,11 @@ use neko_protocol::{Change, ServerMessage};
 
 use crate::server::{Shared, lock};
 
-/// How often a watched daemon looks at its workspaces' folders.
-pub const EVERY: Duration = Duration::from_secs(3);
+/// How often a watched daemon looks at its workspaces' folders. `NEKO_FOLDERS_EVERY_MS` shortens it in a debug build (a test of the watcher
+/// need not wait seconds for each look).
+pub fn every() -> Duration {
+    Duration::from_millis(neko_core::dev::number("NEKO_FOLDERS_EVERY_MS", 3_000))
+}
 
 static THREAD: OnceLock<std::thread::Thread> = OnceLock::new();
 
@@ -54,7 +57,7 @@ fn watch(shared: &Shared) {
                 shared.broadcast(&ServerMessage::Event { revision: 0, change: Change::WorkspaceUpdated { workspace: w } });
             }
         }
-        std::thread::park_timeout(EVERY);
+        std::thread::park_timeout(every());
     }
 }
 

@@ -49,8 +49,11 @@ const UTF8: u32 = 0x0800_0100;
 const SINCE_NOW: u64 = u64::MAX;
 /// No defer (the first change in a quiet spell is told at once), file-level events, and watch the root itself (its removal too).
 const FLAGS: u32 = 0x02 | 0x04 | 0x10;
-/// Changes within this long of each other come in one call (seconds).
-const LATENCY: f64 = 1.0;
+/// Changes within this long of each other come in one call (seconds). `NEKO_FSEVENTS_LATENCY_MS` shortens it in a debug build, so a test
+/// that proves a change is *not* heard need not wait whole seconds to be sure.
+fn latency() -> f64 {
+    neko_core::dev::number("NEKO_FSEVENTS_LATENCY_MS", 1_000.0f64) / 1000.0
+}
 
 /// What a stream calls with the paths that changed (absolute, as FSEvents gives them: symlinks in the folder's own path resolved).
 pub type OnChange = Box<dyn Fn(Vec<String>) + Send + Sync>;
@@ -119,7 +122,7 @@ pub fn watch(folder: &str, on_change: OnChange) -> Option<Stream> {
             drop(Box::from_raw(info as *mut OnChange));
             return None;
         }
-        let stream = FSEventStreamCreate(std::ptr::null(), changed, &ctx, arr, SINCE_NOW, LATENCY, FLAGS);
+        let stream = FSEventStreamCreate(std::ptr::null(), changed, &ctx, arr, SINCE_NOW, latency(), FLAGS);
         CFRelease(arr);
         if stream.is_null() {
             // The context's release was not taken over by a stream.

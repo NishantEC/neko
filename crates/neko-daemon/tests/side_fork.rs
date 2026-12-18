@@ -292,8 +292,9 @@ fn closing_a_side_question_stops_it_and_it_says_nothing_after() {
     assert_eq!(ask(&mut c, &task.id, "s1", "Slow one [fake:long:30]"), Reply::Ok);
     std::thread::sleep(Duration::from_millis(500));
     assert_eq!(c.request(Request::CloseSide { task: task.id.clone(), side: "s1".into() }).unwrap(), Reply::Ok);
-    // Nothing runs after it: a new side question is accepted at once under a limit of one.
-    let end = Instant::now() + Duration::from_secs(10);
+    // Nothing runs after it: a new side question is accepted at once under a limit of one. (The CLI hears the interrupt at once; its
+    // stop is polite for 2 s at most, so an answer that was coming would be here well inside three.)
+    let end = Instant::now() + Duration::from_secs(3);
     let mut finals = 0;
     while Instant::now() < end {
         if let Some(ServerMessage::Event { change: Change::SideAnswer { state, .. }, .. }) = c.next_event(Duration::from_millis(200)).unwrap()

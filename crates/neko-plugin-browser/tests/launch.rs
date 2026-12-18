@@ -31,7 +31,9 @@ fn the_launcher_reads_the_port_the_browser_wrote_and_stops_it_by_pid() {
     let dir = temp("ok");
     let fake = FakeCdp::start(None).unwrap();
     let port: u16 = fake.addr().rsplit(':').next().unwrap().parse().unwrap();
-    let launcher = ChromeLauncher::with(stand_in(&dir, port, "exec sleep 60"));
+    let mut launcher = ChromeLauncher::with(stand_in(&dir, port, "exec sleep 60"));
+    // The stand-in never quits on `Browser.close` as Chrome does, so Stop has to end it by its pid: it need not wait six seconds first.
+    launcher.stop_grace = Duration::from_millis(300);
     assert_eq!(launcher.available().unwrap(), "Stand-in");
     let profile = dir.join("profile");
     let mut running = launcher.launch(&profile, false, Some("https://example.com/")).unwrap();
