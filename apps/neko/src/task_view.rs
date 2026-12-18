@@ -1138,7 +1138,6 @@ pub fn task_view(s: &App, t: &Theme, layer: &mut Vec<El>) -> El {
     let ring = context_ring(s, t, book, layer);
     let lead = crate::chips::pill::plus_menu(s, t, layer);
     let tools = crate::chips::pill::tools(s, t, layer, ring);
-    let attached = crate::chips::pill::attached(s);
     let boxed = crate::chips::pill::pill_box(
         t,
         crate::chips::pill::PillArgs {
@@ -1154,11 +1153,10 @@ pub fn task_view(s: &App, t: &Theme, layer: &mut Vec<El>) -> El {
             attachments,
             lead,
             tools,
-            attached,
             per_line: 48,
         },
     );
-    let boxed = crate::chips::pill::compose(s, t, boxed);
+    let boxed = crate::chips::pill::compose(s, t, layer, boxed);
     // The composer stands alone: who will answer is already in the band and in its placeholder ("Reply to miso"). The keys that choose
     // how words reach a working agent are read by the wrapper, before the text field sees them.
     let composer = col().key("reply-block").w_full().help(crate::composer::help(s, task, asking)).on_key_preview(crate::composer::key_preview).child(boxed);

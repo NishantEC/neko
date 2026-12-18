@@ -10,11 +10,29 @@ fn scene(name: &str) -> fn(&mut App) {
     scenes().iter().find(|s| s.0 == name).unwrap_or_else(|| panic!("no scene {name}")).1
 }
 
-/// Every control of the composer that is on screen: the `+`, the text, the model chip, the context ring, the send mode, Send/Stop, and
-/// the drawer and the bar above the box.
+/// How far the pill covers the drawer's bottom edge, by design (the drawer is tucked behind it).
+const DRAWER_UNDER: f32 = 24.0;
+
+/// Every control of the composer that is on screen: the `+`, the text, the model chip, the context ring, the send mode, Send/Stop, the
+/// tray's place and chips, and the drawer (the part the pill does not cover) and the bar above the box.
 fn controls(rt: &Runtime<App>) -> Vec<(String, [f32; 4])> {
-    let keys = ["reply-attach", "reply-input", "chip-model", "chip-effort", "chip-recipe", "chip-access", "ctx", "send-mode", "reply-submit", "composer-drawer", "activity-bar"];
-    rt.elements().into_iter().filter(|e| e.opacity > 0.0 && e.rect[2] > 0.0 && e.rect[3] > 0.0).filter_map(|e| e.key.filter(|k| keys.contains(&k.as_str())).map(|k| (k, e.rect))).collect()
+    let keys = ["reply-attach", "reply-input", "chip-model", "chip-effort", "chip-recipe", "chip-access", "composer-place", "ctx", "send-mode", "reply-submit", "composer-drawer", "activity-bar"];
+    rt.elements()
+        .into_iter()
+        .filter(|e| e.opacity > 0.0 && e.rect[2] > 0.0 && e.rect[3] > 0.0)
+        .filter_map(|e| {
+            let k = e.key.filter(|k| keys.contains(&k.as_str()))?;
+            let mut r = e.rect;
+            if k == "composer-drawer" {
+                r[3] -= DRAWER_UNDER;
+            }
+            Some((k, r))
+        })
+        .collect()
+}
+
+fn rect_of(rt: &Runtime<App>, key: &str) -> Option<[f32; 4]> {
+    rt.elements().into_iter().find(|e| e.key.as_deref() == Some(key)).map(|e| e.rect)
 }
 
 fn overlaps(a: [f32; 4], b: [f32; 4]) -> bool {
@@ -122,11 +140,19 @@ fn no_control_is_ever_cut_off_with_everything_chosen_the_pane_open_or_closed_at_
                 assert!(found.iter().any(|(n, _)| n == k), "{k} is shown ({what}): {found:?}");
             }
             none_overlap(&what, &found);
-            // Every chip ends before Send begins, and inside the window: none is cut off at an edge.
+            // Every chip in the pill ends before Send begins, and inside the window: none is cut off at an edge.
             let send = found.iter().find(|(n, _)| n == "reply-submit").unwrap().1;
-            for (k, r) in found.iter().filter(|(k, _)| k.starts_with("chip-")) {
+            for (k, r) in found.iter().filter(|(k, _)| k == "chip-model" || k == "chip-effort") {
                 assert!(r[0] + r[2] <= send[0] + 0.5, "{k} {r:?} runs under Send {send:?} ({what})");
                 assert!(r[0] + r[2] <= size.0, "{k} {r:?} runs past the window ({what})");
+            }
+            // The tray's chips are inside the tray, which is inside the window, and below the pill.
+            let tray = rect_of(&rt, "composer-tray").expect("the tray");
+            let pill = rect_of(&rt, "reply").expect("the pill");
+            assert!(tray[0] + tray[2] <= size.0 && tray[1] + tray[3] <= size.1, "the tray is inside the window ({what}): {tray:?}");
+            for (k, r) in found.iter().filter(|(k, _)| k == "chip-recipe" || k == "chip-access" || k == "composer-place") {
+                assert!(r[0] >= tray[0] - 0.5 && r[0] + r[2] <= tray[0] + tray[2] + 0.5, "{k} {r:?} is cut off at the tray's edge {tray:?} ({what})");
+                assert!(r[1] >= pill[1] + pill[3] - 0.5, "{k} {r:?} is not below the pill {pill:?} ({what})");
             }
             // The full name stays in the accessible name whatever the chip shows.
             let label = |key: &str| rt.elements().into_iter().find(|e| e.key.as_deref() == Some(key)).and_then(|e| e.label).unwrap_or_default();

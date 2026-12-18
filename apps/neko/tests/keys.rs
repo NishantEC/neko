@@ -40,17 +40,17 @@ fn tab_reaches_every_control_once_in_reading_order() {
             "ws-default-fold",
             "thread-task_00000000000000000000000004",
             "add-project",
-            "composer-input",
             "reply-attach",
+            "composer-input",
             "chip-model",
+            "workspace-picker",
             "chip-recipe",
             "chip-access",
-            "workspace-picker",
             "new-thread-ask-cat_miso",
             "new-thread-ask-cat_mochi",
             "new-thread-ask-cat_tofu"
         ],
-        "the rail's places (one stop, on the lit Home), Help and Settings (one stop); the panel's Search and New thread; Home's lists: the cats' faces (one stop), + New cat at the row's end (one cat fits, so no All ›), the threads (one stop), No project's chevron (it has no page), its threads (one stop), Add project… (no project of the person's yet); then the composer in reading order (the words, then its footer left to right: the + that attaches, the model, the workflow and the access; this scene's Claude Code has no effort flag, so no Effort chip), then the project under it and the cats' Ask chips"
+        "the rail's places (one stop, on the lit Home), Help and Settings (one stop); the panel's Search and New thread; Home's lists: the cats' faces (one stop), + New cat at the row's end (one cat fits, so no All ›), the threads (one stop), No project's chevron (it has no page), its threads (one stop), Add project… (no project of the person's yet); then the pill left to right (the + that attaches, the words, the model; this scene's Claude Code has no effort flag, so no Effort chip), then its tray left to right (the project, the workflow and the access), then the cats' Ask chips"
     );
     // Round once, the focus is back on the first control; Shift+Tab walks back the same way, wrapping.
     assert_eq!(focus(&rt).as_deref(), Some("rail-home"));

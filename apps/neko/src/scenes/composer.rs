@@ -45,6 +45,11 @@ pub fn chips_model_open(s: &mut App) {
     s.composer.chip_open = Some(crate::chips::Chip::Model);
 }
 
+pub fn chips_effort_open(s: &mut App) {
+    chips_chosen(s);
+    s.composer.chip_open = Some(crate::chips::Chip::Effort);
+}
+
 pub fn chips_access_open(s: &mut App) {
     chips_chosen(s);
     s.composer.chip_open = Some(crate::chips::Chip::Access);

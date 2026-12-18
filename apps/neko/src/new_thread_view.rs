@@ -142,7 +142,6 @@ fn composer(s: &App, t: &Theme, layer: &mut Vec<El>) -> El {
             attachments,
             lead,
             tools,
-            attached: false,
             per_line: 72,
         },
     );
@@ -205,7 +204,7 @@ pub fn new_thread(s: &App, t: &Theme, layer: &mut Vec<El>) -> El {
     }
     let mut page = col().key("new-thread").w_full().max_w(WIDTH).gap(t.space.at(6.0));
     let boxed = composer(s, t, layer);
-    page = page.children(crate::chips::pill::new_page(s, t, crate::account_band::band(s, t), boxed, pieces, where_line(s, t)));
+    page = page.children(crate::chips::pill::new_page(s, t, layer, crate::account_band::band(s, t), boxed, pieces, where_line(s, t)));
     if let Some(line) = crate::view::slow_line(s, t) {
         page = page.child(line);
     }
