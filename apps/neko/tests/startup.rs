@@ -14,6 +14,9 @@ use neko_app::state::{App, Daemon};
 use rune::{Env, Key, Mods, Runtime};
 use support::*;
 
+/// How long the slow daemon takes to come up.
+const SLOW_DAEMON_SECS: u32 = 5;
+
 static ENV: Once = Once::new();
 
 /// The real daemon, and a temporary HOME of the test's own; never the real `claude` (the fake CLI is set explicitly).
@@ -110,7 +113,7 @@ fn text_of(rt: &Runtime<App>, key: &str) -> Option<String> {
 fn the_first_frame_does_not_wait_for_a_slow_daemon_and_a_task_typed_meanwhile_is_sent() {
     let real = daemon_bin();
     let folder = Folder::new("startup");
-    let slow = slow_daemon(&folder.0, &real, 5);
+    let slow = slow_daemon(&folder.0, &real, SLOW_DAEMON_SECS);
 
     let launched = Instant::now();
     let cpu_before = thread_cpu();
@@ -126,7 +129,12 @@ fn the_first_frame_does_not_wait_for_a_slow_daemon_and_a_task_typed_meanwhile_is
     rt.update(move |s, _| s.link_started(conn));
     settle(&mut rt);
     eprintln!("startup: first frame {first_frame:?} (window built {built:?}, cpu {first_cpu:?}), start_link {start_link:?}");
-    assert!(first_frame < Duration::from_millis(1000), "the first frame took {first_frame:?} (window built after {built:?}; this thread's cpu time {first_cpu:?}: a wall time far above it is the machine waiting, not the app working)");
+    // The point is that the first frame does not WAIT for the daemon, which here needs `SLOW_DAEMON_SECS` seconds to come up. So the
+    // work the app itself did for the first frame (this thread's cpu time) is held to the one second budget, whatever else the
+    // machine is doing; and the wall time to a bound well under the daemon's start-up time, which a wait for the daemon would
+    // exceed by itself (a loaded machine stretches a frame, it does not stretch it by seconds).
+    assert!(first_cpu < Duration::from_millis(1000), "the app's own work for the first frame took {first_cpu:?} of cpu (wall {first_frame:?}, window built after {built:?})");
+    assert!(first_frame < Duration::from_secs(3), "the first frame took {first_frame:?} of wall time (window built after {built:?}; this thread's cpu time {first_cpu:?}): the daemon needs {SLOW_DAEMON_SECS} seconds, so a first frame that waits for it cannot be this quick");
     assert!(start_link < Duration::from_millis(100), "starting the link blocked for {start_link:?}");
 
     // The window shows what it can by itself: the sidebar's quiet placeholder, Home and its composer.
@@ -152,7 +160,7 @@ fn the_first_frame_does_not_wait_for_a_slow_daemon_and_a_task_typed_meanwhile_is
     }
     eprintln!("startup: slowest frame {slowest:?}");
     assert!(slowest < Duration::from_millis(250), "a frame took {slowest:?} while the daemon started");
-    assert!(launched.elapsed() >= Duration::from_secs(5), "the daemon really took its 5 seconds");
+    assert!(launched.elapsed() >= Duration::from_secs(SLOW_DAEMON_SECS as u64), "the daemon really took its {SLOW_DAEMON_SECS} seconds");
     assert_eq!(rt.state.open_task().unwrap().words, "Tidy the notes [fake:plain]");
     assert!(!rt.state.queued && rt.state.draft.text.is_empty());
     assert!(rt.state.tasks_loaded);

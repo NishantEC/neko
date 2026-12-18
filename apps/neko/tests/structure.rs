@@ -8,9 +8,8 @@ use support::*;
 /// The traffic lights' centre line: Rune centres the 14 point lights in the 52 point band (y 19).
 const LINE: f32 = 26.0;
 
-#[test]
-fn every_scene_holds_the_structure_rules() {
-    for &(name, scene) in scenes() {
+fn every_scene_holds_the_structure_rules(k: usize) {
+    for &(name, scene) in shard(k) {
         for size in SIZES {
             for dark in [false, true] {
                 let rt = runtime(size, dark, scene);
@@ -84,6 +83,7 @@ fn every_scene_holds_the_structure_rules() {
         }
     }
 }
+scene_shards!(every_scene_holds_the_structure_rules);
 
 #[test]
 fn light_and_dark_follow_the_system_live() {

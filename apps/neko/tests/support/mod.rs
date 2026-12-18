@@ -36,6 +36,76 @@ pub fn scenes() -> &'static [neko_app::scenes::Scene] {
     neko_app::scenes::SCENES
 }
 
+/// How many tests a sweep over every scene is cut into (`scene_shards!`): the sweeps are CPU-bound, so as one test each would keep a
+/// single core busy for as long as the whole sweep takes while the rest of the machine idles; as eight they run side by side.
+pub const SHARDS: usize = 8;
+
+/// The scenes of shard `k` of [`SHARDS`]: scene `i` belongs to shard `i % SHARDS`, so every scene is in exactly one.
+pub fn shard(k: usize) -> impl Iterator<Item = &'static neko_app::scenes::Scene> + Clone {
+    scenes().iter().skip(k).step_by(SHARDS)
+}
+
+/// The names of every scene across all the shards, for the test that the shards cover the scenes exactly once.
+pub fn sharded_names() -> Vec<&'static str> {
+    (0..SHARDS).flat_map(|k| shard(k).map(|s| s.0)).collect()
+}
+
+/// A sweep over the scenes as `SHARDS` tests (`name::shard_0` ... `name::shard_7`), each running `fn name(shard: usize)` over its own
+/// slice (`for &(name, scene) in shard(k)`) with the same assertions per scene, and `name::shards_cover_every_scene_exactly_once`,
+/// which holds that nothing is left out or run twice. Under nextest each is a process of its own, spread over every core.
+#[macro_export]
+macro_rules! scene_shards {
+    ($name:ident) => {
+        #[allow(non_snake_case)]
+        mod $name {
+            #[test]
+            fn shard_0() {
+                super::$name(0)
+            }
+            #[test]
+            fn shard_1() {
+                super::$name(1)
+            }
+            #[test]
+            fn shard_2() {
+                super::$name(2)
+            }
+            #[test]
+            fn shard_3() {
+                super::$name(3)
+            }
+            #[test]
+            fn shard_4() {
+                super::$name(4)
+            }
+            #[test]
+            fn shard_5() {
+                super::$name(5)
+            }
+            #[test]
+            fn shard_6() {
+                super::$name(6)
+            }
+            #[test]
+            fn shard_7() {
+                super::$name(7)
+            }
+            #[test]
+            fn shards_cover_every_scene_exactly_once() {
+                const _: () = assert!(crate::support::SHARDS == 8, "scene_shards! writes eight shard tests");
+                let mut seen = crate::support::sharded_names();
+                let all: Vec<&str> = crate::support::scenes().iter().map(|s| s.0).collect();
+                assert_eq!(seen.len(), all.len(), "a scene is in no shard or in two");
+                seen.sort_unstable();
+                let mut want = all;
+                want.sort_unstable();
+                assert_eq!(seen, want, "the shards hold exactly the scenes");
+                assert!(want.windows(2).all(|w| w[0] != w[1]), "scene names are unique, so a name says which scene failed");
+            }
+        }
+    };
+}
+
 pub fn press(rt: &mut Runtime<App>, key: Key, mods: Mods) {
     rt.key(KeyEvent { key, mods });
     rt.frame(0.0);

@@ -74,8 +74,11 @@ fn each_state_has_one_mark() {
         assert_ne!(ink(Mark::NeedsYou), ink(Mark::Failed));
         assert_ne!(ink(Mark::Working), ink(Mark::Waiting), "work is teal, waiting is the second ink");
     }
-    // Every scene builds every state's mark without a second glyph beside it: a mark slot holds at most one drawing.
-    for (name, sc) in scenes() {
+}
+
+/// Every scene builds every state's mark without a second glyph beside it: a mark slot holds at most one drawing.
+fn no_mark_slot_holds_more_than_one_drawing(k: usize) {
+    for (name, sc) in shard(k) {
         let rt = runtime((1200.0, 800.0), false, *sc);
         let all = rt.elements();
         for (i, e) in all.iter().enumerate() {
@@ -86,6 +89,7 @@ fn each_state_has_one_mark() {
         }
     }
 }
+scene_shards!(no_mark_slot_holds_more_than_one_drawing);
 
 /// The context is words and shows only over half full: at 24% the composer has no ring and no figure.
 #[test]

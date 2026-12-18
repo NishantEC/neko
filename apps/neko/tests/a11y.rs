@@ -6,9 +6,8 @@
 mod support;
 use support::*;
 
-#[test]
-fn every_scene_reads_well_to_assistive_technology() {
-    for &(name, scene) in scenes() {
+fn every_scene_reads_well_to_assistive_technology(k: usize) {
+    for &(name, scene) in shard(k) {
         for size in SIZES {
             let rt = runtime(size, false, scene);
             let at = format!("{name} at {}x{}", size.0, size.1);
@@ -96,6 +95,7 @@ fn every_scene_reads_well_to_assistive_technology() {
         }
     }
 }
+scene_shards!(every_scene_reads_well_to_assistive_technology);
 
 /// The roles that are one control: nothing the keyboard reaches may sit inside one (assistive technology reads a button inside a
 /// button as one control, and cannot reach the inner one). rune-ui's Tabs put a close button inside a closable tab: an upstream ask

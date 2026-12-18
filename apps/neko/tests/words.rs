@@ -65,10 +65,9 @@ fn spoken(v: &serde_json::Value, out: &mut Vec<String>) {
     }
 }
 
-#[test]
-fn no_scene_says_cattain_captain_crew_subagent_or_a_task_id() {
+fn no_scene_says_cattain_captain_crew_subagent_or_a_task_id(k: usize) {
     let mut hits = Vec::new();
-    for &(name, scene) in scenes() {
+    for &(name, scene) in shard(k) {
         let rt = runtime((1200.0, 800.0), false, scene);
         let mut words: Vec<(&str, String)> = Vec::new();
         for e in rt.elements() {
@@ -106,6 +105,7 @@ fn no_scene_says_cattain_captain_crew_subagent_or_a_task_id() {
     hits.dedup();
     assert!(hits.is_empty(), "{} words a person must not read:\n{}", hits.len(), hits.join("\n"));
 }
+scene_shards!(no_scene_says_cattain_captain_crew_subagent_or_a_task_id);
 
 #[test]
 fn the_matcher_matches_what_it_should() {

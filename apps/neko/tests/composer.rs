@@ -165,10 +165,9 @@ fn the_box_does_not_move_on_the_first_key() {
 }
 
 /// A placeholder is a few words; what the keys do is in the box's tooltip.
-#[test]
-fn no_placeholder_is_longer_than_24_characters() {
+fn no_placeholder_is_longer_than_24_characters(k: usize) {
     let mut seen = 0;
-    for (name, sc) in scenes() {
+    for (name, sc) in shard(k) {
         let rt = runtime((1200.0, 800.0), false, *sc);
         for (_, n) in nodes(&rt.accessibility_json()) {
             let p = str_of(&n, "placeholder");
@@ -180,6 +179,7 @@ fn no_placeholder_is_longer_than_24_characters() {
     }
     assert!(seen > 10, "composers were found ({seen})");
 }
+scene_shards!(no_placeholder_is_longer_than_24_characters);
 
 /// No ring after a pointer press: sending with the pointer leaves no ring on the composer (a text field never rings), and Tab then
 /// rings the next control.

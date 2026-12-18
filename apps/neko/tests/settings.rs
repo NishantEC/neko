@@ -172,7 +172,7 @@ fn searchs_settings_rows_open_each_page() {
 }
 
 /// Every "Settings ▸ …" the app says to the person names a page that is in Settings, and is a link that opens it: the strings in the
-/// source (comments aside) and the text of every scene.
+/// source (comments aside), and (`every_scene_that_says_a_settings_arrow_names_a_page`) the text of every scene.
 #[test]
 fn every_settings_arrow_names_a_page_and_the_retire_dialog_links_to_it() {
     let titles: Vec<&str> = Page::ALL.iter().map(|p| p.title()).collect();
@@ -206,18 +206,6 @@ fn every_settings_arrow_names_a_page_and_the_retire_dialog_links_to_it() {
         }
     }
     assert!(seen > 0);
-    // Rendered: the text of every scene (at the wide size).
-    for (name, f) in scenes() {
-        for size in [SIZES[0]] {
-            let rt = runtime(size, false, *f);
-            for e in rt.elements() {
-                if let Some(t) = e.text.filter(|t| t.contains(arrow)) {
-                    let after = t.split(arrow).nth(1).unwrap_or("");
-                    assert!(names_a_page(after), "scene {name}: {t:?}");
-                }
-            }
-        }
-    }
     // The retire dialog says where the cat comes back from, as a link that opens that page.
     let mut rt = runtime((1200.0, 800.0), false, scene("cattain-retire"));
     rt.update(|s, _| {
@@ -231,6 +219,25 @@ fn every_settings_arrow_names_a_page_and_the_retire_dialog_links_to_it() {
     assert!(rt.state.settings_open && rt.state.confirm.is_none(), "the link closes the question and opens Settings");
     assert_eq!(rt.state.settings_page, Page::Cattains);
 }
+
+/// Rendered: the text of every scene (at the wide size) that says "Settings ▸ …" names a page of Settings.
+fn every_scene_that_says_a_settings_arrow_names_a_page(k: usize) {
+    let titles: Vec<&str> = Page::ALL.iter().map(|p| p.title()).collect();
+    let names_a_page = |after: &str| titles.iter().any(|t| after.starts_with(t));
+    let arrow = "Settings \u{25b8} ";
+    for (name, f) in shard(k) {
+        for size in [SIZES[0]] {
+            let rt = runtime(size, false, *f);
+            for e in rt.elements() {
+                if let Some(t) = e.text.filter(|t| t.contains(arrow)) {
+                    let after = t.split(arrow).nth(1).unwrap_or("");
+                    assert!(names_a_page(after), "scene {name}: {t:?}");
+                }
+            }
+        }
+    }
+}
+scene_shards!(every_scene_that_says_a_settings_arrow_names_a_page);
 
 fn texts_joined(rt: &Runtime<App>) -> String {
     rt.elements().into_iter().filter_map(|e| e.text).collect::<Vec<_>>().join(" | ")

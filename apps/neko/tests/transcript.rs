@@ -28,9 +28,10 @@ fn focus(rt: &Runtime<App>) -> Option<String> {
     rt.presented_focus_key().map(str::to_owned)
 }
 
-#[test]
-fn no_money_is_on_screen_until_the_context_ring_is_opened() {
-    for &(name, sc) in scenes() {
+/// Money is on no scene but the ones that are about it (the context panel, the Briefing's totals, Usage, the Model menu's averages, a
+/// plugin's spend request).
+fn no_scene_shows_money_but_where_it_is_about_it(k: usize) {
+    for &(name, sc) in shard(k) {
         for size in SIZES {
             let rt = runtime(size, false, sc);
             let money: Vec<String> = texts(&rt).into_iter().filter(|t| t.contains('$')).collect();
@@ -44,8 +45,17 @@ fn no_money_is_on_screen_until_the_context_ring_is_opened() {
                 // The Usage page and a thread's Overview line say what runs cost, as Claude Code reported it (docs/knowledge/usage.md).
                 assert!(name == "pane-overview-usage" || !money.is_empty(), "{name} at {size:?} shows the cost as reported");
             } else if name == "model-menu" {
-                // The Model menu's measured average per run (docs/knowledge/composer.md): your own reported cost, never a price list.
-                assert!(money.iter().all(|t| t.starts_with("About $") && t.contains(" a run \u{b7} ")), "{name} at {size:?} shows money outside the averages: {money:?}");
+                // The Model menu's measured average per run (docs/knowledge/composer.md, "What each model has cost"): your own reported
+                // cost, never a price list. A row shows it quietly at its right as a short figure ("$0.04", "<$0.01"); the whole of it
+                // ("About $0.04 a run \u{b7} 23 runs, last 30 days") is the row's hover and what VoiceOver says. Each figure drawn must be
+                // one the hover says too.
+                let said = descriptions(&rt);
+                let average = |t: &String| {
+                    let cents = t.strip_prefix("<$").or_else(|| t.strip_prefix('$'));
+                    cents.is_some_and(|c| c.len() == 4 && c.as_bytes()[1] == b'.' && c.bytes().enumerate().all(|(i, b)| i == 1 || b.is_ascii_digit()))
+                        && said.iter().any(|d| if t.starts_with('<') { d.contains("Under $0.01 a run \u{b7} ") } else { d.contains(&format!("About {t} a run \u{b7} ")) })
+                };
+                assert!(money.iter().all(|t| average(t) || (t.starts_with("About $") && t.contains(" a run \u{b7} "))), "{name} at {size:?} shows money outside the averages: {money:?} (said: {said:?})");
             } else if name == "needs-you-plugin-v2-spend" {
                 // A plugin's approval card says what it asks to spend a month (docs/knowledge/plugins.md): a cap it asks for, never what a
                 // run cost, so only that line.
@@ -56,6 +66,11 @@ fn no_money_is_on_screen_until_the_context_ring_is_opened() {
             assert!(!has_key(&rt, "day-usage"), "{name}: no day total at the sidebar's foot");
         }
     }
+}
+scene_shards!(no_scene_shows_money_but_where_it_is_about_it);
+
+#[test]
+fn no_money_is_on_screen_until_the_context_ring_is_opened() {
     let rt = runtime((1200.0, 800.0), false, scene("task-context-open"));
     let t = texts(&rt);
     assert!(t.iter().any(|x| x.contains("Not charged on a subscription")), "how to read the cost: {t:?}");
