@@ -92,7 +92,9 @@ fn main() {
                 if let Some(f) = get("--record")
                     && let Ok(mut file) = std::fs::OpenOptions::new().create(true).append(true).open(f)
                 {
-                    let _ = writeln!(file, "{}", json!({"tool": v["params"]["name"], "arguments": args}));
+                    // One write per line: `writeln!` on a File writes each formatted piece separately, and two fake servers (two runs
+                    // at once) append to the same file, so their pieces interleaved and broke both lines. One append write is not split.
+                    let _ = file.write_all(format!("{}\n", json!({"tool": v["params"]["name"], "arguments": args})).as_bytes());
                 }
                 out(&json!({"jsonrpc":"2.0","id":id,"result":{"content":[{"type":"text","text":format!("sent: {args}")}]}}));
             }

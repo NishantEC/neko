@@ -73,7 +73,7 @@ fn main() {
     if let Ok(log) = std::env::var("NEKO_FAKE_GH_LOG")
         && let Ok(mut f) = std::fs::OpenOptions::new().create(true).append(true).open(log)
     {
-        let _ = writeln!(f, "{}", args.join(" ").replace('\n', "\\n"));
+        let _ = f.write_all(format!("{}\n", args.join(" ").replace('\n', "\\n")).as_bytes());
     }
     let mut state = read();
     auto_view(&mut state);

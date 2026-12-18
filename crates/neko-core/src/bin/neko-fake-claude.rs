@@ -391,7 +391,7 @@ impl Fake {
         for h in self.hooks.clone().iter().filter(|h| h.matcher.is_empty() || h.matcher == "*" || h.matcher.split('|').any(matches)) {
             if let Ok(log) = std::env::var("NEKO_FAKE_HOOK_LOG") {
                 if let Ok(mut f) = std::fs::OpenOptions::new().create(true).append(true).open(log) {
-                    let _ = writeln!(f, "{hook_input}");
+                    let _ = f.write_all(format!("{hook_input}\n").as_bytes());
                 }
             }
             match run_hook(h, &hook_input) {
