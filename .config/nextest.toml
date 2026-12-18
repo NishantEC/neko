@@ -1,0 +1,14 @@
+# cargo-nextest's settings for Neko's tests (docs/knowledge/qa.md, "The gate"). nextest is a developer tool, not a dependency: it is
+# never shipped. The root workspace reads this file by itself; scripts/check.sh hands the same file to the app's workspace
+# (`--config-file`), which lives in apps/neko and would otherwise look for a file of its own.
+
+[profile.default]
+# A failing test does not stop the others: the gate wants every failure at once, and runs each one again alone (scripts/check.sh).
+fail-fast = false
+# Not retried by nextest itself: a retry would run beside the other tests, and the flaky rule is a run alone on one thread.
+retries = 0
+# Every test says "slow" after 30 s and is ended after 300 s (ten periods), so one that waits for nothing cannot hold the gate for ever.
+slow-timeout = { period = "30s", terminate-after = 10 }
+# Show every test as it ends: scripts/check.sh reads the times for "slowest" and the gate-times table.
+status-level = "pass"
+final-status-level = "fail"

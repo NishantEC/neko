@@ -770,7 +770,7 @@ not been run (`outbox.md`).
 ## Flaky tests
 
 `scripts/check.sh` runs each test step once. When a test step fails, it runs every test that failed once more, alone and on one
-thread (`scripts/failed-tests.py` reads their names from the log). If each passes, the step reads `ok (flaky, passed when run
+thread (`scripts/failed-tests.py` reads their names from the log: nextest's `FAIL` lines, or `cargo test`'s `failures:` block). If each passes, the step reads `ok (flaky, passed when run
 again alone: …)` and the names are added to `~/Library/Application Support/neko-qa/flakes.log` with the time and commit; a test that
 fails twice, or a failure that names no test (a build error), fails the gate. No test, limit or budget is loosened: a test that is
 slow every time still fails. Most flakes are time limits missed while other builds load the machine (Stop within 1 s, the first
@@ -781,6 +781,42 @@ A worktree that shares a build folder with the main checkout (the same `NEKO_TAR
 worktree's `CARGO_MANIFEST_DIR`: cargo does not rebuild a workspace member whose sources did not change when only its folder did.
 Once the worktree is removed, a test that reads a file by that path (the plugin cards' golden text) reads nothing and fails in
 the main checkout, every time, also alone. Touch the test's source (or give each worktree its own build folder) and run it again.
+
+## How the gate runs its tests
+
+`core-test` and `app-test` run with `cargo nextest run --no-fail-fast` when `cargo nextest` is installed (`cargo install
+cargo-nextest --locked`): every test is its own process and they run side by side on all cores, where `cargo test` ran one test
+binary after the other. nextest is a developer tool and not a dependency, so nothing is shipped and no licence file is needed.
+Without it `check.sh` says so in one line and runs `cargo test` as before. The settings are in `.config/nextest.toml`
+(the app's workspace gets the same file through `--config-file`): no fail-fast, no retries of its own (a retry would run beside the
+other tests, and the flaky rule is a run alone), and a test is called slow after 30 s and ended after 300 s, so a test that waits for
+nothing cannot hold the gate for ever. nextest does not run doc tests; neither workspace has any that run (the daemon's workspace
+reports 0 for `cargo test --doc --workspace`, the app's blocks are `ignore`, `text` or `json`), so there is no doc-test step; add
+one if a doc test is ever written. `--quick` is unchanged.
+
+Tests do not wait for nothing. A wait that a test could shorten is a knob the debug daemon reads (`permissions.md`, "Test
+overrides"; `NEKO_FOLDERS_EVERY_MS`, `NEKO_FSEVENTS_LATENCY_MS` and `NEKO_OWN_CHANGES_MS` came with this), a poll that looks again
+soon (a command Neko waits for is looked at after 1 ms, then 2, 4 … never more than 20 ms apart, not every 20 ms), or a condition
+a test polls for. A test that proves something does *not* happen still has to wait; it waits a small multiple of the knob it
+shortened. The daemon's tests give their daemon the developer tools' own `git` before `/usr/bin/git` (a shim that looks the real one
+up on every call, 10 to 15 ms each, and a run's checkpoints are some thirty calls).
+
+Time budgets (search over ten thousand threads, the core lock's longest hold, 5,000 files in a checkpoint) are not loosened and not
+helped: they are CPU work and measure the same thing. With many tests side by side on a loaded Mac one can miss its budget; the
+flaky rule then runs it alone, and it is logged.
+
+## Gate timings
+
+Every full `scripts/check.sh` run adds one line to `~/Library/Application Support/neko-qa/gate-times.tsv` (time, commit, seconds
+for each step, total, pass or fail) and ends by printing the ten slowest tests as `slowest: 12.3s crate::binary test`.
+`scripts/gate-times.sh` shows the last ten lines as a table. Read it before saying the gate got slower or faster.
+
+| What | Core tests | App tests | Gate |
+| --- | --- | --- | --- |
+| Baseline, 2026-12-18, main 204545c, `cargo test`, one binary at a time | 579 to 690 s | 804 to 829 s | about 24 min |
+| nextest with no other change, same day | 235 s (one test took 153 s) | 316 s | |
+
+Later rows go in the TSV, not here; this table keeps the baseline the later numbers are read against.
 
 ## The changes scenarios (core loop, deep slice 2)
 
