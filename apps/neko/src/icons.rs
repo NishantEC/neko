@@ -204,3 +204,52 @@ pub static ACCOUNT: Icon = Icon {
     view: 16.0,
     body: r#"<circle cx="8" cy="8" r="6.25" fill="none" stroke="currentColor" stroke-width="1.5"/><circle cx="8" cy="6.5" r="2" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M4.25 12.5c.6-1.7 2-2.5 3.75-2.5s3.15.8 3.75 2.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>"#,
 };
+
+/// A painter's palette: Settings ▸ Appearance.
+pub static PALETTE: Icon = Icon {
+    name: "neko-palette",
+    view: 16.0,
+    body: r#"<path d="M8 2.25a5.75 5.75 0 1 0 0 11.5c.95 0 1.45-.6 1.45-1.3 0-.9-.7-1.1-.7-1.9 0-.7.55-1.15 1.25-1.15h1.5A2.5 2.5 0 0 0 14 7.05C14 4.3 11.4 2.25 8 2.25Z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><circle cx="5" cy="7.6" r="0.9" fill="currentColor"/><circle cx="6.6" cy="4.9" r="0.9" fill="currentColor"/><circle cx="9.6" cy="4.9" r="0.9" fill="currentColor"/>"#,
+};
+
+/// A capital T with its serif: the text size.
+pub static TEXT_SIZE: Icon = Icon {
+    name: "neko-text-size",
+    view: 16.0,
+    body: r#"<path d="M3 4.75V3.25h10v1.5M8 3.5v9.25M6.25 12.75h3.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>"#,
+};
+
+/// A double arrow across: how wide a thing may run.
+pub static WIDTH: Icon = Icon {
+    name: "neko-width",
+    view: 16.0,
+    body: r#"<path d="M2.25 8h11.5M5 5.25 2.25 8 5 10.75M11 5.25 13.75 8 11 10.75" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>"#,
+};
+
+/// A ring half filled: contrast.
+pub static CONTRAST: Icon = Icon {
+    name: "neko-contrast",
+    view: 16.0,
+    body: r#"<circle cx="8" cy="8" r="5.6" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M8 2.4a5.6 5.6 0 0 1 0 11.2Z" fill="currentColor"/>"#,
+};
+
+/// Lines blown past: motion.
+pub static MOTION: Icon = Icon {
+    name: "neko-motion",
+    view: 16.0,
+    body: r#"<path d="M2.25 6.25h6.5a1.85 1.85 0 1 0-1.85-1.85M2.25 9.75h9.5a1.85 1.85 0 1 1-1.85 1.85M2.25 8h4.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>"#,
+};
+
+/// A sun: the Mac kept awake.
+pub static SUN: Icon = Icon {
+    name: "neko-sun",
+    view: 16.0,
+    body: r#"<circle cx="8" cy="8" r="2.5" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M8 2v1.5M8 12.5V14M2 8h1.5M12.5 8H14M3.75 3.75l1.05 1.05M11.2 11.2l1.05 1.05M3.75 12.25l1.05-1.05M11.2 4.8l1.05-1.05" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>"#,
+};
+
+/// An arrow leaving through the top right: opens something outside Neko (System Settings).
+pub static ARROW_OUT: Icon = Icon {
+    name: "neko-arrow-out",
+    view: 16.0,
+    body: r#"<path d="M5.25 10.75 10.75 5.25M6 5.25h4.75V10" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>"#,
+};

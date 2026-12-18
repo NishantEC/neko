@@ -69,11 +69,11 @@ pub fn plugin_card(s: &App, t: &Theme) -> El {
         .gap(t.space.at(0.5))
         .child(text("Email").key("email-card-name").role("heading").level(3).font(weight(t.ty.md, t.ty.semibold)).color(t.ink()).truncate().min_w(0.0))
         .child(text(if on { format!("Comes with Neko. {}", state_words(s)) } else { "Comes with Neko".to_owned() }).key("email-card-kind").font(t.ty.sm).color(t.ink_faint()).truncate().min_w(0.0));
-    let switch = Switch::<App>::new("email-switch", format!("Email is {}", if on { "on" } else { "off" }), on).disabled(busy || info.is_none()).on_toggle(move |s: &mut App| s.set_email_on(!on)).build(t);
+    let switch = crate::settings_view::look::switch(t, "email-switch", &format!("Email is {}", if on { "on" } else { "off" }), None, on, busy || info.is_none(), move |s: &mut App| s.set_email_on(!on));
     let head = row().w_full().gap(t.space.at(3.0)).center_y().child(tile).child(who).child(switch);
 
     let mut card = col().key("email-card").role("group").label(format!("Email: {}", state_words(s))).w_full().padding(t.metrics.inset).gap(t.space.at(3.0)).radius(t.radius.xl).round_as(t);
-    card = paint(card, &t.mat.slab.base).child(head);
+    card = crate::settings_view::look::boxed(t, card).child(head);
     card = card.child(plain(t, "email-card-about", "Let chosen cats read your mail and draft replies. Gmail works with an app password: no Google sign-in screen, no one else's server. Sending always waits for your own press of Send."));
 
     if let Some(i) = info.as_ref().filter(|i| i.on) {

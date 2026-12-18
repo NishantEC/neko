@@ -13,7 +13,6 @@ use crate::state::App;
 use crate::ui::base::{Shape, Theme, glyph, paint};
 use crate::ui::icons;
 use crate::ui::portrait::{Activity, Portrait};
-use crate::ui::switch::Switch;
 
 /// The cat's name for words: "miso", or "this thread" for a thread with no cat.
 fn whose(shot: Option<&BrowserShot>) -> String {
@@ -276,11 +275,11 @@ pub fn plugin_card(s: &App, t: &Theme) -> El {
         .gap(t.space.at(0.5))
         .child(text("Browser").key("browser-card-name").role("heading").level(3).font(weight(t.ty.md, t.ty.semibold)).color(t.ink()).truncate().min_w(0.0))
         .child(text("Comes with Neko").key("browser-card-kind").font(t.ty.sm).color(t.ink_faint()).truncate().min_w(0.0));
-    let switch = Switch::<App>::new("browser-switch", format!("Browser is {}", if on { "on" } else { "off" }), on).disabled(busy || info.is_none() || s.plugin_ui.safe).on_toggle(move |s: &mut App| s.set_browser_on(!on)).build(t);
+    let switch = crate::settings_view::look::switch(t, "browser-switch", &format!("Browser is {}", if on { "on" } else { "off" }), None, on, busy || info.is_none() || s.plugin_ui.safe, move |s: &mut App| s.set_browser_on(!on));
     let head = row().w_full().gap(t.space.at(3.0)).center_y().child(tile).child(who).child(switch);
 
     let mut card = col().key("browser-card").role("group").label(format!("Browser: {words}")).w_full().padding(t.metrics.inset).gap(t.space.at(3.0)).radius(t.radius.xl).round_as(t);
-    card = paint(card, &t.mat.slab.base).child(head);
+    card = crate::settings_view::look::boxed(t, card).child(head);
     card = card.child(text("Gives each cat a browser of its own, with its own sign-ins, that it can open, read, click in and type in. You watch it work in the Browser tab of the right pane, and take over to sign in yourself.").key("browser-card-about").font(t.ty.base).color(t.ink_muted()).wrap().min_w(0.0));
 
     match info.as_ref() {

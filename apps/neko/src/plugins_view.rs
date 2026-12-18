@@ -164,14 +164,9 @@ fn safe_banner(t: &Theme) -> El {
         .child(row().child(Button::<App>::new("plugins-safe-leave", "Start with plugins").variant(ButtonVariant::Secondary).size(Size::Sm).on_press(|s: &mut App| s.toggle_safe_mode()).build(t)))
 }
 
-/// A plugin's icon on its quiet tile.
-fn icon_tile(t: &Theme, key: &str, name: &str, icon: &'static rune::Icon, size: f32) -> El {
-    Portrait::new(key.to_owned(), name.to_owned(), size).face(row().size(size, size).center().child(glyph(icon, size * 0.46, t.ink_muted()))).ground(tile_ground(t)).state(Activity::None).decorative(true).build(t)
-}
-
 /// The page's name, for the page's own heading.
 fn heading(t: &Theme, words: &str) -> El {
-    text(words.to_owned()).key("settings-page-title").role("heading").level(2).font(weight(t.ty.xl, t.ty.semibold)).color(t.ink()).truncate().min_w(0.0).shrink()
+    text(words.to_owned()).key("settings-page-title").role("heading").level(2).font(weight(t.ty.base, t.ty.semibold)).color(t.ink()).truncate().min_w(0.0).shrink()
 }
 
 /// The way back from a sub-page: a chevron and where it goes, as System Settings has it.
@@ -201,7 +196,7 @@ fn add_menu(s: &App, t: &Theme, f: &crate::settings_view::Found, layer: &mut Vec
 
 /// The page's heading row: its name (with the Add menu), or the way back and the name of the sub-page.
 pub fn title(s: &App, t: &Theme, f: &crate::settings_view::Found, layer: &mut Vec<El>) -> El {
-    let head = row().w_full().gap(t.space.at(2.0)).center_y();
+    let head = row().w_full().gap(t.space.at(2.0)).center_y().pl(crate::settings_view::look::PAD_X);
     match &s.plugin_ui.view {
         View::List => head.child(heading(t, "Plugins").grow(1.0)).child(add_menu(s, t, f, layer)),
         View::Catalog => head.child(back(t, "Plugins")).child(heading(t, "Catalog")),
@@ -220,18 +215,19 @@ pub fn title(s: &App, t: &Theme, f: &crate::settings_view::Found, layer: &mut Ve
 /// One row of a list: icon, name and a line under it, an optional switch, and a chevron. The whole row opens the detail.
 #[allow(clippy::too_many_arguments)]
 fn list_row(t: &Theme, key: &str, name: &str, status: &str, attention: bool, icon: &'static rune::Icon, switch: Option<El>, pos: (usize, usize), open: impl Fn(&mut App) + 'static) -> El {
+    use crate::settings_view::look;
     use crate::ui::base::{States, paint_state};
     let ink = if attention { t.c.warning.fg } else { t.ink_faint() };
     let who = col()
         .grow(1.0)
         .min_w(0.0)
-        .gap(t.space.at(0.5))
-        .child(text(name.to_owned()).font(weight(t.ty.base, t.ty.medium)).color(t.ink()).truncate().min_w(0.0).a11y_hidden())
-        .child(text(status.to_owned()).key(format!("{key}-status")).font(t.ty.sm).color(ink).truncate().min_w(0.0).a11y_hidden());
+        .gap(1.0)
+        .child(text(name.to_owned()).font(t.ty.sm).color(t.ink()).truncate().min_w(0.0).a11y_hidden())
+        .child(text(status.to_owned()).key(format!("{key}-status")).font(t.ty.xs).color(ink).truncate().min_w(0.0).a11y_hidden());
     // The switch is its own control beside the face, never inside it: a button holds no other control.
-    let mut face = row().key(key.to_owned()).role("button").label(format!("{name}: {status}")).focusable(true).grow(1.0).min_w(0.0).h_full().gap(t.space.at(3.0)).center_y().radius(t.radius.md).round_as(t);
-    face = paint_state(face, &t.mat.row, States::default()).child(icon_tile(t, &format!("{key}-tile"), name, icon, 32.0)).child(who).on_press(open);
-    let mut line = row().w_full().h(t.space.at(14.0)).px(t.space.at(3.0)).gap(t.space.at(3.0)).center_y().child(face);
+    let mut face = row().key(key.to_owned()).role("button").label(format!("{name}: {status}")).focusable(true).grow(1.0).min_w(0.0).gap(look::GAP).center_y().radius(t.radius.sm).round_as(t);
+    face = paint_state(face, &t.mat.row, States::default()).child(look::tile(t, icon)).child(who).on_press(open);
+    let mut line = row().w_full().min_h(look::ROW_MIN).px(look::PAD_X).py(look::PAD_Y).gap(look::CONTROL_GAP).center_y().child(face);
     if let Some(sw) = switch {
         line = line.child(sw);
     }
@@ -239,56 +235,41 @@ fn list_row(t: &Theme, key: &str, name: &str, status: &str, attention: bool, ico
     row().role("listitem").position_in_set(pos.0, pos.1).w_full().child(line)
 }
 
-/// A group of rows on one quiet surface, a hairline between them.
-fn group(t: &Theme, key: &str, label: &str, rows: Vec<El>) -> El {
-    let mut g = col().key(key.to_owned()).role("list").label(label.to_owned()).w_full().padding(t.space.at(1.0)).radius(t.radius.xl).round_as(t);
-    g = paint(g, &t.mat.slab.base);
-    let n = rows.len();
-    for (i, r) in rows.into_iter().enumerate() {
-        g = g.child(r);
-        if i + 1 < n {
-            g = g.child(row().w_full().pl(t.space.at(3.0) + 32.0 + t.space.at(3.0)).pr(t.space.at(3.0)).child(el().grow(1.0).h(1.0).fill(t.c.line)));
-        }
-    }
-    g
-}
-
-/// "From your projects": the servers each project's `.mcp.json` lists, a block per project, one quiet group of rows each. None when
-/// there are none, so a person with no such servers sees nothing new.
-fn projects_group(s: &App, t: &Theme, f: &crate::settings_view::Found) -> Option<El> {
-    let projects = crate::projects::projects(&s.plugins);
-    if projects.is_empty() {
-        return None;
-    }
-    let mut all = col().key("plugins-projects").w_full().gap(t.space.at(2.0)).child(h3(t, "From your projects"));
-    for (ws, name) in projects {
+/// "From your projects": the servers each project's `.mcp.json` lists, a box of rows for each project. None when there are none, so
+/// a person with no such servers sees nothing new.
+fn projects_groups(s: &App, t: &Theme, f: &crate::settings_view::Found) -> Vec<El> {
+    use crate::settings_view::look::{Group, Row};
+    let mut out = Vec::new();
+    for (ws, name) in crate::projects::projects(&s.plugins) {
         let mine: Vec<&Plugin> = s.plugins.iter().filter(|p| p.project.as_ref().is_some_and(|x| x.workspace == ws)).collect();
         let waiting = crate::projects::waiting(&s.plugins, &ws).len();
-        let mut head = row().w_full().px(t.space.at(1.0)).gap(t.space.at(2.0)).center_y().child(
-            text(format!("{name} · {}", neko_protocol::words::plural(mine.len(), "server", "servers"))).role("heading").level(4).font(t.ty.sm).color(t.ink_muted()).truncate().min_w(0.0).shrink().grow(1.0),
-        );
+        let key = format!("project-servers-{ws}");
+        let mut g = Group::new(key.clone(), format!("From your project {name}"));
+        let mut head = Row::new(format!("{key}-head"), &ui::icons::FOLDER, name.clone()).desc(neko_protocol::words::plural(mine.len(), "server", "servers"));
         if waiting > 0 {
             let (w, d) = (ws.clone(), ws.clone());
-            let key = format!("project-servers-{ws}");
-            head = head
-                .child(crate::controls::Control::<App>::new(format!("{key}-allow-all"), "Allow all").name(format!("Allow all of {name}'s servers")).size(Size::Sm).on_press(move |s: &mut App| s.approve_project_servers(&w)).build(t))
-                .child(crate::controls::Control::<App>::new(format!("{key}-deny"), "Deny").name(format!("Deny {name}'s servers")).variant(ButtonVariant::Secondary).size(Size::Sm).on_press(move |s: &mut App| s.decline_project_servers(&d)).build(t));
+            head = head.aside(
+                row()
+                    .gap(t.space.at(2.0))
+                    .child(crate::controls::Control::<App>::new(format!("{key}-allow-all"), "Allow all").name(format!("Allow all of {name}'s servers")).size(Size::Sm).on_press(move |s: &mut App| s.approve_project_servers(&w)).build(t))
+                    .child(crate::controls::Control::<App>::new(format!("{key}-deny"), "Deny").name(format!("Deny {name}'s servers")).variant(ButtonVariant::Secondary).size(Size::Sm).on_press(move |s: &mut App| s.decline_project_servers(&d)).build(t)),
+            );
         }
+        g = g.row(head.build(t));
         let n = mine.len();
-        let mut rows = Vec::new();
         for (i, p) in mine.iter().enumerate() {
             let (status, attention) = status_words(s, p);
-            let (id, key) = (p.id.clone(), format!("plugin-row-{}", p.id));
+            let (id, rkey) = (p.id.clone(), format!("plugin-row-{}", p.id));
             let sw = plugins::approved(p).then(|| {
                 let (on, busy) = (p.enabled, s.plugin_ui.busy.contains(&p.id));
                 let id = p.id.clone();
                 row_switch(t, &format!("plugin-{}-switch", p.id), format!("{} is {}", p.name, if on { "on" } else { "off" }), on, busy || s.plugin_ui.safe, move |s: &mut App| s.set_plugin_on(&id, !on))
             });
-            rows.push(f.lit(t, &format!("plugin-{}", p.id), list_row(t, &key, &p.name, &status, attention, &ui::icons::PLUG, sw, (i + 1, n), move |s: &mut App| s.open_plugin_detail(Which::Plugin(id.clone())))));
+            g = g.row(f.lit_row(t, &format!("plugin-{}", p.id), list_row(t, &rkey, &p.name, &status, attention, &ui::icons::PLUG, sw, (i + 1, n), move |s: &mut App| s.open_plugin_detail(Which::Plugin(id.clone())))));
         }
-        all = all.child(f.lit(t, &format!("project-servers-{ws}"), col().key(format!("project-servers-{ws}")).w_full().gap(t.space.at(1.0)).child(head).child(group(t, &format!("project-servers-{ws}-list"), &format!("Servers of {name}"), rows))));
+        out.push(f.lit(t, &key, g.build(t)));
     }
-    Some(all)
+    out
 }
 
 /// "On · 2 cats": the state and who it reaches.
@@ -350,15 +331,16 @@ pub fn telegram_words(s: &App) -> (String, bool) {
 
 /// The switch of a row: the same key as in the detail, so what a scenario or a person presses is one thing.
 fn row_switch(t: &Theme, key: &str, label: String, on: bool, disabled: bool, press: impl Fn(&mut App) + 'static) -> El {
-    Switch::<App>::new(key.to_owned(), label, on).disabled(disabled).on_toggle(press).build(t)
+    crate::settings_view::look::switch(t, key, &label, None, on, disabled, press)
 }
 
 fn list(s: &App, t: &Theme, f: &crate::settings_view::Found) -> El {
-    let mut part = col().key("plugins-list-page").w_full().gap(t.space.at(6.0));
+    use crate::settings_view::look::{self, Group, footnote};
+    let mut groups: Vec<El> = Vec::new();
     let added: Vec<&Plugin> = s.plugins.iter().filter(|p| p.project.is_none()).collect();
     if !added.is_empty() {
         let n = added.len();
-        let mut rows = Vec::new();
+        let mut g = Group::new("plugins-added", "Added by you");
         for (i, p) in added.iter().enumerate() {
             let (status, attention) = status_words(s, p);
             let (id, key) = (p.id.clone(), format!("plugin-row-{}", p.id));
@@ -367,9 +349,9 @@ fn list(s: &App, t: &Theme, f: &crate::settings_view::Found) -> El {
                 let id = p.id.clone();
                 row_switch(t, &format!("plugin-{}-switch", p.id), format!("{} is {}", p.name, if on { "on" } else { "off" }), on, busy || s.plugin_ui.safe, move |s: &mut App| s.set_plugin_on(&id, !on))
             });
-            rows.push(f.lit(t, &format!("plugin-{}", p.id), list_row(t, &key, &p.name, &status, attention, &ui::icons::PLUG, sw, (i + 1, n), move |s: &mut App| s.open_plugin_detail(Which::Plugin(id.clone())))));
+            g = g.row(f.lit_row(t, &format!("plugin-{}", p.id), list_row(t, &key, &p.name, &status, attention, &ui::icons::PLUG, sw, (i + 1, n), move |s: &mut App| s.open_plugin_detail(Which::Plugin(id.clone())))));
         }
-        part = part.child(col().key("plugins-added").w_full().gap(t.space.at(2.0)).child(h3(t, "Added by you")).child(group(t, "plugins-added-list", "Plugins you added", rows)));
+        groups.push(g.build(t));
     }
     // What comes with Neko: always listed, off until switched on.
     let (b_status, b_attention) = browser_words(s);
@@ -382,37 +364,34 @@ fn list(s: &App, t: &Theme, f: &crate::settings_view::Found) -> El {
     let e_on = s.email.info.as_ref().is_some_and(|i| i.on);
     let (e_status, e_attention) = email_words(s);
     let e_sw = row_switch(t, "email-switch", format!("Email is {}", if e_on { "on" } else { "off" }), e_on, s.email.busy || s.email.info.is_none() || s.plugin_ui.safe, move |s: &mut App| s.set_email_on(!e_on));
-    let bundled = vec![
-        f.lit(t, "browser", list_row(t, "plugin-row-browser", "Browser", &b_status, b_attention, &ui::icons::GLOBE, Some(b_sw), (1, 3), |s: &mut App| s.open_plugin_detail(Which::Browser))),
-        f.lit(t, "telegram", list_row(t, "plugin-row-telegram", "Telegram", &t_status, t_attention, &crate::icons::PLANE, Some(t_sw), (2, 3), |s: &mut App| s.open_plugin_detail(Which::Telegram))),
-        f.lit(t, "email", list_row(t, "plugin-row-email", "Email", &e_status, e_attention, &crate::email_view::ENVELOPE, Some(e_sw), (3, 3), |s: &mut App| s.open_plugin_detail(Which::Email))),
-    ];
-    part = part.child(col().key("plugins-bundled").w_full().gap(t.space.at(2.0)).child(h3(t, "Comes with Neko")).child(group(t, "plugins-bundled-list", "Plugins that come with Neko", bundled)));
-    // A project's own servers, a block per project, in the same rows (`projects_view.rs`).
-    if let Some(g) = projects_group(s, t, f) {
-        part = part.child(g);
-    }
+    let bundled = Group::new("plugins-bundled", "Comes with Neko")
+        .row(f.lit_row(t, "browser", list_row(t, "plugin-row-browser", "Browser", &b_status, b_attention, &ui::icons::GLOBE, Some(b_sw), (1, 3), |s: &mut App| s.open_plugin_detail(Which::Browser))))
+        .row(f.lit_row(t, "telegram", list_row(t, "plugin-row-telegram", "Telegram", &t_status, t_attention, &crate::icons::PLANE, Some(t_sw), (2, 3), |s: &mut App| s.open_plugin_detail(Which::Telegram))))
+        .row(f.lit_row(t, "email", list_row(t, "plugin-row-email", "Email", &e_status, e_attention, &crate::email_view::ENVELOPE, Some(e_sw), (3, 3), |s: &mut App| s.open_plugin_detail(Which::Email))));
+    groups.push(bundled.build(t));
+    // A project's own servers, a box for each project, in the same rows (`projects_view.rs`).
+    groups.extend(projects_groups(s, t, f));
     if added.is_empty() && !s.plugins.iter().any(|p| p.project.is_some()) {
-        part = part.child(
+        groups.push(
             Empty::new("plugins-empty", &ui::icons::PLUG, "No other plugins yet")
                 .description("A plugin gives your cats more tools, like searching your docs or filing a ticket. Apart from the Browser, Telegram and Email, none comes with Neko: you add each one with Add…, and it runs only after you approve exactly what it will run.")
                 .build(t),
         );
     }
-    part.child(f.lit(t, "own-mcp", own_mcp_switch(s, t))).child(
-        text("A plugin is a program that runs on this Mac with your rights, started by Claude Code for a thread. Neko keeps what you type into a secret field in the Keychain, never in its own files.")
-            .key("plugins-note")
-            .font(t.ty.sm)
-            .color(t.ink_faint())
-            .wrap()
-            .min_w(0.0),
-    )
+    let own = Group::new("plugins-own", "Claude Code").row(f.lit_row(t, "own-mcp", own_mcp_row(s, t))).foot(footnote(
+        t,
+        "plugins-note",
+        "A plugin is a program that runs on this Mac with your rights, started by Claude Code for a thread. Neko keeps what you type into a secret field in the Keychain, never in its own files.",
+    ));
+    groups.push(own.build(t));
+    col().key("plugins-list-page").w_full().child(look::groups(t, groups))
 }
 
 /// The catalog: what ships inside Neko, a line each. Built into the app: nothing is fetched, so it reads the same with no network.
 fn catalog(s: &App, t: &Theme, f: &crate::settings_view::Found) -> El {
+    use crate::settings_view::look::{self, Group, footnote};
     let n = plugins::CATALOG.len();
-    let mut rows = Vec::new();
+    let mut g = Group::bare("plugins-catalog-list", "Plugins in the catalog").foot(footnote(t, "plugins-catalog-about", "Plugins that come with Neko. Each is part of the app, so nothing is fetched from the internet, and each stays off until you turn it on."));
     for (i, e) in plugins::CATALOG.iter().enumerate() {
         let (which, icon, status) = match e.id {
             "browser" => (Which::Browser, &ui::icons::GLOBE, browser_words(s).0),
@@ -421,14 +400,9 @@ fn catalog(s: &App, t: &Theme, f: &crate::settings_view::Found) -> El {
         };
         let key = format!("catalog-row-{}", e.id);
         let line = format!("{} {status}.", e.line);
-        rows.push(f.lit(t, e.id, list_row(t, &key, e.name, &line, false, icon, None, (i + 1, n), move |s: &mut App| s.open_catalog_entry(which.clone()))));
+        g = g.row(f.lit_row(t, e.id, list_row(t, &key, e.name, &line, false, icon, None, (i + 1, n), move |s: &mut App| s.open_catalog_entry(which.clone()))));
     }
-    col()
-        .key("plugins-catalog-page")
-        .w_full()
-        .gap(t.space.at(4.0))
-        .child(text("Plugins that come with Neko. Each is part of the app, so nothing is fetched from the internet, and each stays off until you turn it on.").key("plugins-catalog-about").font(t.ty.base).color(t.ink_muted()).wrap().min_w(0.0))
-        .child(group(t, "plugins-catalog-list", "Plugins in the catalog", rows))
+    col().key("plugins-catalog-page").w_full().child(look::groups(t, vec![g.build(t)]))
 }
 
 /// Settings ▸ Plugins (the heading is [`title`]): a compact list, the catalog, or one plugin's detail.
@@ -450,13 +424,13 @@ pub fn page(s: &App, t: &Theme, f: &crate::settings_view::Found, layer: &mut Vec
     }
 }
 
-/// The switch at the top of the page: whether a run also gets the MCP servers in the person's own Claude Code settings. Off by default.
-fn own_mcp_switch(s: &App, t: &Theme) -> El {
+/// The switch of the page's last box: whether a run also gets the MCP servers in the person's own Claude Code settings. Off by default.
+fn own_mcp_row(s: &App, t: &Theme) -> El {
+    use crate::settings_view::look::{self, Row};
     let on = s.runtimes.as_ref().is_some_and(|(_, st)| st.own_mcp);
-    crate::ui::switch::Switch::<App>::new("own-mcp", "Also give runs my own Claude Code MCP servers", on)
-        .help("Off: a run gets only Neko's own tool and the plugins you approved, which keeps runs quick. On: runs also load the MCP servers in your Claude Code settings.")
-        .on_toggle(move |s: &mut App| s.set_own_mcp(!on))
-        .build(t)
+    let help = "Off: a run gets only Neko's own tool and the plugins you approved, which keeps runs quick. On: runs also load the MCP servers in your Claude Code settings.";
+    let sw = look::switch(t, "own-mcp", "Also give runs my own Claude Code MCP servers", Some(help), on, false, move |s: &mut App| s.set_own_mcp(!on));
+    Row::new("own-mcp-row", &ui::icons::TERMINAL, "Also give runs my own Claude Code MCP servers").desc(help).control(sw).build(t)
 }
 
 /// One plugin: who it is and where it stands, what an approval lets run while it waits, its settings, who may use it, and its test.
@@ -483,7 +457,7 @@ fn card(s: &App, t: &Theme, p: &Plugin, pos: usize, n: usize, layer: &mut Vec<El
     if ok {
         let on = p.enabled;
         let id = id.clone();
-        head = head.child(Switch::<App>::new(format!("{key}-switch"), format!("{} is {}", p.name, if on { "on" } else { "off" }), on).disabled(busy || s.plugin_ui.safe).on_toggle(move |s: &mut App| s.set_plugin_on(&id, !on)).build(t));
+        head = head.child(crate::settings_view::look::switch(t, &format!("{key}-switch"), &format!("{} is {}", p.name, if on { "on" } else { "off" }), None, on, busy || s.plugin_ui.safe, move |s: &mut App| s.set_plugin_on(&id, !on)));
     }
     let mut card = col()
         .key(key.clone())
@@ -495,7 +469,7 @@ fn card(s: &App, t: &Theme, p: &Plugin, pos: usize, n: usize, layer: &mut Vec<El
         .gap(t.space.at(3.0))
         .radius(t.radius.xl)
         .round_as(t);
-    card = paint(card, &t.mat.slab.base).child(head);
+    card = crate::settings_view::look::boxed(t, card).child(head);
     if let Some(d) = p.description.as_ref().filter(|d| !d.is_empty()) {
         card = card.child(text(d.clone()).key(format!("{key}-description")).font(t.ty.base).color(t.ink_muted()).wrap().min_w(0.0));
     }

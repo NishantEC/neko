@@ -14,7 +14,6 @@ use crate::ui::base::{Shape, Theme, glyph, paint};
 use crate::ui::icons;
 use crate::ui::input::Input;
 use crate::ui::portrait::{Activity, Portrait};
-use crate::ui::switch::Switch;
 
 /// The state in a few words.
 pub fn state_words(info: Option<&ChannelInfo>) -> &'static str {
@@ -68,11 +67,11 @@ pub fn plugin_card(s: &App, t: &Theme) -> El {
         .gap(t.space.at(0.5))
         .child(text("Telegram").key("telegram-card-name").role("heading").level(3).font(weight(t.ty.md, t.ty.semibold)).color(t.ink()).truncate().min_w(0.0))
         .child(text(if on { format!("Comes with Neko. {}", state_words(info.as_ref())) } else { "Comes with Neko".to_owned() }).key("telegram-card-kind").font(t.ty.sm).color(t.ink_faint()).truncate().min_w(0.0));
-    let switch = Switch::<App>::new("telegram-switch", format!("Telegram is {}", if on { "on" } else { "off" }), on).disabled(busy || info.is_none() || s.plugin_ui.safe).on_toggle(move |s: &mut App| s.set_telegram_on(!on)).build(t);
+    let switch = crate::settings_view::look::switch(t, "telegram-switch", &format!("Telegram is {}", if on { "on" } else { "off" }), None, on, busy || info.is_none() || s.plugin_ui.safe, move |s: &mut App| s.set_telegram_on(!on));
     let head = row().w_full().gap(t.space.at(3.0)).center_y().child(tile).child(who).child(switch);
 
     let mut card = col().key("telegram-card").role("group").label(format!("Telegram: {}", state_words(info.as_ref()))).w_full().padding(t.metrics.inset).gap(t.space.at(3.0)).radius(t.radius.xl).round_as(t);
-    card = paint(card, &t.mat.slab.base).child(head);
+    card = crate::settings_view::look::boxed(t, card).child(head);
     card = card.child(plain(t, "telegram-card-about", "Get what is waiting for you in Telegram, and answer from your phone: Allow or Deny a request, pick an answer, approve a plan, or reply to a message to send words into a thread."));
 
     match (state, info.as_ref()) {

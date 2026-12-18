@@ -18,7 +18,7 @@ use crate::ui::base::{Shape, Theme, glyph};
 use crate::ui::button::Button;
 use crate::ui::icons;
 use crate::ui::message::{Bubble, Message};
-use crate::view::{COLUMN, raised};
+use crate::view::raised;
 
 /// How a card that arrives settles in: up eight points and in, on the theme's settle (a fade alone under Reduce Motion).
 pub fn settling(e: El) -> El {
@@ -44,17 +44,17 @@ pub fn person_full(s: &App, t: &Theme, key: &str, words_key: &str, words: &str, 
     let (clean, attached) = neko_protocol::attach::split(words);
     let said = text(clean.clone()).key(words_key.to_owned()).font(t.ty.md).color(t.ink()).wrap().min_w(0.0).selectable(true);
     let _ = s;
-    let mut message = Message::user(key.to_owned(), "You").bubble(Bubble::Well).column(COLUMN);
+    let mut message = Message::user(key.to_owned(), "You").bubble(Bubble::Well).column(crate::appearance::column());
     if !clean.trim().is_empty() || attached.is_empty() {
         message = message.child(said);
     }
     if !attached.is_empty() {
         message = message.child(crate::attach_view::sent(t, key, &attached));
     }
-    let message = hover_at(t, key, &clean, COLUMN, message.build(t), extra, true);
+    let message = hover_at(t, key, &clean, crate::appearance::column(), message.build(t), extra, true);
     // The versions stand under the message, outside its hover corner (the corner's actions hang from the bubble's own edge).
     match below {
-        Some(b) => col().key(format!("{key}-with-versions")).w_full().max_w(COLUMN).child(message).child(b.pt(t.space.at(3.0))),
+        Some(b) => col().key(format!("{key}-with-versions")).w_full().max_w(crate::appearance::column()).child(message).child(b.pt(t.space.at(3.0))),
         None => message,
     }
 }
@@ -82,10 +82,10 @@ fn agent_words(s: &App, t: &Theme, key: &str, words_key: &str, words: &str, from
     }
     let message = Message::assistant(key.to_owned(), who)
         .header(text(label.to_owned()).key(format!("{key}-from")).font(t.ty.xs).color(t.ink_muted()).a11y_hidden())
-        .column(COLUMN)
+        .column(crate::appearance::column())
         .child(said)
         .build(t);
-    hover_copy(t, key, words, COLUMN, message)
+    hover_copy(t, key, words, crate::appearance::column(), message)
 }
 
 /// Words a Cattain wrote to a thread of its crew (its brief, or what it sent with `message_crew`): on the left, not in the person's
@@ -102,8 +102,8 @@ pub fn person_from_cat(s: &App, t: &Theme, key: &str, words_key: &str, words: &s
         .child(crate::faces::portrait(t, &format!("{key}-from-face"), &cat.face, 14.0))
         .child(text(format!("From {}", cat.name)).font(t.ty.xs).color(t.ink_muted()))
         .a11y_hidden();
-    let message = Message::assistant(key.to_owned(), cat.name.clone()).header(head).column(COLUMN).child(said).build(t);
-    hover_copy(t, key, words, COLUMN, message)
+    let message = Message::assistant(key.to_owned(), cat.name.clone()).header(head).column(crate::appearance::column()).child(said).build(t);
+    hover_copy(t, key, words, crate::appearance::column(), message)
 }
 
 /// A message with its Copy button in the one place every message has it: the top right corner, shown while the pointer is on the

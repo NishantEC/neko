@@ -214,7 +214,7 @@ pub struct Data {
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum LabFx {
     Resize(f32, f32),
-    /// None: the system's appearance again.
+    /// None: the system's appearance again (Settings ▸ Appearance uses the same path for its mode).
     Scheme(Option<bool>),
 }
 
@@ -710,7 +710,7 @@ impl App {
         match self.lab.take() {
             Some(l) => {
                 if l.look != Look::System {
-                    self.lab_fx.push(LabFx::Scheme(None));
+                    self.lab_fx.push(LabFx::Scheme(self.mode.forced()));
                 }
                 if let Some((w, h)) = l.size_before {
                     self.lab_fx.push(LabFx::Resize(w, h));
@@ -733,7 +733,7 @@ impl App {
     pub fn lab_look(&mut self, look: Look) {
         if let Some(l) = self.lab.as_mut() {
             l.look = look;
-            let d = l.dark();
+            let d = l.dark().or(self.mode.forced());
             self.lab_fx.push(LabFx::Scheme(d));
         }
     }

@@ -16,7 +16,7 @@ use crate::ui::button::Button;
 use crate::ui::icons;
 use crate::ui::response::Response;
 use crate::ui::textarea::Textarea;
-use crate::view::{COLUMN, MEASURE, raised};
+use crate::view::raised;
 
 /// A card row's height: two lines and air.
 const ROW_H: f32 = 56.0;
@@ -241,7 +241,7 @@ pub fn wake_note(s: &App, t: &Theme, p: &Part) -> Option<El> {
             inner = inner.child(text(q.to_owned()).key(format!("{key}-question")).role("note").font(t.ty.base).color(t.ink()).wrap().min_w(0.0).selectable(true));
         }
         if !summary.trim().is_empty() && asked.is_none_or(|q| q.trim() != summary.trim()) {
-            inner = inner.child(Response::new(format!("{key}-summary"), summary.clone()).selectable(true).muted(true).column(MEASURE).build(t));
+            inner = inner.child(Response::new(format!("{key}-summary"), summary.clone()).selectable(true).muted(true).column(crate::appearance::measure()).build(t));
         }
         if !files.is_empty() {
             let mut list = col().key(format!("{key}-files")).role("list").label("Files changed").w_full().gap(2.0);
@@ -284,7 +284,7 @@ pub fn to_kitten_note(s: &App, t: &Theme, p: &Part, subject: &str) -> Option<El>
     let open = s.is_open(&key);
     let k = key.clone();
     let fold = FoldLine::<App>::new(key.clone(), if *answer { "The answer".to_owned() } else { "What it said".to_owned() }, open).lead(crate::status_mark::no_lead(t)).on_toggle(move |s: &mut App| s.flip(&k));
-    let body = if open { vec![col().key(format!("{key}-body")).w_full().pl(t.space.at(1.5)).child(Response::new(format!("{key}-words"), words.clone()).selectable(true).muted(true).column(MEASURE).build(t))] } else { Vec::new() };
+    let body = if open { vec![col().key(format!("{key}-body")).w_full().pl(t.space.at(1.5)).child(Response::new(format!("{key}-words"), words.clone()).selectable(true).muted(true).column(crate::appearance::measure()).build(t))] } else { Vec::new() };
     Some(col().w_full().gap(0.0).child(centred_note(t, &crate::task_view::kk(format!("to-kitten-line-{}", p.seq)), &said)).child(fold.build(t, body)))
 }
 
@@ -415,7 +415,7 @@ pub fn readonly_foot(s: &App, t: &Theme, task: &Task) -> El {
     col()
         .key("subagent-foot")
         .w_full()
-        .max_w(COLUMN)
+        .max_w(crate::appearance::column())
         .gap(t.space.at(2.5))
         .child(text(said.clone()).key("subagent-readonly").role("note").label(said).font(t.ty.sm).color(t.ink_muted()).wrap().min_w(0.0))
         .child(buttons)

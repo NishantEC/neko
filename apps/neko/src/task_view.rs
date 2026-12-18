@@ -23,7 +23,6 @@ use crate::ui::icons;
 use crate::ui::message::{BLOCK_GAP, Message};
 use crate::ui::prompt_input::Phase;
 use crate::ui::response::Response;
-use crate::view::{COLUMN, MEASURE};
 use neko_protocol::undo::{self, Offer};
 
 /// The context window assumed when the CLI did not report one.
@@ -42,17 +41,17 @@ fn copy(t: &Theme, key: &str, words: String) -> El {
 /// (`muted`) are in the second ink, quieter than the answer. Only a run's final answer (`last`) has a copy button, right under it,
 /// shown while the pointer is on the answer or focus is in it.
 fn answer(t: &Theme, key: &str, words: &str, streaming: bool, last: bool, muted: bool, fork: Option<(neko_protocol::TaskId, Option<RunId>)>) -> El {
-    let body = Response::new(format!("{key}-answer"), words).streaming(streaming).selectable(!streaming).muted(muted).column(MEASURE).build(t);
+    let body = Response::new(format!("{key}-answer"), words).streaming(streaming).selectable(!streaming).muted(muted).column(crate::appearance::measure()).build(t);
     if last && !streaming {
         let extra = fork.map(|(task, run)| crate::side_view::fork_button(t, key, &task, run));
-        return col().key(key.to_owned()).w_full().child(turn::hover_with(t, key, words, MEASURE, body, extra));
+        return col().key(key.to_owned()).w_full().child(turn::hover_with(t, key, words, crate::appearance::measure(), body, extra));
     }
     body
 }
 
 /// Words of an earlier turn as Markdown, dimmed (a fork's "Carried from" card): the same renderer as an answer, without a copy button.
 pub fn carried_prose(t: &Theme, key: &str, words: &str) -> El {
-    Response::new(format!("{key}-answer"), words).selectable(true).muted(true).column(MEASURE).build(t)
+    Response::new(format!("{key}-answer"), words).selectable(true).muted(true).column(crate::appearance::measure()).build(t)
 }
 
 /// `s` with its middle cut to fit `max` characters.
@@ -601,7 +600,7 @@ fn run_block(s: &App, t: &Theme, book: &Book, r: &Run, parts: &[&Part], task: &T
         for (i, chunk) in chunks.into_iter().enumerate() {
             if !chunk.is_empty() {
                 let key = if first { format!("turn-{}", r.id.0) } else { format!("turn-{}-{i}", r.id.0) };
-                let turn = Message::assistant(key, w.subject()).column(COLUMN);
+                let turn = Message::assistant(key, w.subject()).column(crate::appearance::column());
                 first = false;
                 els.push(chunk.into_iter().fold(turn, Message::child).build(t));
             }
@@ -636,7 +635,7 @@ fn run_block(s: &App, t: &Theme, book: &Book, r: &Run, parts: &[&Part], task: &T
         }
         // A turn that has said nothing yet still stands (its live line, or nothing while it streams its first words).
         if chunks.iter().all(Vec::is_empty) {
-            return vec![Message::assistant(format!("turn-{}", r.id.0), w.subject()).column(COLUMN).build(t)];
+            return vec![Message::assistant(format!("turn-{}", r.id.0), w.subject()).column(crate::appearance::column()).build(t)];
         }
         return assemble(chunks);
     }
@@ -1090,7 +1089,7 @@ pub fn task_view(s: &App, t: &Theme, layer: &mut Vec<El>) -> El {
     let plan = Rc::new(plan_of(s, t, task, book));
     // One reading column: the conversation's content and the composer have the same width and left edge.
     let inset = t.metrics.inset;
-    let conversation = Conversation::<App>::new("transcript", s.at_bottom).column(COLUMN + 2.0 * inset);
+    let conversation = Conversation::<App>::new("transcript", s.at_bottom).column(crate::appearance::column() + 2.0 * inset);
     let conversation = if plan.blocks > WINDOWED_FROM {
         // A long thread builds only the turns near the viewport, each when it comes near, from the plan.
         let (keys, rows) = (plan.clone(), plan.clone());
@@ -1160,7 +1159,7 @@ pub fn task_view(s: &App, t: &Theme, layer: &mut Vec<El>) -> El {
     // The composer stands alone: who will answer is already in the band and in its placeholder ("Reply to miso"). The keys that choose
     // how words reach a working agent are read by the wrapper, before the text field sees them.
     let composer = col().key("reply-block").w_full().help(crate::composer::help(s, task, asking)).on_key_preview(crate::composer::key_preview).child(boxed);
-    let mut foot = col().key("reply-area").w_full().max_w(COLUMN).gap(t.space.at(2.0));
+    let mut foot = col().key("reply-area").w_full().max_w(crate::appearance::column()).gap(t.space.at(2.0));
     // A subagent is read, not talked to: no composer, a quiet line and the way back (and Stop while it works).
     if task.subagent.is_some() {
         if let Some(w) = crate::pager::card(s, t, task, crate::ask_card::Frame::Card) {
@@ -1200,7 +1199,7 @@ pub fn task_view(s: &App, t: &Theme, layer: &mut Vec<El>) -> El {
     crate::side_view::fork_menu(s, t, layer);
     crate::side_view::selection_bar(s, t, layer);
     let from = from_round(s, t, task).or_else(|| crate::crew_view::started_by(s, t, task)).map(|line| {
-        row().key("task-round-strip").w_full().justify_center().px(inset).pt(t.space.at(2.0)).pb(t.space.at(2.0)).fill(crate::sidebar::panel_bg(t)).border_sides([0.0, 0.0, 1.0, 0.0], t.c.line).paint_order(1).child(col().w_full().max_w(COLUMN).child(line))
+        row().key("task-round-strip").w_full().justify_center().px(inset).pt(t.space.at(2.0)).pb(t.space.at(2.0)).fill(crate::sidebar::panel_bg(t)).border_sides([0.0, 0.0, 1.0, 0.0], t.c.line).paint_order(1).child(col().w_full().max_w(crate::appearance::column()).child(line))
     });
     let mut page = col().key("task").w_full().grow(1.0).min_h(0.0).items_center();
     if let Some(strip) = from {

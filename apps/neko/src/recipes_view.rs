@@ -12,7 +12,6 @@ use crate::state::App;
 use crate::ui::base::Theme;
 use crate::ui::button::Button;
 use crate::ui::radio_group::RadioGroup;
-use crate::ui::switch::Switch;
 use crate::ui::textarea::Textarea;
 
 /// The Project page's section: three recipes, each with its sentence; the choice is the default of the project's next new thread.
@@ -42,24 +41,21 @@ pub fn overview(s: &App, t: &Theme, root: &TaskId) -> Option<El> {
 
 /// Settings ▸ Agents & models ▸ House rules.
 pub fn house_rules(s: &App, t: &Theme) -> El {
+    use crate::settings_view::look::{Group, Row, footnote};
     let about = "Neko adds these few sentences to every run's system prompt. The project's own CLAUDE.md and AGENTS.md win over them. Edit them if you like; the new text goes with the next run.";
-    let mut c = crate::settings_view::section(t, "settings-house-rules", "House rules", Some(about));
+    let mut g = Group::new("settings-house-rules", "House rules").foot(footnote(t, "settings-house-rules-words", about));
     let Some(rules) = &s.recipes.rules else {
-        return c.child(text("Reading the house rules\u{2026}").key("settings-house-loading").role("status").font(t.ty.base).color(t.ink_faint()));
+        return g.row(Row::new("settings-house-loading-row", &crate::ui::icons::FILE_TEXT, "Reading the house rules\u{2026}").build(t).role("status")).build(t);
     };
     let on = rules.on;
-    c = c.child(Switch::<App>::new("settings-house-rules-on", "Add the house rules to every run", on).show_label().on_toggle(move |s: &mut App| s.set_house_rules_on(!on)).build(t));
+    let sw = crate::settings_view::look::switch(t, "settings-house-rules-on", "Add the house rules to every run", None, on, false, move |s: &mut App| s.set_house_rules_on(!on));
+    g = g.row(Row::new("settings-house-rules-on-row", &crate::ui::icons::FILE_TEXT, "Add the house rules to every run").control(sw).build(t));
     let area = Textarea::new("settings-house-rules-text", &s.recipes.edit, |s: &mut App| &mut s.recipes.edit).name("House rules text").rows(5, 12).disabled(!on).build(t);
-    c = c.child(area);
     let mut actions = row().gap(t.space.at(2.0)).center_y();
     let dirty = s.recipes.dirty();
     actions = actions.child(Button::<App>::new("settings-house-rules-save", "Save").variant(ButtonVariant::Secondary).size(Size::Sm).disabled(!dirty).on_press(|s: &mut App| s.save_house_rules()).build(t));
     if rules.edited || s.recipes.edit.text != HOUSE_RULES {
         actions = actions.child(Button::<App>::new("settings-house-rules-reset", "Reset to Neko\u{2019}s text").variant(ButtonVariant::Ghost).size(Size::Sm).on_press(|s: &mut App| s.reset_house_rules()).build(t));
-    }
-    c = c.child(actions);
-    if let Some(e) = &s.recipes.error {
-        c = c.child(text(e.clone()).key("settings-house-rules-error").role("alert").font(t.ty.sm).color(t.c.danger.fg).wrap().min_w(0.0));
     }
     let state = if !on {
         "Off: runs get no house rules."
@@ -68,5 +64,10 @@ pub fn house_rules(s: &App, t: &Theme) -> El {
     } else {
         "On, with Neko\u{2019}s text."
     };
-    c.child(text(state).key("settings-house-rules-state").font(t.ty.sm).color(t.ink_faint()))
+    let mut edit = Row::new("settings-house-rules-edit-row", &crate::icons::PENCIL, "House rules text").below(area).below(actions);
+    if let Some(e) = &s.recipes.error {
+        edit = edit.below(text(e.clone()).key("settings-house-rules-error").role("alert").font(t.ty.xs).color(t.c.danger.fg).wrap().min_w(0.0));
+    }
+    edit = edit.desc(state);
+    g.row(edit.build(t)).build(t)
 }

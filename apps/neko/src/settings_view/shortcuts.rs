@@ -6,6 +6,7 @@
 use neko_protocol::SendMode;
 use rune::{El, col, el, row, text};
 
+use super::look::{self, Group, Row, footnote};
 use super::Found;
 use crate::keymap::{self, Command, GROUPS, SEND_SLOTS};
 use crate::state::{App, Confirm};
@@ -139,66 +140,66 @@ fn send_keys(s: &App, t: &Theme, f: &Found) -> El {
                 .child(control),
         );
     }
-    let mut head = row().w_full().center_y().gap(t.space.at(3.0)).child(super::h3(t, "Send keys while Claude works").grow(1.0));
+    let intro = format!("Words typed while Claude works reach it by the key you press. {} {}", keymap::ROLES_MEANING, keymap::SEND_AT_REST);
+    let mut head = Row::new("send-keys-intro", &crate::ui::icons::KEY_RETURN, "What each key does").desc(intro);
     if s.keymap.send_changed() {
-        head = head.child(Button::<App>::new("send-keys-reset", "Reset").name("Put the send keys back").variant(ButtonVariant::Ghost).size(Size::Sm).on_press(|s: &mut App| s.reset_send_roles()).build(t));
+        head = head.aside(Button::<App>::new("send-keys-reset", "Reset").name("Put the send keys back").variant(ButtonVariant::Ghost).size(Size::Sm).on_press(|s: &mut App| s.reset_send_roles()).build(t));
     }
-    let body = col()
+    let foot = col()
         .w_full()
         .gap(t.space.at(1.0))
-        .child(head)
-        .child(text(format!("Words typed while Claude works reach it by the key you press. {} {}", keymap::ROLES_MEANING, keymap::SEND_AT_REST)).font(t.ty.base).color(t.ink_muted()).wrap().min_w(0.0))
-        .child(list)
-        .child(text(crate::composer::keys_line_of(roles)).key("send-keys-preview").font(t.ty.sm).color(t.ink_faint()).wrap().min_w(0.0))
-        .child(text("Interrupt is always on ⇧⌘Return too.").font(t.ty.sm).color(t.ink_faint()));
-    f.lit(t, "settings-send-keys", body)
+        .child(footnote(t, "send-keys-preview", crate::composer::keys_line_of(roles)))
+        .child(footnote(t, "send-keys-interrupt", "Interrupt is always on \u{21e7}\u{2318}Return too."));
+    let g = Group::new("settings-send-keys", "Send keys while Claude works").row(head.build(t)).row(list.px(look::PAD_X).py(look::PAD_Y)).foot(foot);
+    f.lit(t, "settings-send-keys", g.build(t))
 }
 
 pub fn page(s: &App, t: &Theme, f: &Found) -> El {
-    let mut page = super::lead(t, "settings-shortcuts", "Every key Neko answers, and when it works. Edit a row, then press the new key: Escape cancels, Delete clears it.");
+    let about = footnote(t, "settings-shortcuts", "Every key Neko answers, and when it works. Edit a row, then press the new key: Escape cancels, Delete clears it.").px(look::PAD_X);
     let words: Vec<String> = s.keys_ui.filter.text.split_whitespace().map(str::to_lowercase).collect();
     let narrow = s.width.is_some_and(|w| w < 1000.0);
 
     let filter = Input::search("shortcuts-filter", &s.keys_ui.filter, |s: &mut App| &mut s.keys_ui.filter).name("Filter shortcuts").placeholder("Filter shortcuts").size(Size::Sm).build(t);
     let reset_all = Button::<App>::new("shortcuts-reset-all", "Reset all").variant(ButtonVariant::Secondary).size(Size::Sm).disabled(!s.keymap.any_changed()).on_press(|s: &mut App| s.confirm = Some(Confirm::ResetKeys)).build(t);
-    let mut body = col().w_full().gap(t.space.at(6.0)).pt(t.space.at(3.0)).child(row().w_full().gap(t.space.at(3.0)).center_y().child(col().grow(1.0).min_w(0.0).child(filter)).child(reset_all));
+    let mut body = vec![about, row().w_full().gap(t.space.at(3.0)).center_y().child(col().grow(1.0).min_w(0.0).child(filter)).child(reset_all)];
 
     const SEND_WORDS: &str = "while claude works steer queue interrupt return option command send keys";
     if words.iter().all(|w| SEND_WORDS.contains(w.as_str())) {
-        body = body.child(send_keys(s, t, f));
+        body.push(send_keys(s, t, f));
     }
 
     let all = keymap::commands();
     let mut any = false;
+    let mut header = !narrow;
     for g in GROUPS {
         let rows: Vec<&Command> = all.iter().filter(|c| c.group == g && shown(s, c, &words)).collect();
         if rows.is_empty() {
             continue;
         }
         any = true;
-        let slug = g.to_lowercase().replace(' ', "-");
-        let mut list = col().key(format!("shortcuts-{slug}")).role("list").label(g).w_full();
-        if !narrow {
-            list = list.child(
+        // One column header over the tables, on the box's own padding.
+        if std::mem::take(&mut header) {
+            body.push(
                 row()
                     .w_full()
                     .gap(t.space.at(3.0))
-                    .pb(t.space.at(1.0))
+                    .px(look::PAD_X)
                     .child(el().w(6.0))
-                    .child(text("Command").font(t.ty.sm).color(t.ink_faint()).grow(1.0).a11y_hidden())
-                    .child(text("Key").font(t.ty.sm).color(t.ink_faint()).w(KEY_W).a11y_hidden())
-                    .child(text("When").font(t.ty.sm).color(t.ink_faint()).w(WHEN_W).a11y_hidden())
+                    .child(text("Command").font(t.ty.xs).color(t.ink_faint()).grow(1.0).a11y_hidden())
+                    .child(text("Key").font(t.ty.xs).color(t.ink_faint()).w(KEY_W).a11y_hidden())
+                    .child(text("When").font(t.ty.xs).color(t.ink_faint()).w(WHEN_W).a11y_hidden())
                     .child(el().w(ACT_W)),
             );
         }
+        let slug = g.to_lowercase().replace(' ', "-");
+        let mut group = Group::new(format!("shortcuts-{slug}"), g).table();
         for cmd in rows {
-            list = list.child(f.lit(t, &format!("shortcut-{}", cmd.id), line(s, t, cmd, narrow)));
+            group = group.row(f.lit_row(t, &format!("shortcut-{}", cmd.id), line(s, t, cmd, narrow).px(look::PAD_X)));
         }
-        body = body.child(col().w_full().gap(t.space.at(1.0)).child(super::h3(t, g)).child(list));
+        body.push(group.build(t));
     }
     if !any && !words.is_empty() {
-        body = body.child(text(format!("No shortcut matches \u{201c}{}\u{201d}", s.keys_ui.filter.text.trim())).key("shortcuts-none").role("status").font(t.ty.sm).color(t.ink_faint()));
+        body.push(text(format!("No shortcut matches \u{201c}{}\u{201d}", s.keys_ui.filter.text.trim())).key("shortcuts-none").role("status").font(t.ty.sm).color(t.ink_faint()).px(look::PAD_X));
     }
-    page = page.child(body);
-    page
+    look::groups(t, body)
 }

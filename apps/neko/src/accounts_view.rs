@@ -4,10 +4,11 @@
 use neko_protocol::accounts::{Account, AccountChoice, AccountScope};
 use neko_protocol::{Need, NeedsItem, Task, TaskId};
 use rune::{El, col, row, text};
-use rune_ui_style::{ButtonVariant, Size, weight};
+use rune_ui_style::{ButtonVariant, Size};
 
 use crate::accounts::{plain_resets, until_words};
-use crate::settings_view::{Found, h4, note, section};
+use crate::settings_view::look::{self, Group, Row, footnote};
+use crate::settings_view::Found;
 use crate::state::App;
 use crate::ui::badge::Badge;
 use crate::ui::base::{Shape, Theme, Tone, paint};
@@ -29,15 +30,8 @@ fn card(s: &App, t: &Theme, a: &Account) -> El {
     let key = format!("account-{}", a.id);
     let (word, tone) = state_of(a);
     let renaming = s.accounts.rename.as_ref().filter(|(id, _)| id == &a.id);
-    let title = match renaming {
-        Some(_) => {
-            let id = a.id.clone();
-            Input::new(format!("{key}-rename"), &s.accounts.rename.as_ref().expect("renaming").1, |s: &mut App| &mut s.accounts.rename.as_mut().expect("renaming").1).name("Account name").on_submit(|s: &mut App| s.submit_rename_account()).width(220.0).build(t).key(format!("{key}-rename-field-{id}"))
-        }
-        None => text(a.name.clone()).role("heading").level(4).font(weight(t.ty.md, t.ty.medium)).color(t.ink()).truncate().min_w(0.0).shrink(),
-    };
-    // The provider's mark before the account's name (docs/knowledge/design.md, "Provider marks").
-    let head = row().w_full().gap(t.space.at(3.0)).center_y().child(crate::provider_mark::mark(t, &a.runtime, t.control.icon).key(format!("{key}-mark"))).child(row().grow(1.0).min_w(0.0).child(title)).child(Badge::new(format!("{key}-state"), word).tone(tone).dot().build(t));
+    // The provider's mark leads the account's name (docs/knowledge/design.md, "Provider marks").
+    let mark = crate::provider_mark::mark(t, &a.runtime, t.control.icon).key(format!("{key}-mark"));
     let mut facts: Vec<String> = Vec::new();
     facts.push(match &a.folder {
         Some(f) => f.replace(&std::env::var("HOME").unwrap_or_default(), "~"),
@@ -54,13 +48,17 @@ fn card(s: &App, t: &Theme, a: &Account) -> El {
     if a.threads > 0 {
         facts.push(neko_protocol::words::plural(a.threads as usize, "thread", "threads"));
     }
-    let mut c = paint(col().key(key.clone()).role("group").label(format!("{}: {word}", a.name)).w_full().padding(t.metrics.inset).gap(t.space.at(2.5)).radius(t.radius.xl).round_as(t), &t.mat.slab.base).child(head);
-    c = c.child(text(facts.join(" \u{b7} ")).key(format!("{key}-facts")).font(t.ty.base).color(t.ink_muted()).wrap().min_w(0.0));
+    let mut r = Row::led(key.clone(), mark, a.name.clone()).aside(Badge::new(format!("{key}-state"), word).tone(tone).dot().build(t));
+    r = r.line(text(facts.join(" \u{b7} ")).key(format!("{key}-facts")).font(t.ty.xs).color(t.ink_faint()).wrap().min_w(0.0));
     if let Some(ms) = a.out_until_ms.filter(|ms| *ms > s.now_ms) {
-        c = c.child(text(format!("Out of its usage limit until {}.", until_words(ms, s.now_ms, s.utc_offset_s))).key(format!("{key}-out")).font(t.ty.sm).color(t.c.warning.fg).wrap().min_w(0.0));
+        r = r.line(text(format!("Out of its usage limit until {}.", until_words(ms, s.now_ms, s.utc_offset_s))).key(format!("{key}-out")).font(t.ty.xs).color(t.c.warning.fg).wrap().min_w(0.0));
     }
     if a.signed_in.is_none() {
-        c = c.child(note(t, &format!("{key}-unknown"), &format!("The installed {} could not say, and a run will tell. Nothing is spent to find out.", provider_name(&a.runtime))));
+        r = r.line(footnote(t, &format!("{key}-unknown"), format!("The installed {} could not say, and a run will tell. Nothing is spent to find out.", provider_name(&a.runtime))));
+    }
+    if renaming.is_some() {
+        let id = a.id.clone();
+        r = r.below(Input::new(format!("{key}-rename"), &s.accounts.rename.as_ref().expect("renaming").1, |s: &mut App| &mut s.accounts.rename.as_mut().expect("renaming").1).name("Account name").on_submit(|s: &mut App| s.submit_rename_account()).width(220.0).build(t).key(format!("{key}-rename-field-{id}")));
     }
     let mut buttons = row().key(format!("{key}-buttons")).w_full().gap(t.space.at(2.0)).center_y();
     let id = a.id.clone();
@@ -70,7 +68,7 @@ fn card(s: &App, t: &Theme, a: &Account) -> El {
     }
     if a.is_default() {
         if a.signed_in == Some(false) {
-            c = c.child(text("Sign in in Terminal:").font(t.ty.sm).color(t.ink_faint())).child(crate::task_view::command_line(t, &format!("{key}-sign-in-line"), sign_in_line(&a.runtime)));
+            r = r.below(text("Sign in in Terminal:").font(t.ty.xs).color(t.ink_faint())).below(crate::task_view::command_line(t, &format!("{key}-sign-in-line"), sign_in_line(&a.runtime)));
         }
     } else {
         let i = id.clone();
@@ -81,12 +79,12 @@ fn card(s: &App, t: &Theme, a: &Account) -> El {
         let words = if asking { "Remove it" } else { "Remove" };
         buttons = buttons.child(el_grow()).child(Button::<App>::new(format!("{key}-remove"), words).variant(if asking { ButtonVariant::Destructive } else { ButtonVariant::Ghost }).size(Size::Sm).disabled(a.threads > 0).on_press(move |s: &mut App| s.remove_account(&i)).build(t));
         if a.threads > 0 {
-            c = c.child(note(t, &format!("{key}-remove-why"), "Threads are on this account, so it stays. Its folder is never deleted by Neko."));
+            r = r.below(footnote(t, &format!("{key}-remove-why"), "Threads are on this account, so it stays. Its folder is never deleted by Neko."));
         } else if asking {
-            c = c.child(note(t, &format!("{key}-remove-words"), "Neko forgets the account. Its folder and login stay where they are."));
+            r = r.below(footnote(t, &format!("{key}-remove-words"), "Neko forgets the account. Its folder and login stay where they are."));
         }
     }
-    c.child(buttons)
+    r.below(buttons).build(t).role("group").label(format!("{}: {word}", a.name))
 }
 
 /// A provider's name, as the Provider choice words it.
@@ -129,7 +127,8 @@ fn el_grow() -> El {
 
 fn add_form(s: &App, t: &Theme) -> El {
     let Some(f) = &s.accounts.form else {
-        return row().child(Button::<App>::new("accounts-add", "Add account\u{2026}").variant(ButtonVariant::Secondary).size(Size::Sm).on_press(|s: &mut App| s.open_add_account()).build(t));
+        let add = Button::<App>::new("accounts-add", "Add account\u{2026}").variant(ButtonVariant::Secondary).size(Size::Sm).on_press(|s: &mut App| s.open_add_account()).build(t);
+        return Row::new("accounts-add-row", &crate::ui::icons::PLUS, "Add another login").aside(add).build(t);
     };
     let name = Input::new("accounts-add-name", &f.name, |s: &mut App| &mut s.accounts.form.as_mut().expect("the form is open").name).name("Account name").placeholder("Work").on_submit(|s: &mut App| s.submit_add_account()).build(t);
     let folder = Input::new("accounts-add-folder", &f.folder, |s: &mut App| &mut s.accounts.form.as_mut().expect("the form is open").folder).name("Configuration folder").placeholder(s.proposed_folder()).on_submit(|s: &mut App| s.submit_add_account()).build(t);
@@ -148,15 +147,17 @@ fn add_form(s: &App, t: &Theme) -> El {
     let ready = neko_protocol::accounts::clean_name(&f.name.text).is_some();
     let go = Button::<App>::new("accounts-add-go", "Add and sign in").size(Size::Sm).disabled(!ready).on_press(|s: &mut App| s.submit_add_account()).build(t);
     let cancel = Button::<App>::new("accounts-add-cancel", "Cancel").variant(ButtonVariant::Ghost).size(Size::Sm).on_press(|s: &mut App| s.cancel_add_account()).build(t);
-    paint(col().key("accounts-add-form").role("group").label("Add account").w_full().padding(t.metrics.inset).gap(t.space.at(2.5)).radius(t.radius.xl).round_as(t), &t.mat.slab.base)
-        .child(h4(t, "Add account"))
-        .child(provider)
-        .child(text("Name").font(t.ty.sm).color(t.ink_faint()))
-        .child(name)
-        .child(text(folder_words(runtime)).font(t.ty.sm).color(t.ink_faint()))
-        .child(folder)
-        .child(note(t, "accounts-add-words", add_words(runtime)))
-        .child(row().gap(t.space.at(2.0)).child(go).child(cancel))
+    Row::new("accounts-add-form", &crate::ui::icons::PLUS, "Add account")
+        .below(provider)
+        .below(text("Name").font(t.ty.xs).color(t.ink_faint()))
+        .below(name)
+        .below(text(folder_words(runtime)).font(t.ty.xs).color(t.ink_faint()))
+        .below(folder)
+        .below(footnote(t, "accounts-add-words", add_words(runtime)))
+        .below(row().gap(t.space.at(2.0)).child(go).child(cancel))
+        .build(t)
+        .role("group")
+        .label("Add account")
 }
 
 /// The terminal a sign-in runs in, drawn on the page.
@@ -171,12 +172,8 @@ fn sign_in_panel(s: &App, t: &Theme) -> Option<El> {
     };
     let words = if alive { "Finish signing in in the browser window that opens. Nothing typed here is kept." } else { "The sign-in ended. The status above is what Claude Code says now." };
     let done = Button::<App>::new("accounts-signin-close", if alive { "Cancel" } else { "Done" }).variant(if alive { ButtonVariant::Ghost } else { ButtonVariant::Default }).size(Size::Sm).on_press(|s: &mut App| s.close_sign_in()).build(t);
-    Some(
-        paint(col().key("accounts-signin").role("group").label(format!("Signing in {name}")).w_full().padding(t.metrics.inset).gap(t.space.at(2.5)).radius(t.radius.xl).round_as(t), &t.mat.slab.base)
-            .child(row().w_full().center_y().child(h4(t, &format!("Signing in {name}")).grow(1.0)).child(done))
-            .child(note(t, "accounts-signin-words", words))
-            .child(grid),
-    )
+    let head = Row::new("accounts-signin-row", &crate::icons::ACCOUNT, format!("Signing in {name}")).aside(done).below(footnote(t, "accounts-signin-words", words)).below(grid);
+    Some(Group::new("accounts-signin", format!("Signing in {name}")).row(head.build(t)).build(t))
 }
 
 /// Which account each project's and each cat's new threads use: a press goes to the next account.
@@ -184,51 +181,47 @@ fn defaults(s: &App, t: &Theme) -> Option<El> {
     if !s.accounts_many() {
         return None;
     }
-    let mut c = section(t, "accounts-defaults", "Which account", Some("A thread uses its own account, else its cat's, else its project's, else Default. Press a name to change it."));
+    let mut g = Group::new("accounts-defaults", "Which account").foot(footnote(t, "accounts-defaults-words", "A thread uses its own account, else its cat's, else its project's, else Default. Press a name to change it."));
     let mut any = false;
-    let line = |key: String, name: String, who: String, scope: AccountScope, id: String| {
-        let b = crate::controls::Control::<App>::new(key, who.clone()).name(format!("Account for {name}: {who}. Press for the next account")).variant(ButtonVariant::Secondary).size(Size::Sm).on_press(move |s: &mut App| s.cycle_account_default(scope, &id)).build(t);
-        row().w_full().gap(t.space.at(3.0)).center_y().child(text(name.clone()).font(t.ty.base).color(t.ink()).truncate().min_w(0.0).shrink().grow(1.0)).child(b)
+    let line = |key: String, icon: &'static rune::Icon, name: String, who: String, scope: AccountScope, id: String| {
+        let b = crate::controls::Control::<App>::new(key.clone(), who.clone()).name(format!("Account for {name}: {who}. Press for the next account")).variant(ButtonVariant::Secondary).size(Size::Sm).on_press(move |s: &mut App| s.cycle_account_default(scope, &id)).build(t);
+        Row::new(format!("{key}-row"), icon, name).aside(b).build(t)
     };
-    let mut rows = col().key("accounts-defaults-list").w_full().gap(t.space.at(2.0));
     for w in s.workspaces.iter().filter(|w| w.is_active()) {
         any = true;
         let who = s.account_name(&s.account_of(None, None, None, Some(&w.id)));
-        rows = rows.child(line(format!("accounts-project-{}", w.id), w.name.clone(), who, AccountScope::Project, w.id.clone()));
+        g = g.row(line(format!("accounts-project-{}", w.id), &crate::ui::icons::FOLDER, w.name.clone(), who, AccountScope::Project, w.id.clone()));
     }
     for cat in s.cats.iter().filter(|c| c.is_active()) {
         any = true;
         let who = s.account_name(&s.account_of(None, None, Some(&cat.id), None));
-        rows = rows.child(line(format!("accounts-cat-{}", cat.id), cat.name.clone(), who, AccountScope::Cat, cat.id.clone()));
+        g = g.row(line(format!("accounts-cat-{}", cat.id), &crate::icons::CAT, cat.name.clone(), who, AccountScope::Cat, cat.id.clone()));
     }
-    if !any {
-        return None;
-    }
-    c = c.child(rows);
-    Some(c)
+    any.then(|| g.build(t))
 }
 
 pub fn page(s: &App, t: &Theme, f: &Found) -> El {
-    let mut p = col().w_full().gap(t.space.at(8.0));
-    let mut list = section(t, "settings-accounts", if s.providers_offered() { "Accounts" } else { "Claude accounts" }, Some(if s.providers_offered() { "Each account is a login of one provider (Claude Code, Codex or Gemini) in a folder of its own. Each provider's first account is its own (~/.claude, ~/.codex, ~/.gemini). A thread stays on the account it started on, unless you move it: it then goes on from a summary." } else { "Each account is a Claude Code login in a folder of its own. The Default account is Claude Code's own (~/.claude). A thread stays on the account it started on." }));
+    let many = s.providers_offered();
+    let about = if many { "Each account is a login of one provider (Claude Code, Codex or Gemini) in a folder of its own. Each provider's first account is its own (~/.claude, ~/.codex, ~/.gemini). A thread stays on the account it started on, unless you move it: it then goes on from a summary." } else { "Each account is a Claude Code login in a folder of its own. The Default account is Claude Code's own (~/.claude). A thread stays on the account it started on." };
+    let mut list = Group::new("settings-accounts", if many { "Accounts" } else { "Claude accounts" }).foot(footnote(t, "settings-accounts-words", about));
     if !s.accounts.loaded {
-        list = list.child(text("Reading the accounts\u{2026}").key("accounts-loading").role("status").font(t.ty.base).color(t.ink_faint()));
+        list = list.row(Row::new("accounts-loading-row", &crate::icons::ACCOUNT, "Reading the accounts\u{2026}").build(t).role("status").key("accounts-loading"));
     }
     for a in &s.accounts.list {
-        list = list.child(card(s, t, a));
+        list = list.row(card(s, t, a));
     }
     if let Some(n) = &s.accounts.notice {
-        list = list.child(text(n.clone()).key("accounts-notice").role("status").font(t.ty.sm).color(t.c.danger.fg).wrap().min_w(0.0));
+        list = list.row(Row::new("accounts-notice-row", &crate::ui::icons::WARNING, n.clone()).wrap_name().build(t).role("status").key("accounts-notice"));
     }
+    list = list.row(f.lit_row(t, "settings-add-account", add_form(s, t)));
+    let mut groups = vec![f.lit(t, "settings-accounts", list.build(t))];
     if let Some(panel) = sign_in_panel(s, t) {
-        list = list.child(panel);
+        groups.push(panel);
     }
-    list = list.child(f.lit(t, "settings-add-account", add_form(s, t)));
-    p = p.child(f.lit(t, "settings-accounts", list));
     if let Some(d) = defaults(s, t) {
-        p = p.child(f.lit(t, "settings-account-defaults", d));
+        groups.push(f.lit(t, "settings-account-defaults", d));
     }
-    p
+    look::groups(t, groups)
 }
 
 // ---- The out-of-limit card ---------------------------------------------------------------------------------------------------------

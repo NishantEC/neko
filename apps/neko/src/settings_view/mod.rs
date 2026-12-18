@@ -3,9 +3,11 @@
 //! to the pages that have what is typed, says under each page what matched, and marks the matching options on the page.
 
 mod agents;
+mod appearance;
 mod cattains;
 mod general;
 mod kittens;
+pub mod look;
 mod notifications;
 mod permissions;
 mod projects;
@@ -16,7 +18,6 @@ mod storage;
 use std::collections::HashSet;
 
 use rune::{El, Icon, Shadow, col, el, text};
-use rune_ui_style::weight;
 
 use crate::state::App;
 use crate::ui::base::{Shape, Size, Theme};
@@ -43,14 +44,14 @@ pub fn page_link(t: &Theme, key: &str, page: Page) -> El {
 
 /// The page list's width, without its inset.
 pub const NAV: f32 = 200.0;
-/// The widest a page's column grows.
-pub const PAGE: f32 = 640.0;
+pub use look::PAGE;
 
 /// One of Settings' pages, in the order the list shows them.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub enum Page {
     #[default]
     General,
+    Appearance,
     Agents,
     Accounts,
     Permissions,
@@ -65,8 +66,9 @@ pub enum Page {
 }
 
 impl Page {
-    pub const ALL: [Page; 12] = [
+    pub const ALL: [Page; 13] = [
         Page::General,
+        Page::Appearance,
         Page::Agents,
         Page::Accounts,
         Page::Permissions,
@@ -84,6 +86,7 @@ impl Page {
     pub fn slug(self) -> &'static str {
         match self {
             Page::General => "general",
+            Page::Appearance => "appearance",
             Page::Agents => "agents",
             Page::Accounts => "accounts",
             Page::Permissions => "permissions",
@@ -105,6 +108,7 @@ impl Page {
     pub fn title(self) -> &'static str {
         match self {
             Page::General => "General",
+            Page::Appearance => "Appearance",
             Page::Agents => "Agents & models",
             Page::Accounts => "Accounts",
             Page::Permissions => "Permissions",
@@ -127,6 +131,7 @@ impl Page {
     pub fn icon(self) -> &'static Icon {
         match self {
             Page::General => &crate::ui::icons::GEAR,
+            Page::Appearance => &crate::icons::PALETTE,
             Page::Agents => &crate::ui::icons::SPARKLE,
             Page::Accounts => &crate::icons::ACCOUNT,
             Page::Permissions => &crate::ui::icons::SHIELD,
@@ -145,6 +150,7 @@ impl Page {
     pub fn keywords(self) -> &'static str {
         match self {
             Page::General => "preferences sidebar threads",
+            Page::Appearance => "theme look light dark mode text size font zoom width contrast motion",
             Page::Agents => "claude code cli runtime model",
             Page::Accounts => "claude login sign in personal work usage limit folder config",
             Page::Permissions => "access ask allow safety rules",
@@ -186,6 +192,12 @@ const OPTIONS: &[(Page, &str, &str, &str)] = &[
     (Page::General, "settings-settle-after-done", "Put away threads a day after they're done", "put away day done quiet put away automatic"),
     (Page::General, "settings-keep-awake", "Keep the Mac awake while Neko works", "sleep awake power caffeinate idle lunch"),
     (Page::General, "settings-resume-after-restart", "After Neko restarts, continue interrupted threads", "restart resume continue interrupted install quit"),
+    (Page::Appearance, "settings-mode", "Mode", "appearance theme light dark system night day"),
+    (Page::Appearance, "settings-text-size", "Text size", "font larger smaller bigger zoom scale small default large words"),
+    (Page::Appearance, "settings-conversation-width", "Conversation width", "messages column comfortable wide full thread reading"),
+    (Page::Appearance, "settings-from-macos", "From macOS", "accessibility display system settings"),
+    (Page::Appearance, "settings-increase-contrast", "Increase contrast", "accessibility display darker lines"),
+    (Page::Appearance, "settings-reduce-motion", "Reduce motion", "accessibility display animation fade slide"),
     (Page::Agents, "settings-agents", "Agent CLIs", "installed signed in version login terminal api key"),
     (Page::Agents, "settings-runtime", "New threads use", "default agent runtime"),
     (Page::Agents, "settings-model", "Model", "model effort default"),
@@ -359,6 +371,14 @@ impl Found {
         Self::tint(t, key, e)
     }
 
+    /// A row of a box marked as found: the same tint over the row itself, no spread (a box's rows are edge to edge in it).
+    pub fn lit_row(&self, t: &Theme, key: &str, e: El) -> El {
+        if !self.is_lit(key) {
+            return e;
+        }
+        col().key(format!("{key}-found")).w_full().fill(t.identity().bg).child(e)
+    }
+
     fn tint(t: &Theme, key: &str, e: El) -> El {
         let tint = t.identity().bg;
         col().key(format!("{key}-found")).radius(t.radius.md).round_as(t).fill(tint).box_shadow(Shadow { spread: t.space.at(2.0), color: tint, ..Shadow::default() }).child(e)
@@ -408,32 +428,7 @@ impl App {
     }
 }
 
-/// A page's section: its heading (level 3) and, when given, a line on what it is for.
-pub(crate) fn section(t: &Theme, key: &str, title: &str, about: Option<&str>) -> El {
-    let mut c = col().key(key.to_owned()).w_full().gap(t.space.at(3.0)).child(h3(t, title));
-    if let Some(a) = about {
-        c = c.child(text(a.to_owned()).font(t.ty.base).color(t.ink_muted()).wrap().min_w(0.0));
-    }
-    c
-}
 
-/// A page's first part when it needs no heading of its own (the page's name says it): the line on what it is for.
-pub(crate) fn lead(t: &Theme, key: &str, about: &str) -> El {
-    col().key(key.to_owned()).w_full().gap(t.space.at(3.0)).child(text(about.to_owned()).key(format!("{key}-about")).font(t.ty.base).color(t.ink_muted()).wrap().min_w(0.0))
-}
-
-pub(crate) fn h3(t: &Theme, words: &str) -> El {
-    text(words.to_owned()).role("heading").level(3).font(weight(t.ty.md, t.ty.semibold)).color(t.ink())
-}
-
-pub(crate) fn h4(t: &Theme, words: &str) -> El {
-    text(words.to_owned()).role("heading").level(4).font(weight(t.ty.base, t.ty.medium)).color(t.ink())
-}
-
-/// A quiet line of fact under a control: the small step in the faint ink.
-pub(crate) fn note(t: &Theme, key: &str, words: impl Into<String>) -> El {
-    text(words.into()).key(key.to_owned()).font(t.ty.sm).color(t.ink_faint()).wrap().min_w(0.0)
-}
 
 /// The page list: the search field at its top, then a row per page (one list for the keys), or, while searching, the pages that
 /// have what is typed, each saying what matched.
@@ -480,6 +475,7 @@ fn page(s: &App, t: &Theme, found: &Found, layer: &mut Vec<El>) -> El {
     let p = s.settings_page;
     let body = match p {
         Page::General => general::page(s, t, found),
+        Page::Appearance => appearance::page(s, t, found),
         Page::Agents => agents::page(s, t, found),
         Page::Accounts => crate::accounts_view::page(s, t, found),
         Page::Permissions => permissions::page(s, t, found),
@@ -494,11 +490,11 @@ fn page(s: &App, t: &Theme, found: &Found, layer: &mut Vec<El>) -> El {
     };
     let title = match p {
         Page::Plugins => crate::plugins_view::title(s, t, found, layer),
-        _ => text(p.title()).key("settings-page-title").role("heading").level(2).font(weight(t.ty.xl, t.ty.semibold)).color(t.ink()),
+        _ => look::title(t, p.title()),
     };
     // A page that another replaces is gone in that frame (`view::page_swap`), so two pages are never drawn one over the other.
-    let column = crate::view::page_swap(col().key(format!("settings-{}-page", p.slug())).w_full().max_w(PAGE).gap(t.space.at(6.0)).child(title).child(body));
-    col().key("settings-scroll").grow(1.0).min_w(0.0).h_full().px(t.space.at(6.0)).pt(t.space.at(1.0)).pb(t.space.at(10.0)).scroll(rune::ScrollSpec { stick_bottom: false }).child(column)
+    let column = crate::view::page_swap(col().key(format!("settings-{}-page", p.slug())).w_full().max_w(PAGE).gap(look::TITLE_GAP).child(title).child(body));
+    col().key("settings-scroll").grow(1.0).min_w(0.0).h_full().items_center().px(t.space.at(6.0)).pt(t.space.at(1.0)).pb(t.space.at(10.0)).scroll(rune::ScrollSpec { stick_bottom: false }).child(column)
 }
 
 pub fn settings_view(s: &App, t: &Theme, layer: &mut Vec<El>) -> El {

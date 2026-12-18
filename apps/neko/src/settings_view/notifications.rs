@@ -1,15 +1,15 @@
 //! Settings ▸ Notifications: the system's permission in words, three switches and a test (docs/knowledge/needs-you.md).
 
-use rune::{El, col, row, text};
+use rune::{El, text};
 use rune_ui_style::{ButtonVariant, Size};
 
-use super::{Found, note};
+use super::look::{self, Group, Row, footnote};
+use super::Found;
 use crate::notify::Allowed;
 use crate::state::App;
-use crate::ui::base::{Theme, glyph};
+use crate::ui::base::Theme;
 use crate::ui::button::Button;
 use crate::ui::icons;
-use crate::ui::switch::Switch;
 
 /// System Settings ▸ Notifications, at Neko's own entry.
 pub const SYSTEM_NOTIFICATIONS: &str = "x-apple.systempreferences:com.apple.Notifications-Settings.extension?id=dev.neko.app";
@@ -26,67 +26,50 @@ pub fn permission_words(a: Allowed) -> (&'static str, Option<&'static str>) {
 
 pub fn page(s: &App, t: &Theme, f: &Found) -> El {
     let sw = s.notifier.switches;
-    let mut part = col().key("settings-notifications").w_full().gap(t.space.at(3.0));
     let allowed = s.allowed();
     let (words, step) = permission_words(allowed);
-    let (icon, ink) = match allowed {
-        Allowed::Denied | Allowed::Unavailable => (&icons::WARNING, t.c.warning.fg),
-        _ => (&icons::INFO, t.ink_faint()),
+    let icon = match allowed {
+        Allowed::Denied | Allowed::Unavailable => &icons::WARNING,
+        _ => &icons::INFO,
     };
-    let mut said = col().gap(t.space.at(1.0)).min_w(0.0).shrink().child(text(words).font(t.ty.base).color(t.ink_muted()).wrap().min_w(0.0).a11y_hidden());
-    if let Some(step) = step {
-        said = said.child(text(step).key("settings-notify-step").font(t.ty.base).color(t.ink()).wrap().min_w(0.0).a11y_hidden());
-    }
     let label = match step {
         Some(st) => format!("{words} {st}"),
         None => words.to_owned(),
     };
-    let permission = row()
-        .key("settings-notify-permission")
-        .role("status")
-        .label(label)
-        .w_full()
-        .gap(t.metrics.gap)
-        .items_start()
-        .child(row().size(t.control.icon, t.ty.base.line_height).center().child(glyph(icon, t.control.icon, ink)))
-        .child(said);
-    part = part.child(f.lit(t, "settings-notify-permission", permission));
+    let mut permission = Row::new("settings-notify-permission", icon, words).wrap_name();
+    if let Some(step) = step {
+        permission = permission.line(text(step).key("settings-notify-step").font(t.ty.xs).color(t.ink()).wrap().min_w(0.0).a11y_hidden());
+    }
     if allowed == Allowed::Denied {
         let open = Button::<App>::new("settings-notify-open", "Open Notification Settings").variant(ButtonVariant::Secondary).size(Size::Sm).build(t).on_press_tx(|_: &mut App, tx: &mut rune::Tx| {
             let _ = tx.open_url_then(SYSTEM_NOTIFICATIONS, |_: &mut App, _, _| {});
         });
-        part = part.child(row().child(open));
+        permission = permission.below(rune::row().child(open));
     }
-    let needs = Switch::<App>::new("notify-needs", "When a thread is waiting for you", sw.needs).help("A request to answer, a question, or a failure you can fix.").on_toggle(|s: &mut App| {
-        let mut w = s.notifier.switches;
-        w.needs = !w.needs;
-        s.set_switches(w);
-    });
-    let finished = Switch::<App>::new("notify-finished", "When a thread finishes", sw.finished).help("“Done”, with the first line of the answer.").on_toggle(|s: &mut App| {
-        let mut w = s.notifier.switches;
-        w.finished = !w.finished;
-        s.set_switches(w);
-    });
-    let badge = Switch::<App>::new("notify-badge", "Show the count on the Dock icon", sw.badge).help("How many things are in your inbox.").on_toggle(|s: &mut App| {
-        let mut w = s.notifier.switches;
-        w.badge = !w.badge;
-        s.set_switches(w);
-    });
-    let switches = col()
-        .key("settings-notify-switches")
-        .role("group")
-        .label("Notify me")
-        .w_full()
-        .gap(t.space.at(1.0))
-        .child(f.lit(t, "notify-needs", needs.build(t)))
-        .child(f.lit(t, "notify-finished", finished.build(t)))
-        .child(f.lit(t, "notify-badge", badge.build(t)));
-    part = part.child(switches);
-    part = part.child(note(
+    let permission = permission.build(t).role("status").label(label);
+    let flip = |pick: fn(&mut crate::notify::Switches) -> &mut bool| {
+        move |s: &mut App| {
+            let mut w = s.notifier.switches;
+            let b = pick(&mut w);
+            *b = !*b;
+            s.set_switches(w);
+        }
+    };
+    let rows = [
+        ("notify-needs", "When a thread is waiting for you", "A request to answer, a question, or a failure you can fix.", sw.needs, &icons::BELL, flip(|w| &mut w.needs)),
+        ("notify-finished", "When a thread finishes", "\u{201c}Done\u{201d}, with the first line of the answer.", sw.finished, &icons::CIRCLE_CHECK, flip(|w| &mut w.finished)),
+        ("notify-badge", "Show the count on the Dock icon", "How many things are in your inbox.", sw.badge, &icons::INBOX, flip(|w| &mut w.badge)),
+    ];
+    let mut switches = Group::new("settings-notify-switches", "Notify me").foot(footnote(
         t,
         "settings-notify-rules",
         "Neko tells you only when it is not in front, or you are in another thread. It never plays a sound of its own, and Focus decides what shows. The morning Catch up's notification is in Schedules & wakes.",
     ));
+    for (key, name, help, on, icon, toggle) in rows {
+        let control = look::switch(t, key, name, Some(help), on, false, toggle);
+        switches = switches.row(f.lit_row(t, key, Row::new(format!("{key}-row"), icon, name).desc(help).control(control).build(t)));
+    }
     let test = Button::new("settings-notify-test", "Send a test notification").variant(ButtonVariant::Secondary).size(Size::Sm).disabled(allowed == Allowed::Unavailable).on_press(|s: &mut App| s.send_test()).build(t);
-    part.child(row().child(f.lit_hug(t, "settings-notify-test", test)))
+    switches = switches.row(Row::new("settings-notify-test-row", &icons::BELL, "Try it").desc("Posts one notification shaped like a finished thread.").aside(f.lit_hug(t, "settings-notify-test", test)).build(t));
+    look::groups(t, vec![Group::new("settings-notify-permission-group", "Permission in System Settings").row(f.lit_row(t, "settings-notify-permission", permission)).build(t), switches.build(t)])
 }

@@ -18,7 +18,7 @@ use crate::ui::base::{Shape, Theme};
 use crate::ui::button::Button;
 use crate::ui::input::Input;
 use crate::ui::response::Response;
-use crate::view::{COLUMN, raised};
+use crate::view::raised;
 
 /// What is picked and typed on one card, kept by the card's item id (`perm:<id>`, `question:<run>`).
 #[derive(Clone, Debug, Default)]
@@ -434,7 +434,7 @@ pub fn plan_answers(s: &App, t: &Theme, item: &str, perm: &Permission, plan: &st
     let key = need_key(item);
     let ui = s.ask_ui.get(item).cloned().unwrap_or_default();
     let mut c = col().key(format!("{key}-ask")).w_full().gap(t.space.at(3.0));
-    c = c.child(el().key(format!("{key}-plan")).w_full().child(Response::new(format!("{key}-plan-text"), plan.to_owned()).selectable(true).column(COLUMN).build(t)));
+    c = c.child(el().key(format!("{key}-plan")).w_full().child(Response::new(format!("{key}-plan-text"), plan.to_owned()).selectable(true).column(crate::appearance::column()).build(t)));
     let (a, pa, ta) = (item.to_owned(), perm.id.clone(), perm.task.clone());
     let id = item.to_owned();
     let mut controls = row().key(format!("{key}-answers")).w_full().gap(t.space.at(2.0)).center_y().flex_wrap();

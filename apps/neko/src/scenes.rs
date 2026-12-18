@@ -106,6 +106,7 @@ pub const SCENES: &[Scene] = &[
     ("task-stopped", |s| { task_stopped(s); finish(s) }),
     ("task-interrupted", |s| { task_interrupted(s); finish(s) }),
     ("settings", |s| { settings(s); finish(s) }),
+    ("settings-appearance", |s| { settings_appearance(s); finish(s) }),
     ("settings-agents", |s| { settings_agents(s); finish(s) }),
     ("settings-permissions", |s| { settings_permissions(s); finish(s) }),
     ("settings-ask", |s| { settings_ask(s); finish(s) }),
@@ -1788,6 +1789,11 @@ fn settings(s: &mut App) {
     s.tasks = sample_tasks();
     s.settings_open = true;
     s.runtimes = Some(agents(true, PermissionMode::Follow));
+}
+
+fn settings_appearance(s: &mut App) {
+    settings(s);
+    s.settings_page = crate::settings_view::Page::Appearance;
 }
 
 fn settings_ask(s: &mut App) {

@@ -10,7 +10,7 @@ use crate::state::App;
 use crate::ui::agent::{FoldLine, PressTx, icon_button};
 use crate::ui::response::Response;
 use crate::ui::base::{Shape, Theme, glyph};
-use crate::view::COLUMN;
+
 
 /// A time near now in a few words: "18:00" today, "tomorrow 09:00", "Tue 18:00", "29 Nov 18:00".
 pub fn at_words(ms: i64, now_ms: i64, zone: &dyn Zone) -> String {
@@ -198,7 +198,7 @@ pub fn wake_note(s: &App, t: &Theme, p: &Part) -> Option<El> {
         _ => "Its note",
     };
     let fold = FoldLine::<App>::new(fold_key.clone(), head, open).lead(crate::status_mark::no_lead(t)).on_toggle(move |s: &mut App| s.flip(&k));
-    let body = if open { vec![col().key(format!("{fold_key}-body")).w_full().pl(t.space.at(1.5)).child(Response::new(format!("{fold_key}-words"), body_words).selectable(true).muted(true).column(COLUMN).build(t))] } else { Vec::new() };
+    let body = if open { vec![col().key(format!("{fold_key}-body")).w_full().pl(t.space.at(1.5)).child(Response::new(format!("{fold_key}-words"), body_words).selectable(true).muted(true).column(crate::appearance::column()).build(t))] } else { Vec::new() };
     out = out.child(fold.build(t, body));
     Some(out)
 }

@@ -13,7 +13,7 @@ use crate::ui::base::{Shape, Theme, glyph, paint, paint_state, states};
 use crate::ui::button::Button;
 use crate::ui::icons;
 use crate::ui::textarea::Textarea;
-use crate::view::COLUMN;
+
 
 /// The pencil in a message's corner. Pressing it opens the editor; where the message cannot be edited the pencil is dimmed and says why
 /// (its tooltip and its name): "Only your last message can be edited".
@@ -61,7 +61,7 @@ pub fn old_note(t: &Theme, key: &str) -> El {
 /// The editor that takes a message's place while it is open: its words in a box, its attachments with a ✕ each, Save and Cancel.
 pub fn editor(s: &App, t: &Theme, key: &str) -> Option<El> {
     let e = s.editing()?;
-    let mut card = paint(col().key("edit-message").role("group").label("Edit message").w_full().max_w(COLUMN).px(t.space.at(3.0)).py(t.space.at(2.5)).gap(t.space.at(2.0)).radius(t.radius.lg).round_as(t), &t.mat.well.base);
+    let mut card = paint(col().key("edit-message").role("group").label("Edit message").w_full().max_w(crate::appearance::column()).px(t.space.at(3.0)).py(t.space.at(2.5)).gap(t.space.at(2.0)).radius(t.radius.lg).round_as(t), &t.mat.well.base);
     card = card.child(Textarea::new("edit-input", &e.input, |s: &mut App| s.edit_input_mut()).name("Edit message").rows(2, 10).build(t));
     if !e.kept.is_empty() {
         let mut chips = row().key("edit-attachments").gap(t.space.at(2.0)).flex_wrap().w_full();
@@ -93,7 +93,7 @@ pub fn editor(s: &App, t: &Theme, key: &str) -> Option<El> {
         .child(Button::new("edit-cancel", "Cancel").variant(ButtonVariant::Ghost).size(Size::Sm).on_press(|s: &mut App| s.edit_cancel()).build(t))
         .child(Button::new("edit-save", if e.saving { "Saving…" } else { "Save" }).variant(ButtonVariant::Default).size(Size::Sm).disabled(!s.edit_can_save()).on_press(|s: &mut App| s.edit_save()).build(t));
     // ⌘Return saves, from the box; Escape cancels (`lib.rs` too, for when the box has no focus).
-    Some(col().key(format!("{key}-editing")).w_full().max_w(COLUMN).on_key_preview(edit_keys).child(card.child(actions)))
+    Some(col().key(format!("{key}-editing")).w_full().max_w(crate::appearance::column()).on_key_preview(edit_keys).child(card.child(actions)))
 }
 
 fn edit_keys(s: &mut App, k: &KeyEvent, _: &mut Tx) -> bool {

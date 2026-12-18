@@ -187,6 +187,11 @@ pub struct App {
     pub show_settled: bool,
     /// View ▸ Show archived: an Archived fold at the end of the Threads. Remembered for the next launch.
     pub show_archived: bool,
+    /// Settings ▸ Appearance: the window's mode, the text size and the width of a thread's messages. Remembered for the next launch
+    /// (`appearance.rs`).
+    pub mode: crate::appearance::Mode,
+    pub text_size: crate::appearance::TextSize,
+    pub conversation_width: crate::appearance::Width,
     /// The Snooze panel: the thread, the day chosen (0 today, 1 tomorrow, then the next days) and the time being typed.
     pub snooze_dialog: Option<crate::snooze::SnoozeDialog>,
     /// The Import from Claude Code sheet, while it is open (`import.rs`), and whether its quiet offer was dismissed for good.
@@ -640,6 +645,9 @@ impl Default for App {
             settled_open: HashSet::new(),
             show_settled: false,
             show_archived: false,
+            mode: crate::appearance::Mode::default(),
+            text_size: crate::appearance::TextSize::default(),
+            conversation_width: crate::appearance::Width::default(),
             snooze_dialog: None,
             import: None,
             import_offer_dismissed: false,

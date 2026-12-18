@@ -2,11 +2,12 @@
 //! that kittens get no more than their thread (docs/knowledge/permissions.md).
 
 use neko_protocol::PermissionMode;
-use rune::{El, col, row, text};
+use rune::El;
 
-use super::{Found, note, section};
+use super::look::{self, Group, Row, footnote};
+use super::Found;
 use crate::state::App;
-use crate::ui::base::{Theme, glyph};
+use crate::ui::base::Theme;
 use crate::ui::icons;
 use crate::ui::radio_group::RadioGroup;
 
@@ -14,22 +15,9 @@ use crate::ui::radio_group::RadioGroup;
 pub const FULL_ACCESS_WARNING: &str =
     "With full access Claude runs any command, changes any file and reaches the internet without asking you. Use it only for work you could lose.";
 
-/// A line led by a glyph, read as one status.
-fn said(t: &Theme, key: &str, icon: &'static rune::Icon, ink: rune::Color, words: &str, strong: bool) -> El {
-    row()
-        .key(key.to_owned())
-        .role("status")
-        .label(words.to_owned())
-        .w_full()
-        .gap(t.metrics.gap)
-        .items_start()
-        .child(row().size(t.control.icon, t.ty.base.line_height).center().child(glyph(icon, t.control.icon, ink)))
-        .child(text(words.to_owned()).font(t.ty.base).color(if strong { t.ink() } else { t.ink_muted() }).wrap().min_w(0.0).shrink().a11y_hidden())
-}
-
 pub fn page(s: &App, t: &Theme, f: &Found) -> El {
     let Some((list, settings)) = &s.runtimes else {
-        return col().w_full().child(text("Waiting for Neko…").key("settings-looking").role("status").font(t.ty.base).color(t.ink_faint()));
+        return look::groups(t, vec![Group::bare("settings-permissions-waiting", "Permissions").row(Row::new("settings-looking", &icons::SHIELD, "Waiting for Neko\u{2026}").build(t).role("status")).build(t)]);
     };
     let mode = settings.permission_mode;
     let modes = [
@@ -48,33 +36,35 @@ pub fn page(s: &App, t: &Theme, f: &Found) -> El {
         PermissionMode::Ask => 1,
         PermissionMode::Full => 2,
     };
-    let mut perms = section(t, "settings-permissions", "How much Claude may do without asking", None);
     // What this page sets: the default for new threads. A thread's own Access chip changes that thread alone.
-    perms = perms.child(note(t, "settings-mode-default-words", "This is the default for new threads. A thread\u{2019}s own Access chip, under its composer, changes that thread alone (\u{2318}\u{21e7}A)."));
-    // What the person's own Claude Code settings let it do, read from them (never written), when Neko follows them. It sits
-    // right under the heading, so it is in sight without scrolling in the default window.
+    let mut perms = Group::new("settings-permissions", "How much Claude may do without asking").foot(footnote(
+        t,
+        "settings-mode-default-words",
+        "This is the default for new threads. A thread\u{2019}s own Access chip, under its composer, changes that thread alone (\u{2318}\u{21e7}A).",
+    ));
+    // What the person's own Claude Code settings let it do, read from them (never written), when Neko follows them. It sits first, so
+    // it is in sight without scrolling in the default window.
     let rules = list.iter().find(|r| r.id == settings.runtime).and_then(|r| r.rules.clone());
     if let (PermissionMode::Follow, Some(line)) = (mode, rules) {
-        perms = perms.child(said(t, "settings-rules", &icons::INFO, t.ink_faint(), &line, false));
+        perms = perms.row(Row::new("settings-rules", &icons::INFO, line.clone()).wrap_name().build(t).role("status").label(line));
     }
-    perms = perms.child(
-        RadioGroup::<App>::new("settings-mode", "How much Claude may do without asking", &modes, Some(chosen))
-            .on_change(|s: &mut App, i| {
-                s.set_permission_mode(match i {
-                    1 => PermissionMode::Ask,
-                    2 => PermissionMode::Full,
-                    _ => PermissionMode::Follow,
-                })
+    let radio = RadioGroup::<App>::new("settings-mode", "How much Claude may do without asking", &modes, Some(chosen))
+        .on_change(|s: &mut App, i| {
+            s.set_permission_mode(match i {
+                1 => PermissionMode::Ask,
+                2 => PermissionMode::Full,
+                _ => PermissionMode::Follow,
             })
+        })
+        .build(t);
+    perms = perms.row(Row::new("settings-mode-row", &icons::SHIELD, "Default access for new threads").below(radio).build(t));
+    if mode == PermissionMode::Full {
+        perms = perms.row(Row::new("settings-full-warning", &icons::WARNING, FULL_ACCESS_WARNING).wrap_name().build(t).role("status").label(FULL_ACCESS_WARNING));
+    }
+    let kittens = Group::new("settings-kitten-access", "Kittens").row(
+        Row::new("settings-kitten-access-words", &crate::icons::PAW, "Kittens\u{2019} access")
+            .desc("A kitten\u{2019}s run is one Neko starts by itself: it asks before risky steps unless you chose Full access or its cat\u{2019}s Profile says otherwise, and never has more than its thread. It shares its thread\u{2019}s \u{201c}Always allow\u{201d} answers; what it asks comes to Inbox.")
             .build(t),
     );
-    if mode == PermissionMode::Full {
-        perms = perms.child(said(t, "settings-full-warning", &icons::WARNING, t.c.warning.fg, FULL_ACCESS_WARNING, true));
-    }
-    let kittens = section(t, "settings-kitten-access", "Kittens", None).child(note(
-        t,
-        "settings-kitten-access-words",
-        "A kitten\u{2019}s run is one Neko starts by itself: it asks before risky steps unless you chose Full access or its cat\u{2019}s Profile says otherwise, and never has more than its thread. It shares its thread\u{2019}s \u{201c}Always allow\u{201d} answers; what it asks comes to Inbox.",
-    ));
-    col().w_full().gap(t.space.at(8.0)).child(f.lit(t, "settings-permissions", perms)).child(f.lit(t, "settings-kitten-access", kittens))
+    look::groups(t, vec![f.lit(t, "settings-permissions", perms.build(t)), f.lit(t, "settings-kitten-access", kittens.build(t))])
 }

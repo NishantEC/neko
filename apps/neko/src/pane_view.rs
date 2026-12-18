@@ -604,7 +604,7 @@ fn kitten_body(s: &App, t: &Theme, kitten: &TaskId, layer: &mut Vec<El>) -> El {
                 .w_full()
                 .gap(t.space.at(1.0))
                 .child(heading(t, "pane-kitten-report-heading", "Report", None))
-                .child(crate::ui::response::Response::new("pane-kitten-report-words", words.clone()).selectable(true).muted(true).column(crate::view::COLUMN).build(t)),
+                .child(crate::ui::response::Response::new("pane-kitten-report-words", words.clone()).selectable(true).muted(true).column(crate::appearance::column()).build(t)),
         );
     }
     let without_report;
@@ -622,7 +622,7 @@ fn kitten_body(s: &App, t: &Theme, kitten: &TaskId, layer: &mut Vec<El>) -> El {
         _ => vec![text("Reading what it did…").key("pane-kitten-loading").role("status").font(t.ty.sm).color(t.ink_faint())],
     };
     let inset = t.space.at(4.0);
-    let conversation = crate::ui::conversation::Conversation::<App>::new("pane-transcript", s.pane.at_bottom).column(crate::view::COLUMN + 2.0 * inset).children(items).on_at_bottom(|s: &mut App, at| s.pane.at_bottom = at).build(t);
+    let conversation = crate::ui::conversation::Conversation::<App>::new("pane-transcript", s.pane.at_bottom).column(crate::appearance::column() + 2.0 * inset).children(items).on_at_bottom(|s: &mut App, at| s.pane.at_bottom = at).build(t);
     let _ = layer;
     // A request still waiting is not in the transcript (`task_view::part_el`): in the tab it is a card under the conversation, so the
     // tab stays answerable. (The thread in view has `pager::card`; a tab is not the thread in view, so the chords are not this card's:
