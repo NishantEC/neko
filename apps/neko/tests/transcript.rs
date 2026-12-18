@@ -44,7 +44,7 @@ fn no_scene_shows_money_but_where_it_is_about_it(k: usize) {
             } else if (name.starts_with("usage") && !name.contains("meter") && !name.contains("empty")) || name == "pane-overview-usage" {
                 // The Usage page and a thread's Overview line say what runs cost, as Claude Code reported it (docs/knowledge/usage.md).
                 assert!(name == "pane-overview-usage" || !money.is_empty(), "{name} at {size:?} shows the cost as reported");
-            } else if name == "model-menu" {
+            } else if name == "model-menu" || name.starts_with("chips-model") || name == "chips-effort-open" {
                 // The Model menu's measured average per run (docs/knowledge/composer.md, "What each model has cost"): your own reported
                 // cost, never a price list. A row shows it quietly at its right as a short figure ("$0.04", "<$0.01"); the whole of it
                 // ("About $0.04 a run \u{b7} 23 runs, last 30 days") is the row's hover and what VoiceOver says. Each figure drawn must be

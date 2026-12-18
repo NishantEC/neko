@@ -205,7 +205,7 @@ fn tabs(s: &App, t: &Theme, tab: &str) -> El {
     let mut line = row().key("chip-tabs").role("tablist").label("Provider").w_full().gap(2.0).px(2.0).pt(2.0).pb(4.0);
     for (rt, name) in TABS {
         let on = rt == tab;
-        let mut cell = row().key(format!("chip-tab-{rt}")).role("tab").label(name.to_owned()).focus_selected(on).focusable(true).grow(1.0).h(30.0).gap(6.0).center().radius(8.0).round_as(t);
+        let mut cell = row().key(format!("chip-tab-{rt}")).role("tab").label(name.to_owned()).description(crate::chips::provider_line(rt)).focus_selected(on).focusable(true).grow(1.0).h(30.0).gap(6.0).center().radius(8.0).round_as(t);
         cell = if on { cell.fill(t.c.selected) } else { cell.hover(t.c.hover).focus_highlight(t.c.hover) };
         // A runtime that is not here is faint but still a tab: it says how to get it.
         let there = s.runtime_offered(rt);
