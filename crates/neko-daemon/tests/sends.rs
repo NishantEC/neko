@@ -87,16 +87,30 @@ fn settled(t: &Transcript, runs: usize) -> bool {
 #[test]
 fn a_follow_up_sent_as_a_run_finishes_always_starts_a_run_and_keeps_it_working() {
     let (d, record) = rig("sends-at-the-end", &[]);
-    let mut c = client(&d);
-    let t = create(&mut c, "First [fake:plain]");
-    let rounds = 200;
+    // Two hundred rounds in all, in ten threads of the one daemon at once, each with a connection of its own: a round is a run's whole
+    // life (a checkpoint at each end, the CLI), so one after the other they were two minutes of the same race. A thread's rounds still
+    // go one after the other, and the offsets after the end differ from thread to thread.
+    let (workers, rounds) = (10, 20);
+    let (started, queued) = std::thread::scope(|scope| {
+        let handles: Vec<_> = (0..workers).map(|w| { let d = &d; let record = &record; scope.spawn(move || follow_ups_at_the_end(d, record, w, rounds)) }).collect();
+        handles.into_iter().map(|h| h.join().unwrap()).fold((0, 0), |(a, b), (s, q)| (a + s, b + q))
+    });
+    eprintln!("{started} started, {queued} queued");
+    assert_eq!(started + queued, workers * rounds);
+    assert_eq!(user_lines(&record).len(), workers * (rounds + 1), "each follow-up reached a CLI once");
+}
+
+/// One thread's rounds of the test above: a follow-up sent within 50 ms of each run's end, and a run that starts with it.
+fn follow_ups_at_the_end(d: &Daemon, record: &Path, worker: usize, rounds: usize) -> (usize, usize) {
+    let mut c = client(d);
+    let t = create(&mut c, &format!("First {worker} [fake:plain]"));
     let mut started = 0;
     let mut queued = 0;
     for i in 0..rounds {
         // The run `i` finishes: its RunChanged to done is the moment.
         let end = Instant::now() + T;
         loop {
-            assert!(Instant::now() < end, "schedule {i}: run {i} did not finish");
+            assert!(Instant::now() < end, "thread {worker}, schedule {i}: run {i} did not finish");
             if let Some(ServerMessage::Event { change: Change::RunChanged { run }, .. }) = c.next_event(Duration::from_millis(50)).unwrap()
                 && run.task == t.id
                 && run.status == RunStatus::Done
@@ -105,39 +119,40 @@ fn a_follow_up_sent_as_a_run_finishes_always_starts_a_run_and_keeps_it_working()
             }
         }
         // Within 50 ms of it.
-        std::thread::sleep(Duration::from_millis((i * 7 % 50) as u64));
-        let words = format!("Again {i} [fake:plain]");
+        std::thread::sleep(Duration::from_millis(((i + worker * 5) * 7 % 50) as u64));
+        let words = format!("Again {worker} {i} [fake:plain]");
         match follow_up(&mut c, &t.id, &words, Some(SendMode::Steer)) {
             Reply::Sent { fate: SendFate::Started { .. } } => started += 1,
             Reply::Sent { fate: SendFate::Queued { .. } } => queued += 1,
-            other => panic!("schedule {i}: the words had no fate that leads to a run: {other:?}"),
+            other => panic!("thread {worker}, schedule {i}: the words had no fate that leads to a run: {other:?}"),
         }
         // A run starts with them, and the thread says Working until that run ends: an older run's end never writes over it.
         let mut running = false;
         let end = Instant::now() + T;
         loop {
-            assert!(Instant::now() < end, "schedule {i}: no run started with the words");
+            assert!(Instant::now() < end, "thread {worker}, schedule {i}: no run started with the words");
             match c.next_event(Duration::from_millis(50)).unwrap() {
                 Some(ServerMessage::Event { change: Change::RunChanged { run }, .. }) if run.task == t.id && run.status == RunStatus::Running => running = true,
                 Some(ServerMessage::Event { change: Change::TaskUpdated { task }, .. }) if task.id == t.id && running => {
-                    assert!(task.status == TaskStatus::Working || task.status == TaskStatus::Done, "schedule {i}: {:?}", task.status);
+                    assert!(task.status == TaskStatus::Working || task.status == TaskStatus::Done, "thread {worker}, schedule {i}: {:?}", task.status);
                     if task.status == TaskStatus::Working {
                         break;
                     }
-                    panic!("schedule {i}: the thread said Done while the run its words started was going");
+                    panic!("thread {worker}, schedule {i}: the thread said Done while the run its words started was going");
                 }
                 Some(ServerMessage::Event { change: Change::PartChanged { part }, .. }) if part.task == t.id && running && matches!(&part.body, PartBody::Person { text } if *text == words) => break,
                 _ => {}
             }
         }
     }
-    let mut c2 = client(&d);
+    let mut c2 = client(d);
     until("the last run to end", || settled(&transcript(&mut c2, &t.id), rounds + 1));
     let tr = transcript(&mut c2, &t.id);
     assert_eq!(tr.task.status, TaskStatus::Done);
     assert!(tr.queued.is_empty());
-    assert_eq!(user_lines(&record).len(), rounds + 1, "each follow-up reached a CLI once");
-    eprintln!("{started} started, {queued} queued");
+    let mine = user_lines(record).iter().filter(|l| l.starts_with(&format!("First {worker} ")) || l.starts_with(&format!("Again {worker} "))).count();
+    assert_eq!(mine, rounds + 1, "thread {worker}: each follow-up reached a CLI once");
+    (started, queued)
 }
 
 /// Item 4: a thread that starts two kittens and ends its turn says Waiting once and never Done meanwhile (a Done posted "Done: Both

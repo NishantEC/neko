@@ -69,10 +69,23 @@ pub fn spawn_with(dir: &Path, env: &[(&str, &str)]) -> Child {
     seed_cats(dir, env);
     let mut c = Command::new(env!("CARGO_BIN_EXE_neko-daemon"));
     c.arg("--data-dir").arg(dir).arg("--exit-with-parent").arg(std::process::id().to_string()).env("NEKO_CLAUDE_BIN", fake_cli()).env("NEKO_CODEX_BIN", fake_codex()).env("NEKO_GEMINI_BIN", fake_gemini()).env("HOME", home_of(dir)).env("NEKO_HEAT", "ok").env("NEKO_NEEDS_DEBOUNCE_MS", "20").env_remove("CLAUDE_CONFIG_DIR").env_remove("NEKO_FAKE_AUTH").env_remove("NEKO_FAKE_SCRIPT").env_remove("NEKO_HOOK_EXPIRE_MS");
+    if let Some(path) = path_with_real_git() {
+        c.env("PATH", path);
+    }
     for (k, v) in env {
         c.env(k, v);
     }
     c.stdout(Stdio::null()).stderr(Stdio::piped()).spawn().unwrap()
+}
+
+/// The PATH a test's daemon gets: the folder holding the developer tools' own `git` first. `/usr/bin/git` on a Mac is a shim that
+/// finds the real one (xcode-select) on every call, 10 to 15 ms each, and a checkpoint is some ten calls: a run's start and end alone
+/// would spend most of their time there. The same git runs, found without the shim. None where those folders are not there.
+fn path_with_real_git() -> Option<std::ffi::OsString> {
+    let dir = ["/Applications/Xcode.app/Contents/Developer/usr/bin", "/Library/Developer/CommandLineTools/usr/bin"].into_iter().map(Path::new).find(|d| d.join("git").is_file())?;
+    let mut parts = vec![dir.to_path_buf()];
+    parts.extend(std::env::split_paths(&std::env::var_os("PATH").unwrap_or_default()));
+    std::env::join_paths(parts).ok()
 }
 
 /// A new Neko has no cats (store 37). Most tests are about what cats do, so a daemon made here starts with miso, mochi and tofu in its

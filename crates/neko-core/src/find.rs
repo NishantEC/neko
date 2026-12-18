@@ -93,10 +93,16 @@ pub fn run_for(mut cmd: Command, limit: Duration) -> Option<Output> {
         buf
     });
     let until = Instant::now() + limit;
+    // Most commands (a git call) end within a few milliseconds: look again after 1 ms, then 2, 4, 8, 16 and every 20 ms, so a quick
+    // command is not held for a fixed 20 ms and a long one is still looked at only fifty times a second.
+    let mut nap = Duration::from_millis(1);
     let status = loop {
         match child.try_wait() {
             Ok(Some(s)) => break Some(s),
-            Ok(None) if Instant::now() < until => std::thread::sleep(Duration::from_millis(20)),
+            Ok(None) if Instant::now() < until => {
+                std::thread::sleep(nap);
+                nap = (nap * 2).min(Duration::from_millis(20));
+            }
             _ => {
                 let _ = child.kill();
                 let _ = child.wait();

@@ -379,7 +379,10 @@ impl Runtime for ClaudeRuntime {
         }
         let tail = Arc::new(Mutex::new(Vec::<u8>::new()));
         let tail_w = tail.clone();
+        // The stderr reader tells when it has read to the end, so the exit below waits for it only as long as it needs.
+        let (stderr_done, stderr_ended) = mpsc::channel::<()>();
         let _ = std::thread::Builder::new().name("neko-claude-stderr".into()).spawn(move || {
+            let _done = stderr_done;
             let mut r = BufReader::new(stderr);
             let mut buf = [0u8; 4096];
             while let Ok(n) = r.read(&mut buf) {
@@ -440,8 +443,8 @@ impl Runtime for ClaudeRuntime {
             let status = child.wait().ok();
             s.exited.store(true, Ordering::SeqCst);
             drop(exited);
-            // Let the stderr reader take the last words.
-            std::thread::sleep(Duration::from_millis(30));
+            // Let the stderr reader take the last words: until it reaches the end (a grandchild that keeps the pipe open costs 30 ms).
+            let _ = stderr_ended.recv_timeout(Duration::from_millis(30));
             let tail = String::from_utf8_lossy(&tail.lock().unwrap_or_else(std::sync::PoisonError::into_inner)).into_owned();
             // Ended after its run was over (the grace above): as its result said, not as a stop or a crash.
             let reaped = s.reaped.load(Ordering::SeqCst) && !s.stopped.load(Ordering::SeqCst);
