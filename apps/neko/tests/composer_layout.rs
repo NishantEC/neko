@@ -136,7 +136,7 @@ fn no_control_is_ever_cut_off_with_everything_chosen_the_pane_open_or_closed_at_
             let rt = runtime(size, false, if pane { widest_open } else { widest_closed });
             let found = controls(&rt);
             let what = format!("everything chosen, pane {}, at {size:?}", if pane { "open" } else { "closed" });
-            for k in ["reply-attach", "chip-model", "chip-effort", "chip-recipe", "chip-access", "reply-submit"] {
+            for k in ["reply-attach", "chip-model", "chip-recipe", "chip-access", "reply-submit"] {
                 assert!(found.iter().any(|(n, _)| n == k), "{k} is shown ({what}): {found:?}");
             }
             none_overlap(&what, &found);
@@ -156,8 +156,8 @@ fn no_control_is_ever_cut_off_with_everything_chosen_the_pane_open_or_closed_at_
             }
             // The full name stays in the accessible name whatever the chip shows.
             let label = |key: &str| rt.elements().into_iter().find(|e| e.key.as_deref() == Some(key)).and_then(|e| e.label).unwrap_or_default();
-            assert_eq!(label("chip-model"), "Model: Sonnet", "{what}");
-            assert_eq!(label("chip-effort"), "Effort: Medium", "{what}");
+            assert_eq!(label("chip-model"), "Model: Sonnet, effort Medium", "the effort is said by the model chip ({what})");
+            assert!(!found.iter().any(|(n, _)| n == "chip-effort"), "no chip of its own for the effort ({what})");
             assert_eq!(label("chip-recipe"), "Workflow: Plan, build, review", "{what}");
             assert!(label("chip-access").starts_with("Access: "), "{what}");
         }

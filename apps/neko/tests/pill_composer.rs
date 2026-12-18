@@ -37,8 +37,9 @@ fn new_thread_is_a_headline_a_box_a_context_line_and_the_cats() {
     assert!(has_key(&rt, "workspace-picker"), "the project is still chosen there");
     let bar = rect_of(&rt, "composer");
     assert!(bar[3] <= 60.0, "at rest one line: the pill is 48 high, not a four-line box: {bar:?}");
-    // The model and the effort are chips in the box; the workflow and the access are in the tray under it.
-    for k in ["chip-model", "chip-effort"] {
+    // The model (with the effort in its menu) is a chip in the box; the workflow and the access are in the tray under it.
+    assert!(!has_key(&rt, "chip-effort"), "the effort is not a chip of its own: it is in the Model menu");
+    for k in ["chip-model"] {
         let r = rect_of(&rt, k);
         assert!(r[1] >= bar[1] && r[1] + r[3] <= bar[1] + bar[3] + 0.5, "{k} is inside the box: {r:?} {bar:?}");
     }
@@ -167,7 +168,7 @@ fn a_long_prompt_grows_to_a_box_with_a_footer_and_stops_at_forty_percent() {
         let send = rect_of(&rt, &format!("{input}-submit"));
         assert!(send[1] + send[3] <= boxed[1] + boxed[3] + 1.0 && send[1] >= boxed[1] + boxed[3] - 70.0, "{name}: the send sits in a footer row at the bottom of the box: {boxed:?} {send:?}");
         assert!(boxed[3] <= 800.0 * 0.45, "{name}: the box stops growing at about 40% of the window: {boxed:?}");
-        assert!(label_of(&rt, "chip-model").is_some_and(|l| l.starts_with("Model: ")) && label_of(&rt, "chip-effort").is_some_and(|l| l.contains("High")), "{name}: the chips say their values");
+        assert!(label_of(&rt, "chip-model").is_some_and(|l| l.starts_with("Model: ")) && label_of(&rt, "chip-model").is_some_and(|l| l.contains("effort High")), "{name}: the chips say their values");
     }
     // The drawer stays on top of the box while it grows.
     let rt = runtime((1200.0, 800.0), false, scene("long-prompt-20-working"));
@@ -308,8 +309,8 @@ fn the_field_keeps_the_keyboard_when_the_pill_becomes_a_box() {
 
 #[test]
 fn the_pill_turns_into_the_box_by_the_width_the_field_really_has() {
-    // The reply field's width in the last frame, not a guess: beside the open pane the pill is narrow and twenty characters no longer
-    // fit its one line; in a wide pill forty do.
+    // The reply field's width in the last frame, not a guess: beside the open pane the pill is narrow and thirty-two characters no longer
+    // fit its one line (twenty did before the effort left the pill for the Model menu); in a wide pill forty do.
     let high = |width: f32, chars: usize| {
         let mut rt = runtime((width, 800.0), false, scene("composer-idle"));
         let words: String = "abcdefg ".repeat(chars / 8 + 1).chars().take(chars).collect();
@@ -322,7 +323,7 @@ fn the_pill_turns_into_the_box_by_the_width_the_field_really_has() {
         }
         rect_of(&rt, "reply")[3]
     };
-    assert!(high(1200.0, 20) > 60.0, "beside the pane (a 450 wide pill) twenty characters make the box");
+    assert!(high(1200.0, 32) > 60.0, "beside the pane (a 450 wide pill) thirty-two characters make the box");
     assert!(high(1600.0, 40) < 60.0, "in a wide pill forty characters stay one line");
     assert!(high(1600.0, 70) > 60.0, "and seventy do not");
     assert!(high(1000.0, 40) < 60.0 && high(1000.0, 60) > 60.0, "with the pane folded the pill has its whole column");

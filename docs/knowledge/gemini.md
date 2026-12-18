@@ -50,7 +50,7 @@ evidence is "signed out", never "unknown", so a run never waits on a browser. A 
 
 ## Models
 
-The CLI's own aliases, listed in the code because no free catalogue exists: `pro`, `flash`, `flash-lite`. No Effort chip.
+The CLI's own aliases, listed in the code because no free catalogue exists: `pro`, `flash`, `flash-lite`. No effort slider in the Model menu.
 
 ## Moving a thread between runtimes
 
@@ -69,7 +69,7 @@ Works: text, thinking and tool steps, permission cards, Stop, queued messages, r
 accounts, a switch either way, kittens, Neko's kitten tools, the transcript, Undo and checkpoints, forks and side questions.
 
 Does not work, and says so in the thread where it matters: **steering** (words queue); **cost** (never reported); **limit bars** (no
-snapshot); the Effort chip; **plugins** (only Neko's own MCP server is handed over, with a Warning notice for the rest, so nothing can
+snapshot); the effort slider; **plugins** (only Neko's own MCP server is handed over, with a Warning notice for the rest, so nothing can
 send, post or pay from Gemini); image attachments; "always allow"; `ask_user` is only a plain Allow or Reject card; ACP's plan mode.
 
 ## Unsure, because only the real CLI could prove it

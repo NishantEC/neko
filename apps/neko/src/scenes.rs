@@ -78,8 +78,11 @@ pub const SCENES: &[Scene] = &[
     ("slash-menu", |s| { attach::slash_menu(s); finish(s) }),
     ("composer-idle", |s| { composer::idle(s); finish(s) }),
     ("chips-chosen", |s| { composer::chips_chosen(s); finish(s) }),
-    ("chips-model-open", |s| { composer::chips_model_open(s); finish(s) }),
-    ("chips-effort-open", |s| { composer::chips_effort_open(s); finish(s) }),
+    ("chips-model-open", |s| { model_menu::open(s); finish(s) }),
+    ("chips-model-near-limit", |s| { model_menu::near_limit(s); finish(s) }),
+    ("chips-model-codex", |s| { model_menu::codex(s); finish(s) }),
+    ("chips-model-gemini-missing", |s| { model_menu::gemini_missing(s); finish(s) }),
+    ("chips-effort-open", |s| { model_menu::effort(s); finish(s) }),
     ("chips-access-open", |s| { composer::chips_access_open(s); finish(s) }),
     ("chips-access-capped", |s| { composer::chips_access_capped(s); finish(s) }),
     ("composer-working", |s| { composer::working_idle(s); finish(s) }),
@@ -531,6 +534,7 @@ mod browser;
 pub(crate) mod checks;
 mod cattains;
 mod composer;
+mod model_menu;
 mod crew;
 mod edit_message;
 mod email;

@@ -33,12 +33,11 @@ fn hint_of(rt: &Runtime<App>, words: &str) -> String {
 fn a_thread_shows_a_chip_for_each_choice_and_the_plus_attaches() {
     let rt = runtime((1200.0, 800.0), false, scene("composer-idle"));
     assert_eq!(label_of(&rt, "chip-model"), "Model: Default");
-    assert_eq!(label_of(&rt, "chip-effort"), "Effort: Auto");
+    assert!(!has_key(&rt, "chip-effort"), "the effort is not a chip: it is in the Model menu");
     assert!(label_of(&rt, "chip-access").starts_with("Access: "), "the access is its own chip, not behind the +");
     assert_eq!(label_of(&rt, "reply-attach"), "Attach files or pictures", "the + only attaches");
     let rt = runtime((1200.0, 800.0), false, scene("chips-chosen"));
-    assert_eq!(label_of(&rt, "chip-model"), "Model: Sonnet");
-    assert_eq!(label_of(&rt, "chip-effort"), "Effort: High");
+    assert_eq!(label_of(&rt, "chip-model"), "Model: Sonnet, effort High");
     assert_eq!(label_of(&rt, "chip-access"), "Access: Ask before risky steps");
     // Its access is ticked in the Access menu (⌘⇧A opens it).
     let mut rt = runtime((1200.0, 800.0), false, scene("chips-chosen"));
@@ -65,7 +64,7 @@ fn each_menu_lists_its_choices_and_the_current_one_is_checked() {
 fn the_keys_open_the_chips_and_a_second_press_closes_them() {
     let mut rt = runtime((1200.0, 800.0), false, scene("composer-idle"));
     let cmd_shift = Mods { cmd: true, shift: true, ..Mods::default() };
-    for (c, menu) in [('m', "chip-model-default"), ('e', "chip-effort-default"), ('a', "chip-access-as-settings")] {
+    for (c, menu) in [('m', "chip-model-default"), ('e', "chip-effort-slider"), ('a', "chip-access-as-settings")] {
         press(&mut rt, Key::Command(c), cmd_shift);
         settle(&mut rt);
         assert!(has_key(&rt, menu), "⌘⇧{} opens its menu", c.to_ascii_uppercase());

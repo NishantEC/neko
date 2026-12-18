@@ -44,11 +44,27 @@
       "do": "wait",
       "until": {
         "see": {
+          "key": "chip-tab-codex"
+        }
+      },
+      "within": 30,
+      "expect": "The Model menu has its provider tabs"
+    },
+    {
+      "do": "click",
+      "on": {
+        "key": "chip-tab-codex"
+      }
+    },
+    {
+      "do": "wait",
+      "until": {
+        "see": {
           "key": "chip-account-codex-default"
         }
       },
       "within": 30,
-      "expect": "The Provider menu lists Claude and Codex"
+      "expect": "The Provider tabs list Claude and Codex"
     },
     {
       "do": "snap",
@@ -110,6 +126,22 @@
       "do": "click",
       "on": {
         "key": "chip-model"
+      }
+    },
+    {
+      "do": "wait",
+      "until": {
+        "see": {
+          "key": "chip-tab-claude"
+        }
+      },
+      "within": 30,
+      "expect": "The Model menu has its provider tabs"
+    },
+    {
+      "do": "click",
+      "on": {
+        "key": "chip-tab-claude"
       }
     },
     {

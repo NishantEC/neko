@@ -20,6 +20,13 @@ pub fn time_of_day(ms: i64, offset_s: i64) -> String {
     format!("{:02}:{:02}", s / 3600, s % 3600 / 60)
 }
 
+/// "Mon", the local weekday at `ms`.
+pub fn weekday_short(ms: i64, offset_s: i64) -> &'static str {
+    let days = (ms / 1000 + offset_s).div_euclid(86_400);
+    // 1970-01-01 was a Thursday.
+    ["Thu", "Fri", "Sat", "Sun", "Mon", "Tue", "Wed"][days.rem_euclid(7) as usize]
+}
+
 /// When a task was added, as a person says it: "today at 14:05", "yesterday at 09:30", else the date.
 pub fn added(ms: i64, now_ms: i64, offset_s: i64) -> String {
     let day = |m: i64| (m / 1000 + offset_s).div_euclid(86_400);
@@ -60,6 +67,8 @@ mod tests {
         assert_eq!(added(now - 3 * 86_400_000, now, 0), "23 November 2026");
         assert_eq!(added(now, now, 3600 + 1800), "today at 11:30");
         assert_eq!(civil(0), (1970, 1, 1));
+        assert_eq!(weekday_short(now, 0), "Thu", "2026-11-26 was a Thursday");
+        assert_eq!(weekday_short(now + 4 * 86_400_000, 0), "Mon");
     }
 }
 

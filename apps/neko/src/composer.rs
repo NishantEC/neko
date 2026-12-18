@@ -65,6 +65,10 @@ pub struct Composer {
     pub mode_open: bool,
     /// Which of the three chips' menus is open (`chips.rs`).
     pub chip_open: Option<crate::chips::Chip>,
+    /// The provider tab the Model menu shows, when the person looked at another than the thread's own (None: the thread's).
+    pub model_tab: Option<String>,
+    /// The effort stop last sent while the Model menu is open: shown at once, so a drag does not send a stop twice.
+    pub effort_sent: Option<Option<neko_protocol::Effort>>,
     /// ↑ brought a message back: the draft it replaced, and what it brought (↓ gives the draft back while the words are unchanged).
     pub recall: Option<Recall>,
 }

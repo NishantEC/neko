@@ -52,7 +52,8 @@ thread's account. The first run **pins** the answer to the thread (`tasks.accoun
 does not move a thread that has begun. **Each run records the account it used** (`runs.account`; runs from before accounts count as
 Default).
 
-The **Account chip** (next to Model) shows only when there is more than one account. On New thread its choice goes with the first
+The **account rail** of the Model menu (it replaced the Account chip and the Provider rows, 2026-12-18; composer.md, "The Model menu") shows
+each provider's accounts under that provider's tab, with a ring of the week used. On New thread its choice goes with the first
 message; on an open thread it is sent as `set_account`, at any time, started or not. Choosing starts nothing.
 
 ## Continuing on another account: the same thread

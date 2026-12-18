@@ -26,12 +26,12 @@ fn texts(rt: &Runtime<App>) -> Vec<String> {
 #[test]
 fn new_thread_has_the_same_chips_and_plus_with_the_same_keys_and_says_where_it_will_work() {
     let mut rt = runtime((1200.0, 800.0), false, scene("new-thread-chips"));
-    assert_eq!(label_of(&rt, "chip-model"), "Model: Sonnet");
-    assert_eq!(label_of(&rt, "chip-effort"), "Effort: High");
+    assert_eq!(label_of(&rt, "chip-model"), "Model: Sonnet, effort High");
+    assert!(!has_key(&rt, "chip-effort"), "the effort is in the Model menu, not a chip");
     assert_eq!(label_of(&rt, "place-picker"), "Where it works: Its own copy");
     assert!(!has_key(&rt, "new-thread-where"), "the context line says it: no second line");
     let cmd_shift = Mods { cmd: true, shift: true, ..Mods::default() };
-    for (c, menu) in [('m', "chip-model-default"), ('e', "chip-effort-default"), ('a', "chip-access-as-settings")] {
+    for (c, menu) in [('m', "chip-model-default"), ('e', "chip-effort-slider"), ('a', "chip-access-as-settings")] {
         press(&mut rt, Key::Command(c), cmd_shift);
         settle(&mut rt);
         assert!(has_key(&rt, menu), "the key opens the menu on New thread: {c}");
@@ -51,7 +51,7 @@ fn new_thread_has_the_same_chips_and_plus_with_the_same_keys_and_says_where_it_w
     rt.update(|s, _| s.choose(|c| c.model = Some("haiku".into())));
     settle(&mut rt);
     assert_eq!(rt.state.new_thread.choices.model.as_deref(), Some("haiku"));
-    assert_eq!(label_of(&rt, "chip-model"), "Model: Haiku");
+    assert_eq!(label_of(&rt, "chip-model"), "Model: Haiku, effort High");
 }
 
 #[test]

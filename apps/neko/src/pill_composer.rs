@@ -12,6 +12,11 @@ use super::*;
 use crate::ui::base::{hit_area, paint, recipes};
 use crate::ui::prompt_input::Phase;
 
+#[path = "effort_slider.rs"]
+pub mod slider;
+#[path = "model_menu.rs"]
+mod menu;
+
 /// The most lines the pill grows to before it scrolls: 40% of the window's height (22 pt a line, the box's own padding taken off).
 pub fn max_rows() -> usize {
     let h = crate::sidebar_lab::HEIGHT.with(Cell::get);
@@ -23,6 +28,8 @@ pub struct Values {
     pub runtime: String,
     pub model: String,
     pub effort: Option<&'static str>,
+    /// The share of this week's limit the thread's account has used, 0 to 1, when Claude Code has said (the small ring on the chip).
+    pub week: Option<f32>,
 }
 
 pub fn values(s: &App) -> Option<Values> {
@@ -33,7 +40,8 @@ pub fn values(s: &App) -> Option<Values> {
         (None, Some(m)) => s.model_name(&m),
         _ => "Default".to_owned(),
     };
-    Some(Values { runtime: s.chip_runtime(), model, effort: subject.choices.effort.map(effort_words) })
+    let account = s.chip_account(&subject).0;
+    Some(Values { runtime: s.chip_runtime(), model, effort: subject.choices.effort.map(effort_words), week: s.limit_share(&account, "seven_day") })
 }
 
 impl Values {
@@ -81,35 +89,6 @@ fn field_paint(t: &Theme, e: El) -> El {
 
 // ---- the chips and their menus ------------------------------------------------------------------------------------------------
 
-/// "✳ Sonnet": the provider's mark and the model. Its menu has the provider (or account, with more than one) and the model, one line a
-/// row; ⌘⇧M opens it.
-fn model_chip(s: &App, t: &Theme, layer: &mut Vec<El>, v: &Values) -> El {
-    let open = matches!(s.composer.chip_open, Some(Chip::Model | Chip::Account));
-    let mut label = format!("Model: {}", v.model);
-    if let Some(sub) = s.subject().filter(|_| s.accounts_many()) {
-        label = format!("{label}, account {}", s.account_name(&s.chip_account(&sub).0));
-    }
-    let f = chip_face(t, "chip-model", label, "The model for the next message (\u{2318}\u{21e7}M)".to_owned(), open).child(mark(t, "chip-model", &v.runtime)).child(chip_words(t, v.model.clone(), open)).child(chevron(t));
-    let mut parts = Vec::new();
-    if s.accounts_many() {
-        parts.extend(account_section(s, t));
-        parts.push(Part::Rule);
-    }
-    parts.extend(model_section(s));
-    menu_parts(t, layer, "chip-model-menu", "Model", f, open, 240.0, parts)
-}
-
-/// "High": how hard the model thinks. ⌘⇧E opens it.
-fn effort_chip(s: &App, t: &Theme, layer: &mut Vec<El>, v: &Values) -> El {
-    let open = s.composer.chip_open == Some(Chip::Effort);
-    let words = v.effort.unwrap_or("Auto").to_owned();
-    let f = chip_face(t, "chip-effort", format!("Effort: {words}"), "How hard the model thinks (\u{2318}\u{21e7}E)".to_owned(), open)
-        .child(glyph(&crate::ui::icons::SPARKLE, t.control.icon_sm, t.ink_faint()))
-        .child(chip_words(t, words, open))
-        .child(chevron(t));
-    menu_parts(t, layer, "chip-effort-menu", "Effort", f, open, 200.0, effort_section(s))
-}
-
 /// An access mode in a chip's few words.
 pub fn access_short(m: PermissionMode) -> &'static str {
     match m {
@@ -117,52 +96,6 @@ pub fn access_short(m: PermissionMode) -> &'static str {
         PermissionMode::Follow => "Own rules",
         PermissionMode::Full => "Full access",
     }
-}
-
-fn model_section(s: &App) -> Vec<Part> {
-    let Some(sub) = s.subject() else { return Vec::new() };
-    let current = sub.choices.model.clone();
-    let mut parts = vec![Part::Note("Model".to_owned())];
-    parts.extend(match s.other_models() {
-        Some(models) => other_model_parts(current.as_deref(), &models, &s.chip_runtime()),
-        None => model_parts(current.as_deref(), &s.model_costs),
-    });
-    parts
-}
-
-fn effort_section(s: &App) -> Vec<Part> {
-    let Some(sub) = s.subject() else { return Vec::new() };
-    let current = sub.choices.effort;
-    let mut parts = vec![Part::Row(row_of("chip-effort-default", "Auto", current.is_none(), Rc::new(|s: &mut App| s.choose(|c| c.effort = None))).hint("Claude Code's choice"))];
-    for e in [Effort::Low, Effort::Medium, Effort::High] {
-        parts.push(Part::Row(row_of(&format!("chip-effort-{}", e.flag()), effort_words(e), current == Some(e), Rc::new(move |s: &mut App| s.choose(|c| c.effort = Some(e)))).hint(effort_line(e))));
-    }
-    parts
-}
-
-/// The Claude account (or provider) the thread's next message runs on; on a thread that has started, the next message goes on there
-/// from a summary.
-fn account_section(s: &App, t: &Theme) -> Vec<Part> {
-    let Some(sub) = s.subject() else { return Vec::new() };
-    let (id, _) = s.chip_account(&sub);
-    let providers = s.providers_offered();
-    let mut parts = vec![Part::Note(if providers { "Provider" } else { "Account" }.to_owned())];
-    for a in s.accounts.list.iter().filter(|a| s.account_offered(a)) {
-        let pick = a.id.clone();
-        let name = s.account_name(&a.id);
-        // An account reads "Default account", never a bare "Default" beside the Model menu's own Default.
-        let name = if providers { name } else { format!("{name} account") };
-        let mut r = row_of(&format!("chip-account-{}", a.id), &name, a.id == id, Rc::new(move |s: &mut App| s.choose_account(&pick)));
-        r = if providers { r.image(crate::provider_mark::mark(t, &a.runtime, t.control.icon_sm)).hint(provider_line(&a.runtime)) } else { r.icon(&crate::ui::icons::USER) };
-        if a.signed_in == Some(false) {
-            r = r.trailing("Not signed in");
-        }
-        parts.push(Part::Row(r));
-    }
-    if s.account_started() {
-        parts.push(Part::Note("Goes on from a summary of the thread".to_owned()));
-    }
-    parts
 }
 
 // ---- the tray -----------------------------------------------------------------------------------------------------------------
@@ -223,6 +156,13 @@ fn float_up(t: &Theme, layer: &mut Vec<El>, surface: El, key: &str, anchor: &str
 #[allow(clippy::too_many_arguments)]
 fn pop(s: &App, t: &Theme, layer: &mut Vec<El>, key: &str, name: &str, chip: Chip, align: Align, trigger: El, width: f32, body: Vec<El>) -> El {
     let open = s.composer.chip_open == Some(chip);
+    pop_open(t, layer, key, name, chip, open, align, trigger, width, 4.0, body)
+}
+
+/// `pop` with the open state and the surface's padding given: the Model menu is open for three of the chip states and lays its own
+/// parts edge to edge.
+#[allow(clippy::too_many_arguments)]
+fn pop_open(t: &Theme, layer: &mut Vec<El>, key: &str, name: &str, chip: Chip, open: bool, align: Align, trigger: El, width: f32, padding: f32, body: Vec<El>) -> El {
     let anchor = format!("{key}-trigger");
     let trigger = row().key(anchor.clone()).expanded(open).child(trigger.on_press(move |s: &mut App| {
         s.open_chip(chip);
@@ -230,7 +170,7 @@ fn pop(s: &App, t: &Theme, layer: &mut Vec<El>, key: &str, name: &str, chip: Chi
     if open {
         let close: crate::ui::base::Press<App> = Rc::new(|s: &mut App| s.composer.chip_open = None);
         let list = col().key(format!("{key}-list")).role("menu").label(name.to_owned()).focus_group().w_full().children(body);
-        let surface = col().key(format!("{key}-content")).label(name.to_owned()).w(width).padding(4.0).radius(12.0).round_as(t).child(list);
+        let surface = col().key(format!("{key}-content")).label(name.to_owned()).w(width).padding(padding).radius(12.0).round_as(t).child(list);
         float_up(t, layer, paint(surface, &t.mat.floating.base), key, &anchor, align, close);
     }
     trigger
@@ -399,15 +339,12 @@ pub fn plus_button(t: &Theme) -> El {
     paint_state(trigger, &t.mat.ghost, states(None, false, false)).child(glyph(&crate::ui::icons::PLUS, t.control.icon, t.ink_muted())).on_press(|s: &mut App| s.attach_pick())
 }
 
-/// The chips after the `+`: the model and the effort; then, at the right, the send mode while words wait for a working agent and the
+/// The chips after the `+`: the model (its menu holds the provider, the account and the effort); then, at the right, the send mode while words wait for a working agent and the
 /// context ring. The workflow and the access are in the tray behind the box.
 pub fn tools(s: &App, t: &Theme, layer: &mut Vec<El>, ring: Option<El>) -> Vec<El> {
     let mut out = Vec::new();
     if let Some(v) = values(s) {
-        out.push(model_chip(s, t, layer, &v));
-        if s.effort_supported() {
-            out.push(effort_chip(s, t, layer, &v));
-        }
+        out.push(menu::model_chip(s, t, layer, &v));
     }
     out.push(row().grow(1.0));
     out.extend(crate::composer::mode_chip(s, t, layer));
@@ -698,7 +635,7 @@ mod tests {
 
     #[test]
     fn the_chip_says_values_not_field_names() {
-        let v = Values { runtime: "claude".into(), model: "Opus 5.5".into(), effort: Some("High") };
+        let v = Values { runtime: "claude".into(), model: "Opus 5.5".into(), effort: Some("High"), week: None };
         assert_eq!(v.line(), "Opus 5.5 \u{b7} High");
         let w = Values { effort: None, ..v };
         assert_eq!(w.line(), "Opus 5.5");

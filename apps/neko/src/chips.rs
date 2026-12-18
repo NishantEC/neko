@@ -1,6 +1,8 @@
-//! The composer's three chips (docs/knowledge/composer.md, "The chips"; protocol 30): Model, Effort and Access for the thread in view.
+//! The composer's chips (docs/knowledge/composer.md, "The chips"; protocol 30): Model (with the effort inside its menu), Workflow and Access
+//! for the thread in view.
 //!
-//! Each is quiet text with a small chevron, flat, no outline until it is open; each opens a small menu. ⌘⇧M, ⌘⇧E and ⌘⇧A open them.
+//! Each is quiet text with a small chevron, flat, no outline until it is open; each opens a small menu. ⌘⇧M opens the Model menu, ⌘⇧E
+//! the same menu with its effort slider in focus, ⌘⇧A the Access menu.
 //! A choice sticks to its thread and reaches its next run; a thread with no choice has Settings' access and the CLI's own model and
 //! effort. Effort is shown only when the installed Claude Code lists an effort flag (the daemon reads its help). A thread in a cat's
 //! clowder cannot be given more access than its cat: the wider rows are faint, with the reason, and the daemon refuses them too
@@ -12,8 +14,7 @@ use rune::El;
 
 use crate::state::{App, Asked};
 use crate::ui::base::{Shape, Theme, glyph, paint_state, states};
-use crate::ui::dropdown_menu::{DropdownMenu, DropdownMenuItem};
-use crate::view::menu_named;
+use crate::ui::dropdown_menu::DropdownMenuItem;
 
 #[path = "pill_composer.rs"]
 pub mod pill;
@@ -65,12 +66,26 @@ pub fn model_line(id: &str) -> Option<&'static str> {
     })
 }
 
+/// What an effort level does, under its name in the Model menu (a level that is not chosen is "Auto": the CLI decides).
 pub fn effort_line(e: Effort) -> &'static str {
     match e {
-        Effort::Low => "Quick answers with little thinking.",
-        Effort::Medium => "A balance of thinking and speed.",
-        Effort::High => "Thinks the longest, best for hard problems.",
+        Effort::Low => "Quick answers, light thinking.",
+        Effort::Medium => "Thinks before bigger changes.",
+        Effort::High => "Thinks longest; uses your limit faster.",
     }
+}
+
+/// The sentence for Auto: no level chosen, so the runtime decides for each message.
+pub fn effort_auto_line(runtime_name: &str) -> String {
+    format!("{runtime_name} decides for each message.")
+}
+
+/// The effort's names in the order of the slider's stops: Auto first, then each level.
+pub const EFFORT_STOPS: [(Option<Effort>, &str); 4] = [(None, "Auto"), (Some(Effort::Low), "Low"), (Some(Effort::Medium), "Medium"), (Some(Effort::High), "High")];
+
+/// The stop an effort choice sits at.
+pub fn effort_stop(e: Option<Effort>) -> usize {
+    EFFORT_STOPS.iter().position(|(x, _)| *x == e).unwrap_or(0)
 }
 
 pub fn access_line(m: PermissionMode) -> &'static str {
@@ -132,16 +147,6 @@ impl App {
     pub fn effort_supported(&self) -> bool {
         let runtime = self.chip_runtime();
         self.runtimes.as_ref().is_some_and(|(list, _)| list.iter().find(|r| r.id == runtime).is_some_and(|r| r.effort))
-    }
-
-    /// The models the thread's runtime lists beside Default, when it is not Claude (Claude's are the three aliases).
-    fn other_models(&self) -> Option<Vec<neko_protocol::ModelChoice>> {
-        let runtime = self.chip_runtime();
-        if runtime == neko_protocol::accounts::CLAUDE {
-            return None;
-        }
-        let list = self.runtimes.as_ref()?.0.iter().find(|r| r.id == runtime)?;
-        Some(list.models.clone())
     }
 
     /// The access Settings gives a thread that chose none.
@@ -229,11 +234,26 @@ impl App {
             return false;
         }
         self.composer.mode_open = false;
-        self.composer.chip_open = if self.composer.chip_open == Some(chip) { None } else { Some(chip) };
-        if self.composer.chip_open == Some(Chip::Model) {
+        let was = self.composer.chip_open;
+        let was_model = matches!(was, Some(Chip::Model | Chip::Account | Chip::Effort));
+        // Model, Effort and Account are one menu: the chip closes it, whichever way it was opened; ⌘⇧E on an open Model menu moves to
+        // its slider.
+        self.composer.chip_open = match (was, chip) {
+            (Some(open), c) if open == c => None,
+            (Some(Chip::Model | Chip::Account | Chip::Effort), Chip::Model | Chip::Account) => None,
+            (_, c) => Some(c),
+        };
+        if !was_model && self.model_menu_open() {
+            self.composer.model_tab = None;
+            self.composer.effort_sent = None;
             self.ask_model_costs();
         }
         true
+    }
+
+    /// The Model menu is open, however it was opened (its chip, ⌘⇧M, or ⌘⇧E with the slider in focus).
+    pub fn model_menu_open(&self) -> bool {
+        matches!(self.composer.chip_open, Some(Chip::Model | Chip::Account | Chip::Effort))
     }
 
     /// The last 30 days' cost of each model, asked each time the Model menu opens (a run may have ended since).
@@ -256,6 +276,11 @@ impl App {
     /// kept here and go with the thread's first message.
     pub fn choose(&mut self, change: impl FnOnce(&mut Choices)) {
         self.composer.chip_open = None;
+        self.choose_keeping_menu(change);
+    }
+
+    /// The same, with the menu left open: the effort slider changes a choice as the thumb moves.
+    pub fn choose_keeping_menu(&mut self, change: impl FnOnce(&mut Choices)) {
         let Some(task) = self.open_task() else {
             change(&mut self.new_thread.choices);
             return;
@@ -268,6 +293,25 @@ impl App {
         }
     }
 
+    /// The effort slider chose a stop: sent when it differs from the last one sent (a drag passes over the same stop many frames), and
+    /// shown at once, before the daemon says it.
+    pub fn choose_effort(&mut self, effort: Option<Effort>) {
+        let shown = self.composer.effort_sent.or_else(|| self.chip_choices().map(|c| c.effort));
+        if shown == Some(effort) {
+            return;
+        }
+        self.composer.effort_sent = Some(effort);
+        self.choose_keeping_menu(|c| c.effort = effort);
+    }
+
+    /// "Sign in…" in the Model menu: Settings opens on Accounts with the sign-in terminal for this runtime's account.
+    pub fn sign_in_from_menu(&mut self, account: &str) {
+        self.composer.chip_open = None;
+        self.open_settings();
+        self.set_settings_page(crate::settings_view::Page::Accounts);
+        self.start_sign_in(account);
+    }
+
     /// The daemon refused a choice (`escalation_denied`, or a name it cannot use): said under the composer, in its words.
     pub fn choice_refused(&mut self, words: String) {
         self.say(words.clone(), false);
@@ -277,28 +321,10 @@ impl App {
 
 type Pick = std::rc::Rc<dyn Fn(&mut App)>;
 
-/// What a menu is made of: rows, and the quiet lines and rule between them.
+/// What the Model menu's rows come from: rows, and the rule before the footer.
 enum Part {
     Row(DropdownMenuItem<App>),
-    Note(String),
     Rule,
-}
-
-#[allow(clippy::too_many_arguments)]
-fn menu_parts(t: &Theme, layer: &mut Vec<El>, key: &str, name: &str, trigger: El, open: bool, width: f32, parts: Vec<Part>) -> El {
-    let mut m = DropdownMenu::new(key).trigger(trigger.on_press(open_press(key))).open(open).min_width(width).on_close(|s: &mut App| s.composer.chip_open = None);
-    // The Model, Access and Workflow menus head their own sections; the others are named by their label.
-    if !matches!(key, "chip-model-menu" | "chip-access-menu" | "chip-recipe-menu" | "chip-effort-menu") {
-        m = m.label(name.to_owned());
-    }
-    for p in parts {
-        m = match p {
-            Part::Row(r) => m.item(r),
-            Part::Note(n) => m.label(n),
-            Part::Rule => m.separator(),
-        };
-    }
-    menu_named(m, t, layer, name, open)
 }
 
 /// How far back the Model menu's costs reach.
@@ -385,24 +411,10 @@ fn model_menu_text(current: Option<&str>, costs: &[neko_protocol::ModelUsage]) -
                 out.extend(r.hint.clone());
                 out.extend(r.trailing.clone());
             }
-            Part::Note(n) => out.push(n),
             Part::Rule => {}
         }
     }
     out.join("\n")
-}
-
-fn open_press(key: &str) -> impl Fn(&mut App) + 'static {
-    let chip = match key {
-        "chip-model-menu" => Chip::Model,
-        "chip-effort-menu" => Chip::Effort,
-        "chip-recipe-menu" => Chip::Recipe,
-        "chip-account-menu" => Chip::Account,
-        _ => Chip::Access,
-    };
-    move |s: &mut App| {
-        s.open_chip(chip);
-    }
 }
 
 fn row_of(key: &str, label: &str, checked: bool, pick: Pick) -> DropdownMenuItem<App> {

@@ -166,27 +166,63 @@ kitten's task: a kitten at rest (it asked, or it ended) starts again with the wo
 works has them steered in, queued for its next turn or sent as an interrupt, exactly as the person's words reach a thread. The
 person still cannot write to a kitten (`follow_up` on one is refused): what they want changed goes to the thread.
 
-## The chips: model, effort and access (S15a, protocol 30, store 23)
+## The chips: model and access (S15a, protocol 30, store 23)
 
-The box carries the `+` and a chip for the model and one for the effort (2026-12-18: the owner asked that nothing be tucked behind
-the `+`): **✳ Sonnet** (the provider's mark and the model; "Default" when nothing is chosen) and **High** (the effort, only where the CLI
-has the flag; "Auto" when nothing is chosen). Each is ghost words with a small mark and a chevron, the outline while its menu is open.
-The workflow and the access are in the tray behind the box (next section). The `+` attaches files or pictures, straight to the
-Mac's file panel. The Model and Effort menus are **one line a row** (rune-ui 0.13.3's `Row::hint` and `Row::trailing`): the row's
-sentence ("The most capable, and the slowest.") is said on hover and to VoiceOver, not drawn; a value sits quietly at the right (a
-model's average cost a run, "Not signed in"). The Model menu holds the **Provider** (with its mark) or, with more than one
-Claude login, the **Account** first, then the models and Compare in Usage. ⌘⇧M opens Model, ⌘⇧E
-Effort, ⌘⇧R Workflow, ⌘⇧A Access, ⌘U attaches (commands of the key table, `keymap.rs`, which a test holds apart from every menu's and
-the system's; the person can change them in Settings ▸ Shortcuts). The code is `apps/neko/src/chips.rs` (the Model menu's rows) and
-`pill_composer.rs` (the chips, their menus and the `+`); the daemon's is `crates/neko-daemon/src/choices.rs`. Each chip's accessible label
-says its field and value ("Model: Sonnet", "Access: Ask before risky steps").
+The box carries the `+` and one chip for the model: **✳ Sonnet High ◔** (the provider's mark, the model, the effort when one is chosen,
+quietly, and a small ring of the week the thread's account has used when Claude Code has said; "Default" when no model is chosen). It is
+ghost words with a small mark and a chevron, the outline while its menu is open. **The effort is not a chip of its own any more
+(2026-12-18, the owner's pick "X3 + D2"): it is the slider inside the Model menu.** The workflow and the access are in the tray behind the
+box (next section). The `+` attaches files or pictures, straight to the Mac's file panel. ⌘⇧M opens the Model menu, **⌘⇧E opens the same
+menu with its effort slider in focus** (pressed on the open menu it moves to the slider; pressed again on the slider, or ⌘⇧M on the menu, it closes), ⌘⇧R
+Workflow, ⌘⇧A Access, ⌘U attaches (commands of the key table, `keymap.rs`, which a test holds apart from every menu's and the system's;
+the person can change them in Settings ▸ Shortcuts). The code is `apps/neko/src/chips.rs` (the choices, the rows' data), `model_menu.rs`
+(the chip and the menu), `effort_slider.rs` (the slider) and `pill_composer.rs` (the chips, the tray's menus and the `+`); the daemon's is
+`crates/neko-daemon/src/choices.rs`. Each chip's accessible label says its field and value ("Model: Sonnet, effort High, account Work,
+week 86% used", "Access: Ask before risky steps"); the account only with more than one, the week only when known.
+
+### The Model menu (2026-12-18)
+
+One popover above the chip, 370 points wide, built to the owner's pick (X3's tabs and rail with D2's slider and rings). Top to bottom:
+
+- **Provider tabs**: Claude, Codex, Gemini, each with its mark (`assets/providers/*.svg`). The tab shown is the thread's runtime until the
+  person looks at another (`composer.model_tab`, reset each time the menu opens). A tab whose CLI is not installed (or not supported by
+  this Neko) says "Codex is not installed" and the line that installs it, in place of models; one that is installed and not signed in says
+  "… is not signed in" with a **Sign in…** button, which opens Settings ▸ Accounts with the sign-in terminal for that provider's account
+  (the same `start_sign_in` the page uses). No rail, no effort and no Compare there.
+- **The account rail** (52 points): this provider's accounts as letters in circles (a runtime's own account reads "Default"), the one the
+  thread runs on filled with ink (on a tab the thread is not on, the first signed-in account: what a choice there would run on), a faint
+  one that is not signed in, and a **+** that opens Settings ▸ Accounts' Add account form for that provider. Around each circle a **ring of
+  the week used** (`seven_day` from `s.limits`, only windows that have not reset): the House teal, amber from 80%, red from 95%, no ring
+  when nothing is known. Pressing a circle is the Account chip's old choice, the same request (`choose_account`: `set_account` on a thread, the
+  first message's choice on New thread), and closes the menu.
+- **Beside the rail**: "Default account", and one line "◔ Session 12% · 17:05  ◔ Week 34% · Mon" (five-hour and seven-day windows, small
+  rings, the figure turns amber and red with the ring; the reset as a time today or "tomorrow 09:00" from `accounts::until_words`, for the
+  week the weekday; a window that is not known is left out, none at all no line). Then the models **one line each** exactly as before: the
+  check at the left, the name, your own average cost a run quietly at the right (`model_cost_short`), the sentence and the whole figure on
+  hover and to VoiceOver; Default first. On a tab the thread is not on, no row is ticked and choosing one first puts the thread on that
+  provider's account (then the model). On a thread that has started, "Switching here goes on from a summary of the thread." under them.
+- **Effort**, under a hairline, only where the CLI has the effort flag: "EFFORT", then the level in semibold and its sentence ("High  Thinks
+  longest; uses your limit faster."; "Low  Quick answers, light thinking."; "Medium  Thinks before bigger changes."; "Auto  Claude Code decides
+  for each message."), then the **pill-and-dots slider**: a 28 point pill, the unfilled part a well and the filled part ink up to a 22 point
+  white thumb at the chosen stop, a dot at every other stop, the stops' names under it (Auto, Low, Medium, High; the chosen one ink). A press
+  jumps to the stop, a drag follows the pointer, ←/→ move a stop (Home and End the ends) when it has focus, a stop's name is a mouse
+  shortcut; to assistive technology it is a slider with the level as its value. It changes the thread's effort as it moves (a stop is sent
+  once, `choose_effort`) and the menu stays open. **It is Neko's own control** (`effort_slider.rs`, built from Rune's primitives): rune-ui's
+  `slider` 0.5.0 is a 6 point track with a 16 point thumb and no stops, so it is not a style of that one.
+- **Compare in Usage**, in the footer, Claude's tab only (Codex and Gemini report no cost); its hover is the cost footnote.
+
+Everything the menu did stays: the rows' keys (`chip-model-<id>`, `chip-model-compare`, `chip-account-<id>`), one line a row, the costs and the
+rule that a row's figure is only what was measured, the runtime-switching words, the account rules (a thread that has started goes on from a
+summary), and the access limit of a cat's clowder (that is the Access menu's). Keys inside: the menu is one focus group (arrows), Escape or Tab
+closes it with focus back on the chip. Scenes `chips-model-open`, `chips-model-near-limit`, `chips-model-codex`,
+`chips-model-gemini-missing`, `chips-effort-open`; tests `tests/model_menu.rs`, `effort_slider.rs`'s unit tests.
 
 - **A choice sticks to its thread** (`Task.choices`, `set_choices {task, model?, effort?, access?}`, columns `tasks.model`, `effort`,
   `access`) and reaches its next run: `--model NAME`, `--effort LEVEL`, and the access through the existing route (`permissions.md`).
   A thread that chose nothing has Settings' access and the CLI's own model and effort. A **new thread starts from those defaults**:
   Settings ▸ Permissions sets the default access ("the default for new threads"), Settings ▸ Agents & models says the model is the
   one Claude Code is set to. A cat's own thread shows its cat's model and access as its defaults.
-- **Effort is shown only where the installed Claude Code has the flag.** The daemon's detection reads `claude --help` and looks for
+- **Effort is shown (in the Model menu) only where the installed Claude Code has the flag.** The daemon's detection reads `claude --help` and looks for
   `--effort` (`RuntimeInfo.effort`, measured present on 2.1.331). The fake CLI answers `--help` with one (`NEKO_FAKE_NO_EFFORT=1`: without).
 - **Never broader than who started it.** A kitten has at most its thread's access, and a thread in a cat's clowder at most its
   cat's (the cat's Profile, else Settings'). A wider choice, from the chip or from `start_subagent`'s `access`, is refused with
@@ -219,7 +255,7 @@ says its field and value ("Model: Sonnet", "Access: Ask before risky steps").
   estimate, and a test holds the menu's text free of "per 1M" and "$/MTok". "Compare in Usage" (⌘5) ends the menu; its hover is the
   footnote: "Costs are what Claude Code reported, API-equivalent; a subscription isn't charged per run." It opens the page on 30 days,
   whose Tokens card has a By model split (`usage.md`). No favourites: there are three models. The menu asks `get_model_costs {from_ms}`
-  (reply `model_costs`) each time it opens. Code: `model_parts`, `model_cost_line`, `model_cost_short` in `chips.rs`;
+  (reply `model_costs`) each time it opens. Code: `model_parts`, `model_cost_line`, `model_cost_short` in `chips.rs` (the rows' data; `model_menu.rs` draws them);
   `Store::model_costs`. Tests: `chips.rs` unit tests, `tests/model_costs.rs`, `neko-core/tests/usage.rs`; scene `model-menu`; rig
   scenario `model-costs`.
 

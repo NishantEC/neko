@@ -76,7 +76,7 @@ Codex in `thread/start` `config.mcp_servers`, so a Codex thread can make kittens
 ## What works on Codex and what does not
 
 Works: text, thinking and tool steps, permission cards, questions, Stop, steering, queued messages, resume, usage in tokens, limit bars
-and the limit card, the Model and Effort chips, accounts, a mid-thread switch either way, kittens (on either runtime), Neko's kitten
+and the limit card, the Model chip and its menu (tabs, rail, effort), accounts, a mid-thread switch either way, kittens (on either runtime), Neko's kitten
 tools, the transcript, Undo and checkpoints (they are git, not the CLI), forks and side questions (the thread is read from Neko's own
 transcript).
 

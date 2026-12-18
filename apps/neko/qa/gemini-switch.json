@@ -44,11 +44,27 @@
       "do": "wait",
       "until": {
         "see": {
+          "key": "chip-tab-gemini"
+        }
+      },
+      "within": 30,
+      "expect": "The Model menu has its provider tabs"
+    },
+    {
+      "do": "click",
+      "on": {
+        "key": "chip-tab-gemini"
+      }
+    },
+    {
+      "do": "wait",
+      "until": {
+        "see": {
           "key": "chip-account-gemini-default"
         }
       },
       "within": 30,
-      "expect": "The Provider menu lists all three"
+      "expect": "The Provider tabs list all three"
     },
     {
       "do": "snap",
@@ -110,6 +126,22 @@
       "do": "click",
       "on": {
         "key": "chip-model"
+      }
+    },
+    {
+      "do": "wait",
+      "until": {
+        "see": {
+          "key": "chip-tab-claude"
+        }
+      },
+      "within": 30,
+      "expect": "The Model menu has its provider tabs"
+    },
+    {
+      "do": "click",
+      "on": {
+        "key": "chip-tab-claude"
       }
     },
     {

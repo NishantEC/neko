@@ -45,7 +45,10 @@ made, no OAuth token was read, and Anthropic's API was never called.
 words read the same). Claude Code reports a limit for the login a run used, so each run's windows are stored for the account that run was
 started on (`accounts.md`). The page draws each account's bars under its name when there is more than one account; with one it is as it
 was. A thread whose account hits a rejected window becomes a card with Continue on another account (`accounts.md`). The small meter
-still shows the most used window across accounts.
+still shows the most used window across accounts. The Model menu shows the same windows for each account, small: a ring of the week used
+around each account on its rail (teal, amber from 80%, red from 95%, none when unknown), "Session 12% · 17:05  Week 34% · Mon" under the
+account's name, and a ring on the Model chip for the thread's account (`composer.md`, "The Model menu"); it reads `s.limits` through
+`usage::live`, so a window that has reset is not shown.
 
 ## The page (⌘5, View ▸ Usage, ⌘K "Usage")
 
