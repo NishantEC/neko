@@ -72,6 +72,11 @@ pub fn nodes(tree: &serde_json::Value) -> Vec<(Option<usize>, serde_json::Value)
     out
 }
 
+/// What every element says of itself to VoiceOver beyond its name (a menu row's hint, a row's count): the tree's descriptions.
+pub fn descriptions(rt: &Runtime<App>) -> Vec<String> {
+    nodes(&rt.accessibility_json()).iter().map(|(_, n)| str_of(n, "description").to_owned()).filter(|d| !d.is_empty()).collect()
+}
+
 pub fn str_of<'a>(v: &'a serde_json::Value, k: &str) -> &'a str {
     v.get(k).and_then(|x| x.as_str()).unwrap_or("")
 }

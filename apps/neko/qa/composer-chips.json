@@ -66,7 +66,7 @@
         }
       },
       "within": 10,
-      "expect": "Settings' access is ticked in the + menu"
+      "expect": "Settings' access is ticked in the Access menu"
     },
     {
       "do": "key",
@@ -109,7 +109,7 @@
       "until": {
         "see": {
           "key": "chip-model",
-          "label": "Model and effort: Sonnet"
+          "label": "Model: Sonnet"
         }
       },
       "within": 30,
@@ -148,7 +148,7 @@
         }
       },
       "within": 10,
-      "expect": "Ask before risky steps is ticked in the + menu"
+      "expect": "Ask before risky steps is ticked in the Access menu"
     },
     {
       "do": "key",
@@ -271,7 +271,7 @@
         }
       },
       "within": 10,
-      "expect": "Settings' access is ticked in the + menu"
+      "expect": "Settings' access is ticked in the Access menu"
     },
     {
       "do": "key",
@@ -282,7 +282,7 @@
       "until": {
         "see": {
           "key": "chip-model",
-          "label": "Model and effort: Auto"
+          "label": "Model: Default"
         }
       },
       "within": 30,

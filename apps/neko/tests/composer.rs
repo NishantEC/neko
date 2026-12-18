@@ -47,7 +47,7 @@ fn a_thread_on_gemini_says_gemini_and_a_busy_one_says_queue() {
 #[test]
 fn the_provider_chip_offers_three_providers() {
     let rt = runtime((1200.0, 800.0), false, scene("gemini-provider-chip"));
-    let t: Vec<String> = rt.elements().into_iter().filter_map(|e| e.text.clone().or(e.label.clone())).collect();
+    let t = descriptions(&rt);
     for want in ["Claude Code, from Anthropic", "Codex, from OpenAI", "Gemini, from Google"] {
         assert!(t.iter().any(|x| x.contains(want)), "{want} is offered: {t:?}");
     }

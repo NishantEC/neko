@@ -1,4 +1,4 @@
-//! The composer (docs/knowledge/composer.md): a round bar that grows into a box, with the agent's live state joined on top of it as a
+//! The composer (docs/knowledge/composer.md): a box with a footer of chips that grows with its words, with the agent's live state joined on top of it as a
 //! drawer. What the person sees and can do in each state, and what a long prompt does.
 
 mod support;
@@ -22,24 +22,29 @@ fn rect_of(rt: &rune::Runtime<App>, key: &str) -> [f32; 4] {
 }
 
 #[test]
-fn new_thread_is_a_headline_a_round_bar_a_context_line_and_the_cats() {
+fn new_thread_is_a_headline_a_box_a_context_line_and_the_cats() {
     let rt = runtime((1200.0, 800.0), false, scene("new-thread-chips"));
     let chip = label_of(&rt, "chip-model").expect("the model chip");
-    assert!(chip.starts_with("Model and effort: "), "{chip}");
+    assert!(chip.starts_with("Model: "), "{chip}");
     assert!(!chip.contains("Default model"), "values, never a field name: {chip}");
     assert!(has_key(&rt, "composer-strip"), "the project, where it works and the branch as one context line under the bar");
     assert!(has_key(&rt, "workspace-picker"), "the project is still chosen there");
     let bar = rect_of(&rt, "composer");
-    assert!(bar[3] < 60.0, "one line is a bar, not a four-line box: {bar:?}");
-    // No chip row of today's composer, and no Access face in the box: access is in the `+` menu.
-    assert!(!has_key(&rt, "new-thread-chips") && !has_key(&rt, "chip-access"), "the old chip row is gone");
+    assert!(bar[3] < 110.0, "at rest one line of words and the footer, not a four-line box: {bar:?}");
+    // Each choice is a chip in the box's footer, none tucked behind the `+`; the old chip row under the box is gone.
+    for k in ["chip-model", "chip-effort", "chip-recipe", "chip-access"] {
+        let r = rect_of(&rt, k);
+        assert!(r[1] >= bar[1] && r[1] + r[3] <= bar[1] + bar[3] + 0.5, "{k} is inside the box: {r:?} {bar:?}");
+    }
+    assert!(!has_key(&rt, "new-thread-chips") && !has_key(&rt, "new-thread-glow"), "no chip row under the box, no glow behind it");
 }
 
 #[test]
-fn a_thread_at_rest_is_the_slim_bar_with_the_plus_the_model_and_send() {
+fn a_thread_at_rest_is_the_box_with_the_plus_the_chips_and_send() {
     let rt = runtime((1200.0, 800.0), false, scene("task-done-open"));
-    assert!(label_of(&rt, "reply-attach").is_some_and(|l| l.starts_with("Attach files")), "the `+` holds attach, the place and the access");
-    assert!(label_of(&rt, "chip-model").is_some_and(|l| l.starts_with("Model and effort: ")));
+    assert_eq!(label_of(&rt, "reply-attach").as_deref(), Some("Attach files or pictures"), "the `+` only attaches");
+    assert!(label_of(&rt, "chip-model").is_some_and(|l| l.starts_with("Model: ")));
+    assert!(label_of(&rt, "chip-access").is_some_and(|l| l.starts_with("Access: ")), "the access is a chip of its own");
     assert_eq!(label_of(&rt, "reply-submit").as_deref(), Some("Send"));
     assert!(!has_key(&rt, "composer-drawer"), "nothing to show: no drawer");
     assert!(!has_key(&rt, "composer-strip") && !has_key(&rt, "thread-choices"), "no strip under the bar, no chip row in it");
@@ -90,12 +95,12 @@ fn a_long_prompt_grows_to_a_box_with_a_footer_and_stops_at_forty_percent() {
         let send = rect_of(&rt, &format!("{input}-submit"));
         assert!(send[1] + send[3] <= boxed[1] + boxed[3] + 1.0 && send[1] >= boxed[1] + boxed[3] - 70.0, "{name}: the send sits in a footer row at the bottom of the box: {boxed:?} {send:?}");
         assert!(boxed[3] <= 800.0 * 0.45, "{name}: the box stops growing at about 40% of the window: {boxed:?}");
-        assert!(label_of(&rt, "chip-model").is_some_and(|l| l.starts_with("Model and effort: ") && l.contains("High")), "{name}: the model chip says its values");
+        assert!(label_of(&rt, "chip-model").is_some_and(|l| l.starts_with("Model: ")) && label_of(&rt, "chip-effort").is_some_and(|l| l.contains("High")), "{name}: the chips say their values");
     }
     // The drawer stays on top of the box while it grows.
     let rt = runtime((1200.0, 800.0), false, scene("long-prompt-20-working"));
     assert!(has_key(&rt, "composer-drawer"));
-    // One line is still the round bar.
+    // One line is the box at rest: the words and the footer.
     let rt = runtime((1200.0, 800.0), false, scene("long-prompt-1-working"));
-    assert!(rect_of(&rt, "reply")[3] < 60.0);
+    assert!(rect_of(&rt, "reply")[3] < 110.0);
 }

@@ -1,7 +1,7 @@
 {
   "name": "model-costs",
   "title": "The Model chip's menu says what each model has cost you: your own average per run, never a list price; Compare opens Usage's split by model",
-  "about": "One thread runs seven times with the fake CLI: once on the default, three times on Sonnet and three times on Opus (the fake reports a cost of its own for each). The Model chip's menu then shows each model's sentence and, under it, the average of what Claude Code reported over the last 30 days with the run count; Haiku has no runs and says so. The footnote says the costs are API-equivalent. Compare in Usage opens the page on 30 days, whose Tokens card has a By model split.",
+  "about": "One thread runs seven times with the fake CLI: once on the default, three times on Sonnet and three times on Opus (the fake reports a cost of its own for each). The Model chip's menu then shows each model on one line with its average a run at the right, and its hover says the sentence, the average of what Claude Code reported over the last 30 days and the run count; Haiku has no runs and says so. Compare's hover says the costs are API-equivalent. Compare in Usage opens the page on 30 days, whose Tokens card has a By model split.",
   "cli": [
     "fake"
   ],
@@ -66,7 +66,7 @@
       "until": {
         "see": {
           "key": "chip-model",
-          "label": "Model and effort: Sonnet"
+          "label": "Model: Sonnet"
         }
       },
       "within": 30,
@@ -180,7 +180,7 @@
       "until": {
         "see": {
           "key": "chip-model",
-          "label": "Model and effort: Opus"
+          "label": "Model: Opus"
         }
       },
       "within": 30,
@@ -311,7 +311,7 @@
     {
       "do": "snap",
       "name": "model-menu-costs",
-      "expect": "Each model: its sentence and under it your own average cost per run and the run count; a footnote says the costs are API-equivalent; no list price anywhere"
+      "expect": "Each model on one line, your own average cost per run at its right where there are enough runs; no list price anywhere"
     },
     {
       "do": "click",

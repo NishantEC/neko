@@ -55,16 +55,16 @@
       "do": "assert",
       "that": {
         "see": {
-          "key": "reply-attach",
-          "label": "workflow Just build"
+          "key": "chip-recipe",
+          "label": "Workflow: Just build"
         }
       },
-      "expect": "The + button's label says the workflow, Just build"
+      "expect": "The Workflow chip says Just build"
     },
     {
       "do": "click",
       "on": {
-        "key": "reply-attach"
+        "key": "chip-recipe"
       }
     },
     {
@@ -83,17 +83,17 @@
         "all": [
           {
             "see": {
-              "text": "Claude works on it and stops."
+              "name": "Claude works on it and stops."
             }
           },
           {
             "see": {
-              "text": "Claude plans, you approve, then it builds and reviews."
+              "name": "Claude plans, you approve, then it builds and reviews."
             }
           }
         ]
       },
-      "expect": "Each workflow has its one sentence"
+      "expect": "Each workflow has its one sentence (said on hover and to VoiceOver)"
     },
     {
       "do": "snap",
@@ -110,11 +110,11 @@
       "do": "wait",
       "until": {
         "see": {
-          "key": "reply-attach",
-          "label": "workflow Build, then review"
+          "key": "chip-recipe",
+          "label": "Workflow: Build, then review"
         }
       },
-      "expect": "The + button says Build, then review",
+      "expect": "The Workflow chip says Build, then review",
       "within": 10
     },
     {

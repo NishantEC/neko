@@ -48,7 +48,9 @@ thread; see design.md). Both git dependencies on `tag = "v0.13.1"`, the CLI buil
 only. rune-ui's main carries more since 0.13.0 (a theme, Lucide icons) that Neko does not take yet.
 
 0.13.2 (2026-12-17): `reasoning` 0.10.1's `Reasoning::flush`, so "Thought for 4s" stands on the edge with the steps. Both git
-dependencies on `tag = "v0.13.2"`, `rune-ui update` merged `reasoning` only.
+dependencies on `tag = "v0.13.2"`, `rune-ui update` merged `reasoning` only. 0.13.3 (2026-12-18): `popup` 0.10.2's `Row::hint` (the
+sentence as a tooltip and to VoiceOver, not drawn) and `Row::trailing` (quiet words at the right), so the composer's chip menus are one
+line a row. Both git dependencies on `tag = "v0.13.3"`, `rune-ui update` merged `popup` only.
 
 What 0.11 let Neko drop: the plug glyph it drew itself (`icons::PLUGIN`; `ui::icons::PLUG` is the kit's), the Add-server sheet's own
 150 point scroll for a long list of servers (`Dialog::scroll_body(true)`: the header and the buttons stay, the body scrolls), and

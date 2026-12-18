@@ -23,10 +23,13 @@ fn the_menu_shows_each_models_sentence_and_its_own_average_in_light_dark_and_nar
     for (size, dark) in [((1200.0, 800.0), false), ((1200.0, 800.0), true), ((760.0, 560.0), false)] {
         let rt = runtime(size, dark, scene("model-menu"));
         let t = texts(&rt);
-        assert!(t.iter().any(|x| x == "About $0.04 a run \u{b7} 23 runs, last 30 days"), "{t:?}");
-        assert_eq!(t.iter().filter(|x| *x == "Not enough runs to say yet").count(), 2, "two runs of Opus and none of Haiku: {t:?}");
-        assert!(t.iter().any(|x| x == "Strong at most work, and quick."), "the sentence stays: {t:?}");
-        assert!(t.iter().any(|x| x.ends_with("a subscription isn't charged per run.")), "the footnote: {t:?}");
+        // One line a row: the average at the row's right, the sentence and the whole figure said on hover and to VoiceOver.
+        let d = descriptions(&rt);
+        assert!(t.iter().any(|x| x == "$0.04"), "Sonnet's average at its right: {t:?}");
+        assert!(d.iter().any(|x| x == "Strong at most work, and quick. About $0.04 a run \u{b7} 23 runs, last 30 days."), "{d:?}");
+        assert_eq!(d.iter().filter(|x| x.ends_with("Not enough runs to say yet.")).count(), 2, "two runs of Opus and none of Haiku: {d:?}");
+        assert!(!t.iter().any(|x| x.starts_with("Not enough runs")), "too few runs show no figure, not a line: {t:?}");
+        assert!(d.iter().any(|x| x.ends_with("a subscription isn't charged per run.")), "the footnote, on Compare: {d:?}");
         assert!(has_key(&rt, "chip-model-compare"));
         let all = t.join("\n");
         assert!(!all.contains("per 1M") && !all.contains("$/MTok"), "no list price: {all}");

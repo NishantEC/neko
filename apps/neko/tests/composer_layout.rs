@@ -13,7 +13,7 @@ fn scene(name: &str) -> fn(&mut App) {
 /// Every control of the composer that is on screen: the `+`, the text, the model chip, the context ring, the send mode, Send/Stop, and
 /// the drawer and the bar above the box.
 fn controls(rt: &Runtime<App>) -> Vec<(String, [f32; 4])> {
-    let keys = ["reply-attach", "reply-input", "chip-model", "ctx", "send-mode", "reply-submit", "composer-drawer", "activity-bar"];
+    let keys = ["reply-attach", "reply-input", "chip-model", "chip-effort", "chip-recipe", "chip-access", "ctx", "send-mode", "reply-submit", "composer-drawer", "activity-bar"];
     rt.elements().into_iter().filter(|e| e.opacity > 0.0 && e.rect[2] > 0.0 && e.rect[3] > 0.0).filter_map(|e| e.key.filter(|k| keys.contains(&k.as_str())).map(|k| (k, e.rect))).collect()
 }
 
@@ -118,7 +118,7 @@ fn no_control_is_ever_cut_off_with_everything_chosen_the_pane_open_or_closed_at_
             let rt = runtime(size, false, if pane { widest_open } else { widest_closed });
             let found = controls(&rt);
             let what = format!("everything chosen, pane {}, at {size:?}", if pane { "open" } else { "closed" });
-            for k in ["reply-attach", "chip-model", "reply-submit"] {
+            for k in ["reply-attach", "chip-model", "chip-effort", "chip-recipe", "chip-access", "reply-submit"] {
                 assert!(found.iter().any(|(n, _)| n == k), "{k} is shown ({what}): {found:?}");
             }
             none_overlap(&what, &found);
@@ -130,8 +130,10 @@ fn no_control_is_ever_cut_off_with_everything_chosen_the_pane_open_or_closed_at_
             }
             // The full name stays in the accessible name whatever the chip shows.
             let label = |key: &str| rt.elements().into_iter().find(|e| e.key.as_deref() == Some(key)).and_then(|e| e.label).unwrap_or_default();
-            assert_eq!(label("chip-model"), "Model and effort: Sonnet \u{b7} Medium", "{what}");
-            assert_eq!(label("reply-attach"), "Attach files, and settings: workflow Plan, build, review", "{what}");
+            assert_eq!(label("chip-model"), "Model: Sonnet", "{what}");
+            assert_eq!(label("chip-effort"), "Effort: Medium", "{what}");
+            assert_eq!(label("chip-recipe"), "Workflow: Plan, build, review", "{what}");
+            assert!(label("chip-access").starts_with("Access: "), "{what}");
         }
     }
 }

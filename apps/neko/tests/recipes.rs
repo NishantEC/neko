@@ -21,26 +21,26 @@ fn label_of(rt: &Runtime<App>, key: &str) -> String {
 }
 
 #[test]
-fn new_thread_has_a_workflow_in_its_plus_menu_that_names_the_projects_default_and_its_menu_has_three_recipes() {
+fn new_thread_has_a_workflow_chip_that_names_the_projects_default_and_its_menu_has_three_recipes() {
     let mut rt = runtime((1200.0, 800.0), false, scene("new-thread-chips"));
-    assert_eq!(label_of(&rt, "reply-attach"), "Attach files, and settings: workflow Just build");
-    click(&mut rt, "reply-attach");
+    assert_eq!(label_of(&rt, "chip-recipe"), "Workflow: Just build");
+    click(&mut rt, "chip-recipe");
     settle(&mut rt);
     for r in Recipe::ALL {
         assert!(has_key(&rt, &format!("chip-recipe-{}", r.key())), "{}", r.name());
-        let said: Vec<String> = rt.elements().into_iter().flat_map(|e| [e.label, e.text]).flatten().collect();
-        assert!(said.iter().any(|w| w.contains(r.sentence())), "{} with its sentence: {said:?}", r.name());
+        let said = descriptions(&rt);
+        assert!(said.iter().any(|w| w.contains(r.sentence())), "{} with its sentence, said on hover: {said:?}", r.name());
     }
     // A choice is New thread's own, kept for the first message.
     rt.update(|s, _| s.choose_recipe(Recipe::BuildReview));
     settle(&mut rt);
     assert_eq!(rt.state.new_thread.choices.recipe, Some(Recipe::BuildReview));
-    assert_eq!(label_of(&rt, "reply-attach"), "Attach files, and settings: workflow Build, then review");
+    assert_eq!(label_of(&rt, "chip-recipe"), "Workflow: Build, then review");
     // With nothing chosen the chip shows the project's default.
     let mut rt = runtime((1200.0, 800.0), false, scene("recipe-menu-new-thread"));
     rt.update(|s, _| s.composer.chip_open = None);
     settle(&mut rt);
-    assert_eq!(label_of(&rt, "reply-attach"), "Attach files, and settings: workflow Build, then review");
+    assert_eq!(label_of(&rt, "chip-recipe"), "Workflow: Build, then review");
 }
 
 #[test]
@@ -54,10 +54,10 @@ fn the_key_opens_the_recipe_menu() {
 #[test]
 fn a_thread_shows_the_workflow_before_its_first_run_and_a_finished_one_with_no_recipe_does_not() {
     let rt = runtime((1200.0, 800.0), false, scene("recipe-menu-thread"));
-    assert_eq!(label_of(&rt, "reply-attach"), "Attach files, and settings: workflow Build, then review");
+    assert_eq!(label_of(&rt, "chip-recipe"), "Workflow: Build, then review");
     assert!(has_key(&rt, "chip-recipe-plan-build-review"));
     let rt = runtime((1200.0, 800.0), false, scene("composer-idle"));
-    assert!(!label_of(&rt, "reply-attach").contains("workflow"), "a thread that has run, with no workflow: the + says none");
+    assert!(!has_key(&rt, "chip-recipe"), "a thread that has run, with no workflow: no Workflow chip");
     assert!(!has_key(&rt, "chip-recipe-just-build"));
     assert!(has_key(&rt, "chip-model"));
 }

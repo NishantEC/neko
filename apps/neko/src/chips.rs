@@ -287,8 +287,8 @@ enum Part {
 #[allow(clippy::too_many_arguments)]
 fn menu_parts(t: &Theme, layer: &mut Vec<El>, key: &str, name: &str, trigger: El, open: bool, width: f32, parts: Vec<Part>) -> El {
     let mut m = DropdownMenu::new(key).trigger(trigger.on_press(open_press(key))).open(open).min_width(width).on_close(|s: &mut App| s.composer.chip_open = None);
-    // The Model menu has no heading of its own: its rows and notes need the room (a menu is only as tall as the window leaves).
-    if key != "chip-model-menu" {
+    // The Model, Access and Workflow menus head their own sections; the others are named by their label.
+    if !matches!(key, "chip-model-menu" | "chip-access-menu" | "chip-recipe-menu" | "chip-effort-menu") {
         m = m.label(name.to_owned());
     }
     for p in parts {
@@ -334,38 +334,45 @@ fn costs_of<'a>(costs: &'a [neko_protocol::ModelUsage], id: &str) -> Option<&'a 
 /// The Model menu of a runtime that is not Claude: Default, then the models the CLI lists, each with its own sentence. No costs here:
 /// Codex reports none, and Usage's comparison is Claude's.
 fn other_model_parts(current: Option<&str>, models: &[neko_protocol::ModelChoice], runtime: &str) -> Vec<Part> {
-    let mut parts = vec![Part::Row(row_of("chip-model-default", "Default", current.is_none(), std::rc::Rc::new(|s: &mut App| s.choose(|c| c.model = None))).description(format!("{}'s choice", neko_protocol::accounts::runtime_words(runtime))))];
+    let mut parts = vec![Part::Row(row_of("chip-model-default", "Default", current.is_none(), std::rc::Rc::new(|s: &mut App| s.choose(|c| c.model = None))).hint(format!("{}'s choice", neko_protocol::accounts::runtime_words(runtime))))];
     for m in models {
         let pick = m.id.clone();
         let mut r = row_of(&format!("chip-model-{}", m.id), &m.name, current == Some(m.id.as_str()), std::rc::Rc::new(move |s: &mut App| s.choose(|c| c.model = Some(pick.clone()))));
         if !m.line.is_empty() {
-            r = r.description(m.line.clone());
+            r = r.hint(m.line.clone());
         }
         parts.push(Part::Row(r));
     }
     parts
 }
 
-/// The Model menu: Default, then each model with its sentence and its measured cost under it, then Compare and the footnote.
+/// The Model menu: Default, then each model on one line, its sentence and measured cost said on hover and its average cost a run
+/// quietly at the right when there are enough runs to say; then Compare, whose hover says what the costs are.
 fn model_parts(current: Option<&str>, costs: &[neko_protocol::ModelUsage]) -> Vec<Part> {
-    let mut parts = vec![Part::Row(row_of("chip-model-default", "Default", current.is_none(), std::rc::Rc::new(|s: &mut App| s.choose(|c| c.model = None))).description("Claude Code's choice"))];
+    let mut parts = vec![Part::Row(row_of("chip-model-default", "Default", current.is_none(), std::rc::Rc::new(|s: &mut App| s.choose(|c| c.model = None))).hint("Claude Code's choice"))];
     for (id, words) in MODELS {
         let pick = (*id).to_owned();
+        let used = costs_of(costs, id);
         let mut r = row_of(&format!("chip-model-{id}"), words, current == Some(*id), std::rc::Rc::new(move |s: &mut App| s.choose(|c| c.model = Some(pick.clone()))));
-        if let Some(line) = model_line(id) {
-            r = r.description(line);
+        r = r.hint(format!("{} {}.", model_line(id).unwrap_or_default(), model_cost_line(used)).trim().to_owned());
+        if let Some(short) = model_cost_short(used) {
+            r = r.trailing(short);
         }
         parts.push(Part::Row(r));
-        parts.push(Part::Note(model_cost_line(costs_of(costs, id))));
     }
     parts.push(Part::Rule);
-    let mut compare = DropdownMenuItem::new("Compare in Usage").key("chip-model-compare").on_select(|s: &mut App| s.compare_models());
+    let mut compare = DropdownMenuItem::new("Compare in Usage").key("chip-model-compare").icon(&crate::ui::icons::ARROW_RIGHT).hint(COST_FOOTNOTE.join(" ")).on_select(|s: &mut App| s.compare_models());
     compare.checked = None;
     parts.push(Part::Row(compare));
-    // One note of two short lines: as two notes each took the gap of a row between them.
-    parts.push(Part::Note(COST_FOOTNOTE.join("\n")));
     parts
 }
+
+/// A model's average cost a run in a few characters for the menu's right edge ("$0.42"), or nothing under three costed runs.
+pub fn model_cost_short(m: Option<&neko_protocol::ModelUsage>) -> Option<String> {
+    let avg = m.and_then(|m| m.average_cost())?;
+    Some(if avg < 0.005 { "<$0.01".to_owned() } else { format!("${avg:.2}") })
+}
+
 /// Every word the Model menu shows, for the tests.
 #[cfg(test)]
 fn model_menu_text(current: Option<&str>, costs: &[neko_protocol::ModelUsage]) -> String {
@@ -375,6 +382,8 @@ fn model_menu_text(current: Option<&str>, costs: &[neko_protocol::ModelUsage]) -
             Part::Row(r) => {
                 out.push(r.label.clone());
                 out.extend(r.description.clone());
+                out.extend(r.hint.clone());
+                out.extend(r.trailing.clone());
             }
             Part::Note(n) => out.push(n),
             Part::Rule => {}
@@ -444,14 +453,16 @@ mod tests {
         }
         assert!(said.contains("About $0.04 a run \u{b7} 23 runs, last 30 days"), "{said}");
         assert_eq!(said.matches("Not enough runs to say yet").count(), 2, "Opus (two runs) and Haiku (none): {said}");
-        assert!(said.contains("Costs are what Claude Code reported, API-equivalent;\na subscription isn't charged per run."), "{said}");
+        assert!(said.contains("Costs are what Claude Code reported, API-equivalent; a subscription isn't charged per run."), "the footnote, said on Compare's hover: {said}");
+        assert!(said.lines().any(|l| l == "$0.04"), "Sonnet's average a run at the row's right: {said}");
+        assert!(!said.lines().any(|l| l == "$0.40"), "Opus has too few runs to show a figure: {said}");
         assert!(said.contains("Compare in Usage"), "{said}");
         for price_list in ["per 1M", "$/MTok", "/MTok", "per million", "1M tokens"] {
             assert!(!said.contains(price_list), "a list price ({price_list}) is never shown: {said}");
         }
         // Every dollar figure on the menu is one of the measured averages.
         let dollars = said.matches('$').count();
-        assert_eq!(dollars, 1, "only the one measured average: {said}");
+        assert_eq!(dollars, 2, "only the one measured average, at the row's right and in its hover: {said}");
     }
 
     #[test]

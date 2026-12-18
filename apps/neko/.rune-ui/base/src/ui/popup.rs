@@ -34,6 +34,10 @@ pub struct Row<S: 'static> {
     pub image: Option<Box<El>>,
     pub shortcut: Option<String>,
     pub description: Option<String>,
+    /// What the row does, as a tooltip and to assistive technology; not drawn (the row stays one line).
+    pub hint: Option<String>,
+    /// Quiet words at the row's right, before the check (a value, a count, a cost); drawn, not a key.
+    pub trailing: Option<String>,
     pub checked: Option<bool>,
     pub disabled: bool,
     pub danger: bool,
@@ -42,7 +46,7 @@ pub struct Row<S: 'static> {
 
 impl<S: 'static> Row<S> {
     pub fn new(label: impl Into<String>) -> Row<S> {
-        Row { key: None, label: label.into(), icon: None, image: None, shortcut: None, description: None, checked: None, disabled: false, danger: false, press: None }
+        Row { key: None, label: label.into(), icon: None, image: None, shortcut: None, description: None, hint: None, trailing: None, checked: None, disabled: false, danger: false, press: None }
     }
 
     /// Its own key (otherwise `<list>-item<N>`).
@@ -72,6 +76,19 @@ impl<S: 'static> Row<S> {
     /// A quiet second line.
     pub fn description(mut self, d: impl Into<String>) -> Self {
         self.description = Some(d.into());
+        self
+    }
+
+    /// What the row does, said on hover and to assistive technology, without a second line: for compact menus whose rows are one
+    /// line each.
+    pub fn hint(mut self, h: impl Into<String>) -> Self {
+        self.hint = Some(h.into());
+        self
+    }
+
+    /// Quiet words at the right, before the check: a value or a cost, never keys (use `shortcut` for keys).
+    pub fn trailing(mut self, w: impl Into<String>) -> Self {
+        self.trailing = Some(w.into());
         self
     }
 
@@ -131,7 +148,13 @@ pub fn paint_row<S: 'static>(t: &Theme, r: &Row<S>, key: String, highlight: Opti
         words = words.child(text(d.clone()).font(t.ty.sm).color(t.ink_faint()).truncate().a11y_hidden());
         e = e.py(t.space.at(1.5)).description(d.clone());
     }
+    if let Some(h) = r.hint.as_ref().filter(|_| r.description.is_none()) {
+        e = e.description(h.clone()).help(h.clone());
+    }
     e = e.child(words);
+    if let Some(w) = &r.trailing {
+        e = e.child(text(w.clone()).font(t.ty.sm).color(t.ink_faint()).a11y_hidden());
+    }
     if let Some(k) = &r.shortcut {
         e = e.child(text(k.clone()).font(weight(t.keycap, t.ty.regular)).color(t.ink_faint()).a11y_hidden()).shortcut_hint(k.clone());
     }

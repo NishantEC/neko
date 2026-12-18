@@ -143,9 +143,9 @@ files = [
 
 [[item]]
 name = "popup"
-version = "0.10.1"
+version = "0.10.2"
 files = [
-  { target = "src/ui/popup.rs", sha256 = "f6ebb6f871070e0920d4a58bf76a711d7cbcd0f386cd5f705d13cf6570fb637a" },
+  { target = "src/ui/popup.rs", sha256 = "fd7b506394213ff18fb652d478802611c3c9220b92af85b6429cff38e4e23375" },
 ]
 
 [[item]]

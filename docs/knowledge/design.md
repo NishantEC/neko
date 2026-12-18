@@ -65,9 +65,9 @@ A (flat controls, no lift in dark) and B (texture everywhere) stay reachable in 
 ## New thread
 
 The screen the app opens on (`new_thread_view.rs`; behaviour in `threads.md`). One column, centred, with the headline a little above
-the middle of the content area: "What should we build?" ("... in <project>?"), plain text in the xl step, semibold, centred, over a
-soft glow of the identity colour (a faint radial gradient). Then the composer, 640 points wide: the round bar (`composer.md`, "The pill
-and the drawer"), one line at rest and growing into a box that scrolls past about 40% of the window, placeholder "Describe the work",
+the middle of the content area: "What should we build?" ("... in <project>?"), plain text in the xl step, semibold, centred, on the
+plain page (the glow was removed on 2026-12-18: it muddied the page). Then the composer, 640 points wide: the raised box (`composer.md`,
+"The box and the drawer"), one line of words and the footer of chips at rest, growing to about 40% of the window and then scrolling, placeholder "Describe the work",
 and under it one context line (Project; for a repository, Its own copy / Your folder and the branch a worktree starts from), the
 words in the xs step and the second ink, each still a pop-up. Under that the cats as "Ask miso" chips (their face and a name). Under them, only when they apply, the notice line, the daemon-slow line and the
 Catch up's line. Nothing else: no greeting, no date, no house of cats, no lists of threads (the sidebar has them). Keyboard
@@ -253,9 +253,10 @@ under it in `xs` ink muted. The queued messages are rows under that, a hairline 
 kind in medium weight and ink muted ("Steered", "Queued", "Interrupting"), the first line of the words in `sm` and ink faint, "waiting to
 be read" at the right of a steered one, and for a queued one the ghost buttons Send now and Edit and a × (Discard). More than two queued
 fold behind "3 queued" and a chevron. The **activity bar** is one line with no fill above the drawer: the working ring, "2 kittens working · 1 command
-running" in `sm` ink muted, a chevron; open, a line each. The box is the round bar: `+` at the left, the model chip ("✳ Opus · High") and
-a round ink Send at the right; the **send mode** ("Steer" and the up-down mark) stands before the chip while words wait for a working
-agent. Nothing else changes: at rest the composer is a bar and nothing above it. Scenes `composer-*`, `activity-*` and `long-prompt-*`.
+running" in `sm` ink muted, a chevron; open, a line each. The box is a raised rounded box (radius 20): the words on top, and a footer of `+`, the
+ghost chips ("✳ Sonnet", "High", "Just build", "Ask first", each with a chevron) and a round ink Send at the right; the **send mode**
+("Steer" and the up-down mark) stands before Send while words wait for a working agent. The chips' menus are one line a row, the
+sentence on hover, a value quietly at the right. Nothing else changes: at rest the composer is the box and nothing above it. Scenes `composer-*`, `activity-*` and `long-prompt-*`.
 
 ## Faces
 

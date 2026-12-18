@@ -1,7 +1,7 @@
 {
   "name": "new-thread-chips",
   "title": "New thread has the composer's chips: what is chosen reaches the first run",
-  "about": "In a repository project, New thread shows the model chip and a + menu with Access and shows the project, \"Its own copy\" and the branch. Sonnet is chosen with the pointer and Ask before risky steps with the keyboard (⌘⇧A). The thread starts with both: the fake CLI's recorded arguments of its very first run hold --model sonnet and --permission-mode default, and the thread's own chips read the same choices. A second new thread starts from the defaults again.",
+  "about": "In a repository project, New thread shows the model, effort and access chips and shows the project, \"Its own copy\" and the branch. Sonnet is chosen with the pointer and Ask before risky steps with the keyboard (⌘⇧A). The thread starts with both: the fake CLI's recorded arguments of its very first run hold --model sonnet and --permission-mode default, and the thread's own chips read the same choices. A second new thread starts from the defaults again.",
   "cli": [
     "fake"
   ],
@@ -73,7 +73,7 @@
         }
       },
       "within": 10,
-      "expect": "New thread's + menu has Access, at Settings' mode (As in Settings is ticked)"
+      "expect": "New thread's Access menu, at Settings' mode (As in Settings is ticked)"
     },
     {
       "do": "key",
@@ -101,7 +101,7 @@
       "until": {
         "see": {
           "key": "chip-model",
-          "label": "Model and effort: Sonnet"
+          "label": "Model: Sonnet"
         }
       },
       "within": 10,
@@ -130,7 +130,7 @@
         }
       },
       "within": 10,
-      "expect": "⌘⇧A opened the + menu and Ask before risky steps is ticked"
+      "expect": "⌘⇧A opened the Access menu and Ask before risky steps is ticked"
     },
     {
       "do": "key",
@@ -160,7 +160,7 @@
       "until": {
         "see": {
           "key": "chip-model",
-          "label": "Model and effort: Sonnet"
+          "label": "Model: Sonnet"
         }
       },
       "within": 30,
@@ -179,7 +179,7 @@
         }
       },
       "within": 10,
-      "expect": "and its + menu has Ask before risky steps ticked"
+      "expect": "and its Access menu has Ask before risky steps ticked"
     },
     {
       "do": "key",
@@ -233,7 +233,7 @@
       "until": {
         "see": {
           "key": "chip-model",
-          "label": "Model and effort: Auto"
+          "label": "Model: Default"
         }
       },
       "within": 10,

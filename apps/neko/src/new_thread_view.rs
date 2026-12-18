@@ -182,8 +182,10 @@ fn crew_chip(t: &Theme, c: &neko_protocol::Cat) -> El {
 
 /// Quietly under the chips: where the thread will work, in the chips' own words ("acme-calc · its own copy from main").
 fn where_line(s: &App, t: &Theme) -> Option<El> {
-    let words = s.where_it_works()?;
-    Some(text(words.clone()).key("new-thread-where").role("status").label(words).font(t.ty.sm).color(t.ink_muted()).truncate().min_w(0.0).pl(t.space.at(2.0)))
+    // The project's name is already the picker before it: the line says only where in it ("a scratch folder of its own").
+    let full = s.where_it_works()?;
+    let words = full.split_once(" \u{b7} ").map_or(full.clone(), |(_, w)| w.to_owned());
+    Some(text(words.clone()).key("new-thread-where").role("status").label(full).font(t.ty.xs).color(t.ink_muted()).truncate().min_w(0.0).px(t.space.at(1.0)))
 }
 
 /// New thread, the whole page.

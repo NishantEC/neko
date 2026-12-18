@@ -9,7 +9,7 @@ use rune::{TextEdit, col, el, row, text};
 use rune_ui_style::Radius;
 
 use super::*;
-use crate::ui::base::{hit_area, paint, recipes, resolve};
+use crate::ui::base::{hit_area, recipes};
 use crate::ui::prompt_input::Phase;
 
 /// The most lines the pill grows to before it scrolls: 40% of the window's height (22 pt a line, the box's own padding taken off).
@@ -31,7 +31,7 @@ pub fn values(s: &App) -> Option<Values> {
     let model = match (&subject.choices.model, own_default) {
         (Some(m), _) => s.model_name(m),
         (None, Some(m)) => s.model_name(&m),
-        _ => "Auto".to_owned(),
+        _ => "Default".to_owned(),
     };
     Some(Values { runtime: s.chip_runtime(), model, effort: subject.choices.effort.map(effort_words) })
 }
@@ -54,14 +54,20 @@ impl Values {
 
 // ---- small pieces -------------------------------------------------------------------------------------------------------------
 
-fn pill(t: &Theme, key: &str, label: String, help: String, open: bool, h: f32) -> El {
-    let f = row().key(key.to_owned()).role("button").label(label).help(help).expanded(open).focusable(true).h(h).px(t.space.at(2.0)).gap(t.space.at(1.0)).center_y().radius(Radius::fit(t.radius.md, h)).round_as(t);
+/// A footer chip: quiet words that open a menu, as T3's composer has them. Ghost at rest, the outline while its menu is open.
+fn chip_face(t: &Theme, key: &str, label: String, help: String, open: bool) -> El {
+    let h = 28.0;
+    let f = row().key(key.to_owned()).role("button").label(label).help(help).expanded(open).focusable(true).h(h).pl(t.space.at(2.0)).pr(t.space.at(1.5)).gap(t.space.at(1.0)).center_y().radius(Radius::fit(t.radius.md, h)).round_as(t);
     let mat = if open { &t.mat.outline } else { &t.mat.ghost };
     paint_state(f, mat, states(None, false, false))
 }
 
+fn chip_words(t: &Theme, words: String, open: bool) -> El {
+    text(words).font(t.ty.sm).color(if open { t.ink() } else { t.ink_muted() }).truncate().min_w(0.0).a11y_hidden()
+}
+
 fn mark(t: &Theme, key: &str, runtime: &str) -> El {
-    row().key(format!("{key}-mark")).size(t.control.icon_sm, t.control.icon_sm).mr(t.space.at(0.5)).center().child(crate::provider_mark::mark(t, runtime, t.control.icon_sm))
+    row().key(format!("{key}-mark")).size(t.control.icon_sm, t.control.icon_sm).center().child(crate::provider_mark::mark(t, runtime, t.control.icon_sm))
 }
 
 fn chevron(t: &Theme) -> El {
@@ -70,8 +76,7 @@ fn chevron(t: &Theme) -> El {
 
 /// The material of the box (House's field), for the pieces that join it.
 fn field_paint(t: &Theme, e: El) -> El {
-    let parts = recipes::field(t);
-    paint(e, &resolve(&parts.root, states(None, false, false)))
+    paint_state(e, &t.mat.raised, states(None, false, false))
 }
 
 /// A hairline between the pieces that join the box.
@@ -79,35 +84,68 @@ fn divider(t: &Theme) -> El {
     el().w_full().h(1.0).fill(t.ink().alpha(0.07))
 }
 
-// ---- the model chip and its popover -------------------------------------------------------------------------------------------
+// ---- the chips and their menus ------------------------------------------------------------------------------------------------
 
-/// "✳ Opus · High" as one chip, the model first ink and the effort second. Its popover holds the Account (or provider, with more than
-/// one: the model list is the provider's), the Model and the Effort; ⌘⇧M and ⌘⇧E open it.
-fn summary_chip(s: &App, t: &Theme, layer: &mut Vec<El>, v: &Values) -> El {
-    let open = matches!(s.composer.chip_open, Some(Chip::Model | Chip::Effort | Chip::Account));
-    let mut label = format!("Model and effort: {}", v.line());
+/// "✳ Sonnet": the provider's mark and the model. Its menu has the provider (or account, with more than one) and the model, one line a
+/// row; ⌘⇧M opens it.
+fn model_chip(s: &App, t: &Theme, layer: &mut Vec<El>, v: &Values) -> El {
+    let open = matches!(s.composer.chip_open, Some(Chip::Model | Chip::Account));
+    let mut label = format!("Model: {}", v.model);
     if let Some(sub) = s.subject().filter(|_| s.accounts_many()) {
         label = format!("{label}, account {}", s.account_name(&s.chip_account(&sub).0));
     }
-    let mut f = pill(t, "chip-model", label, "The model and the effort for the next message (\u{2318}\u{21e7}M, \u{2318}\u{21e7}E)".to_owned(), open, t.control.sm).child(mark(t, "chip-model", &v.runtime));
-    for (i, (w, first)) in v.summary().into_iter().enumerate() {
-        if i > 0 {
-            f = f.child(text("\u{b7}").font(t.ty.sm).color(t.ink_faint()).a11y_hidden());
-        }
-        f = f.child(text(w).font(t.ty.sm).color(if first { t.ink() } else { t.ink_muted() }).truncate().min_w(0.0).a11y_hidden());
-    }
-    f = f.child(chevron(t));
+    let f = chip_face(t, "chip-model", label, "The model for the next message (\u{2318}\u{21e7}M)".to_owned(), open).child(mark(t, "chip-model", &v.runtime)).child(chip_words(t, v.model.clone(), open)).child(chevron(t));
     let mut parts = Vec::new();
     if s.accounts_many() {
-        parts.extend(account_section(s));
+        parts.extend(account_section(s, t));
         parts.push(Part::Rule);
     }
     parts.extend(model_section(s));
-    if s.effort_supported() {
-        parts.push(Part::Rule);
-        parts.extend(effort_section(s));
+    menu_parts(t, layer, "chip-model-menu", "Model", f, open, 240.0, parts)
+}
+
+/// "High": how hard the model thinks. ⌘⇧E opens it.
+fn effort_chip(s: &App, t: &Theme, layer: &mut Vec<El>, v: &Values) -> El {
+    let open = s.composer.chip_open == Some(Chip::Effort);
+    let words = v.effort.unwrap_or("Auto").to_owned();
+    let f = chip_face(t, "chip-effort", format!("Effort: {words}"), "How hard the model thinks (\u{2318}\u{21e7}E)".to_owned(), open)
+        .child(glyph(&crate::ui::icons::SPARKLE, t.control.icon_sm, t.ink_faint()))
+        .child(chip_words(t, words, open))
+        .child(chevron(t));
+    menu_parts(t, layer, "chip-effort-menu", "Effort", f, open, 200.0, effort_section(s))
+}
+
+/// "Build, then review": how the thread's work is run, before its first run. ⌘⇧R opens it.
+fn recipe_chip(s: &App, t: &Theme, layer: &mut Vec<El>) -> El {
+    let open = s.composer.chip_open == Some(Chip::Recipe);
+    let r = s.recipe_shown();
+    let f = chip_face(t, "chip-recipe", format!("Workflow: {}", r.name()), "How the work is run (\u{2318}\u{21e7}R)".to_owned(), open)
+        .child(glyph(&crate::icons::LIST, t.control.icon_sm, t.ink_faint()))
+        .child(chip_words(t, r.name().to_owned(), open))
+        .child(chevron(t));
+    menu_parts(t, layer, "chip-recipe-menu", "Workflow", f, open, 240.0, recipe_section(s))
+}
+
+/// "Ask first": what the agent may do without asking. ⌘⇧A opens it.
+fn access_chip(s: &App, t: &Theme, layer: &mut Vec<El>) -> Option<El> {
+    let sub = s.subject()?;
+    let (mode, _) = s.access_in(&sub);
+    let open = s.composer.chip_open == Some(Chip::Access);
+    let words = access_short(mode);
+    let f = chip_face(t, "chip-access", format!("Access: {}", access_words(mode)), "What the agent may do without asking (\u{2318}\u{21e7}A)".to_owned(), open)
+        .child(glyph(&crate::ui::icons::SHIELD, t.control.icon_sm, if mode == PermissionMode::Full { t.c.warning.fg } else { t.ink_faint() }))
+        .child(chip_words(t, words.to_owned(), open))
+        .child(chevron(t));
+    Some(menu_parts(t, layer, "chip-access-menu", "Access", f, open, 290.0, access_section(s)))
+}
+
+/// An access mode in a chip's few words.
+pub fn access_short(m: PermissionMode) -> &'static str {
+    match m {
+        PermissionMode::Ask => "Ask first",
+        PermissionMode::Follow => "Own rules",
+        PermissionMode::Full => "Full access",
     }
-    menu_parts(t, layer, "chip-model-menu", "Model", f, open, 300.0, parts)
 }
 
 fn model_section(s: &App) -> Vec<Part> {
@@ -124,43 +162,43 @@ fn model_section(s: &App) -> Vec<Part> {
 fn effort_section(s: &App) -> Vec<Part> {
     let Some(sub) = s.subject() else { return Vec::new() };
     let current = sub.choices.effort;
-    let mut parts = vec![Part::Note("Effort".to_owned()), Part::Row(row_of("chip-effort-default", "Auto", current.is_none(), Rc::new(|s: &mut App| s.choose(|c| c.effort = None))).description("Claude Code's choice"))];
+    let mut parts = vec![Part::Row(row_of("chip-effort-default", "Auto", current.is_none(), Rc::new(|s: &mut App| s.choose(|c| c.effort = None))).hint("Claude Code's choice"))];
     for e in [Effort::Low, Effort::Medium, Effort::High] {
-        parts.push(Part::Row(row_of(&format!("chip-effort-{}", e.flag()), effort_words(e), current == Some(e), Rc::new(move |s: &mut App| s.choose(|c| c.effort = Some(e)))).description(effort_line(e))));
+        parts.push(Part::Row(row_of(&format!("chip-effort-{}", e.flag()), effort_words(e), current == Some(e), Rc::new(move |s: &mut App| s.choose(|c| c.effort = Some(e)))).hint(effort_line(e))));
     }
     parts
 }
 
 fn recipe_section(s: &App) -> Vec<Part> {
     let shown = s.recipe_shown();
-    let mut parts = vec![Part::Note("Workflow".to_owned())];
+    let mut parts = Vec::new();
     for r in neko_protocol::recipes::Recipe::ALL {
-        parts.push(Part::Row(row_of(&format!("chip-recipe-{}", r.key()), r.name(), shown == r, Rc::new(move |s: &mut App| s.choose_recipe(r))).description(r.sentence())));
+        parts.push(Part::Row(row_of(&format!("chip-recipe-{}", r.key()), r.name(), shown == r, Rc::new(move |s: &mut App| s.choose_recipe(r))).hint(r.sentence())));
     }
     parts
 }
 
 /// The Claude account (or provider) the thread's next message runs on; on a thread that has started, the next message goes on there
 /// from a summary.
-fn account_section(s: &App) -> Vec<Part> {
+fn account_section(s: &App, t: &Theme) -> Vec<Part> {
     let Some(sub) = s.subject() else { return Vec::new() };
     let (id, _) = s.chip_account(&sub);
-    let mut parts = vec![Part::Note(if s.providers_offered() { "Provider" } else { "Account" }.to_owned())];
+    let providers = s.providers_offered();
+    let mut parts = vec![Part::Note(if providers { "Provider" } else { "Account" }.to_owned())];
     for a in s.accounts.list.iter().filter(|a| s.account_offered(a)) {
         let pick = a.id.clone();
         let name = s.account_name(&a.id);
-        let name = if s.providers_offered() { name } else { format!("{name} account") };
+        // An account reads "Default account", never a bare "Default" beside the Model menu's own Default.
+        let name = if providers { name } else { format!("{name} account") };
         let mut r = row_of(&format!("chip-account-{}", a.id), &name, a.id == id, Rc::new(move |s: &mut App| s.choose_account(&pick)));
+        r = if providers { r.image(crate::provider_mark::mark(t, &a.runtime, t.control.icon_sm)).hint(provider_line(&a.runtime)) } else { r.icon(&crate::ui::icons::USER) };
         if a.signed_in == Some(false) {
-            r = r.description("Not signed in");
-        } else if s.providers_offered() {
-            r = r.description(provider_line(&a.runtime));
+            r = r.trailing("Not signed in");
         }
         parts.push(Part::Row(r));
     }
     if s.account_started() {
-        parts.push(Part::Rule);
-        parts.push(Part::Note("The next message goes on in this thread on that\naccount, from a summary of what was done so far.".to_owned()));
+        parts.push(Part::Note("Goes on from a summary of the thread".to_owned()));
     }
     parts
 }
@@ -173,83 +211,49 @@ fn access_section(s: &App) -> Vec<Part> {
     let settings = s.settings_access();
     let limit = s.limit_of(&sub);
     // "As in Settings" says what then applies: Settings' mode, or, when the thread's cat has less, the cat's.
-    let applies = match &limit {
-        Some((cap, who)) if cap.rank() < settings.rank() => format!("{} ({who}\u{2019}s limit)", access_words(*cap)),
-        _ => access_words(settings).to_owned(),
+    let (applies, applies_long) = match &limit {
+        Some((cap, who)) if cap.rank() < settings.rank() => (access_short(*cap), format!("{} ({who}\u{2019}s limit)", access_words(*cap))),
+        _ => (access_short(settings), access_words(settings).to_owned()),
     };
-    let mut parts = vec![Part::Note("Access".to_owned()), Part::Row(row_of("chip-access-as-settings", "As in Settings", !chosen, Rc::new(|s: &mut App| s.choose(|c| c.access = None))).description(applies))];
+    let mut parts = vec![Part::Row(row_of("chip-access-as-settings", "As in Settings", !chosen, Rc::new(|s: &mut App| s.choose(|c| c.access = None))).trailing(applies).hint(applies_long))];
+    parts.push(Part::Rule);
     for m in [PermissionMode::Ask, PermissionMode::Follow, PermissionMode::Full] {
         let wider = limit.as_ref().filter(|(cap, _)| m.rank() > cap.rank());
-        let mut r = row_of(&format!("chip-access-{}", access_key(m)), access_words(m), chosen && mode == m && sub.choices.access == Some(m), Rc::new(move |s: &mut App| s.choose(|c| c.access = Some(m)))).description(access_line(m));
+        let mut r = row_of(&format!("chip-access-{}", access_key(m)), access_words(m), chosen && mode == m && sub.choices.access == Some(m), Rc::new(move |s: &mut App| s.choose(|c| c.access = Some(m)))).hint(access_line(m));
         if let Some((cap, who)) = wider {
-            r = r.disabled(true).description(format!("{who} has \u{201c}{}\u{201d}", access_words(*cap)));
+            r = r.disabled(true).hint(format!("{who} has \u{201c}{}\u{201d}", access_words(*cap))).trailing(format!("{who}\u{2019}s limit"));
         }
         parts.push(Part::Row(r));
     }
     parts
 }
 
-// ---- where the thread works, in words ----------------------------------------------------------------------------------------
+// ---- the footer ---------------------------------------------------------------------------------------------------------------
 
-fn branch_of(s: &App) -> Option<String> {
-    if s.open_task().is_some() {
-        return s.pane_root().and_then(|r| s.pane.overview.get(&r).and_then(|o| o.branch.clone()));
-    }
-    s.start_branch()
+/// The `+` of the box: attach files or pictures (⌘U), straight to the Mac's file panel.
+pub fn plus_menu(_s: &App, t: &Theme, _layer: &mut Vec<El>) -> El {
+    let h = 32.0;
+    let trigger = row().key("reply-attach").role("button").label("Attach files or pictures").help("Attach files or pictures (\u{2318}U)").focusable(true).size(h, h).center().radius(h / 2.0);
+    paint_state(trigger, &t.mat.ghost, states(None, false, false)).child(glyph(&crate::ui::icons::PLUS, t.control.icon, t.ink_muted())).on_press(|s: &mut App| s.attach_pick())
 }
 
-/// The folder part: "acme-calc · its own copy" in a thread; the project and where in New thread.
-fn place_of(s: &App) -> String {
-    if let Some(task) = s.open_task() {
-        return task.folder.as_deref().and_then(|f| crate::pane_view::folder_words(s, f).or_else(|| Some(crate::task_view::show_path(f, "", s.home.as_deref())))).unwrap_or_default();
-    }
-    if let Some(w) = s.where_it_works() {
-        return w;
-    }
-    format!("{} \u{b7} {}", s.chip_project_name(), if s.new_thread.in_folder { "your folder" } else { "its own copy" })
-}
-
-fn place_words(s: &App) -> String {
-    [Some(place_of(s)).filter(|p| !p.is_empty()), branch_of(s)].into_iter().flatten().collect::<Vec<_>>().join(" \u{b7} ")
-}
-
-// ---- the footer and the `+` ---------------------------------------------------------------------------------------------------
-
-/// The `+` of the bar: attach, and where the thread works, how its work is run (the Workflow, before a first run) and what it may do.
-/// ⌘⇧A and ⌘⇧R open it; ⌘U is attach.
-pub fn plus_menu(s: &App, t: &Theme, layer: &mut Vec<El>) -> El {
-    let open = matches!(s.composer.chip_open, Some(Chip::Access | Chip::Recipe));
-    let mut label = "Attach files, and settings".to_owned();
-    if s.recipe_chip_shown() {
-        label = format!("{label}: workflow {}", s.recipe_shown().name());
-    }
-    let trigger = row().key("reply-attach").role("button").label(label).help("Attach files or pictures (\u{2318}U), how the work is run (\u{2318}\u{21e7}R) and what the agent may do (\u{2318}\u{21e7}A)").expanded(open).focusable(true).size(36.0, 36.0).center().radius(18.0);
-    let trigger = paint_state(trigger, if open { &t.mat.outline } else { &t.mat.ghost }, states(None, false, false)).child(glyph(&crate::ui::icons::PLUS, t.control.icon, t.ink_muted()));
-    let mut attach = DropdownMenuItem::new("Attach files or pictures").key("plus-attach").on_select(|s: &mut App| s.attach_pick());
-    attach.checked = None;
-    let mut parts = vec![Part::Row(attach), Part::Rule];
-    let place = place_words(s);
-    if !place.is_empty() {
-        parts.push(Part::Note(place));
-        parts.push(Part::Rule);
-    }
-    if s.recipe_chip_shown() {
-        parts.extend(recipe_section(s));
-        parts.push(Part::Rule);
-    }
-    parts.extend(access_section(s));
-    menu_parts(t, layer, "chip-access-menu", "Add or change", trigger, open, 360.0, parts)
-}
-
-/// The footer's chips after the `+`: the model, with the send mode before it while words wait for a working agent, and the context
-/// ring when there is one.
+/// The footer's chips after the `+`: the model, the effort, the workflow before a first run and the access; then, at the right, the
+/// send mode while words wait for a working agent and the context ring.
 pub fn tools(s: &App, t: &Theme, layer: &mut Vec<El>, ring: Option<El>) -> Vec<El> {
     let mut out = Vec::new();
+    if let Some(v) = values(s) {
+        out.push(model_chip(s, t, layer, &v));
+        if s.effort_supported() {
+            out.push(effort_chip(s, t, layer, &v));
+        }
+    }
+    if s.recipe_chip_shown() {
+        out.push(recipe_chip(s, t, layer));
+    }
+    out.extend(access_chip(s, t, layer));
+    out.push(row().grow(1.0));
     out.extend(crate::composer::mode_chip(s, t, layer));
     out.extend(ring);
-    if let Some(v) = values(s) {
-        out.push(summary_chip(s, t, layer, &v));
-    }
     out
 }
 
@@ -332,15 +336,13 @@ pub fn pill_box(t: &Theme, a: PillArgs<'_>) -> El {
     }
     let slop = t.control.slop(h);
     let send_button = hit_area(&key, face, slop, slop, press);
-    // One line: a round bar with everything in it. Wrapped or several lines: the box keeps its radius and the controls drop to a footer
-    // row under the text (the text then has the whole width, and the controls stay where the eye knows them).
+    // The text on top with the whole width, the controls in a footer row under it (as T3's and every other agent's composer). It grows
+    // with the words to its most, then scrolls inside, fading under the top edge.
     let text = &a.edit.text;
     let per_line = a.per_line.max(10);
-    let multi = text.contains('\n') || text.chars().count() > per_line;
     let est: usize = text.split('\n').map(|l| l.chars().count().max(1).div_ceil(per_line)).sum();
-    // Past its most the text scrolls inside, fading under the top edge.
     let overflow = est > a.rows.1;
-    let r = 24.0;
+    let r = BOX_RADIUS;
     let corners = if a.attached { [0.0, 0.0, r, r] } else { [r; 4] };
     let mut well = col().key(a.key.to_owned()).role("group").label("Message composer").w_full().corners(corners).round_as(t);
     well = field_paint(t, well);
@@ -348,20 +350,18 @@ pub fn pill_box(t: &Theme, a: PillArgs<'_>) -> El {
         well = well.focus_within_ring(w, o, c);
     }
     if !a.attachments.is_empty() {
-        well = well.child(row().key(format!("{}-attachments", a.key)).w_full().gap(t.space.at(2.0)).flex_wrap().px(t.space.at(3.0)).pt(t.space.at(2.5)).children(a.attachments));
+        well = well.child(row().key(format!("{}-attachments", a.key)).w_full().gap(t.space.at(2.0)).flex_wrap().px(t.space.at(3.0)).pt(t.space.at(3.0)).children(a.attachments));
     }
-    if multi {
-        let mut text_box = col().key(format!("{}-text", a.key)).w_full().px(t.space.at(4.5)).pt(t.space.at(3.5)).pb(t.space.at(1.0)).child(field);
-        if overflow {
-            text_box = text_box.clip_fade(0.0, 20.0, 0.0, 0.0);
-        }
-        let footer = row().key(format!("{}-bar", a.key)).w_full().pl(t.space.at(1.5)).pr(t.space.at(2.0)).pb(6.0).pt(2.0).gap(t.space.at(2.0)).center_y().child(a.lead).child(row().grow(1.0)).children(a.tools).child(send_button);
-        well.child(text_box).child(footer)
-    } else {
-        let bar = row().key(format!("{}-bar", a.key)).w_full().min_h(48.0).pl(t.space.at(1.5)).pr(t.space.at(2.0)).gap(t.space.at(2.0)).items_end().pb(6.0).pt(6.0).child(a.lead).child(col().grow(1.0).shrink().min_w(0.0).justify_center().min_h(36.0).child(field)).children(a.tools).child(send_button);
-        well.child(bar)
+    let mut text_box = col().key(format!("{}-text", a.key)).w_full().min_h(48.0).px(t.space.at(4.0)).pt(t.space.at(3.5)).pb(t.space.at(1.0)).child(field);
+    if overflow {
+        text_box = text_box.clip_fade(0.0, 20.0, 0.0, 0.0);
     }
+    let footer = row().key(format!("{}-bar", a.key)).w_full().pl(t.space.at(2.0)).pr(t.space.at(2.0)).pb(t.space.at(2.0)).pt(t.space.at(0.5)).gap(t.space.at(0.5)).center_y().child(a.lead).children(a.tools).child(send_button);
+    well.child(text_box).child(footer)
 }
+
+/// The box's corner radius: a rounded box, not a pill.
+pub const BOX_RADIUS: f32 = 20.0;
 
 // ---- the drawer ---------------------------------------------------------------------------------------------------------------
 
@@ -495,18 +495,12 @@ fn cat_chips(s: &App, t: &Theme) -> Option<El> {
     Some(r)
 }
 
-/// The soft warm glow behind the box: the identity colour, faint, fading out.
-fn glow(t: &Theme) -> El {
-    let c = t.c.accent.fg;
-    el().key("new-thread-glow").absolute(-140.0, -150.0).size(920.0, 440.0).a11y_hidden().radial_gradient([0.5, 0.5], [460.0, 220.0], [(0.0, c.alpha(0.13)), (0.55, c.alpha(0.05)), (1.0, c.alpha(0.0))])
-}
-
-/// The page's content: the headline, the box with the glow, the context line (the project, where it works and the branch as quiet
+/// The page's content: the headline, the box, the context line (the project, where it works and the branch as quiet
 /// words that still open their menus) and the cats. `boxed` is the composer built for New thread, `pieces` the pickers, `line` the one
 /// line of words when there are no pickers.
 pub fn new_page(s: &App, t: &Theme, band: Option<El>, boxed: El, pieces: Vec<El>, line: Option<El>) -> Vec<El> {
     let headline = text(crate::new_thread_view::headline(s)).key("new-thread-headline").role("heading").level(1).font(rune_ui_style::weight(t.ty.xl, t.ty.semibold)).color(t.ink()).wrap().min_w(0.0).align(rune::Align::Center);
-    let centre = col().key("new-thread-pill").w_full().child(glow(t)).child(boxed);
+    let centre = col().key("new-thread-pill").w_full().child(boxed);
     let mut context = row().key("composer-strip").w_full().px(t.space.at(3.0)).gap(t.space.at(0.5)).center_y().min_h(28.0).justify_center();
     let n = pieces.len();
     for (i, p) in pieces.into_iter().enumerate() {
@@ -515,7 +509,13 @@ pub fn new_page(s: &App, t: &Theme, band: Option<El>, boxed: El, pieces: Vec<El>
             context = context.child(text("\u{b7}").font(t.ty.xs).color(t.ink_faint()).a11y_hidden());
         }
     }
-    let stack = col().w_full().gap(t.space.at(1.5)).children(band).child(centre).child(context.children(line));
+    if let Some(l) = line {
+        if n > 0 {
+            context = context.child(text("\u{b7}").font(t.ty.xs).color(t.ink_faint()).a11y_hidden());
+        }
+        context = context.child(l);
+    }
+    let stack = col().w_full().gap(t.space.at(1.5)).children(band).child(centre).child(context);
     let mut out = vec![headline, stack];
     out.extend(cat_chips(s, t));
     out

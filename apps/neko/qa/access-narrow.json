@@ -51,7 +51,7 @@
         }
       },
       "within": 30,
-      "expect": "The + menu opens on Access"
+      "expect": "The Access menu opens"
     },
     {
       "do": "click",

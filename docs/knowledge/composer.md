@@ -1,6 +1,6 @@
 # The composer while the agent works (2026-11-27)
 
-Words typed while a run goes can reach the agent three ways, and what has not yet gone waits in the drawer on top of the box (the pill and the drawer, last section). Protocol 16, store 12; the chips, protocol 30;
+Words typed while a run goes can reach the agent three ways, and what has not yet gone waits in the drawer on top of the box (the box and the drawer, last section). Protocol 16, store 12; the chips, protocol 30;
 every send's fate and unread steers, protocol 28.
 The app's side is `apps/neko/src/composer.rs`; the daemon's is `crates/neko-daemon/src/queue.rs` and `crates/neko-core/src/queue.rs`.
 The scenarios are `steer`, `queue` and `interrupt` (`qa.md`).
@@ -46,7 +46,7 @@ card has the keyboard. A draft's keys do nothing, in any state.
 
 ## What waits in the drawer
 
-The drawer joins the box's top edge (`pill_composer.rs`, "The pill and the drawer" below). Its queued rows are one block with a hairline between rows, each one line, in the order the messages were sent:
+The drawer joins the box's top edge (`pill_composer.rs`, "The box and the drawer" below). Its queued rows are one block with a hairline between rows, each one line, in the order the messages were sent:
 
 - **Steered** ("Steered · waiting to be read"): in the agent already. No actions: it cannot be taken back.
 - **Not read** (`unread`, protocol 28): steered into a run that ended, stopped or failed before the agent read it. Send (as Send now),
@@ -169,16 +169,20 @@ person still cannot write to a kitten (`follow_up` on one is refused): what they
 
 ## The chips: model, effort and access (S15a, protocol 30, store 23)
 
-The box carries one chip, **✳ Opus · High** (the provider's mark, the model in the first ink and the effort in the second; "Auto" and no
-effort when nothing is chosen), and a `+`. The chip's popover holds **Model** (Opus, Sonnet, Haiku, or the runtime's own list),
-**Effort** (Auto, Low, Medium, High) and, with more than one account, the **Account** (first) or provider. The `+` holds Attach files or
-pictures, then where the thread works (the folder, its own copy, the branch), the **Workflow** (before a thread's first run) and **Access** (the
-three modes of `permissions.md`, in their words: "Ask before risky steps", "Follow Claude Code's own rules", "Full access", and "As in
-Settings" to go back). ⌘⇧M and ⌘⇧E open the chip's popover, ⌘⇧A and ⌘⇧R open the `+` menu, ⌘U attaches (commands of the key table, `keymap.rs`,
-which a test holds apart from every menu's and the system's; the person can change them in Settings ▸ Shortcuts). Menus are flat
-until open (a hairline then), no focus ring until a key moves focus. The code is `apps/neko/src/chips.rs` (the menus' rows) and
-`pill_composer.rs` (the chip and the `+`); the daemon's is `crates/neko-daemon/src/choices.rs`. The chip's accessible label says
-everything the popover holds ("Model and effort: Opus · High, workflow Just build, account Work").
+The box's footer carries the `+` and one chip for each choice, as T3's composer does (2026-12-18: the owner asked that nothing be
+tucked behind the `+`): **✳ Sonnet** (the provider's mark and the model; "Default" when nothing is chosen), **High** (the effort, only
+where the CLI has the flag; "Auto" when nothing is chosen), **Just build** (the Workflow, before a thread's first run) and **Ask first**
+(the access in a chip's few words: "Ask first", "Own rules", "Full access"; for "As in Settings", the mode that then applies). Each chip is
+ghost words with a small mark and a chevron, the outline while its menu is open. The `+` attaches files or pictures, straight to the
+Mac's file panel. The menus are **one line a row** (rune-ui 0.13.3's `Row::hint` and `Row::trailing`): the row's sentence ("The most
+capable, and the slowest.") is said on hover and to VoiceOver, not drawn; a value sits quietly at the right (a model's average cost a
+run, "As in Settings"'s mode, "Not signed in", a cat's limit). The Model menu holds the **Provider** (with its mark) or, with more than one
+Claude login, the **Account** first, then the models and Compare in Usage; Access holds "As in Settings", a rule, then the three modes of
+`permissions.md` in their full words ("Ask before risky steps", "Follow Claude Code's own rules", "Full access"). ⌘⇧M opens Model, ⌘⇧E
+Effort, ⌘⇧R Workflow, ⌘⇧A Access, ⌘U attaches (commands of the key table, `keymap.rs`, which a test holds apart from every menu's and
+the system's; the person can change them in Settings ▸ Shortcuts). The code is `apps/neko/src/chips.rs` (the Model menu's rows) and
+`pill_composer.rs` (the chips, their menus and the `+`); the daemon's is `crates/neko-daemon/src/choices.rs`. Each chip's accessible label
+says its field and value ("Model: Sonnet", "Access: Ask before risky steps").
 
 - **A choice sticks to its thread** (`Task.choices`, `set_choices {task, model?, effort?, access?}`, columns `tasks.model`, `effort`,
   `access`) and reaches its next run: `--model NAME`, `--effort LEVEL`, and the access through the existing route (`permissions.md`).
@@ -190,7 +194,7 @@ everything the popover holds ("Model and effort: Opus · High, workflow Just bui
 - **Never broader than who started it.** A kitten has at most its thread's access, and a thread in a cat's clowder at most its
   cat's (the cat's Profile, else Settings'). A wider choice, from the chip or from `start_subagent`'s `access`, is refused with
   `escalation_denied`: "This thread runs with “Ask before risky steps”, so the kitten it started cannot have “Full access”." In the
-  `+` menu the wider rows are faint and say who has what. A kitten told to have less than its thread runs with that.
+  Access menu the wider rows are faint and say whose limit it is. A kitten told to have less than its thread runs with that.
 - **`/plan <message>`** sends that one message with `--permission-mode plan` in place of the thread's mode (the Ask hook stays); the
   CLI gets the message without the command, the transcript keeps what was typed, and the next message is back to the thread's
   access. `/plan` with nothing after it, and every other `/command`, reach the CLI as typed. Steered into a working agent, `/plan`
@@ -209,18 +213,18 @@ everything the popover holds ("Model and effort: Opus · High, workflow Just bui
   same line says it: "acme-calc · in your folder" (a plain folder) or "No project · a scratch folder of its own".
   Tests: `tests/new_thread_chips.rs`, `tests/new_thread.rs` (the first run's argv), `crates/neko-daemon/tests/choices.rs`; scenes
   `new-thread-chips`, `new-thread-chips-access-open`, `new-thread-crew-capped`; rig scenario `new-thread-chips`.
-- **The Workflow (protocol 52, store 36):** a section of the `+` menu (⌘⇧R), on New thread and in a thread before its first run: Just build, Build, then review, Plan, build, review, each with a sentence. It is `Choices.recipe`, sent like the others. `recipes.md`.
-- **What each model has cost (protocol 53, no store change).** Under each model's sentence the Model menu says, quietly, your own
-  average cost per run with that model over the last 30 days and the run count: "About $0.04 a run · 23 runs, last 30 days". Fewer
-  than three runs (or fewer than three that reported a cost) say "Not enough runs to say yet", for a model with none too. The figure
-  is only what Claude Code reported (`usage.cost_usd`, grouped by the model it reported, by family: `claude-sonnet-…` is Sonnet);
-  never a list price and never an estimate, and a test holds the menu's text free of "per 1M" and "$/MTok". A two-line footnote ends
-  the menu: "Costs are what Claude Code reported, API-equivalent; a subscription isn't charged per run." "Compare in Usage" (⌘5)
-  opens the page on 30 days, whose Tokens card has a By model split (`usage.md`). No favourites: there are three models. The
-  menu asks `get_model_costs {from_ms}` (reply `model_costs`) each time it opens. The Model menu has no heading line of its own, so
-  everything fits a 800 high window; in a window as short as 560 it scrolls inside. Code: `model_parts`, `model_cost_line` in
-  `chips.rs`; `Store::model_costs`. Tests: `chips.rs` unit tests, `tests/model_costs.rs`, `neko-core/tests/usage.rs`; scene `model-menu`;
-  rig scenario `model-costs`.
+- **The Workflow (protocol 52, store 36):** its own chip and menu (⌘⇧R), on New thread and in a thread before its first run: Just build, Build, then review, Plan, build, review, each with a sentence. It is `Choices.recipe`, sent like the others. `recipes.md`.
+- **What each model has cost (protocol 53, no store change).** A model's row in the Model menu shows, quietly at its right, your own
+  average cost per run with that model over the last 30 days ("$0.04"), and its hover says the sentence and the whole of it: "Strong at
+  most work, and quick. About $0.04 a run · 23 runs, last 30 days". Fewer than three runs (or fewer than three that reported a cost)
+  show no figure and say "Not enough runs to say yet" on hover, for a model with none too. The figure is only what Claude Code reported
+  (`usage.cost_usd`, grouped by the model it reported, by family: `claude-sonnet-…` is Sonnet); never a list price and never an
+  estimate, and a test holds the menu's text free of "per 1M" and "$/MTok". "Compare in Usage" (⌘5) ends the menu; its hover is the
+  footnote: "Costs are what Claude Code reported, API-equivalent; a subscription isn't charged per run." It opens the page on 30 days,
+  whose Tokens card has a By model split (`usage.md`). No favourites: there are three models. The menu asks `get_model_costs {from_ms}`
+  (reply `model_costs`) each time it opens. Code: `model_parts`, `model_cost_line`, `model_cost_short` in `chips.rs`;
+  `Store::model_costs`. Tests: `chips.rs` unit tests, `tests/model_costs.rs`, `neko-core/tests/usage.rs`; scene `model-menu`; rig
+  scenario `model-costs`.
 
 A busy provider's card (`transcript.md`, "When the provider is busy") sends "Try again." as a follow-up, and with another model sets the model chip first.
 
@@ -384,36 +388,38 @@ nothing is copied to the thread's folder. On send the words are followed by a qu
 so the agent can act on the selector with `browser_click` and `browser_type`. A chip alone (no words) sends. The chip counts toward the ten a
 message may carry. In a narrow window the pane is a sheet; it closes when the element is picked so the chip shows.
 
-## The pill and the drawer (2026-12-18)
+## The box and the drawer (2026-12-18)
 
 One composer everywhere (`apps/neko/src/pill_composer.rs`, a child of `chips`; the pieces are `pill_box`, `drawer_band`, `new_page`).
-The owner chose it from real renders of five directions. It is Neko's own box, not rune-ui's `PromptInput` (see "Upstream asks").
+The owner chose the drawer from real renders of five directions; the round one-line bar it first sat on was replaced the same day by a
+box, because the chips came out of the `+` and a bar has no room for them. It is Neko's own box, not rune-ui's `PromptInput` (see
+"Upstream asks").
 
-- **The box.** One line is a round bar (48 high): `+` at the left, the words, the model chip, a round Send (Stop while the agent works and
-  the box is empty; the arrow is ink). The place, the branch and the access are in the `+` menu, never a row under the box. While words
-  wait for a working agent the send mode ("Queue", "Steer") stands before the model chip, and the context ring in a thread over half
-  full; the keys do what they did: Return steers, ⌥Return queues, ⌘Return interrupts as set, "Queue for Codex" and "Queue for Gemini"
-  where the agent takes no steer.
-- **Long prompts.** When the words wrap or a second line starts, the bar becomes a rounded box (radius stays 24) and the `+`, the chips
-  and Send drop to a footer row under the text, so the text has the whole width and the controls stay where the eye knows them. It
-  grows to about 40% of the window's height (about ten lines at 800 high, five at 560) and then scrolls inside, fading under its top
-  edge. The drawer stays attached. Scenes `long-prompt-{1,3,20}-{new,working}`; `tests/pill_composer.rs`.
+- **The box.** A rounded box (radius 20) in the house's raised material: the words on top with the whole width, one line at rest; under
+  them a footer row: `+`, the chips (model, effort, workflow, access), then at the right the send mode while words wait for a working
+  agent ("Queue", "Steer"), the context ring in a thread over half full, and a round Send (Stop while the agent works and the box is
+  empty; the arrow is ink). The keys do what they did: Return steers, ⌥Return queues, ⌘Return interrupts as set, "Queue for Codex"
+  and "Queue for Gemini" where the agent takes no steer.
+- **Long prompts.** The box grows with the words to about 40% of the window's height (about ten lines at 800 high, five at 560) and
+  then scrolls inside, fading under its top edge. The drawer stays attached. Scenes `long-prompt-{1,3,20}-{new,working}`;
+  `tests/pill_composer.rs`.
 - **The drawer** joins the box's top edge in a thread (the box's top corners square off under it) and is the agent's live state: **Working ·
   what it does · step N** with Stop; **Waiting for you · Run a command: …** with Allow and Deny, and the reason in one line under it
   (no Details link); and the **queued messages as rows** (Send now, Edit, Discard; more than two fold behind "3 queued"). It replaces
   the old queued block and the old live line. The activity bar (kittens, long commands, timers) stays above the drawer: it is
   information the drawer does not carry. Only a plain permission request that is all the thread waits for is answered in the drawer; a
   question, a plan, a draft or several waits keep the card above the box.
-- **New thread** is a larger centred headline ("What should we build in acme-api?"), a soft glow, the bar, one context line under it
-  (the project, where it works, the branch: quiet words that still open their menus), and the cats as "Ask miso" chips (pressing one
-  sends the thread to its clowder). Return starts the thread; ⌥⌘Return starts it in the background.
-- **The chip's words are values:** "Opus · High", "Auto" when nothing is chosen, never a field name or "Default model".
+- **New thread** is a larger centred headline ("What should we build in acme-api?") on the plain page (no glow), the box, one context
+  line under it (the project, where it works, the branch: quiet words that still open their menus; "No project · a scratch folder of its
+  own"), and the cats as "Ask miso" chips (pressing one sends the thread to its clowder). Return starts the thread; ⌥⌘Return starts it in
+  the background.
+- **A chip's words are values:** "Sonnet", "High", "Just build", "Ask first", never a field name.
 
 **Upstream asks (rune-ui, Rune).** `PromptInput` cannot place its footer on the text line and drop it below when the words wrap, nor
-square its top corners where something joins it, nor take a round send of its own size, so the pill is a Neko-own box (to be
-replaced when `PromptInput` can: a `footer` placement, `corners`, `submit_icon`, a stop tone). The pill has no `@` and `/` menus yet
+square its top corners where something joins it, nor take a round send of its own size, so the box is Neko's own (to be
+replaced when `PromptInput` can: a `footer` placement, `corners`, `submit_icon`, a stop tone). The box has no `@` and `/` menus yet
 (the attach menus in `attach_view.rs` are built for `PromptInput`). Rune cannot say at build time how many lines a text wraps to, so
-the footer's drop and the top fade go by an estimate of characters a line (72 on New thread, 48 in a thread), and the fade shows only
-when the estimate passes the cap (the scroll position is not readable). The window's height reaches the cap through a thread-local
+the top fade goes by an estimate of characters a line (72 on New thread, 48 in a thread), and shows only when the estimate passes the
+cap (the scroll position is not readable). The window's height reaches the cap through a thread-local
 (`sidebar_lab::HEIGHT`) because a view does not know its window. A text field cannot yet scroll to the caret inside a fixed box with
 its own fade: `auto_grow` and a clip stand in.

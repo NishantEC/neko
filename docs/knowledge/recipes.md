@@ -23,9 +23,9 @@ the build run ends and taken when the review starts; at the daemon's start a thr
 
 ## Where a workflow is chosen
 
-- **The Workflow** (⌘⇧R, `chip-recipe` in `keymap.rs`) a section of the composer's `+` menu: on New thread, and in a thread before its first
-  run (or one that has a workflow other than Just build, so it can be changed for the next run). Its menu lists the three, each with its
-  sentence. On New thread it shows the project's default until one is chosen.
+- **The Workflow** (⌘⇧R, `chip-recipe` in `keymap.rs`) a chip in the composer's footer ("Just build"), with its own menu: on New thread, and in a thread before its first
+  run (or one that has a workflow other than Just build, so it can be changed for the next run). Its menu lists the three, one line each, the
+  sentence on hover. On New thread it shows the project's default until one is chosen.
 - **A thread's own** is `Task.choices.recipe` (column `tasks.recipe`), sent with `set_choices` (none leaves it as it was: a workflow is
   never cleared) or with `create_task`'s `choices`. A thread made with none gets its project's default; a chosen Just build stays.
 - **A project's default for new threads**: the Project page's "Workflow for new threads" (a radio group), `get_project_recipe` and
