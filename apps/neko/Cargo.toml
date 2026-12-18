@@ -52,6 +52,11 @@ sha2 = "0.10"
 [profile.dev]
 debug = "line-tables-only"
 
+# Rune's layout, text shaping and painting run on every frame of every scene a test draws, and unoptimised they are what a test
+# waits for (the scene sweeps took minutes). Dependencies only: Neko's own crate stays unoptimised, so an edit rebuilds quickly.
+[profile.dev.package."*"]
+opt-level = 2
+
 [patch.crates-io]
 winit = { git = "https://github.com/anomalyco/rune", rev = "53f6d36a96439d357a6f2a2560383d7b9e9ec9c2" }
 sctk-adwaita = { git = "https://github.com/anomalyco/rune", rev = "53f6d36a96439d357a6f2a2560383d7b9e9ec9c2" }

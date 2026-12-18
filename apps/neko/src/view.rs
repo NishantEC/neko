@@ -127,6 +127,12 @@ fn card_theme_json() -> &'static str {
 /// in the theme file. In A the controls' contact shadows become a hairline and the danger control's gradient a fill (upstream ask:
 /// a theme number for the controls' shadow, `docs/knowledge/rune-ui-in-neko.md`).
 pub fn theme(dark: bool, reduced_motion: bool) -> Theme {
+    // The theme file names Figtree, so the fonts must be known before it is read. `AppSpec` installs them for the window, but a
+    // caller that builds a theme on its own (a test) would otherwise depend on some other test in its process having done it first.
+    static FONTS: std::sync::Once = std::sync::Once::new();
+    FONTS.call_once(|| {
+        rune_ui_style::fonts::install(crate::ui::FONTS);
+    });
     let flat = flat();
     let mut t = Theme::from_json(if flat { THEME } else { card_theme_json() }, dark).expect("the theme file is valid (tested)").with_reduced_motion(reduced_motion);
     if flat {
