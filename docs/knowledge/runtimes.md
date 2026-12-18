@@ -20,7 +20,8 @@ The events are Neko's own: `Started` (conversation id, model), `TextDelta`, `Tex
 `Usage`, and `StepBegan` and `StepEnded` (a model call began or ended: how a steered message is known to be read), `Alive {quiet_ms}`
 (the CLI said something, any line at all, a kitten's nested ones too; `quiet_ms` is how long silence is healthy while a shell
 command is open: the daemon's silence limit, `run-guard.md`), and `Finished` (done, stopped, interrupted by the person, or failed with
-a reason). The stream ends with exactly one `Finished`. Stop ends it within a second for a CLI that hears its interrupt, within about
+a reason). `Started` is always the first event: no `Alive` is sent before it, however slowly a CLI starts (on a busy Mac Codex's
+and Gemini's start-up lines once came after the first quarter second and an `Alive` went first). The stream ends with exactly one `Finished`. Stop ends it within a second for a CLI that hears its interrupt, within about
 four seconds for one that hears nothing; `kill` within a second.
 
 `tests/contract.rs` runs one suite against an in-process fake runtime and against Claude Code driven by the fake CLI. A new runtime

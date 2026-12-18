@@ -294,6 +294,8 @@ impl Runtime for CodexRuntime {
             let (exited, exit_seen) = mpsc::channel::<()>();
             let mut exit_seen = Some(exit_seen);
             let mut alive: (std::time::Instant, Option<u64>) = (std::time::Instant::now(), None);
+            // Started is the run's first event (the runtime contract): no Alive goes before it, however slowly the CLI starts.
+            let mut started = false;
             loop {
                 line.clear();
                 match reader.read_line(&mut line) {
@@ -301,10 +303,11 @@ impl Runtime for CodexRuntime {
                     Ok(_) => {}
                 }
                 for said in mapper.feed(&line) {
+                    started |= matches!(said, Said::Event(AgentEvent::Started { .. }));
                     s.said(said, &mapper, &tx);
                 }
                 let quiet = mapper.quiet_ms();
-                if quiet != alive.1 || alive.0.elapsed() >= ALIVE_EVERY {
+                if started && (quiet != alive.1 || alive.0.elapsed() >= ALIVE_EVERY) {
                     alive = (std::time::Instant::now(), quiet);
                     let _ = tx.send(AgentEvent::Alive { quiet_ms: quiet });
                 }
